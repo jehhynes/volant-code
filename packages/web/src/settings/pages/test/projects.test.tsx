@@ -361,5 +361,26 @@ describe('Settings › Projects', () => {
     // The file is read again; this test's server still answers with the old key, whose page then says so.
     expect(posts.filter((one) => one.name === 'page-settings-read')).toHaveLength(2);
   });
-});
 
+  it('removes a project after a confirm, shows the refusal in the dialog, and reads the file again', async () => {
+    await open({ projects: { 'acme-storefront': { name: 'ACME Storefront' }, contoso: { name: 'Contoso' } } });
+    await projectPage('contoso');
+    press('Remove project…');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const confirm = () => document.querySelector<HTMLButtonElement>('[data-action="remove-project-confirm"]');
+
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Remove project Contoso?');
+    links['settings-project-remove'] = { status: 409, body: { errors: ['A work item of this project is not done. Mark it done or delete it first.'] } };
+    confirm()!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('.dialog-error')?.textContent).toBe('A work item of this project is not done. Mark it done or delete it first.');
+    expect(posts.filter((one) => one.name === 'settings-project-remove').map((one) => [one.body['key'], one.body['version']])).toEqual([['contoso', 'v1']]);
+
+    links['settings-project-remove'] = { status: 200, body: { saved: true, version: 'v2' } };
+    confirm()!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(confirm()).toBeNull();
+    expect(posts.filter((one) => one.name === 'page-settings-read')).toHaveLength(2);
+  });
+});

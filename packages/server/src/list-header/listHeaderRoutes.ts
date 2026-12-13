@@ -11,8 +11,10 @@ import type { SourcesService } from '../sources/service.js';
 
 export interface ListHeaderRoutesDeps {
   sources: Pick<SourcesService, 'setEnabled' | 'pollNow'>;
-  /** Sets the project's `autoStart` in settings.json; returns why it could not, or null. */
-  setAutoStart(enabled: boolean): Promise<string | null>;
+  /** Sets project `key`'s `autoStart` in settings.json; returns why it could not, or null. */
+  setAutoStart(enabled: boolean, key: string | null): Promise<string | null>;
+  /** The projects the page that holds `key` shows (`PageScopes.projectsOf`). */
+  projectsOf(key: string): readonly string[];
   notices: Pick<Notices, 'dismiss'>;
   doneSearch: DoneSearch;
   store: Store;
@@ -21,7 +23,7 @@ export interface ListHeaderRoutesDeps {
   snapshotInputs(): SnapshotInputs;
   /** The folder of VS Code window files, whose rows the search opens. */
   windows: string;
-  /** The list read whole, grouped as the page draws it. */
+  /** The list read whole, grouped as the page draws it, of the first project, as a page that names none sees it. */
   pageList(): PageListGroup[];
   /** A source was turned on or off: every page's Settings reads the file again. */
   sourcesChanged(): void;
@@ -42,7 +44,8 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
       return doneOr(why);
     }),
     // settings.json's reload puts the change in force and sends every page's list header.
-    handleRoute(AUTO_START_SET, async ({ enabled }) => doneOr(await deps.setAutoStart(enabled))),
+    // The empty key, a page's while settings name no project, sets `sessions.autoStart`.
+    handleRoute(AUTO_START_SET, async ({ enabled }, { key }) => doneOr(await deps.setAutoStart(enabled, deps.projectsOf(key)[0] || null))),
     handleRoute(SOURCES_POLL, async () => doneOr(deps.sources.pollNow())),
     handleRoute(NOTICE_DISMISS, async (input) => {
       const why = deps.notices.dismiss(deps.views().model.notices, 'id' in input ? input.id : null);
@@ -53,8 +56,18 @@ export function listHeaderRoutes(deps: ListHeaderRoutesDeps): RouteHandler[] {
 
       return doneOr(why);
     }),
-    // The list's search further back; a row whose work item is gone meanwhile is left out.
-    handleRoute(DONE_SEARCH, async ({ text, since }) => ({ status: 200, body: deps.doneSearch.search(deps.store, deps.views().snapshot, deps.snapshotInputs(), text, since, deps.windows) })),
+    // The list's search further back, in the page's projects; a row whose work item is gone meanwhile is left out.
+    handleRoute(DONE_SEARCH, async ({ text, since }, { key }) => {
+      const shown = deps.projectsOf(key);
+      const shows = (workItemId: number): boolean => {
+        const item = deps.store.work.workItem(workItemId);
+        const ticket = item === null ? null : deps.store.work.ticket(item.ticketId);
+
+        return ticket !== null && shown.includes(ticket.project);
+      };
+
+      return { status: 200, body: deps.doneSearch.search(deps.store, deps.views().snapshot, deps.snapshotInputs(), text, since, deps.windows, shows) };
+    }),
     handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: deps.pageList() } })),
   ];
 }

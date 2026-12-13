@@ -78,7 +78,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   expect(snapshot().pool[0]!.ticket).toMatchObject({ source: 'requests', sourceKey: 'b', pool: true });
   expect(contexts).toHaveLength(2);
   expect(contexts).toEqual(expect.arrayContaining([expect.stringContaining('Acme request a'), expect.stringContaining('Acme request b')]));
-  expect(snapshot().sourceStates).toEqual([{ name: 'requests', kind: 'acme', label: 'Acme requests', enabled: true }]);
+  expect(snapshot().sourceStates).toEqual([{ name: 'requests', project: 'acme', kind: 'acme', label: 'Acme requests', enabled: true }]);
   const frames: string[] = [];
   const page = app.page!.opened(false);
   const stream = app.conversation!(page, (frame) => frames.push(frame))!;

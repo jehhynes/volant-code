@@ -161,7 +161,7 @@ export const DICTATION_END: Route<DictationEndLine, { logged: boolean }> = {
     }),
   ),
   response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -195,6 +195,6 @@ export const MIC_RELEASED: Route<MicReleasedLine, { logged: boolean }> = {
     }),
   ),
   response: objectOf<{ logged: boolean }>({ logged: booleanSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

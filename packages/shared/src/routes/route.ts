@@ -19,8 +19,20 @@ export interface Access {
   control?: 'token' | 'none';
   /** What the route acts on, which the router checks before its handler runs ({@link RouteScope}). */
   scope: RouteScope;
+  /** What of a project's the route acts on, which the router checks against the page's projects; every `page` and `browse` route declares it. */
+  project?: ProjectInput;
   cookie?: never;
 }
+
+/**
+ * What of a project's a `page` or `browse` route acts on, which the router checks against the projects the page shows
+ * (docs/multi-environment.md § Projects). `machine`: nothing of a project's, as the machine's devices, its harnesses or its Settings. `page`:
+ * the page's own project, which it creates in or acts on, as New session and the auto-start switch do; refused where this environment runs none
+ * of the page's projects. Otherwise each key names the input field that holds a work item's ID (`workItem`), a session's (`session`), a
+ * ticket's (`ticket`), a source's name (`source`), a schedule's (`schedule`) or a project's key (`key`), whose project must be one the page
+ * shows.
+ */
+export type ProjectInput = 'machine' | 'page' | { workItem?: string; session?: string; ticket?: string; source?: string; schedule?: string; key?: string };
 
 /**
  * What a route acts on. `none`: no page key, the page's sign-in being the whole access, as for opening the

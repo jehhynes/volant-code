@@ -138,11 +138,9 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       store.recordFact({ type: 'snooze-ended' });
     }
 
-    const manages = managesNow(context);
-
-    // The server ticks every minute, so a schedule's run starts within a minute of its time; only the managing environment runs schedules.
-    if (event.type === 'tick' && manages) {
-      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: (project) => autoStartOf(context.settings, project) }, context.now);
+    // The server ticks every minute, so a schedule's run starts within a minute of its time; only a project's managing environment runs its schedules.
+    if (event.type === 'tick') {
+      applySchedules(store, { schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, autoStart: (project) => autoStartOf(context.settings, project), manages: (project) => managesProject(context, project) }, context.now);
     }
 
     const record = eventRecord(store, event, context.now);
@@ -162,7 +160,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       throw error;
     }
 
-    releaseUnownedClaims(store, context.now, manages);
+    releaseUnownedClaims(store, context.now, (project) => managesProject(context, project));
     scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages: (project) => managesProject(context, project) }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
 
@@ -230,15 +228,19 @@ class Flow {
   apply(event: FlowEvent): void {
     const { store, context, writes } = this;
     const now = context.now;
-    const manages = managesNow(context);
+    // The project the event acts in, where it names one: its source's, its schedule's or its pool ticket's.
+    const project = eventProject(store, context, event);
+    const manages = managesProject(context, project);
 
     // Schedules and the pool are the managing environment's alone (multi-environment.md § Managing a project).
     if (!manages && (event.type === 'run-schedule' || event.type === 'pick' || event.type === 'retriage-pool')) {
-      throw new Refusal(`This environment does not manage the project, so ${event.type === 'run-schedule' ? 'its schedules run' : 'its pool is worked'} in its managing environment.`);
+      const name = context.settings.projects[project ?? '']?.name ?? project;
+
+      throw new Refusal(event.type === 'run-schedule' ? `Run schedules of ${name} in the environment that manages it; this one does not.` : `Work the pool of ${name} in the environment that manages it; this one does not.`);
     }
 
     const command = sourceCommand(event);
-    if (command !== null) return this.applied(command.apply(store, event, { now, project: soleProject(context.settings.projects) ?? '', schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
+    if (command !== null) return this.applied(command.apply(store, event, { now, project: ('project' in event ? event.project : undefined) ?? soleProject(context.settings.projects) ?? '', schedules: context.settings.schedules, repos: context.settings.repos, playbooks: context.playbooks, harnessRefusal: (harness) => (harness === undefined ? null : context.harnessRefusal(harness)) }));
     switch (event.type) {
       case 'poll':
         return applyPoll(store, event, writes, sourceProject(context.settings, event.source), manages);
@@ -254,7 +256,7 @@ class Flow {
       case 'poll-failed':
         return;
       case 'start-ticket': {
-        if (manages) throw new Refusal('This environment manages the project, so Start runs the ticket here.');
+        if (manages) throw new Refusal(`This environment manages ${context.settings.projects[event.project]?.name ?? event.project}, so Start runs the ticket in it, not through Start in another environment.`);
         // A chosen harness that cannot run here refuses the start, as a local Start's does; an inherited one queues and waits.
         const refusal = event.choice?.harness === undefined ? null : context.harnessRefusal(event.choice.harness);
         if (refusal !== null) throw new Refusal(refusal);
@@ -310,7 +312,7 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? context.interactiveRefusal(harness), now));
+        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? context.interactiveRefusal(harness), now));
         startSession(store, writes, store.work.workItem(this.made!.workItemId)!);
         return;
       }
@@ -390,9 +392,23 @@ class Flow {
   }
 }
 
-/** Whether this environment manages the project now; a context without its ID manages it. */
-function managesNow(context: Pick<FlowContext, 'environment' | 'settings'>): boolean {
-  return managesProject(context, soleProject(context.settings.projects));
+/** The project `event` acts in: a poll's or claim's source's, a schedule run's schedule's, a pool ticket's, a start's own; null for another event. */
+function eventProject(store: Pick<Store, 'work'>, context: Pick<FlowContext, 'settings'>, event: FlowEvent): string | null {
+  switch (event.type) {
+    case 'poll':
+    case 'claim':
+    case 'environment-claim':
+      return sourceProject(context.settings, event.source);
+    case 'run-schedule':
+      return context.settings.schedules[event.name]?.project ?? null;
+    case 'pick':
+    case 'retriage-pool':
+      return store.work.ticket(event.ticketId)?.project ?? null;
+    case 'start-ticket':
+      return event.project;
+    default:
+      return null;
+  }
 }
 
 /** Whether this environment manages `project`, a ticket's; a context without its ID manages every project. */

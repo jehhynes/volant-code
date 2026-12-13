@@ -25,7 +25,7 @@ import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean };
+type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -71,7 +71,7 @@ export interface Handlers {
   save(): void;
   saveStay(): void;
   discard(): void;
-  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename'): void;
+  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project'): void;
   /** The new key typed in Rename key's dialog. */
   renameTyped(text: string): void;
   editCell(name: string, path: string, checked: boolean): void;
@@ -440,7 +440,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {page.buttons.some((button) => button.danger === true) ? (
         <div class="settings-page-end">
           {page.buttons.filter((button) => button.danger === true).map((button) => (
-            <button type="button" class="dialog-button danger" title={button.tip} onClick={() => on.button(button)}>
+            <button type="button" class="dialog-button danger" title={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -543,6 +543,36 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
 
 /** Asks before closing over unsaved changes: Save closes once the file holds them, Discard closes, and Keep editing stays. */
 function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
+  if (ask.kind === 'remove-project') {
+    return (
+      <ModalFrame
+        title={`Remove project ${ask.name}?`}
+        titleId="settings-ask-title"
+        dismiss={() => on.answer('keep')}
+        escape={() => on.answer('keep')}
+        backdrop="settings-ask"
+        role="alertdialog"
+        buttons={
+          <>
+            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
+              Cancel
+            </button>
+            <button type="button" class="dialog-button primary danger" data-action="remove-project-confirm" disabled={ask.busy} onClick={() => on.answer('remove-project')}>
+              Remove
+            </button>
+          </>
+        }
+      >
+        <p class="dialog-detail">Settings on this machine no longer lists {ask.name}. Its done work stays stored. Remove its sources, repositories, playbooks and schedules first.</p>
+        {ask.error === null ? null : (
+          <p class="dialog-error" role="alert">
+            {ask.error}
+          </p>
+        )}
+      </ModalFrame>
+    );
+  }
+
   if (ask.kind === 'rename') {
     return (
       <ModalFrame

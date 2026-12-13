@@ -161,7 +161,7 @@ export interface Snapshot {
   /** The repositories in settings, which New session offers in this order. */
   repos: RepoEntry[];
   /** The schedules Run now offers, in settings order. */
-  schedules: { name: string; playbook: string }[];
+  schedules: { name: string; playbook: string; project: string }[];
   /** Whether the project's work from triage or a schedule queues by itself (`autoStartOf`). */
   autoStart: boolean;
   /** Sources being polled. */
@@ -169,7 +169,7 @@ export interface Snapshot {
   /** The registered harnesses, in display order. */
   harnesses: HarnessDescriptor[];
   /** Every configured source but ad-hoc with its plugin, for the operator's source filter. */
-  sourceStates: { name: string; kind: string; label: string; icon?: SourceIcon; enabled: boolean; lookup?: boolean }[];
+  sourceStates: { name: string; project: string; kind: string; label: string; icon?: SourceIcon; enabled: boolean; lookup?: boolean }[];
   /** Each configured source's playbook namespace, which names a triage in progress, such as `dev:triage`. */
   namespaces: Record<string, string>;
   /** The folder holding settings.json. */
@@ -394,12 +394,12 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, harnesses: H
     workItems: views.views,
     pool: views.pool,
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
-    repos: settings.repos.map(({ name, folder }) => ({ name, folder })),
-    schedules: Object.entries(manages(shown) ? settings.schedules : {}).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
+    repos: settings.repos.map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
+    schedules: Object.entries(settings.schedules).filter(([, schedule]) => manages(schedule.project)).map(([name, schedule]) => ({ name, playbook: schedule.playbook, project: schedule.project })),
     autoStart: autoStartOf(settings, shown),
     sources: [...sources],
     harnesses: inputs.harnesses,
-    sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name), ...(inputs.lookups?.includes(name) === true ? { lookup: true } : {}) })),
+    sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, project: source.project, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name), ...(inputs.lookups?.includes(name) === true ? { lookup: true } : {}) })),
     namespaces: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, source.namespace])),
     configDir: inputs.configDir,
     ...(inputs.link === undefined || inputs.link.length === 0 ? {} : { link: inputs.link }),

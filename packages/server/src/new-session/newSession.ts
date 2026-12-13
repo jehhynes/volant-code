@@ -23,8 +23,10 @@ const KEPT = 100;
 export interface NewSessionDeps {
   /** The registered harnesses, in order; `switches`: its sessions run in one mode at a time, which the operator chooses. */
   harnesses(): ReadonlyArray<{ id: string; label: string; switches?: boolean }>;
-  /** The folders the form offers first, which bound a paired device's folders. */
-  folderRoots(): FolderRoots;
+  /** The folders the form offers first on the page that holds `key`, of the projects it shows, which bound a paired device's folders. */
+  folderRoots(key: string): FolderRoots;
+  /** The project the page that holds `key` makes new work in: the first it shows; null when this environment runs none of them. */
+  project(key: string): string | null;
   /** The places this computer's page offers besides the home folder, such as its drives. */
   computerPlaces: ComputerPlaces;
   /** Puts a folder new work was created in first among the recent folders. */
@@ -38,12 +40,12 @@ export interface NewSessionDeps {
    * Makes a standalone session, empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
-  newStandalone(folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
+  newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
   /**
    * Makes an ad-hoc task with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
    * `made` runs with the work item in the transaction that makes it.
    */
-  newTask(folder: string, harness: string, model: ModelRef | null, prompt: string, start: boolean, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
+  newTask(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string, start: boolean, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now: the run's work item, or why not. */
@@ -66,8 +68,8 @@ export interface NewSessionDeps {
 export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule' | 'newItemSession'> {
   return {
     newItemSession: (workItemId, prompt, harness, model, made, mode, levels) => flow.startItemSession(workItemId, prompt, harness, model, made, undefined, mode, levels),
-    newStandalone: (folder, harness, model, prompt, made, mode, levels) => flow.makeWorkItem({ type: 'new-session', repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels }, 'The session was not made.', made),
-    newTask: (folder, harness, model, prompt, start, made, mode, levels) => flow.makeWorkItem({ type: 'adhoc', prompt, repoRoot: folder, start, harness, model, ...(mode === undefined ? {} : { mode }), ...levels }, 'The task was not made.', made),
+    newStandalone: (project, folder, harness, model, prompt, made, mode, levels) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels }, 'The session was not made.', made),
+    newTask: (project, folder, harness, model, prompt, start, made, mode, levels) => flow.makeWorkItem({ type: 'adhoc', project, prompt, repoRoot: folder, start, harness, model, ...(mode === undefined ? {} : { mode }), ...levels }, 'The task was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
   };
 }
@@ -97,8 +99,8 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
   return [
     // Without `path`, the starting places, the home folder and drives only on this computer's page; with one, its subfolders.
-    handleRoute(FOLDERS, async ({ path }, { remote }) => {
-      const roots = deps.folderRoots();
+    handleRoute(FOLDERS, async ({ path }, { key, remote }) => {
+      const roots = deps.folderRoots(key);
 
       if (path === null || path.trim() === '') {
         return { status: 200, body: await folderPlaces(roots, !remote, deps.computerPlaces) };
@@ -143,7 +145,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return earlier;
       }
 
-      const allowed = allowedFolder(folder, remote ? rootList(deps.folderRoots()) : null);
+      const allowed = allowedFolder(folder, remote ? rootList(deps.folderRoots(key)) : null);
 
       if ('error' in allowed) {
         return { status: 400, body: { error: allowed.error } };
@@ -152,7 +154,9 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const chosen = chosenRef(model, modelRef);
       const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder, run });
       const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
-      const result = run === 'now' ? deps.newStandalone(allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels) : deps.newTask(allowed.folder, harness, chosen, message, run === 'queue', made, mode, levels);
+      // The router let the route through only where this environment runs one of the page's projects.
+      const project = deps.project(key) ?? '';
+      const result = run === 'now' ? deps.newStandalone(project, allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels) : deps.newTask(project, allowed.folder, harness, chosen, message, run === 'queue', made, mode, levels);
 
       if ('refused' in result) {
         return { status: 409, body: { error: result.refused } };

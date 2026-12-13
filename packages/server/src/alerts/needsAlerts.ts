@@ -10,8 +10,10 @@ import type { PageTargets } from './pageTargets.js';
 import type { SystemNotifier } from './systemAlerts.js';
 
 export interface NeedsAlertsDeps {
-  /** The page that raises needs-you alerts for the surface, if one does. */
-  pages: Pick<PageTargets, 'alerting'>;
+  /** The page that raises needs-you alerts for the surface, if one does, and the page used last. */
+  pages: Pick<PageTargets, 'alerting' | 'latest'>;
+  /** The projects the page that holds `key` shows, whose work items alone it is told of (`PageScopes.projectsOf`); every project's without it. */
+  projectsOf?(key: string): readonly string[];
   /** The page's events, which carry a page its needs-you messages as `needs`. */
   pageEvents: Pick<PageEvents, 'notify'>;
   /** Whether a connected page holds the key; another key is sent no message. */
@@ -36,18 +38,22 @@ export class NeedsAlerts {
 
   /** Announces the work items that need the operator in `snapshot` and did not in the build before. */
   published(snapshot: Snapshot): void {
-    const needing = newlyNeeding(this.announced, snapshot).flatMap((item) =>
-      !listsWorkItem(snapshot, item.id) ? [] : [{ workItemId: item.id, message: needsMessage(item), title: shownTitle(item, item.ticket), reason: needsReason(item) }],
+    const found = newlyNeeding(this.announced, snapshot).flatMap((item) =>
+      !listsWorkItem(snapshot, item.id) ? [] : [{ workItemId: item.id, project: item.ticket.project, message: needsMessage(item), title: shownTitle(item, item.ticket), reason: needsReason(item) }],
     );
 
     this.announced = snapshot;
 
+    const { surface, needsYouSound: sound } = this.deps.settings();
+    const page = this.deps.pages.alerting(surface);
+    // Only the projects the alerting page shows alert; a system notification follows the page used last, or every project with none.
+    const by = page ?? this.deps.pages.latest();
+    const shown = by === null || this.deps.projectsOf === undefined ? null : this.deps.projectsOf(by);
+    const needing = shown === null ? found : found.filter((item) => shown.includes(item.project));
+
     if (needing.length === 0) {
       return;
     }
-
-    const { surface, needsYouSound: sound } = this.deps.settings();
-    const page = this.deps.pages.alerting(surface);
 
     if (page !== null) {
       // `needs {items, sound}`: the page shows each message and plays the needs-you sound when `sound` is set.

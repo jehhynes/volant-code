@@ -135,6 +135,13 @@ describe('start', () => {
     expect('action' in changes && changes.action.choices.map((choice) => choice.name)).toEqual(['support:case', 'support:reply', 'dev:develop']);
   });
 
+  it("offers only the task playbooks of the ticket's project, and those that name none", () => {
+    const playbooks = new Map([...PLAYBOOKS].map(([name, one]) => [name, name === 'support:reply' ? { ...one, project: 'contoso' } : name === 'support:case' ? { ...one, project: 'p' } : one]));
+    const changes = startTriage(start({ namespace: '', playbooks }), NOW);
+
+    expect('action' in changes && changes.action.choices.map((choice) => choice.name)).toEqual(['support:case', 'dev:develop']);
+  });
+
   it('stores a failed attempt with the reason when the triage playbook is unset, not loaded, not a triage playbook or its template is invalid', () => {
     const failed = (change: Partial<StartRecords>) => {
       const changes = startTriage(start(change), NOW);

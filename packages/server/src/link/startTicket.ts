@@ -60,7 +60,7 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
       const project = settings.projects[input.project];
 
       if (project === undefined) {
-        return refused(`This environment does not run project ${input.project}.`);
+        return refused(`This machine does not run ${input.project}, so it cannot start the ticket. Add ${input.project} in its Settings › Projects.`);
       }
 
       // `managedBy` is required once a second environment runs the project, so every environment names the same manager.
@@ -70,6 +70,10 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
 
       if (settings.sources[input.source]?.kind !== input.kind) {
         return refused(`This environment has no ${input.kind} source named ${input.source}.`);
+      }
+
+      if (settings.sources[input.source]!.project !== input.project) {
+        return refused(`This machine's source ${input.source} is in ${settings.sources[input.source]!.project}, not ${input.project}, so it cannot start the ticket.`);
       }
 
       const looked = await deps.withLookup(input.source, input.url, (lookup): RouteReply<TicketStarted> => {

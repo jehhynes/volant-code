@@ -29,6 +29,8 @@ export interface ScheduleContext {
 /** What the tick's due runs also read: whether a project's work starts by itself (`autoStartOf`). */
 export interface ScheduleTickContext extends ScheduleContext {
   autoStart(project: string): boolean;
+  /** Whether this environment manages `project`, so runs its schedules. */
+  manages(project: string): boolean;
 }
 
 function playbookOf(context: ScheduleContext, schedule: ScheduleSettings): SchedulePlaybook {
@@ -101,6 +103,11 @@ export function applySchedules(store: ScheduleStore, context: ScheduleTickContex
   }
 
   for (const [name, schedule] of Object.entries(context.schedules)) {
+    // Only the managing environment runs a project's schedules; another keeps their state as it is.
+    if (!context.manages(schedule.project)) {
+      continue;
+    }
+
     const ticket: Ticket | null = store.work.scheduleTicket(name);
     const check = checkSchedule({ ticket, state: store.schedules.state(name), open: ticket !== null && hasOpenWorkItem(store, ticket.id), playbook: playbookOf(context, schedule), autoStart: context.autoStart(schedule.project) }, name, schedule, folderOf(context, schedule), now);
 

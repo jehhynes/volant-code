@@ -398,6 +398,17 @@ describe('held sessions', () => {
     }
   });
 
+  it("refuses a stop its caller refuses for the session that owns the terminal, found by any of its IDs, and stops nothing", async () => {
+    const h = rig([session({ nativeSessionId: CLAUDE })]);
+    const asked: string[] = [];
+
+    h.entries.push(entry('s1'));
+
+    expect(await h.held.stop(CLAUDE.slice(0, 8), (owner) => (asked.push(owner), 'This work item is in a project you have not selected.'))).toEqual({ refused: 'This work item is in a project you have not selected.', status: 403 });
+    expect(asked).toEqual(['s1']);
+    expect(h.flowStops).toEqual([]);
+  });
+
   it('refuses an unknown ID, a prefix of several sessions, an exited session and a failed stop', async () => {
     const h = rig([session({ nativeSessionId: CLAUDE })]);
 

@@ -17,6 +17,8 @@ interface PlaybookBase {
   description: string;
   /** A task playbook's prompt, or a triage playbook's classifier instructions. */
   template: string;
+  /** The key of the project it belongs to, as settings.json names it (`projectKey`); left out of one built by hand, which every project may run. */
+  project?: string;
 }
 
 /** A playbook triage chooses for work, which its sessions run. */
@@ -62,9 +64,11 @@ export interface PlaybookError {
 export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { error: string; key?: string };
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
+/** The key that names an entry's project, settings' `PROJECT_ENTRY_KEY`. */
+const PROJECT_KEY_FIELD = 'projectKey';
 const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus'];
 // `projectKey` is checked with the file's other entries (`parseSettings`).
-const KEYS = ['description', 'kind', 'rates', 'template', 'projectKey', ...TASK_KEYS];
+const KEYS = ['description', 'kind', 'rates', 'template', PROJECT_KEY_FIELD, ...TASK_KEYS];
 
 type Json = Record<string, unknown>;
 
@@ -268,7 +272,9 @@ export function parsePlaybooks(value: unknown, harnesses: HarnessDeclarations, d
     if ('error' in result) {
       errors.push({ name, error: result.error });
     } else {
-      playbooks.set(name, result.playbook);
+      const project = isObject(entry) && typeof entry[PROJECT_KEY_FIELD] === 'string' ? entry[PROJECT_KEY_FIELD] : null;
+
+      playbooks.set(name, project === null ? result.playbook : { ...result.playbook, project });
       warnings.push(...(result.warnings ?? []));
     }
   }
@@ -287,14 +293,21 @@ export function taskPlaybook(playbooks: ReadonlyMap<string, Playbook>, name: str
  * The task playbooks a start may choose, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
  * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's.
  */
-export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string[] {
+export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>): string[] {
   if (playbook === null || builtInSource(source)?.fixedPlaybook === true) {
     return [];
   }
 
   const namespace = namespaceOf(playbook);
+  const project = playbooks.get(playbook)?.project;
 
-  return [...playbooks.values()].filter((candidate) => candidate.kind === 'task' && namespaceOf(candidate.name) === namespace).map((candidate) => candidate.name);
+  // Only the playbooks of the work's own project, which its playbook names.
+  return [...playbooks.values()].filter((candidate) => candidate.kind === 'task' && namespaceOf(candidate.name) === namespace && inProject(candidate, project)).map((candidate) => candidate.name);
+}
+
+/** Whether a playbook may run work of `project`: one of that project, or one that names none, or any for work whose project is not known. */
+export function inProject(playbook: Pick<Playbook, 'project'>, project: string | undefined): boolean {
+  return project === undefined || playbook.project === undefined || playbook.project === project;
 }
 
 function namespaceOf(playbook: string): string {
@@ -303,7 +316,7 @@ function namespaceOf(playbook: string): string {
 
 
 /** Why the operator's `chosen` playbook cannot replace triage's `triaged` one, or null when it can. */
-export function playbookRefusal(triaged: string | null, source: string, chosen: string | null, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string | null {
+export function playbookRefusal(triaged: string | null, source: string, chosen: string | null, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>): string | null {
   if (chosen === null || chosen === triaged || playbookChoices(triaged, source, playbooks).includes(chosen)) {
     return null;
   }

@@ -3,15 +3,18 @@ import { PageEvents } from '../../page/pageEvents.js';
 import { PageListStream } from '../pageListStream.js';
 import type { PageHeader, PageListGroup } from '../readModel.js';
 
-const HEADER: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repos: [{ name: 'w1', folder: 'D:/w1' }], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], autoStart: true, harnesses: [], project: null };
+const HEADER: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true, project: 'acme' }] }], repos: [{ name: 'w1', folder: 'D:/w1', project: 'acme' }], schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'acme' }], autoStart: true, harnesses: [], project: null };
 const GROUPS = [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [] }] as PageListGroup[];
+const PROJECTS = [{ key: 'acme', name: 'ACME', managedBy: null, waiting: false }, { key: 'contoso', name: 'Contoso', managedBy: null, waiting: true }];
+const row = (workItemId: number, project: string) => ({ workItemId, project }) as unknown as PageListGroup['rows'][number];
 
 function setup() {
-  const pages = new Set(['p1', 'p2']);
+  const pages = new Set(['p1', 'p2', 'p3']);
   const pageEvents = new PageEvents({ isPage: (key) => pages.has(key), now: () => 0 });
   let header = HEADER;
   let groups = GROUPS;
-  const list = new PageListStream(pageEvents, { list: () => groups, header: () => header, isPage: (key) => pages.has(key) });
+  // Page p3 shows contoso, the others acme.
+  const list = new PageListStream(pageEvents, { list: () => groups, header: (shown) => (shown[0] === 'acme' ? header : { ...header, sources: [], repos: [], schedules: [], project: null }), projects: () => PROJECTS, projectsOf: (key) => (key === 'p3' ? ['contoso'] : ['acme']), isPage: (key) => pages.has(key) });
   const open = (key: string) => {
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
@@ -26,7 +29,7 @@ describe('PageListStream', () => {
   it("puts the list and its header in a page's hello, and nothing in another key's", () => {
     const { pageEvents, open } = setup();
 
-    expect(open('p1')[0]).toMatchObject({ type: 'hello', groups: GROUPS, header: HEADER });
+    expect(open('p1')[0]).toMatchObject({ type: 'hello', groups: GROUPS, header: HEADER, projects: PROJECTS });
     expect(pageEvents.hello('forged')).not.toHaveProperty('groups');
     expect(pageEvents.hello('forged')).not.toHaveProperty('header');
   });
@@ -40,7 +43,7 @@ describe('PageListStream', () => {
     expect(page.filter((frame) => frame.type === 'list')).toEqual([]);
 
     // A source turned off changes only the header, which still reaches every page with the list.
-    setHeader({ ...HEADER, sources: [{ kind: 'github', label: 'GitHub', enabled: false, title: 'gh: not polled', sources: [{ name: 'gh', enabled: false }] }] });
+    setHeader({ ...HEADER, sources: [{ kind: 'github', label: 'GitHub', enabled: false, title: 'gh: not polled', sources: [{ name: 'gh', enabled: false, project: 'acme' }] }] });
     list.changed();
     expect(page.at(-1)).toMatchObject({ type: 'list', groups: GROUPS, header: { sources: [{ enabled: false }] } });
     expect(other.at(-1)).toMatchObject({ type: 'list', header: { sources: [{ enabled: false }] } });
@@ -75,5 +78,24 @@ describe('PageListStream', () => {
 
     list.changed();
     expect(late.map((frame) => frame.type)).toEqual(['hello']);
+  });
+
+  it("sends each page the rows and header of the projects it shows, with every project this environment runs", () => {
+    const { list, open, setGroups } = setup();
+    const acme = open('p1');
+    const contoso = open('p3');
+
+    setGroups([{ ...GROUPS[0]!, rows: [row(1, 'acme'), row(2, 'contoso')] }]);
+    list.changed();
+    expect(acme.at(-1)).toMatchObject({ type: 'list', groups: [{ rows: [{ workItemId: 1 }] }], header: { sources: HEADER.sources }, projects: PROJECTS });
+    expect(contoso.at(-1)).toMatchObject({ type: 'list', groups: [{ rows: [{ workItemId: 2 }] }], header: { sources: [] }, projects: PROJECTS });
+
+    // A row of another project changes nothing a page shows.
+    const sent = acme.length;
+
+    setGroups([{ ...GROUPS[0]!, rows: [row(1, 'acme'), row(2, 'contoso'), row(3, 'contoso')] }]);
+    list.changed();
+    expect(acme).toHaveLength(sent);
+    expect(contoso.at(-1)).toMatchObject({ groups: [{ rows: [{ workItemId: 2 }, { workItemId: 3 }] }] });
   });
 });

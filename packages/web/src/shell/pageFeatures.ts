@@ -1,7 +1,7 @@
 // The page's slices and features, built in the order their subscriptions need, each given the others'
 // selectors and commands it uses, with the page's tab kinds registered in strip order and each work item's tabs put back as it opens.
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { OTHER_PROJECT, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { h } from 'preact';
 import { itemKey, ownEnvironment } from '../connection/environment.js';
 import { pageEnvironments } from '../connection/environments.js';
@@ -256,6 +256,44 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
   });
   const listed = listSlice(store, environments, session, () => selection.wantedEnvironment(), device, () => deps.now(), starts);
+  // Each environment that lists its projects, which only one that takes `page-projects` does, shows the page's: sent once for each page key and
+  // project, and again after a refusal or a lost answer.
+  const bound = new Map<string, string>();
+  /**
+   * Each environment's latest `page-projects`, which a select there waits for, so it is checked against the project the page shows: why it
+   * was refused, or null once taken.
+   */
+  const binding = new Map<string, Promise<string | null>>();
+  const bindProjects = (): void => {
+    for (const client of environments.all()) {
+      const projects = listed.binding(client.environment.address);
+      const key = client.link.key()?.value ?? null;
+      const address = client.environment.address;
+
+      // An environment that shows the page's project needs no bind, so no earlier refusal holds its selects back.
+      if (projects === null || key === null) {
+        if (projects === null) binding.delete(client.environment.address);
+        continue;
+      }
+
+      const sent = `${key}\n${projects.join('\n')}`;
+
+      if (bound.get(address) !== sent) {
+        bound.set(address, sent);
+        binding.set(
+          address,
+          client.callRoute(PAGE_PROJECTS, { projects }).then((answer) => {
+            if ('value' in answer) return null;
+            if (bound.get(address) === sent) bound.delete(address);
+            return String(answer.failed.body['error'] ?? FAILURE_TEXT.bad);
+          }),
+        );
+      }
+    }
+  };
+
+  signal.addEventListener('abort', listed.subscribe(bindProjects));
+  signal.addEventListener('abort', environments.subscribe(bindProjects));
   const settingsShown = webSettings(store);
   // What the operator sees, for unread items and needs-you alerts (seenMarks.ts): the page's focus and the unread items in view.
   const seen = seenMarks(session, link, { post, targets: () => environments.all(), panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
@@ -286,6 +324,23 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       // An environment the page no longer reaches opens nothing, never the same ID on another.
       if (client === null) {
         return { status: 0, error: 'This environment is no longer on this page. Add it again in Environments.' };
+      }
+
+      // A new stream's key is bound first, so the select is checked against the project the page shows, not the first project; a refused
+      // bind opens nothing, which a select under the first project could.
+      bindProjects();
+
+      const unbound = (await binding.get(client.environment.address)) ?? null;
+
+      if (unbound !== null) {
+        return { status: 0, error: unbound };
+      }
+
+      // An environment of an earlier build runs one project and takes no bind: another project's work item is refused here.
+      const shows = listed.catalogOf(client.environment.address) === null ? listed.projectOf(client.environment.address) : null;
+
+      if (shows !== null && shows.key !== listed.project()) {
+        return { status: 403, error: OTHER_PROJECT };
       }
 
       const answer = await client.callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
@@ -455,7 +510,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           return null;
         },
       },
-      catalog: () => projectJoins(environments, (address) => listed.headerOf(address)),
+      catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
       ownProject: () => listed.headerOf(own.environment.address)?.project?.key ?? null,
       root,
       local: own.link.local,
@@ -911,13 +966,15 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     resuming,
     settings: settingsPane,
     header: {
-      /** Shows another project; a work item open in an environment that does not run it is left for none. */
+      /** Shows another project; a work item of another project, or open in an environment that does not run it, is left for none. */
       openProject: (key: string): void => {
+        const shownIn = listed.row()?.project;
+
         listed.openProject(key);
 
         const address = selection.wantedEnvironment() ?? own.environment.address;
 
-        if (selection.wanted() !== null && !listed.shownEnvironments().includes(address)) {
+        if (selection.wanted() !== null && ((shownIn !== undefined && shownIn !== key) || !listed.shownEnvironments().includes(address))) {
           selection.clear();
           session.clear();
           history.replaceState(history.state, '', '#');

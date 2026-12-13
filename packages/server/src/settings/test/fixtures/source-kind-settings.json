@@ -205,7 +205,8 @@
       "repos": [
         {
           "name": "work",
-          "folder": "D:/work"
+          "folder": "D:/work",
+          "project": "p"
         }
       ],
       "schedules": {

@@ -4270,7 +4270,8 @@
         "repos": [
           {
             "name": "a",
-            "folder": "D:/git/a"
+            "folder": "D:/git/a",
+            "project": "p"
           }
         ],
         "sources": {},
@@ -4361,14 +4362,16 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Do"
+          "template": "Do",
+          "project": "p"
         },
         {
           "name": "dev:triage",
           "description": "T",
           "kind": "triage",
           "rates": false,
-          "template": "Choose"
+          "template": "Choose",
+          "project": "p"
         },
         {
           "name": "dev:x",
@@ -4385,7 +4388,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Do it"
+          "template": "Do it",
+          "project": "p"
         }
       ],
       "playbookErrors": []
@@ -4551,14 +4555,16 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Do {{ticket.nope}}"
+          "template": "Do {{ticket.nope}}",
+          "project": "p"
         },
         {
           "name": "dev:e",
           "description": "E",
           "kind": "triage",
           "rates": false,
-          "template": "Choose {{ticket.title}}"
+          "template": "Choose {{ticket.title}}",
+          "project": "p"
         }
       ],
       "playbookErrors": [
@@ -4814,19 +4820,23 @@
         "repos": [
           {
             "name": "acme/app",
-            "folder": "D:/git/acme/app"
+            "folder": "D:/git/acme/app",
+            "project": "p"
           },
           {
             "name": "acme/help",
-            "folder": "D:\\git\\help"
+            "folder": "D:\\git\\help",
+            "project": "p"
           },
           {
             "name": "a",
-            "folder": "D:/git/a"
+            "folder": "D:/git/a",
+            "project": "p"
           },
           {
             "name": "scratch",
-            "folder": "D:/git/scratch"
+            "folder": "D:/git/scratch",
+            "project": "p"
           }
         ],
         "sources": {
@@ -4984,7 +4994,8 @@
           "description": "T",
           "kind": "triage",
           "rates": false,
-          "template": "Choose"
+          "template": "Choose",
+          "project": "p"
         },
         {
           "name": "dev:x",
@@ -5001,7 +5012,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Do {{ticket.title}}"
+          "template": "Do {{ticket.title}}",
+          "project": "p"
         }
       ],
       "playbookErrors": []
@@ -5270,7 +5282,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Do {{nope}}"
+          "template": "Do {{nope}}",
+          "project": "p"
         }
       ],
       "playbookErrors": [

@@ -13,7 +13,7 @@ export interface Protocol {
 }
 
 /** This build's protocol, the page's and the server's alike. */
-export const PROTOCOL: Protocol = { version: 3, oldest: 3, capabilities: ['notice', 'start-elsewhere', 'start-choice'] };
+export const PROTOCOL: Protocol = { version: 3, oldest: 3, capabilities: ['notice', 'start-elsewhere', 'start-choice', 'projects'] };
 
 export const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
 
@@ -86,7 +86,7 @@ export const ENVIRONMENT_ICON: Route<{ icon: EnvironmentIcon }, { done: true }> 
   path: `${PAGE_COMMAND_PATH}page-environment-icon`,
   input: expecting(`Expected {pageKey, icon}, one of ${ENVIRONMENT_ICONS.join(', ')}.`, objectOf<{ icon: EnvironmentIcon }>({ icon: oneOf(...ENVIRONMENT_ICONS) })),
   response: { parse: (value) => (isObject(value) && value['done'] === true ? { value: { done: true } } : { error: 'Expected {done}.' }) },
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 

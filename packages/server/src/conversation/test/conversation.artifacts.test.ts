@@ -350,7 +350,7 @@ describe('the web page in the window scope rule', () => {
     const pageEvents = pageEventsOf(scopes);
     const header: PageHeader = { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: null };
     // The page's list, wired to the service as the server wires it.
-    const list = new PageListStream(pageEvents, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, isPage: (key) => scopes.isPage(key) });
+    const list = new PageListStream(pageEvents, { list: () => pageList(readModel(view.view, NOW, WINDOWS, LINK_KINDS, WORK_ACTIONS), view.view), header: () => header, projects: () => [], projectsOf: () => ['p'], isPage: (key) => scopes.isPage(key) });
     const service = declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),
       activity: new Activity(),
       store,

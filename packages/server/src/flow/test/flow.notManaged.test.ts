@@ -25,11 +25,16 @@ function triaging(h: Rig) {
 }
 
 describe('an environment that does not manage the project (multi-environment.md § Managing a project)', () => {
-  it('refuses Run now, a pick and Triage again on the pool, which the managing environment does', () => {
+  it("refuses Run now, a pick and Triage again on the pool of a project it does not manage, naming the project", () => {
     const h = rig(HERE);
 
-    for (const event of [{ type: 'run-schedule', name: 'daily' }, { type: 'pick', ticketId: 1 }, { type: 'retriage-pool', ticketId: 1 }] as const) {
-      expect(h.send(event).refused).toMatch(/^This environment does not manage the project/);
+    h.settings = { ...h.settings, schedules: { daily: { project: 'p', playbook: 'ops:cleanup', repo: 'widgets', every: null, day: null, at: null } } };
+    const pooled = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Pooled', url: 'u5', assigned: false, pool: true, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+
+    expect(h.send({ type: 'run-schedule', name: 'daily' }).refused).toBe('Run schedules of Acme in the environment that manages it; this one does not.');
+
+    for (const event of [{ type: 'pick', ticketId: pooled.id }, { type: 'retriage-pool', ticketId: pooled.id }] as const) {
+      expect(h.send(event).refused).toBe('Work the pool of Acme in the environment that manages it; this one does not.');
     }
   });
 
@@ -162,6 +167,11 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
 
     expect(start(h, { playbook: 'support:defect' }).refused).toMatch(/is not a task playbook this environment can start/);
     expect(start(h, { playbook: 'dev:question', shown: null }).refused).toMatch(/is not a task playbook this environment can start/);
+    // A playbook of that name in another project here is not the ticket's.
+    const other = rig(HERE);
+
+    other.playbooks.set('dev:develop', { ...other.playbooks.get('dev:develop')!, project: 'contoso' });
+    expect(start(other, { playbook: 'dev:develop' }).refused).toBe('dev:develop is not a task playbook this environment can start the ticket in.');
     expect(h.store.work.findTicket('github', '4')).toBeNull();
 
     const claimed = h.store.work.insertTicket({ project: 'p', source: 'github', sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: 'u4', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
@@ -172,6 +182,6 @@ describe('Start in another environment (multi-environment.md § Starting a ticke
     start(busy, { playbook: 'dev:develop' });
     expect(start(busy).refused).toBe('The ticket already has work in this environment.');
 
-    expect(start(rig(MANAGER)).refused).toBe('This environment manages the project, so Start runs the ticket here.');
+    expect(start(rig(MANAGER)).refused).toBe('This environment manages Acme, so Start runs the ticket in it, not through Start in another environment.');
   });
 });

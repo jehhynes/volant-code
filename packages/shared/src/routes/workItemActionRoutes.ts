@@ -87,7 +87,7 @@ export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}pool-action`,
   input: expecting('Expected {pageKey, opId, ticketId, id, until?, text?, choice?, icon?, letter?, color?, pinned?, model?, mode?, prompt?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: actionIdSchema, ...control })),
   response: done,
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { ticket: 'ticketId' } },
   timeoutMs: COMMAND_MS,
 };
 
@@ -131,7 +131,7 @@ export const ROW_OPEN: Route<RowOpen, { opened: true }> = {
     },
   },
   response: objectOf<{ opened: true }>({ opened: trueSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: { workItem: 'workItemId', ticket: 'ticketId' } },
   timeoutMs: COMMAND_MS,
 };
 

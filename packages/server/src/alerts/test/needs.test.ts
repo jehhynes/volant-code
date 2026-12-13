@@ -85,7 +85,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     autoStart: true,
     harnesses: HARNESSES,
     sources: ['github'],
-    sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
+    sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: true }],
     namespaces: { github: 'dev' },
     configDir: 'C:\\Users\\me\\.volant',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { approvalOf, item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
-import { actionRowOf, pageList, pageHeader, pageProject, readModel } from '../readModel.js';
+import { actionRowOf, pageList, pageHeader, pageProject, projectCatalog, readModel, rowsOf } from '../readModel.js';
 import { runAction } from '../../work-item-actions/workActions.js';
 import type { RowOperatorEvent } from '../rows.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -112,28 +112,64 @@ describe('row order', () => {
 });
 
 describe('pageProject', () => {
-  it('names the first project with its managing environment, or none', () => {
+  it('names a project with its managing environment, or none for a key settings do not name', () => {
     const id = '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f';
 
-    expect(pageProject({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id, address: 'https://desktop.example.ts.net' } } })).toEqual({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: id });
-    expect(pageProject({ 'home-lab': { name: 'Home lab', managedBy: null } })).toEqual({ key: 'home-lab', name: 'Home lab', managedBy: null });
-    expect(pageProject({})).toBeNull();
+    expect(pageProject({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id, address: 'https://desktop.example.ts.net' } } }, 'acme-storefront')).toEqual({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: id });
+    expect(pageProject({ 'home-lab': { name: 'Home lab', managedBy: null } }, 'home-lab')).toEqual({ key: 'home-lab', name: 'Home lab', managedBy: null });
+    expect(pageProject({}, 'home-lab')).toBeNull();
   });
 });
 
 describe('pageHeader', () => {
-  it("carries the notices it is given and the read model's sources, repo roots, schedules, auto-start and harnesses", () => {
+  const PROJECTS = { acme: { name: 'ACME', managedBy: null, autoStart: false }, contoso: { name: 'Contoso', managedBy: null } };
+  const SETTINGS = { projects: PROJECTS, sessions: { autoStart: true } } as never;
+  const view = snapshot([], {
+    sourceStates: [
+      { name: 'acme-board', project: 'acme', kind: 'github', label: 'GitHub', enabled: true },
+      { name: 'contoso-desk', project: 'contoso', kind: 'zoho', label: 'Zoho Desk', enabled: false },
+    ],
+    repos: [{ name: 'acme/app', folder: 'D:/git/acme', project: 'acme' }, { name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
+    schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'contoso' }],
+  });
+  const projection = readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
+
+  it("carries the notices it is given, and the sources, repositories, schedules, auto-start and name of the project the page shows", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
-    const view = snapshot([], { autoStart: false });
-    const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
-    const projection = readModel(broken, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS);
 
-    const project = { key: 'acme-storefront', name: 'ACME Storefront', managedBy: null };
+    expect(pageHeader(projection, view, notices, SETTINGS, ['contoso'])).toEqual({
+      notices,
+      sources: [{ kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'contoso-desk: off\nClick to turn it on.', sources: [{ name: 'contoso-desk', enabled: false, project: 'contoso' }] }],
+      repos: [{ name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
+      schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'contoso' }],
+      autoStart: true,
+      harnesses: projection.harnesses,
+      project: { key: 'contoso', name: 'Contoso', managedBy: null },
+    });
+    expect(pageHeader(projection, view, [], SETTINGS, ['acme'])).toMatchObject({ sources: [{ kind: 'github' }], repos: [{ name: 'acme/app' }], schedules: [], autoStart: false, project: { key: 'acme' } });
+  });
 
-    expect(pageHeader(projection, notices, project)).toEqual({ notices, sources: projection.sources, repos: projection.repos, schedules: projection.schedules, autoStart: false, harnesses: projection.harnesses, project });
-    // The read model's own notices reach the page only through `Notices`, which stamps and filters them.
-    expect(projection.notices.map((one) => one.id)).toContain('settings');
-    expect(pageHeader(projection, [], null)).toMatchObject({ notices: [], project: null });
+  it('shows nothing of a project for a page whose projects this environment does not run', () => {
+    expect(pageHeader(projection, view, [], SETTINGS, [])).toMatchObject({ sources: [], repos: [], schedules: [], project: null });
+  });
+});
+
+describe('rowsOf and projectCatalog', () => {
+  const acme = item(1, { ticket: { ...item(1).ticket, project: 'acme' }, status: 'awaiting-approval', approval: approvalOf(1) });
+  const contoso = item(2, { ticket: { ...item(2).ticket, project: 'contoso' } });
+  const view = snapshot([acme, contoso]);
+  const groups = pageList(readModel(view, NOW, 'C:/vc/windows', LINK_KINDS, WORK_ACTIONS), view);
+
+  it("keeps only the rows of the projects a page shows, each row naming its project", () => {
+    expect(rowsOf(groups, ['contoso']).flatMap((group) => group.rows.map((row) => [row.workItemId, row.project]))).toEqual([[2, 'contoso']]);
+    expect(rowsOf(groups, []).flatMap((group) => group.rows)).toEqual([]);
+  });
+
+  it("lists every project settings name, with whether a row of it is the operator's turn", () => {
+    expect(projectCatalog({ acme: { name: 'ACME', managedBy: null }, contoso: { name: 'Contoso', managedBy: null } }, groups)).toEqual([
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: true },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false },
+    ]);
   });
 });
 

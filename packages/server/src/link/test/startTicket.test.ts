@@ -20,7 +20,7 @@ const INPUT = { opId: 'op-1', project: 'acme', source: 'github', kind: 'github',
 const ASSIGNED: Extract<TicketLookup, { assignmentKey: string | null }> = { ticket: { sourceKey: '4', ref: '#4', repo: '', sourceId: null, title: 'Issue 4', url: INPUT.url, assigned: true, pool: false, sortAt: null, enteredAt: null, keyed: true }, assignmentKey: 'I4:a1' };
 
 /** The route on environment HERE, whose project names MANAGER, with a lookup answer and a flow that makes work item 9 unless told to refuse. */
-function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { error: string; retry: boolean }; refuse?: string; owner?: string } = {}) {
+function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { error: string; retry: boolean }; refuse?: string; owner?: string; sourceProject?: string } = {}) {
   const store = migrated.open();
   stores.push(store);
   const events: FlowEvent[] = [];
@@ -29,7 +29,7 @@ function setup(over: { project?: ProjectSettings; lookup?: TicketLookup | { erro
   const lookup = over.lookup ?? ASSIGNED;
   const current = { lookup };
   const deps: StartTicketDeps = {
-    settings: () => ({ projects: { acme: over.project ?? { name: 'Acme', managedBy: { id: MANAGER, address: null } } }, sources: { github: { kind: 'github' } as never } }),
+    settings: () => ({ projects: { acme: over.project ?? { name: 'Acme', managedBy: { id: MANAGER, address: null } } }, sources: { github: { kind: 'github', project: over.sourceProject ?? 'acme' } as never } }),
     environment: () => HERE,
     withLookup: async (_source, _url, apply, settled) => (settled?.() != null ? { value: settled()! } : 'retry' in current.lookup ? (current.lookup as { error: string; retry: boolean }) : { value: apply(current.lookup as Exclude<TicketLookup, { error: string }>) }),
     ticketByUrl: () => (over.owner === undefined ? null : { source: over.owner }),
@@ -107,6 +107,8 @@ describe('start-ticket on an environment that does not manage the project', () =
     expect(await refused({ project: { name: 'Acme', managedBy: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('leaves out the managing environment') } });
     expect(await refused({ project: { name: 'Acme', managedBy: { id: HERE, address: null } } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('manages Acme') } });
     expect(await refused({}, { kind: 'zoho' })).toMatchObject({ status: 409 });
+    // A source of the name and kind in another project here is not the project's source.
+    expect(await refused({ sourceProject: 'contoso' })).toMatchObject({ status: 409, body: { error: "This machine's source github is in contoso, not acme, so it cannot start the ticket." } });
     expect(await refused({ lookup: { ...ASSIGNED, ticket: { ...ASSIGNED.ticket, assigned: false } } })).toMatchObject({ status: 409, body: { error: '#4 is not assigned to you, so it cannot start.' } });
     expect(await refused({ lookup: { ...ASSIGNED, assignmentKey: null } })).toMatchObject({ status: 409, body: { error: expect.stringContaining('no assignment key') } });
     expect(await refused({ lookup: { missing: true } })).toMatchObject({ status: 409 });

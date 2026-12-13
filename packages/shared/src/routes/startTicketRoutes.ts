@@ -58,6 +58,6 @@ export const START_TICKET: Route<StartTicket, TicketStarted> = {
     }),
   ),
   response: objectOf<TicketStarted>({ workItemId: numberSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { key: 'project' } },
   timeoutMs: COMMAND_MS,
 };

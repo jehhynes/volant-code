@@ -3,7 +3,7 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 import type { PolledTicket } from '../contract/source.js';
 import type { Session, Ticket, Triage, WorkItem } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import { playbookRefusal } from '../settings/playbook.js';
+import { inProject, playbookRefusal } from '../settings/playbook.js';
 import { failedAtTriage } from '../list/group.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
@@ -24,7 +24,7 @@ export interface StartTicketRecords {
   ticket: Pick<Ticket, 'id' | 'claimKey'> | null;
   /** Its open work items, each with its sessions and its latest triage. */
   open: readonly (Pick<WorkItem, 'id' | 'status' | 'playbook' | 'taskPrompt'> & { sessions: readonly Pick<Session, 'id'>[]; triage: Pick<Triage, 'error'> | null })[];
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
+  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>;
 }
 
 /** What the start writes: the ticket, then its work item, new or continued, and whether it queues now. */
@@ -43,7 +43,8 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
   const chosen = event.playbook;
 
   // A choice replaces the playbook the managing environment's row showed, as Start with guidance… does there.
-  if (chosen !== null && (records.playbooks.get(chosen)?.kind !== 'task' || event.shown === null || playbookRefusal(event.shown, event.source, chosen, records.playbooks) !== null)) {
+  // Here the playbook of that name must be of the ticket's project too, as it may be another's on this machine.
+  if (chosen !== null && (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, records.playbooks) !== null)) {
     return { refused: `${chosen} is not a task playbook this environment can start the ticket in.` };
   }
 

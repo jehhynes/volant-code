@@ -4,7 +4,7 @@ import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, PAIR } from '@volan
 import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -720,6 +720,36 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     await load();
   };
 
+  /** Remove project: the server takes the project out of settings.json; the dialog shows a refusal and stays open. */
+  const removeProject = async (key: string): Promise<void> => {
+    const current = state;
+
+    if (current === null || view.ask?.kind !== 'remove-project') {
+      return;
+    }
+
+    view.ask = { ...view.ask, busy: true };
+    draw();
+
+    const answer = await call(deps.post, SETTINGS_PROJECT_REMOVE, { key, version: current.config.settings.version, configDir: current.config.configDir, shape: SETTINGS_SHAPE });
+
+    if (view.ask?.kind !== 'remove-project') {
+      return;
+    }
+
+    if ('failed' in answer) {
+      const { body } = answer.failed;
+
+      view.ask = { ...view.ask, busy: false, error: Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String).join(' ') : String(body['error'] ?? 'The server did not answer.') };
+      draw();
+      return;
+    }
+
+    view.ask = null;
+    current.page = SESSIONS_PAGE;
+    await load();
+  };
+
   /** The New page's name or kind as typed. */
   const editName = (part: NamePart, text: string): void => {
     if (state !== null) {
@@ -761,6 +791,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         draw();
         focusLater(() => host.querySelector<HTMLInputElement>('[data-action="rename-project-key"]'));
         break;
+      case 'remove-project': {
+        const key = pressed.argument!;
+        const name = getAt(value, `projects.${key}.name`);
+
+        view.ask = { kind: 'remove-project', key, name: typeof name === 'string' && name !== '' ? name : key, error: null, busy: false };
+        draw();
+        focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
+        break;
+      }
       case 'manage-here':
         if (state !== null && state.config.environment !== undefined) {
           change(setAt(value, `projects.${pressed.argument!}.managedBy`, managedHere(state.config.environment)), `project:${pressed.argument!}`);
@@ -1206,6 +1245,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       if (asked?.kind === 'rename' && choice === 'rename') {
         await renameKey(asked.from, asked.to.trim());
+        return;
+      }
+
+      if (asked?.kind === 'remove-project' && choice === 'remove-project') {
+        await removeProject(asked.key);
         return;
       }
 

@@ -48,7 +48,7 @@ describe('Questions', { timeout: 20_000 }, () => {
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes", async () => {
       let counter: Questions | null = null;
       const item2 = (status: WorkItemStatus = 'running') => ({ status, sessions: [{ id: 's2' }] });
-      const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waiting(item2()) } as never] }]);
+      const context = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, project: 'p', questions: counter!.waiting(item2()) } as never] }]);
       const { service, questions, store, open, body } = context;
 
       counter = questions;
@@ -127,7 +127,7 @@ describe('Questions', { timeout: 20_000 }, () => {
     it("reads the transcript of an ended session a page selects before its hello, so its hello carries the list and the questions as they stand after the read", async () => {
       // The list's row counts the session's replies, so a list read before the transcript misses the reply it holds.
       let replies = (): number => 0;
-      const { service, questions, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, title: `${replies()} replies` } as never] }]);
+      const { service, questions, store, held, scopes, open } = setupSend(new FakeHeld(), {}, () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, project: 'p', title: `${replies()} replies` } as never] }]);
       replies = () => store.conversations.latestReplies('s2', 200).length;
       const { key, frames } = open(3);
       const before = replies();

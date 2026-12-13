@@ -2,6 +2,7 @@ import type { NewTriage } from './domain.js';
 import { focusUrl } from './focus.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Claim, Immediacy, Link, Severity, Ticket, Triage, WorkItem } from '../model.js';
+import { inProject } from '../settings/playbook.js';
 import type { TaskPlaybook, TriagePlaybook } from '../settings/playbook.js';
 import type { Anchor, SourceLink } from '../contract/source.js';
 import { triagePrompt } from '../settings/template.js';
@@ -143,7 +144,7 @@ export interface StartRecords {
   triagePlaybook: string;
   /** The source's namespace, '' when it has none; triage chooses among its task playbooks. */
   namespace: string;
-  playbooks: ReadonlyMap<string, Pick<TaskPlaybook, 'name' | 'kind' | 'description' | 'focus'> | Pick<TriagePlaybook, 'name' | 'kind' | 'rates' | 'template'>>;
+  playbooks: ReadonlyMap<string, Pick<TaskPlaybook, 'name' | 'kind' | 'description' | 'focus' | 'project'> | Pick<TriagePlaybook, 'name' | 'kind' | 'rates' | 'template'>>;
   /** `triage.timeoutSeconds`; the runner reads the harness and model when it runs. */
   timeoutSeconds: number;
   /** When earlier work acted on the ticket's activity, for a work item. */
@@ -166,7 +167,7 @@ export function startTriage(records: StartRecords, now: number): StartChanges {
   }
 
   const choices = [...playbooks.values()].flatMap((candidate) =>
-    candidate.kind === 'task' && candidate.name.startsWith(prefix) ? [{ name: candidate.name, description: candidate.description, focus: candidate.focus }] : [],
+    candidate.kind === 'task' && candidate.name.startsWith(prefix) && inProject(candidate, ticket.project) ? [{ name: candidate.name, description: candidate.description, focus: candidate.focus }] : [],
   );
 
   if (choices.length === 0) {

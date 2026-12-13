@@ -37,7 +37,7 @@ export const HELD_LIST: Route<Record<string, never>, { held: HeldView[] }> = {
       objectOf<HeldView>({ session: stringSchema, item: stringSchema, workItemId: absentOr(nullOr(integerSchema)), nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema }),
     ),
   }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -50,7 +50,7 @@ export const HELD_STOP: Route<{ id: string }, { stopped: string }> = {
   path: `${PAGE_COMMAND_PATH}held-stop`,
   input: heldId,
   response: objectOf<{ stopped: string }>({ stopped: stringSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { session: 'id' } },
   timeoutMs: COMMAND_MS,
 };
 
@@ -63,6 +63,6 @@ export const HOLDER_RESTART: Route<{ detail: string }, { started: true }> = {
   path: `${PAGE_COMMAND_PATH}page-holder-restart`,
   input: expecting('Expected {pageKey, detail}.', objectOf<{ detail: string }>({ detail: stringSchema })),
   response: objectOf<{ started: true }>({ started: trueSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

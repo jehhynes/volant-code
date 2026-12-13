@@ -12,8 +12,8 @@ import { artifactSchema } from './fileRoutes.js';
 import type { ArtifactView } from './fileRoutes.js';
 import { SCHEME_CHOICES } from '../settings/backgroundScheme.js';
 import type { BackgroundScheme, SchemeChoice } from '../settings/backgroundScheme.js';
-import { pageGroupSchema, pageHeaderSchema } from './listHeaderRoutes.js';
-import type { InfoNotice, PageGroup, PageHeader } from './listHeaderRoutes.js';
+import { pageGroupSchema, pageHeaderSchema, projectEntrySchema } from './listHeaderRoutes.js';
+import type { InfoNotice, PageGroup, PageHeader, ProjectEntry } from './listHeaderRoutes.js';
 import { questionsSchema } from './questionRoutes.js';
 import type { QuestionsView } from './questionRoutes.js';
 import { scopeSchema, workItemEntrySchema } from './selectionRoutes.js';
@@ -72,6 +72,8 @@ export interface Hello {
   icon?: string;
   groups?: PageGroup[];
   header?: PageHeader;
+  /** The projects the environment runs, which the selector's menu lists; absent from an older server. */
+  projects?: ProjectEntry[];
   scope?: ScopeView | null;
   sessions?: SessionView[];
   items?: ItemView[];
@@ -95,6 +97,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     icon: absentOr(stringSchema),
     groups: absentOr(arrayOf(pageGroupSchema)),
     header: absentOr(pageHeaderSchema),
+    projects: absentOr(arrayOf(projectEntrySchema)),
     scope: absentOr(nullOr(scopeSchema)),
     sessions: absentOr(arrayOf(sessionSchema)),
     items: absentOr(arrayOf(itemSchema)),
@@ -110,9 +113,9 @@ export const HELLO: StreamEvent<'hello', Hello> = {
 };
 
 /** The page's list, with its header when the server has one. */
-export const LIST: StreamEvent<'list', { groups?: PageGroup[]; header?: PageHeader }> = {
+export const LIST: StreamEvent<'list', { groups?: PageGroup[]; header?: PageHeader; projects?: ProjectEntry[] }> = {
   name: 'list',
-  payload: objectOf<{ groups?: PageGroup[]; header?: PageHeader }>({ groups: absentOr(arrayOf(pageGroupSchema)), header: absentOr(pageHeaderSchema) }),
+  payload: objectOf<{ groups?: PageGroup[]; header?: PageHeader; projects?: ProjectEntry[] }>({ groups: absentOr(arrayOf(pageGroupSchema)), header: absentOr(pageHeaderSchema), projects: absentOr(arrayOf(projectEntrySchema)) }),
 };
 
 export const SCOPE: StreamEvent<'scope', { scope?: ScopeView | null }> = { name: 'scope', payload: objectOf<{ scope?: ScopeView | null }>({ scope: absentOr(nullOr(scopeSchema)) }) };

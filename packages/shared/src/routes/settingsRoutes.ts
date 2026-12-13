@@ -166,7 +166,7 @@ export const SETTINGS_READ: Route<{ shape?: number }, EditorConfig> = {
   input: object('Expected {shape?}.', shapeOf),
   // The file and its folder must be named; the editor's offers default to none.
   response: object('Expected {settings, configDir, harnesses}.', (body) => (isObject(body['settings']) && typeof body['settings']['path'] === 'string' && typeof body['configDir'] === 'string' ? parseConfig(body) : null)),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -176,7 +176,7 @@ export const SETTINGS_CHECK: Route<{ settings: unknown; shape?: number }, Settin
   path: `${PAGE_COMMAND_PATH}page-settings-check`,
   input: object('Expected {settings, shape?}.', (body) => ('settings' in body ? { settings: body['settings'], ...shapeOf(body) } : null)),
   response: object('Expected {issues}, each with path, message and scope.', (body) => (Array.isArray(body['issues']) && body['issues'].every(isIssue) ? { issues: body['issues'] } : null)),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -193,7 +193,7 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
       : null;
   }),
   response: object('Expected {saved, version}.', (body) => (body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'] } : null)),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -221,7 +221,32 @@ export const SETTINGS_PROJECT_RENAME: Route<ProjectRename, SettingsSaved> = {
       : null;
   }),
   response: SETTINGS_SAVE.response,
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** A project to remove, and the settings.json version and config folder the editor read. */
+export type ProjectRemove = {
+  key: string;
+  version: string | null;
+  configDir?: string;
+  shape?: number;
+};
+
+/**
+ * Removes a project from settings.json on this machine. The server refuses with 409 and `{errors}` while a source, repository, playbook or
+ * schedule names it or a work item of it is not done, or when the file changed since `version`.
+ */
+export const SETTINGS_PROJECT_REMOVE: Route<ProjectRemove, SettingsSaved> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}settings-project-remove`,
+  input: object('Expected {key, version, shape?}.', (body) => {
+    const { key, version } = body;
+
+    return typeof key === 'string' && (version === null || typeof version === 'string') ? { key, version, ...(typeof body['configDir'] === 'string' ? { configDir: body['configDir'] } : {}), ...shapeOf(body) } : null;
+  }),
+  response: SETTINGS_SAVE.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 

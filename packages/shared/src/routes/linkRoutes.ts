@@ -165,7 +165,7 @@ export const LINK_CODE: Route<Record<string, never>, LinkCode> = {
   path: `${PAGE_COMMAND_PATH}link-code`,
   input: nothing,
   response: objectOf<LinkCode>({ code: stringSchema, host: stringSchema, projects: arrayOf(stringSchema), expiresAt: numberSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -178,7 +178,7 @@ export const LINKS: Route<Record<string, never>, LinksView> = {
     grants: arrayOf(objectOf<LinkGrantView>({ environment: stringSchema, machine: stringSchema, login: nullOr(stringSchema), projects: arrayOf(stringSchema), createdAt: numberSchema, usedAt: numberSchema })),
     peers: arrayOf(objectOf<LinkPeerView>({ project: stringSchema, manager: stringSchema, address: nullOr(stringSchema), paired: booleanSchema, waiting: numberSchema, waitingSince: nullOr(numberSchema), lastError: nullOr(stringSchema) })),
   }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -188,7 +188,7 @@ export const LINK_REVOKE: Route<{ environment: string }, { revoked: number }> = 
   path: `${PAGE_COMMAND_PATH}link-revoke`,
   input: expecting('Expected {pageKey, environment}.', objectOf<{ environment: string }>({ environment: id })),
   response: objectOf<{ revoked: number }>({ revoked: numberSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -198,7 +198,7 @@ export const LINK_PAIR_WITH: Route<{ project: string; code: string }, LinksView>
   path: `${PAGE_COMMAND_PATH}link-pair`,
   input: expecting('Expected {pageKey, project, code}.', objectOf<{ project: string; code: string }>({ project: textOf(100), code: textOf(20) })),
   response: LINKS.response,
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: 2 * COMMAND_MS,
 };
 
@@ -208,6 +208,6 @@ export const LINK_FORGET: Route<{ project: string }, LinksView> = {
   path: `${PAGE_COMMAND_PATH}link-forget`,
   input: expecting('Expected {pageKey, project}.', objectOf<{ project: string }>({ project: textOf(100) })),
   response: LINKS.response,
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

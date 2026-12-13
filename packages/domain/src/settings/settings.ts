@@ -178,6 +178,8 @@ export interface RepoEntry {
   name: string;
   folder: string;
   base?: string;
+  /** The key of the project it belongs to, as parsed settings give it; a repository built by hand, as in a test, may leave it out. */
+  project?: string;
 }
 
 /** A `repos` entry's name: lowercase letters, digits, `.`, `_` and `-`, with at most one `/`, such as `acme/app`. */
@@ -622,7 +624,7 @@ function parseRepos(read: Reader, value: unknown, projects: Readonly<Record<stri
     }
 
     if (named && placed && (base === '' || validBaseName(base))) {
-      repos.push({ name, folder, ...(base === '' ? {} : { base }) });
+      repos.push({ name, folder, ...(base === '' ? {} : { base }), ...(project === null ? {} : { project }) });
     }
   });
 
@@ -908,10 +910,6 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null,
       ...(entry['autoStart'] === undefined ? {} : { autoStart: read.boolean(entry, 'autoStart', path, true) }),
     };
-  }
-
-  if (Object.keys(projects).length > 1) {
-    read.warn('projects', `Settings lists ${Object.keys(projects).length} projects. Volant Code supports one project for now. Keep one project entry.`);
   }
 
   return projects;

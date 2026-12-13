@@ -423,7 +423,7 @@ export const MARK_VIEWED: Route<ViewedTick, { path: string; hash: string; viewed
 
 export type PullState = 'open' | 'merged' | 'closed' | 'queued';
 
-const browse = { localOnly: false, scope: 'browse' } as const;
+const browse = { localOnly: false, scope: 'browse', project: 'page' } as const;
 
 /** A repository route's twin in the worktree browser, under `browse/`, which reads any worktree of a repository in Settings and has no ticks. */
 function inBrowser<R extends { path: string; access: object }>(route: R): R {

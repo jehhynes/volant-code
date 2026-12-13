@@ -74,8 +74,8 @@ export function applyClaim(store: ClaimStore, event: ClaimEvent, now: number, pr
  * Releases each claim whose reporting work item is done or deleted, and gives a still-assigned ticket a work item, so no ticket stays hidden
  * after its reporting work item ends.
  */
-/** `creates`: whether a released ticket still assigned gets a new work item, which only the managing environment makes by itself. */
-export function releaseUnownedClaims(store: ClaimStore, now: number, creates = true): void {
+/** `manages`: whether a released ticket of the project, still assigned, gets a new work item, which only the managing environment makes by itself. */
+export function releaseUnownedClaims(store: ClaimStore, now: number, manages: (project: string) => boolean = () => true): void {
   for (const ticket of store.work.claimedTickets()) {
     // Another environment's claim ends only when the source's read finds the assignment changed or gone.
     if (store.claims.environmentOf(ticket.id, ticket.claimKey!) !== null) {
@@ -92,7 +92,7 @@ export function releaseUnownedClaims(store: ClaimStore, now: number, creates = t
     store.work.releaseClaim(ticket.id);
 
     if (ticket.assigned) {
-      applyArrival(store, ticket.id, now, creates);
+      applyArrival(store, ticket.id, now, manages(ticket.project));
     }
   }
 }

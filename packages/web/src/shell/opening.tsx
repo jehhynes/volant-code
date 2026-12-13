@@ -5,6 +5,7 @@ import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
 import { HeaderActionsContext } from '../conversation/header.js';
 import { WorkItemIcon } from './workItemIcon.js';
+import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
 
 /** The work item being opened, and why it could not be, or null while it opens. */
 export interface Opening {
@@ -42,16 +43,21 @@ export interface OpeningActions {
 
 export function renderOpening(opening: Opening, actions: OpeningActions): VNode {
   if (opening.error !== null) {
+    // A work item of a project the page does not show opens on no retry, so Back is its one action.
+    const retries = opening.error !== OTHER_PROJECT;
+
     return (
       <div class="opening-failed" role="alert">
         <h3>This work item did not open</h3>
         <p class="opening-why">{opening.error}</p>
         <div class="opening-actions">
-          <button type="button" class="conn-primary" data-action="open-retry" onClick={actions.retry}>
-            <WorkItemIcon />
-            Try again
-          </button>
-          <button type="button" class="opening-back" data-action="open-back" onClick={actions.back}>
+          {retries ? (
+            <button type="button" class="conn-primary" data-action="open-retry" onClick={actions.retry}>
+              <WorkItemIcon />
+              Try again
+            </button>
+          ) : null}
+          <button type="button" class={retries ? 'opening-back' : 'conn-primary'} data-action="open-back" onClick={actions.back}>
             Back to the list
           </button>
         </div>

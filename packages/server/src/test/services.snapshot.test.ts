@@ -93,7 +93,7 @@ describe('Services', () => {
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
     const { store, holder, source, services, activity } = setup(cfg);
 
-    expect(services.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup' }]);
+    expect(services.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup', project: 'p' }]);
 
     for (const run of [1, 2]) {
       expect(services.flow.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
@@ -164,7 +164,7 @@ describe('Services', () => {
     expect(services.sources.setEnabled('github', false)).toBeNull();
     expect(store.enabledSources()).toEqual(new Set());
     expect(services.snapshot().pool).toEqual([]);
-    expect(services.snapshot().sourceStates).toEqual([{ name: 'github', kind: 'github', label: 'github', enabled: false }]);
+    expect(services.snapshot().sourceStates).toEqual([{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: false }]);
     expect(services.snapshot().namespaces).toEqual({ github: 'dev' });
     expect(services.sources.setEnabled('zoho', true)).toBe('settings.json has no source named zoho.');
     expect(services.sources.setEnabled('adhoc', true)).toBe('settings.json has no source named adhoc.');
@@ -312,7 +312,7 @@ describe('Services', () => {
     expect(store.enabledSources()).toEqual(new Set());
 
     services.config.apply(config());
-    expect(services.snapshot().sourceStates).toEqual([{ name: 'github', kind: 'github', label: 'github', enabled: false }]);
+    expect(services.snapshot().sourceStates).toEqual([{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: false }]);
   });
 
   it('reports a source whose kind has no plugin', () => {
@@ -330,8 +330,8 @@ describe('Services', () => {
     const { services, store, source } = setup(cfg, undefined, undefined, undefined, { 'widgets-dashboard': dashboard });
 
     expect(services.snapshot().sourceStates).toEqual([
-      { name: 'github', kind: 'github', label: 'github', enabled: true },
-      { name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true },
+      { name: 'github', project: 'p', kind: 'github', label: 'github', enabled: true },
+      { name: 'widgets-dashboard', project: 'p', kind: 'github', label: 'github', enabled: true },
     ]);
 
     source.result = { tickets: [issue('63')] };

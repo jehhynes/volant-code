@@ -53,7 +53,7 @@ const worktreeRow = viewOf<WorktreeRow>({
 });
 
 const page = { localOnly: false, scope: 'work-item' } as const;
-const browse = { localOnly: false, scope: 'browse' } as const;
+const browse = { localOnly: false, scope: 'browse', project: 'page' } as const;
 
 /** `GET worktrees`: the shown work item's worktrees, each with its branch, uncommitted count and dot; it changes nothing. */
 export const WORKTREES: Route<Record<string, never>, WorktreesView, 'GET'> = {
@@ -224,6 +224,6 @@ export const BROWSE_OPEN_CODE: Route<{ wt: string }, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}browse/open-code`,
   input: objectOf<{ wt: string }>({ wt: text }),
   response: objectOf<{ done: true }>({ done: trueSchema }),
-  access: { localOnly: true, scope: 'browse' },
+  access: { localOnly: true, scope: 'browse', project: 'page' },
   timeoutMs: COMMAND_MS,
 };

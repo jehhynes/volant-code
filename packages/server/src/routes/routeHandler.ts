@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
-import type { Route, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@volant/shared/routes/route';
+import type { Route, ArtifactRoute, ControlRoute, DownloadRoute, FileRoute, ProjectInput, PublicReadRoute, RefusalCode, StreamRoute, UploadRoute } from '@volant/shared/routes/route';
 import type { PageOrigin } from '../access/pageAccess.js';
 import { checkScope } from '../access/pageScopes.js';
 import type { PageScope, ScopeIds, ScopeRefusal, ScopeSource, SessionScope, WorkItemScope } from '../access/pageScopes.js';
@@ -92,7 +92,7 @@ export function handleRoute<I, O>(route: Route<I, O> | ControlRoute<I, O> | Publ
       return { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } };
     }
 
-    return handle(input.value, context);
+    return projectRefusal(route, input.value, context) ?? handle(input.value, context);
   };
 
   return { route, answer: route.response === 'download' || route.access.cookie === 'optional' ? answer : async (body, context) => answer(body, context) };
@@ -103,6 +103,13 @@ function declares(route: { path: string; access: { scope: string } }, ...scopes:
   if (!scopes.includes(route.access.scope)) {
     throw new Error(`${route.path} declares the ${route.access.scope} scope, which this handler does not take.`);
   }
+}
+
+/** The router's check of a `page` or `browse` route's input against the page's projects (`Access.project`): why not, or null to go on. */
+function projectRefusal(route: { access: { scope: string; project?: ProjectInput } }, input: unknown, context: RouteContext): ScopeRefusal | null {
+  const declared = route.access.project;
+
+  return (route.access.scope !== 'page' && route.access.scope !== 'browse') || declared === undefined ? null : (context.scopes?.projectRefusal?.(context.key, declared, input) ?? null);
 }
 
 /** The router's check of a scoped route's input against the page's scope: the checked scope, or why not. */
@@ -270,7 +277,7 @@ export function handleBrowseRoute<I, O>(route: Route<I, O>, handle: (input: I, c
     answer: async (body, context) => {
       const input = route.input.parse(body);
 
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : (projectRefusal(route, input.value, context) ?? handle(input.value, context));
     },
   };
 }
@@ -284,7 +291,7 @@ export function handleBrowseFile<I>(route: FileRoute<I>, handle: (input: I, cont
     answer: async (query, context) => {
       const input = route.input.parse(query);
 
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : (projectRefusal(route, input.value, context) ?? handle(input.value, context));
     },
   };
 }
@@ -298,7 +305,7 @@ export function handlePageUpload<I, O>(route: UploadRoute<I, O>, handle: (input:
     answer: async (query, context, bytes = Buffer.alloc(0)) => {
       const input = route.input.parse(query);
 
-      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, bytes, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : (projectRefusal(route, input.value, context) ?? handle(input.value, bytes, context));
     },
   };
 }

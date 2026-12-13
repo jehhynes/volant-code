@@ -21,9 +21,9 @@ export function ProjectBar({ list }: { list: Pick<ListSlice, 'projects' | 'proje
 
   return (
     <div class="project-bar">
-      {twice ? <p class="project-notice">The environments of this project name different managing environments; make their Settings › Projects agree.</p> : null}
+      {twice ? <p class="project-notice">{`${name}: its environments name different managing environments; make their Settings › Projects agree before starting its work in another environment.`}</p> : null}
       {leftOut.length === 0 ? null : <p class="project-notice">{`${name}: set managedBy in Settings › Projects on ${listed(leftOut)} before starting work in another environment.`}</p>}
-      {unmanaged ? <p class="project-notice">The environment that manages this project is not reached: its sources and auto-start cannot be changed from here.</p> : null}
+      {unmanaged ? <p class="project-notice">{`${name}: the environment that manages it is not reached, so its sources and auto-start cannot be changed from here.`}</p> : null}
     </div>
   );
 }

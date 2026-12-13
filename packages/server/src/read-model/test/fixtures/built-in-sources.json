@@ -76,16 +76,19 @@
   "repos": [
     {
       "name": "app",
-      "folder": "D:/git/app"
+      "folder": "D:/git/app",
+      "project": "p"
     },
     {
       "name": "scratch",
-      "folder": "D:/scratch"
+      "folder": "D:/scratch",
+      "project": "p"
     }
   ],
   "sourceStates": [
     {
       "name": "github",
+      "project": "p",
       "kind": "github",
       "label": "GitHub",
       "enabled": true

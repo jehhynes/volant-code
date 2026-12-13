@@ -4,9 +4,9 @@ import { workIconShapes } from './workIcons.js';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { LinkState } from '@volant/domain/contract/linkKind';
-import type { InfoNotice, PageNotice, PageProject, PageRow as WirePageRow, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
-import { soleProject } from '@volant/domain/settings/settings';
-import type { ProjectSettings } from '@volant/domain/settings/settings';
+import type { InfoNotice, PageNotice, PageProject, PageRow as WirePageRow, PageRowIssue, ProjectEntry, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import { autoStartOf } from '@volant/domain/settings/settings';
+import type { ProjectSettings, Settings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, ownPrompt, turnOf } from '@volant/domain/list/group';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
@@ -54,6 +54,7 @@ export interface HeldRow {
 export interface PageRow extends WirePageRow {
   questions: number;
   order: number[];
+  project: string;
 }
 
 /** A piece of a row's third line. */
@@ -83,7 +84,7 @@ export interface SourceGroup {
   enabled: boolean;
   /** The icon's tooltip: each source and whether it is polled, then what a click does. */
   title: string;
-  sources: { name: string; enabled: boolean }[];
+  sources: { name: string; enabled: boolean; project: string }[];
 }
 
 /** What the page's list header shows besides the list: the bell's notices, the source icons and what More Actions offers. */
@@ -92,15 +93,15 @@ export interface PageHeader {
   notices: PageNotice[];
   /** The configured sources but ad-hoc, by kind in order of first appearance, as the header's icons show them. */
   sources: SourceGroup[];
-  /** The repositories in settings, in the order New session offers them. */
-  repos: Array<{ name: string; folder: string }>;
-  /** The schedules the New session form can run now. */
-  schedules: { name: string; playbook: string }[];
-  /** `sessions.autoStart`, which the header's switch shows and sets. */
+  /** The repositories in settings, in the order New session offers them, each with its project's key. */
+  repos: Array<{ name: string; folder: string; project?: string }>;
+  /** The schedules the New session form can run now, each with its project's key. */
+  schedules: { name: string; playbook: string; project: string }[];
+  /** The project's `autoStart` (`autoStartOf`), which the header's switch shows and sets. */
   autoStart: boolean;
   /** The registered harnesses, in display order, whose marks the conversation picker draws. */
   harnesses: HarnessDescriptor[];
-  /** The environment's project, null when its settings name none. */
+  /** The project the page shows here, null when this environment runs none of the page's projects or settings name none. */
   project: PageProject | null;
 }
 
@@ -169,17 +170,52 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
   }));
 }
 
-/** The page's list header, from the read model, so the header and the list agree; the New session form asks `page-folders` for its folders. */
-export function pageHeader(model: Omit<PageHeader, 'notices' | 'project'>, notices: PageNotice[], project: PageProject | null): PageHeader {
-  return { notices, sources: model.sources, repos: model.repos, schedules: model.schedules, autoStart: model.autoStart, harnesses: model.harnesses, project };
+/**
+ * The list header of a page that shows the projects `shown`, from the snapshot the read model was built from, so the header and the list agree:
+ * those projects' sources, repositories and schedules, the auto-start of the first, and the project it names; the New session form asks
+ * `page-folders` for its folders. The bell's notices are the environment's.
+ */
+export function pageHeader(
+  model: Pick<PageHeader, 'harnesses'>,
+  snapshot: Pick<Snapshot, 'sourceStates' | 'repos' | 'schedules'>,
+  notices: PageNotice[],
+  settings: Pick<Settings, 'projects' | 'sessions'>,
+  shown: readonly string[],
+): PageHeader {
+  const first = shown[0] ?? null;
+
+  return {
+    notices,
+    sources: sourceGroups(snapshot.sourceStates.filter((source) => shown.includes(source.project))),
+    // A repository settings did not stamp, as one built by hand, shows in every project.
+    repos: snapshot.repos.filter((repo) => repo.project === undefined || shown.includes(repo.project)).map(({ name, folder, project }) => ({ name, folder, ...(project === undefined ? {} : { project }) })),
+    schedules: snapshot.schedules.filter((schedule) => shown.includes(schedule.project)),
+    autoStart: autoStartOf(settings, first),
+    harnesses: model.harnesses,
+    project: first === null ? null : pageProject(settings.projects, first),
+  };
 }
 
-/** The environment's project as the page names it: the first the settings name (Settings › Projects creates one), null with none. */
-export function pageProject(projects: Readonly<Record<string, ProjectSettings>>): PageProject | null {
-  const key = soleProject(projects);
-  const project = key === null ? undefined : projects[key];
+/** Project `key` as the page names it: its key, its name and the ID of its managing environment, null when left out; null for a key settings do not name. */
+export function pageProject(projects: Readonly<Record<string, ProjectSettings>>, key: string): PageProject | null {
+  const project = projects[key];
 
-  return key === null || project === undefined ? null : { key, name: project.name, managedBy: project.managedBy?.id ?? null };
+  return project === undefined ? null : { key, name: project.name, managedBy: project.managedBy?.id ?? null };
+}
+
+/**
+ * The projects this environment runs, as every page's menu lists them: each with whether a row of it is the operator's turn, which its stripe
+ * says, as a needs-you alert does; the selector's amber dot shows it for a project the page does not show.
+ */
+export function projectCatalog(projects: Readonly<Record<string, ProjectSettings>>, groups: readonly PageListGroup[]): ProjectEntry[] {
+  const waiting = new Set(groups.flatMap((group) => group.rows.filter((row) => row.stripe !== null).map((row) => row.project)));
+
+  return Object.keys(projects).map((key) => ({ ...pageProject(projects, key)!, waiting: waiting.has(key) }));
+}
+
+/** The groups of `groups` with only the rows of the projects `shown`. */
+export function rowsOf(groups: readonly PageListGroup[], shown: readonly string[]): PageListGroup[] {
+  return groups.map((group) => ({ ...group, rows: group.rows.filter((row) => shown.includes(row.project)) }));
 }
 
 /** The row listed for `target`, or null when no group lists it. */
@@ -232,6 +268,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
   return {
     workItemId: 'status' in entry ? entry.id : null,
     ticketId: 'status' in entry ? null : entry.ticket.id,
+    project: entry.ticket.project,
     title: 'status' in entry ? shownTitle(entry, entry.ticket) : entry.ticket.title,
     ...('status' in entry && entry.name != null ? { sourceTitle: entry.ticket.title } : {}),
     ...('status' in entry ? lookOf(entry) : {}),
@@ -281,7 +318,7 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
   const kinds = [...new Set(states.map((state) => state.kind))];
 
   return kinds.map((kind) => {
-    const sources = states.filter((state) => state.kind === kind).map(({ name, enabled, lookup }) => ({ name, enabled, ...(lookup === true ? { lookup } : {}) }));
+    const sources = states.filter((state) => state.kind === kind).map(({ name, enabled, lookup, project }) => ({ name, enabled, ...(lookup === true ? { lookup } : {}), project }));
     const lines = sources.map((source) => `${source.name}: ${source.enabled ? 'on' : 'off'}`);
     const only = sources.length === 1 ? sources[0]! : null;
     const action = only === null ? 'Click to choose which are on.' : only.enabled ? 'Click to turn it off.' : 'Click to turn it on.';

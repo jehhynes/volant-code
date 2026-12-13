@@ -1418,7 +1418,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
         },
         {
           "name": "dev:claude-plan",
@@ -1437,7 +1438,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
         },
         {
           "name": "dev:codex-auto",
@@ -1456,7 +1458,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
         },
         {
           "name": "dev:no-provider",
@@ -1473,14 +1476,16 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
         },
         {
           "name": "dev:triage-codex-manual",
           "description": "Triage",
           "kind": "triage",
           "rates": false,
-          "template": "Choose"
+          "template": "Choose",
+          "project": "p"
         }
       ],
       "playbookErrors": [
@@ -1662,7 +1667,8 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
         },
         {
           "name": "dev:plan",
@@ -1679,14 +1685,16 @@
           "approvalSends": false,
           "returnOf": [],
           "focus": null,
-          "template": "Work on {{ticket.title}}"
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
         },
         {
           "name": "dev:triage-manual",
           "description": "Triage",
           "kind": "triage",
           "rates": false,
-          "template": "Choose"
+          "template": "Choose",
+          "project": "p"
         }
       ],
       "playbookErrors": [

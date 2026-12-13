@@ -56,6 +56,11 @@ export class PageTargets {
     return surface === 'system' ? null : (this.#latest((page) => page.notifies && page.installed) ?? (surface === 'web' ? this.#latest((page) => page.notifies) : null));
   }
 
+  /** The page used last, whatever it may show; null with none open. */
+  latest(): string | null {
+    return this.#latest(() => true);
+  }
+
   #latest(test: (page: { installed: boolean; at: number; notifies: boolean }) => boolean): string | null {
     let found: [string, number] | null = null;
 

@@ -41,7 +41,7 @@ export interface StreamOwners {
   readonly environments: { of(address: string): StreamEnvironment | null };
   /** The address of the shown environment, whose stream alone changes the work item shown; null for the page's own. */
   shown(): string | null;
-  readonly list: Pick<ListSlice, 'apply' | 'projectOf' | 'projects' | 'openProject' | 'project'>;
+  readonly list: Pick<ListSlice, 'apply' | 'projectOf' | 'project'>;
   readonly webSettings: Pick<WebSettingsSlice, 'apply'>;
   readonly session: Pick<SessionSlice, 'apply' | 'scope' | 'state'>;
   readonly tabs: Pick<TabCommands, 'apply'>;
@@ -77,25 +77,28 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
   /** A row key or place's environment ID for the shown environment: null for the page's own. */
   const routeIdOf = (environment: Environment, id: string | null): string | null => (environment.own ? null : (id ?? environment.id));
 
-  /** Says the work items that became the operator's turn, from any environment: the project names them when the page reaches more than one. */
+  /**
+   * Says the work items that became the operator's turn, from any environment; each server sends only those of the project the page shows,
+   * and one of an earlier build, which runs one project, is heard only while that is the project shown.
+   */
   const announceNeeds = (environment: Environment, items: ReadonlyArray<{ workItemId: number; message: string }>, sound: boolean): void => {
-    const project = list.projectOf(environment.address);
-    const named = (text: string): string => (project === null || list.projects().length < 2 ? text : `${project.name}: ${text}`);
-    const open = (workItemId: number): void => {
-      // A work item of a project not shown opens with its project.
-      if (project !== null && list.project() !== project.key) list.openProject(project.key);
-      void selecting.select(workItemId, null, false, addressOf(environment));
-    };
+    const shows = list.projectOf(environment.address);
+
+    if (shows !== null && shows.key !== list.project()) {
+      return;
+    }
+
+    const open = (workItemId: number): void => void selecting.select(workItemId, null, false, addressOf(environment));
     const last = items.at(-1);
     const link = owners.environments.of(environment.address)?.link;
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
     if (last !== undefined) {
-      toast.show(named(needsText(last.message)), 'info', () => open(last.workItemId));
+      toast.show(needsText(last.message), 'info', () => open(last.workItemId));
     }
 
     notifyNeeds(
-      items.map((item) => ({ ...item, message: named(item.message) })),
+      items,
       open,
       (workItemId) => `${tag}${workItemId}`,
     );
@@ -209,13 +212,6 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
     if (reconnected) {
       rebound = false;
-    }
-
-    // A work item opened from an address or an alert shows with its project.
-    if (type === 'hello' && scope?.workItemId != null) {
-      const project = list.projectOf(environment.address);
-
-      if (project !== null && list.project() !== project.key) list.openProject(project.key);
     }
 
     // The work item being opened has come: its conversation replaces the placeholder.

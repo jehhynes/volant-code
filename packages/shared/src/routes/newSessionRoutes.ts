@@ -50,7 +50,7 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
     lists: absentOr(recordOf(objectOf<NonNullable<HarnessList['lists']>[string]>({ ownProvider: absentOr(stringSchema), providers: arrayOf(modelProviderSchema), models: arrayOf(shownModelSchema) }))),
     defaults: absentOr(recordOf(modelPreferenceSchema)),
   }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -90,7 +90,7 @@ export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListin
   path: `${PAGE_COMMAND_PATH}page-folders`,
   input: expecting('Expected {pageKey, path?}.', objectOf<{ path: string | null }>({ path: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   response: { parse: (value) => (isObject(value) && 'path' in value ? listing.parse(value) : places.parse(value)) },
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -152,7 +152,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
     }),
   ),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -205,7 +205,7 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
   path: `${PAGE_COMMAND_PATH}page-adhoc`,
   input: expecting('Expected {pageKey, opId, schedule}.', objectOf({ opId: opIdSchema, schedule: stringSchema })),
   response: objectOf<{ done: true; workItemId: number }>({ done: trueSchema, workItemId: numberSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { schedule: 'schedule' } },
   timeoutMs: COMMAND_MS,
 };
 

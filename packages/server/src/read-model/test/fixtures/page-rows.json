@@ -8,6 +8,7 @@
       {
         "workItemId": 29,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <29>",
         "priority": null,
         "time": {
@@ -172,6 +173,7 @@
       {
         "workItemId": 30,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <30>",
         "priority": null,
         "time": {
@@ -336,6 +338,7 @@
       {
         "workItemId": 31,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <31>",
         "priority": null,
         "time": {
@@ -500,6 +503,7 @@
       {
         "workItemId": 23,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <23>",
         "priority": null,
         "time": {
@@ -685,6 +689,7 @@
       {
         "workItemId": 25,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <25>",
         "priority": null,
         "time": {
@@ -860,6 +865,7 @@
       {
         "workItemId": 32,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <32>",
         "priority": null,
         "time": {
@@ -1055,6 +1061,7 @@
       {
         "workItemId": 34,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <34>",
         "priority": null,
         "time": {
@@ -1251,6 +1258,7 @@
       {
         "workItemId": 35,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <35>",
         "priority": null,
         "time": {
@@ -1429,6 +1437,7 @@
       {
         "workItemId": 24,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <24>",
         "priority": null,
         "time": {
@@ -1624,6 +1633,7 @@
       {
         "workItemId": 33,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <33>",
         "priority": null,
         "time": {
@@ -1819,6 +1829,7 @@
       {
         "workItemId": 36,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <36>",
         "priority": null,
         "time": {
@@ -1992,6 +2003,7 @@
       {
         "workItemId": 21,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <21>",
         "priority": null,
         "time": {
@@ -2159,6 +2171,7 @@
       {
         "workItemId": 22,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <22>",
         "priority": null,
         "time": {
@@ -2322,6 +2335,7 @@
       {
         "workItemId": null,
         "ticketId": 40,
+        "project": "p",
         "title": "Issue <40>",
         "priority": null,
         "time": null,
@@ -2388,6 +2402,7 @@
       {
         "workItemId": null,
         "ticketId": 41,
+        "project": "p",
         "title": "Issue <41>",
         "priority": null,
         "time": null,
@@ -2460,6 +2475,7 @@
       {
         "workItemId": null,
         "ticketId": 43,
+        "project": "p",
         "title": "Issue <43>",
         "priority": null,
         "time": null,
@@ -2534,6 +2550,7 @@
       {
         "workItemId": 28,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <28>",
         "priority": null,
         "time": {
@@ -2704,6 +2721,7 @@
       {
         "workItemId": null,
         "ticketId": 42,
+        "project": "p",
         "title": "Issue <42>",
         "priority": null,
         "time": null,
@@ -2784,6 +2802,7 @@
       {
         "workItemId": 26,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <26>",
         "priority": null,
         "time": {
@@ -2943,6 +2962,7 @@
       {
         "workItemId": 27,
         "ticketId": null,
+        "project": "p",
         "title": "Issue <27>",
         "priority": null,
         "time": {

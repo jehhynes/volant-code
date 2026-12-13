@@ -471,6 +471,11 @@ export class WorkQueries {
     this.#statements.prepared('UPDATE tickets SET project = ? WHERE project = ?').run(to, from);
   }
 
+  /** How many work items of project `key`'s tickets are not done, which Remove project refuses while there are any. */
+  openInProject(key: string): number {
+    return (this.#statements.prepared("SELECT COUNT(*) AS open FROM workItems w JOIN tickets t ON t.id = w.ticketId WHERE t.project = ? AND w.status != 'done'").get(key) as { open: number }).open;
+  }
+
   /** The schedule's ticket. */
   scheduleTicket(name: string): Ticket | null {
     return this.findTicket(SCHEDULE_SOURCE, name);

@@ -1,5 +1,5 @@
-// Rename key (Settings › Project settings): one machine's own act, which gives a project a new key in its tickets and settings.json, so two
-// machines that both hold the key stop sharing it.
+// Rename key and Remove project (Settings › Project settings): each one machine's own act. Rename key gives a project a new key in its tickets
+// and settings.json, so two machines that both hold the key stop sharing it; Remove project takes an empty project out of settings.json.
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import { PROJECT_ENTRY_KEY, PROJECT_KEY } from '@volant/domain/settings/settings';
 import type { Store } from '../db/store.js';
@@ -110,4 +110,53 @@ class SaveRefused extends Error {
   constructor(readonly result: SaveResult) {
     super(result.errors.join(' '));
   }
+}
+
+/** The kind of entry each settings section holds, as a refusal names it. */
+const ENTRY_KINDS = { sources: 'source', schedules: 'schedule', playbooks: 'playbook', repos: 'repository' } as const;
+
+export type ProjectRemoveDeps = Pick<ProjectRenameDeps, 'configDir' | 'harnesses' | 'enabled' | 'recorded' | 'loadNow'> & { store: Pick<Store, 'work'> };
+
+/**
+ * Removes project `key` from settings.json on this machine and puts the settings in force. Refuses while an entry names it or a work item of
+ * its tickets is not done, or when the file changed since `version`; its stored work stays as it is.
+ */
+export function removeProject(deps: ProjectRemoveDeps, plugins: PluginSet, key: string, version: string | null): SaveResult {
+  const refused = (error: string): SaveResult => ({ errors: [error], version: null });
+  const file = readSettingsFile(deps.configDir);
+  const value = file.value;
+
+  if (file.error !== null || !isObject(value) || !isObject(value['projects'])) {
+    return refused(file.error ?? 'settings.json must hold an object whose projects is an object.');
+  }
+
+  if (!Object.hasOwn(value['projects'], key)) {
+    return refused(`Settings has no project ${key}.`);
+  }
+
+  const named = Object.entries(ENTRY_KINDS).flatMap(([section, kind]) => {
+    const entries = value[section];
+    const list = Array.isArray(entries) ? entries.map((entry) => [isObject(entry) && typeof entry['name'] === 'string' ? entry['name'] : '', entry] as const) : isObject(entries) ? Object.entries(entries) : [];
+
+    return list.filter(([, entry]) => isObject(entry) && entry[PROJECT_ENTRY_KEY] === key).map(([name]) => `${kind} ${name}`);
+  });
+
+  if (named.length > 0) {
+    return refused(`Move or delete what this project holds first: ${named.join(', ')}.`);
+  }
+
+  const open = deps.store.work.openInProject(key);
+
+  if (open > 0) {
+    return refused(`${open === 1 ? 'A work item of this project is' : `${String(open)} work items of this project are`} not done. Mark ${open === 1 ? 'it' : 'them'} done or delete ${open === 1 ? 'it' : 'them'} first.`);
+  }
+
+  const { [key]: _removed, ...projects } = value['projects'];
+  const result = saveSettings(deps.configDir, { ...value, projects }, version, deps.harnesses, deps.enabled(), deps.recorded(), plugins);
+
+  if (result.version !== null) {
+    deps.loadNow();
+  }
+
+  return result;
 }

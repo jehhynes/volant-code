@@ -53,8 +53,9 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
     // Page keys k1 and k2 are one sign-in's, as a page reconnected under a new key is; no open page holds `gone`.
     actor: (key) => (key === 'gone' ? null : key === 'k3' ? 'sign-in-b' : 'sign-in-a'),
     now: () => 1_000,
-    newStandalone: (folder, harness, model, prompt, made) => {
-      created.push({ kind: 'session', folder, harness, model, prompt });
+    project: (key) => (key === 'k2' ? 'contoso' : 'acme'),
+    newStandalone: (project, folder, harness, model, prompt, made) => {
+      created.push({ kind: 'session', project, folder, harness, model, prompt });
 
       if (prompt === 'refuse') {
         return { refused: 'Code Mode sessions need hooks.' };
@@ -63,8 +64,8 @@ function setup(extra: Partial<NewSessionDeps> = {}) {
       made(50 + created.length);
       return { workItemId: 50 + created.length };
     },
-    newTask: (folder, harness, model, prompt, start, made) => {
-      created.push({ kind: 'task', folder, harness, model, prompt, start });
+    newTask: (project, folder, harness, model, prompt, start, made) => {
+      created.push({ kind: 'task', project, folder, harness, model, prompt, start });
       made(50 + created.length);
       return { workItemId: 50 + created.length };
     },
@@ -119,7 +120,7 @@ describe("the New session form's routes", () => {
 
     // Empty: a session now; the page shows it.
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, harness: 'codex', model: ' gpt-6.2-sol ' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder), run: 'now' } });
-    expect(created.at(-1)).toEqual({ kind: 'session', folder: realpathSync.native(folder), harness: 'codex', model: { id: 'gpt-6.2-sol' }, prompt: null });
+    expect(created.at(-1)).toEqual({ kind: 'session', project: 'acme', folder: realpathSync.native(folder), harness: 'codex', model: { id: 'gpt-6.2-sol' }, prompt: null });
     expect(remembered).toEqual([realpathSync.native(folder)]);
     expect(shown).toEqual([[page, 51]]);
     expect(changed()).toBe(1);
@@ -168,12 +169,12 @@ describe("the New session form's routes", () => {
   it("passes the form's effort and speed to the session or task, and keys a repeat by them only when sent", async () => {
     const levels: unknown[] = [];
     const { answer, store } = setup({
-      newStandalone: (_folder, _harness, _model, _prompt, made, _mode, chosen) => {
+      newStandalone: (_project, _folder, _harness, _model, _prompt, made, _mode, chosen) => {
         levels.push(chosen);
         made(60 + levels.length);
         return { workItemId: 60 + levels.length };
       },
-      newTask: (_folder, _harness, _model, _prompt, _start, made, _mode, chosen) => {
+      newTask: (_project, _folder, _harness, _model, _prompt, _start, made, _mode, chosen) => {
         levels.push(chosen);
         made(60 + levels.length);
         return { workItemId: 60 + levels.length };

@@ -47,7 +47,8 @@ export class DoneSearch {
     private readonly actions: WorkActions,
   ) {}
 
-  search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string): DoneSearchResult {
+  /** `shows` keeps the work items of the projects the page shows, before the limit counts them. */
+  search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string, shows: (workItemId: number) => boolean = () => true): DoneSearchResult {
     const words = searchWords(text);
     const until = doneSince(inputs.now);
 
@@ -58,7 +59,7 @@ export class DoneSearch {
     const matched: number[] = [];
 
     for (const entry of this.#entries(store, snapshot, since, until)) {
-      if (words.every((word) => entry.text.includes(word))) {
+      if (words.every((word) => entry.text.includes(word)) && shows(entry.id)) {
         matched.push(entry.id);
 
         if (matched.length > SEARCH_LIMIT) {

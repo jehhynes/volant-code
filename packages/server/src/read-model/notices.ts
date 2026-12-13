@@ -235,13 +235,13 @@ export function linkNotices(snapshot: Pick<Snapshot, 'link'>, now: number): Noti
     const where = `environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
 
     if (!peer.paired) {
-      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `${peer.project}: not paired with its managing ${where}, so it is not told of work started here. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } }];
+      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `Work started here in ${peer.project} is not reported to its managing ${where}, since this machine is not paired with it. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } }];
     }
 
     const minutes = peer.waitingSince === null ? 0 : Math.floor((now - peer.waitingSince) / 60_000);
 
     return peer.waitingSince !== null && now - peer.waitingSince >= NOTICE_LATE_MS
-      ? [{ id: `link:waiting:${peer.project}:${peer.manager}`, class: 'transient', text: `${peer.project}: ${plural(peer.waiting, 'notice has', 'notices have')} waited ${String(minutes)} minutes for ${where}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`, dismiss: 'memory' }]
+      ? [{ id: `link:waiting:${peer.project}:${peer.manager}`, class: 'transient', text: `${plural(peer.waiting, 'notice', 'notices')} of work started here in ${peer.project} ${peer.waiting === 1 ? 'has' : 'have'} waited ${String(minutes)} minutes for ${where}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`, dismiss: 'memory' }]
       : [];
   });
 }

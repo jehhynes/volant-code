@@ -513,9 +513,9 @@ export class HeldSessions {
    * `POST /holder/stop`: stops the held terminal `id` names, a terminal ID, a Volant Code session ID, an agent session ID, current or
    * retired, or its first 8 characters. An active session's own process stops through the flow, as Stop does, so its result reaches the flow
    * before a resume decides; a client terminal, such as a Console terminal, ends without its session, through its harness; an orphan ends in
-   * the holder directly.
+   * the holder directly. `refusal` says why the session that owns the terminal found may not be stopped from here, or null; an orphan has none.
    */
-  async stop(id: string): Promise<{ stopped: string } | { refused: string; status: 404 | 409 }> {
+  async stop(id: string, refusal: (owner: string) => string | null = () => null): Promise<{ stopped: string } | { refused: string; status: 403 | 404 | 409 }> {
     const store = this.deps.store;
 
     await this.read();
@@ -530,12 +530,19 @@ export class HeldSessions {
       return found;
     }
 
+    const owner = ownerOf(found);
+    // An orphan belongs to no project, so any page may stop it.
+    const refused = owner === null ? null : refusal(owner);
+
+    if (refused !== null) {
+      return { refused, status: 403 };
+    }
+
     if (found.exitedAt !== null) {
       return { refused: `Open session ${found.session} has exited.`, status: 409 };
     }
 
     // A terminal spawned without owner data belongs to no session, so it is never stopped as one, whatever its ID.
-    const owner = ownerOf(found);
     const session = owner === null ? null : store.sessions.session(owner);
     const client = isClientTerminal(found);
     const terminal = session === null || !client ? undefined : this.deps.ops(session).terminal?.();

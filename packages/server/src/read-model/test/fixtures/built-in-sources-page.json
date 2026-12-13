@@ -16,6 +16,7 @@
         {
           "workItemId": 3,
           "ticketId": null,
+          "project": "p",
           "title": "Inbox badge counts twice",
           "priority": null,
           "time": {
@@ -215,6 +216,7 @@
         {
           "workItemId": 5,
           "ticketId": null,
+          "project": "p",
           "title": "Remove finished worktrees",
           "priority": null,
           "time": {
@@ -413,6 +415,7 @@
         {
           "workItemId": 7,
           "ticketId": null,
+          "project": "p",
           "title": "Explain the badge",
           "priority": null,
           "time": {
@@ -620,6 +623,7 @@
         {
           "workItemId": 2,
           "ticketId": null,
+          "project": "p",
           "title": "Fix the flaky test",
           "priority": null,
           "time": {
@@ -787,6 +791,7 @@
         {
           "workItemId": 6,
           "ticketId": null,
+          "project": "p",
           "title": "Review the week",
           "priority": null,
           "time": {
@@ -962,6 +967,7 @@
         {
           "workItemId": 8,
           "ticketId": null,
+          "project": "p",
           "title": "Tidy the docs",
           "priority": null,
           "time": {
@@ -1129,6 +1135,7 @@
         {
           "workItemId": 9,
           "ticketId": null,
+          "project": "p",
           "title": "Update the changelog",
           "priority": null,
           "time": {
@@ -1313,6 +1320,7 @@
         {
           "workItemId": 4,
           "ticketId": null,
+          "project": "p",
           "title": "Remove finished worktrees",
           "priority": null,
           "time": {

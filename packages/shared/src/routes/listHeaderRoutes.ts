@@ -21,6 +21,8 @@ export interface PageRow {
   /** The work item's ID, or null on a pool ticket's row, which has no conversation and carries its ticket's ID instead. */
   workItemId: number | null;
   ticketId: number | null;
+  /** The key of the ticket's project; absent from an older server. */
+  project?: string;
   /** The work item's name, else its ticket's title. */
   title: string;
   /** The ticket's title while the work item has a name, which the row's tooltip and the header's show under it; left out otherwise. */
@@ -129,7 +131,7 @@ export interface SourceGroup {
   /** The icon's tooltip: each source and whether it is polled, then what a click does. */
   title: string;
   /** `lookup`: the environment looks up one ticket of the source, so another page may start the source's tickets there. */
-  sources: Array<{ name: string; enabled: boolean; lookup?: boolean }>;
+  sources: Array<{ name: string; enabled: boolean; lookup?: boolean; project?: string }>;
 }
 
 /** What a notice's button does; `settings` and `holder-restart` work on this computer's page only. */
@@ -163,17 +165,27 @@ export interface PageHeader {
   /** The bell's notices, oldest first; empty with none. */
   readonly notices: readonly PageNotice[];
   readonly sources: readonly SourceGroup[];
-  /** The repositories in settings, in the order New session offers them. */
-  readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string }>;
-  /** The schedules the New session form can run now. */
-  readonly schedules: Array<{ name: string; playbook: string }>;
+  /** The repositories in settings, in the order New session offers them, each with its project's key (absent from an older server). */
+  readonly repos: ReadonlyArray<{ readonly name: string; readonly folder: string; readonly project?: string }>;
+  /** The schedules the New session form can run now, each with its project's key (absent from an older server). */
+  readonly schedules: Array<{ name: string; playbook: string; project?: string }>;
   /** Whether the project's work from triage or a schedule starts by itself (`autoStartOf`), which the header's switch shows and sets. */
   readonly autoStart: boolean;
   /** The registered harnesses in display order. */
   readonly harnesses: readonly HarnessDescriptor[];
-  /** The environment's project (docs/multi-environment.md § Projects): null when its settings name none; absent from an older server. */
+  /**
+   * The project the page shows in this environment (docs/multi-environment.md § Projects): null when this environment runs none of the projects
+   * the page chose, or its settings name none; absent from an older server.
+   */
   readonly project?: PageProject | null;
 }
+
+/** A project an environment runs, as the selector's menu lists it, with whether a row of it is the operator's turn. */
+export interface ProjectEntry extends PageProject {
+  readonly waiting: boolean;
+}
+
+export const projectEntrySchema = viewOf<ProjectEntry>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), waiting: booleanSchema });
 
 /** An environment's project as its list header names it: its key, its name and the ID of the environment that manages it, null when left out. */
 export interface PageProject {
@@ -228,7 +240,7 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
         : { error: 'Expected {pageKey, name, enabled}.' },
   },
   response: done,
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { source: 'name' } },
   timeoutMs: COMMAND_MS,
 };
 
@@ -240,7 +252,7 @@ export const AUTO_START_SET: Route<{ enabled: boolean }, { done: true }> = {
     parse: (value) => (isObject(value) && typeof value['enabled'] === 'boolean' ? { value: { enabled: value['enabled'] } } : { error: 'Expected {pageKey, enabled}.' }),
   },
   response: done,
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -250,7 +262,7 @@ export const SOURCES_POLL: Route<Record<string, never>, { done: true }> = {
   path: `${PAGE_COMMAND_PATH}page-poll`,
   input: { parse: () => ({ value: {} }) },
   response: done,
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -269,7 +281,7 @@ export const NOTICE_DISMISS: Route<{ id: string } | { all: true }, { done: true 
             : { error: 'Expected {pageKey, id} or {pageKey, all}.' },
   },
   response: done,
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -286,7 +298,7 @@ export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
   path: `${PAGE_COMMAND_PATH}page-search`,
   input: expecting('Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema })),
   response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };
 

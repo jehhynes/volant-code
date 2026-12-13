@@ -7,7 +7,7 @@ import type { Store } from '../../db/store.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { fileVersion } from '../config.js';
-import { renameProject } from '../projectRename.js';
+import { removeProject, renameProject } from '../projectRename.js';
 
 describe('renameProject', () => {
   let dir: string;
@@ -106,5 +106,61 @@ describe('renameProject', () => {
     store.link.dropPeer('env-a', 'env-c');
     store.link.settle('r1', '{"answer":"applied"}', 2);
     expect(refused()).toEqual([]);
+  });
+});
+
+describe('removeProject', () => {
+  let dir: string;
+  let store: Store;
+  let loads: number;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'volant-remove-'));
+    store = migrated.open();
+    loads = 0;
+  });
+
+  afterEach(() => {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const SETTINGS = {
+    projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso' } },
+    repos: [{ name: 'acme/app', folder: 'D:/git/app', projectKey: 'acme' }],
+    sources: { board: { kind: 'github', repository: 'acme/app', projectKey: 'acme' } },
+  };
+  const write = (value: unknown): string => {
+    const text = `${JSON.stringify(value, null, 2)}\n`;
+
+    writeFileSync(join(dir, 'settings.json'), text);
+    return fileVersion(text);
+  };
+  const read = () => JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as Record<string, unknown>;
+  const remove = (key: string, version: string | null) => removeProject({ configDir: dir, harnesses: BUILT_IN_HARNESSES, store, enabled: () => new Set(), recorded: () => ({}), loadNow: () => (loads += 1) }, pluginSet(), key, version);
+  const workItem = (project: string, status: 'unstarted' | 'done') => {
+    const ticket = store.work.insertTicket({ project, source: 'board', sourceKey: project, ref: '#1', sourceId: null, title: 'Issue', url: `u-${project}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+
+    store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, taskPrompt: null, guidance: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: 1, statusAt: 1, runStartedAt: null, readyAt: null, arrivedAt: null, doneAt: status === 'done' ? 1 : null, doneReason: null });
+  };
+
+  it('takes an empty project out of settings.json, leaving its done work stored, then puts the settings in force', () => {
+    const version = write(SETTINGS);
+
+    workItem('contoso', 'done');
+    expect(remove('contoso', version)).toMatchObject({ errors: [] });
+    expect(read()['projects']).toEqual({ acme: { name: 'ACME' } });
+    expect(loads).toBe(1);
+  });
+
+  it("refuses while an entry names the project, while a work item of it is not done, for a key settings lack, and after the file changed", () => {
+    const version = write(SETTINGS);
+
+    expect(remove('acme', version)).toEqual({ errors: ['Move or delete what this project holds first: source board, repository acme/app.'], version: null });
+    workItem('contoso', 'unstarted');
+    expect(remove('contoso', version)).toEqual({ errors: ['A work item of this project is not done. Mark it done or delete it first.'], version: null });
+    expect(remove('home-lab', version)).toEqual({ errors: ['Settings has no project home-lab.'], version: null });
+    expect(read()).toEqual(SETTINGS);
+    expect(loads).toBe(0);
   });
 });

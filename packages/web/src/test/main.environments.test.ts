@@ -146,20 +146,23 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("announces another environment's needs-you alert, naming its project when the page reaches two, and opens it there", async () => {
+  it("announces another environment's needs-you alert of the project the page shows and opens it there, and none of another project", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
-    // The page shows its own environment's project; the laptop's rows wait under the other.
+    // The page shows its own environment's project; the laptop's rows wait under the other, and so do its alerts.
     expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:1']);
+    act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Home work needs you' }] }));
+    await rendered();
+    expect(root.querySelector('.toast.info .toast-open')).toBeNull();
 
+    await hellos(own, laptop);
     act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Laptop work needs you' }] }));
     await rendered();
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Home lab: Laptop work needs you');
+    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Laptop work needs you');
 
     await click('.toast.info .toast-open');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
-    expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:env-b/1']);
     page.close();
   });
 
@@ -559,6 +562,124 @@ describe('a page that reaches two environments', () => {
     await click('[data-action="project-select"]');
     expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:env-b/1']);
     expect(localStorage.getItem('volant.project')).toBe('home');
+    page.close();
+  });
+
+  it("binds this computer's environment to the project a click on its name in the menu chooses, with Add project… in the menu", async () => {
+    const { page, own, laptop } = await start();
+
+    answer = (url) => (url.endsWith('/page-projects') ? Promise.resolve({ status: 200, body: { projects: ['contoso'] } }) : undefined);
+
+    const catalog = [
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: true },
+    ];
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: header('acme'), scope: null }));
+    await rendered();
+
+    const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu .menu-row[data-value]')];
+
+    await click('[data-action="project-select"]');
+    expect(rows().map((one) => one.getAttribute('data-value'))).toEqual(['acme', 'contoso']);
+    // Contoso, which the page does not show, has work waiting.
+    expect(rows()[1]!.querySelector('.project-waiting')).not.toBeNull();
+    expect(document.querySelector('.project-menu [data-action="project-add"]')?.textContent).toBe('Add project…');
+    expect(posted('/page-projects')).toEqual([]);
+
+    act(() => rows()[1]!.click());
+    await rendered();
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-projects')).map((one) => [one.url, one.body['projects']])).toEqual([['/v1/conversation/page-projects', ['contoso']]]));
+    expect(localStorage.getItem('volant.project')).toBe('contoso');
+
+    // A reconnect opens a new page key, which shows the first project again until it is bound again.
+    act(() => own.emit('hello', { key: 'k2', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));
+    await rendered();
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-projects')).map((one) => [one.body['pageKey'], one.body['projects']])).toEqual([['k', ['contoso']], ['k2', ['contoso']]]));
+    page.close();
+  });
+
+  it("binds a reconnected stream before it selects the open work item again, shows no other project's rows meanwhile, and opens nothing when the bind is refused", async () => {
+    localStorage.setItem('volant.project', 'contoso');
+
+    const { page, own, laptop } = await start();
+    const catalog = [
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false },
+    ];
+    let hold: ((answer: { status: number; body: unknown }) => void) | null = null;
+
+    answer = (url) => (url.endsWith('/page-projects') ? new Promise((done) => void (hold = done)) : undefined);
+
+    const hello = (key: string, project: string) =>
+      act(() => own.emit('hello', { key, environment: 'env-a', groups: [listGroup('progress', [listRow(project === 'acme' ? 1 : 2, { title: `${project} work`, project })])], header: header(project), projects: catalog, scope: null }));
+    const rows = () => [...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'));
+    const sent = (path: string, key: string) => posts.filter((one) => one.url.endsWith(path) && one.body['pageKey'] === key);
+
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: header('acme'), scope: null }));
+    hello('k', 'contoso');
+    await rendered();
+    await click('#list .row[data-row="item:2"]');
+    await shows(own, 'contoso work');
+
+    // A reconnect's new key shows the first project until it is bound: none of its rows show, and no select goes before the bind is answered.
+    hello('k2', 'acme');
+    await rendered();
+    await vi.waitFor(() => expect(sent('/page-projects', 'k2').map((one) => one.body['projects'])).toEqual([['contoso']]));
+    expect(rows()).not.toContain('item:1');
+    expect(sent('/select', 'k2')).toEqual([]);
+
+    act(() => hold!({ status: 200, body: { projects: ['contoso'] } }));
+    hello('k2', 'contoso');
+    await vi.waitFor(() => expect(sent('/select', 'k2').map((one) => one.body['workItemId'])).toEqual([2]));
+
+    // A refused bind on the next reconnect opens nothing.
+    hello('k3', 'acme');
+    await rendered();
+    await vi.waitFor(() => expect(sent('/page-projects', 'k3')).toHaveLength(1));
+    act(() => hold!({ status: 403, body: { error: "This page's connection to the server ended, so that was not done." } }));
+    await rendered();
+    expect(sent('/select', 'k3')).toEqual([]);
+    expect(rows()).not.toContain('item:1');
+    page.close();
+  });
+
+  it("lets a refused bind hold back only its own project's selects, so a work item of the project shown again opens", async () => {
+    const { page, own, laptop } = await start();
+    const catalog = [
+      { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
+      { key: 'contoso', name: 'Contoso', managedBy: null, waiting: false },
+    ];
+
+    answer = (url) => (url.endsWith('/page-projects') ? Promise.resolve({ status: 403, body: { error: 'The page closed.' } }) : undefined);
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [], header: header('acme'), scope: null }));
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'ACME work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));
+    await rendered();
+
+    // Contoso's bind is refused; ACME, which the server still shows, needs none.
+    await click('[data-action="project-select"]');
+    act(() => document.querySelector<HTMLButtonElement>('.project-menu .menu-row[data-value="contoso"]')!.click());
+    await rendered();
+    await vi.waitFor(() => expect(posted('/page-projects')).toHaveLength(1));
+    await click('[data-action="project-select"]');
+    act(() => document.querySelector<HTMLButtonElement>('.project-menu .menu-row[data-value="acme"]')!.click());
+    await rendered();
+
+    await click('#list .row[data-row="item:1"]');
+    await vi.waitFor(() => expect(posted('/select')).toEqual(['/v1/conversation/select']));
+    page.close();
+  });
+
+  it("refuses, on the page, an address naming a work item of an earlier build's environment whose one project is not the one shown", async () => {
+    history.replaceState(null, '', '#w=1&e=env-b');
+
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop, { own: 'acme', laptop: 'home' });
+    await vi.waitFor(() => expect(root.querySelector('#panel .opening-why')?.textContent).toBe("This work item is in a project you haven't selected."));
+    expect(posted('/select')).toEqual([]);
+    expect(root.querySelector('[data-action="open-retry"]')).toBeNull();
     page.close();
   });
 

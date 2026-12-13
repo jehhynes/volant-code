@@ -88,12 +88,16 @@ export class EditorState {
   /** The projects other environments the page reaches run, which the New project page offers to join. */
   catalog: () => readonly ProjectJoin[] = () => [];
 
-  /** The project this environment's list header names, which a paired device, reading no `projects`, gives its new entries. */
+  /** The project the list shows in this environment, as its header names it, which new entries belong to. */
   ownProject: () => string | null = () => null;
 
-  /** `entry` with the project a new source, repository, playbook or schedule belongs to: the one project of the settings being edited. */
+  /**
+   * `entry` with the project a new source, repository, playbook or schedule belongs to: the project the list shows, else on this computer the
+   * first of the settings being edited.
+   */
   inProject<T extends JsonObject>(entry: T): T {
-    const project = this.local ? (this.projectKeys[0] ?? null) : this.ownProject();
+    const shown = this.ownProject();
+    const project = !this.local ? shown : shown !== null && this.projectKeys.includes(shown) ? shown : (this.projectKeys[0] ?? null);
 
     return project === null ? entry : { [PROJECT_ENTRY_KEY]: project, ...entry };
   }

@@ -329,7 +329,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No contract is available for this session ID.' } });
     expect(app.busy()).toBe(false);
     // The old sources.adhoc.repoRoot moved into the list when the server opened settings.json.
-    expect(app.services.snapshot().repos).toEqual([{ name: 'scratch', folder: 'D:/scratch' }]);
+    expect(app.services.snapshot().repos).toEqual([{ name: 'scratch', folder: 'D:/scratch', project: 'p' }]);
 
     // A report the server cannot read is still recorded refused for the session it names.
     const store = app.store;
@@ -594,12 +594,12 @@ describe('createServerApp', () => {
     const states = () => (app.services.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
-    expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
+    expect(states()).toEqual([{ name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
     // The ad-hoc source is built in, so it is no source to turn on.
     expect(await enabled()).toEqual({ zoho: false });
     expect(await toggleSource(app, { name: 'adhoc', kind: 'adhoc', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named adhoc.' } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
+    expect(states()).toEqual([{ name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
     expect(await enabled()).toEqual({ zoho: true });
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe(text);
 
@@ -610,7 +610,7 @@ describe('createServerApp', () => {
     // The state is kept in the store, so a new server starts the source again.
     const again = await start();
 
-    expect((again.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
+    expect((again.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
   });
 
   it("tells an open page's Settings to read again after a toggle, and not after a refused one", async () => {
@@ -681,7 +681,7 @@ describe('createServerApp', () => {
     // So are Claude's and Codex's settings.
     const harnesses = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/harnessSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
     expect(read.harnessSettings).toEqual(harnesses);
-    expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
+    expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', project: 'p', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
     const hello = frames.find((frame) => frame.includes('event: hello\n'))!;

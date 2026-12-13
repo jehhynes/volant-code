@@ -186,7 +186,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
   /**
    * The project selector: Project settings… only where Settings edits the open project, on this computer's page whose own environment's
-   * header names it.
+   * header names it; Add project… on this computer's page.
    */
   const projectSelector = (): ProjectSelectorProps => {
     const open = listed.project();
@@ -200,6 +200,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       open,
       choose: header.openProject,
       ...(own.link.local() && open !== null && ownKey === open ? { settings: () => header.settings.open(`project:${open}`) } : {}),
+      ...(own.link.local() ? { add: () => header.settings.open('new-project') } : {}),
     };
   };
   /** The list's header and its dialogs for the server's latest header and list. */

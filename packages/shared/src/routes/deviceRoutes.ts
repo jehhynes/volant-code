@@ -54,7 +54,7 @@ export const PAIR: Route<Record<string, never>, Pairing> = {
   path: `${PAGE_COMMAND_PATH}page-pair`,
   input: nothing,
   response: objectOf<Pairing>({ url: stringSchema, code: stringSchema, host: stringSchema, expiresAt: numberSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -68,7 +68,7 @@ export const DEVICES: Route<Record<string, never>, { devices: DeviceView[] }> = 
       objectOf<DeviceView>({ id: stringSchema, label: stringSchema, name: nullOr(stringSchema), enabled: booleanSchema, host: nullOr(stringSchema), login: nullOr(stringSchema), pageOrigin: nullOr(stringSchema), createdAt: numberSchema, usedAt: numberSchema, current: booleanSchema }),
     ),
   }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -80,7 +80,7 @@ export const DEVICE_REVOKE: Route<{ id: string }, { revoked: number }> = {
   path: `${PAGE_COMMAND_PATH}page-device-revoke`,
   input: expecting('Expected {pageKey, id}, a device ID of 8 hex characters.', objectOf<{ id: string }>({ id: deviceIdSchema })),
   response: objectOf<{ revoked: number }>({ revoked: numberSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -95,7 +95,7 @@ export const DEVICE_NAME: Route<{ id: string; name: string }, { name: string | n
   path: `${PAGE_COMMAND_PATH}page-device-name`,
   input: expecting(`Expected {pageKey, id, name}, a device ID of 8 hex characters and a name of at most ${DEVICE_NAME_CHARS} characters.`, objectOf<{ id: string; name: string }>({ id: deviceIdSchema, name: deviceNameSchema })),
   response: objectOf<{ name: string | null }>({ name: nullOr(stringSchema) }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
@@ -108,6 +108,6 @@ export const DEVICE_ENABLE: Route<{ id: string; enabled: boolean }, { enabled: b
   path: `${PAGE_COMMAND_PATH}page-device-enable`,
   input: expecting('Expected {pageKey, id, enabled}, a device ID of 8 hex characters and true or false.', objectOf<{ id: string; enabled: boolean }>({ id: deviceIdSchema, enabled: booleanSchema })),
   response: objectOf<{ enabled: boolean }>({ enabled: booleanSchema }),
-  access: { localOnly: true, scope: 'page' },
+  access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

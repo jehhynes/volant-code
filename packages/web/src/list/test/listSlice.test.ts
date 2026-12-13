@@ -138,6 +138,41 @@ describe('the list slice', () => {
       expect(listSlice(new Store(), environments, { scope: () => null }, () => null, storage).project()).toBeNull();
     });
 
+    it("lists every project an environment runs, shows the chosen one, and binds each environment that shows another to it", () => {
+      const { environments } = two({ on: true });
+      const kept = new Map<string, string>([[PROJECT_KEY, 'contoso']]);
+      const storage = { read: (key: string) => kept.get(key) ?? null, write: (key: string, value: string) => void kept.set(key, value) };
+      const list = listSlice(new Store(), environments, { scope: () => null }, () => null, storage);
+      const catalog = [
+        { key: 'acme', name: 'ACME', managedBy: null, waiting: false },
+        { key: 'contoso', name: 'CONTOSO', managedBy: null, waiting: true },
+      ];
+
+      // Before the page chose there, the own environment shows its first project; the laptop runs acme alone.
+      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(1)])], header: project('acme'), projects: catalog });
+      list.apply(LAPTOP, { type: 'list', groups: [listGroup('progress', [listRow(4)])], header: project('acme'), projects: [catalog[0]!] });
+
+      expect(list.projects()).toEqual([
+        { key: 'acme', name: 'ACME', waiting: false },
+        { key: 'contoso', name: 'CONTOSO', waiting: true },
+      ]);
+      expect(list.project()).toBe('contoso');
+      expect(list.binding(OWN.address)).toEqual(['contoso']);
+      // The laptop runs none of the page's projects, so it is told to show none.
+      expect(list.binding(LAPTOP.address)).toEqual(['contoso']);
+
+      list.apply(OWN, { type: 'list', groups: [listGroup('progress', [listRow(2)])], header: project('contoso'), projects: catalog });
+      list.apply(LAPTOP, { type: 'list', groups: [listGroup('progress', [])], header: { ...header(), project: null }, projects: [catalog[0]!] });
+      expect([list.binding(OWN.address), list.binding(LAPTOP.address)]).toEqual([null, null]);
+      expect(list.get().groups.flatMap((group) => group.rows.map(rowKey))).toEqual(['item:2']);
+      expect(list.projectOf(LAPTOP.address)).toBeNull();
+      expect(list.projects().map((one) => one.key)).toEqual(['acme', 'contoso']);
+
+      // A click on another name shows it alone.
+      list.openProject('acme');
+      expect([list.binding(OWN.address), list.binding(LAPTOP.address)]).toEqual([['acme'], ['acme']]);
+    });
+
     it('takes the header of the environment the project names as its manager, else one that names none, and says when they disagree', () => {
       const { environments } = two({ on: true });
       const list = listSlice(new Store(), environments, { scope: () => null });

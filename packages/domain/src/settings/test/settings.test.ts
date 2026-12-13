@@ -133,7 +133,7 @@ describe('parseSettings', () => {
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
         triage: { harness: '', model: 'claude-sonnet-5', effort: '', concurrency: 1, timeoutSeconds: 60 },
-        repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
+        repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets', project: 'p' }],
         sources: {
           github: {
             project: 'p',
@@ -451,8 +451,8 @@ describe('parseSettings', () => {
             'home-lab': { name: 'Home lab', managedBy: { id: ID, address: null } },
           },
         }),
-        // Read, but this build runs one project, which holds every source.
-        warnings: [{ path: 'projects', scope: 'warning', message: expect.stringMatching(/^Settings lists 2 projects\..*Keep one project entry\.$/) }],
+        // Several projects are read with no warning; each page shows the one it chose.
+        warnings: [],
       });
     });
 

@@ -13,10 +13,10 @@ import type { ModelRef } from '@volant/shared/models';
 export const NEW_SESSION_TITLE = 'New session';
 
 /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start. */
-/** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. */
-export type PromptEvent = { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
+/** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. `project`: the project the work item is made in, the page's; left out, the first project settings name. */
+export type PromptEvent = { type: 'adhoc'; project?: string; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
-export type NewSessionEvent = { type: 'new-session'; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode };
+export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode };
 /** A title for a standalone session's conversation: its harness's, as `origin` says, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;

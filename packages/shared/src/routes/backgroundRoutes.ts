@@ -41,7 +41,7 @@ export const BACKGROUND_UPLOAD: UploadRoute<{ scheme: BackgroundScheme; name: st
   request: 'bytes',
   maxBytes: MAX_BACKGROUND_BYTES,
   response: objectOf<BackgroundSet>({ version: stringSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: UPLOAD_MS,
 };
 
@@ -51,6 +51,6 @@ export const BACKGROUND_REMOVE: Route<{ scheme: BackgroundScheme }, { removed: t
   path: `${PAGE_COMMAND_PATH}background-remove`,
   input: expecting('Expected scheme (light or dark).', objectOf<{ scheme: BackgroundScheme }>({ scheme: schemeSchema })),
   response: objectOf<{ removed: true }>({ removed: trueSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

@@ -105,6 +105,6 @@ export const TICKET_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
     view: viewOf<HistoryView>({ key: stringSchema, title: stringSchema, facts: arrayOf(stringSchema), links: arrayOf(link), sections: arrayOf(section) }),
     categories: arrayOf(objectOf<HistoryCategory>({ key: stringSchema, label: stringSchema, icon: stringSchema })),
   }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { ticket: 'ticketId' } },
   timeoutMs: COMMAND_MS,
 };

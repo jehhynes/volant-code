@@ -39,8 +39,8 @@ export interface SourcesDeps {
   /** A source toggle succeeded; reconsider queued work and publish the new state. */
   enabledChanged(): void;
   sleep(ms: number): Promise<void>;
-  /** Whether this environment manages the project; one that does not never polls, and looks up the tickets it holds work for instead. */
-  manages?(): boolean;
+  /** Whether this environment manages the project of the source `name`; one that does not never polls it, and looks up the tickets it holds work for instead. */
+  manages?(name: string): boolean;
   log(line: string, level?: LogLevel): void;
 }
 
@@ -175,7 +175,7 @@ export class SourcesService {
       return false;
     }
 
-    if (this.manages()) {
+    if (this.manages(ticket.source)) {
       const tickets = await Promise.race([this.read(ticket.source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
 
       return tickets === 'late' ? tickets : (tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false);
@@ -251,8 +251,8 @@ export class SourcesService {
     return read;
   }
 
-  private manages(): boolean {
-    return this.deps.manages?.() ?? true;
+  private manages(name: string): boolean {
+    return this.deps.manages?.(name) ?? true;
   }
 
   /** The source's lookup of the ticket at `url`, checked as a poll is; an error when it fails, outlasts `REPORT_CHECK_MS` or the source has none. */
@@ -470,7 +470,7 @@ export class SourcesService {
     }
 
     const store = this.deps.store;
-    const lookup = !this.manages();
+    const lookup = !this.manages(name);
     let result: Awaited<ReturnType<Source['poll']>>;
     let lookupFailed: string | null = null;
 

@@ -1,5 +1,6 @@
 // The project selector, the list header's title on every layout (docs/multi-environment.md § The web UI): the open project's tile and name,
-// the amber dot while another project the page reaches has work waiting on the operator, and a menu of the projects with Project settings….
+// the amber dot while another project the page reaches has work waiting on the operator, and a menu of the projects, where a click on a name
+// shows that project alone, with Project settings… and Add project….
 import { useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import { TILE_COLORS } from '@volant/shared/list/workLook';
@@ -44,10 +45,12 @@ export interface ProjectSelectorProps {
   choose(key: string): void;
   /** Opens Settings at the open project's page; left out where Settings does not edit it, on another machine or a paired device. */
   settings?: () => void;
+  /** Opens Settings at New project; left out on a paired device. */
+  add?: () => void;
 }
 
 /** The selector; nothing before an environment names a project. */
-export function ProjectSelector({ choices, open, choose, settings }: ProjectSelectorProps): VNode | null {
+export function ProjectSelector({ choices, open, choose, settings, add }: ProjectSelectorProps): VNode | null {
   const [sheet, setSheet] = useState(false);
   const current = choices.find((one) => one.key === open);
 
@@ -84,26 +87,41 @@ export function ProjectSelector({ choices, open, choose, settings }: ProjectSele
         {one.waiting && one.key !== open ? <span class="project-waiting" title="Work waiting on you" aria-label="Work waiting on you"></span> : null}
       </button>
     )),
-    ...(settings === undefined
-      ? []
-      : [
-          <div class="menu-separator" role="separator"></div>,
-          <button
-            type="button"
-            class="menu-row"
-            role="menuitem"
-            data-action="project-settings"
-            onClick={() => {
-              close();
-              settings();
-            }}
-          >
-            <span class="menu-gutter" aria-hidden="true">
-              <span class="codicon codicon-settings-gear"></span>
-            </span>
-            <span class="title">Project settings…</span>
-          </button>,
-        ]),
+    settings === undefined && add === undefined ? null : <div class="menu-separator" role="separator"></div>,
+    settings === undefined ? null : (
+      <button
+        type="button"
+        class="menu-row"
+        role="menuitem"
+        data-action="project-settings"
+        onClick={() => {
+          close();
+          settings();
+        }}
+      >
+        <span class="menu-gutter" aria-hidden="true">
+          <span class="codicon codicon-settings-gear"></span>
+        </span>
+        <span class="title">Project settings…</span>
+      </button>
+    ),
+    add === undefined ? null : (
+      <button
+        type="button"
+        class="menu-row"
+        role="menuitem"
+        data-action="project-add"
+        onClick={() => {
+          close();
+          add();
+        }}
+      >
+        <span class="menu-gutter" aria-hidden="true">
+          <span class="codicon codicon-add"></span>
+        </span>
+        <span class="title">Add project…</span>
+      </button>
+    ),
   ];
 
   if (isPhone()) {

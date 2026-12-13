@@ -37,7 +37,7 @@ export const SELECT: Route<Select, { scopeGen: number | null }> = {
     withOpId(objectOf<Select>({ workItemId: integerSchema, sessionId: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   ),
   response: objectOf<{ scopeGen: number | null }>({ scopeGen: nullOr(numberSchema) }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: { workItem: 'workItemId' } },
   timeoutMs: NAVIGATION_MS,
 };
 
@@ -83,8 +83,25 @@ export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
   path: `${PAGE_COMMAND_PATH}page-focus`,
   input: expecting('Expected {pageKey, focused, notify?}.', objectOf<Focus>({ focused: booleanSchema, notify: absentOr(booleanSchema) })),
   response: objectOf<{ focused: boolean }>({ focused: booleanSchema }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
+};
+
+/** Why the server refuses to show, or act on, a work item, ticket, source or schedule of a project the page has not selected (403). */
+export const OTHER_PROJECT = "This work item is in a project you haven't selected.";
+
+/**
+ * The projects the page shows (docs/multi-environment.md § Projects), each key it chose, sent whole to every environment: this environment keeps
+ * those it runs, sends the page a fresh `hello` with their list and header, raises its `scopeGen` and ends its selection when its work item is
+ * in another project. Answers the projects it shows here.
+ */
+export const PAGE_PROJECTS: Route<{ projects: string[] }, { projects: string[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}page-projects`,
+  input: expecting('Expected {pageKey, projects}.', objectOf<{ projects: string[] }>({ projects: arrayOf(stringSchema) })),
+  response: objectOf<{ projects: string[] }>({ projects: arrayOf(stringSchema) }),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
+  timeoutMs: NAVIGATION_MS,
 };
 
 /** A stretch of time a session was its work item's session: from its start or a reply that picked it, to when another became it; `to` left out while it still is. */

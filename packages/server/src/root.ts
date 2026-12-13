@@ -1,4 +1,4 @@
-import { manages as managesProject, soleProject } from '@volant/domain/settings/settings';
+import { manages as managesProject, soleProject, sourceProject } from '@volant/domain/settings/settings';
 import { startTicketRoutes } from './link/startTicket.js';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -36,7 +36,7 @@ import type { LinkPost } from './link/linkSender.js';
 import { environmentIdentity, readMachineId } from './environment/identity.js';
 import { PageAddress } from './access/pageAddress.js';
 import { PageScopes } from './access/pageScopes.js';
-import { selectRoute } from './access/select.js';
+import { projectsRoute, selectRoute } from './access/select.js';
 import { windowsDir } from './access/workspaces.js';
 import { NeedsAlerts } from './alerts/needsAlerts.js';
 import { PageTargets, pageFocusRoute } from './alerts/pageTargets.js';
@@ -89,7 +89,7 @@ import { flowWork, newSessionRoutes } from './new-session/newSession.js';
 import { computerPlaces } from './files/places.js';
 import { DoneSearch } from './read-model/doneSearch.js';
 import { keptDismissals, Notices } from './read-model/notices.js';
-import { pageHeader, pageList, pageProject, readModel } from './read-model/readModel.js';
+import { pageHeader, pageList, projectCatalog, readModel, rowsOf } from './read-model/readModel.js';
 import { keyLabelsOf } from './read-model/rows.js';
 import type { KeyLabels } from './read-model/rows.js';
 import { buildSnapshot } from './read-model/snapshot.js';
@@ -317,13 +317,7 @@ export function composeServices(parts: ServiceParts): Services {
   });
   const minute = new MinuteTimer({ send, harnesses, limits: { run: () => limits.run() }, track });
   const environment = parts.environment;
-  const manages = (): boolean => {
-    if (environment === undefined) return true;
-
-    const { projects } = config.current().settings;
-
-    return managesProject(projects, soleProject(projects), environment());
-  };
+  const manages = (source: string): boolean => environment === undefined || managesProject(config.current().settings.projects, sourceProject(config.current().settings, source), environment());
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
@@ -524,6 +518,14 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const pageTargets = new PageTargets();
   // Each window sees only its own work item; views are built off the main thread and published whole.
   const scopes = new PageScopes({
+    // Each page shows the projects it chose; what a route names is checked against them.
+    projects: {
+      keys: () => Object.keys(settings().projects),
+      ticket: (ticketId) => store.work.ticket(ticketId)?.project ?? null,
+      session: (sessionId) => store.sessions.session(sessionId)?.workItemId ?? null,
+      source: (name) => settings().sources[name]?.project ?? null,
+      schedule: (name) => settings().schedules[name]?.project ?? null,
+    },
     store: {
       workItem: (id) => store.work.workItem(id),
       ticket: (id) => store.work.ticket(id),
@@ -552,7 +554,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     remote: () => remote.current(),
     whois: keptWhois((address) => tailscaleWhois(exec, tailscaleCli(), address), now),
     managed,
-    hasSource: (name) => settings().sources[name] !== undefined,
+    sourceProject: (name) => settings().sources[name]?.project ?? null,
     operations: store.operations,
     withAssignment: (url, apply) => sources.withAssignment(url, apply),
     claim: (event, done) => flow.send(event, (result) => done(result.notice!)).notice!,
@@ -589,7 +591,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     log,
   });
-  const alerts = new NeedsAlerts({ pages: pageTargets, pageEvents, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
+  const alerts = new NeedsAlerts({ pages: pageTargets, projectsOf: (key) => scopes.projectsOf(key), pageEvents, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
   // The ignored folders the Changes tree's Explore shows, and the file view reads.
   const explorer: ExplorerDeps = {
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },
@@ -644,6 +646,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const titles = conversationTitles(store.work, (event) => flow.send(event));
   const input = { reserve: (sessionId: string, start: string | null, kind: 'send' | 'answer') => held.reserve(sessionId, start, kind), write: (session: string, data: string, ifRev?: number) => held.write(session, data, false, ifRev), cannotType: () => held.cannotType() };
   const views = () => builder.views();
+  // What a page that names no project sees, as `PAGE_LIST` reads it: the first project, or the work of none while settings name none.
+  const firstProject = (): string[] => (Object.keys(settings().projects).length === 0 ? [''] : Object.keys(settings().projects).slice(0, 1));
   // The page's list, as `PAGE_LIST` answers it and the list stream sends it.
   const listNow = () => pageList(views().model, views().snapshot, (item) => ({ count: questions.waiting(item), session: waitingInBackground(item)?.id ?? null }));
   const questions = new Questions({
@@ -664,7 +668,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   const listStream = new PageListStream(pageEvents, {
     list: listNow,
-    header: () => pageHeader(views().model, notices.header(views().model.notices), pageProject(settings().projects)),
+    header: (shown) => pageHeader(views().model, views().snapshot, notices.header(views().model.notices), settings(), shown),
+    projects: (groups) => projectCatalog(settings().projects, groups),
+    projectsOf: (key) => scopes.projectsOf(key),
     isPage: (key) => scopes.isPage(key),
   });
   const conversation: ConversationService = new ConversationService({
@@ -765,13 +771,19 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
     }),
-    ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: listNow, sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
+    ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
     ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed }),
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
-      folderRoots: () => folderRootsOf(store.pageState.recentFolders(), views().snapshot),
+      folderRoots: (key) => {
+        const shown = scopes.projectsOf(key);
+        const { repos, workItems } = views().snapshot;
+
+        return folderRootsOf(store.pageState.recentFolders(), { repos: repos.filter((repo) => repo.project === undefined || shown.includes(repo.project)), workItems: workItems.filter((item) => shown.includes(item.ticket.project)) });
+      },
+      project: (key) => scopes.projectsOf(key)[0] ?? null,
       computerPlaces: computerPlaces(),
       rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameSessionFolder),
       operations: store.operations,
@@ -857,6 +869,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       new PagePrompts({ session: (id) => store.sessions.session(id), harnessView, prompts: (session) => conversation.prompts(session), input, now, log }),
     ),
     selectRoute(scopes, (keys) => conversation.scopesChanged(keys)),
+    projectsRoute(scopes, (keys) => conversation.scopesChanged(keys)),
     pageFocusRoute(pageTargets),
     pickerFilesRoute(),
     tabChoiceRoute(tabChoice),
@@ -871,7 +884,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     consoleRoute(pageConsole),
     // A row command is checked against the state as it is now, not the last build the page was sent.
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
-    ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current() }),
+    ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current(), stopRefusal: (key, sessionId) => scopes.projectRefusal(key, { session: 'id' }, { id: sessionId })?.body.error ?? null }),
     ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context), {
       stored: (workItemId) => store.pageState.worktreeView(workItemId).bases,
       repository: (folder) => repositories.repoBase(folder),

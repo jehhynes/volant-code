@@ -9,6 +9,7 @@
         {
           "workItemId": 10,
           "ticketId": null,
+          "project": "p",
           "title": "Reviewed first",
           "priority": null,
           "time": {
@@ -177,6 +178,7 @@
         {
           "workItemId": 9,
           "ticketId": null,
+          "project": "p",
           "title": "Reviewed second",
           "priority": null,
           "time": {
@@ -353,6 +355,7 @@
         {
           "workItemId": 2,
           "ticketId": null,
+          "project": "p",
           "title": "Fix the flaky test",
           "priority": null,
           "time": {
@@ -527,6 +530,7 @@
         {
           "workItemId": 3,
           "ticketId": null,
+          "project": "p",
           "title": "Second run",
           "priority": null,
           "time": {
@@ -734,6 +738,7 @@
         {
           "workItemId": 1,
           "ticketId": null,
+          "project": "p",
           "title": "Fix the badge",
           "priority": "Urgency: BLOCKING   Severity: HIGH",
           "time": {
@@ -955,6 +960,7 @@
         {
           "workItemId": 8,
           "ticketId": null,
+          "project": "p",
           "title": "Release the case",
           "priority": null,
           "time": {
@@ -1159,6 +1165,7 @@
         {
           "workItemId": null,
           "ticketId": 13,
+          "project": "p",
           "title": "Pool triaging",
           "priority": null,
           "time": {
@@ -1232,6 +1239,7 @@
         {
           "workItemId": 13,
           "ticketId": null,
+          "project": "p",
           "title": "Tidy the docs",
           "priority": null,
           "time": {
@@ -1399,6 +1407,7 @@
         {
           "workItemId": 12,
           "ticketId": null,
+          "project": "p",
           "title": "Triage failed",
           "priority": null,
           "time": {
@@ -1579,6 +1588,7 @@
         {
           "workItemId": 4,
           "ticketId": null,
+          "project": "p",
           "title": "Waits for a slot",
           "priority": null,
           "time": {
@@ -1755,6 +1765,7 @@
         {
           "workItemId": 7,
           "ticketId": null,
+          "project": "p",
           "title": "Badge again",
           "priority": null,
           "time": {
@@ -1921,6 +1932,7 @@
         {
           "workItemId": null,
           "ticketId": 12,
+          "project": "p",
           "title": "Pool pick",
           "priority": null,
           "time": {
@@ -2013,6 +2025,7 @@
         {
           "workItemId": 11,
           "ticketId": null,
+          "project": "p",
           "title": "Snoozed review",
           "priority": null,
           "time": {
@@ -2186,6 +2199,7 @@
         {
           "workItemId": null,
           "ticketId": 14,
+          "project": "p",
           "title": "Pool snoozed",
           "priority": null,
           "time": {
@@ -2266,6 +2280,7 @@
         {
           "workItemId": 6,
           "ticketId": null,
+          "project": "p",
           "title": "Badge again",
           "priority": null,
           "time": {
@@ -2426,7 +2441,8 @@
         "sources": [
           {
             "name": "github",
-            "enabled": true
+            "enabled": true,
+            "project": "p"
           }
         ]
       }
@@ -2434,11 +2450,13 @@
     "repos": [
       {
         "name": "app",
-        "folder": "D:/git/app"
+        "folder": "D:/git/app",
+        "project": "p"
       },
       {
         "name": "scratch",
-        "folder": "D:/scratch"
+        "folder": "D:/scratch",
+        "project": "p"
       }
     ],
     "schedules": [],
@@ -2455,7 +2473,11 @@
         "icon": "M0 0h24v24H0z"
       }
     ],
-    "project": null
+    "project": {
+      "key": "p",
+      "name": "Project P",
+      "managedBy": null
+    }
   },
   "notices": [
     {
@@ -2661,6 +2683,7 @@
       {
         "workItemId": 5,
         "ticketId": null,
+        "project": "p",
         "title": "Badge again",
         "priority": null,
         "time": {
@@ -2810,6 +2833,7 @@
       {
         "workItemId": 14,
         "ticketId": null,
+        "project": "p",
         "title": "Old badge fix",
         "priority": null,
         "time": {

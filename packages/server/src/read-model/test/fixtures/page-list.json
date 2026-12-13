@@ -9,6 +9,7 @@
         {
           "workItemId": 13,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <13>",
           "priority": null,
           "time": {
@@ -204,6 +205,7 @@
         {
           "workItemId": 7,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <7>",
           "priority": null,
           "time": {
@@ -403,6 +405,7 @@
         {
           "workItemId": 10,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <10>",
           "priority": null,
           "time": {
@@ -603,6 +606,7 @@
         {
           "workItemId": 14,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <14>",
           "priority": null,
           "time": {
@@ -778,6 +782,7 @@
         {
           "workItemId": 8,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <8>",
           "priority": null,
           "time": {
@@ -973,6 +978,7 @@
         {
           "workItemId": 15,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <15>",
           "priority": null,
           "time": {
@@ -1183,6 +1189,7 @@
         {
           "workItemId": 9,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <9>",
           "priority": "Urgency: BLOCKING   Severity: MED",
           "time": {
@@ -1345,6 +1352,7 @@
         {
           "workItemId": null,
           "ticketId": 4,
+          "project": "p",
           "title": "Issue <4>",
           "priority": null,
           "time": null,
@@ -1415,6 +1423,7 @@
         {
           "workItemId": 11,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <11>",
           "priority": null,
           "time": {
@@ -1558,6 +1567,7 @@
         {
           "workItemId": 12,
           "ticketId": null,
+          "project": "p",
           "title": "Issue <12>",
           "priority": null,
           "time": {
@@ -1712,7 +1722,8 @@
         "sources": [
           {
             "name": "github",
-            "enabled": true
+            "enabled": true,
+            "project": "p"
           }
         ]
       },
@@ -1724,7 +1735,8 @@
         "sources": [
           {
             "name": "zoho",
-            "enabled": false
+            "enabled": false,
+            "project": "p"
           }
         ]
       }
@@ -1742,7 +1754,8 @@
     "schedules": [
       {
         "name": "self-review",
-        "playbook": "ops:performance-review"
+        "playbook": "ops:performance-review",
+        "project": "p"
       }
     ],
     "autoStart": true,
@@ -1758,7 +1771,11 @@
         "icon": "M0 0h24v24H0z"
       }
     ],
-    "project": null
+    "project": {
+      "key": "p",
+      "name": "Project P",
+      "managedBy": null
+    }
   },
   "notices": [
     {

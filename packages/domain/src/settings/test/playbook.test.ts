@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlaybookName, parsePlaybook, parsePlaybooks } from '../playbook.js';
+import { isPlaybookName, parsePlaybook, parsePlaybooks, playbookChoices } from '../playbook.js';
 import type { Playbook, TaskPlaybook, TriagePlaybook } from '../playbook.js';
 import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
@@ -234,5 +234,22 @@ describe('isPlaybookName', () => {
   it('takes namespace:name in lowercase letters, digits and hyphens', () => {
     expect(['dev:develop', 'support:how-to', '1:2'].map(isPlaybookName)).toEqual([true, true, true]);
     expect(['dev', 'dev:', ':x', 'Dev:x', 'dev:x:y', 'dev:-x', '../x:y', 'dev:x.md'].map(isPlaybookName)).toEqual([false, false, false, false, false, false, false, false]);
+  });
+});
+
+describe('playbookChoices', () => {
+  it("offers the playbooks of the work's own project in its playbook's namespace, and those that name no project", () => {
+    const { playbooks } = parsePlaybooks(
+      {
+        'dev:fix': { description: 'Fixes it.', template: 'Fix it.', projectKey: 'acme' },
+        'dev:review': { description: 'Reviews it.', template: 'Review it.', projectKey: 'acme' },
+        'dev:sweep': { description: 'Sweeps it.', template: 'Sweep it.', projectKey: 'contoso' },
+      },
+      HARNESSES,
+    );
+
+    expect(playbooks.get('dev:fix')?.project).toBe('acme');
+    expect(playbookChoices('dev:fix', 'board', playbooks)).toEqual(['dev:fix', 'dev:review']);
+    expect(playbookChoices('dev:sweep', 'board', playbooks)).toEqual(['dev:sweep']);
   });
 });

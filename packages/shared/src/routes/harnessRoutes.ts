@@ -102,6 +102,6 @@ export const HARNESS_STATUS: Route<HarnessStatusInput, HarnessStates> = {
   path: `${PAGE_COMMAND_PATH}harnesses/status`,
   input: objectOf<HarnessStatusInput>({ refresh: oneOf('none', 'stale', 'all'), harness: absentOr(stringSchema) }),
   response: objectOf<HarnessStates>({ harnesses: arrayOf(harnessStateSchema) }),
-  access: { localOnly: false, scope: 'page' },
+  access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

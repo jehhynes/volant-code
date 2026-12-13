@@ -54,7 +54,7 @@ class Manager {
       remote: () => ({ hosts: ['desk.example.ts.net'], logins: ['alex@example.com'], machine: { host: 'desk.example.ts.net', addresses: ['100.64.0.1'] } }),
       whois: async (address) => (address === '100.64.0.2' ? LAPTOP : null),
       managed: () => this.managed,
-      hasSource: (name) => name === 'github',
+      sourceProject: (name) => (name === 'github' ? 'acme' : null),
       operations: this.h.store.operations,
       withAssignment: async <T>(url: string, apply: (name: string, lookup: Exclude<AssignmentLookup, { error: string }>) => T) => {
         this.reads++;
@@ -172,7 +172,7 @@ describe('pairing', () => {
     expect(await sender().pair('acme', manager.access.code('desk.example.ts.net', ['acme']).code)).toMatch(/^This is environment 6f0d/);
 
     projects = { acme: { name: 'ACME', managedBy: { id: M_ID, address: DESK } } };
-    expect(await sender().pair('acme', manager.access.code('desk.example.ts.net', ['other']).code)).toMatch(/does not cover project acme/);
+    expect(await sender().pair('acme', manager.access.code('desk.example.ts.net', ['other']).code)).toMatch(/^That code pairs this machine for other, not acme\./);
 
     const old = await servePost(() => port)(`${DESK}/v1/link/pair`, { code: manager.access.code('desk.example.ts.net', ['acme']).code, environment: S_ID, manager: M_ID, project: 'acme', protocol: { version: 1, oldest: 1, capabilities: [] } });
 
@@ -460,9 +460,9 @@ describe('the bell', () => {
     const peer = { project: 'acme', manager: M_ID, address: DESK, paired: true, waiting: 2, waitingSince: now - 10 * 60_000, lastError: 'desk.example.ts.net could not be reached' };
 
     expect(linkNotices({ link: [{ ...peer, paired: false, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([
-      { id: `link:unpaired:acme:${M_ID}`, class: 'action', text: `acme: not paired with its managing environment ${M_ID} at ${DESK}, so it is not told of work started here. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
+      { id: `link:unpaired:acme:${M_ID}`, class: 'action', text: `Work started here in acme is not reported to its managing environment ${M_ID} at ${DESK}, since this machine is not paired with it. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
     ]);
-    expect(linkNotices({ link: [peer] }, now)).toEqual([expect.objectContaining({ class: 'transient', text: `acme: 2 notices have waited 10 minutes for environment ${M_ID} at ${DESK}: desk.example.ts.net could not be reached` })]);
+    expect(linkNotices({ link: [peer] }, now)).toEqual([expect.objectContaining({ class: 'transient', text: `2 notices of work started here in acme have waited 10 minutes for environment ${M_ID} at ${DESK}: desk.example.ts.net could not be reached` })]);
     expect(linkNotices({ link: [{ ...peer, waitingSince: now - 10 * 60_000 + 1 }] }, now)).toEqual([]);
     expect(linkNotices({ link: [{ ...peer, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([]);
   });

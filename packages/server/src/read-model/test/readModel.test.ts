@@ -406,11 +406,11 @@ describe('readModel', () => {
   });
 
   it('lists the sources and repositories for the header', () => {
-    const view = readModel(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([], { sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', project: 'p', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(view.sources).toEqual([
-      { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true }] },
-      { kind: 'zoho', label: 'zoho', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false }] },
+      { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true, project: 'p' }] },
+      { kind: 'zoho', label: 'zoho', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false, project: 'p' }] },
     ]);
     expect(view.repos).toEqual([
       { name: 'widgets', folder: 'D:/git/widgets' },
@@ -438,9 +438,9 @@ describe('readModel', () => {
 
   it('groups the sources of one kind under one icon, which is on while any of them is polled', () => {
     const groups = sourceGroups([
-      { name: 'github', kind: 'github', label: 'GitHub', enabled: false },
-      { name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false },
-      { name: 'personal', kind: 'github', label: 'GitHub', enabled: true },
+      { name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: false },
+      { name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', enabled: false },
+      { name: 'personal', project: 'p', kind: 'github', label: 'GitHub', enabled: true },
     ]);
 
     expect(groups).toEqual([
@@ -451,13 +451,13 @@ describe('readModel', () => {
         enabled: true,
         title: 'github: off\npersonal: on\nClick to choose which are on.',
         sources: [
-          { name: 'github', enabled: false },
-          { name: 'personal', enabled: true },
+          { name: 'github', enabled: false, project: 'p' },
+          { name: 'personal', enabled: true, project: 'p' },
         ],
       },
-      { kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false }] },
+      { kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false, project: 'p' }] },
     ]);
-    expect(sourceGroups([{ name: 'github', kind: 'github', label: 'github', enabled: false }, { name: 'personal', kind: 'github', label: 'github', enabled: false }])[0]!.enabled).toBe(false);
+    expect(sourceGroups([{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: false }, { name: 'personal', project: 'p', kind: 'github', label: 'github', enabled: false }])[0]!.enabled).toBe(false);
   });
 
   it('gives each row its source\'s kind, or the source name for a source no longer configured', () => {
@@ -465,7 +465,7 @@ describe('readModel', () => {
     dashboard.ticket = { ...dashboard.ticket, source: 'widgets-dashboard' };
     const removed = item(9);
     removed.ticket = { ...removed.ticket, source: 'forum' };
-    const view = readModel(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
+    const view = readModel(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', project: 'p', kind: 'github', label: 'github', enabled: true }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
     const rows = view.groups.flatMap((group) => group.rows);
 
     expect(rows.map((row) => [row.ticket, row.sourceKind])).toEqual([
@@ -575,7 +575,7 @@ describe('readModel', () => {
         ],
         {
           pool: [pool(4)],
-          sourceStates: [{ name: 'github', kind: 'github', label: 'GitHub', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }],
+          sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'GitHub', enabled: true }, { name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', enabled: false }],
           held: [
             { terminal: 'o1', session: 'o1', role: 'agent', label: 'volant · ad-hoc · adhoc 9 9273f594-1111', workItemId: null, key: 'adhoc 9', nativeSessionId: '9273f594-1111', cwd: 'D:/scratch', state: 'live', idleSince: NOW - 3 * 60_000, memoryBytes: 52_428_800, clients: 0, exitedAt: null, exitCode: null, orphan: true },
             { terminal: 'cm15', session: 'cm15', role: 'agent', label: 'volant · dev:develop · gh 115 eeee5555-native', workItemId: 15, key: 'gh 115', nativeSessionId: 'eeee5555-native', cwd: 'D:/git/widgets', state: 'waiting', idleSince: NOW - 125 * 60_000, memoryBytes: 314_572_800, clients: 1, exitedAt: null, exitCode: null, orphan: false },
@@ -584,7 +584,7 @@ describe('readModel', () => {
         },
       );
     const view = readModel(shown, NOW, W, LINK_KINDS, WORK_ACTIONS);
-    const page = { groups: pageList(view, shown), header: pageHeader(view, [], null), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
+    const page = { groups: pageList(view, shown), header: pageHeader(view, shown, [], { projects: { p: { name: 'Project P', managedBy: null } }, sessions: { autoStart: true } } as never, ['p']), notices: view.notices, info: view.info, held: view.held ?? null, cards: view.cards };
 
     await expect(`${JSON.stringify(page, null, 2)}\n`).toMatchFileSnapshot('./fixtures/page-list.json');
   });

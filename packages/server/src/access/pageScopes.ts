@@ -2,7 +2,8 @@ import { shownTitle } from '@volant/domain/model';
 import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@volant/domain/model';
 import { REFUSAL } from '@volant/shared/routes/route';
-import type { RefusalCode } from '@volant/shared/routes/route';
+import { OTHER_PROJECT } from '@volant/shared/routes/selectionRoutes';
+import type { ProjectInput, RefusalCode } from '@volant/shared/routes/route';
 import { windowFolders } from './workspaces.js';
 import { pathKeyOn } from '../db/work.js';
 import { isWorktree } from '../git/worktrees.js';
@@ -16,6 +17,8 @@ export const NOTHING_OPEN = 'This page has no work item open, so that was not do
 export const NOT_SHOWN = 'This page now shows another work item or session, so that was not done. Check what it shows and try again.';
 /** Why the server refuses to select a work item it does not have, as after it was deleted, or a session that is not that work item's (403). */
 export const GONE_ITEM = 'Volant Code has no such work item, or that session is not one of its sessions.';
+/** Why the server refuses a route that acts in the page's project when this environment runs none of the page's projects (403). */
+export const NO_PROJECT_HERE = 'This environment does not run the project this page shows, so that was not done here.';
 /** Why the server refuses to mark seen a reply or status that is not in the session the page shows (403). */
 export const NOT_IN_SESSION = 'That reply or status is not in the session this page shows.';
 /** Why the server refuses a page key that another browser sign-in or origin holds (403). */
@@ -83,6 +86,8 @@ export interface ScopeSource {
   storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null;
   /** Whether an earlier session takes a reply: a task session whose view takes messages. */
   repliable?(sessionId: string): boolean;
+  /** Why a `page` or `browse` route's input names something outside the page's projects ({@link ProjectInput}), or null. */
+  projectRefusal?(key: string, declared: ProjectInput, input: unknown): ScopeRefusal | null;
 }
 
 /**
@@ -229,7 +234,22 @@ export interface PageScope {
   earlier?: true;
 }
 
+/** How a page's projects are read and checked: the projects settings name, and the project of what a route's input names. */
+export interface ProjectLookup {
+  /** The keys of the projects this environment runs, in settings' order. */
+  keys(): string[];
+  /** A ticket's project; null for a ticket the store does not have. */
+  ticket(ticketId: number): string | null;
+  /** A session's work item; null for a session the store does not have. */
+  session(sessionId: string): number | null;
+  /** A source's or a schedule's project, as settings name it; null for one settings do not name. */
+  source(name: string): string | null;
+  schedule(name: string): string | null;
+}
+
 export interface PageScopesDeps {
+  /** The pages' projects; left out, every page shows every project, with no check. */
+  projects?: ProjectLookup;
   store: {
     workItem(id: number): Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'name'> | null;
     ticket(id: number): { title: string; repoRoot: string } | null;
@@ -264,6 +284,8 @@ interface Page {
   cwd: string | null;
   /** The sign-in the page's stream was opened with, which holds the key for its operations; null on this computer without one. */
   signIn: string | null;
+  /** The projects the page chose (`page-projects`), whole, as it sent them; null before it chose, when it shows the first project. */
+  projects: readonly string[] | null;
 }
 
 /**
@@ -281,13 +303,108 @@ export class PageScopes implements ScopeSource {
   openPage(signIn: string | null = null): string {
     const key = this.deps.newKey?.() ?? randomBytes(24).toString('hex');
 
-    this.#pages.set(key, { key, title: '', folder: null, stored: [], pick: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, signIn });
+    this.#pages.set(key, { key, title: '', folder: null, stored: [], pick: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, signIn, projects: null });
     return key;
   }
 
   /** Who holds a page key for its operations: the sign-in its stream was opened with, or null once its stream closed. */
   signInOf(key: string): string | null {
     return this.#pages.get(key)?.signIn ?? null;
+  }
+
+  /**
+   * The projects the page shows here: those it chose that this environment runs, in the order it sent them, or the first this environment
+   * runs before it chose (so a page of an earlier build shows that one); with no lookup, those it chose. Empty for an unknown key.
+   */
+  projectsOf(key: string): readonly string[] {
+    const page = this.#pages.get(key);
+    const lookup = this.deps.projects;
+
+    if (page === undefined) {
+      return [];
+    }
+
+    if (lookup === undefined) {
+      return page.projects ?? [];
+    }
+
+    const keys = lookup.keys();
+
+    // With no project in settings, the page shows the work of none, whose tickets carry the empty key.
+    if (keys.length === 0) {
+      return [''];
+    }
+
+    return page.projects === null ? keys.slice(0, 1) : page.projects.filter((one) => keys.includes(one));
+  }
+
+  /** Whether `project` is among the page's projects; always, without a lookup. */
+  #shows(key: string, project: string | null): boolean {
+    return this.deps.projects === undefined || (project !== null && this.projectsOf(key).includes(project));
+  }
+
+  /** Whether the work item is in one of the page's projects; one the store does not have counts as in, so its own refusal answers. */
+  showsWorkItem(key: string, workItemId: number): boolean {
+    const item = this.deps.store.workItem(workItemId);
+
+    return item === null || this.deps.projects === undefined || this.#shows(key, this.deps.projects.ticket(item.ticketId));
+  }
+
+  /**
+   * Binds the page to `projects`, as it chose them (`page-projects`), raising its `scopeGen`; its selection ends when its work item's project
+   * is not among them. False for an unknown key.
+   */
+  bindProjects(key: string, projects: readonly string[]): boolean {
+    const page = this.#pages.get(key);
+
+    if (page === undefined) {
+      return false;
+    }
+
+    page.projects = [...projects];
+
+    if (page.selected !== null && !this.showsWorkItem(key, page.selected)) {
+      page.selected = null;
+      page.pinned = null;
+    }
+
+    this.#place(page);
+    this.#follow(page);
+    page.scopeGen++;
+    return true;
+  }
+
+  /** Why the input of a route declared with `declared` names something outside the page's projects, or null ({@link ProjectInput}). */
+  projectRefusal(key: string, declared: ProjectInput, input: unknown): ScopeRefusal | null {
+    const lookup = this.deps.projects;
+
+    // The router refuses a key no open page holds before this check.
+    if (lookup === undefined || declared === 'machine' || !this.#pages.has(key)) {
+      return null;
+    }
+
+    if (declared === 'page') {
+      return this.projectsOf(key).length > 0 ? null : { status: 403, body: { error: NO_PROJECT_HERE, code: REFUSAL.outOfScope } };
+    }
+
+    const fields = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {};
+    const value = (field: string | undefined): unknown => (field === undefined ? undefined : fields[field]);
+    const number = (field: string | undefined): number | null => (typeof value(field) === 'number' ? (value(field) as number) : null);
+    const text = (field: string | undefined): string | null => (typeof value(field) === 'string' ? (value(field) as string) : null);
+    const workItem = number(declared.workItem) ?? (text(declared.session) === null ? null : lookup.session(text(declared.session)!));
+    const item = workItem === null ? null : this.deps.store.workItem(workItem);
+    // Each named thing the store or settings do not have, and a project key this environment does not run, is left to the route's own
+    // refusal; a stored ticket keeps its project after Remove project, so its work stays out of the projects the page shows.
+    const projectKey = text(declared.key);
+    const named = [
+      item === null ? null : lookup.ticket(item.ticketId),
+      number(declared.ticket) === null ? null : lookup.ticket(number(declared.ticket)!),
+      text(declared.source) === null ? null : lookup.source(text(declared.source)!),
+      text(declared.schedule) === null ? null : lookup.schedule(text(declared.schedule)!),
+      projectKey !== null && lookup.keys().includes(projectKey) ? projectKey : null,
+    ].filter((project): project is string => project !== null);
+
+    return named.every((project) => this.#shows(key, project)) ? null : { status: 403, body: { error: OTHER_PROJECT, code: REFUSAL.outOfScope } };
   }
 
   /** Whether the key is a connected web page's. */
@@ -318,7 +435,8 @@ export class PageScopes implements ScopeSource {
   #bind(page: Page): boolean {
     const before = { selected: page.selected, sessionId: page.sessionId, pinned: page.pinned, stored: page.stored.join('\n'), pick: page.pick };
 
-    if (page.selected !== null && this.deps.store.workItem(page.selected) === null) {
+    // A work item deleted, or of a project the page no longer shows, as after Remove project, is no longer selected.
+    if (page.selected !== null && (this.deps.store.workItem(page.selected) === null || !this.showsWorkItem(page.key, page.selected))) {
       page.selected = null;
     }
 

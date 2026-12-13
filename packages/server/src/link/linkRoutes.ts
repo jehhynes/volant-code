@@ -35,8 +35,8 @@ export interface LinkRoutesDeps {
   whois: WhoIsReader;
   /** The projects this environment manages now: those whose `managedBy` names it or is left out. */
   managed(): string[];
-  /** Whether this environment has a source by this name configured. */
-  hasSource(name: string): boolean;
+  /** The project of the source `name`, as settings name it; null for a source settings do not name. */
+  sourceProject(name: string): string | null;
   operations: Operations;
   /** Reads the ticket's current assignment through the source that holds it and applies `apply` before the source's next read (`SourcesService.withAssignment`). */
   withAssignment<T>(url: string, apply: (name: string, lookup: Exclude<AssignmentLookup, { error: string }>) => T): Promise<{ value: T } | { error: string }>;
@@ -88,7 +88,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     if (!projects.includes(input.project)) {
-      return refusal(403, `That code does not cover project ${input.project}; this environment manages ${projects.join(', ') || 'no project'}.`);
+      return refusal(403, `That code pairs this machine for ${projects.join(', ') || 'no project'}, not ${input.project}. Take a code that covers ${input.project}.`);
     }
 
     const { token, grant } = deps.access.grant(input.environment, caller, projects);
@@ -131,7 +131,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     if (!grant.projects.includes(input.project)) {
-      return Promise.resolve(refusal(403, `The pairing does not cover project ${input.project}.`));
+      return Promise.resolve(refusal(403, `This machine's pairing with yours does not cover ${input.project}, so its notice was not taken. Pair again for ${input.project}.`));
     }
 
     // A repeat answers as the first did, whatever changed since; one with other details is refused.
@@ -151,10 +151,16 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     if (!deps.managed().includes(input.project)) {
-      return Promise.resolve(refusal(409, `This environment does not manage project ${input.project}.`));
+      return Promise.resolve(refusal(409, `This machine does not manage ${input.project}, so it takes no notice of work started on ${input.project}'s tickets.`));
     }
 
-    if (!deps.hasSource(input.source)) {
+    const sourceProject = deps.sourceProject(input.source);
+
+    if (sourceProject !== null && sourceProject !== input.project) {
+      return Promise.resolve(refusal(409, `This machine's source ${input.source} is in ${sourceProject}, not ${input.project}, so it takes no notice for it.`));
+    }
+
+    if (sourceProject === null) {
       return Promise.resolve(refusal(409, `This environment has no source named ${input.source}.`));
     }
 

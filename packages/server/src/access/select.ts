@@ -1,5 +1,5 @@
 // The `select` route: a page shows a work item, or an earlier session of it.
-import { SELECT } from '@volant/shared/routes/selectionRoutes';
+import { PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import type { Select } from '@volant/shared/routes/selectionRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
@@ -25,4 +25,17 @@ export function selectWorkItem(scopes: PageScopes, scopesChanged: (keys: string[
 /** The `select` route, for the page that owns the key. */
 export function selectRoute(scopes: PageScopes, scopesChanged: (keys: string[]) => void): RouteHandler {
   return handleRoute(SELECT, async (input, { key }) => selectWorkItem(scopes, scopesChanged, key, input));
+}
+
+/** The `page-projects` route: binds the page to the projects it chose and tells `scopesChanged`, which sends the page `scope` and a fresh `hello`. */
+export function projectsRoute(scopes: PageScopes, scopesChanged: (keys: string[]) => void): RouteHandler {
+  return handleRoute(PAGE_PROJECTS, async ({ projects }, { key }) => {
+    if (!scopes.bindProjects(key, projects)) {
+      return pageClosed();
+    }
+
+    scopesChanged([key]);
+
+    return { status: 200, body: { projects: [...scopes.projectsOf(key)] } };
+  });
 }

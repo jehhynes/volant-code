@@ -246,6 +246,6 @@ describe('the worktree browser', () => {
     expect(await call(BROWSE_OPEN_CODE, { pageKey: 'p1', wt: 'C:/Windows' })).toMatchObject({ status: 403 });
     expect(opened).toEqual(['D:/src/app-b']);
     // Only this computer's page opens it: the router refuses a paired device for a local-only route.
-    expect(BROWSE_OPEN_CODE.access).toEqual({ localOnly: true, scope: 'browse' });
+    expect(BROWSE_OPEN_CODE.access).toEqual({ localOnly: true, scope: 'browse', project: 'page' });
   });
 });
