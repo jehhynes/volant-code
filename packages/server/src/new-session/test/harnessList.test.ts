@@ -39,6 +39,7 @@ describe('the New session harness list', () => {
       status: (id: string) => statuses[id]!,
       reason: (id: string) => (statuses[id] === 'ready' ? null : statuses[id] === 'signed-out' ? `${id} is signed out.` : `${id} is not installed.`),
       modelList: (id: string) => lists[id] ?? null,
+      settled: async () => undefined,
     };
     const [list] = harnessListRoutes(harnesses, () => CONFIG, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
@@ -67,7 +68,7 @@ describe('the New session harness list', () => {
 
     const lists: Record<string, HarnessModels> = { beta: { from: 'listed', at: 1, providers: [], models: [model('b', { alias: true, family: 'b', label: 'B latest' }), model('b-2', { family: 'b' })] } };
     const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' }, generations: 'newest' }, harnesses: { beta: { model: 'b' } } } } as unknown as Config;
-    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null };
+    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined };
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
 
@@ -83,7 +84,7 @@ describe('the New session harness list', () => {
       beta: { from: 'listed', at: 1, providers: [], models: [model('c', { alias: true, family: 'c' }), model('c-3', { family: 'c', generation: '3' }), model('c-2', { family: 'c', generation: '2' }), model('d-1', { family: 'd' }), model('e')] },
     };
     const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' }, generations: 'every' }, harnesses: { beta: { model: { follow: 'c' }, effort: 'high', speed: 'fast' } } } } as unknown as Config;
-    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null };
+    const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined };
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
 
@@ -93,6 +94,34 @@ describe('the New session harness list', () => {
       modelChoices: { beta: [{ id: 'c', label: 'C-3 (newest)' }, { id: 'c-2', label: 'C-2' }, { id: 'd-1', label: 'D-1' }, { id: 'e', label: 'E' }] },
       defaults: { beta: { harness: 'beta', model: { follow: 'c' }, effort: 'high', speed: 'fast' } },
     });
+  });
+
+  it("waits for a harness's first detection, so a page that asks as the server starts gets its model list", async () => {
+    const harnesses = registry<HarnessKind>();
+
+    harnesses.add('beta', harness('Beta'));
+
+    let status: HarnessStatus = 'checking';
+    const lists: Record<string, HarnessModels> = {};
+    const waited: Array<[string, number]> = [];
+    const detection = {
+      status: () => status,
+      reason: () => null,
+      modelList: (id: string) => lists[id] ?? null,
+      settled: async (id: string, ms: number) => {
+        waited.push([id, ms]);
+        // Detection reads the list after the route asked.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        lists[id] = { from: 'listed', at: 1, providers: [], models: [model('b-2', { family: 'b' })] };
+        status = 'ready';
+      },
+    };
+    const [list] = harnessListRoutes(harnesses, () => CONFIG, detection);
+    const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
+
+    expect(waited).toHaveLength(1);
+    expect(waited[0]![1]).toBeLessThan(HARNESS_LIST.timeoutMs);
+    expect((reply.body as HarnessList).lists?.['beta']?.models).toMatchObject([{ id: 'b-2', label: 'B-2' }]);
   });
 });
 
