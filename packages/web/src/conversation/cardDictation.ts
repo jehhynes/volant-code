@@ -98,7 +98,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
       composer.voice.report('card', end);
       if (end.resumed) showToast(RESUMED, 'info');
     },
-    restarts: restartsFor(navigator.userAgent),
+    restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
     microphone: composer.voice.microphone,
   });
 

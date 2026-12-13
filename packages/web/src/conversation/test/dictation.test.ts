@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { browserEnd, Dictation, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
-import type { DictationEnd } from '../dictation.js';
+import { browserEnd, Dictation, dictationError, dictationRecognition, HIDDEN_STOP, MAX_RESUMES, MicGroup, NO_RESULT, NO_RESULT_MS, onIos, PAUSE_MS, PAUSE_STOP, RELISTEN_FAILED, restartsFor, ROLLOVER_MS, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import type { DictationEnd, Restarts } from '../dictation.js';
 import type { HeldTake } from '../heldMicrophone.js';
 import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { MicState } from '../voiceControls.js';
@@ -424,7 +424,7 @@ describe('dictation with the browser speech recognition', () => {
 
   describe('going on in a new recognition', () => {
     const EDGE = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0';
-    const BOTH = { rollover: true, resume: true };
+    const BOTH = { rollover: true, resume: true, relisten: false };
     /** Dictation in a browser with `restarts`, started, its recognitions counted from here. */
     const dictating = (restarts = BOTH) => {
       FakeRecognition.made.length = 0;
@@ -437,20 +437,33 @@ describe('dictation with the browser speech recognition', () => {
     };
     const words = (one: ReturnType<typeof deps>): string[] => one.final.mock.calls.map(([text]) => text);
 
-    it('rolls over in Edge only, resumes in desktop Chromium browsers, and neither on iOS, Android, Safari or Firefox', () => {
-      expect(restartsFor(EDGE)).toEqual({ rollover: true, resume: true });
-      expect(restartsFor('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36')).toEqual({ rollover: false, resume: true });
+    it('rolls over in Edge only, resumes in desktop Chromium browsers, relistens on Android, and none on iOS, Safari or Firefox', () => {
+      expect(restartsFor(EDGE)).toEqual({ rollover: true, resume: true, relisten: false });
+      expect(restartsFor('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36')).toEqual({ rollover: false, resume: true, relisten: false });
 
       for (const agent of [
         'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1',
         'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/158.0.0.0 Mobile/15E148 Safari/604.1',
         'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/158.0.0.0 Mobile/15E148 Safari/605.1.15',
-        'Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0',
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15',
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
       ]) {
-        expect(restartsFor(agent), agent).toEqual({ rollover: false, resume: false });
+        expect(restartsFor(agent), agent).toEqual({ rollover: false, resume: false, relisten: false });
       }
+
+      for (const agent of [
+        'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Linux; Android 15; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 EdgA/158.0.0.0',
+      ]) {
+        expect(restartsFor(agent), agent).toEqual({ rollover: false, resume: false, relisten: true });
+      }
+
+      // Chrome on Android in desktop mode names itself desktop Linux; a tablet has no fine pointer, a desktop does.
+      const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36';
+
+      expect(restartsFor(LINUX, false)).toEqual({ rollover: false, resume: false, relisten: true });
+      expect(restartsFor(LINUX, true)).toEqual({ rollover: false, resume: true, relisten: false });
+      expect(restartsFor('Mozilla/5.0 (X11; CrOS x86_64 16000.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', false)).toEqual({ rollover: false, resume: true, relisten: false });
     });
 
     it(`rolls over at final words with none after them once a recognition ran ${ROLLOVER_MS / 1_000} seconds, not mid-phrase, quietly and keeping every word once`, () => {
@@ -506,7 +519,7 @@ describe('dictation with the browser speech recognition', () => {
     });
 
     it('does not roll over where the browser has no limit to avoid, nor after the mic button stopped', () => {
-      const { one } = dictating({ rollover: false, resume: true });
+      const { one } = dictating({ rollover: false, resume: true, relisten: false });
 
       one.clock.at += ROLLOVER_MS * 3;
       FakeRecognition.last!.hear(['one', true]);
@@ -570,7 +583,7 @@ describe('dictation with the browser speech recognition', () => {
     });
 
     it('does not resume after a pause, another error, the mic button, Send or a finish, nor in a browser without resumes', () => {
-      const ends = (restarts: { rollover: boolean; resume: boolean }, act: (dictation: Dictation, one: ReturnType<typeof deps>) => void): number => {
+      const ends = (restarts: Restarts, act: (dictation: Dictation, one: ReturnType<typeof deps>) => void): number => {
         const { one, dictation } = dictating(restarts);
 
         act(dictation, one);
@@ -610,7 +623,7 @@ describe('dictation with the browser speech recognition', () => {
         }),
       ).toBe(1);
       expect(
-        ends({ rollover: true, resume: false }, (_, one) => {
+        ends({ rollover: true, resume: false, relisten: false }, (_, one) => {
           FakeRecognition.last!.fail('network');
           expect(one.failed).toHaveBeenCalledWith('Dictation stopped: the browser could not reach its speech service.');
         }),
@@ -687,6 +700,175 @@ describe('dictation with the browser speech recognition', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('relistening on Android, which ends a recognition after a short silence', () => {
+    const ANDROID = { rollover: false, resume: false, relisten: true };
+    /** Dictation on Android, started, its recognitions counted from here. */
+    const dictating = () => {
+      FakeRecognition.made.length = 0;
+      const one = { ...deps(), restarts: ANDROID };
+      const dictation = new Dictation(FakeRecognition, one);
+
+      dictation.start();
+      FakeRecognition.last!.listen();
+      return { one, dictation };
+    };
+    const words = (one: ReturnType<typeof deps>): string[] => one.final.mock.calls.map(([text]) => text);
+
+    it('starts a new recognition at once when the browser ends one at a pause, keeping the words once, quietly, with the mic listening throughout', () => {
+      const { one, dictation } = dictating();
+      const first = FakeRecognition.last!;
+
+      first.hear(['fix the', true], ['login', false]);
+      one.clock.at += 600;
+      first.end();
+      expect(FakeRecognition.made).toHaveLength(2);
+      expect(first.aborted).toBe(true);
+      const second = FakeRecognition.last!;
+
+      expect([second.started, second.continuous, second.interimResults]).toEqual([true, true, true]);
+      expect(one.continued).toHaveBeenCalledWith(expect.objectContaining({ cause: 'browser-end', resumed: false, results: 1, finals: 1, rollovers: 1, resumes: 0 }));
+      expect(one.state()).toBe('listening');
+      expect(one.failed).not.toHaveBeenCalled();
+      expect(one.ended).not.toHaveBeenCalled();
+
+      // A long pause before the end, and a no-speech error, relisten too.
+      second.listen();
+      second.hear(['page', true]);
+      one.clock.at += PAUSE_MS * 2;
+      second.end();
+      FakeRecognition.last!.hear(['now', true]);
+      FakeRecognition.last!.fail('no-speech');
+      expect(FakeRecognition.made).toHaveLength(4);
+      expect(one.continued).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'error:no-speech', resumed: false, rollovers: 3 }));
+      expect(one.state()).toBe('listening');
+
+      dictation.stop();
+      FakeRecognition.last!.end();
+      expect(FakeRecognition.made).toHaveLength(4);
+      expect(words(one)).toEqual(['fix the', 'login', 'page', 'now']);
+      expect(one.ended).toHaveBeenCalledOnce();
+      expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop', rollovers: 3 }));
+      expect(one.failed).not.toHaveBeenCalled();
+    });
+
+    it(`stops after ${MAX_RESUMES} relistens in a row that heard nothing, saying it stopped after a pause, and counts again after one that hears words`, () => {
+      const { one } = dictating();
+
+      FakeRecognition.last!.hear(['hello', true]);
+      FakeRecognition.last!.end();
+      FakeRecognition.last!.end();
+      // A recognition that hears words starts the count again.
+      FakeRecognition.last!.hear(['again', true]);
+      for (let i = 0; i < MAX_RESUMES; i++) FakeRecognition.last!.end();
+      expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 3);
+      expect(one.failed).not.toHaveBeenCalled();
+
+      FakeRecognition.last!.end();
+      expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 3);
+      expect(one.failed).toHaveBeenCalledWith(PAUSE_STOP);
+      expect(one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'browser-end', resumed: false }));
+      expect(one.state()).toBe('off');
+      expect(words(one)).toEqual(['hello', 'again']);
+
+      // From the start, silence ends dictation after the same number; a no-speech error says it heard none.
+      const two = dictating();
+
+      FakeRecognition.last!.fail('no-speech');
+      FakeRecognition.last!.end();
+      FakeRecognition.last!.fail('no-speech');
+      expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 1);
+      expect(two.one.failed).toHaveBeenCalledWith('Dictation stopped: the browser heard no speech.');
+      expect(two.one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'error:no-speech' }));
+      expect(two.one.state()).toBe('off');
+
+      // After words, no speech that stops dictation is an end at a pause, which leaves a hold held.
+      const three = dictating();
+
+      FakeRecognition.last!.hear(['open the logs', true]);
+      FakeRecognition.last!.end();
+      FakeRecognition.last!.fail('no-speech');
+      FakeRecognition.last!.fail('no-speech');
+      expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 1);
+      expect(three.one.failed).toHaveBeenCalledWith(PAUSE_STOP);
+      expect(three.one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'browser-end' }));
+
+      // Results without words do not show the microphone works, so they do not start the count again.
+      const four = dictating();
+
+      for (let i = 0; i <= MAX_RESUMES; i++) {
+        FakeRecognition.last!.hear([' ', true]);
+        FakeRecognition.last!.end();
+      }
+      expect(FakeRecognition.made).toHaveLength(MAX_RESUMES + 1);
+      expect(four.one.state()).toBe('off');
+    });
+
+    it('says the browser did not start listening again when the new recognition does not start', () => {
+      class SecondThrows extends FakeRecognition {
+        override start(): void {
+          if (FakeRecognition.made.length > 1) throw new Error('already started');
+          super.start();
+        }
+      }
+      FakeRecognition.made.length = 0;
+      const one = { ...deps(), restarts: ANDROID };
+
+      new Dictation(SecondThrows, one).start();
+      FakeRecognition.last!.hear(['kept', true]);
+      FakeRecognition.last!.end();
+      expect(one.failed).toHaveBeenCalledWith(RELISTEN_FAILED);
+      expect(one.ended).toHaveBeenCalledWith(expect.objectContaining({ cause: 'browser-end', resumed: false }));
+      expect(one.state()).toBe('off');
+    });
+
+    it("does not relisten after the mic button's stop or a hold's release, Send, a finish, or another error", () => {
+      const ends = (act: (dictation: Dictation, one: ReturnType<typeof deps>) => void): number => {
+        const { one, dictation } = dictating();
+
+        act(dictation, one);
+        return FakeRecognition.made.length;
+      };
+
+      expect(
+        ends((dictation, one) => {
+          FakeRecognition.last!.hear(['words', false]);
+          dictation.stop();
+          FakeRecognition.last!.end();
+          expect(one.ended).toHaveBeenLastCalledWith(expect.objectContaining({ cause: 'stop' }));
+          expect(words(one)).toEqual(['words']);
+        }),
+      ).toBe(1);
+      expect(
+        ends((dictation) => {
+          dictation.stop();
+          FakeRecognition.last!.fail('no-speech');
+        }),
+      ).toBe(1);
+      expect(
+        ends((dictation) => {
+          const sent = FakeRecognition.last!;
+
+          dictation.abort('send');
+          sent.end();
+        }),
+      ).toBe(1);
+      expect(
+        ends((dictation) => {
+          const held = FakeRecognition.last!;
+
+          dictation.finish('other-mic');
+          held.end();
+        }),
+      ).toBe(1);
+      expect(
+        ends((_, one) => {
+          FakeRecognition.last!.fail('network');
+          expect(one.failed).toHaveBeenCalledWith('Dictation stopped: the browser could not reach its speech service.');
+        }),
+      ).toBe(1);
     });
   });
 

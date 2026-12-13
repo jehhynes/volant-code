@@ -98,9 +98,15 @@ export function spoken(ms: number): string {
   return seconds < 60 ? `${seconds} ${seconds === 1 ? 'second' : 'seconds'}` : `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }
 
+/** Said when a new recognition for a dictation that goes on does not start. */
+export const RELISTEN_FAILED = 'Dictation stopped: the browser did not start listening again.';
+
+/** Said when the browser stops listening after a pause. */
+export const PAUSE_STOP = 'Dictation stopped: the browser stopped listening after a pause.';
+
 /** Why dictation stopped, for an end the browser chose: after a pause, or `ms` after it started while words were still coming. */
 export function browserEnd(ms: number, sinceHeardMs: number): string {
-  return sinceHeardMs >= PAUSE_MS ? 'Dictation stopped: the browser stopped listening after a pause.' : `Dictation stopped: the browser ended dictation after ${spoken(ms)}.`;
+  return sinceHeardMs >= PAUSE_MS ? PAUSE_STOP : `Dictation stopped: the browser ended dictation after ${spoken(ms)}.`;
 }
 
 /** Said when dictation stops because the session shown no longer takes a message. */
@@ -124,37 +130,46 @@ export const NO_RESULT = "No words heard yet. If you are speaking, the browser i
  */
 export const ROLLOVER_MS = 25_000;
 
-/** How many recognitions in a row the page starts after a dropped one without a result between them; the next drop ends dictation. */
+/**
+ * How many recognitions in a row the page starts after a dropped or ended one without a result between them; the next drop or end ends
+ * dictation, so a microphone that hears nothing does not restart forever.
+ */
 export const MAX_RESUMES = 2;
 
 /** Said, without stopping, when dictation goes on in a new recognition after the speech service dropped the last one. */
 export const RESUMED = 'Dictation reconnected after the speech service dropped.';
 
 /**
- * Where the page starts a new recognition for a dictation that goes on: `rollover` at a pause after {@link ROLLOVER_MS}, and `resume` after a
- * dropped service (a `network` error, or an end the browser chose mid-speech).
+ * Where the page starts a new recognition for a dictation that goes on: `rollover` at a pause after {@link ROLLOVER_MS}, `resume` after a
+ * dropped service (a `network` error, or an end the browser chose mid-speech), and `relisten` after any end the browser chose, or a
+ * `no-speech` error, while the mic is still on.
  */
 export interface Restarts {
   readonly rollover: boolean;
   readonly resume: boolean;
+  readonly relisten: boolean;
 }
 
 /**
  * The restarts for a browser, from its user agent: resumes in a desktop Chromium browser, as Chrome and Edge, and rollovers in Edge only, whose
- * service has the limit. None on iOS, where every browser is WebKit, which can hear nothing after a recognition was stopped (WebKit bug 321436),
- * nor on Android, which ends dictation after a short silence and sounds each start, nor in Safari or Firefox.
+ * service has the limit. Relistens on Android: Chrome before 157 ends a continuous recognition at Android's end of speech, after a short
+ * silence, and Chrome 157 and later asks Android to keep it at least 5 minutes (Chromium's SpeechRecognitionImpl.java, commit becd144e64);
+ * each new recognition plays Android's start sound, which a page cannot turn off (research M195). Chrome on Android in desktop mode, the
+ * default on large tablets, names itself desktop Linux, so Linux without a fine pointer (a mouse or touchpad) counts as Android. None on iOS,
+ * where every browser is WebKit, which can hear nothing after a recognition was stopped (WebKit bug 321436), nor in Safari or Firefox.
  */
-export function restartsFor(userAgent: string): Restarts {
-  const desktopChromium = /\bChrome\//.test(userAgent) && !/Android|iPhone|iPad|iPod|CriOS|EdgiOS/.test(userAgent);
+export function restartsFor(userAgent: string, finePointer = true): Restarts {
+  const android = /Android/.test(userAgent) || (/\bLinux\b/.test(userAgent) && !/\bCrOS\b/.test(userAgent) && !finePointer);
+  const desktopChromium = !android && /\bChrome\//.test(userAgent) && !/iPhone|iPad|iPod|CriOS|EdgiOS/.test(userAgent);
 
-  return { rollover: desktopChromium && /\bEdg\//.test(userAgent), resume: desktopChromium };
+  return { rollover: desktopChromium && /\bEdg\//.test(userAgent), resume: desktopChromium, relisten: android };
 }
 
 /**
  * How a recognition ended, for the server log: `cause` is `error:<the browser's code>`, `browser-end` for an end the browser chose, `rollover`
  * for one the page ended at a pause to start another, or the page's action, such as `stop` for the mic button or `hidden`; whether a new
  * recognition resumed the dictation after it; then how long it ran, how long since its last result (null with none) and how many results it
- * gave, and how many of them were final; how many rollovers and resumes the dictation had so far, this one's included; how long after its start
+ * gave, and how many of them were final; how many rollovers, relistens included, and resumes the dictation had so far, this one's included; how long after its start
  * the browser said it started, opened the mic and heard sound, and the page said it heard no words yet, each null where it did not; and how
  * the dictation had the held microphone stream ({@link HeldUse}) and how old the stream was when this recognition started, null with none.
  */
@@ -251,7 +266,7 @@ export class Dictation {
   #lastResultAt: number | null = null;
   #results = 0;
   #finals = 0;
-  /** The dictation's rollovers and resumes so far, and its resumes since the last result. */
+  /** The dictation's rollovers (relistens included) and resumes so far, and its resumes and relistens since the last result. */
   #rollovers = 0;
   #resumes = 0;
   #failing = 0;
@@ -392,7 +407,10 @@ export class Dictation {
       let final = false;
 
       this.#results++;
-      this.#failing = 0;
+      // Only words show the microphone works, so a run of empty results still counts toward MAX_RESUMES.
+      if (Array.from(event.results).some((result) => result[0].transcript.trim() !== '')) {
+        this.#failing = 0;
+      }
       this.#heard = true;
       clearTimeout(this.#noResultTimer);
       this.#lastResultAt = this.#now();
@@ -427,18 +445,26 @@ export class Dictation {
 
       // Final words with none after them are a pause, where a new recognition can take over without cutting a phrase in two.
       if (final && this.#live === '' && current() && !this.#stopped && this.deps.restarts?.rollover === true && this.#now() - this.#startedAt >= ROLLOVER_MS) {
-        this.#goOn(Class, 'rollover', false, 'Dictation stopped: the browser did not start listening again.');
+        this.#goOn(Class, 'rollover', 'rollover', RELISTEN_FAILED);
       }
     };
     // An error ends the recognition at once, with why; one after the mic button's stop that only says it ended is the stop's end.
     recognition.onerror = (event) => {
       if (current()) {
         const quiet = this.#stopped && (event.error === 'aborted' || event.error === 'no-speech');
+        const cause = `error:${event.error}`;
+        const said = dictationError(event.error);
+        // Where the page relistens, no speech after words is a pause: its end, as the browser's, leaves a hold held, so its release still sends.
+        const pause = event.error === 'no-speech' && this.deps.restarts?.relisten === true;
 
         if (quiet) {
           this.#end(true, 'stop');
-        } else if (!(event.error === 'network' && this.#resume(Class, `error:${event.error}`, dictationError(event.error)))) {
-          this.#end(true, `error:${event.error}`, dictationError(event.error));
+        } else if (pause) {
+          if (!this.#relisten(Class, cause, RELISTEN_FAILED)) {
+            this.#end(true, this.#heard ? 'browser-end' : cause, this.#heard ? PAUSE_STOP : said);
+          }
+        } else if (!(event.error === 'network' && this.#resume(Class, cause, said))) {
+          this.#end(true, cause, said);
         }
       }
     };
@@ -452,10 +478,13 @@ export class Dictation {
       } else {
         const now = this.#now();
         const sinceHeard = now - (this.#lastResultAt ?? this.#startedAt);
-        const said = browserEnd(now - this.#startedAt, sinceHeard);
+        const relisten = this.deps.restarts?.relisten === true;
+        // Where the page relistens, the end that stops dictation follows recognitions in a row that heard nothing: a pause.
+        const said = relisten ? PAUSE_STOP : browserEnd(now - this.#startedAt, sinceHeard);
 
-        // Only an end mid-speech is a dropped service; one after a pause, or before any words, is the browser's choice to stop listening.
-        if (this.#lastResultAt === null || sinceHeard >= PAUSE_MS || !this.#resume(Class, 'browser-end', said)) {
+        // Only an end mid-speech is a dropped service; one after a pause, or before any words, is the browser's choice to stop listening, which
+        // Android makes after a short silence.
+        if (relisten ? !this.#relisten(Class, 'browser-end', RELISTEN_FAILED) : this.#lastResultAt === null || sinceHeard >= PAUSE_MS || !this.#resume(Class, 'browser-end', said)) {
           this.#end(true, 'browser-end', said);
         }
       }
@@ -536,24 +565,42 @@ export class Dictation {
       return false;
     }
 
-    this.#goOn(Class, cause, true, said);
+    this.#goOn(Class, cause, 'resume', said);
+    return true;
+  }
+
+  /**
+   * Goes on with the dictation in a new recognition after the browser ended one, or heard no speech, while the mic is still on, quietly, unless
+   * the mic button stopped it or restarts or {@link MAX_RESUMES} forbid it; `failed` is said if it does not start. A hold's release stops the
+   * dictation first, so it never relistens.
+   */
+  #relisten(Class: RecognitionClass, cause: string, failed: string): boolean {
+    if (this.#stopped || this.deps.restarts?.relisten !== true || this.#failing >= MAX_RESUMES) {
+      return false;
+    }
+
+    this.#goOn(Class, cause, 'relisten', failed);
     return true;
   }
 
   /**
    * Ends the current recognition for `cause`, its words that may still change added as they are, and starts a new one for the dictation, which
-   * says `failed` if it does not start.
+   * says `failed` if it does not start. A relisten counts as a rollover in the log, and toward {@link MAX_RESUMES} as a resume does.
    */
-  #goOn(Class: RecognitionClass, cause: string, resumed: boolean, failed: string): void {
+  #goOn(Class: RecognitionClass, cause: string, kind: 'rollover' | 'resume' | 'relisten', failed: string): void {
     const recognition = this.#recognition!;
     const words = this.#live;
     const stopped = this.#record(cause, false);
+    const resumed = kind === 'resume';
 
     if (resumed) {
       this.#resumes++;
-      this.#failing++;
     } else {
       this.#rollovers++;
+    }
+
+    if (kind !== 'rollover') {
+      this.#failing++;
     }
 
     const ended = this.#record(cause, resumed);

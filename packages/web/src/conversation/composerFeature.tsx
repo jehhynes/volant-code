@@ -279,7 +279,7 @@ export function composerFeature(
       voice.report(holding === null ? 'composer' : 'hold', end);
       if (end.resumed) showToast(RESUMED, 'info');
     },
-    restarts: restartsFor(navigator.userAgent),
+    restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
     microphone: voice.microphone,
   });
   /**

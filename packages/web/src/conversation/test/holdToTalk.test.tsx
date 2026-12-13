@@ -615,6 +615,43 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
+  it('goes on listening while held on Android after the browser ended a recognition at a pause, quietly, and sends every word once', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36');
+    const { pointer, toastBox, sends, reports, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the', true]);
+    FakeRecognition.last!.end();
+    await flush();
+    expect(FakeRecognition.made).toHaveLength(2);
+    expect(toastBox.current()).toBeNull();
+    expect(reports).toEqual([{ mic: 'hold', cause: 'browser-end', press: undefined }]);
+    FakeRecognition.last!.hear(['logs', true]);
+    pointer('pointerup');
+    FakeRecognition.last!.end();
+    await flush();
+    expect(FakeRecognition.made).toHaveLength(2);
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
+    expect(reports.map((one) => one.cause)).toEqual(['browser-end', 'stop']);
+    close();
+  });
+
+  it('keeps a hold held on Android when the browser stops listening after a long pause, and sends its words once on release', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36');
+    const { pointer, sends, close } = start();
+
+    pointer('pointerdown');
+    FakeRecognition.last!.hear(['open the logs', true]);
+    FakeRecognition.last!.end();
+    FakeRecognition.last!.fail('no-speech');
+    FakeRecognition.last!.fail('no-speech');
+    await flush();
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['open the logs']);
+    close();
+  });
+
   it('says why the browser stopped listening while held, and still sends the words on release', async () => {
     const { pointer, sends, error, close } = start();
 

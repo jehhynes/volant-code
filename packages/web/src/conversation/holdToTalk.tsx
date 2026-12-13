@@ -222,7 +222,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       voice.report('hold', end);
       if (end.resumed) showToast(RESUMED, 'info');
     },
-    restarts: restartsFor(navigator.userAgent),
+    restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
     microphone: voice.microphone,
   });
   /** Another of the page's mics started: the hold ends, its words below the draft. */
