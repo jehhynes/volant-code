@@ -49,8 +49,6 @@ export interface StreamOwners {
   readonly selection: Pick<SelectionSlice, 'wanted' | 'scoped' | 'hello' | 'rebind' | 'ask'>;
   readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
   readonly seen: Pick<SeenMarks, 'unreadAgain' | 'report'>;
-  /** The page's own environment named its ID: what the device kept by bare IDs becomes that environment's (keptKeys.ts). */
-  ownId(id: string): void;
   readonly settings: Pick<Settings, 'reload' | 'paired'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
@@ -132,7 +130,6 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const keyBefore = link.key();
 
     if (data.type === 'hello') link.hello(data.key, data.environment);
-    if (data.type === 'hello' && environment.own && data.environment !== undefined) owners.ownId(data.environment);
     list.apply(environment, data);
 
     // The page's look and its Settings are its own environment's.

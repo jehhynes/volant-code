@@ -9,7 +9,6 @@ import { shownClient } from '../connection/shownClient.js';
 import { dialogEnvironment, EnvironmentSwitcher } from '../connection/dialogEnvironment.js';
 import { environmentName } from '../connection/environment.js';
 import type { Environment } from '../connection/environment.js';
-import { moveKeptKeys } from './keptKeys.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
 import { environmentsDialog } from '../list/environmentsDialog.js';
 import { upload } from '../connection/call.js';
@@ -828,8 +827,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     link,
     /** The page's own environment's connection, whose loss takes over the page. */
     ownLink: own.link,
-    /** What the device kept by bare IDs becomes the page's own environment's, once its `hello` names its ID (keptKeys.ts). */
-    ownId: (id: string): void => moveKeptKeys(device, id),
     session,
     listed,
     webSettings: settingsShown,

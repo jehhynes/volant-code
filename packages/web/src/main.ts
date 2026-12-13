@@ -38,7 +38,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const browsing = browserHistory(root, shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
   // Every event of the page's stream (streamEvents.ts).
   const onEvent = streamEvents(
-    { environments: page.environments, shown: () => selection.wantedEnvironment(), ownId: page.ownId, list: listed, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab },
+    { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab },
     page.moments.event,
   );
   // The connection as the page draws it (connectionScreen.ts), and the page's tree (pageTree.tsx).

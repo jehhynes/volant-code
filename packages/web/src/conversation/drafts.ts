@@ -11,8 +11,6 @@ const DRAFTS = 'volant.drafts';
 const DICTATED = 'volant.dictated';
 /** Where the page keeps the drafts of every kind but the reply, by owner, then kind. */
 export const COMPOSER_DRAFTS = 'volant.composerDrafts';
-/** Where an older page kept New session in this work item…'s draft, by work item, with its harness and opId. */
-const OLD_NEW_DRAFTS = 'volant.newDrafts';
 
 /**
  * The kinds of composer draft: a work item's reply, New session in this work item… and a not-started work item's start. A kind added later is
@@ -80,44 +78,11 @@ export function ownerFrom(one: unknown): KeptOwner {
   return KINDS.includes(open as DraftKind) && drafts[open as DraftKind] !== undefined ? { open: open as DraftKind, drafts } : { drafts };
 }
 
-/**
- * Moves New session in this work item…'s drafts an older page kept into the composer's drafts, each shown again with its work item, its harness
- * kept as `provider` before harnesses were named so; a draft kept already stays. The old key goes only once the move is written.
- */
-function moveOldNewDrafts(all: Record<string, unknown>): void {
-  const old = device.readJson(OLD_NEW_DRAFTS);
-
-  if (old === undefined) {
-    return;
-  }
-
-  for (const [key, one] of Object.entries(isRecord(old) ? old : {})) {
-    const harness = isRecord(one) ? (one['harness'] ?? one['provider']) : undefined;
-    const owner = ownerFrom(all[key]);
-
-    if (!isRecord(one) || typeof harness !== 'string' || typeof one['text'] !== 'string' || typeof one['opId'] !== 'string' || owner.drafts['new-session'] !== undefined) {
-      continue;
-    }
-
-    const fields = { harness, model: typeof one['model'] === 'string' ? one['model'] : '', otherModel: typeof one['otherModel'] === 'string' ? one['otherModel'] : '', mode: one['mode'] === 'terminal' || one['mode'] === 'structured' ? one['mode'] : '' };
-
-    owner.drafts['new-session'] = { text: one['text'], dictated: false, opId: one['opId'], fields, sent: false };
-    owner.open ??= 'new-session';
-    all[key] = owner;
-  }
-
-  if (device.writeJson(COMPOSER_DRAFTS, all)) {
-    device.remove(OLD_NEW_DRAFTS);
-  }
-}
-
-/** Every owner's drafts kept, after moving what an older page kept. */
+/** Every owner's drafts kept. */
 const owners = (): Record<string, unknown> => {
   const kept = device.readJson(COMPOSER_DRAFTS);
-  const all = isRecord(kept) ? kept : {};
 
-  moveOldNewDrafts(all);
-  return all;
+  return isRecord(kept) ? kept : {};
 };
 const write = (all: Record<string, unknown>, key: string, owner: KeptOwner): void => {
   if (Object.keys(owner.drafts).length === 0) {

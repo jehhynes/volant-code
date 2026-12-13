@@ -98,34 +98,6 @@ describe('composer drafts kept on the device', () => {
     expect(openKind('7')).toBeUndefined();
   });
 
-  it("moves New session in this work item…'s drafts an older page kept, its harness kept as provider, never over a draft kept since", () => {
-    keepKindDraft({ item: '8', kind: 'new-session' }, draft('Kept since', 'op-new'));
-    localStorage.setItem(
-      'volant.newDrafts',
-      JSON.stringify({ 7: { provider: 'codex', model: 'gpt-6', otherModel: '', mode: 'terminal', text: 'Fix it', opId: 'op-1' }, 8: { harness: 'claude', text: 'Older', opId: 'op-old' }, 9: { text: 'No harness' } }),
-    );
-
-    expect(keptDraft({ item: '7', kind: 'new-session' })).toEqual({ text: 'Fix it', dictated: false, opId: 'op-1', fields: { harness: 'codex', model: 'gpt-6', otherModel: '', mode: 'terminal' }, sent: false });
-    expect(openKind('7')).toBe('new-session');
-    expect(keptDraft({ item: '8', kind: 'new-session' })?.text).toBe('Kept since');
-    expect(keptDraft({ item: '9', kind: 'new-session' })).toBeUndefined();
-    expect(localStorage.getItem('volant.newDrafts')).toBeNull();
-  });
-
-  it('keeps the old drafts where they were while the device refuses the move', () => {
-    const old = JSON.stringify({ 7: { harness: 'codex', text: 'Fix it', opId: 'op-1' } });
-
-    localStorage.setItem('volant.newDrafts', old);
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('Refused', 'QuotaExceededError');
-    });
-
-    // Read for this page, kept where it was for the next.
-    expect(keptDraft({ item: '7', kind: 'new-session' })?.text).toBe('Fix it');
-    expect(localStorage.getItem('volant.newDrafts')).toBe(old);
-    vi.restoreAllMocks();
-  });
-
   it('reads a malformed draft, or one of a kind this page does not know, as none', () => {
     localStorage.setItem(COMPOSER_DRAFTS, JSON.stringify({ 7: { open: 'continue', drafts: { continue: { text: 'Later kind', opId: 'op' } } }, 8: { open: 'new-session', drafts: { 'new-session': { text: 3, opId: 'op' } } }, 9: { drafts: { 'new-session': { text: 'Kept', opId: 'op-2', fields: [1] } } } }));
 
