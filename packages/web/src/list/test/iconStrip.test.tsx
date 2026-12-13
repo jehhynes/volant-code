@@ -16,7 +16,6 @@ describe('the status icon strip', () => {
     onToggleTaskManager?: () => void,
     settingsOpen?: boolean,
     onToggleSettings?: () => void,
-    listBeside?: boolean,
   ) => {
     const host = document.createElement('div');
 
@@ -25,7 +24,6 @@ describe('the status icon strip', () => {
       host,
       <StatusIconStrip
         groups={groups}
-        listBeside={listBeside}
         onOpen={onOpen}
         taskManagerOpen={taskManagerOpen}
         onToggleTaskManager={onToggleTaskManager}
@@ -61,10 +59,10 @@ describe('the status icon strip', () => {
     expect(custom.host.querySelector('[data-group="review"] .codicon')?.textContent).toBe('\u{eb15}');
   });
 
-  it('shows the status groups whether the list is beside the page or not, with no Work items button', () => {
-    for (const listBeside of [true, false]) {
+  it('shows the status groups, with no Work items button', () => {
+    {
       const onOpen = vi.fn();
-      const { host } = draw([listGroup('review', [listRow(1)])], onOpen, false, vi.fn(), false, vi.fn(), listBeside);
+      const { host } = draw([listGroup('review', [listRow(1)])], onOpen, false, vi.fn(), false, vi.fn());
 
       expect([...host.querySelectorAll<HTMLElement>('[data-group]')].map((one) => one.dataset['group'])).toEqual(['review', 'blocked', 'progress', 'unstarted', 'snoozed']);
       expect(host.querySelector('[data-group="review"] .icon-strip-badge')?.textContent).toBe('1');
@@ -307,19 +305,13 @@ describe('the status icon strip', () => {
     }
   });
 
-  it('draws the pinned icons and their rule only while the list is not beside the page, and switches with it', () => {
+  it('draws the pinned icons and their rule', () => {
     const groups = [listGroup('progress', [listRow(3, { pinnedAt: 1 }), listRow(4)])];
     const host = document.createElement('div');
-    const drawStrip = (listBeside: boolean): void => mount(host, <StatusIconStrip groups={groups} listBeside={listBeside} onOpenPinned={vi.fn()} onOpen={vi.fn()} />);
-    const shown = () => [[...host.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned']), host.querySelectorAll('.icon-strip-rule').length, host.querySelectorAll('[data-group]').length];
 
     hosts.push(host);
-    drawStrip(true);
-    expect(shown()).toEqual([[], 0, 5]);
-    drawStrip(false);
-    expect(shown()).toEqual([['3'], 1, 5]);
-    drawStrip(true);
-    expect(shown()).toEqual([[], 0, 5]);
+    mount(host, <StatusIconStrip groups={groups} onOpenPinned={vi.fn()} onOpen={vi.fn()} />);
+    expect([[...host.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned']), host.querySelectorAll('.icon-strip-rule').length, host.querySelectorAll('[data-group]').length]).toEqual([['3'], 1, 5]);
   });
 
   it('draws no pinned icons and no rule while nothing is pinned', () => {

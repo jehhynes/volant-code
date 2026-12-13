@@ -1,5 +1,4 @@
-// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons while the list is not beside the page,
-// then one button per non-Done status group in sidebar order with count bubbles, and Worktrees / Task Manager / Settings pinned to the bottom.
+// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles, and Worktrees / Task Manager / Settings pinned to the bottom.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useRef } from 'preact/hooks';
@@ -180,8 +179,6 @@ export interface StatusIconStripProps {
   openWorkItem?: string | null | undefined;
   onOpenPinned?: ((key: string) => void) | undefined;
   onCustomize?: ((key: string) => void) | undefined;
-  /** Whether the list shows beside the page (pinned and not under the maximized column), where its Pinned group lists the pinned work items. */
-  listBeside?: boolean | undefined;
   /** A status group's button: shows the group in the list, scrolled to or in the drawer. */
   onOpen(key: string): void;
   taskManagerOpen?: boolean | undefined;
@@ -193,10 +190,9 @@ export interface StatusIconStripProps {
   onToggleSettings?: (() => void) | undefined;
 }
 
-export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, listBeside = false, onOpen, taskManagerOpen = false, onToggleTaskManager, worktreesOpen = false, onToggleWorktrees, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, taskManagerOpen = false, onToggleTaskManager, worktreesOpen = false, onToggleWorktrees, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
   const workItemsActive = !taskManagerOpen && !settingsOpen && !worktreesOpen;
-  // The list's Pinned group shows the pinned work items, so the strip draws their icons only while the list is not beside the page.
-  const pins = onOpenPinned === undefined || listBeside ? [] : pinnedEntries(groups);
+  const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
 
   return (
     <>

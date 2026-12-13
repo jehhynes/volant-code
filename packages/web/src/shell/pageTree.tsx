@@ -511,7 +511,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(settingsOpen ? header.settings.SideNav() : shownNow().worktrees ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
-      createPortal(h(list.IconStrip, { covered: covered() }), hosts.iconStrip),
+      createPortal(h(list.IconStrip, {}), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),

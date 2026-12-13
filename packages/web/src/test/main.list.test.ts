@@ -338,7 +338,7 @@ describe('the page in use', () => {
     page.close();
     resizeTo(700);
   });
-  it('draws the pinned icons on the strip only while the list is not beside the page, as its pin switches or the column maximizes', async () => {
+  it('draws the pinned icons on the strip whether or not the list is pinned, and while the column maximizes', async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
     const { page, source } = start();
@@ -351,19 +351,19 @@ describe('the page in use', () => {
       root.querySelectorAll('.icon-strip-rule').length,
     ];
 
-    // Pinned, the list's Pinned group shows the pinned work item, so the strip draws no pinned icon and no rule.
-    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
+    // Pinned, the list's Pinned group and the strip both show the pinned work item.
+    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], ['2'], 1]);
     await click('.side-head .list-pin');
     expect(shown()).toEqual(['Pin list', ['pinned', 'progress'], ['2'], 1]);
     await click('.side-head .list-pin');
-    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
-    // The Changes diff maximized covers the pinned list, which is a drawer meanwhile, so the strip draws the pinned icons; restored, it does not.
+    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], ['2'], 1]);
+    // The Changes diff maximized covers the pinned list; the strip keeps the pinned icons, and restored too.
     await click('#detail .changes-tab');
     await click('#detail .panel-max');
     expect([root.classList.contains('maximized'), root.querySelector('#detail .changes-tab[aria-selected="true"]') !== null]).toEqual([true, true]);
     expect(shown().slice(2)).toEqual([['2'], 1]);
     await click('#detail .panel-max');
-    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], [], 0]);
+    expect(shown()).toEqual(['Unpin list', ['pinned', 'progress'], ['2'], 1]);
     // The status groups show throughout.
     expect(root.querySelectorAll('.icon-strip [data-group]')).toHaveLength(5);
     page.close();

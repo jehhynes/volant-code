@@ -585,11 +585,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, newSession?.row() ?? null, projectBadges.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
-  /**
-   * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a
-   * drawer whatever its pin, so the strip shows the pinned work items' icons, as it does unpinned.
-   */
-  const IconStrip = ({ covered }: { readonly covered: boolean }): ComponentChild => {
+  /** The left vertical icon strip, drawn into its host by the page's tree; it shows the pinned work items' icons whether or not the list is pinned. */
+  const IconStrip = (): ComponentChild => {
     const strip = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.icon-strip') : null;
 
     // A pinned icon that had the focus and went, as the column restores, gives it to the strip's first button, so it does not fall to the page.
@@ -619,7 +616,6 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         open();
       },
       onCustomize: (key) => rowMenuActions.act(key, 'customize'),
-      listBeside: layout.pinned() && !covered,
       // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings and the worktree browser, which take
       // the list's column, close first.
       onOpen: (key) => {
