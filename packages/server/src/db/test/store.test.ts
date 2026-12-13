@@ -935,16 +935,16 @@ describe('Store', () => {
     store.close();
   });
 
-  it("offers the recent folders kept before projects kept their own to a project with none, and moves a project's on Rename key", () => {
+  it("offers a project with no history none of the recent folders kept before projects kept their own, and moves a project's on Rename key", () => {
     const store = migrated.open();
     const same = (a: string, b: string) => a === b;
 
     store.pageState.setPagePref('recentFolders', JSON.stringify(['D:/old']));
-    expect(store.pageState.recentFolders('acme')).toEqual(['D:/old']);
+    expect(store.pageState.recentFolders('acme')).toEqual([]);
     store.pageState.rememberFolders('acme', ['D:/new'], same);
-    expect(store.pageState.recentFolders('acme')).toEqual(['D:/new', 'D:/old']);
+    expect(store.pageState.recentFolders('acme')).toEqual(['D:/new']);
     store.pageState.moveRecentFolders('acme', 'acme-shop');
-    expect(store.pageState.recentFolders('acme-shop')).toEqual(['D:/new', 'D:/old']);
+    expect(store.pageState.recentFolders('acme-shop')).toEqual(['D:/new']);
     expect(store.pageState.pagePref('recentFolders:acme')).toBeNull();
     // A key a removed project left recent folders under takes none of them from a project that had none.
     store.pageState.setPagePref('recentFolders:gone', JSON.stringify(['D:/removed']));

@@ -217,7 +217,7 @@ export class PageStateQueries {
   /** The folders new work of project `key` was last created in, newest first, which the New session form offers for that project. */
   recentFolders(key: string): string[] {
     try {
-      const kept = JSON.parse(this.pagePref(recentFoldersPref(key)) ?? this.pagePref(RECENT_FOLDERS) ?? '[]') as unknown;
+      const kept = JSON.parse(this.pagePref(recentFoldersPref(key)) ?? '[]') as unknown;
 
       return Array.isArray(kept) ? kept.filter((one): one is string => typeof one === 'string' && one !== '') : [];
     } catch {
