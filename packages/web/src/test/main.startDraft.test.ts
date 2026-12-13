@@ -260,6 +260,23 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
+  it("opens Continue in another harness… while the list header's New session draft covers the work item shown", async () => {
+    const { page, source } = start();
+    const CONTINUE = { id: 'continue', label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' as const, form: null };
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions: [CONTINUE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+    await click('[data-action="list-new-session"]');
+    expect(root.querySelector('.new-session-head .title')?.textContent).toBe('New session');
+    act(() => void root.querySelector('#list .row:not(.draft-row)')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
+    await flush();
+    await click('#list .row-menu [data-id="continue"]');
+    await vi.waitFor(() => expect(root.querySelector('#note .continue-fit')?.textContent).toBe(' About 40 tokens of messages; fits Codex.'));
+    expect([root.querySelector('.new-session-head'), root.querySelector('#composer [data-action="continue-target"]')?.textContent, button().textContent]).toEqual([null, expect.stringContaining('Codex · GPT-9'), 'Continue']);
+    expect(root.querySelector('button.picker')?.textContent).toContain('Fix it');
+    page.close();
+  });
+
   it("opens Change start… on a queued work item seeded with its pending choices, and saves every choice whole, a cleared guidance among them; a refusal stays with why", async () => {
     const { page, source } = start();
     const CHANGE = { id: 'change-start', label: 'Change start…', icon: 'edit', group: 'work' as const, form: null };

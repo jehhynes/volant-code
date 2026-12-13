@@ -407,6 +407,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       // A work item's Start goes through its start draft, decided at the press, before the row is selected.
       if (id === 'continue' && starting?.continueIn !== undefined) {
         // Continue in another harness… is a composer draft: the row's work item shows, its composer focused.
+        // It takes the conversation's place from a draft there.
+        newSession?.end();
         forRow(key, () => starting.continueIn!(), true);
       } else if (id === 'change-start' && starting?.changeStart !== undefined) {
         // So is Change start…, on a queued work item, which takes the conversation's place from a draft there.
