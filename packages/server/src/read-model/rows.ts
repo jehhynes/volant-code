@@ -11,7 +11,8 @@ import type { LinkKinds } from '@volant/domain/links/linkKinds';
 import { timeAt } from '@volant/shared/time';
 import { midnight, weekStart } from '@volant/shared/list/doneBands';
 import type { Group } from '@volant/shared/list/marks';
-import type { Notice, NoticeAction } from './notices.js';
+import type { Notice } from './notices.js';
+import type { NoticeAction } from '@volant/shared/routes/listHeaderRoutes';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 // Imports only types and browser-safe core modules, so a browser bundle can import it through `@volant/server/rows`.

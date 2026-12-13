@@ -2,6 +2,7 @@ import { shownTitle } from '@volant/domain/model';
 import type { PageStateQueries } from '../db/pageState.js';
 import type { Snapshot } from './snapshot.js';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
+import type { InfoNotice, NoticeAction, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { isClientTerminal } from '../sessions/held.js';
 import { errorNotices, setupNotices } from './rows.js';
 
@@ -9,11 +10,6 @@ import { errorNotices, setupNotices } from './rows.js';
  * The list header's notices: one list the server sends every page, each notice by a stable ID, with the
  * dismissals kept here, so a × applies on every device and outlives a reload; and one-time notices, which go to the pages open as a toast.
  */
-
-/** What a notice's button does; `settings` and `holder-restart` work on this computer's page only. */
-export type NoticeAction =
-  | { kind: 'settings' | 'held' | 'poll'; label: string }
-  | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
  * A notice as the read model builds it: `action` asks the operator to act, `transient` is a state that ends by itself. `dismiss` says
@@ -26,23 +22,6 @@ export interface Notice {
   text: string;
   dismiss: 'kept' | 'memory' | null;
   action?: NoticeAction;
-}
-
-/** A notice as the page gets it: `at` is when this server first showed it. */
-export interface PageNotice {
-  id: string;
-  class: 'action' | 'transient';
-  text: string;
-  at: number;
-  dismissible: boolean;
-  action?: NoticeAction;
-}
-
-/** A one-time notice, sent as the `notice` event and shown as a toast; never part of the header. */
-export interface InfoNotice {
-  id: string;
-  text: string;
-  at: number;
 }
 
 /** How long after it a one-time notice still goes to a page that opens. */

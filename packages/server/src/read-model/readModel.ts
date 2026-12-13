@@ -1,12 +1,10 @@
 import { shownTitle } from '@volant/domain/model';
 import { DEFAULT_TILE_COLOR } from '@volant/shared/list/workLook';
-import type { IconShapes, TileColor } from '@volant/shared/list/workLook';
 import { workIconShapes } from './workIcons.js';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
-import type { Harness } from '@volant/domain/model';
-import type { LinkState, LinkView } from '@volant/domain/contract/linkKind';
-import type { PageProject, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
+import type { LinkState } from '@volant/domain/contract/linkKind';
+import type { InfoNotice, PageNotice, PageProject, PageRow as WirePageRow, PageRowIssue, SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { stateStale } from '@volant/domain/conversation/conversation';
 import { markOf, ownPrompt, turnOf } from '@volant/domain/list/group';
@@ -20,27 +18,17 @@ import { heldTexts } from '../sessions/held.js';
 import { offersOn } from '../work-item-actions/workActions.js';
 import type { ActionRow, WorkActions } from '../work-item-actions/workActions.js';
 import { pageActions } from '../work-item-actions/pageActions.js';
-import type { PageAction } from '@volant/shared/routes/workItemActionRoutes';
 import { pageOpens } from '../work-item-actions/pageOpens.js';
-import type { PageOpen } from '../work-item-actions/pageOpens.js';
 import type { HeldSession } from '@volant/shared/routes/controlRoutes';
 import { boardTicketsOf } from './boardTickets.js';
 import { noticesOf } from './notices.js';
-import type { InfoNotice, Notice, PageNotice } from './notices.js';
+import type { Notice } from './notices.js';
 import { windowOf } from '../access/workspaces.js';
 import type { RowTarget } from './rowTarget.js';
 import { age, CAPS, clip, CONTROL_GLYPHS, doneBand, GROUP_EMPTY, GROUP_TITLES, linkContext, listGroups, externalRef, rowOrder, playbookText, priorityTitle, realPlaybook, rowRepo, queuedTime, rowTime, searchDescription, staleSince, startPromptText, stripeOf, ticketKey, shownKey, waitTexts, limitTexts, blockerTexts } from './rows.js';
 import type { KeyLabels, RepoKeys, RowGroup } from './rows.js';
 import { SESSION_ENDED_MESSAGE } from '../transitions/statusStore.js';
-import type { PoolView, Snapshot, StartElsewhere, WorkItemView } from './snapshot.js';
-
-/** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
-export interface RowText {
-  text: string;
-  title: string | null;
-  /** `dim`: a state whose turn or session has ended. */
-  tone: 'warning' | 'error' | 'dim' | null;
-}
+import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 /**
  * A row of the held sessions window: the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and
@@ -61,96 +49,16 @@ export interface HeldRow {
   exited: boolean;
 }
 
-/** A link of a row: a pull request, an issue or another link, drawn as a badge on line 2 (`linksOf`). */
-export interface RowLink {
-  label: string;
-  url: string;
-  kind: 'pr' | 'issue' | 'url';
-  badge: string;
-  glyph: string;
-  icon?: SourceIcon;
-  color: LinkView['color'];
-  /** Its state on its host, as last read; absent until read and on other links. */
-  state?: LinkState;
-  mentioned: boolean;
+/** A row of the page's list (shared's `PageRow`) as this server builds it, which always carries its waiting questions and its order. */
+export interface PageRow extends WirePageRow {
+  questions: number;
+  order: number[];
 }
 
-/**
- * A row of the page's list: its three lines, its mark and its stripe; a work item's with its ID, or a pool ticket's,
- * which has no conversation, with its ticket's ID and no work item.
- */
-export interface PageRow {
-  workItemId: number | null;
-  ticketId: number | null;
-  /** The work item's name, else its ticket's title. */
-  title: string;
-  /** The ticket's title while the work item has a name; left out otherwise. */
-  sourceTitle?: string;
-  /** The work item's tile, while it has an icon, a letter or a colour chosen: its icon's shapes or its letter, null for none, and its colour. */
-  tile?: { icon: IconShapes | null; letter: string | null; color: TileColor };
-  /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
-  pinnedAt?: number;
-  /** Line 1: the priority dot's tooltip on a priority ticket, or null, and the time in queue, or the done time on a Done row. */
-  priority: string | null;
-  time: { text: string; title: string } | null;
-  /** The ticket's key, such as `gh 18941`, and its source's plugin, which colours its pill; `url` is the ticket's, empty for an ad-hoc one. */
-  ticket: string;
-  /** The source's plugin, such as `github`, which picks its icon; the source's name when it is no longer configured. */
-  sourceKind: string;
-  url: string;
-  /** Line 2's repository (`rowRepo`): its shown name and its whole name or folder; left out when not known. */
-  repo?: { text: string; title: string };
-  /** Line 2's reference to the ticket in its source, such as `#18941` (`externalRef`), a link to the ticket; left out where it has none. */
-  ref?: string;
-  /** The playbook, or what stands in for one (`playbookText`), which search and History show. */
-  playbook: string;
-  /** `playbook` stands in for a playbook: an ad-hoc work item's origin or a running triage (`realPlaybook`); line 2 leaves it out. */
-  standIn?: true;
-  /**
-   * Line 2 after the reference: the ticket's links, a link to the ticket itself left out, mentioned ones last; then at its end the playbook, the
-   * comment icon with the comments, oldest first, as its tooltip, and the Returned count.
-   */
-  links: RowLink[];
-  returned: number;
-  comment: { glyph: string; title: string } | null;
-  /** Line 3: the mark, its codicon glyph and its meaning in words, then waits, wake time, the parent, and the stage or approval summary. */
-  mark: { kind: Mark; glyph: string; title: string; icon?: string; tone?: IconTone } | null;
-  details: RowText[];
-  /** The work item's active error or warning, shown in the open work item above the composer; absent when none. */
-  issue?: PageRowIssue;
-  /** The left stripe's colour: failed, blocked or asking, the operator's turn, or none on the agent's turn. */
-  stripe: 'error' | 'warning' | 'turn' | null;
-  /** A Ready for review row on the agent's turn, which the list dims. */
-  dim: boolean;
-  /** The work item actions the row offers, in menu order. */
-  actions: PageAction[];
-  /** The label of the row's main action, shown as its button; else null. */
-  main: string | null;
-  /** What the row opens: Open in VS Code, run with `row-command`, and Open report, opened in its artifact's tab, or its file's while the artifact is gone. */
-  opens: PageOpen[];
-  /** What the list's search matches: the title, key, linked pull requests and issues, playbook, group and branch. */
-  search: string;
-  /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026`; null in the other groups. */
-  band: string | null;
-  /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator; 0 on a pool ticket's row. */
-  questions: number;
-  /** A session other than the current one whose prompt the questions wait in, which they open; left out for the current session. */
-  questionSession?: string;
-  /** The ticket whose History the row's menu opens: its ID and key. */
-  history: { ticketId: number; key: string } | null;
-  /** The harness of the work item's latest session, whose mark ends line 3, muted once the session has ended or failed; absent on a row with no session. */
-  harness?: { id: string; live: boolean };
-  /** The numbers its group orders it by, lowest first, so a page merges a group across environments (`rowOrder`). */
-  order: number[];
-  /** What another environment needs to start the work item's ticket; left out where it cannot start elsewhere. */
-  startElsewhere?: StartElsewhere;
-  /** Why the managing environment's unstarted work item's ticket starts only here, such as "It is snoozed". */
-  onlyHere?: string;
-  /** The environment its ticket was last worked in, by ID, when that is another one. */
-  workedIn?: string;
-  /** An unstarted ad-hoc work item's saved prompt (`PageRow.adhocPrompt`). */
-  adhocPrompt?: string;
-}
+/** A piece of a row's third line. */
+type RowText = PageRow['details'][number];
+/** A link of a row, drawn as a badge on line 2 (`linksOf`). */
+type RowLink = PageRow['links'][number];
 
 /** A group of the page's list, with its codicon glyph. */
 export interface PageListGroup {

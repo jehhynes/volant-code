@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { Store } from '../../db/store.js';
 import { describe, expect, it } from 'vitest';
 import { DISMISSALS_KEPT, DISMISSED_PREF, INFO_SHOWN_MS, keptDismissals, noticeHash, Notices } from '../notices.js';
-import type { InfoNotice, Notice } from '../notices.js';
+import type { Notice } from '../notices.js';
+import type { InfoNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { migrated } from '../../test/migrated.js';
 
 const error: Notice = { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } };

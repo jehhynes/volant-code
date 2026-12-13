@@ -130,13 +130,13 @@ export interface SourceGroup {
   sources: Array<{ name: string; enabled: boolean; lookup?: boolean }>;
 }
 
-/** What a notice's button does (`NoticeAction` in the server's `notices.ts`); `settings` and `holder-restart` work on this computer's page only. */
+/** What a notice's button does; `settings` and `holder-restart` work on this computer's page only. */
 export type NoticeAction =
   | { kind: 'settings' | 'held' | 'poll'; label: string }
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
- * A notice the list header's bell lists (`PageNotice` in the server's `notices.ts`): `action` asks the operator to act and is counted on the
+ * A notice the list header's bell lists: `action` asks the operator to act and is counted on the
  * bell; `transient` is a state that ends by itself, listed but not counted. `at` is when the server first showed it; `dismissible` notices
  * take ×, which the server keeps for every device.
  */
