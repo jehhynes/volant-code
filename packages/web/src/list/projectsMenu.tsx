@@ -159,7 +159,7 @@ export function ProjectsMenu({ choices, checked, toggle, only, badges, toggleBad
 
     return (
       <>
-        <button type="button" class="search-range" data-action="project-select" aria-haspopup="dialog" aria-expanded={sheet} title={title} aria-label={`Projects: ${label}`} onClick={() => setSheet(true)}>
+        <button type="button" class={`search-range${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="dialog" aria-expanded={sheet} title={title} aria-label={`Projects: ${label}`} onClick={() => setSheet(true)}>
           {face(sheet)}
         </button>
         {sheetHost === undefined ? sheetView : createPortal(sheetView, sheetHost.host)}
@@ -172,7 +172,7 @@ export function ProjectsMenu({ choices, checked, toggle, only, badges, toggleBad
       as="span"
       class="menu-anchor"
       button={(opened, open) => (
-        <button type="button" class="search-range" data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
+        <button type="button" class={`search-range${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
           {face(opened)}
         </button>
       )}
