@@ -52,11 +52,13 @@ describe('the page on a phone', () => {
   });
 
   it("keeps the composer's controls on one row, the model chip's text cut short before the mic and Send give way, and leaves out an inherited value's prefix", () => {
-    const notStart = ':where(html.phone) .composer:not([data-draft-kind="start"], [data-draft-kind="change-start"], [data-draft-kind="pool-start"])';
+    // Only a reply: a draft with its own chips, New session among them, keeps two rows.
+    const notStart = ':where(html.phone) .composer[data-draft-kind="reply"]';
 
     expect(css).toContain(`${notStart} .composer-footer { flex-wrap: nowrap; }`);
     expect(css).toContain(`${notStart} .composer-controls { flex: 1 1 auto; min-width: 0; }`);
     expect(css).toContain(`${notStart} .composer-end { flex: none; }`);
+    expect(css).toContain(':where(html.phone) .composer:not([data-draft-kind="reply"]) .composer-end { flex: 1 1 100%; }');
     expect(css).toContain(':where(html.phone) .mp-chip-field .mp-from { display: none; }');
   });
 
