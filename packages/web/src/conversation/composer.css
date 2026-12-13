@@ -21,6 +21,8 @@
 .composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .composer-tool { color: var(--vc-muted); background: transparent; font: inherit;
   @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
+  /* A press shows the same fill on a touch screen, which has no hover. */
+  &:active:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
 }
 .composer-tool:disabled, .composer .send:disabled { cursor: not-allowed; opacity: 0.4; }
 .composer-tool .codicon, .composer .send .codicon { font-size: var(--vc-icon-large); }

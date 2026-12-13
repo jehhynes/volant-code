@@ -11,10 +11,11 @@
 }
 .mp-levels, .mp-in { color: var(--vc-muted); }
 /* The composer's chip: the harness's mark and plain text, a chosen model in the text colour and an inherited one muted, with no border, fill or
-   chevron; it keeps a bar dropdown's size and touch target. Hover, a press and its open menu or sheet brighten all its text. */
+   chevron; it keeps a bar dropdown's size and touch target. Hover, a press and its open menu or sheet give it the toolbar's hover fill and
+   brighten all its text, as the paper clip's hover does. */
 .bar-dropdown.mp-chip-field { border-color: transparent; background: transparent;
-  &:is(:active, .open, [aria-expanded="true"]) { background: transparent; & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } }
-  @media (hover: hover) { &:hover { background: transparent; & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } } }
+  &:is(:active, .open, [aria-expanded="true"]) { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } } }
 }
 /* On a phone the composer's chip leaves out an inherited value's "<harness>'s default: "; its muted text marks it inherited, and the sheet names it. */
 :where(html.phone) .mp-chip-field .mp-from { display: none; }
