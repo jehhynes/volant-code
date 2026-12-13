@@ -96,7 +96,7 @@ const SETTINGS_LOCK_RETRY_MS = 25;
  * remove their hook entries at once do not each write back the other's old entries. The agent's own writes do not take the lock. Throws when
  * another server holds it longer than `SETTINGS_LOCK_MS`.
  */
-export function withSettingsLock<T>(file: string, update: () => T, waitMs: number = SETTINGS_LOCK_MS): T {
+export function withSettingsLock<T>(file: string, update: () => T, waitMs: number = SETTINGS_LOCK_MS, platform: NodeJS.Platform = process.platform): T {
   const lock = `${file}.volant-lock`;
 
   for (const until = Date.now() + waitMs; ; ) {
@@ -104,11 +104,15 @@ export function withSettingsLock<T>(file: string, update: () => T, waitMs: numbe
       closeSync(openSync(lock, 'wx'));
       break;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      const code = (error as NodeJS.ErrnoException).code;
+      // Windows answers EPERM while the other server's lock file is still being deleted; it is gone on a later try.
+      const deleting = code === 'EPERM' && platform === 'win32';
+
+      if (code !== 'EEXIST' && !deleting) {
         throw error;
       }
 
-      const held = statSync(lock, { throwIfNoEntry: false });
+      const held = deleting ? undefined : statSync(lock, { throwIfNoEntry: false });
 
       if (held !== undefined && Date.now() - held.mtimeMs > SETTINGS_LOCK_MS) {
         rmSync(lock, { force: true });
