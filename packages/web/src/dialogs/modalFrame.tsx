@@ -36,7 +36,7 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
   const action = typeof dismiss === 'string' ? { 'data-action': dismiss } : {};
   const box = useRef<HTMLDivElement>(null);
 
-  // Again when the dialog shows another view in its place, as the folder browser over the New session form.
+  // Again when the dialog shows another view in its place, as the folder browser's next folder.
   useLayoutEffect(() => {
     if (focus !== undefined) box.current?.querySelector<HTMLElement>(focus)?.focus();
   }, [focus]);

@@ -427,6 +427,37 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
+  it("starts the list header's New session in the environment its first chip chooses, with that environment's folders and harnesses", async () => {
+    const { page, own, laptop } = await start();
+    const harnesses = (ids: string[]) => ({ status: 200, body: { defaultHarness: ids[0], harnesses: ids.map((id) => ({ id, label: id === 'claude' ? 'Claude' : 'Codex', icon: id })), models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {}, unavailable: ids.includes('codex') ? {} : { codex: 'Codex is not installed.' } } });
+    const places = (folder: string) => ({ status: 200, body: { recent: [], repos: [{ name: folder.split('/').at(-1), folder }], worktrees: [], computer: [] } });
+
+    answer = (url) =>
+      url === '/v1/conversation/harnesses' ? Promise.resolve(harnesses(['claude', 'codex']))
+      : url === `${LAPTOP}/v1/conversation/harnesses` ? Promise.resolve(harnesses(['claude']))
+      : url === '/v1/conversation/page-folders' ? Promise.resolve(places('D:/git/desk-app'))
+      : url === `${LAPTOP}/v1/conversation/page-folders` ? Promise.resolve(places('/home/me/laptop-app'))
+      : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 7, folder: '/home/me/laptop-app', run: 'now' } })
+      : undefined;
+    await hellos(own, laptop);
+    await click('[data-action="list-new-session"]');
+    await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('desk-app'));
+    // Codex, which only this computer offers, then laptop.
+    await click('#composer [data-action="model-picker"]');
+    await click('[data-default] .mp-chip[data-harness="codex"]');
+    await click('#composer [data-action="new-environment"]');
+    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['This computer', 'laptop']);
+    await click(`.start-choice-menu [data-value="${LAPTOP}"]`);
+    await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('laptop-app'));
+    // The folder is laptop's, and the harness goes back to laptop's default, which the note says.
+    expect(root.querySelector('#note .new-session-note:last-child .session-note-text')?.textContent).toBe('laptop does not offer Codex. Codex is not installed. Using its default, Claude.');
+    await click('#composer .send');
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-new-session')).map((one) => [one.url, one.body['folder'], one.body['harness']])).toEqual([[`${LAPTOP}/v1/conversation/page-new-session`, '/home/me/laptop-app', 'claude']]));
+    // The work item opens on laptop.
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/select')).map((one) => [one.url, one.body['workItemId']])).toEqual([[`${LAPTOP}/v1/conversation/select`, 7]]));
+    page.close();
+  });
+
   it('offers the projects of both environments when they differ, and shows the one chosen', async () => {
     const { page, own, laptop } = await start();
 

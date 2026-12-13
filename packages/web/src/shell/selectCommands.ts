@@ -4,6 +4,7 @@
 import type { WorkItemTabs } from './workItemTabs.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { HeldSessions } from '../console/heldSessions.js';
+import type { NewSessionCover } from '../list/newSession.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { CardDictation } from '../conversation/cardDictation.js';
@@ -51,11 +52,13 @@ export interface SelectingOwners {
   readonly rowControl: Pick<RowControlSlice, 'take'>;
   readonly tabs: Pick<TabCommands, 'fold' | 'clearChoices'>;
   readonly layout: Pick<PageLayoutSlice, 'listing' | 'chooseList' | 'wide' | 'maximize'>;
+  /** The list header's New session draft in the conversation's place, which a work item chosen ends, the draft kept. */
+  readonly cover?: Pick<NewSessionCover, 'end'>;
   readonly parts: () => SelectingParts;
 }
 
 /** The selection's commands. */
-export function selectCommands({ history, toast, routeId }: SelectingPorts, { selection, session, rowControl, tabs, layout, parts }: SelectingOwners) {
+export function selectCommands({ history, toast, routeId }: SelectingPorts, { selection, session, rowControl, tabs, layout, cover, parts }: SelectingOwners) {
   /**
    * Sends each comment still waiting to its conversation before the page moves on, while the server still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
@@ -104,8 +107,9 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
 
       // The work item left keeps its tabs, for when it is opened again; each of its panes keeps its own place as it ends.
       parts().workTabs.remember();
-      // A work item chosen shows in a pool ticket's place.
+      // A work item chosen shows in a pool ticket's place, and in New session's draft's.
       links.pool.end();
+      cover?.end();
 
       // Choosing a work item closes Task Manager and hides the drawer, unless the control acts in place.
       if (!behind) {
@@ -164,6 +168,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       list.closeRowMenus();
       parts().held?.close();
       links.pool.end();
+      cover?.end();
       composer.leave();
       toast.clear('warning');
       const environment = selection.wantedEnvironment();

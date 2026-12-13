@@ -32,6 +32,7 @@ import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
 import { isPinned, pinnedEntries, StatusIconStrip, unpinnedRows } from './iconStrip.js';
 import { ListActionsContext, pinnedGroup, placeAtRow, renderList, renderListPane } from './list.js';
+import type { DraftRow } from './list.js';
 import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
@@ -91,12 +92,14 @@ export interface ListOwners {
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
   /** The worktree browser, which the strip's Worktrees button opens and its group buttons close. */
   worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close' | 'get'>;
+  /** The list header's New session draft: its row, which shows it, and its place over the conversation, which a pool ticket shown ends. */
+  newSession?: { row(): DraftRow | null; open(): void; end(): void };
 }
 
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, starting, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees } = owners;
+  const { list: listed, starting, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees, newSession } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
@@ -301,6 +304,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     listFocus = key;
     held.close();
     drawer.close();
+    newSession?.end();
     return true;
   };
   /**
@@ -345,8 +349,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       ports.openNewTab(target);
     }
   };
-  /** The row the list draws selected: the pool ticket shown, else the work item opening or open. */
-  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : openRowKey());
+  /** The row the list draws selected: the pool ticket shown, else none while New session's draft shows, else the work item opening or open. */
+  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : newSession?.row()?.selected === true ? null : openRowKey());
 
   type Draft = Parameters<RowMenuActions['report']>[1];
   /**
@@ -461,6 +465,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     openLink: (key, which, external) => openLink(key, which, external),
     group: groups.toggleGroup,
     band: groups.toggleBand,
+    draft: () => newSession?.open(),
   };
   const dialogActions: DialogActions = { current: () => ({ dialog: rowAction.dialog(), acting: rowAction.acting() }), cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
   /**
@@ -564,7 +569,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const pinned = pinnedGroup(shown.groups);
     const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
 
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, newSession?.row() ?? null), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /**
    * The left vertical icon strip, drawn into its host by the page's tree; while the maximized column covers the page (`covered`) the list is a

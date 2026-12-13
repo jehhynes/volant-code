@@ -18,3 +18,14 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
     </div>
   );
 }
+
+/** The list header's New session draft's pane, above its composer: what it is for. */
+export function renderNewSessionPane(): VNode {
+  return (
+    <div class="empty-pane new-session-pane">
+      <p class="empty">
+        <b>New session.</b> Choose where it runs, then write its first message. With a message, Run as can queue it or keep it for you to start.
+      </p>
+    </div>
+  );
+}

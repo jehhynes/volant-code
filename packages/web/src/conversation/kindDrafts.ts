@@ -59,6 +59,10 @@ export interface DraftKindSpec {
   send(draft: ShownDraft, text: string, dictated: boolean): Promise<DraftOutcome>;
   /** Whether the page choosing another work item or session drops the draft, as it does New session in this work item…'s. */
   readonly dropsOnLeave: boolean;
+  /** Whether an empty box goes only from the button, not from Enter or a hold's release, as the list header's New session's. */
+  readonly emptyByButton?: boolean;
+  /** Why the box takes no text now, shown in its place with the box off and its text kept, as for a schedule's run; null while it takes text. */
+  off?(draft: ShownDraft): string | null;
   /** The box's text changed, as by typing or dictation, while the draft shows. */
   typed?(text: string): void;
   /** The box's text of a new draft, such as an ad-hoc work item's saved prompt for its start; empty when left out. */

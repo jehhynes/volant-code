@@ -187,6 +187,45 @@ describe('the page', () => {
     tablet.page.close();
   });
 
+  it("opens the list header's New session as a screen of its own over the phone's list, whose Back and the browser's keep the draft", async () => {
+    history.replaceState(null, '', '#');
+    window.innerWidth = 375;
+
+    const { page, source } = start();
+    const listing = () => root.classList.contains('listing');
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope: null });
+    await rendered();
+    await flush();
+    expect(listing()).toBe(true);
+    act(() => root.querySelector<HTMLElement>('[data-action="list-new-session"]')!.click());
+    await flush();
+    await flush();
+    expect([listing(), root.querySelector('.new-session-head .title')?.textContent, history.state]).toEqual([false, 'New session', { volantConversation: true }]);
+    act(() => {
+      const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+      box.value = 'Later.';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await rendered();
+
+    // Back: the list, with the draft's row, which leads back to it.
+    act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
+    await vi.waitFor(() => expect(history.state).toBeNull());
+    await rendered();
+    expect([listing(), root.querySelector('.draft-row')?.textContent]).toEqual([true, 'New sessionDefault folderDraft']);
+    act(() => root.querySelector<HTMLElement>('.draft-row')!.click());
+    await flush();
+    expect([listing(), root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual([false, 'Later.']);
+
+    // The browser's back does the same.
+    history.back();
+    await vi.waitFor(() => expect(listing()).toBe(true));
+    expect(root.querySelector('.draft-row')).not.toBeNull();
+    page.close();
+  });
+
   it("leaves the document's scroll on Back to the page, not the browser's history", () => {
     history.scrollRestoration = 'auto';
     start();

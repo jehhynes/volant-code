@@ -291,7 +291,7 @@ type Entry = NonNullable<ScopeView['workItem']>;
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /**
- * A session's harness as its mark from the server's harness descriptors, the one the New session form shows, in the column after the state
+ * A session's harness as its mark from the server's harness descriptors, the one the Harness and model chip shows, in the column after the state
  * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness.
  */
 function SessionMark({ harness, state }: { harness: string | undefined; state: HeaderShown }) {
@@ -479,6 +479,29 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
         <span class="title">{row.title}</span>
       </button>
       <Actions row={row} dot={dot} closeOn={rowKey(row)} />
+      <ConnectionDot dot={dot} />
+    </header>
+  );
+}
+
+/** The list header's New session draft's head, while it shows in the conversation's place: its name in the dropdown's place, and Back on a phone. */
+export function renderNewSessionHead(dot: DotView | null): VNode {
+  return <NewSessionHead dot={dot} />;
+}
+
+function NewSessionHead({ dot }: { dot: DotView | null }) {
+  const actions = HeaderActionsContext.use();
+
+  return (
+    <header class="header new-session-head">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
+        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+      </button>
+      {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
+      <button type="button" class="picker opening-title" tabindex={-1} disabled>
+        <span class="codicon codicon-add" aria-hidden="true"></span>
+        <span class="title">New session</span>
+      </button>
       <ConnectionDot dot={dot} />
     </header>
   );

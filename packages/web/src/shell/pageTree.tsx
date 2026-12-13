@@ -16,7 +16,7 @@ import type { CardLinks } from '../conversation/cardLinks.js';
 import { renderEndedNote } from '../conversation/composer.js';
 import type { EndedNoteActions } from '../conversation/composer.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
-import { ApprovalNote, HeaderActionsContext, renderHeader, renderPoolHead } from '../conversation/header.js';
+import { ApprovalNote, HeaderActionsContext, renderHeader, renderNewSessionHead, renderPoolHead } from '../conversation/header.js';
 import type { HeaderActions } from '../conversation/header.js';
 import { HOLD_WHY } from '../conversation/holdToTalk.js';
 import type { HoldToTalk } from '../conversation/holdToTalk.js';
@@ -42,7 +42,7 @@ import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { FittingSlice, TabKind } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
-import { renderNoWorkItem } from './emptyState.js';
+import { renderNewSessionPane, renderNoWorkItem } from './emptyState.js';
 import type { FocusSlot } from './focusSlot.js';
 import { nextFrame, perFrame } from './frame.js';
 import { mount, unmount } from './island.js';
@@ -105,6 +105,8 @@ export interface PageTreeOwners {
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
+  /** The list header's New session draft in the conversation's place (newSession.ts). */
+  readonly cover: { project(): string | null };
   readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
   readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
@@ -167,8 +169,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const switcher = (): ComponentChild => h(EnvironmentSwitcher, { choice: header.dialogEnvironment });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
-    const shownIn = header.dialogEnvironment.client();
-
     return h(HeaderDialogs, {
       dialogs: header.dialogs,
       newSession: header.newSession,
@@ -177,7 +177,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       local: header.headerLink().local(),
       environmentsDialog: header.environmentsDialog,
       environments: header.environments,
-      newIn: { switcher: h(EnvironmentSwitcher, { choice: header.dialogEnvironment, disabled: header.newSession.get().busy }), header: listed.headerOf(shownIn.environment.address), local: shownIn.link.local() },
+      newLocal: ((form) => (form === null ? undefined : header.environments.of(header.newSession.addressOf(form))?.link.local()))(header.newSession.get()),
     });
   };
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
@@ -282,11 +282,14 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     // While Settings or Task Manager is open, the right-hand detail panel hides so it gets full main area width.
     const pending = owners.opening();
 
-    return { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, side: !settingsOpen && !taskManager && !worktrees && wide() && poolRow === null && (scope !== null || pending !== null) };
+    // New session's draft has no column beside it either.
+    const covering = owners.cover.project() !== null && poolRow === null;
+
+    return { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, covering, side: !settingsOpen && !taskManager && !worktrees && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
-    const { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, side } = shownNow();
+    const { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, covering, side } = shownNow();
     const dot = link.dot();
     /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
     const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
@@ -337,6 +340,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     if (poolRow !== null) {
       // Its head, with its link tabs alone, and its Browser pane.
       return tree([headControls(barFrame(renderPoolHead(poolRow, dot))), renderPoolTabs({ fit: tabFit.fit, row: rowKey(poolRow), kinds: [pool.strip], pick: tabs.pickNamed })], null, { id: `pool ${rowKey(poolRow)}`, classes: ['browser-pane'], content: h(pool.Pane, { row: poolRow }) }, null);
+    }
+
+    if (covering) {
+      // Its head and a line of what it is for; the note and the composer below are its draft's.
+      return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: renderNewSessionPane() }, null);
     }
 
     if (scope === null || pending !== null) {

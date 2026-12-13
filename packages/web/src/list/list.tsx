@@ -33,6 +33,60 @@ export interface ListActions {
   /** Opens or closes a group, or a band by `<group>:<band>`. */
   group(key: string): void;
   band(key: string): void;
+  /** The New session draft's row: shows the draft. */
+  draft(): void;
+}
+
+/** The open project's New session draft's row at the top of the list: its folder's label and path, and whether the draft shows. */
+export interface DraftRow {
+  readonly label: string;
+  readonly title: string;
+  readonly selected: boolean;
+}
+
+/** The New session draft's row: "New session", its folder and "Draft", selected while the draft shows. */
+function DraftRowView({ draft }: { draft: DraftRow }) {
+  const actions = ListActionsContext.use();
+
+  return (
+    <section class="group draft-group" data-group="draft">
+      <ul class="rows">
+        <li class="list-row">
+          <div
+            role="group"
+            aria-label="New session draft"
+            aria-description="Press Enter to open"
+            tabIndex={0}
+            class={`row draft-row${draft.selected ? ' selected' : ''}`}
+            data-row="new-session-draft"
+            data-action="new-draft"
+            aria-current={draft.selected}
+            title={draft.title === '' ? 'New session' : `New session in ${draft.title}`}
+            onClick={() => actions.draft()}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && event.target === event.currentTarget) actions.draft();
+            }}
+          >
+            <span class="row-head">
+              <span class="row-source">
+                <span class="codicon codicon-add" aria-hidden="true"></span>
+              </span>
+              <span class="row-title">New session</span>
+            </span>
+            <span class="row-line">
+              <span class="row-repo">
+                <span class="codicon codicon-repo" aria-hidden="true"></span>
+                <span class="row-repo-name">{draft.label}</span>
+              </span>
+            </span>
+            <span class="row-line row-details">
+              <span class="row-detail-list">Draft</span>
+            </span>
+          </div>
+        </li>
+      </ul>
+    </section>
+  );
 }
 
 export const ListActionsContext = handlersContext<ListActions>('A list control');
@@ -412,15 +466,15 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * `icons` are the source kinds' declared logos by kind (`sourceIcons`), which key pills show and colour. A row's menu closes when its
  * `closeOn(rowKey)` changes. `harnesses` are the registered harnesses, whose marks end the rows' line 3.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = []): VNode | null {
-  if (groups.every((group) => group.rows.length === 0)) {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], draft: DraftRow | null = null): VNode | null {
+  if (groups.every((group) => group.rows.length === 0) && draft === null) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
   }
 
-  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} harnesses={harnesses} />;
+  return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} harnesses={harnesses} draft={draft} />;
 }
 
-function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, harnesses }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: RowIcons; closeOn: (row: string) => string; showItemNumbers: boolean; harnesses: RowHarnesses }) {
+function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pillsOpen, icons, closeOn, showItemNumbers, harnesses, draft }: { groups: readonly PageGroup[]; selected: number | string | null; collapsed: ReadonlySet<string>; filtering: boolean; menuState: RowMenuState; bands: ReadonlyMap<string, boolean>; pillsOpen: boolean; icons: RowIcons; closeOn: (row: string) => string; showItemNumbers: boolean; harnesses: RowHarnesses; draft: DraftRow | null }) {
   const actions = ListActionsContext.use();
   // Each row's descriptors are its own environment's, so another computer's source or harness shows its own logo and mark.
   const iconsFor = typeof icons === 'function' ? icons : () => icons;
@@ -431,6 +485,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
 
   return (
     <nav class="work-list" aria-label="Work items">
+      {draft === null || filtering ? null : <DraftRowView draft={draft} />}
       {groups.map((group) => {
         const open = filtering || !collapsed.has(group.key);
         const isSelected = (row: PageRow): boolean => (typeof selected === 'string' ? rowKey(row) === selected : row.workItemId !== null && row.workItemId === selected);

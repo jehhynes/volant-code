@@ -1,4 +1,4 @@
-// The folder browser over the New session form: the starting places, or a folder's subfolders, from `page-folders`.
+// The folder browser of New session's Folder chip (newSession.ts), as a dialog: the starting places, or a folder's subfolders, from `page-folders`.
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { FolderBrowser as Browser, NewSession } from './newSession.js';
@@ -8,8 +8,8 @@ export function pathParts(path: string): string[] {
   return path.split(/[\\/]+/).filter((part) => part !== '');
 }
 
-/** The browser: Back returns to the form, Use this folder fills its Folder field. `local`: whether the page is this computer's, which lists every folder. */
-export function FolderBrowser({ browser, places, local, session, dismiss }: { browser: Browser; places: Readonly<FolderPlaces> | null; local: boolean; session: NewSession; dismiss: () => void }) {
+/** The browser: Back returns to the draft, Use this folder sets its folder. `local`: whether the page is this computer's, which lists every folder. */
+export function FolderBrowser({ browser, places, local, session, dismiss }: { browser: Browser; places: Readonly<FolderPlaces> | null; local: boolean; session: Pick<NewSession, 'browse' | 'escape' | 'closeBrowser' | 'useBrowsed'>; dismiss: () => void }) {
   const row = (path: string, label: string, icon = 'folder') => (
     <li role="none">
       <button type="button" class="folder-row" role="option" data-action="list-browse-open" data-path={path} title={path} onClick={() => session.browse(path)}>

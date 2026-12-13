@@ -1,28 +1,26 @@
-/* The New session form: the folder combo box and its list, the harness switch, Run as and More options, and the folder browser. */
-.folder-field { position: relative; }
-.folder-combo { display: flex; align-items: stretch;
-  & .folder-input { flex: 1; min-width: 0; padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); border-top-right-radius: 0; border-bottom-right-radius: 0; }
-  & .folder-toggle { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; width: var(--vc-target, var(--vc-control-height)); border: 1px solid var(--vc-dropdown-border, transparent); border-left: none; border-radius: 0 var(--vc-radius-control) var(--vc-radius-control) 0; background: var(--vc-input); color: var(--vc-foreground); min-height: var(--vc-target, auto); }
+/* New session's draft (newSession.ts): the Folder chip's menu with its path box, the draft's row and pane, and the folder browser. */
+.folder-menu { min-width: 320px; max-width: min(480px, 90vw); max-height: min(420px, 60vh);
+  & .folder-path { display: block; box-sizing: border-box; width: calc(100% - var(--vc-space) * 3); margin: var(--vc-space) calc(var(--vc-space) * 1.5); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); }
+  & .menu-row .title { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A repository's folder gives way to its name, ending in its last parts. */
+  & .menu-row .menu-note { flex: 1 1 auto; min-width: 0; margin-left: calc(var(--vc-space) * 4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: right; }
+  & .folder-hint { margin: var(--vc-space) calc(var(--vc-space) * 2.5); }
 }
-.folder-menu { position: absolute; z-index: var(--vc-z-popover); top: 100%; left: 0; right: 0; max-height: 260px; margin: calc(var(--vc-space) * 0.5) 0 0; padding: var(--vc-popover-padding) 0; list-style: none; border-radius: var(--vc-radius-popover); }
-.folder-menu, .folder-browser { list-style: none; }
+.start-choice-sheet .folder-menu { min-width: 0; max-width: none; max-height: none; }
+.draft-row .row-source { color: var(--vc-muted); }
+.new-session-pane .empty { max-width: 36em; }
+.folder-browser { list-style: none; }
 .folder-group { padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .folder-row { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:focus-visible { background: var(--vc-hover); }
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
   &[aria-selected="true"] { background: var(--vc-selection); color: var(--vc-selection-foreground); }
-  &.browse { border-top: 1px solid var(--vc-raised-border, transparent); color: var(--vc-link); }
 }
 .folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-browser { max-height: 300px; margin: 0 0 calc(var(--vc-space) * 3); padding: var(--vc-popover-padding) 0; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); }
 .folder-empty { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); color: var(--vc-muted); }
 .folder-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-icon); margin: 0 0 var(--vc-gap-stack); overflow-wrap: anywhere; }
 .folder-crumb-gap { color: var(--vc-muted); }
-.harness-switch { display: inline-flex; align-self: flex-start; border: 1px solid var(--vc-raised-border, transparent); border-radius: var(--vc-radius-control); overflow: hidden; }
-.harness-option { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x); border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
-  & + .harness-option { border-left: 1px solid var(--vc-raised-border, transparent); }
-}
-.harness-option-mark { display: inline-flex; font-size: var(--vc-icon); }
-.run-as .dialog-choice { min-height: var(--vc-target, var(--vc-choice-height)); padding: 0 calc(var(--vc-space) * 3); }
+.new-session-note { flex-wrap: wrap; row-gap: var(--vc-space); }
 .more-options-toggle { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); }
 .more-options .dialog-field { margin: var(--vc-gap-stack) 0 0; }

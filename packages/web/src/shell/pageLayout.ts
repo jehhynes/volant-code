@@ -23,13 +23,14 @@ export interface PageLayout {
 
 /**
  * Adds the layout slice to the store and gives its selectors and commands; `root` takes its classes, `selection` says which work item the page
- * asks to show, and `phone` whether the page has the phone's layout now.
+ * asks to show, `phone` whether the page has the phone's layout now, and `covered` whether the list header's New session draft shows in the
+ * conversation's place, which opens as a work item does.
  */
-export function pageLayout(store: Store, root: HTMLElement, selection: Pick<SelectionSlice, 'wanted'>, phone: () => boolean) {
+export function pageLayout(store: Store, root: HTMLElement, selection: Pick<SelectionSlice, 'wanted'>, phone: () => boolean, covered: () => boolean = () => false) {
   const slice = store.own<'layout', PageLayout>('layout', { listChosen: false, pinned: device.read(LIST_UNPINNED) !== '1', columns: null, phone: false, maximized: false });
   const set = (change: Partial<PageLayout>): void => slice.set({ ...slice.get(), ...change });
-  /** Whether a work item's conversation takes the list's place on a narrow screen: one is asked for, and the operator has not chosen the list over it. */
-  const workItemOpen = (): boolean => !slice.get().listChosen && selection.wanted() !== null;
+  /** Whether a work item's conversation, or New session's draft, takes the list's place on a narrow screen: one is asked for, and the operator has not chosen the list over it. */
+  const workItemOpen = (): boolean => !slice.get().listChosen && (selection.wanted() !== null || covered());
   const wide = (): boolean => slice.get().columns?.wide === true;
   const maximize = (on: boolean): void => {
     root.classList.toggle('maximized', on);

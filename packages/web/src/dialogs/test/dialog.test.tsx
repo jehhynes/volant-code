@@ -12,7 +12,7 @@ import { ModalFrame } from '../modalFrame.js';
 import { HeaderDialogs } from '../../list/headerDialogs.js';
 import { headerDialog } from '../../list/headerDialog.js';
 import type { HeaderDialogKind } from '../../list/headerDialog.js';
-import { newSession } from '../../list/newSession.js';
+import type { NewSession } from '../../list/newSession.js';
 import { restartHolder } from '../../list/holderRestart.js';
 import { Store } from '../../shell/store.js';
 import type { EnvironmentsDialog } from '../../list/environmentsDialog.js';
@@ -343,7 +343,7 @@ describe('the dialogs over the page', () => {
     const post = async () => ({ status: 200, body: {} });
     const signal = new AbortController().signal;
     const dialogs = headerDialog(store);
-    const props = { dialogs, newSession: newSession(store, post, dialogs, { get: () => ({ groups: [], header: null }) }, { select: async () => {} }, () => 0, signal), restart: restartHolder(store, post, dialogs), header: null, local: true, environmentsDialog: {} as unknown as EnvironmentsDialog, environments: {} as unknown as PageEnvironments };
+    const props = { dialogs, newSession: {} as unknown as NewSession, restart: restartHolder(store, post, dialogs), header: null, local: true, environmentsDialog: {} as unknown as EnvironmentsDialog, environments: {} as unknown as PageEnvironments };
 
     for (const kind of tools) {
       dialogs.open(kind);

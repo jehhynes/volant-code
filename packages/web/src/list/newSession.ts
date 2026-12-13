@@ -1,117 +1,36 @@
-// The New session form: the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
-// it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
-import { samePath } from '@volant/domain/git/repo';
+// The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), one per project, its text kept on the device and
+// its environment, folder, model choice and Run as in this page only (operator decision 2026-12-12), shown in the conversation's place while
+// the `newSessionCover` slice names its project. Its chips (newSessionChips.tsx) choose the environment, the folder, the harness and model with Runs as, and Run as, with each schedule's Run now; its
+// button starts, queues, adds or runs. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
+// folder browser over it; only this module writes it and the cover.
+import { launchedId } from '@volant/domain/harnesses/models';
+import type { ModelPreference } from '@volant/shared/models';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
+import { h } from 'preact';
+import type { VNode } from 'preact';
 import { call } from '../connection/call.js';
+import { failureOf } from '../connection/request.js';
 import type { Post } from '../connection/call.js';
-import { device } from '../shell/deviceStorage.js';
+import { keepKindDraft, keptDraft, newWorkOwner } from '../conversation/drafts.js';
+import type { DraftKindSpec, DraftOutcome, ShownDraft } from '../conversation/kindDrafts.js';
+import { recentChoices } from '../models/recentChoices.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
-import type { ListSlice } from './listSlice.js';
-import type { ModelPreference } from '@volant/shared/models';
-import { launchedId } from '@volant/domain/harnesses/models';
-import { recentChoices } from '../models/recentChoices.js';
+import { folderLabel, NewSessionChips, NewSessionNote, RUN_AS } from './newSessionChips.js';
+import type { RunAs } from './newSessionChips.js';
 
-/** How long after the last key the form asks the server about a typed folder. */
+/** How long after the last key the draft asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
 
-/** What a form says when the server finds no harness's CLI and gives no reason. */
+/** What a draft says when the server finds no harness's CLI and gives no reason. */
 export const NO_HARNESS = 'No harness is installed.';
-
-/** How the form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
-export type RunAs = 'now' | 'queue' | 'wait';
-
-/** The Run as choices, in the form's order. */
-export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string }> = [
-  { value: 'now', label: 'Interactive, start now' },
-  { value: 'queue', label: 'Task, queue to start' },
-  { value: 'wait', label: 'Task, wait for me to start it' },
-];
-
-/** Where this device keeps the Run as chosen last, which the form offers next time. */
-export const RUN_AS_KEY = 'volant.newSession.run';
 
 /** The Model list's value for Other…, which shows a text box. */
 export const OTHER_MODEL = ':other';
-
-/** The model a Model list sends: null for Default, the typed name for Other…, else the choice's id. */
-export function chosenModel(model: string, otherModel: string): string | null {
-  return model === '' ? null : model === OTHER_MODEL ? otherModel.trim() : model;
-}
-
-/** The Repository list's Other folder…, which shows the Folder field. */
-export const OTHER_FOLDER = ':other';
-
-/** The repositories the form offers: those the server's folders list, else the list header's while they load. */
-export function offeredRepos(form: Pick<NewSessionForm, 'places'>, header: Pick<PageHeader, 'repos'> | null): ReadonlyArray<{ name: string; folder: string }> {
-  return form.places?.repos ?? header?.repos ?? [];
-}
-
-/** The listed repository the form's folder is, or null for Other folder…, as chosen or for a folder no repository has. */
-export function chosenRepo(form: Pick<NewSessionForm, 'places' | 'folder' | 'otherFolder'>, header: Pick<PageHeader, 'repos'> | null): { name: string; folder: string } | null {
-  return form.otherFolder ? null : (offeredRepos(form, header).find((repo) => form.folder !== '' && samePath(repo.folder, form.folder)) ?? null);
-}
-
-/** Whether a Model list can send: any choice but Other… with no name typed. */
-export function modelReady(model: string, otherModel: string): boolean {
-  return model !== OTHER_MODEL || otherModel.trim() !== '';
-}
-
-/** The folder browser over the form: a folder's subfolders, or the starting places while `path` is null. */
-export interface FolderBrowser {
-  readonly path: string | null;
-  readonly parent: string | null;
-  readonly folders: ReadonlyArray<{ readonly name: string; readonly path: string }>;
-  readonly more: boolean;
-  readonly busy: boolean;
-  readonly error: string | null;
-}
-
-/** The form. `opId` stays the same for the form's retries, so the server creates once. */
-export interface NewSessionForm {
-  readonly opId: string;
-  readonly folder: string;
-  /** Whether Other folder… was chosen in the Repository list, which shows the Folder field even for a listed repository's folder. */
-  readonly otherFolder: boolean;
-  /** Why the server refuses the typed folder, or null. */
-  readonly folderError: string | null;
-  /** Whether the folder list under the field is open. */
-  readonly folderOpen: boolean;
-  readonly places: Readonly<FolderPlaces> | null;
-  readonly browser: FolderBrowser | null;
-  readonly harness: string;
-  /** The harnesses whose CLI the server finds, in its order; null while they load. */
-  readonly installed: ReadonlyArray<Readonly<HarnessDescriptor>> | null;
-  /** The model, effort and speed chosen in `harness`; each absent one is the harness's own default. */
-  readonly choice: Readonly<ModelPreference>;
-  /** Each offered harness's model list with Models shown applied, and its own default model, effort and speed. */
-  readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
-  readonly defaults: Readonly<Record<string, ModelPreference>>;
-  /** For each harness whose modes switch, the mode its setting gives a new session; null for any other. */
-  readonly modes: Readonly<Record<string, { default: SessionMode } | null>>;
-  /** The mode chosen, or '' for the harness's default. */
-  readonly mode: SessionMode | '';
-  readonly prompt: string;
-  readonly run: RunAs;
-  readonly more: boolean;
-  /** The schedule Run a schedule now runs, or '' for none. */
-  readonly schedule: string;
-  readonly busy: boolean;
-  /** Why the form cannot be used, such as a failed harness lookup, or null. */
-  readonly error: string | null;
-  /** An offered harness's warning, such as a Signed out one's, by ID. */
-  readonly warnings: Readonly<Record<string, string>>;
-  /** Why the form starts at another harness than the default, which is not offered, or null. */
-  readonly fallback: string | null;
-  /** The server's refusal of the last Start, Add or Run, or null; a change of folder, harness or schedule clears it, since it answered another form. */
-  readonly refusal: string | null;
-}
-
-const BLANK: NewSessionForm = { opId: '', folder: '', otherFolder: false, folderError: null, folderOpen: false, places: null, browser: null, harness: '', installed: null, choice: {}, lists: {}, defaults: {}, modes: {}, mode: '', prompt: '', run: 'now', more: false, schedule: '', busy: false, error: null, warnings: {}, fallback: null, refusal: null };
 
 /**
  * The harness a new session starts at, of those offered: `wanted` (the shown session's, or the default) when offered, else the default when
@@ -134,7 +53,7 @@ export function harnessChoice(
   return { harness: chosen?.id ?? '', note: reason === undefined || chosen === undefined || chosen.id === wanted ? null : `${reason} Using ${chosen.label} instead.` };
 }
 
-/** The mode a form sends: none while the operator kept the harness's default, else the one Runs as chose. */
+/** The mode a start sends: none while the operator kept the harness's default, else the one Runs as chose. */
 export function chosenMode(mode: SessionMode | '', offered: { default: SessionMode } | null | undefined): SessionMode | undefined {
   return offered == null || mode === '' || mode === offered.default ? undefined : mode;
 }
@@ -144,36 +63,131 @@ export function withMode(mode: SessionMode | undefined): { mode?: SessionMode } 
   return mode === undefined ? {} : { mode };
 }
 
-/** The Run as this device chose last, Interactive, start now by default. */
-function lastRun(): RunAs {
-  const kept = device.read(RUN_AS_KEY);
-
-  return kept === 'queue' || kept === 'wait' ? kept : 'now';
+/** The folder browser over the draft: a folder's subfolders, or the starting places while `path` is null. */
+export interface FolderBrowser {
+  readonly path: string | null;
+  readonly parent: string | null;
+  readonly folders: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+  readonly more: boolean;
+  readonly busy: boolean;
+  readonly error: string | null;
 }
 
-/**
- * Adds the New session form's slice to the store. `dialogs` shows the form; `list` gives the server's repositories and schedules, read as the form
- * acts; `selecting` opens the work item a send created; `signal` ends the folder check's timer with the page.
- */
-export function newSession(
-  store: Store,
-  post: Post,
-  dialogs: HeaderDialog,
-  list: Pick<ListSlice, 'get'>,
-  selecting: Pick<SelectCommands, 'select'>,
-  now: () => number,
-  signal: AbortSignal,
+/** What the chosen environment lists for a new session: its harnesses with their models, defaults, modes and warnings. */
+export interface NewSessionListed {
+  readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
+  readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
+  readonly defaults: Readonly<Record<string, ModelPreference>>;
+  /** For each harness whose modes switch, the mode its setting gives a new session; null for any other. */
+  readonly modes: HarnessList['modes'];
+  readonly warnings: Readonly<Record<string, string>>;
+  readonly unavailable: Readonly<Record<string, string>>;
+  /** The harness the draft inherits: the default, or the first Ready one when the default is not offered (`harnessChoice`). */
+  readonly base: string;
+  /** Why the default harness is not the one inherited; null when it is. */
+  readonly baseNote: string | null;
+  /** Why no harness is offered, or the list was not read; null when one is. */
+  readonly error: string | null;
+}
+
+/** The shown draft: its kept choices, and what its environment listed for it. */
+export interface NewSessionForm {
+  /** The environment it starts in, by address; null for the project's default (`NewSessionOwners.where.first`). */
+  readonly environment: string | null;
+  readonly folder: string;
+  /** Why the server refuses the folder, or null. */
+  readonly folderError: string | null;
+  /** The Harness and model chip's choice, its harness among it; {} to inherit. */
+  readonly choice: Readonly<ModelPreference>;
+  /** The mode Runs as chose for this start, never kept; '' for the harness's default. */
+  readonly mode: SessionMode | '';
+  readonly run: RunAs;
+  /** The schedule Run now runs, or '' for none. */
+  readonly schedule: string;
+  /** The folders the environment lists; null while they load. */
+  readonly places: Readonly<FolderPlaces> | null;
+  readonly listed: NewSessionListed | null;
+  readonly browser: FolderBrowser | null;
+  /** What a change of environment changed that the operator did not choose, such as a harness that environment does not offer; null for nothing. */
+  readonly notice: string | null;
+  /** Why the environment's harnesses or folders were not read, which Retry reads again; null while they are, or were. */
+  readonly failed: string | null;
+}
+
+const BLANK: NewSessionForm = { environment: null, folder: '', folderError: null, choice: {}, mode: '', run: 'now', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
+const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
+
+/** The choices of a project's draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
+interface Chosen {
+  readonly environment: string | null;
+  readonly folder: string;
+  readonly choice: Readonly<ModelPreference>;
+  readonly mode: SessionMode | '';
+  readonly run: RunAs;
+  readonly schedule: string;
+}
+
+/** Adds the `newSessionCover` slice: the project whose New session draft shows in the conversation's place; null for none. */
+export function newSessionCover(store: Store) {
+  const slice = store.own<'newSessionCover', string | null>('newSessionCover', null);
+
+  return {
+    /** The project whose draft shows; null with none. */
+    project: (): string | null => slice.get(),
+    /** The owner the shown draft is kept by; null with none. */
+    owner: (): string | null => (slice.get() === null ? null : newWorkOwner(slice.get()!)),
+    subscribe: slice.subscribe,
+    show: (project: string): void => {
+      if (slice.get() !== project) slice.set(project);
+    },
+    /** The draft no longer shows; it stays kept. */
+    end: (): void => {
+      if (slice.get() !== null) slice.set(null);
+    },
+  };
+}
+
+export type NewSessionCover = ReturnType<typeof newSessionCover>;
+
+/** An environment the draft can start in: its address and its name. */
+export interface NewSessionPlace {
+  readonly address: string;
+  readonly name: string;
+}
+
+/** What the draft reads and commands. */
+export interface NewSessionOwners {
+  readonly cover: NewSessionCover;
+  /** The open project's key, null before any environment sent its list; the header of the environment at an address; the managing environment's schedules. */
+  readonly list: { project(): string | null; headerOf(address: string): PageHeader | null; schedules(): PageHeader['schedules'] };
   /**
-   * Where the form's work goes: `at` the address of the environment a new session starts in (null for the page's own); `manager` the commands
-   * and address of the managing environment, which alone runs a schedule. Both the page's own when left out.
+   * The environments of the open project the page can send commands to, the page's own first, then the managing one; the commands of one by its
+   * address, null when the page no longer reaches it; and the managing environment, which alone runs a schedule.
    */
-  where: { at(): string | null; manager(): { post: Post; address: string | null } } = { at: () => null, manager: () => ({ post, address: null }) },
-) {
-  const slice = store.own<'newSession', NewSessionForm>('newSession', BLANK);
+  readonly where: { places(): readonly NewSessionPlace[]; post(address: string): Post | null; manager(): { post: Post; address: string | null; name: string } };
+  readonly selecting: Pick<SelectCommands, 'select'>;
+  /** The page's own environment's address, which `select` names as null. */
+  own(): string;
+  /** Shows the folder browser's dialog. */
+  readonly dialogs: HeaderDialog;
+  /** The composer's drafts: registers the kind, drawn again on the slice's changes, and gives the shown draft. */
+  readonly drafts: { register(spec: DraftKindSpec, changes: (listener: () => void) => () => void): void; shown(): ShownDraft | null };
+  /** Shows the conversation's place with the composer focused: on a phone over the list, and never under the maximized column or a drawer. */
+  show(): void;
+  /** Whether the draft's place is in view, not under a phone's list. */
+  seen(): boolean;
+  readonly signal: AbortSignal;
+}
+
+/** Adds the `newSession` slice to the store and the list header's New session's kind to the composer's drafts. */
+export function newSession(store: Store, owners: NewSessionOwners) {
+  const { cover, list, where, selecting, dialogs, drafts, signal } = owners;
+  const slice = store.own<'newSession', NewSessionForm | null>('newSession', null);
   // Kept only while the page is open (operator decision, 2026-12-12).
   const recent = recentChoices();
-  let ops = 0;
-  // Each folder check asked of the server while the operator types, so a newer one drops an older answer.
+  /** Counts the reads of an environment's lists, so the answer of one asked before another environment or draft changes nothing. */
+  let reads = 0;
+  // Each folder check asked of the server, so a newer one, or another environment, drops an older answer.
   let folderCheck = 0;
   let folderTimer: ReturnType<typeof setTimeout> | null = null;
   const stopCheck = (): void => {
@@ -185,259 +199,392 @@ export function newSession(
 
   signal.addEventListener('abort', stopCheck);
 
-  /** Whether the form `opId` still shows, so an answer for it may change it. */
-  const live = (opId: string): boolean => !signal.aborted && dialogs.shown() === 'new' && slice.get().opId === opId;
-  const update = (change: Partial<NewSessionForm>): void => slice.set({ ...slice.get(), ...change });
-  const updateBrowser = (change: Partial<FolderBrowser>): void => {
-    const browser = slice.get().browser;
+  const update = (change: Partial<NewSessionForm>): void => {
+    const form = slice.get();
 
-    if (browser !== null) update({ browser: { ...browser, ...change } });
+    if (form !== null) slice.set({ ...form, ...change });
   };
-  /** Asks the server whether the typed folder can be used, shortly after the last key; its refusal shows under the field. */
+  /** The draft shown, with its phase as it is now; null while another shows. */
+  const shown = (): ShownDraft | null => (drafts.shown()?.target.kind === 'new-work-item' ? drafts.shown() : null);
+  /** The box's text as last typed, which Run as and the button follow. */
+  let typed = '';
+  /** Each project's draft's choices, in this page only: a reload starts them again at their defaults; only the typed text is kept on the device. */
+  const chosen = new Map<string, Chosen>();
+  /** Remembers the shown draft's choices for its project while the page is open. */
+  const remember = (): void => {
+    const project = cover.project();
+    const form = slice.get();
+
+    if (project !== null && form !== null) chosen.set(project, { environment: form.environment, folder: form.folder, choice: form.choice, mode: form.mode, run: form.run, schedule: form.schedule });
+  };
+  /** Changes the draft's choices for this page; not while its send is on its way or waits for an answer, whose choices are the ones sent. */
+  const choose = (change: Partial<NewSessionForm>): void => {
+    if (slice.get() === null || (shown()?.phase ?? 'editing') !== 'editing') return;
+    update(change);
+    remember();
+  };
+  /** The address the draft starts in: the one chosen, else the project's first. */
+  const addressOf = (form: NewSessionForm): string => form.environment ?? where.places()[0]?.address ?? owners.own();
+  const nameOf = (address: string): string => where.places().find((one) => one.address === address)?.name ?? 'That environment';
+  /** The repositories the draft offers: those the server's folders list, else its environment's header's while they load. */
+  const reposOf = (form: NewSessionForm): ReadonlyArray<{ name: string; folder: string }> => form.places?.repos ?? list.headerOf(addressOf(form))?.repos ?? [];
+  /** Asks the draft's environment whether the folder can be used, shortly after the last change; its refusal shows in the note. */
   const checkFolder = (): void => {
     stopCheck();
 
     const run = ++folderCheck;
-    const { opId, folder } = slice.get();
-    const path = folder.trim();
+    const form = slice.get();
+    const post = form === null ? null : where.post(addressOf(form));
+    const path = form?.folder.trim() ?? '';
 
     folderTimer = setTimeout(() => {
       folderTimer = null;
 
-      if (path === '') {
-        if (live(opId)) update({ folderError: null });
+      if (path === '' || post === null) {
+        if (run === folderCheck) update({ folderError: null });
         return;
       }
 
       void call(post, FOLDERS, { path }).then((answer) => {
-        if (run === folderCheck && live(opId)) {
-          update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? 'Volant Code did not check the folder.') : null });
-        }
+        if (run === folderCheck) update({ folderError: 'failed' in answer ? String(answer.failed.body['error'] ?? 'Volant Code did not check the folder.') : null });
       });
     }, FOLDER_CHECK_MS);
   };
-  /** Opens the folder browser at `path`, or at the starting places with null. */
-  const browse = async (path: string | null): Promise<void> => {
-    const { opId, browser: before } = slice.get();
+  /**
+   * Reads the draft's environment's harnesses and folders; a draft with no folder starts at the first repository, else the most recent folder.
+   * A mode chosen for a harness whose modes do not switch there goes. After a change of environment (`moved`), a harness chosen that it does not
+   * offer goes for its default, and the note says so.
+   */
+  const read = async (moved: { label: string } | null = null): Promise<void> => {
+    const form = slice.get();
+    const mine = ++reads;
 
-    if (path === null) {
-      update({ folderOpen: false, browser: { path: null, parent: null, folders: [], more: false, busy: false, error: null } });
+    folderCheck++;
+    stopCheck();
+
+    if (form === null) return;
+    if (form.failed !== null) update({ failed: null });
+
+    const address = addressOf(form);
+    const post = where.post(address);
+
+    if (post === null) {
+      update({ listed: { harnesses: [], lists: {}, defaults: {}, modes: {}, warnings: {}, unavailable: {}, base: '', baseNote: null, error: `${nameOf(address)} is not reached now. Choose another environment.` }, places: NO_PLACES });
       return;
     }
 
+    const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST, {}), call(post, FOLDERS, { path: null })]);
+
+    if (mine !== reads || slice.get() === null) return;
+
+    // A list not read changes no choice: the note says so, with Retry.
+    if (!('value' in harnesses) || !('value' in places) || 'folders' in places.value) {
+      const reason = 'failed' in harnesses ? harnesses.failed.body['error'] : 'failed' in places ? places.failed.body['error'] : undefined;
+
+      update({ places: null, listed: null, failed: `${nameOf(address)} did not list its ${'value' in harnesses ? 'folders' : 'harnesses'}${reason === undefined ? '.' : `: ${String(reason)}`}` });
+      return;
+    }
+
+    const listedPlaces = places.value;
+    const offered = harnesses.value;
+    const installed = offered?.harnesses ?? [];
+    const named = offered?.defaultHarness ?? '';
+    const base = harnessChoice(named, named, installed, offered?.statuses ?? {}, offered?.unavailable ?? {});
+    const now = slice.get()!;
+    const folder = now.folder === '' ? (listedPlaces?.repos[0]?.folder ?? listedPlaces?.recent[0] ?? list.headerOf(address)?.repos[0]?.folder ?? '') : now.folder;
+    const modes = offered?.modes ?? {};
+    const gone = moved !== null && now.choice.harness !== undefined && !installed.some((one) => one.id === now.choice.harness) ? now.choice.harness : null;
+    const choice = gone === null ? now.choice : {};
+
+    update({
+      places: listedPlaces ?? NO_PLACES,
+      folder,
+      choice,
+      ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using its default, ${installed.find((one) => one.id === base.harness)?.label ?? base.harness}.`].filter((one) => one !== undefined).join(' ') }),
+      ...(modes[choice.harness ?? base.harness] == null ? { mode: '' as const } : {}),
+      listed: {
+        harnesses: installed,
+        lists: offered?.lists ?? {},
+        defaults: offered?.defaults ?? {},
+        modes,
+        warnings: offered?.warnings ?? {},
+        unavailable: offered?.unavailable ?? {},
+        base: base.harness,
+        baseNote: base.note,
+        error: installed.length === 0 ? (offered?.error ?? NO_HARNESS) : null,
+      },
+    });
+
+    if (folder !== now.folder || gone !== null) remember();
+    checkFolder();
+  };
+  /** Opens the folder browser at `path`, or at the starting places with null. */
+  const browse = async (path: string | null): Promise<void> => {
+    const form = slice.get();
+
+    if (form === null) return;
+
+    const post = where.post(addressOf(form));
+
+    if (path === null || post === null) {
+      update({ browser: { path: null, parent: null, folders: [], more: false, busy: false, error: post === null ? `${nameOf(addressOf(form))} is not reached now.` : null } });
+      return;
+    }
+
+    const before = form.browser;
     const browser: FolderBrowser = { path: before?.path ?? null, parent: before?.parent ?? null, folders: before?.folders ?? [], more: false, busy: true, error: null };
 
-    update({ folderOpen: false, browser });
+    update({ browser });
 
     const answer = await call(post, FOLDERS, { path });
 
-    if (!live(opId) || slice.get().browser !== browser) {
-      return;
-    }
+    if (slice.get()?.browser !== browser) return;
 
     if ('failed' in answer) {
-      updateBrowser({ busy: false, error: String(answer.failed.body['error'] ?? 'Volant Code did not list the folder.') });
+      update({ browser: { ...browser, busy: false, error: String(answer.failed.body['error'] ?? 'Volant Code did not list the folder.') } });
     } else if ('folders' in answer.value) {
-      updateBrowser({ busy: false, path: answer.value.path, parent: answer.value.parent, folders: answer.value.folders, more: answer.value.more });
+      update({ browser: { ...browser, busy: false, path: answer.value.path, parent: answer.value.parent, folders: answer.value.folders, more: answer.value.more } });
     } else {
       // A blank path answers the starting places, which list no folder.
-      updateBrowser({ busy: false, path, parent: null, folders: [], more: false });
+      update({ browser: { ...browser, busy: false, path, parent: null, folders: [], more: false } });
     }
   };
+  /** The harness the draft starts in: the chosen one, else the one it inherits; '' before the list. */
+  const harnessOf = (form: NewSessionForm): string => form.choice.harness ?? form.listed?.base ?? '';
+  /** How the box's text runs: as chosen with a message, interactive with none. */
+  const runOf = (form: NewSessionForm, text: string): RunAs => (text.trim() === '' ? 'now' : form.run);
+  /** Why the draft cannot go now; null when it can, or while its lists load. A schedule needs only to be one the managing environment still has. */
+  const problem = (form: NewSessionForm): string | null => {
+    if (form.schedule !== '') return list.schedules().some((one) => one.name === form.schedule) ? null : `The schedule ${form.schedule} is no longer in settings.json. Choose another Run as.`;
+    if (form.listed === null) return null;
+    if (form.listed.error !== null) return form.listed.error;
 
-  return {
-    get: (): NewSessionForm => slice.get(),
-    subscribe: slice.subscribe,
-    /** The Harness and model choices made in this page, and the environment a new session starts in by its address ('' for the page's own). */
-    recent: () => ({ choices: recent, environment: where.at() ?? '' }),
-    /**
-     * The + button's form: the folder used last, else the first repository the server's folders list, else the list's first as it answers,
-     * shown as its repository when it is a listed one; the default harness and Default model; Run as as this device chose last.
-     */
-    open: async (): Promise<void> => {
-      const opId = `header-${now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const harness = harnessOf(form);
 
-      stopCheck();
-      slice.set({ ...BLANK, opId, run: lastRun() });
-      dialogs.open('new');
+    if (!form.listed.harnesses.some((one) => one.id === harness)) return `${form.listed.unavailable[harness] ?? `${harness} is not a harness on ${nameOf(addressOf(form))}.`} Choose another harness.`;
+    if (form.folder.trim() === '') return 'Choose a folder.';
+    return form.folderError;
+  };
+  /**
+   * A warning that does not stop the draft: what a change of environment changed, the harness's own warning, such as a Signed out one's, or why
+   * the default is not the one inherited.
+   */
+  const warning = (form: NewSessionForm): string | null =>
+    [form.notice, form.choice.harness === undefined ? form.listed?.baseNote : null, form.listed?.warnings[harnessOf(form)]].filter((one) => one != null).join(' ') || null;
+  /** The button's label: Run for a schedule, else the effective Run as's. */
+  const buttonOf = (form: NewSessionForm): string => (form.schedule !== '' ? 'Run' : (RUN_AS.find((one) => one.value === runOf(form, typed))?.button ?? 'Start'));
 
-      const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST, {}), call(post, FOLDERS, { path: null })]);
+  /**
+   * Sends the draft with its opId: a run of its schedule at the managing environment, else a new session at the draft's environment. Done, the
+   * draft goes, and, while it still shows, the work item it made opens in its place; refused, it stays with why; with no answer, it waits.
+   */
+  const send = async (draft: ShownDraft, text: string): Promise<DraftOutcome> => {
+    const form = slice.get()!;
+    const project = cover.project();
+    const scheduled = form.schedule !== '';
+    const manager = where.manager();
+    const address = addressOf(form);
+    const post = where.post(address);
 
-      if (!live(opId)) {
-        return;
-      }
+    if (!scheduled && post === null) return { refused: `${nameOf(address)} is not reached now.` };
 
-      const listed = 'value' in places && !('folders' in places.value) ? places.value : null;
+    const harness = harnessOf(form);
+    const message = text.trim();
+    const { model, effort, speed } = form.choice;
+    const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
+    const answer = scheduled
+      ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
+      : await call(post!, NEW_SESSION, { opId: draft.opId, folder: form.folder.trim(), harness, ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), run: runOf(form, text), ...withMode(chosenMode(form.mode, form.listed?.modes[harness])) });
+
+    if ('failed' in answer) {
+      const error = String(answer.failed.body['error'] ?? 'The server did not answer.');
+
+      // Only the server's refusal (4xx) says nothing was made; any other failure, such as an answer the page could not read, may follow one.
+      return answer.failed.status >= 400 && answer.failed.status < 500 ? { refused: error } : { unknown: `${error} It may have been made; the list shows whether it was.` };
+    }
+
+    // A send's choices apply to it alone: the project's next draft starts at the defaults.
+    if (project !== null) chosen.delete(project);
+
+    // The work item opens in the draft's place only while the draft still shows there, not after Back to a phone's list or another row.
+    if (project !== null && cover.project() === project) {
+      const seen = owners.seen();
+
+      cover.end();
+      if (seen) void selecting.select(answer.value.workItemId, null, false, scheduled ? manager.address : address === owners.own() ? null : address);
+    }
+
+    return { done: true };
+  };
+
+  const spec: DraftKindSpec = {
+    kind: 'new-work-item',
+    label: 'First message',
+    placeholder: () => 'First message…',
+    button: (draft) => {
+      const label = slice.get() === null ? 'Start' : buttonOf(slice.get()!);
+
+      return { label, title: label === 'Start' ? 'Start (Enter with a message)' : `${label} (Enter)`, hidden: draft.phase !== 'editing' };
+    },
+    note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft, text: typed }) as VNode)),
+    chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing', text: typed }) as VNode)),
+    dictates: true,
+    emptyByButton: true,
+    off: () => (slice.get()?.schedule ? 'The schedule runs its own prompt.' : null),
+    ready: () => {
       const form = slice.get();
-      const offered = 'value' in harnesses ? harnesses.value : null;
-      const installed = offered?.harnesses ?? [];
-      const named = offered?.defaultHarness ?? '';
-      const choice = harnessChoice(named, named, installed, offered?.statuses ?? {}, offered?.unavailable ?? {});
 
-      const header = list.get().header;
-      // A folder typed while the server answered stays.
-      const folder = form.folder === '' ? (listed?.recent[0] ?? listed?.repos[0]?.folder ?? header?.repos[0]?.folder ?? '') : form.folder;
+      return form !== null && (form.schedule !== '' || (form.listed !== null && form.places !== null)) && problem(form) === null;
+    },
+    send,
+    dropsOnLeave: false,
+    typed: (text) => {
+      typed = text;
+      // Run as and the button follow the box: Queue and Wait for me need a message.
+      update({});
+    },
+    opened(_draft, kept) {
+      // The box shows the kept draft's text once it opens; a new draft's is empty.
+      typed = kept?.text ?? '';
 
-      update({
-        places: listed,
-        folder,
-        // A folder no listed repository has shows as Other folder…, and stays there as it changes.
-        otherFolder: form.otherFolder || (folder !== '' && !offeredRepos({ places: listed }, header).some((repo) => samePath(repo.folder, folder))),
-        installed,
-        error: installed.length === 0 ? String(offered?.error ?? ('failed' in harnesses ? harnesses.failed.body['error'] : undefined) ?? NO_HARNESS) : null,
-        harness: choice.harness,
-        warnings: offered?.warnings ?? {},
-        fallback: choice.note,
-        choice: {},
-        lists: offered?.lists ?? {},
-        defaults: offered?.defaults ?? {},
-        modes: offered?.modes ?? {},
-      });
-    },
-    /** Closes the form, unless it is sending. */
-    close: (): void => {
-      if (slice.get().busy) return;
-      stopCheck();
-      dialogs.close();
-    },
-    /** Escape: closes the folder list or the folder browser, and answers whether it did, so the form closes otherwise. */
-    escape: (): boolean => {
-      const { folderOpen, browser } = slice.get();
+      const project = cover.project();
+      const before = project === null ? undefined : chosen.get(project);
+      // A draft starts in the project's first environment, held as chosen, so it never moves to another unseen while the page is open.
+      const environment = before?.environment ?? where.places()[0]?.address ?? owners.own();
 
-      if (!folderOpen && browser === null) return false;
-      update({ folderOpen: false, browser: null });
-      return true;
+      slice.set({ ...BLANK, ...before, environment });
+      remember();
+      void read();
     },
-    /** The typed folder: the server checks it; `listing` opens the folder list under the field, as typing does. */
-    typeFolder: (folder: string, listing: boolean): void => {
-      if (slice.get().folder === folder) return;
-      update({ folder, folderError: null, folderOpen: listing, refusal: null });
-      checkFolder();
-    },
-    /** A repository chosen in the Repository list, whose folder the session runs in, or `OTHER_FOLDER`, which shows the Folder field. */
-    chooseRepo: (name: string): void => {
-      if (name === OTHER_FOLDER) {
-        update({ otherFolder: true });
-        return;
-      }
-
-      const repo = offeredRepos(slice.get(), list.get().header).find((one) => one.name === name);
-
-      if (repo !== undefined) {
-        update({ folder: repo.folder, otherFolder: false, folderOpen: false, folderError: null, refusal: null });
-        checkFolder();
-      }
-    },
-    /** The Harness and model chosen: another offered harness starts at its own mode; each field left out is the harness's own default. */
-    setChoice: (next: ModelPreference): void => {
-      const form = slice.get();
-      const harness = next.harness ?? form.harness;
-      const { harness: _harness, ...choice } = next;
-
-      if (!(form.installed ?? []).some((one) => one.id === harness)) return;
-      update({ harness, choice, ...(harness === form.harness ? {} : { mode: '' as const, refusal: null }) });
-    },
-    /** The mode chosen in the Mode select. */
-    setMode: (mode: SessionMode): void => update({ mode }),
-    setPrompt: (prompt: string): void => update({ prompt }),
-    /** The schedule Run a schedule now runs, or '' for none. */
-    setSchedule: (schedule: string): void => update({ schedule, refusal: null }),
-    setRun: (run: RunAs): void => update({ run }),
-    toggleFolders: (): void => update({ folderOpen: !slice.get().folderOpen }),
-    pickFolder: (folder: string): void => {
-      update({ folder, folderOpen: false, folderError: null, refusal: null });
-      checkFolder();
-    },
-    /** Browse…: the browser at the typed folder while the server takes it, else at the starting places. */
-    browseFolders: (): void => {
-      const { folder, folderError } = slice.get();
-
-      void browse(folder.trim() !== '' && folderError === null ? folder.trim() : null);
-    },
-    browse: (path: string | null): void => void browse(path),
-    /** Back: the form again. */
-    closeBrowser: (): void => update({ browser: null }),
-    /** Use this folder: the browser's folder becomes the form's. */
-    useBrowsed: (): void => {
-      const path = slice.get().browser?.path ?? null;
-
-      if (path === null) return;
-      // A check of the folder typed before drops its answer.
+    // Only the box's text is kept on the device.
+    fields: () => null,
+    closed: () => {
+      reads++;
       folderCheck++;
       stopCheck();
-      update({ folder: path, folderError: null, browser: null, refusal: null });
+      slice.set(null);
+      if (dialogs.shown() === 'new') dialogs.close();
     },
-    /** Another installed harness, whose models differ, so the model goes back to Default. */
-    chooseHarness: (harness: string): void => {
-      const form = slice.get();
+  };
 
-      if (harness !== form.harness && (form.installed ?? []).some((one) => one.id === harness)) {
-        update({ harness, choice: {}, mode: '', refusal: null });
-      }
-    },
-    /** More options, which hides the schedule to run as it closes. */
-    toggleMore: (): void => {
-      const more = !slice.get().more;
-
-      update({ more, ...(more || slice.get().schedule === '' ? {} : { schedule: '', refusal: null }) });
-    },
+  /** What the chips and the note read and command. */
+  const api = {
+    get: (): NewSessionForm | null => slice.get(),
+    subscribe: slice.subscribe,
+    /** The environments the draft can start in, the address it starts in, and an environment's name. */
+    places: (): readonly NewSessionPlace[] => where.places(),
+    addressOf,
+    nameOf,
+    manager: () => where.manager(),
+    repos: (): ReadonlyArray<{ name: string; folder: string }> => (slice.get() === null ? [] : reposOf(slice.get()!)),
+    schedules: () => list.schedules(),
+    harnessOf,
+    runOf,
+    problem,
+    warning,
+    /** The draft as it showed: sent and waiting, or refused, with why. */
+    shown,
+    /** The Harness and model choices made in this page, and the environment the draft starts in. */
+    recent: () => ({ choices: recent, environment: slice.get() === null ? owners.own() : addressOf(slice.get()!) }),
     /**
-     * Start, Add or Run: sends the form, as a run of its schedule when it names one; a schedule the list no longer has runs nothing. A refusal
-     * keeps it open with the reason, and the work item it created opens, a task that waits or queues included.
+     * Another environment: the message stays; the folder goes back to that environment's first repository, and the harness chosen stays only
+     * where that environment offers it.
      */
-    go: async (): Promise<void> => {
+    chooseEnvironment: (address: string): void => {
       const form = slice.get();
-      const schedules = list.get().header?.schedules ?? [];
 
-      if (form.busy || !live(form.opId)) return;
+      if (form === null || addressOf(form) === address) return;
 
-      const scheduled = form.schedule !== '';
+      const harness = form.choice.harness;
 
-      // A schedule gone from the list since it was chosen runs nothing: the form stays open with why.
-      if (scheduled && !schedules.some((one) => one.name === form.schedule)) {
-        update({ refusal: `The schedule ${form.schedule} is no longer in settings.json.` });
-        return;
-      }
+      choose({ environment: address, folder: '', listed: null, places: null, folderError: null, notice: null });
+      void read({ label: form.listed?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? '' });
+    },
+    /** Retry: reads the environment's harnesses and folders again. */
+    retry: (): void => void read(),
+    /** A folder chosen or typed: the server checks it. */
+    chooseFolder: (folder: string): void => {
+      choose({ folder: folder.trim(), folderError: null });
+      checkFolder();
+    },
+    /** The Harness and model chosen: another harness starts at its own mode. */
+    setChoice: (next: ModelPreference): void => {
+      const form = slice.get();
 
-      update({ busy: true, refusal: null });
+      if (form === null) return;
+      choose({ choice: next, notice: null, ...((next.harness ?? form.listed?.base) === harnessOf(form) ? {} : { mode: '' as const }) });
+    },
+    setMode: (mode: SessionMode): void => choose({ mode }),
+    /** Run as: how a message runs, or with null a schedule's Run now. */
+    setRun: (run: RunAs | null, schedule = ''): void => choose(run === null ? { schedule } : { run, schedule: '' }),
+    /** Cancel: the draft goes from the device and from the conversation's place, which shows what it covered. Not while it is on its way. */
+    discard: (): void => {
+      const project = cover.project();
 
-      // The environment chosen when it was sent, and the manager, which runs a schedule, whatever changes while the server answers.
-      const at = where.at();
-      const manager = where.manager();
-      const message = form.prompt.trim();
-      const run: RunAs = message === '' ? 'now' : form.run;
-      const { model, effort, speed } = form.choice;
-      const sent = model === undefined ? { model: null } : { model: launchedId(model, form.lists[form.harness]?.models ?? []), modelRef: model };
-      const answer = scheduled
-        ? await call(manager.post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
-        : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), harness: form.harness, ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.harness])) });
+      if (project === null || shown()?.phase === 'sending') return;
+      keepKindDraft({ item: newWorkOwner(project), kind: 'new-work-item' }, null);
+      chosen.delete(project);
+      cover.end();
+    },
+    /** Other folder…: the folder browser, as a dialog, at the draft's folder while the server takes it, else at the starting places. */
+    browseFolders: (): void => {
+      const form = slice.get();
 
-      if (slice.get().opId !== form.opId) return;
+      if (form === null) return;
+      dialogs.open('new');
+      void browse(form.folder.trim() !== '' && form.folderError === null ? form.folder.trim() : null);
+    },
+    browse: (path: string | null): void => void browse(path),
+    /** Back: the draft again. */
+    closeBrowser: (): void => {
+      update({ browser: null });
+      if (dialogs.shown() === 'new') dialogs.close();
+    },
+    /** Escape over the browser closes it. */
+    escape: (): boolean => {
+      api.closeBrowser();
+      return true;
+    },
+    /** Use this folder: the browser's folder becomes the draft's. */
+    useBrowsed: (): void => {
+      const path = slice.get()?.browser?.path ?? null;
 
-      if ('failed' in answer) {
-        const now = slice.get();
-        // A folder, harness or schedule changed while the server answered gets no refusal of the form sent.
-        const same = now.folder === form.folder && now.harness === form.harness && now.schedule === form.schedule;
+      if (path === null) return;
+      api.closeBrowser();
+      api.chooseFolder(path);
+    },
+  };
 
-        update({ busy: false, refusal: same ? String(answer.failed.body['error'] ?? 'The server did not answer.') : null });
-        return;
-      }
+  drafts.register(spec, slice.subscribe);
 
-      update({ busy: false });
+  return {
+    ...api,
+    /** The + button and the draft row: the open project's draft in the conversation's place, its box focused. */
+    open: (): void => {
+      const project = list.project();
 
-      if (!scheduled && message !== '') {
-        // A browser that keeps nothing offers the default next time.
-        device.write(RUN_AS_KEY, run);
-      }
+      if (project === null) return;
+      cover.show(project);
+      owners.show();
+    },
+    /** The open project's draft row: its folder's label, while the project keeps a draft or its draft shows; null otherwise. */
+    row: (): { label: string; title: string; selected: boolean } | null => {
+      const project = list.project();
+      const selected = project !== null && cover.project() === project;
+      const kept = project === null ? undefined : keptDraft({ item: newWorkOwner(project), kind: 'new-work-item' });
 
-      if (dialogs.shown() === 'new') {
-        stopCheck();
-        dialogs.close();
-      }
+      if (!selected && kept === undefined) return null;
 
-      void selecting.select(answer.value.workItemId, null, false, scheduled ? manager.address : at);
+      const form = selected ? slice.get() : null;
+      const before = project === null ? undefined : chosen.get(project);
+      const folder = form?.folder ?? before?.folder ?? '';
+      const address = form === null ? (before?.environment ?? where.places()[0]?.address ?? owners.own()) : addressOf(form);
+
+      return { label: folder === '' ? 'Default folder' : folderLabel(folder, list.headerOf(address)?.repos ?? []), title: folder, selected };
     },
   };
 }
 
 export type NewSession = ReturnType<typeof newSession>;
+/** What the chips and the note read and command. */
+export type NewSessionApi = Omit<NewSession, 'open' | 'row'>;

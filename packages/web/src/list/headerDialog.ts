@@ -2,7 +2,7 @@
 // dialog keeps its own state in its own slice.
 import type { Store } from '../shell/store.js';
 
-/** A dialog of the header: New session, Restart held sessions or Environments. */
+/** A dialog of the header: New session's folder browser, Restart held sessions or Environments. */
 export type HeaderDialogKind = 'new' | 'holder' | 'environments';
 
 export function headerDialog(store: Store) {

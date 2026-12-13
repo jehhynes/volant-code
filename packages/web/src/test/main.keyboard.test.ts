@@ -356,7 +356,9 @@ it('makes the selected row the list\'s Tab stop until the focus is on another, a
 
 it('does not cycle F8 behind a list-header sheet', async () => {
   await start([group('review', [row(1, { stripe: 'turn' })])]);
-  el('[data-action="list-new-session"]').click();
+  el('.more-actions').click();
+  await rendered();
+  el('[data-action="list-environments"]').click();
   await rendered();
   expect(root.querySelector('.dialog-backdrop')).not.toBeNull();
   await key(el('.dialog'), 'F8');

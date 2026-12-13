@@ -48,7 +48,7 @@ import { remoteStarts } from '../list/remoteStarts.js';
 import { START_TICKET } from '@volant/shared/routes/startTicketRoutes';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { listSlice } from '../list/listSlice.js';
-import { newSession } from '../list/newSession.js';
+import { newSession, newSessionCover } from '../list/newSession.js';
 import { rowControl as rowControlSlice } from '../list/rowControl.js';
 import { listSearch } from '../list/search.js';
 import { diagrams as mermaidDiagrams } from '../markdown/diagrams.js';
@@ -77,7 +77,7 @@ import { isPhone } from './layout.js';
 import { pageMoments } from './moments.js';
 import type { Opening } from './opening.js';
 import { pageLayout } from './pageLayout.js';
-import { routing as routingSlice, scrollScope } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, routing as routingSlice, scrollScope } from './route.js';
 import { sashes } from './sashes.js';
 import { selectCommands } from './selectCommands.js';
 import { selection as selectionSlice } from './selection.js';
@@ -161,7 +161,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const listDialog = shell.listDialog;
   // The page's layout (pageLayout.ts): the columns, the list's pin, the list chosen over the work item and the column maximized; it reads the
   // selection, built below, for whether a work item is asked for. The sashes set the widths it is fitted to (sashes.ts).
-  const shownLayout = pageLayout(store, root, { wanted: () => selection.wanted() }, isPhone);
+  // The list header's New session draft shown in the conversation's place (newSession.ts), which the layout opens as a work item on a phone.
+  const cover = newSessionCover(store);
+  const shownLayout = pageLayout(store, root, { wanted: () => selection.wanted() }, isPhone, () => cover.project() !== null);
   const toastBox = toast(shell.toast);
 
   sashes(root, shell, shownLayout, signal);
@@ -312,7 +314,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // Opening a work item or a session of it (selectCommands.ts), for the parts built below that open one.
   const selecting = selectCommands(
     { history, toast: toastBox, routeId: (address) => environments.routeId(address) },
-    { selection, session, rowControl, tabs, layout: shownLayout, parts: () => ({ list: listView, links, composer, interactions: asked, cardMic, cards, workTabs, held }) },
+    { selection, session, rowControl, tabs, layout: shownLayout, cover, parts: () => ({ list: listView, links, composer, interactions: asked, cardMic, cards, workTabs, held }) },
   );
   /**
    * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
@@ -340,6 +342,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       cards,
       parts: () => ({ links }),
       keyOf: shown.keyOf,
+      cover,
       starting: { row: () => listed.row(), subscribe: listed.subscribe, starts, environment: () => link.id() ?? link.environment.address, harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null },
     },
   );
@@ -543,27 +546,51 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), post: client.post }];
     }),
   );
-  // The environment Task Manager, the worktree browser and New session show (dialogEnvironment.tsx), chosen in their switcher.
+  // The environment Task Manager and the worktree browser show (dialogEnvironment.tsx), chosen in their switcher.
   const dialogs = dialogEnvironment(store, environments, () => listed.shownEnvironments());
   /** The commands of the environment the dialogs show. */
   const dialogPost: typeof post = (...args) => dialogs.client().post(...args);
-  const sessionForm = newSession(
-    store,
-    dialogPost,
-    headerDialogs,
-    // The chosen environment's repositories, and the managing environment's schedules, which only it runs.
-    {
-      get: () => {
-        const header = listed.headerOf(dialogs.client().environment.address);
+  /** The environments of the open project New session can start in: each the page can send commands to, the page's own first. */
+  const newPlaces = () =>
+    listed.shownEnvironments().flatMap((address) => {
+      const client = environments.of(address);
 
-        return { groups: [], header: header === null ? null : { ...header, schedules: listed.get().header?.schedules ?? [] } };
-      },
+      return client === null || (!client.environment.own && !client.link.connected()) ? [] : [{ address, name: environmentName(client.environment) }];
+    });
+  const sessionForm = newSession(store, {
+    cover,
+    // Each environment's repositories, and the managing environment's schedules, which only it runs.
+    list: { project: () => listed.project(), headerOf: (address) => listed.headerOf(address), schedules: () => listed.get().header?.schedules ?? [] },
+    where: {
+      places: newPlaces,
+      post: (address) => environments.of(address)?.post ?? null,
+      manager: () => ({ post: headerPost, address: headerClient().environment.own ? null : headerClient().environment.address, name: environmentName(headerClient().environment) }),
     },
+    own: () => own.environment.address,
     selecting,
-    () => deps.now(),
+    dialogs: headerDialogs,
+    drafts: composer.drafts,
+    // The draft takes the conversation's place: over the phone's list, as a work item's screen with its own history entry, and with nothing
+    // over it.
+    show: () => {
+      // The phone's list showed before the draft did: no work item, or the list chosen over it.
+      if (isPhone() && (shownLayout.listChosen() || selection.wanted() === null) && !conversationEntry(history.state)) {
+        history.replaceState(history.state, '', LIST_HASH);
+        history.pushState({ [CONVERSATION_ENTRY]: true }, '', LIST_HASH);
+      }
+
+      shownLayout.chooseList(false);
+      links.pool.end();
+      held.close(false);
+      worktreeView.close();
+      listView.drawer.close();
+      composer.start.show();
+    },
+    seen: () => !shownLayout.listing(),
     signal,
-    { at: () => dialogs.address(), manager: () => ({ post: headerPost, address: headerClient().environment.own ? null : headerClient().environment.address }) },
-  );
+  });
+  // The draft of another project goes from view as that project closes; it stays kept.
+  signal.addEventListener('abort', listed.subscribe(() => cover.project() !== null && cover.project() !== listed.project() && cover.end()));
   const held = heldSessions(store, dialogPost, signal, {
     onOpen: () => {
       listView.drawer.close();
@@ -661,7 +688,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       }
 
       held.reset();
-      if (headerDialogs.shown() === 'new') void sessionForm.open();
     }),
   );
   // Task Manager or Settings opening closes the browser.
@@ -724,7 +750,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       },
       session,
       connection: own.link,
-      selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView },
+      selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView,
+      newSession: { row: sessionForm.row, open: sessionForm.open, end: cover.end } },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
@@ -869,5 +896,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     choice,
     workTabs,
     opening: openingShown,
+    cover,
   };
 }

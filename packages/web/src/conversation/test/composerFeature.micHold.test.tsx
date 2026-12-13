@@ -25,7 +25,10 @@ interface Shown {
   readonly session: SessionView | null;
 }
 
-/** A composer whose sends and dictation ends are recorded, with the session shown and the connection in the test's slice. */
+/**
+ * A composer whose sends and dictation ends are recorded, with the session shown and the connection in the test's slice, and a draft shown in
+ * the conversation's place while `cover` names its owner.
+ */
 function start() {
   (window as { SpeechRecognition?: unknown }).SpeechRecognition = FakeRecognition;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -35,6 +38,7 @@ function start() {
   const closing = new AbortController();
   const store = new Store();
   const shown = store.own<'shown', Shown>('shown', { connected: true, session: session() });
+  const covered = store.own<'covered', string | null>('covered', null);
   const toastBox = toast(toastHost);
   const sends: Array<Record<string, unknown>> = [];
   const reports: Array<{ mic: string; cause: string; press: PressEnd | undefined }> = [];
@@ -70,6 +74,7 @@ function start() {
       tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
+      cover: { owner: () => covered.get(), subscribe: (listener) => covered.subscribe(() => listener()) },
     },
   );
 
@@ -107,6 +112,7 @@ function start() {
       box.dispatchEvent(new Event('input'));
     },
     show: (change: Partial<Shown>): void => shown.set({ ...shown.get(), ...change }),
+    cover: (owner: string | null): void => covered.set(owner),
     error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
     close: () => {
       closing.abort();
@@ -172,6 +178,28 @@ describe("the composer's mic, tapped or held", () => {
     await flush();
     expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
     expect([box.value, FakeRecognition.last!.aborted, mic().className, line()]).toEqual(['', true, 'mic off', null]);
+    close();
+  });
+
+  it("sends nothing from an empty box that a draft takes only from its button, and stops dictation, on a hold's release", async () => {
+    const { composer, hold, pointer, cover, close } = start();
+    const sent: string[] = [];
+
+    composer.drafts.register(
+      { kind: 'new-work-item', label: 'First message', placeholder: () => '', button: () => ({ label: 'Start', title: 'Start' }), note: () => null, chips: () => null, dictates: true, emptyByButton: true, ready: () => true, send: async (_draft, text) => {
+          sent.push(text);
+          return { done: true };
+        }, dropsOnLeave: false, opened: () => {}, fields: () => ({}), closed: () => {} },
+      () => () => {},
+    );
+    cover('new:p');
+    await flush();
+    hold();
+    FakeRecognition.last!.listen();
+    await flush();
+    pointer('pointerup');
+    await flush();
+    expect([sent, FakeRecognition.last!.aborted || FakeRecognition.last!.stopped]).toEqual([[], true]);
     close();
   });
 

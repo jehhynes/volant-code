@@ -1,5 +1,5 @@
-// The environment the dialogs of one environment show (docs/multi-environment.md § The web UI): Task Manager's Open sessions and server log, the
-// worktree browser and New session each read from and act on one environment, chosen in an environment switcher they share, which shows while
+// The environment the dialogs of one environment show (docs/multi-environment.md § The web UI): Task Manager's Open sessions and server log, and the
+// worktree browser, each read from and act on one environment, chosen in an environment switcher they share, which shows while
 // the page reaches more than one environment it can send commands to. The page's own until the operator chooses another.
 import type { VNode } from 'preact';
 import { environmentName } from './environment.js';

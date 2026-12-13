@@ -32,6 +32,8 @@ export interface BrowserHistoryOwners {
   readonly routing: Pick<RoutingSlice, 'wait' | 'waiting'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly pool: Pick<Pool, 'shown'>;
+  /** The list header's New session draft in the conversation's place, which has no route either. */
+  readonly cover?: { project(): string | null };
   readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe'>;
   readonly settings: Pick<Settings, 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
   readonly choice: Pick<TabChoice, 'main' | 'side'>;
@@ -106,9 +108,9 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let keptRoute: string | null = null;
   /** The address the page keeps for what it shows: its route's hash, the phone's list, or none while it keeps the one it has. */
   const routeNow = (): string | null => {
-    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, Task Manager, or Settings shown has no route, so
+    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, New session's draft, Task Manager, or Settings shown has no route, so
     // the address stays its work item's.
-    if (backPending || tmBackPending || settingsBackPending || worktreesBackPending || pool.shown() !== null || held.isOpen() || settings.isOpen()) {
+    if (backPending || tmBackPending || settingsBackPending || worktreesBackPending || pool.shown() !== null || (owners.cover?.project() ?? null) !== null || held.isOpen() || settings.isOpen()) {
       return null;
     }
 
@@ -537,7 +539,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         if (listing) {
           history.replaceState(history.state, '', LIST_HASH);
         } else {
-          history.pushState({ [CONVERSATION_ENTRY]: true }, '', workHash(wanted()!, wantedId()));
+          history.pushState({ [CONVERSATION_ENTRY]: true }, '', wanted() === null ? LIST_HASH : workHash(wanted()!, wantedId()));
           keepRoute();
         }
 

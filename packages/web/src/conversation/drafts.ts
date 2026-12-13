@@ -13,12 +13,13 @@ const DICTATED = 'volant.dictated';
 export const COMPOSER_DRAFTS = 'volant.composerDrafts';
 
 /**
- * The kinds of composer draft: a work item's reply, New session in this work item… and a not-started work item's start. A kind added later is
- * kept by its owner and its name beside these (`KeptOwner`), so the kept drafts need no change.
+ * The kinds of composer draft: a work item's reply, New session in this work item…, a not-started work item's start, Continue in another
+ * harness… and the list header's New session, which makes a work item. A kind added later is kept by its owner and its name beside these
+ * (`KeptOwner`), so the kept drafts need no change.
  */
-export type DraftKind = 'reply' | 'new-session' | 'start' | 'continue';
-/** What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`). */
-export type DraftTarget = { readonly item: string; readonly kind: 'new-session' | 'start' | 'continue' };
+export type DraftKind = 'reply' | 'new-session' | 'start' | 'continue' | 'new-work-item';
+/** What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`), or a project's New session (`newWorkOwner`). */
+export type DraftTarget = { readonly item: string; readonly kind: Exclude<DraftKind, 'reply'> };
 
 /** A composer draft of a kind other than the reply, as kept. */
 export interface KeptDraft {
@@ -40,7 +41,7 @@ export interface KeptOwner {
   drafts: Partial<Record<DraftKind, KeptDraft>>;
 }
 
-const KINDS: readonly DraftKind[] = ['new-session', 'start', 'continue'];
+const KINDS: readonly DraftKind[] = ['new-session', 'start', 'continue', 'new-work-item'];
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** A kept draft read back; undefined for a malformed one. */
@@ -88,6 +89,11 @@ const write = (all: Record<string, unknown>, key: string, owner: KeptOwner): voi
 
   device.writeJson(COMPOSER_DRAFTS, all);
 };
+
+/** The owner the list header's New session draft of a project is kept by, one per project. */
+export function newWorkOwner(project: string): string {
+  return `new:${project}`;
+}
 
 /** The draft kept for a target of a kind other than the reply; undefined for none or a malformed one. */
 export function keptDraft(target: DraftTarget): KeptDraft | undefined {

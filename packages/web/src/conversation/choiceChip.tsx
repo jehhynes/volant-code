@@ -1,4 +1,5 @@
-// A composer draft's chip that chooses one value: a menu of radio rows on a desktop, a sheet on a phone (startDraft.tsx, continueDraft.tsx).
+// A composer draft's chip that chooses one value: a menu of radio rows on a desktop, a sheet on a phone (startDraft.tsx, continueDraft.tsx,
+// newSessionChips.tsx).
 import { useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
@@ -10,6 +11,8 @@ export interface ChipValue {
   readonly label: string;
   readonly note: string | null;
   readonly disabled?: string;
+  /** Whether a separator goes before it, as before New session's schedules. */
+  readonly separated?: boolean;
 }
 
 /**
@@ -21,7 +24,8 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
   const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? '';
   const [sheet, setSheet] = useState(false);
   const rows = (close: () => void) =>
-    values.map((one) => (
+    values.map((one) => [
+      one.separated === true ? <div class="menu-separator" role="separator"></div> : null,
       <button
         type="button"
         class="menu-row"
@@ -38,8 +42,8 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
         <span class="menu-gutter" aria-hidden="true">{one.value === chosen ? <span class="codicon codicon-check"></span> : null}</span>
         <span class="title">{one.label}</span>
         {one.note === null && one.disabled === undefined ? null : <span class="menu-note">{one.disabled ?? one.note}</span>}
-      </button>
-    ));
+      </button>,
+    ]);
 
   if (fixed !== undefined) {
     return (
