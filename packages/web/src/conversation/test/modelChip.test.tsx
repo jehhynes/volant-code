@@ -1,3 +1,4 @@
+import { render } from 'preact';
 import { describe, expect, it } from 'vitest';
 import type { ShownModel } from '@volant/shared/models';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
@@ -12,8 +13,8 @@ const lists = { harnesses: [{ id: 'codex', label: 'Codex', icon: 'M0 0' }], list
 const running: NonNullable<SessionView['model']> = { model: 'gpt-a', effort: 'high', speed: null, requested: { id: 'gpt-a' }, switches: { model: true, effort: true, speed: true }, readOnly: null, pending: null };
 
 /** The chip over a Codex session the page shows, whose switches the test answers with `answers` in turn. */
-function start(view: NonNullable<SessionView['model']>, answers: Array<{ value: unknown } | { failed: { status: number; body: Record<string, unknown> } }> = []) {
-  const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session({ harness: 'codex', model: view }) } as Shown };
+function start(view: NonNullable<SessionView['model']>, answers: Array<{ value: unknown } | { failed: { status: number; body: Record<string, unknown> } }> = [], patch: Partial<SessionView> = {}) {
+  const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session({ harness: 'codex', model: view, ...patch }) } as Shown };
   const calls: Array<[string, unknown]> = [];
   const chip = modelChip(
     new Store(),
@@ -87,5 +88,39 @@ describe("a running session's model chip", () => {
 
     none.page.state = { ...none.page.state, session: session() };
     expect(none.chip.chip()).toBeNull();
+  });
+
+  it('offers Runs as only for a harness whose modes switch, and switches the mode, offering to end background work when that refuses it', async () => {
+    expect(start(running).chip.chip()!.runsAs).toBeUndefined();
+
+    const structured = { modes: { active: ['structured' as const], switchTo: 'terminal' as const, switchRefusal: null } };
+    const { chip, calls } = start(running, [{ failed: { status: 409, body: { error: 'One background shell runs.', code: 'background-work' } } }, { value: { switched: true } }], structured);
+    const switches = () => calls.filter(([path]) => path.endsWith('/switch-mode')).map(([, input]) => input);
+
+    expect(chip.chip()!.runsAs).toMatchObject({ mode: 'structured', refusal: null, note: null });
+    chip.chip()!.runsAs!.set('terminal');
+    expect(chip.chip()!.runsAs!.refusal).toBe('Switching…');
+    await flush();
+    expect(switches()).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', to: 'terminal' }]);
+    expect(chip.chip()!.runsAs!.note).not.toBeNull();
+
+    const note = document.createElement('div');
+
+    render(<>{chip.chip()!.runsAs!.note}</>, note);
+    expect(note.textContent).toContain('One background shell runs.');
+    note.querySelector<HTMLButtonElement>('[data-action="switch-terminal-ending-work"]')!.click();
+    await flush();
+    expect(switches().at(-1)).toEqual({ scopeGen: 3, opId: 'op', sessionId: 's', to: 'terminal', endsBackgroundWork: true });
+    expect(chip.chip()!.runsAs!.note).toBeNull();
+  });
+
+  it("shows Runs as disabled with the session's refusal, and on a terminal session's read-only chip", () => {
+    const refused = start(running, [], { modes: { active: ['structured'], switchTo: 'terminal', switchRefusal: 'A turn runs.' } });
+
+    expect(refused.chip.chip()!.runsAs).toMatchObject({ mode: 'structured', refusal: 'A turn runs.' });
+
+    const terminal = start({ ...running, switches: null, readOnly: 'Claude Code switches its model only with /model.' }, [], { modes: { active: ['terminal'], switchTo: 'structured', switchRefusal: null } });
+
+    expect(terminal.chip.chip()).toMatchObject({ readOnly: 'Claude Code switches its model only with /model.', runsAs: { mode: 'terminal', refusal: null } });
   });
 });

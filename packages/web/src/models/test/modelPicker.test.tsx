@@ -268,4 +268,25 @@ describe("ModelPicker as a running session's chip", () => {
     open();
     expect(host.querySelector('[data-action="mp-last"]')?.textContent?.trim()).toBe('Continue in another harness…');
   });
+
+  it('shows Runs as only where the host passes it, read-only too, and sends a pick of the other mode, keeping the list open', () => {
+    const modes: string[] = [];
+    const runsAs = (refusal: string | null = null) => ({ mode: 'structured' as const, refusal, set: (mode: string) => modes.push(mode) });
+
+    show({ scope: 'claude', variant: 'chip', start: { harness: 'claude' } });
+    open();
+    expect(host.querySelector('.mp-runs-as')).toBeNull();
+
+    show({ scope: 'claude', variant: 'chip', start: { harness: 'claude' }, runsAs: runsAs() });
+    expect(segments('Runs as')).toEqual([['Structured', 'true'], ['Terminal', 'false']]);
+    click(button('Structured'));
+    click(button('Terminal'));
+    expect(modes).toEqual(['terminal']);
+    expect(menu()).not.toBeNull();
+
+    show({ scope: 'claude', variant: 'chip', inherited: null, readOnly: 'Switch in its console.', start: { harness: 'claude', model: { id: 'claude-opus-5-5' } }, runsAs: runsAs('A turn runs.') });
+    expect(segments('Runs as')).toEqual([['Structured', 'true'], ['Terminal', 'false']]);
+    expect(button('Terminal').hasAttribute('disabled')).toBe(true);
+    expect(host.querySelector('.mp-runs-as')!.textContent).toContain('A turn runs.');
+  });
 });

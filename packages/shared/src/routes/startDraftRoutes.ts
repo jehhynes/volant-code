@@ -2,9 +2,11 @@
 // model chips offer, and the prompt a playbook would send.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { arrayOf, expecting, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, expecting, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
 import { modelPreferenceSchema } from '../models.js';
 import type { ModelPreference } from '../models.js';
+import { sessionModeSchema } from '../sessionMode.js';
+import type { SessionMode } from '../sessionMode.js';
 
 /** A playbook a start may run, with what its Run as gives: its harness, else the default harness, and its model, effort and speed. */
 export interface StartPlaybook {
@@ -19,6 +21,8 @@ export interface StartDraft {
   readonly playbooks: readonly StartPlaybook[];
   /** What an ad-hoc work item runs with: its own harness, model, effort and speed; null for a playbook's work item. */
   readonly own: ModelPreference | null;
+  /** The mode kept for the work item's next session, as New session's form chose for an ad-hoc one; null or absent for its harness's setting. */
+  readonly mode?: SessionMode | null;
   /** The asked playbook's template filled for the work item's ticket, as its task session would get it before the guidance; null for none. */
   readonly prompt: string | null;
 }
@@ -37,6 +41,7 @@ export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
     playbook: nullOr(stringSchema),
     playbooks: arrayOf(objectOf<StartPlaybook>({ name: stringSchema, runAs: modelPreferenceSchema })),
     own: nullOr(modelPreferenceSchema),
+    mode: absentOr(nullOr(sessionModeSchema)),
     prompt: nullOr(stringSchema),
   }),
   access: { localOnly: false, scope: 'work-item' },

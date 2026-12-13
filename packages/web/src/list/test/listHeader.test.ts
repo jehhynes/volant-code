@@ -880,19 +880,28 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("offers Mode for a harness whose sessions switch, starting at its setting's mode, and sends a mode only when another is chosen", async () => {
+  it("offers Runs as in the chip for a harness whose sessions switch, starting at its setting's mode, and sends a mode only when another is chosen", async () => {
     const { page, source } = start();
+    const runsAs = () => root.querySelector('#list-dialog .mp-runs-as')?.getAttribute('data-runs-as') ?? null;
 
     answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, modes: { claude: { default: 'terminal' }, codex: null } } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/gizmos', run: 'now' } };
     await openForm(source);
 
-    expect(root.querySelector<HTMLSelectElement>('[data-field="mode"]')!.value).toBe('terminal');
-    await chooseHarness('codex');
+    await click('#new-session-model');
+    expect(runsAs()).toBe('terminal');
     expect(root.querySelector('[data-field="mode"]')).toBeNull();
+    await click('#new-session-model');
+    await chooseHarness('codex');
+    await click('#new-session-model');
+    expect(runsAs()).toBeNull();
+    await click('#new-session-model');
     await chooseHarness('claude');
-    await change('[data-field="mode"]', 'structured');
+    await click('#new-session-model');
+    await click('#list-dialog .mp-runs-as [data-value="structured"]');
+    expect(runsAs()).toBe('structured');
+    await click('#new-session-model');
     await click('[data-action="list-dialog-go"]');
     await flush();
     await flush();

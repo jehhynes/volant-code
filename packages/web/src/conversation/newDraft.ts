@@ -13,7 +13,7 @@ export interface NewDraft {
   readonly preset: string;
   /** The Harness and model chip's choice; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
-  /** The mode chosen, or '' for the harness's default. */
+  /** The mode chosen with Runs as for this start, never kept; '' for the harness's default. */
   readonly mode: SessionMode | '';
   readonly listed: {
     readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;

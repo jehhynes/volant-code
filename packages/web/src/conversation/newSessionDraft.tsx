@@ -1,13 +1,13 @@
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
-// session's first message, with the Harness and model chip (selector B) and a Mode select, kept over a reload; nothing starts until that
-// message is sent. The `newDraft` slice holds its choices; only this module writes it.
+// session's first message, with the Harness and model chip (selector B), its Runs as line where the harness's modes switch; nothing starts
+// until that message is sent. The text and model choice are kept over a reload, the mode only for this start. The `newDraft` slice holds its
+// choices; only this module writes it.
 import type { ComponentProps } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { transient } from '../connection/request.js';
-import { harnessChoice, NO_HARNESS, withMode } from '../list/newSession.js';
-import { chosenMode } from '../list/modeSelect.js';
+import { chosenMode, harnessChoice, NO_HARNESS, withMode } from '../list/newSession.js';
 import { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { RecentChoices } from '../models/recentChoices.js';
@@ -22,13 +22,11 @@ import { SEND_RETRY_MS } from './messageSends.js';
 import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** The choices kept with a draft: its model choice and mode. */
-const choicesOf = (kept: KeptDraft | undefined): Pick<NewDraft, 'choice' | 'mode'> => {
-  const fields = kept?.fields ?? {};
-  const mode = fields['mode'] === 'terminal' || fields['mode'] === 'structured' ? fields['mode'] : '';
-  const choice = fields['choice'];
+/** The model choice kept with a draft. */
+const choiceOf = (kept: KeptDraft | undefined): ModelPreference => {
+  const choice = kept?.fields['choice'];
 
-  return { choice: choice !== null && typeof choice === 'object' && !Array.isArray(choice) ? (choice as ModelPreference) : {}, mode };
+  return choice !== null && typeof choice === 'object' && !Array.isArray(choice) ? (choice as ModelPreference) : {};
 };
 
 /**
@@ -93,7 +91,7 @@ export function newSessionDraft(
     note: (shown, controls) => {
       const draft = slice.get();
 
-      return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} mode={(mode) => choose({ mode })} cancel={controls.cancel} />;
+      return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} cancel={controls.cancel} />;
     },
     chips: (shown) => {
       const draft = slice.get();
@@ -158,13 +156,13 @@ export function newSessionDraft(
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
-      slice.set({ workItemId: shown.target.item, preset, listed: null, ...choicesOf(kept) });
+      slice.set({ workItemId: shown.target.item, preset, listed: null, choice: choiceOf(kept), mode: '' });
       void askHarnesses();
     },
     fields: () => {
       const draft = slice.get();
 
-      return draft === null ? null : { choice: draft.choice as Record<string, unknown>, mode: draft.mode };
+      return draft === null ? null : { choice: draft.choice as Record<string, unknown> };
     },
     closed: () => slice.set(null),
   };
@@ -181,6 +179,7 @@ export function newSessionDraft(
     const base = listed?.base ?? '';
     const label = listed?.harnesses.find((one) => one.id === base)?.label ?? 'The harness';
     const inherited = base === '' ? null : { label: `${label}'s default`, choice: { ...(listed?.defaults[base] ?? {}), harness: base } };
+    const modes = listed?.modes[harnessOf(draft)];
 
     return {
       harnesses,
@@ -191,6 +190,7 @@ export function newSessionDraft(
       speeds: true,
       disabled: frozen || listed === null,
       ...(recent === null ? {} : { recent: { choices: recent.choices, environment: recent.environment() } }),
+      ...(modes == null ? {} : { runsAs: { mode: draft.mode === '' ? modes.default : draft.mode, refusal: null, set: (mode) => choose({ mode }) } }),
       onChange: (choice) => {
         // Another harness, whose modes differ, starts at its own mode; a pick within the harness keeps the mode chosen.
         choose({ choice, ...((choice.harness ?? base) !== harnessOf(draft) ? { mode: '' as const } : {}) });
@@ -205,7 +205,7 @@ export function newSessionDraft(
     subscribe: slice.subscribe,
     /** The model chip's choice, as the chip sets it. */
     choose: (choice: ModelPreference): void => choose({ choice }),
-    /** The Mode select: the mode the draft's session starts in. */
+    /** Runs as: the mode the draft's session starts in. */
     mode: (mode: SessionMode): void => choose({ mode }),
   };
 }

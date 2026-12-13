@@ -11,17 +11,20 @@ const model = (id: string, patch: Partial<ShownModel> = {}): ShownModel => ({ ha
 /** The shown environment's harnesses: Claude with two models. */
 const HARNESSES = { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: { claude: { providers: [], models: [model('opus-9', { label: 'Opus 9', isDefault: true }), model('sonnet-9', { label: 'Sonnet 9' })] } }, defaults: { claude: { harness: 'claude', model: { id: 'opus-9' }, effort: 'high' } } };
 /** Work item 1's start draft: dev:build, triage's choice, or dev:fix, each with its prompt. */
-const draftOf = (playbook: string | null) => ({ playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }, { name: 'dev:fix', runAs: { harness: 'claude', model: { id: 'sonnet-9' } } }], own: null, prompt: playbook === 'dev:fix' ? 'Fix #1.\nSee the trace.' : 'Build #1.\nPlan first.' });
+const draftOf = (playbook: string | null) => ({ playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }, { name: 'dev:fix', runAs: { harness: 'claude', model: { id: 'sonnet-9' } } }], own: null, mode: null, prompt: playbook === 'dev:fix' ? 'Fix #1.\nSee the trace.' : 'Build #1.\nPlan first.' });
 
 describe("a not-started work item's start draft", () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
   let root: HTMLElement;
   /** Each `row-action` answer, which waits for the test when it is set. */
   let rowAnswers: Array<(answered: { status: number; body: unknown }) => void> | null;
+  /** The harness list's modes: Claude's switch in the tests that set them. */
+  let modes: Record<string, unknown>;
 
   beforeEach(() => {
     posts = [];
     rowAnswers = null;
+    modes = {};
     root = document.createElement('div');
     document.body.replaceChildren(root);
     localStorage.clear();
@@ -49,7 +52,7 @@ describe("a not-started work item's start draft", () => {
         : url.endsWith('/start-draft')
           ? { status: 200, body: draftOf((body['playbook'] as string | null) ?? null) }
           : url.endsWith('/harnesses')
-            ? { status: 200, body: HARNESSES }
+            ? { status: 200, body: { ...HARNESSES, modes } }
             : { status: 200, body: serverAnswer(url, init) };
 
       return { status: answered.status, ok: answered.status === 200, json: async () => answered.body, text: async () => '' } as unknown as Response;
@@ -132,6 +135,25 @@ describe("a not-started work item's start draft", () => {
     rowAnswers.shift()!({ status: 200, body: { done: true } });
     await flush();
     expect(starts()[1]!['opId']).not.toBe(first!['opId']);
+    page.close();
+  });
+
+  it("offers Runs as for a harness whose modes switch, starting at its setting's mode, and keeps it over an effort, sending both with Start", async () => {
+    const { page, source } = start();
+    const runsAs = () => root.querySelector('.mp-sheet .mp-runs-as')?.getAttribute('data-runs-as') ?? null;
+
+    modes = { claude: { default: 'terminal' } };
+    await open(source);
+    await click('#composer [data-action="model-picker"]');
+    expect(runsAs()).toBe('terminal');
+    await click('.mp-sheet .mp-runs-as [data-value="structured"]');
+    expect(runsAs()).toBe('structured');
+    // An effort names no harness, so the inherited one, and its mode, stay.
+    await click('.mp-sheet .mp-seg[aria-label="Effort"] [data-value="low"]');
+    expect(runsAs()).toBe('structured');
+    await click('.mp-sheet .dialog-button.primary');
+    await enter();
+    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start', model: { effort: 'low' }, mode: 'structured' }]);
     page.close();
   });
 

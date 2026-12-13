@@ -7,9 +7,7 @@ import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRou
 import { useRef } from 'preact/hooks';
 import { FileIcon } from '../files/fileIcons.js';
 import { ModelSelect } from '../list/modelSelect.js';
-import { ModeSelect } from '../list/modeSelect.js';
 import { ModelPicker } from '../models/modelPicker.js';
-import type { SessionMode } from '@volant/shared/sessionMode';
 import { handlersContext } from '../shell/handlersContext.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { AttachedFiles } from './attachments.js';
@@ -309,12 +307,10 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
 
 /**
  * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the warning of the harness it
- * starts in (such as a Signed out one's) or why none is offered, its Mode select for a harness whose modes switch, and Cancel, which goes back to
- * the current session and starts nothing.
+ * starts in (such as a Signed out one's) or why none is offered, and Cancel, which goes back to the current session and starts nothing.
  */
-export function DraftNote({ draft, phase, harness, mode, cancel }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string; mode(mode: SessionMode): void; cancel(): void }) {
-  // Its choices are the ones sent once it is sent; Cancel waits only while the send is on its way.
-  const sending = phase !== 'editing';
+export function DraftNote({ draft, phase, harness, cancel }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string; cancel(): void }) {
+  // Cancel waits only while the send is on its way.
   const listed = draft.listed;
   const problem = listed?.error ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
 
@@ -325,7 +321,6 @@ export function DraftNote({ draft, phase, harness, mode, cancel }: { draft: NewD
         <span class="session-note-sentence">{phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : 'New session. It starts when you send the first message.'}</span>
         {problem === null || phase !== 'editing' ? null : <span class="draft-warning"> {problem}</span>}
       </span>
-      <ModeSelect offered={draft.listed?.modes[harness]} mode={draft.mode} disabled={sending} setMode={mode} />
       <button type="button" class="session-resume" disabled={phase === 'sending'} onClick={cancel}>
         Cancel
       </button>

@@ -63,11 +63,9 @@
 #note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-/* A draft's note (New session in this work item, Continue) wraps its controls when the row is too narrow; the Mode list sizes to its text. A
-   harness's warning, and Continue's fit when it does not fit, take the attention colour. */
-.draft-note { flex-wrap: wrap; row-gap: var(--vc-space);
-  & .mode-select { width: auto; min-width: 0; max-width: 16em; min-height: var(--vc-target, var(--vc-control-height)); }
-}
+/* A draft's note (New session in this work item, Continue) wraps its controls when the row is too narrow. A harness's warning, and Continue's
+   fit when it does not fit, take the attention colour. */
+.draft-note { flex-wrap: wrap; row-gap: var(--vc-space); }
 .draft-warning, .continue-fit.fails { color: var(--vc-warning); }
 /* A default button (emphasis where the note's action resumes or goes to a session), so the header's main control stays the page's one primary button. */
 .session-resume { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;

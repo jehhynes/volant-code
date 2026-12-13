@@ -21,7 +21,7 @@ export type WorkItemCommandEvent =
   /** Retries a failed work item from the step that failed; `harness` runs a setup it retries in that harness instead of its playbook's. */
   | { type: 'retry'; workItemId: number; harness?: Harness }
   /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `prompt` replaces an ad-hoc one. */
-  | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null; choice?: ModelPreference | null }
+  | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null }
   /**
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `harness`, else its latest session's; with `model`, a model of `harness`'s, else the model it
@@ -95,7 +95,8 @@ export interface StartChanges {
 /**
  * Start queues an unstarted work item with the operator's guidance, in the playbook the start draft chose, or triage's when it chose none. An
  * edited prompt of a work item without a playbook is kept as its prompt, which every later start runs; one of a playbook's work item replaces
- * the playbook's template for its next task session only. The focus stays as triage set it.
+ * the playbook's template for its next task session only. A mode chosen is kept for the next session, which its start reads and clears. The
+ * focus stays as triage set it.
  */
 export function start({ item, ticket, playbooks }: StartRecords, event: Extract<WorkItemCommandEvent, { type: 'start' }>): Outcome<StartChanges> {
   const refused = openRefusal(item, event.workItemId);
@@ -120,7 +121,7 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
 
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
 
-  return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, startChoice: choice, ...(own ? (prompt === null ? {} : { taskPrompt: prompt }) : { startPrompt: prompt }) } } } };
+  return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, startChoice: choice, ...(event.mode == null ? {} : { mode: event.mode }), ...(own ? (prompt === null ? {} : { taskPrompt: prompt }) : { startPrompt: prompt }) } } } };
 }
 
 export interface RetryRecords {

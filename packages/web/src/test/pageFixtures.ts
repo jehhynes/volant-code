@@ -265,7 +265,7 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} };
     // A start draft's playbooks and its playbook's prompt.
     case 'start-draft':
-      return { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }], own: null, prompt: 'Build the change.' };
+      return { playbook: 'dev:build', playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }], own: null, mode: null, prompt: 'Build the change.' };
     case 'page-folders':
       return typeof sent['path'] === 'string' ? { path: sent['path'], parent: null, folders: [], more: false } : { recent: [], repos: [], worktrees: [], computer: [] };
     case 'page-device-revoke':

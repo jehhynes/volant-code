@@ -102,7 +102,7 @@ const mainText = (sets: string, text: string | null = null): FormField => ({ kin
 
 /**
  * An action that sends the flow `event` of the row it is offered on, with the fields its input sets; `offer` gives what the row shows. A start
- * (`starts`) also takes the harness and model the page chose for its task session.
+ * (`starts`) also takes the harness, model and mode the page chose for its task session.
  */
 function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event: (row: ActionRow) => RowOperatorEvent, starts = false): WorkActionEntry {
   return workAction<Fields>(id, {
@@ -114,7 +114,7 @@ function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event
     input: (sent, offer) => {
       const read = offer.form == null && starts ? { value: draftInput(sent) } : formInput(sent, offer);
 
-      return starts && 'value' in read && sent.model != null && Object.keys(sent.model).length > 0 ? { value: { ...read.value, choice: sent.model } } : read;
+      return starts && 'value' in read ? { value: { ...read.value, ...(sent.model != null && Object.keys(sent.model).length > 0 ? { choice: sent.model } : {}), ...(sent.mode == null ? {} : { mode: sent.mode }) } } : read;
     },
     run: (fields, row, ports) => ports.send({ ...event(row), ...fields } as RowOperatorEvent),
   });

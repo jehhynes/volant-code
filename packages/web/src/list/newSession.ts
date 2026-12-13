@@ -6,7 +6,6 @@ import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/share
 import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { call } from '../connection/call.js';
-import { chosenMode } from './modeSelect.js';
 import type { Post } from '../connection/call.js';
 import { device } from '../shell/deviceStorage.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
@@ -133,6 +132,11 @@ export function harnessChoice(
   const reason = unavailable[wanted];
 
   return { harness: chosen?.id ?? '', note: reason === undefined || chosen === undefined || chosen.id === wanted ? null : `${reason} Using ${chosen.label} instead.` };
+}
+
+/** The mode a form sends: none while the operator kept the harness's default, else the one Runs as chose. */
+export function chosenMode(mode: SessionMode | '', offered: { default: SessionMode } | null | undefined): SessionMode | undefined {
+  return offered == null || mode === '' || mode === offered.default ? undefined : mode;
 }
 
 /** A request's `mode` field: none for the harness's default. */

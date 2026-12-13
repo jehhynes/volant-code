@@ -7,7 +7,6 @@ import { FolderBrowser } from './folderBrowser.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
-import { ModeSelect } from './modeSelect.js';
 import { chosenRepo, offeredRepos, OTHER_FOLDER, RUN_AS } from './newSession.js';
 import type { NewSession, NewSessionForm as NewSessionFormState } from './newSession.js';
 
@@ -166,18 +165,13 @@ export function NewSessionForm({ session, header, local, switcher = null, manage
                 defaults={form.defaults}
                 recent={session.recent()}
                 {...(manage === undefined ? {} : { manage })}
+                {...(form.modes[form.harness] == null ? {} : { runsAs: { mode: form.mode === '' ? form.modes[form.harness]!.default : form.mode, refusal: null, set: session.setMode } })}
                 onChange={session.setChoice}
               />
             </div>
           )}
           {form.fallback === null ? null : <p class="dialog-note" data-note="harness-fallback">{form.fallback}</p>}
           {form.warnings[form.harness] === undefined ? null : <p class="dialog-note" data-note="harness-warning">{form.warnings[form.harness]}</p>}
-          {form.modes[form.harness] == null ? null : (
-            <label class="dialog-field">
-              <span class="dialog-label">Mode</span>
-              <ModeSelect offered={form.modes[form.harness]} mode={form.mode} setMode={session.setMode} />
-            </label>
-          )}
           <label class="dialog-field">
             <span class="dialog-label">First message</span>
             <GrowingText class="dialog-prompt" data-field="prompt" rows={3} placeholder="Optional. Leave empty to start without a message." value={form.prompt} onInput={(event) => session.setPrompt(event.currentTarget.value)} />

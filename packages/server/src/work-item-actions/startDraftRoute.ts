@@ -40,7 +40,7 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
   };
 
   if (item.playbook === null) {
-    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), prompt: null };
+    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), mode: item.mode ?? null, prompt: null };
   }
 
   const choices = playbookChoices(item.playbook, ticket.source, playbooks);
@@ -58,7 +58,7 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
     return { refused: `Playbook ${playbook.name}: ${rendered.error}` };
   }
 
-  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, prompt: rendered.text };
+  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, mode: item.mode ?? null, prompt: rendered.text };
 }
 
 export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {

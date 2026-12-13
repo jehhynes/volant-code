@@ -1,10 +1,8 @@
 // The Console feature: its tab, and its pane, which mounts the console of the shown session and disposes it
 // once no pane shows it; a change of layout moves the pane, and the console with it. The page reaches it only through what it returns.
 import { h } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { CONSOLE_INPUT, SWITCH_MODE } from '@volant/shared/routes/sessionInputRoutes';
-import { REFUSAL } from '@volant/shared/routes/route';
-import type { SessionMode } from '@volant/shared/sessionMode';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { CONSOLE_INPUT } from '@volant/shared/routes/sessionInputRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
@@ -14,7 +12,7 @@ import { useAfterDraw } from '../shell/frame.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import type { Store } from '../shell/store.js';
-import { consoleNote, hasConsole, offersTerminal, STRUCTURED_NOTE } from './consoleState.js';
+import { consoleNote, hasConsole } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { consoleKind } from './consoleTab.js';
@@ -171,40 +169,10 @@ export function consoleFeature(
     return h('div', { class: 'console-box', ref: box });
   };
 
-  /**
-   * The switch of the session shown to `to`, Open in terminal or Run structured, with why it cannot switch now; a refusal for background work
-   * the operator has not agreed to end offers to end it and switch.
-   */
-  const Switch = ({ sessionId, to, refusal }: { sessionId: string; to: SessionMode; refusal: string | null }) => {
-    const [state, setState] = useState<{ busy: boolean; error: string | null; background: boolean }>({ busy: false, error: null, background: false });
-    const label = to === 'terminal' ? 'Open in terminal' : 'Run structured';
-    const go = async (endsBackgroundWork: boolean): Promise<void> => {
-      setState({ busy: true, error: null, background: false });
-
-      const answer = await call(ports.post, SWITCH_MODE, { scopeGen: session.scope()?.scopeGen ?? -1, opId: ports.newOp(), sessionId, to, ...(endsBackgroundWork ? { endsBackgroundWork: true } : {}) });
-
-      setState('value' in answer ? { busy: false, error: null, background: false } : { busy: false, error: String(answer.failed.body['error'] ?? 'The session was not switched.'), background: answer.failed.body['code'] === REFUSAL.backgroundWork });
-    };
-
-    return h('div', { class: 'console-switch' }, [
-      h('button', { type: 'button', class: 'dialog-button emphasis', 'data-action': `switch-${to}`, disabled: state.busy || refusal !== null, title: refusal ?? undefined, onClick: () => void go(false) }, state.busy ? 'Switching…' : label),
-      refusal === null && state.error === null ? null : h('span', { class: 'dialog-note', role: 'status' }, state.error ?? refusal),
-      state.background ? h('button', { type: 'button', class: 'dialog-button emphasis danger', 'data-action': `switch-${to}-ending-work`, disabled: state.busy, onClick: () => void go(true) }, `End background work and ${label.toLowerCase()}`) : null,
-    ]);
-  };
-
-  /**
-   * The Console tab's pane: the held session the page shows, current or earlier, or why it has none; for a session that switches modes, its
-   * switch: Open in terminal in place of a structured session's console, and Run structured above a terminal session's.
-   */
+  /** The Console tab's pane: the held session the page shows, current or earlier, or why it has none. */
   const Pane = () => {
     const current = session.session();
     const key = connection.key();
-
-    if (current !== null && offersTerminal(current)) {
-      return h('div', { class: 'console-structured' }, [h('p', { class: 'empty' }, STRUCTURED_NOTE), h(Switch, { key: `${current.id} ${current.launch ?? ''}`, sessionId: current.id, to: 'terminal', refusal: current.modes.switchRefusal })]);
-    }
-
     const why = consoleNote(current);
 
     if (why !== null || current === null || key === null) {
@@ -212,12 +180,11 @@ export function consoleFeature(
     }
 
     const id = `${keyText(key)} ${session.scope()?.scopeGen ?? ''} ${current.id} ${current.launch ?? ''}`;
-    const shown = h(Shown, { key: id, id, pageKey: key, sessionId: current.id, launch: current.launch });
 
-    return current.modes.switchTo === 'structured' ? h('div', { class: 'console-with-switch' }, [h(Switch, { key: `${current.id} ${current.launch ?? ''}`, sessionId: current.id, to: 'structured', refusal: current.modes.switchRefusal }), shown]) : shown;
+    return h(Shown, { key: id, id, pageKey: key, sessionId: current.id, launch: current.launch });
   };
 
-  const available = (): boolean => hasConsole(session.session()) || offersTerminal(session.session());
+  const available = (): boolean => hasConsole(session.session());
   // The session each work item closed its Console tab for: another session shows the tab again.
   const closedFor = store.own<'consoleClosed', Readonly<Record<number, string>>>('consoleClosed', {});
   const sessionId = (): string => session.session()?.id ?? '';

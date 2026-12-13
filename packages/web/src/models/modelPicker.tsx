@@ -4,6 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { isPhone } from '../shell/layout.js';
@@ -16,6 +17,15 @@ import type { RecentChoices } from './recentChoices.js';
 export interface Inherited {
   readonly label: string;
   readonly choice: ModelPreference;
+}
+
+/** The Runs as line, for a harness whose modes switch: the mode, and why it cannot switch now (null when it can), with what a pick does. */
+export interface RunsAs {
+  readonly mode: SessionMode;
+  readonly refusal: string | null;
+  /** A refused switch with its actions, under the line. */
+  readonly note?: ComponentChildren;
+  set(mode: SessionMode): void;
 }
 
 export interface ModelPickerProps {
@@ -48,6 +58,8 @@ export interface ModelPickerProps {
   readonly readOnly?: string | undefined;
   /** A problem the closed field marks, with its text as the mark's title, such as a refused switch. */
   readonly warning?: string | undefined;
+  /** Runs as: Structured | Terminal, for a harness whose modes switch; shown read-only too. */
+  readonly runsAs?: RunsAs | undefined;
   onChange(next: ModelPreference): void;
 }
 
@@ -164,6 +176,26 @@ function Segments({ label, items, chosen, onPick }: { label: string; items: read
   );
 }
 
+/** Runs as: Structured | Terminal, the mode marked; a refusal disables both, and says why. */
+function RunsAsLine({ runsAs }: { runsAs: RunsAs }) {
+  const { mode, refusal } = runsAs;
+
+  return (
+    <div class="mp-runs-as" data-runs-as={mode}>
+      <span class="mp-strip-label">Runs as</span>
+      <span class="mp-seg" role="group" aria-label="Runs as" title={refusal ?? undefined}>
+        {(['structured', 'terminal'] as const).map((one) => (
+          <button type="button" class={one === mode ? 'on' : ''} aria-pressed={one === mode} data-value={one} disabled={refusal !== null} onClick={() => one !== mode && runsAs.set(one)}>
+            {one === 'structured' ? 'Structured' : 'Terminal'}
+          </button>
+        ))}
+      </span>
+      {refusal === null ? null : <span class="mp-runs-as-note">{refusal}</span>}
+      {runsAs.note === undefined || runsAs.note === null ? null : <div class="mp-runs-as-note">{runsAs.note}</div>}
+    </div>
+  );
+}
+
 /** The chosen row's strip: its efforts, its speeds, and Pin or Follow. */
 function Strip({ props, model, models, onChange }: { props: ModelPickerProps; model: ShownModel; models: readonly ShownModel[]; onChange: (next: ModelPreference) => void }) {
   const { value } = props;
@@ -259,6 +291,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
           <span class="mp-name">{text.model}</span>
           {text.levels === '' ? null : <span class="mp-sub">{text.levels}</span>}
         </div>
+        {props.runsAs === undefined ? null : <RunsAsLine runsAs={props.runsAs} />}
         {lastRow}
       </div>
     );
@@ -267,6 +300,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
   return (
     <div class="mp-body" onKeyDown={(event) => event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.closest('.mp-search') !== null && event.preventDefault()}>
       {props.note === undefined || props.note === null ? null : <div class="mp-note mp-lead">{props.note}</div>}
+      {props.runsAs === undefined ? null : <RunsAsLine runsAs={props.runsAs} />}
       <label class="mp-search">
         <span class="codicon codicon-search" aria-hidden="true"></span>
         <input type="search" value={query} placeholder={scope === undefined ? 'Search models and harnesses' : `Search ${named(scope)} models`} aria-label="Search models" autocomplete="off" spellcheck={false} onInput={(event) => setQuery(event.currentTarget.value)} />

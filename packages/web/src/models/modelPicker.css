@@ -48,6 +48,11 @@
     &.def::after { content: ' \2022'; color: var(--vc-muted); }
   }
 }
+/* Runs as, for a harness whose modes switch, above the search; a refusal or a refused switch wraps under it. */
+.mp-runs-as { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5);
+  & .mp-seg button:disabled { cursor: default; opacity: 0.6; }
+}
+.mp-runs-as-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); flex-basis: 100%; font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
 .mp-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-secondary); cursor: pointer;
   &:disabled { color: var(--vc-muted); cursor: default; }
   &:focus-visible { outline: 1px solid var(--vc-focus); }

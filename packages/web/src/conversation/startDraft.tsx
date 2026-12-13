@@ -1,11 +1,13 @@
 // A not-started work item's start draft: the `start` kind of the composer's drafts (kindDrafts.ts), which the composer shows while the selected
 // row offers Start. Its box holds the guidance, or an ad-hoc work item's prompt, or the prompt the operator chose to edit; its toolbar the
-// Playbook chip and the Harness and model chip (selector B across the environment's harnesses); the strip above the box the playbook's prompt.
+// Playbook chip and the Harness and model chip (selector B across the environment's harnesses, with Runs as where the harness's modes switch);
+// the strip above the box the playbook's prompt.
 // Start goes through the draft's one send: `row-action` Start in the row's own environment, or `start-ticket` where the row starts its ticket in
 // another. The chips' choices live only in this page, by work item, and reset on a reload or a start (operator decision 2026-12-12); the box's
 // text is kept as composer text is, with whether it is an edited prompt. The `startDraft` slice holds them; only this module writes it.
 import type { ComponentProps, VNode } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
 import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
@@ -33,11 +35,15 @@ import type { KeptDraft } from './drafts.js';
 import type { DraftControls, DraftKindSpec, DraftOutcome, KindDrafts, ShownDraft } from './kindDrafts.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** A work item's chips as the operator set them: the environment (null for Start's default), the playbook (null for triage's), and the model choice ({} for the playbook's). */
+/**
+ * A work item's chips as the operator set them: the environment (null for Start's default), the playbook (null for triage's), the model choice
+ * ({} for the playbook's) and the mode (null for the one kept for its next session, else its harness's setting).
+ */
 interface Choices {
   readonly environment: StartPlace | null;
   readonly playbook: string | null;
   readonly model: Readonly<ModelPreference>;
+  readonly mode: SessionMode | null;
 }
 
 /** What the harness lists give the chip and its notes. */
@@ -45,6 +51,8 @@ interface Listed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly defaults: Readonly<NonNullable<HarnessList['defaults']>>;
+  /** For each harness whose modes switch, the mode its setting gives a new session; null for any other. */
+  readonly modes: HarnessList['modes'];
   /** An offered harness's warning, such as a Signed out one's. */
   readonly warnings: Readonly<Record<string, string>>;
   /** Why each harness that is not offered is not, naming it. */
@@ -73,7 +81,7 @@ export interface StartDraftState {
 /** Why a start in an environment that takes no model choice waits while one is set. */
 const MODEL_REFUSED = (machine: string): string => `${machine} needs a newer Volant Code to take a model choice. Reset the model to start there.`;
 
-const NONE: Choices = { environment: null, playbook: null, model: {} };
+const NONE: Choices = { environment: null, playbook: null, model: {}, mode: null };
 const empty = (model: ModelPreference): boolean => Object.keys(model).length === 0;
 
 /** Whether a row offers Start: a work item's, not started, with no start out for it. */
@@ -115,7 +123,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const choices = new Map(slice.get().choices);
     const next = { ...choicesOf(item), ...change };
 
-    if (next.environment === null && next.playbook === null && empty(next.model)) choices.delete(item);
+    if (next.environment === null && next.playbook === null && empty(next.model) && next.mode === null) choices.delete(item);
     else choices.set(item, next);
 
     set({ choices });
@@ -206,7 +214,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     // Marks the read as out, so a second call while it is waits.
     setList(key, { answer: null, error: null });
     void asked.then(
-      (answer) => setList(key, 'value' in answer ? { answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} }, error: null } : { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
+      (answer) => setList(key, 'value' in answer ? { answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, modes: answer.value.modes, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} }, error: null } : { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
       () => setList(key, { answer: null, error: `${remote ? place.name : 'This environment'} did not list its harnesses` }),
     );
   };
@@ -306,6 +314,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       ...sent(row, text),
       ...(choices.playbook === null || choices.playbook === triaged ? {} : { choice: choices.playbook }),
       ...(empty(choices.model) ? {} : { model: choices.model }),
+      ...(choices.mode === null ? {} : { mode: choices.mode }),
     });
 
     if ('value' in answer) return { done: true };
@@ -419,7 +428,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         chosen={chosen}
         frozen={frozen}
         onChoose={(value) => {
-          choose(item, { playbook: machine === null && value === triaged ? null : value });
+          // Another playbook may run another harness, whose modes differ.
+          choose(item, { playbook: machine === null && value === triaged ? null : value, mode: null });
           ask();
         }}
       />
@@ -481,6 +491,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const inherited = machine === null ? inheritedOf(item, row, lists) : { label: "Playbook's default", choice: {} };
     const source = machine === null ? (inherited?.label ?? "The playbook's default") : name === null ? `The playbook ${machine}'s triage chooses` : `${name}'s default in ${machine}`;
     const value = choicesOf(item).model;
+    // Runs as, in the row's own environment only, since `start-ticket` takes no mode; a harness the page does not know yet offers none.
+    const harness = machine === null ? harnessOf(item, row)?.id : undefined;
+    const modes = harness === undefined ? null : lists?.modes[harness];
 
     return {
       harnesses,
@@ -501,7 +514,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           </button>
         </>
       ),
-      onChange: (next) => choose(item, { model: next }),
+      ...(modes == null ? {} : { runsAs: { mode: choicesOf(item).mode ?? readFor(item)?.mode ?? modes.default, refusal: null, set: (mode) => choose(item, { mode }) } }),
+      // Another harness, whose modes differ, starts at its own mode; a pick that names no harness, as an effort, keeps the inherited one.
+      onChange: (next) => choose(item, { model: next, ...((next.harness ?? inherited?.choice.harness) === harness ? {} : { mode: null }) }),
     };
   };
 

@@ -117,10 +117,11 @@ describe('pageActions', () => {
     expect(sendsOn(workItem, 'start', { until: null, text: '  Use the staging DB ', choice: 'dev:fix' })).toEqual({ event: { type: 'start', workItemId: 1, guidance: '  Use the staging DB ', playbook: 'dev:fix' } });
     expect(sendsOn(workItem, 'start', { until: null, text: '   ' })).toEqual({ event: { type: 'start', workItemId: 1 } });
     expect(sendsOn(workItem, 'start', { until: null, prompt: 'Build it small.' })).toEqual({ event: { type: 'start', workItemId: 1, prompt: 'Build it small.' } });
-    // A start takes the page's harness and model for its task session; another action ignores one.
+    // A start takes the page's harness, model and mode for its task session; another action ignores them.
     const model = { harness: 'codex', model: { follow: 'gpt' } } as const;
     expect(sendsOn(workItem, 'start', { until: null, model })).toEqual({ event: { type: 'start', workItemId: 1, choice: model } });
-    expect(sendsOn(workItem, 'comment', { until: null, text: 'Noted', model })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Noted' } });
+    expect(sendsOn(workItem, 'start', { until: null, mode: 'structured' })).toEqual({ event: { type: 'start', workItemId: 1, mode: 'structured' } });
+    expect(sendsOn(workItem, 'comment', { until: null, text: 'Noted', model, mode: 'structured' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Noted' } });
     expect(sendsOn(workItem, 'comment', { until: null, text: 'Asked Ana' })).toEqual({ event: { type: 'comment', workItemId: 1, text: 'Asked Ana' } });
     expect(sendsOn(workItem, 'comment', { until: null })).toEqual({ refused: 'Type the comment first.' });
 

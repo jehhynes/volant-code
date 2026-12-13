@@ -100,7 +100,7 @@ describe('New session in this work item…', () => {
     expect(choices.get()).toBeNull();
   });
 
-  it("sends the Mode chosen with the first message, and none while the harness's setting stands", async () => {
+  it("sends the mode Runs as chose with the first message, none while the harness's setting stands, and keeps it only for this start", async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const { drafts, choices, open } = draftOver({
       callRoute: async () => ({ value: { ...ONE_HARNESS.value, modes: { claude: { default: 'terminal' } } } }),
@@ -116,8 +116,8 @@ describe('New session in this work item…', () => {
     await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     drafts.keep('Hello');
     choices.mode('structured');
-    // Kept over a reload with the draft.
-    expect(keptDraft(TARGET)).toMatchObject({ fields: { mode: 'structured' }, text: 'Hello' });
+    // Not kept over a reload: the device keeps the text and model choice only.
+    expect(keptDraft(TARGET)?.fields).not.toHaveProperty('mode');
     await drafts.send('Hello');
     expect(bodies[1]).toMatchObject({ harness: 'claude', mode: 'structured' });
   });
@@ -162,7 +162,8 @@ describe('New session in this work item…', () => {
     drafts.keep('Edited after');
     choices.mode('structured');
     expect(await drafts.send('Edited after')).toBe(false);
-    expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', fields: { mode: '' }, sent: true });
+    expect(choices.get()?.mode).toBe('');
+    expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', sent: true });
 
     // Nothing is sent again by itself; Cancel drops it.
     // A refused send's next is a new operation, since the server answers a repeated opId with its first answer.
@@ -192,7 +193,6 @@ describe('New session in this work item…', () => {
     await vi.waitFor(() => expect(again.choices.get()?.listed).not.toBeNull());
     mount(note, again.drafts.spec()!.note(again.drafts.get()!, { cancel, focus: () => {}, text: () => '', setText: () => {} }));
     expect(note.textContent).toContain('The server did not answer, so the session may have started.');
-    expect(note.querySelector<HTMLSelectElement>('.mode-select')).toBeNull();
     note.querySelector<HTMLButtonElement>('.session-resume')!.click();
     expect(cancel).toHaveBeenCalled();
     expect(keptDraft(TARGET)).toBeUndefined();
@@ -264,16 +264,19 @@ describe('New session in this work item…', () => {
     expect(bodies[0]).toMatchObject({ harness: 'claude', model: 'opus-9', modelRef: { id: 'opus-9' }, effort: 'high', text: 'Hello' });
   });
 
-  it('keeps the Mode chosen when the chip picks a model in the harness the draft inherits, and resets it for another harness', async () => {
+  it("offers Runs as in the chip for a harness whose modes switch, keeps it for a model in the same harness, and resets it for another", async () => {
     const { drafts, choices, open } = draftOver({ callRoute: async () => ({ value: { ...ONE_HARNESS.value, harnesses: [...ONE_HARNESS.value.harnesses, { id: 'beta', label: 'Beta', icon: 'beta' }], modes: { claude: { default: 'terminal' }, beta: null } } }), callRetrying: async () => ({ value: {} }) }, 'claude');
-    const pick = (choice: Record<string, unknown>) => (drafts.spec()!.chips(drafts.get()!, { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} }) as unknown as { props: { onChange(next: unknown): void } }).props.onChange(choice);
+    const props = () => (drafts.spec()!.chips(drafts.get()!, { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} }) as unknown as { props: { onChange(next: unknown): void; runsAs?: { mode: string; set(mode: string): void } } }).props;
 
     open();
     await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
-    choices.mode('structured');
-    pick({ harness: 'claude', model: { id: 'opus-9' } });
+    expect(props().runsAs).toMatchObject({ mode: 'terminal' });
+    props().runsAs!.set('structured');
+    expect(props().runsAs).toMatchObject({ mode: 'structured' });
+    props().onChange({ harness: 'claude', model: { id: 'opus-9' } });
     expect(choices.get()?.mode).toBe('structured');
-    pick({ harness: 'beta' });
+    props().onChange({ harness: 'beta' });
     expect(choices.get()?.mode).toBe('');
+    expect(props().runsAs).toBeUndefined();
   });
 });

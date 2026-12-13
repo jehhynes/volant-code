@@ -19,19 +19,21 @@ describe('start-draft', () => {
 
     const draft = startDraft(deps(h), 1, null);
 
-    expect(draft).toMatchObject({ playbook: 'dev:question', own: null, prompt: 'Answer Issue 1.\nContext 1' });
+    expect(draft).toMatchObject({ playbook: 'dev:question', own: null, mode: null, prompt: 'Answer Issue 1.\nContext 1' });
     expect('playbooks' in draft && draft.playbooks.find((one) => one.name === 'dev:question')).toEqual({ name: 'dev:question', runAs: { harness: claude, model: { id: 'opus' } } });
     expect('playbooks' in draft && draft.playbooks.find((one) => one.name === 'dev:review')).toEqual({ name: 'dev:review', runAs: { harness: 'codex', effort: 'high' } });
     // The session's ID is filled only when it starts.
     expect(startDraft(deps(h), 1, 'dev:review')).toMatchObject({ prompt: 'Review #1 with node report.mjs in {{session.id}}' });
   });
 
-  it("gives an ad-hoc work item its own choice and no playbook, and refuses a playbook it cannot run or a work item that is not waiting for Start", () => {
+  it("gives an ad-hoc work item its own choice and mode and no playbook, and refuses a playbook it cannot run or a work item that is not waiting for Start", () => {
     const h = new Rig();
     h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness: 'codex', effort: 'low', start: false });
 
     expect(h.item(1).status).toBe('unstarted');
-    expect(startDraft(deps(h), 1, null)).toEqual({ playbook: null, playbooks: [], own: { harness: 'codex', effort: 'low' }, prompt: null });
+    expect(startDraft(deps(h), 1, null)).toEqual({ playbook: null, playbooks: [], own: { harness: 'codex', effort: 'low' }, mode: null, prompt: null });
+    h.act({ type: 'adhoc', prompt: 'Write bye.txt', repoRoot: 'D:/scratch', harness: 'claude', mode: 'structured', start: false });
+    expect(startDraft(deps(h), 2, null)).toMatchObject({ own: { harness: 'claude' }, mode: 'structured' });
 
     const t = new Rig();
     t.triaged(t.poll(issue('1'))[0], 'dev:question');

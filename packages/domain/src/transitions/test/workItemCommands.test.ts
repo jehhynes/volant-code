@@ -31,6 +31,11 @@ describe('Start', () => {
     expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, choice: {} })).toMatchObject({ changes: { workItem: { patch: { startChoice: null } } } });
   });
 
+  it("keeps Start's mode for the next session, and leaves the one kept before when Start chooses none", () => {
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, mode: 'structured' })).toMatchObject({ changes: { workItem: { patch: { mode: 'structured' } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).not.toHaveProperty('changes.workItem.patch.mode');
+  });
+
   it('writes an edited prompt of a work item without a playbook, and keeps one of a playbook’s work item for its next task session only', () => {
     const adhoc = { ...unstarted, playbook: null, taskPrompt: 'Fix the build' };
 
