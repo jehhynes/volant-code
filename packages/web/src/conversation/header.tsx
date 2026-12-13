@@ -136,7 +136,8 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
   // start of it is on its way.
   const started = (one: PageAction): VNode[] =>
     one.id !== 'start' ? [act(one)] : startLabel(key, list) === null ? [] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
-  const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).flatMap(started);
+  // Continue in another harness… is the composer's model chip's last row, not a menu row.
+  const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group && one.id !== 'continue').flatMap(started);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
     item(

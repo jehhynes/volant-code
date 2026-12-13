@@ -861,7 +861,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       // A row's start draft is kept by the key of the environment that holds it, as its composer keeps it.
       starting: {
         draft: composer.start,
-        continueIn: () => composer.continueIn(),
         changeStart: () => composer.changeStart(),
         keyOf: (row) => {
           const id = row.environment == null ? own.link.id() : (environments.of(row.environment)?.link.id() ?? null);

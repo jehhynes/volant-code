@@ -62,7 +62,7 @@ export interface ListOwners {
    * A work item's start draft (startDraft.tsx), which Start and Start with options… go through, with the key its draft is kept by for a row;
    * left out, Start runs as a plain row control.
    */
-  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show' | 'machine'>; keyOf(row: ListRow): string | null; continueIn?(): void; changeStart?(): void };
+  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show' | 'machine'>; keyOf(row: ListRow): string | null; changeStart?(): void };
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
@@ -406,13 +406,9 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       const item = draftKey(row);
 
       // A work item's Start goes through its start draft, decided at the press, before the row is selected.
-      if (id === 'continue' && starting?.continueIn !== undefined) {
-        // Continue in another harness… is a composer draft: the row's work item shows, its composer focused.
-        // It takes the conversation's place from a draft there.
-        newSession?.end();
-        forRow(key, () => starting.continueIn!(), true);
-      } else if (id === 'change-start' && starting?.changeStart !== undefined) {
-        // So is Change start…, on a queued work item, which takes the conversation's place from a draft there.
+      if (id === 'change-start' && starting?.changeStart !== undefined) {
+        // Change start…, on a queued work item, is a composer draft: the row's work item shows, its composer focused; it takes the conversation's
+        // place from a draft there.
         newSession?.end();
         forRow(key, () => starting.changeStart!(), true);
       } else if (id === 'start' && item !== null) {

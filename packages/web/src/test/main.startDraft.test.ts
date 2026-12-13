@@ -271,41 +271,14 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
-  it("opens Continue in another harness… from the row menu as a composer draft that sizes the conversation, and Cancel returns to the reply", async () => {
+  it("leaves Continue in another harness… out of the work item's actions menu, the model chip's last row being its one place", async () => {
     const { page, source } = start();
     const CONTINUE = { id: 'continue', label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' as const, form: null };
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions: [CONTINUE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await flush();
-    await type('My reply');
     await click('.conversation-head .actions, [data-action="actions"]');
-    await click('.actions-menu [data-id="continue"]');
-    await vi.waitFor(() => expect(root.querySelector('#composer .draft-chips [data-action="continue-target"]')?.textContent).toContain('Codex · GPT-9'));
-    // A target that fits needs no note.
-    expect([box().value, button().textContent, root.querySelector('#note .continue-note')]).toEqual(['', 'Continue', null]);
-    expect(posts.filter((one) => one.url.endsWith('/row-action'))).toEqual([]);
-    // The reply it replaced is no note: the preview was asked with none, and the empty draft can go.
-    expect(posts.filter((one) => one.url.endsWith('/handoff-preview')).map((one) => one.body['note'])).toEqual([undefined]);
-    expect(button().disabled).toBe(false);
-    await click('#composer [data-action="draft-cancel"]');
-    expect([root.querySelector('#composer [data-action="continue-target"]'), box().value]).toEqual([null, 'My reply']);
-    page.close();
-  });
-
-  it("opens Continue in another harness… while the list header's New session draft covers the work item shown", async () => {
-    const { page, source } = start();
-    const CONTINUE = { id: 'continue', label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' as const, form: null };
-
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions: [CONTINUE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    await flush();
-    await click('[data-action="list-new-session"]');
-    expect(root.querySelector('.new-session-head .title')?.textContent).toBe('New session');
-    act(() => void root.querySelector('#list .row:not(.draft-row)')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
-    await flush();
-    await click('#list .row-menu [data-id="continue"]');
-    await vi.waitFor(() => expect(root.querySelector('#composer [data-action="continue-target"]')?.textContent).toContain('Codex · GPT-9'));
-    expect([root.querySelector('.new-session-head'), button().textContent]).toEqual([null, 'Continue']);
-    expect(root.querySelector('button.picker')?.textContent).toContain('Fix it');
+    expect(root.querySelector('.actions-menu [data-id="continue"]')).toBeNull();
     page.close();
   });
 
