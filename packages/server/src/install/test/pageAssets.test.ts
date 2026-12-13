@@ -120,8 +120,9 @@ describe('pageAsset', () => {
       }
     }
 
-    // The console's script and xterm.js's styles, loaded only when a console first shows, are served for good under their hashed names too.
-    for (const name of ['console.js', 'xterm.css']) {
+    // The console's script and xterm.js's styles, loaded only when a console first shows, and the QR reader, loaded only when Scan QR code… first
+    // shows, are served for good under their hashed names too.
+    for (const name of ['console.js', 'xterm.css', 'qr.js']) {
       const asset = pageAsset(PAGE_ASSETS[name]!.hashed!, dir)!;
 
       expect(asset.immutable).toBe(true);

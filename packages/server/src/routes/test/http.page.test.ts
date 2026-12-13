@@ -1276,7 +1276,7 @@ describe('the web page routes', () => {
     const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
 
-    for (const name of ['xterm.css', 'console.js', 'page.js', 'page.css', 'theme.css', 'codicon.css', 'codicon.ttf']) {
+    for (const name of ['xterm.css', 'console.js', 'qr.js', 'page.js', 'page.css', 'theme.css', 'codicon.css', 'codicon.ttf']) {
       expect((await send(http.port, 'GET', `/page/${name}`, { Cookie: cookie })).status, name).toBe(404);
       const asset = PAGE_ASSETS[name]!;
       const served = await send(http.port, 'GET', `/page/${asset.hashed}`, { Cookie: cookie });

@@ -1,7 +1,6 @@
 // The Environments dialog's Scan QR code…: the rear camera's picture, read for a QR code about 5 times a second on the page's own thread.
-/*! jsQR 1.4.0 (https://github.com/cozmo/jsQR), a port of ZXing's QR code reader, is licensed under the Apache License, Version 2.0: http://www.apache.org/licenses/LICENSE-2.0 */
-import jsQR from 'jsqr';
 import { useEffect, useRef } from 'preact/hooks';
+import type { readQr } from './qrEntry.js';
 
 /** The camera the dialog scans with. */
 export interface Camera {
@@ -16,9 +15,28 @@ const FRAME_PX = 480;
 /** How often a frame is read. */
 const READ_MS = 200;
 
-/** The text of the QR code in an RGBA picture; null for none. Codes drawn dark on light only, as Pair a device draws its own. */
-export function readQr(data: Uint8ClampedArray, width: number, height: number): string | null {
-  return jsQR(data, width, height, { inversionAttempts: 'dontInvert' })?.data ?? null;
+/** The QR reader script's hashed name in the build this page was built with (`packages/web/assets.mjs`). */
+declare const __QR_JS__: string;
+
+/** The QR reader, while it loads or once it has. */
+let qrReader: Promise<typeof readQr | null> | null = null;
+
+/** Loads the QR reader (src/list/qrEntry.ts) of the build this page was built with, the first time Scan QR code… shows; null when it cannot load, as after a server update. */
+function loadQrReader(): Promise<typeof readQr | null> {
+  qrReader ??= new Promise((resolve) => {
+    const script = document.createElement('script');
+
+    script.src = `/page/${__QR_JS__}`;
+    script.onload = () => resolve((globalThis as { volantQr?: typeof readQr }).volantQr ?? null);
+    script.onerror = () => resolve(null);
+    document.head.append(script);
+  });
+  return qrReader;
+}
+
+/** Why scanning stopped when the QR reader did not load. */
+class QrReaderError extends Error {
+  override name = 'QrReaderError';
 }
 
 /** The browser's camera. */
@@ -35,10 +53,19 @@ export const browserCamera: Camera = {
     }
   },
   start: async (video, read) => {
+    const reader = loadQrReader();
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
 
-    // The video plays by its autoplay, so the stop is in hand before the picture shows and closing the view never waits on playback.
+    // The video plays by its autoplay, so the picture shows while the QR reader loads, and closing the view never waits on playback.
     video.srcObject = stream;
+
+    const readQr = await reader;
+
+    if (readQr === null) {
+      stream.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      throw new QrReaderError('The QR reader did not load');
+    }
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -73,6 +100,8 @@ export function cameraError(error: unknown): string {
   const name = error instanceof Error || error instanceof DOMException ? error.name : '';
 
   switch (name) {
+    case 'QrReaderError':
+      return 'The QR reader did not load; type the address and code.';
     case 'NotAllowedError':
     case 'SecurityError':
       return "The browser did not allow the camera. Allow it in this site's settings and scan again, or type the address and code.";

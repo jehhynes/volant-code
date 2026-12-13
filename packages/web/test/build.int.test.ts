@@ -5,8 +5,8 @@ import * as built from '../dist/index.js';
 import * as source from '@volant/web';
 
 // Unit tests read the page's files from source.mjs, whose scripts substitute for their bundles (docs/testing.md); this checks the build's.
-const SCRIPTS = ['page.js', 'console.js', 'sw.js'];
-const LAZY = ['console.js', 'xterm.css', 'work-icons.json'];
+const SCRIPTS = ['page.js', 'console.js', 'qr.js', 'sw.js'];
+const LAZY = ['console.js', 'xterm.css', 'qr.js', 'work-icons.json'];
 
 describe('the built page', () => {
   it('carries the files the unit tests read from source, the same except for the scripts and the page that names them', () => {
@@ -38,6 +38,10 @@ describe('the built page', () => {
     expect(asset('page.js').body).toContain(asset('console.js').hashed);
     expect(asset('page.js').body).toContain(asset('xterm.css').hashed);
     expect(asset('page.js').body).toContain(asset('work-icons.json').hashed);
+    // jsQR and its licence notice are in the QR reader alone.
+    expect(asset('page.js').body).toContain(asset('qr.js').hashed);
+    expect(asset('qr.js').body).toContain('Apache License, Version 2.0');
+    expect(asset('page.js').body).not.toContain('jsQR');
     expect(asset('index.html').body).toContain(asset('page.js').hashed);
 
     // The service worker keeps the page, every shell file by its hashed name, the manifest and the icons.
@@ -49,7 +53,7 @@ describe('the built page', () => {
     ];
 
     for (const path of kept) expect(worker, path).toContain(JSON.stringify(path));
-    // The console's script and styles load only when a console first shows, and the work item icons only when the icon picker first opens, so the worker keeps none of them.
+    // The console's script and styles load only when a console first shows, the QR reader only when Scan QR code… first shows, and the work item icons only when the icon picker first opens, so the worker keeps none of them.
     for (const name of LAZY) expect(worker, name).not.toContain(asset(name).hashed);
   });
 });
