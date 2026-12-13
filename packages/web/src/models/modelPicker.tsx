@@ -107,7 +107,8 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
       {warning === null ? null : <span class="codicon codicon-warning mp-warn" title={warning} aria-label={warning}></span>}
       {/* The composer's chip leaves the lock out to keep its row short; its list still says why nothing can be chosen. */}
       {props.readOnly === undefined || variant === 'chip' ? null : <span class="codicon codicon-lock mp-lock" title={props.readOnly} aria-hidden="true"></span>}
-      <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
+      {/* The composer's chip is plain text, as a chat app's model name is: no chevron. */}
+      {variant === 'chip' ? null : <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>}
     </>
   );
 }

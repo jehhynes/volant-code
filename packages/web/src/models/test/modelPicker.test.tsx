@@ -250,6 +250,14 @@ describe('ModelPicker', () => {
 });
 
 describe("ModelPicker as a running session's chip", () => {
+  it('reads as plain text, its mark and model with no chevron, while a form field keeps its chevron', () => {
+    show({ scope: 'claude', variant: 'chip', inherited: null, start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } });
+    expect(host.querySelector('.mp-chip-field .mp-mark')).not.toBeNull();
+    expect(host.querySelector('.mp-chip-field [class*="codicon-chevron"]')).toBeNull();
+    show({});
+    expect(host.querySelector('.mp-field [class*="codicon-chevron"]')).not.toBeNull();
+  });
+
   it('reads a switch that waits as the model before an arrow, and leads its list with the note the host gives', () => {
     show({ scope: 'claude', variant: 'chip', inherited: null, before: 'Opus 5.5', note: <span class="waits">Switching from the next turn.</span>, start: { harness: 'claude', model: { id: 'claude-sonnet-5' }, effort: 'high' } });
     expect(field()).toBe('Opus 5.5 → Sonnet 5 · High');
