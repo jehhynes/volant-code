@@ -130,7 +130,6 @@
 .composer-input { position: relative; }
 .live-showing .composer textarea::placeholder { color: transparent; }
 .composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-tight); }
-.slash-glyph { font-family: var(--vc-code-font); font-size: var(--vc-icon); }
 .sending .composer { opacity: 0.7; }
 /* A message on its way shows in the conversation; the box hides its text until the send is taken, or shows it again with why it was not. */
 .message-out .composer textarea { color: transparent; }

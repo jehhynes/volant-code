@@ -81,8 +81,6 @@ export interface ComposerActions {
   pick(picker: HTMLInputElement): void;
   attach(files: readonly File[]): void;
   remove(id: number): void;
-  /** The / button: starts a slash command in an empty box. */
-  slash(): void;
 }
 
 const ComposerActionsContext = handlersContext<ComposerActions>('A composer control');
@@ -204,9 +202,6 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
                 event.currentTarget.value = '';
               }}
             />
-            <button class="composer-tool slash" type="button" title="Show slash commands (/)" aria-label="Show slash commands" onClick={actions.slash}>
-              <span class="slash-glyph">/</span>
-            </button>
             <span class="context-meter" ref={view.meterHost}>
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>

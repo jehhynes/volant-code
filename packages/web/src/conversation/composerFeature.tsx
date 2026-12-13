@@ -973,15 +973,6 @@ export function composerFeature(
       draw();
       box.current?.focus();
     },
-    slash: () => {
-      if (text() === '' && box.current?.disabled === false && other() === null) {
-        editing.changed('/');
-        set({ text: '/' });
-        box.current.focus();
-        box.current.setSelectionRange(1, 1);
-        void follow();
-      }
-    },
   };
 
   /** The composer follows the work item shown: its own draft, enabled only for a session it can talk to. */

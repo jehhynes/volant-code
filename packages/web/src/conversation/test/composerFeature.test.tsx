@@ -1373,7 +1373,7 @@ describe('attaching files from the composer', () => {
     const { host: composer, box: input, send: button, sends, close } = start({}, { fetch, hold: null });
     const send = button();
 
-    expect([...composer.querySelectorAll('.composer-controls > button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Attach files', 'Show slash commands']);
+    expect([...composer.querySelectorAll('.composer-controls > button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Attach files']);
 
     const opened = vi.spyOn(composer.querySelector<HTMLInputElement>('input.attach-input')!, 'click').mockImplementation(() => {});
 
