@@ -186,7 +186,7 @@ describe("the composer's mic, tapped or held", () => {
     const sent: string[] = [];
 
     composer.drafts.register(
-      { kind: 'new-work-item', label: 'First message', placeholder: () => '', button: () => ({ label: 'Start', title: 'Start' }), note: () => null, chips: () => null, dictates: true, emptyByButton: true, ready: () => true, send: async (_draft, text) => {
+      { kind: 'new-work-item', label: 'First message', placeholder: () => '', button: () => ({ label: 'Start', title: 'Start' }), note: () => null, chips: () => null, cancel: () => null, dictates: true, emptyByButton: true, ready: () => true, send: async (_draft, text) => {
           sent.push(text);
           return { done: true };
         }, dropsOnLeave: false, opened: () => {}, fields: () => ({}), closed: () => {} },

@@ -479,7 +479,7 @@ describe('the page in use', () => {
     // Another selection leaves it, starting nothing.
     await typed('Never sent');
     await click('#list [data-work-item="2"]');
-    expect(root.querySelector('.draft-note')).toBeNull();
+    expect(root.querySelector('.composer[data-draft-kind="new-session"]')).toBeNull();
     expect(draftPosts()).toEqual([]);
     await click('#list [data-work-item="1"]');
     await flush();
@@ -493,7 +493,7 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect(draftPosts().map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, harness: 'claude', text: 'First message' }]);
-    expect(root.querySelector('.draft-note')).toBeNull();
+    expect(root.querySelector('.composer[data-draft-kind="new-session"]')).toBeNull();
     expect(root.querySelector('#panel .new-draft')).toBeNull();
     expect(input.value).toBe('The work item draft');
     page.close();

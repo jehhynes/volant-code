@@ -51,15 +51,20 @@ describe('the page on a phone', () => {
     expect(phone).not.toContain('off-conversation');
   });
 
-  it("keeps the composer's controls on one row, the model chip's text cut short before the mic and Send give way, and leaves out an inherited value's prefix", () => {
-    // Only a reply: a draft with its own chips, New session among them, keeps two rows.
-    const notStart = ':where(html.phone) .composer[data-draft-kind="reply"]';
-
-    expect(css).toContain(`${notStart} .composer-footer { flex-wrap: nowrap; }`);
-    expect(css).toContain(`${notStart} .composer-controls { flex: 1 1 auto; min-width: 0; }`);
-    expect(css).toContain(`${notStart} .composer-end { flex: none; }`);
-    expect(css).toContain(':where(html.phone) .composer:not([data-draft-kind="reply"]) .composer-end { flex: 1 1 100%; }');
+  it("keeps every composer's controls on one row, a draft's included, the model chip's text cut short before the mic and Send give way, and leaves out an inherited value's prefix", () => {
+    expect(css).toContain(':where(html.phone) .composer .composer-footer { flex-wrap: nowrap; }');
+    expect(css).toContain(':where(html.phone) .composer .composer-controls { flex: 1 1 auto; min-width: 0; }');
+    expect(css).toContain(':where(html.phone) .composer .composer-end { flex: none; }');
+    // No rule gives a draft's composer a second row.
+    expect(css).not.toContain('data-draft-kind');
     expect(css).toContain(':where(html.phone) .mp-chip-field .mp-from { display: none; }');
+  });
+
+  it("scrolls a draft's chips sideways in their own row above the composer, under a fade at the right edge, Cancel staying in view", () => {
+    expect(css).toMatch(/:where\(html\.phone\) \.draft-chips \{ flex-wrap: nowrap; overflow-x: auto;[^}]*mask-image: linear-gradient\(to right, #000 calc\(100% - 28px\), transparent\);/);
+    expect(css).toMatch(/\.draft-cancel \{ flex: none;/);
+    // The fade would hide a chip's sheet, which opens inside the row.
+    expect(css).toContain(':where(html.phone) .draft-chips:has(.dialog-backdrop) { -webkit-mask-image: none; mask-image: none; }');
   });
 
   it('runs every scroller to the bottom edge, padding the end of its content by the home indicator\'s inset unless a composer is below it', () => {

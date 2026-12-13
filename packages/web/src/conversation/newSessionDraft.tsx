@@ -1,14 +1,14 @@
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
-// session's first message, with the Harness and model chip (selector B), its Runs as line where the harness's modes switch; nothing starts
-// until that message is sent. The text and model choice are kept over a reload, the mode only for this start. The `newDraft` slice holds its
-// choices; only this module writes it.
+// session's first message, with the Harness and model chip (selector B) in the composer, its Runs as line where the harness's modes switch, and
+// Cancel in the row above it; nothing starts until that message is sent. The text and model choice are kept over a reload, the mode only for
+// this start. The `newDraft` slice holds its choices; only this module writes it.
 import type { ComponentProps } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { transient } from '../connection/request.js';
 import { chosenMode, harnessChoice, NO_HARNESS, withMode } from '../list/newSession.js';
-import { ModelPicker } from '../models/modelPicker.js';
+import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { RecentChoices } from '../models/recentChoices.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -88,16 +88,19 @@ export function newSessionDraft(
     label: 'Message',
     placeholder: () => 'First message of the new session…',
     button: () => null,
-    note: (shown, controls) => {
+    note: (shown) => {
       const draft = slice.get();
 
-      return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} cancel={controls.cancel} />;
+      return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} />;
     },
-    chips: (shown) => {
+    chips: () => null,
+    model: (shown) => {
       const draft = slice.get();
 
-      return draft === null ? null : <ModelPicker {...chip(draft, shown.phase !== 'editing')} />;
+      return draft === null ? null : chip(draft, shown.phase !== 'editing');
     },
+    // Cancel waits only while the send is on its way.
+    cancel: (shown, controls) => ({ disabled: shown.phase === 'sending', press: controls.cancel }),
     dictates: false,
     // Its first message is its prompt, so an empty box sends nothing, however asked.
     ready: (_shown, text) => text.trim() !== '' && slice.get()?.listed != null && harnessOf(slice.get()!) !== '',

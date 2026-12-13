@@ -1,5 +1,5 @@
 // The composer: its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
-// the footer's controls, and the notes above it; each control with its handler.
+// the footer's controls, a draft's row of chips above it, and the notes above that; each control with its handler.
 import type { ComponentProps, RefObject, VNode } from 'preact';
 import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
@@ -14,6 +14,7 @@ import type { Attached } from './attachments.js';
 import { QuestionsChip } from './cardLinks.js';
 import { ContextMeter } from './contextMeter.js';
 import type { DraftKind } from './drafts.js';
+import type { DraftCancel } from './kindDrafts.js';
 import type { NewDraft } from './newDraft.js';
 import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 
@@ -50,7 +51,7 @@ export interface ComposerView {
   send: boolean;
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
-  /** The running session's model chip, null for a session with no model to show or a draft of another kind. */
+  /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
   model: ComponentProps<typeof ModelPicker> | null;
   mic: ComponentProps<typeof MicButton> | null;
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
@@ -58,8 +59,9 @@ export interface ComposerView {
   label: string;
   /** The send button: null for Send's arrow; else a text button named for what it does, such as Start. */
   button: { readonly label: string; readonly title: string; readonly hidden?: boolean } | null;
-  /** The chips the draft's kind puts in the toolbar; null for none. */
+  /** A draft's chips and its Cancel, in a row above the composer; null for none. */
   chips: VNode | null;
+  cancel: DraftCancel | null;
   /** The box and the meter's host, which the composer's own code reads. */
   box: RefObject<HTMLTextAreaElement | null>;
   meterHost: RefObject<HTMLSpanElement | null>;
@@ -161,7 +163,10 @@ function Box({ view }: { view: ComposerView }) {
   );
 }
 
-/** The composer: its Sent line over the box; in the box the list, the files, the text and live words, and the footer's controls. */
+/**
+ * The composer: its Sent line and a draft's row of chips and Cancel over the box; in the box the list, the files, the text and live words, and
+ * the footer's controls.
+ */
 export function Composer({ view, actions }: { view: ComposerView; actions: ComposerActions }) {
   const picker = useRef<HTMLInputElement>(null);
   const menu = view.menu;
@@ -174,6 +179,18 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <span class="codicon codicon-check" aria-hidden="true"></span>
         <span>Sent. Its reply shows on the Agent tab.</span>
       </div>
+      {view.chips === null && view.cancel === null ? null : (
+        <div class="draft-choices">
+          <div class="draft-chips" role="group" aria-label="Choices">
+            {view.chips}
+          </div>
+          {view.cancel === null ? null : (
+            <button type="button" class="draft-cancel" data-action="draft-cancel" disabled={view.cancel.disabled} onClick={view.cancel.press}>
+              Cancel
+            </button>
+          )}
+        </div>
+      )}
       <div class="composer" data-draft-kind={view.kind}>
         <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : menu.list.kind === 'files' ? 'Files' : 'Slash commands'}>
           {menu === null ? null : <Menu list={menu.list} active={menu.active} />}
@@ -203,7 +220,6 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>
             {view.model === null ? null : <ModelPicker {...view.model} />}
-            {view.chips}
           </div>
           <div class="composer-end">
             <span class="composer-mic">{view.mic === null ? null : <MicButton {...view.mic} />}</span>
@@ -305,24 +321,22 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
 }
 
 /**
- * The note above the composer while New session in this work item…'s draft shows: that nothing has started yet, the warning of the harness it
- * starts in (such as a Signed out one's) or why none is offered, and Cancel, which goes back to the current session and starts nothing.
+ * The note above the composer while New session in this work item…'s draft shows, only with something to say: the session starting, a send
+ * with no answer, or the warning of the harness it starts in (such as a Signed out one's) or why none is offered.
  */
-export function DraftNote({ draft, phase, harness, cancel }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string; cancel(): void }) {
-  // Cancel waits only while the send is on its way.
+export function DraftNote({ draft, phase, harness }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string }) {
   const listed = draft.listed;
   const problem = listed?.error ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
+  const text = phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : problem;
+
+  if (text === null) {
+    return null;
+  }
 
   return (
-    <div class="session-note draft-note" role="status">
-      <span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>
-      <span class="session-note-text">
-        <span class="session-note-sentence">{phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : 'New session. It starts when you send the first message.'}</span>
-        {problem === null || phase !== 'editing' ? null : <span class="draft-warning"> {problem}</span>}
-      </span>
-      <button type="button" class="session-resume" disabled={phase === 'sending'} onClick={cancel}>
-        Cancel
-      </button>
+    <div class="session-note" role="status">
+      <span class={`codicon codicon-${phase === 'sending' ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${phase === 'sending' ? 'muted' : 'attention'}`} aria-hidden="true"></span>
+      <span class="session-note-text">{text}</span>
     </div>
   );
 }

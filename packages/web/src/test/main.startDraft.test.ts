@@ -249,14 +249,15 @@ describe("a not-started work item's start draft", () => {
     await type('My reply');
     await click('.conversation-head .actions, [data-action="actions"]');
     await click('.actions-menu [data-id="continue"]');
-    await vi.waitFor(() => expect(root.querySelector('#note .continue-fit')?.textContent).toBe(' About 40 tokens of messages; fits Codex.'));
-    expect([box().value, button().textContent, root.querySelector('#composer [data-action="continue-target"]')?.textContent]).toEqual(['', 'Continue', expect.stringContaining('Codex · GPT-9')]);
+    await vi.waitFor(() => expect(root.querySelector('#composer .draft-chips [data-action="continue-target"]')?.textContent).toContain('Codex · GPT-9'));
+    // A target that fits needs no note.
+    expect([box().value, button().textContent, root.querySelector('#note .continue-note')]).toEqual(['', 'Continue', null]);
     expect(posts.filter((one) => one.url.endsWith('/row-action'))).toEqual([]);
     // The reply it replaced is no note: the preview was asked with none, and the empty draft can go.
     expect(posts.filter((one) => one.url.endsWith('/handoff-preview')).map((one) => one.body['note'])).toEqual([undefined]);
     expect(button().disabled).toBe(false);
-    await click('#note .continue-note .session-resume');
-    expect([root.querySelector('#note .continue-note'), box().value]).toEqual([null, 'My reply']);
+    await click('#composer [data-action="draft-cancel"]');
+    expect([root.querySelector('#composer [data-action="continue-target"]'), box().value]).toEqual([null, 'My reply']);
     page.close();
   });
 
@@ -271,8 +272,8 @@ describe("a not-started work item's start draft", () => {
     act(() => void root.querySelector('#list .row:not(.draft-row)')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
     await flush();
     await click('#list .row-menu [data-id="continue"]');
-    await vi.waitFor(() => expect(root.querySelector('#note .continue-fit')?.textContent).toBe(' About 40 tokens of messages; fits Codex.'));
-    expect([root.querySelector('.new-session-head'), root.querySelector('#composer [data-action="continue-target"]')?.textContent, button().textContent]).toEqual([null, expect.stringContaining('Codex · GPT-9'), 'Continue']);
+    await vi.waitFor(() => expect(root.querySelector('#composer [data-action="continue-target"]')?.textContent).toContain('Codex · GPT-9'));
+    expect([root.querySelector('.new-session-head'), button().textContent]).toEqual([null, 'Continue']);
     expect(root.querySelector('button.picker')?.textContent).toContain('Fix it');
     page.close();
   });
@@ -287,15 +288,17 @@ describe("a not-started work item's start draft", () => {
     await flush();
     await click('.conversation-head .actions, [data-action="actions"]');
     await click('.actions-menu [data-id="change-start"]');
-    // Seeded from the work item: its guidance in the box, its model in the chip; no Environment chip, no prompt strip.
-    expect([box().value, button().textContent, root.querySelector('#composer [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]'), root.querySelector('#note .start-strip')]).toEqual([
+    // Seeded from the work item: its guidance in the box, its model in the composer's chip; no Environment chip, no prompt strip.
+    expect([box().value, button().textContent, root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]'), root.querySelector('#note .start-strip')]).toEqual([
       'Be brief.',
       'Save',
       expect.stringContaining('Sonnet 9'),
       null,
       null,
     ]);
-    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Queued. Change how it starts; it applies when it starts. Waits: Claude is signed out.');
+    // The note says only why it waits; Playbook is in the row above the composer, with Cancel.
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out.');
+    expect([...root.querySelectorAll('#composer .draft-choices button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-playbook', 'draft-cancel']);
     await click('#composer [data-action="start-playbook"]');
     expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['dev:buildnow', 'dev:fix']);
     await click('.start-choice-menu [data-value="dev:fix"]');
@@ -305,8 +308,8 @@ describe("a not-started work item's start draft", () => {
     // The scheduler started it first: the draft stays with why.
     act(() => rowAnswers!.shift()!({ status: 409, body: { error: 'It started before your change; its session runs as it was.' } }));
     await flush();
-    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Queued. Change how it starts; it applies when it starts. Waits: Claude is signed out. It started before your change; its session runs as it was.');
-    await click('#note .start-note [data-action="start-cancel"]');
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out. It started before your change; its session runs as it was.');
+    await click('#composer [data-action="draft-cancel"]');
     expect([root.querySelector('#note .start-note'), button().textContent]).toEqual([null, expect.not.stringContaining('Save')]);
     page.close();
   });

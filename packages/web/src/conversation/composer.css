@@ -1,5 +1,5 @@
 /* The composer (composer.tsx): its box and footer, attachments, the mic, the @ and / menu, the
-   questions-waiting chip, and the notes above it. The fill is lifted off the side bar by 7% of the foreground in dark themes,
+   questions-waiting chip, a draft's row of chips, and the notes above it. The fill is lifted off the side bar by 7% of the foreground in dark themes,
    halfway between the side bar and the input colour of Dark Modern and level with neither, and takes the input colour in light ones, white on the
    conversation's grey, as 2026 Light's chat input is. */
 :root {
@@ -65,10 +65,28 @@
 #note { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 940px); margin: 0 auto; padding: 0 var(--vc-pane-padding); }
 .session-note { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); }
 .session-note-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-/* A draft's note (New session in this work item, Continue) wraps its controls when the row is too narrow. A harness's warning, and Continue's
-   fit when it does not fit, take the attention colour. */
-.draft-note { flex-wrap: wrap; row-gap: var(--vc-space); }
-.draft-warning, .continue-fit.fails { color: var(--vc-warning); }
+/* A draft's chips (New session, a start, Continue) in a row of their own above the composer, which so stays one row as a reply's does, and
+   Cancel at its end, a plain text button, as the chips' borders mean "opens a menu". The chips wrap; on a phone they scroll sideways under
+   a fade at the right edge, Cancel staying in view. A row with neither shows nothing. */
+.draft-choices { display: flex; align-items: flex-start; gap: var(--vc-gap-inline); margin: 0 0 calc(var(--vc-space) * 1.5);
+  &:has(> .draft-chips:empty):not(:has(> .draft-cancel)) { display: none; }
+}
+.draft-chips { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); min-width: 0;
+  & .bar-dropdown { flex-shrink: 0; }
+}
+.draft-cancel { flex: none; margin-left: auto; height: var(--vc-control-height-compact); padding: 0 calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer; min-height: var(--vc-target, auto);
+  @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
+  /* A press shows the same fill on a touch screen, which has no hover. */
+  &:active:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+  &:disabled { cursor: not-allowed; opacity: 0.4; }
+}
+:where(html.phone) .draft-choices { align-items: center; padding: 0 calc(var(--vc-space) * 2); }
+/* stylelint-disable-next-line color-no-hex */
+:where(html.phone) .draft-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  &::-webkit-scrollbar { display: none; }
+  /* A chip's sheet opens inside the row, so the fade goes while one is open, or it would fade the sheet too. */
+  &:has(.dialog-backdrop) { -webkit-mask-image: none; mask-image: none; }
+}
 /* A default button (emphasis where the note's action resumes or goes to a session), so the header's main control stays the page's one primary button. */
 .session-resume { flex: none; min-height: var(--vc-target, var(--vc-control-height)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
@@ -157,9 +175,6 @@
 @media (max-width: 600px) {
   #composer, #note { padding: 0; }
   .session-note { border-left: none; border-right: none; border-radius: 0; }
-  /* New session in this work item's draft note keeps its mark, a warning, the Mode list and Cancel; its sentence stays for a screen reader. */
-  .draft-note:not(.continue-note) .session-note-sentence { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .draft-note .session-resume { margin-left: auto; }
   .composer-sent { padding: 0 calc(var(--vc-space) * 3); }
 }
 /* A phone on its side has under 430 px of height, so the timeline gets most of it (S1 in the 2026-11-26 UI pass): the header and the tab strip
@@ -282,19 +297,10 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
 .start-strip-foot { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); }
 .start-strip-hint { flex: 1; min-width: 0; color: var(--vc-muted); }
-/* On a phone a reply's footer stays on one row, the model chip's text cut short with an ellipsis before the mic and Send give way; a draft with
-   its own chips (New session, Start and the rest) keeps two rows (below). */
-:where(html.phone) .composer[data-draft-kind="reply"] {
+/* On a phone the footer stays on one row for every kind of draft, its chips being in their own row above the composer: the model chip's text
+   is cut short with an ellipsis before the mic and Send, or a draft's Start, give way. */
+:where(html.phone) .composer {
   & .composer-footer { flex-wrap: nowrap; }
   & .composer-controls { flex: 1 1 auto; min-width: 0; }
   & .composer-end { flex: none; }
-}
-/* On a phone a draft's chips scroll sideways in their row, and its Start (or Change start…'s Save) takes the full width below them, naming where it starts. */
-:where(html.phone) .composer:not([data-draft-kind="reply"]) {
-  & .composer-footer { flex-wrap: wrap; row-gap: var(--vc-space); }
-  & .composer-controls { min-width: 0; overflow-x: auto; flex: 1 1 0;
-    & > *, & .bar-dropdown { flex-shrink: 0; }
-  }
-  & .composer-end { flex: 1 1 100%; }
-  & .send.send-text { flex: 1 1 auto; }
 }

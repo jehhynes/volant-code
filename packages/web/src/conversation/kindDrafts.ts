@@ -1,12 +1,13 @@
 // The composer's drafts of kinds other than the reply, such as New session in this work item… and a start, each kept on the device apart from
 // the reply and from each other (drafts.ts). The `kindDraft` slice holds the one shown; only this module writes it and the kept drafts of these kinds. Each
-// kind's spec, added with `register`, decides the composer's note, its chips, its box's name and placeholder, its button, whether the box can be
+// kind's spec, added with `register`, decides the composer's note, its chips, its model chip, its Cancel, its box's name and placeholder, its button, whether the box can be
 // sent, and what a send does; this module gives every kind the same draft rules: one send at a time with the draft's opId, read-only from the
 // send until its answer, even over a reload; kept with why when refused, with a new opId for the next send, since the server keeps a refusal
 // by its opId; and, with no answer, read-only until Cancel drops it. Nothing is sent
 // again by itself: the server keeps an operation by its sign-in, which the page cannot tell has stayed the same, so a send again could be taken
 // as new.
-import type { VNode } from 'preact';
+import type { ComponentProps, VNode } from 'preact';
+import type { ModelPicker } from '../models/modelPicker.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import type { DraftKind, DraftTarget, KeptDraft } from './drafts.js';
@@ -40,6 +41,12 @@ export interface DraftControls {
   setText(text: string): void;
 }
 
+/** Cancel in a draft's row: what a press does, and whether it waits, as while a send is on its way. */
+export interface DraftCancel {
+  readonly disabled: boolean;
+  press(): void;
+}
+
 /** A kind's part of the composer while its draft shows. */
 export interface DraftKindSpec {
   readonly kind: OtherKind;
@@ -48,9 +55,14 @@ export interface DraftKindSpec {
   placeholder(draft: ShownDraft): string;
   /** The composer's button: null keeps Send's arrow; else a text button, such as Start, Continue or Save, left out while `hidden`. */
   button(draft: ShownDraft): { readonly label: string; readonly title: string; readonly hidden?: boolean } | null;
-  /** The note above the composer, and the chips in its toolbar; null for none. */
+  /** The note above the composer, only for something the operator needs to know, such as a problem or a send on its way; null for none. */
   note(draft: ShownDraft, controls: DraftControls): VNode | null;
+  /** The chips in the row above the composer; null for none. */
   chips(draft: ShownDraft, controls: DraftControls): VNode | null;
+  /** The Harness and model chip in the composer, where a reply has its own; null or left out for none. */
+  model?(draft: ShownDraft): ComponentProps<typeof ModelPicker> | null;
+  /** Cancel at the end of the chips' row, and whether it waits; null for none now. */
+  cancel(draft: ShownDraft, controls: DraftControls): DraftCancel | null;
   /** Whether the box takes dictation: the mic and a hold, whose release sends as in a reply. */
   readonly dictates: boolean;
   /** Whether the box's text, with dictated words that may still change, can be sent now. */

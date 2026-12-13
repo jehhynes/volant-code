@@ -22,6 +22,7 @@ function draftsWith(change: Partial<DraftKindSpec> = {}, connected = { on: true 
     button: () => null,
     note: () => null,
     chips: () => null,
+    cancel: () => null,
     dictates: true,
     ready: () => true,
     send: (draft, text, dictated) => (sent.push({ opId: draft.opId, text, dictated }), new Promise((resolve) => answers.push(resolve))),

@@ -475,12 +475,13 @@ export function composerFeature(
           attach: replies(),
           send: canSend(),
           meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
-          model: spec === null ? withContinue(models.chip()) : null,
+          model: spec === null ? withContinue(models.chip()) : (spec.model?.(draft!) ?? null),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec?.label ?? 'Message',
           button: spec === null ? null : spec.button(draft!),
           chips: spec === null ? null : spec.chips(draft!, controls),
+          cancel: spec === null ? null : spec.cancel(draft!, controls),
           box,
           meterHost,
         }}
@@ -1202,13 +1203,13 @@ export function composerFeature(
     hidden,
     Shows,
     /**
-     * The note above the composer while a draft of another kind shows, such as New session in this work item…'s with its harness switch, Model
-     * list and Cancel; null without one. The page draws it, since the ended or earlier session's note shares its place.
+     * The note above the composer while a draft of another kind shows, such as a harness's warning, empty while it has nothing to say; null
+     * without a draft. The page draws it, since the ended or earlier session's note shares its place and does not show under a draft.
      */
     draftNote(): VNode | null {
       const spec = other();
 
-      return spec === null ? null : spec.note(kinds.get()!, controls);
+      return spec === null ? null : (spec.note(kinds.get()!, controls) ?? <></>);
     },
 
     // ---- Commands ----

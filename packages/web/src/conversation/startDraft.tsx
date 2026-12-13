@@ -1,7 +1,7 @@
 // A not-started work item's start draft: the `start` kind of the composer's drafts (kindDrafts.ts), which the composer shows while the selected
-// row offers Start. Its box holds the guidance, or an ad-hoc work item's prompt, or the prompt the operator chose to edit; its toolbar the
-// Playbook chip and the Harness and model chip (selector B across the environment's harnesses, with Runs as where the harness's modes switch);
-// the strip above the box the playbook's prompt.
+// row offers Start. Its box holds the guidance, or an ad-hoc work item's prompt, or the prompt the operator chose to edit; the row above the
+// composer its Environment and Playbook chips; the composer the Harness and model chip (selector B across the environment's harnesses, with Runs
+// as where the harness's modes switch); the strip above that row the playbook's prompt.
 // Start goes through the draft's one send: `row-action` Start in the row's own environment, or `start-ticket` where the row starts its ticket in
 // another. The chips' choices live only in this page, by work item, and reset on a reload or a start (operator decision 2026-12-12); the box's
 // text is kept as composer text is, with whether it is an edited prompt. The `startDraft` slice holds them; only this module writes it.
@@ -26,7 +26,8 @@ import { byTriage } from '../list/startTargets.js';
 import type { StartPlace } from '../list/startTargets.js';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { effective, ModelPicker } from '../models/modelPicker.js';
+import { effective } from '../models/modelPicker.js';
+import type { ModelPicker } from '../models/modelPicker.js';
 import type { Inherited } from '../models/modelPicker.js';
 import { choiceText } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
@@ -441,13 +442,20 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     placeholder: (shown) => (adhoc(rowOf(shown.target.item)) || slice.get().edited !== null ? 'The prompt the session runs' : 'Guidance for the session (optional)'),
     button: (shown) => {
       const machine = elsewhere(shown.target.item, rowOf(shown.target.item));
-      const label = machine === null ? 'Start' : `Start in ${machine}`;
 
-      // No Start shows while a start is on its way or waits for an answer; the note says which.
-      return { label, title: `${label} (Enter)`, hidden: shown.phase !== 'editing' };
+      // The Environment chip names where it starts; the tooltip says so too. No Start shows while a start is on its way or waits for an answer;
+      // the note says which.
+      return { label: 'Start', title: `${machine === null ? 'Start' : `Start in ${machine}`} (Enter)`, hidden: shown.phase !== 'editing' };
     },
     note: (shown, controls) => <StartNote shown={shown} controls={controls} />,
     chips: (shown) => <StartChips shown={shown} />,
+    model: (shown) => {
+      const row = rowOf(shown.target.item);
+
+      return row === null ? null : modelChip(shown.target.item, row, shown.phase !== 'editing');
+    },
+    // Change start… always has Cancel, waiting while its save is on its way; a start, only once it went with no answer, to drop it.
+    cancel: (shown, controls) => (shown.target.kind === 'change-start' ? { disabled: shown.phase === 'sending', press: controls.cancel } : shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: true,
     ready: (shown, text) => problem(shown.target.item, text) === null,
     async send(shown, text) {
@@ -667,7 +675,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       <>
         {shown.target.kind === 'start' ? <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} /> : null}
         {adhoc(row) ? null : <PlaybookChip item={shown.target.item} row={row} frozen={frozen} />}
-        <ModelPicker {...modelChip(shown.target.item, row, frozen)} />
       </>
     );
   }
@@ -693,24 +700,15 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const reading = shown.phase === 'editing' && listing && failed === null;
     const problemNote = shown.phase === 'editing' && listing ? (failed ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`) : pending;
     const spins = shown.phase === 'sending' || reading;
-    // Change start… always says what it changes, with why the work item waits, such as a signed-out harness, and Cancel.
-    const note = changes ? ['Queued. Change how it starts; it applies when it starts.', row?.issue?.text ?? null, problemNote].filter((one) => one !== null).join(' ') : problemNote;
+    // Change start… says why the work item waits, such as a signed-out harness.
+    const note = (changes ? [row?.issue?.text ?? null, problemNote].filter((one) => one !== null).join(' ') : problemNote) || null;
 
     return (
       <>
         {note === null ? null : (
           <div class="session-note start-note" role="status">
-            <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : changes ? 'edit' : 'warning'} state-icon tone-${spins || changes ? 'muted' : 'attention'}`} aria-hidden="true"></span>
+            <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${spins ? 'muted' : 'attention'}`} aria-hidden="true"></span>
             <span class="session-note-text">{note}</span>
-            {changes ? (
-              <button type="button" class="session-resume" data-action="start-cancel" disabled={shown.phase === 'sending'} onClick={controls.cancel}>
-                Cancel
-              </button>
-            ) : shown.phase === 'unknown' ? (
-              <button type="button" class="session-resume" data-action="start-cancel" onClick={controls.cancel}>
-                Cancel
-              </button>
-            ) : null}
             {shown.phase === 'editing' && row !== null && gone(item, row) !== null ? (
               <button type="button" class="session-resume" data-action="start-environment-reset" onClick={() => choose(item, { environment: null })}>
                 Reset

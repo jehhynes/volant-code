@@ -21,7 +21,7 @@ import { recentChoices } from '../models/recentChoices.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
-import { folderLabel, NewSessionChips, NewSessionNote, RUN_AS } from './newSessionChips.js';
+import { folderLabel, NewSessionChips, newSessionModel, NewSessionNote, RUN_AS } from './newSessionChips.js';
 import type { RunAs } from './newSessionChips.js';
 
 /** How long after the last key the draft asks the server about a typed folder. */
@@ -112,9 +112,11 @@ export interface NewSessionForm {
   readonly notice: string | null;
   /** Why the environment's harnesses or folders were not read, which Retry reads again; null while they are, or were. */
   readonly failed: string | null;
+  /** Whether Cancel asks to discard the draft and its message. */
+  readonly asking: boolean;
 }
 
-const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', run: 'now', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
+const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', run: 'now', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null, asking: false };
 const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
@@ -486,12 +488,19 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     label: 'First message',
     placeholder: () => 'First message…',
     button: (draft) => {
-      const label = slice.get() === null ? 'Start' : buttonOf(slice.get()!);
+      const form = slice.get();
+      const label = form === null ? 'Start' : buttonOf(form);
 
-      return { label, title: label === 'Start' ? 'Start (Enter with a message)' : `${label} (Enter)`, hidden: draft.phase !== 'editing' };
+      // A schedule runs in the managing environment, which only the tooltip names.
+      const title = label === 'Run' ? `Run ${form!.schedule} in ${api.manager()?.name ?? 'the managing environment'} (Enter)` : label === 'Start' ? 'Start (Enter with a message)' : `${label} (Enter)`;
+
+      return { label, title, hidden: draft.phase !== 'editing' };
     },
-    note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft, text: typed }) as VNode)),
+    note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft }) as VNode)),
     chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing', text: typed }) as VNode)),
+    model: (draft) => (slice.get() === null ? null : newSessionModel(api, slice.get()!, draft.phase !== 'editing')),
+    // Cancel asks first while the box holds a message; it waits while the send is on its way.
+    cancel: (draft) => ({ disabled: draft.phase === 'sending', press: () => (typed.trim() === '' ? api.discard() : update({ asking: true })) }),
     dictates: true,
     emptyByButton: true,
     off: () => (slice.get()?.schedule ? 'The schedule runs its own prompt.' : null),
@@ -611,6 +620,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     setMode: (mode: SessionMode): void => choose({ mode }),
     /** Run as: how a message runs, or with null a schedule's Run now. */
     setRun: (run: RunAs | null, schedule = ''): void => choose(run === null ? { schedule } : { run, schedule: '' }),
+    /** Keep: Cancel's question goes, and the draft stays. */
+    keep: (): void => update({ asking: false }),
     /** Cancel: the draft goes from the device and from the conversation's place, which shows what it covered. Not while it is on its way. */
     discard: (): void => {
       if (!cover.isNew() || shown()?.phase === 'sending') return;

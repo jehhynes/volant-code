@@ -1,13 +1,14 @@
-// The list header's New session draft's chips and note (newSession.ts): Project while several are checked, Environment, Folder, Harness and model
-// with Runs as, and Run as with each schedule's Run now; the note says what the draft is, what stops it and how it is going, with Cancel.
-import type { ComponentChildren } from 'preact';
+// The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
+// checked, Environment, Folder and Run as with each schedule's Run now; in the composer Harness and model with Runs as; the note says what stops
+// the draft, warns, asks before Cancel discards a message, or how its send is going.
+import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { ChoiceChip } from '../conversation/choiceChip.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
 import type { ShownDraft } from '../conversation/kindDrafts.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { ModelPicker } from '../models/modelPicker.js';
+import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
@@ -140,8 +141,8 @@ function FolderChip({ session, form, frozen }: { session: NewSessionApi; form: N
 
 /**
  * The chips: Project first while several projects are checked, empty until chosen, with no other chip before it; then Environment, since the
- * folders and harnesses offered are that environment's, then Folder, Harness and model, and Run as; a schedule's Run now, which runs in the
- * managing environment, leaves Run as alone.
+ * folders and harnesses offered are that environment's, then Folder and Run as; a schedule's Run now, which runs in the managing environment,
+ * leaves Run as alone.
  */
 export function NewSessionChips({ session, form, frozen, text }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean; text: string }) {
   const projects = session.projects();
@@ -193,11 +194,6 @@ function ProjectChips({ session, form, frozen, text }: { session: NewSessionApi;
 
   if (scheduled) return run;
 
-  const listed = form.listed;
-  const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, ...(listed?.warnings[mark.id] === undefined ? {} : { warning: listed.warnings[mark.id] }), list: listed?.lists[mark.id] ?? null }));
-  const harness = session.harnessOf(form);
-  const base = listed?.base ?? '';
-  const modes = listed?.modes[harness];
   const environments: ChipValue[] = places.map((one) => ({ value: one.address, label: one.name, note: null, icon: <MachineIcon icon={one.icon ?? 'vm'} /> }));
 
   // A kept environment the page no longer reaches still names the chip, so another can be chosen.
@@ -210,21 +206,32 @@ function ProjectChips({ session, form, frozen, text }: { session: NewSessionApi;
         <ChoiceChip name="Environment" icon="vm" action="new-environment" values={environments} chosen={address} frozen={frozen} onChoose={(value) => value !== null && session.chooseEnvironment(value)} />
       )}
       <FolderChip session={session} form={form} frozen={frozen} />
-      <ModelPicker
-        harnesses={harnesses}
-        value={form.choice}
-        inherited={base === '' ? null : { label: 'Default', choice: listed?.defaults[base] ?? { harness: base } }}
-        defaults={listed?.defaults ?? {}}
-        variant="chip"
-        speeds
-        disabled={frozen || listed === null}
-        recent={session.recent()}
-        {...(modes == null ? {} : { runsAs: { mode: form.mode === '' ? modes.default : form.mode, refusal: null, set: session.setMode } })}
-        onChange={session.setChoice}
-      />
       {run}
     </>
   );
+}
+
+/** The Harness and model chip in the composer, selector B across the environment's harnesses; none before a project or for a schedule's run. */
+export function newSessionModel(session: NewSessionApi, form: NewSessionForm, frozen: boolean): ComponentProps<typeof ModelPicker> | null {
+  if (session.projectOf(form) === null || form.schedule !== '') return null;
+
+  const listed = form.listed;
+  const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, ...(listed?.warnings[mark.id] === undefined ? {} : { warning: listed.warnings[mark.id] }), list: listed?.lists[mark.id] ?? null }));
+  const base = listed?.base ?? '';
+  const modes = listed?.modes[session.harnessOf(form)];
+
+  return {
+    harnesses,
+    value: form.choice,
+    inherited: base === '' ? null : { label: 'Default', choice: listed?.defaults[base] ?? { harness: base } },
+    defaults: listed?.defaults ?? {},
+    variant: 'chip',
+    speeds: true,
+    disabled: frozen || listed === null,
+    recent: session.recent(),
+    ...(modes == null ? {} : { runsAs: { mode: form.mode === '' ? modes.default : form.mode, refusal: null, set: session.setMode } }),
+    onChange: session.setChoice,
+  };
 }
 
 /** One line of the note, with its icon and any buttons. */
@@ -239,22 +246,15 @@ function NoteLine({ icon, spin = false, tone = 'muted', children, buttons = null
 }
 
 /**
- * The note above the composer: that this is a new session kept on the device, or where a schedule runs, with Cancel, which asks first while the
- * box has text; then what stops the draft or warns, or how its send is going.
+ * The note above the composer, only with something to say: Cancel's question while the box has text, how its send is going, the harnesses and
+ * folders being read, or what stops the draft or warns.
  */
-export function NewSessionNote({ session, form, draft, text }: { session: NewSessionApi; form: NewSessionForm; draft: ShownDraft; text: string }) {
-  const [asking, setAsking] = useState(false);
-  const manager = session.manager();
+export function NewSessionNote({ session, form, draft }: { session: NewSessionApi; form: NewSessionForm; draft: ShownDraft }) {
   const address = session.addressOf(form);
   const chosen = session.projectOf(form) !== null;
-  const cancel = (
-    <button type="button" class="session-resume" data-action="new-cancel" disabled={draft.phase === 'sending'} onClick={() => (text.trim() === '' ? session.discard() : setAsking(true))}>
-      Cancel
-    </button>
-  );
 
   if (draft.phase === 'sending') return <NoteLine icon="loading" spin>{form.schedule === '' ? 'Starting…' : 'Running…'}</NoteLine>;
-  if (asking) {
+  if (form.asking) {
     return (
       <NoteLine
         icon="warning"
@@ -264,7 +264,7 @@ export function NewSessionNote({ session, form, draft, text }: { session: NewSes
             <button type="button" class="session-resume emphasis danger" data-action="new-discard" onClick={() => session.discard()}>
               Discard
             </button>
-            <button type="button" class="session-resume" data-action="new-keep" onClick={() => setAsking(false)}>
+            <button type="button" class="session-resume" data-action="new-keep" onClick={() => session.keep()}>
               Keep
             </button>
           </>
@@ -275,7 +275,7 @@ export function NewSessionNote({ session, form, draft, text }: { session: NewSes
     );
   }
 
-  if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention" buttons={cancel}>{draft.error ?? 'It was sent with no answer, so it may have been made.'}</NoteLine>;
+  if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention">{draft.error ?? 'It was sent with no answer, so it may have been made.'}</NoteLine>;
 
   const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? session.problem(form);
   const reading = chosen && form.schedule === '' && form.listed === null && form.failed === null;
@@ -284,13 +284,6 @@ export function NewSessionNote({ session, form, draft, text }: { session: NewSes
 
   return (
     <>
-      <NoteLine icon={form.schedule === '' ? 'add' : 'info'} buttons={cancel}>
-        <span class="session-note-sentence">
-          {form.schedule === ''
-            ? 'New session. Kept on this device until you send it or cancel it.'
-            : `Runs ${form.schedule} in ${manager?.name ?? 'the managing environment'}, the managing environment, with its own playbook and folder.${text.trim() === '' ? '' : ' Your message is kept.'}`}
-        </span>
-      </NoteLine>
       {reading ? <NoteLine icon="loading" spin>{`Reading ${session.nameOf(address)}'s harnesses and folders…`}</NoteLine> : null}
       {(problem ?? warning) === null ? null : (
         <NoteLine

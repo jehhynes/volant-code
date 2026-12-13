@@ -42,7 +42,7 @@ const drawn = (drafts: ReturnType<typeof kindDrafts>) => {
 };
 
 describe('Continue in another harness…', () => {
-  it("chooses the preview's first target that fits, says what Continue does and the fit, and offers the targets that do not fit disabled", async () => {
+  it("chooses the preview's first target that fits, with no note while it fits, offers the targets that do not fit disabled, and has Cancel", async () => {
     const asked: Array<Record<string, unknown>> = [];
     const { drafts, draft, open } = draftOver({ callRoute: async (_route, input) => (asked.push(input), { value: PREVIEW }), callRetrying: async () => ({ value: {} }) });
 
@@ -52,11 +52,21 @@ describe('Continue in another harness…', () => {
 
     const host = drawn(drafts);
 
-    expect(host.querySelector('.continue-note')?.textContent).toContain('leaving out tool results and attached files');
-    expect(host.querySelector('.continue-fit')?.textContent).toBe(' gpt-9 fits');
+    expect(host.querySelector('.continue-note')).toBeNull();
     expect(host.querySelector('[data-action="continue-target"]')?.textContent).toContain('Codex · GPT-9');
     expect(drafts.ready('')).toBe(true);
     expect(drafts.spec()!.button(drafts.get()!)).toMatchObject({ label: 'Continue' });
+    expect(drafts.spec()!.cancel(drafts.get()!, { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} })).toMatchObject({ disabled: false });
+  });
+
+  it('says why Continue cannot go in its note: a target that does not fit, or no preview yet', async () => {
+    const { drafts, draft, open } = draftOver({ callRoute: async () => ({ value: { ...PREVIEW, targets: [target('gpt-8', false)], chosen: 'codex gpt-8' } }), callRetrying: async () => ({ value: {} }) });
+
+    open();
+    expect(drawn(drafts).querySelector('.continue-note')?.textContent).toBe('Reading the conversation…');
+    await vi.waitFor(() => expect(draft.get().preview?.answer).not.toBeNull());
+    expect(drawn(drafts).querySelector('.continue-note')?.textContent).toBe('gpt-8 does not fit');
+    expect(drafts.ready('')).toBe(false);
   });
 
   it('asks the preview again with the note once typing stops, and waits for it before Continue can go', async () => {

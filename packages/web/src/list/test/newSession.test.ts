@@ -78,7 +78,9 @@ describe("the list header's New session draft", () => {
   const note = () => [...root.querySelectorAll('#note .new-session-note .session-note-text')].map((one) => one.textContent);
   const sent = (command: string) => posts.filter((post) => post.url.endsWith(`/${command}`)).map((post) => post.body);
   const draftRow = () => root.querySelector('.draft-row');
-  const chips = () => [...root.querySelectorAll('#composer .composer-controls .start-chip, #composer .composer-controls [data-action="model-picker"]')].map((one) => one.textContent);
+  /** The chips in the row above the composer, and the model chip in the composer. */
+  const chips = () => [...root.querySelectorAll('#composer .draft-chips .start-chip')].map((one) => one.textContent);
+  const model = () => root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent ?? null;
   /** Starts the page with work item 1 in the list, and its header with `patch`. */
   const open = async (patch: Partial<PageHeader> = {}): Promise<{ page: ReturnType<typeof start>['page']; source: FakeSource }> => {
     window.innerWidth = 1440;
@@ -98,10 +100,11 @@ describe("the list header's New session draft", () => {
 
     await click('[data-action="list-new-session"]');
     expect(root.querySelector('.new-session-head .title')?.textContent).toBe('New session');
-    expect(note()).toEqual(['New session. Kept on this device until you send it or cancel it.']);
+    // Nothing to warn of: no note; Cancel ends the row of chips above the composer.
+    expect(note()).toEqual([]);
     expect([draftRow()?.textContent, draftRow()?.classList.contains('selected')]).toEqual(['New sessionwidgetsDraft', true]);
-    // One environment: nothing to choose, so no Environment chip.
-    expect(chips()).toEqual(['widgets', 'Default: Sonnet 5', 'Interactive']);
+    // One environment: nothing to choose, so no Environment chip; the model chip is in the composer, as a reply's is.
+    expect([chips(), model(), root.querySelector('#composer .draft-choices > [data-action="draft-cancel"]')?.textContent]).toEqual([['widgets', 'Interactive'], 'Default: Sonnet 5', 'Cancel']);
     expect([box().placeholder, button()?.textContent, button()?.disabled]).toEqual(['First message…', 'Start', false]);
 
     await enter();
@@ -166,7 +169,7 @@ describe("the list header's New session draft", () => {
     await click('.draft-row');
     expect([box().value, chips()[0]]).toEqual(['Look at the logs.', 'widgets']);
     // Its message counts at once: Cancel asks first.
-    await click('[data-action="new-cancel"]');
+    await click('[data-action="draft-cancel"]');
     expect(note()).toEqual(['Discard this draft and its message?']);
     second.page.close();
   });
@@ -176,17 +179,17 @@ describe("the list header's New session draft", () => {
 
     await click('[data-action="list-new-session"]');
     await type('Keep this?');
-    await click('[data-action="new-cancel"]');
+    await click('[data-action="draft-cancel"]');
     expect(note()).toEqual(['Discard this draft and its message?']);
     await click('[data-action="new-keep"]');
     expect(box().value).toBe('Keep this?');
-    await click('[data-action="new-cancel"]');
+    await click('[data-action="draft-cancel"]');
     await click('[data-action="new-discard"]');
     expect([draftRow(), root.querySelector('.new-session-head')]).toEqual([null, null]);
 
     await click('[data-action="list-new-session"]');
     expect(box().value).toBe('');
-    await click('[data-action="new-cancel"]');
+    await click('[data-action="draft-cancel"]');
     expect(draftRow()).toBeNull();
     page.close();
   });
@@ -210,7 +213,7 @@ describe("the list header's New session draft", () => {
     await flush();
     act(() => void vi.advanceTimersByTime(FOLDER_CHECK_MS));
     await flush();
-    expect([chips()[0], note()[1], button()?.disabled]).toEqual(['nowhere', 'D:/nowhere does not exist.', true]);
+    expect([chips()[0], note()[0], button()?.disabled]).toEqual(['nowhere', 'D:/nowhere does not exist.', true]);
 
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/tools', parent: 'D:/git', folders: [], more: false } };
     await click('#composer [data-action="new-folder"]');
@@ -221,7 +224,7 @@ describe("the list header's New session draft", () => {
     await click('[data-action="list-browse-use"]');
     act(() => void vi.advanceTimersByTime(FOLDER_CHECK_MS));
     await flush();
-    expect([root.querySelector('#list-dialog .dialog'), chips()[0], note(), button()?.disabled]).toEqual([null, 'tools', ['New session. Kept on this device until you send it or cancel it.'], false]);
+    expect([root.querySelector('#list-dialog .dialog'), chips()[0], note(), button()?.disabled]).toEqual([null, 'tools', [], false]);
     page.close();
   });
 
@@ -233,8 +236,9 @@ describe("the list header's New session draft", () => {
     await type('Kept for later.');
     await click('#composer [data-action="new-run-as"]');
     await click('.start-choice-menu [data-value="schedule:nightly"]');
-    expect([chips(), box().value, box().disabled, box().placeholder, button()?.textContent]).toEqual([['Run nightly now'], '', true, 'The schedule runs its own prompt.', 'Run']);
-    expect(note()[0]).toBe('Runs nightly in This computer, the managing environment, with its own playbook and folder. Your message is kept.');
+    expect([chips(), model(), box().value, box().disabled, box().placeholder, button()?.textContent]).toEqual([['Run nightly now'], null, '', true, 'The schedule runs its own prompt.', 'Run']);
+    // Run's tooltip names where the schedule runs; no note says it.
+    expect([button()?.title, note()]).toEqual(['Run nightly in This computer (Enter)', []]);
     await click('#composer [data-action="new-run-as"]');
     await click('.start-choice-menu [data-value="now"]');
     expect(box().value).toBe('Kept for later.');
@@ -244,7 +248,7 @@ describe("the list header's New session draft", () => {
     // The schedule goes from settings.json: nothing runs, and the note says why.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ schedules: [] }) });
     await flush();
-    expect([button()?.disabled, note()[1]]).toEqual([true, 'The schedule nightly is no longer in settings.json. Choose another Run as.']);
+    expect([button()?.disabled, note()[0]]).toEqual([true, 'The schedule nightly is no longer in settings.json. Choose another Run as.']);
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] }) });
     await flush();
     await click('#composer .send');
@@ -261,12 +265,12 @@ describe("the list header's New session draft", () => {
     await click('[data-action="list-new-session"]');
     await type('Go.');
     await enter();
-    expect([note()[1], box().value]).toEqual(['The folder is not a git repository.', 'Go.']);
+    expect([note()[0], box().value]).toEqual(['The folder is not a git repository.', 'Go.']);
 
     // A sign-in the server refused made nothing either.
     answers['/page-new-session'] = { status: 401, body: { error: 'Signed out.' } };
     await enter();
-    expect([note()[1], box().readOnly]).toEqual(['This device is signed out.', false]);
+    expect([note()[0], box().readOnly]).toEqual(['This device is signed out.', false]);
 
     answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/widgets', run: 'now' } };
     await enter();
@@ -277,7 +281,7 @@ describe("the list header's New session draft", () => {
     await enter();
     expect(sent('page-new-session')).toHaveLength(3);
     // Cancel asks first, as the message may not have been made.
-    await click('[data-action="new-cancel"]');
+    await click('[data-action="draft-cancel"]');
     await click('[data-action="new-keep"]');
     expect(box().value).toBe('Go.');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/page-new-session answered in another form: workItemId: /));
@@ -306,10 +310,10 @@ describe("the list header's New session draft", () => {
     await flush();
     answers[HARNESS_LIST.path] = { status: 503, body: { error: 'The server is restarting.' } };
     await click('[data-action="list-new-session"]');
-    expect([draftRow()?.textContent, note()[1], button()?.disabled]).toEqual(['New sessionDefault folderDraft', 'This computer did not list its harnesses: The server is restarting. Try again in a moment.', true]);
+    expect([draftRow()?.textContent, note()[0], button()?.disabled]).toEqual(['New sessionDefault folderDraft', 'This computer did not list its harnesses: The server is restarting. Try again in a moment.', true]);
     answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER };
     await click('[data-action="new-retry"]');
-    expect([note(), chips()[0], button()?.disabled]).toEqual([['New session. Kept on this device until you send it or cancel it.'], 'widgets', false]);
+    expect([note(), chips()[0], button()?.disabled]).toEqual([[], 'widgets', false]);
     page.close();
   });
 });

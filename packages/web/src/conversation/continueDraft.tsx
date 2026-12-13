@@ -1,7 +1,7 @@
 // Continue in another harness…: a draft of the `continue` kind (kindDrafts.ts) in the shown work item. Its box holds the note for the new
 // session; its chip the harness and model to continue on, from the server's preview (`handoff-preview`), which counts the note in the part the
-// new session reads first and is asked again once typing stops; its note says what Continue writes, stops and leaves out, and the chosen
-// target's fit. Continue sends `handoff`, which writes the conversation to a file, stops the session and starts the new one. The
+// new session reads first and is asked again once typing stops; its note shows only why Continue cannot go, such as a target that does not
+// fit, or how its send is going. Continue sends `handoff`, which writes the conversation to a file, stops the session and starts the new one. The
 // `continueDraft` slice holds the preview and the target chosen; only this module writes it.
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { HandoffPreview, HandoffTarget } from '@volant/shared/routes/handoffRoutes';
@@ -28,9 +28,6 @@ export interface ContinueDraftState {
 export const PREVIEW_AFTER_MS = 600;
 
 const EMPTY: ContinueDraftState = { item: null, preview: null, chosen: null };
-
-/** What Continue does, in the note above the composer. */
-const WHAT = "Continue writes this conversation's messages and its tool calls, one line each, to a file, leaving out tool results and attached files; it then stops this session and starts the chosen one, which reads the file first.";
 
 /** Adds the `continueDraft` slice to the store and Continue in another harness…'s kind to the composer's drafts. */
 export function continueDraft(
@@ -92,24 +89,21 @@ export function continueDraft(
     label: 'Note for the new session',
     placeholder: () => 'Note for the new session (optional)',
     button: (shown) => ({ label: 'Continue', title: 'Continue in the chosen harness (Enter)', hidden: shown.phase !== 'editing' }),
-    note: (shown, controls) => {
-      const chosen = target();
+    note: (shown) => {
       const why = problem();
-      const text = shown.phase === 'sending' ? 'Continuing…' : shown.phase === 'unknown' ? (shown.error ?? 'The server did not answer, so the new session may have started.') : (shown.error ?? why ?? chosen?.text ?? null);
+      const text = shown.phase === 'sending' ? 'Continuing…' : shown.phase === 'unknown' ? (shown.error ?? 'The server did not answer, so the new session may have started.') : (shown.error ?? why);
+      const spins = shown.phase === 'sending' || (shown.error === null && why === 'Reading the conversation…');
+
+      if (text === null) return null;
 
       return (
-        <div class="session-note draft-note continue-note" role="status">
-          <span class="codicon codicon-arrow-swap state-icon tone-muted" aria-hidden="true"></span>
-          <span class="session-note-text">
-            {WHAT}
-            {text === null ? null : <span class={`continue-fit${why !== null && why !== 'Reading the conversation…' ? ' fails' : ''}`}> {text}</span>}
-          </span>
-          <button type="button" class="session-resume" disabled={shown.phase === 'sending'} onClick={controls.cancel}>
-            Cancel
-          </button>
+        <div class="session-note continue-note" role="status">
+          <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${spins ? 'muted' : 'attention'}`} aria-hidden="true"></span>
+          <span class="session-note-text">{text}</span>
         </div>
       );
     },
+    cancel: (shown, controls) => ({ disabled: shown.phase === 'sending', press: controls.cancel }),
     chips: (shown) => {
       const targets = slice.get().preview?.answer?.targets ?? [];
 

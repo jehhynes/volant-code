@@ -176,7 +176,7 @@ describe('New session in this work item…', () => {
     expect(drafts.get()).toBeNull();
   });
 
-  it('shows a draft with no answer read-only over a reload, its choices as sent, and its note offers Cancel alone', async () => {
+  it('shows a draft with no answer read-only over a reload, its choices as sent, saying so, with Cancel', async () => {
     const send = vi.fn(async () => ({ failed: { status: 0, body: { error: 'The server did not answer.' }, failure: 'network' } }));
     const server = { callRoute: async () => ({ value: { ...ONE_HARNESS.value, harnesses: [...ONE_HARNESS.value.harnesses, { id: 'beta', label: 'Beta', icon: 'beta' }], models: { claude: '', beta: '' }, modelChoices: { claude: [], beta: [] }, modes: { claude: null, beta: null } } }), callRetrying: send };
     const { drafts, choices, open } = draftOver(server);
@@ -191,9 +191,14 @@ describe('New session in this work item…', () => {
 
     expect(again.drafts.follow('1', () => '')).toBe('Hello');
     await vi.waitFor(() => expect(again.choices.get()?.listed).not.toBeNull());
-    mount(note, again.drafts.spec()!.note(again.drafts.get()!, { cancel, focus: () => {}, text: () => '', setText: () => {} }));
+    const controls = { cancel, focus: () => {}, text: () => '', setText: () => {} };
+
+    mount(note, again.drafts.spec()!.note(again.drafts.get()!, controls));
     expect(note.textContent).toContain('The server did not answer, so the session may have started.');
-    note.querySelector<HTMLButtonElement>('.session-resume')!.click();
+    const button = again.drafts.spec()!.cancel(again.drafts.get()!, controls)!;
+
+    expect(button.disabled).toBe(false);
+    button.press();
     expect(cancel).toHaveBeenCalled();
     expect(keptDraft(TARGET)).toBeUndefined();
     expect(send).toHaveBeenCalledTimes(1);
@@ -266,7 +271,7 @@ describe('New session in this work item…', () => {
 
   it("offers Runs as in the chip for a harness whose modes switch, keeps it for a model in the same harness, and resets it for another", async () => {
     const { drafts, choices, open } = draftOver({ callRoute: async () => ({ value: { ...ONE_HARNESS.value, harnesses: [...ONE_HARNESS.value.harnesses, { id: 'beta', label: 'Beta', icon: 'beta' }], modes: { claude: { default: 'terminal' }, beta: null } } }), callRetrying: async () => ({ value: {} }) }, 'claude');
-    const props = () => (drafts.spec()!.chips(drafts.get()!, { cancel: () => {}, focus: () => {}, text: () => '', setText: () => {} }) as unknown as { props: { onChange(next: unknown): void; runsAs?: { mode: string; set(mode: string): void } } }).props;
+    const props = () => drafts.spec()!.model!(drafts.get()!)!;
 
     open();
     await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
