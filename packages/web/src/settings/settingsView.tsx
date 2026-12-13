@@ -214,10 +214,10 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
 }
 
 /**
- * Settings sidebar header in `.side-head`: on a phone, inside a group, Back up its lists; then the title. The Settings index has no Back: the
- * bottom bar's Work items, or the icon strip outside a phone, leads back.
+ * Settings sidebar header in `.side-head`: on a phone, inside a group, Back up its lists; then the title and the project picker. The Settings
+ * index has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
  */
-export function renderSettingsSideHead(view: View, on: Handlers): VNode {
+export function renderSettingsSideHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-side-head" data-drill={view.drill} data-depth={view.navPath.length}>
       {view.navPath.length > 0 ? (
@@ -229,6 +229,7 @@ export function renderSettingsSideHead(view: View, on: Handlers): VNode {
       <h1 id="settings-title" class="settings-title" tabIndex={-1}>
         Settings
       </h1>
+      {state === null ? null : <ProjectPicker state={state} on={on} />}
     </div>
   );
 }
@@ -238,7 +239,7 @@ export function renderSettingsSideNav(state: EditorState | null, view: View, on:
   return (
     <div class="settings-nav-pane" data-drill={view.drill} data-depth={view.navPath.length}>
       <nav class="settings-nav" aria-label="Settings pages">
-        {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <NavBody state={state} view={view} on={on} />}
+        {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
       </nav>
       {showBar ? <SettingsBar state={state} on={on} /> : null}
     </div>
@@ -296,13 +297,14 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
           <h1 id="settings-title" class="settings-title">
             Settings
           </h1>
+          {state === null ? null : <ProjectPicker state={state} on={on} />}
           <button type="button" class="icon settings-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
             <span class="codicon codicon-close" aria-hidden="true"></span>
           </button>
         </div>
         <div class="settings-body">
           <nav class="settings-nav" aria-label="Settings pages">
-            {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <NavBody state={state} view={view} on={on} />}
+            {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
           </nav>
           <div class="settings-page">
             <div class="settings-page-inner">
@@ -314,16 +316,6 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
         {renderSettingsAsk(view, on)}
       </div>
     </div>
-  );
-}
-
-/** The navigation under Settings' project picker. */
-function NavBody({ state, view, on }: { state: EditorState; view: View; on: Handlers }) {
-  return (
-    <>
-      <ProjectPicker state={state} on={on} />
-      <Nav state={state} view={view} on={on} />
-    </>
   );
 }
 
@@ -344,8 +336,9 @@ function projectLook(state: EditorState, key: string): ProjectLook {
 }
 
 /**
- * The project picker at the top of the navigation: the project Settings edits, with its tile, its name and a chevron, opening a menu of the
- * projects it offers and, on this computer, New project…. On a paired device, nothing while it offers one.
+ * The project picker in Settings' title bar, a quiet chip like the work list's range and Projects: the project Settings edits, with its tile,
+ * its name and a chevron, opening a menu of the projects it offers and, on this computer, New project…. On a paired device, nothing while it
+ * offers one.
  */
 function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNode | null {
   const choices = state.projectChoices;
@@ -359,61 +352,59 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
   const name = look.name;
 
   return (
-    <div class="settings-project-picker">
-      <Menu
-        as="span"
-        class="menu-anchor"
-        button={(open, toggle) => (
-          <button type="button" class={`bar-dropdown${open ? ' open' : ''}`} data-action="settings-project" aria-haspopup="menu" aria-expanded={open} title={`Project: ${name}`} aria-label={`Project: ${name}`} onClick={(event) => toggle(event)}>
-            <ProjectTile project={look} size="menu" />
-            <span class="bar-dropdown-label">{name}</span>
-            <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
-          </button>
-        )}
-      >
-        {(close) => (
-          <div class="menu glass project-menu" role="menu" aria-label="Project">
-            {choices.map((key) => (
-              <button
-                type="button"
-                class="menu-row"
-                role="menuitemradio"
-                aria-checked={key === picked}
-                data-value={key}
-                onClick={() => {
-                  close(true);
-                  on.pickProject(key);
-                }}
-              >
-                <span class="menu-gutter" aria-hidden="true">{key === picked ? <span class="codicon codicon-check"></span> : null}</span>
-                <ProjectTile project={projectLook(state, key)} size="menu" />
-                <span class="title">{projectLook(state, key).name}</span>
-              </button>
-            ))}
-            {state.local
-              ? [
-                  <div class="menu-separator" role="separator"></div>,
-                  <button
-                    type="button"
-                    class="menu-row"
-                    role="menuitem"
-                    data-action="settings-new-project"
-                    onClick={() => {
-                      close(true);
-                      on.navigate('new-project');
-                    }}
-                  >
-                    <span class="menu-gutter" aria-hidden="true">
-                      <span class="codicon codicon-add"></span>
-                    </span>
-                    <span class="title">New project…</span>
-                  </button>,
-                ]
-              : null}
-          </div>
-        )}
-      </Menu>
-    </div>
+    <Menu
+      as="span"
+      class="menu-anchor settings-project-anchor"
+      button={(open, toggle) => (
+        <button type="button" class="quiet-chip" data-action="settings-project" aria-haspopup="menu" aria-expanded={open} title={`Project: ${name}`} aria-label={`Project: ${name}`} onClick={(event) => toggle(event)}>
+          <ProjectTile project={look} size="menu" />
+          <span class="quiet-chip-label">{name}</span>
+          <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
+        </button>
+      )}
+    >
+      {(close) => (
+        <div class="menu glass project-menu" role="menu" aria-label="Project">
+          {choices.map((key) => (
+            <button
+              type="button"
+              class="menu-row"
+              role="menuitemradio"
+              aria-checked={key === picked}
+              data-value={key}
+              onClick={() => {
+                close(true);
+                on.pickProject(key);
+              }}
+            >
+              <span class="menu-gutter" aria-hidden="true">{key === picked ? <span class="codicon codicon-check"></span> : null}</span>
+              <ProjectTile project={projectLook(state, key)} size="menu" />
+              <span class="title">{projectLook(state, key).name}</span>
+            </button>
+          ))}
+          {state.local
+            ? [
+                <div class="menu-separator" role="separator"></div>,
+                <button
+                  type="button"
+                  class="menu-row"
+                  role="menuitem"
+                  data-action="settings-new-project"
+                  onClick={() => {
+                    close(true);
+                    on.navigate('new-project');
+                  }}
+                >
+                  <span class="menu-gutter" aria-hidden="true">
+                    <span class="codicon codicon-add"></span>
+                  </span>
+                  <span class="title">New project…</span>
+                </button>,
+              ]
+            : null}
+        </div>
+      )}
+    </Menu>
   );
 }
 

@@ -53,8 +53,9 @@
 }
 .settings-back { display: none !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
-/* Settings' project picker heads the navigation while several projects are shown. */
-.settings-project-picker { margin-bottom: calc(var(--vc-space) * 2); }
+/* The project picker follows the sidebar's title, which keeps its width while the project's name shortens. */
+.settings-head > .settings-title:has(+ .settings-project-anchor) { flex: 1 0 auto; }
+.settings-head > .settings-project-anchor { flex: 0 1 auto; }
 .settings-nav { flex: none; width: 220px; padding: calc(var(--vc-space) * 2); border-right: 1px solid var(--vc-border); background: var(--vc-chrome); }
 /* The navigation's categories, each a muted heading over its entries; a group nests its entries under it with a guide line, and counts its pages
    while it is closed, carrying their unsaved and error marks. */

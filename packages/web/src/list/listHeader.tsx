@@ -509,7 +509,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           <Menu
             class="menu-anchor"
             button={(open, toggle) => (
-              <button type="button" class="search-range" data-action="list-range" aria-haspopup="menu" aria-expanded={open} title="Choose how far back to search" aria-label={`Search range: ${RANGES[searched.range]}`} onClick={toggle}>
+              <button type="button" class="quiet-chip" data-action="list-range" aria-haspopup="menu" aria-expanded={open} title="Choose how far back to search" aria-label={`Search range: ${RANGES[searched.range]}`} onClick={toggle}>
                 <span>{RANGES[searched.range]}</span>
                 <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
               </button>

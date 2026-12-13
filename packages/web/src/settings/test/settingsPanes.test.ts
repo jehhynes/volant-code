@@ -100,7 +100,7 @@ describe('Settings in app panes', () => {
     // No Back to the work items in either head: the icon strip leads back.
     expect(root.querySelector('.settings-main-head > .settings-title')).not.toBeNull();
     expect(root.querySelector('.settings-main-head .settings-close')).toBeNull();
-    expect(root.querySelector('.settings-side-head button')).toBeNull();
+    expect(root.querySelector('.settings-side-head .settings-back')).toBeNull();
     expect(root.querySelector('.settings-main-head .codicon-close')).toBeNull();
     expect(root.querySelector('.settings-side-head .codicon-close')).toBeNull();
     // No modal inert state while editing in panes.
@@ -437,7 +437,7 @@ describe('Settings in app panes', () => {
       await flush();
       expect([root.classList.contains('settings-open'), inWorkItem()]).toEqual([true, false]);
       // The Settings index has no Back; the browser's back closes it.
-      expect(root.querySelector('.settings-side-head button')).toBeNull();
+      expect(root.querySelector('.settings-side-head .settings-back')).toBeNull();
       history.back();
       await vi.waitFor(() => expect(inWorkItem()).toBe(true));
       await click('[data-action="bottom-bar-task-manager"]');

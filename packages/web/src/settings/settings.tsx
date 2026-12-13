@@ -1463,7 +1463,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.remote.copied = null;
       void devices(watching ? { paired: id } : {});
     },
-    SideHead: () => renderSettingsSideHead(view, handlers),
+    SideHead: () => renderSettingsSideHead(state, view, handlers),
     SideNav: () => renderSettingsSideNav(state, view, handlers, isPhone() && view.drill === 'nav'),
     MainHead: () => renderSettingsMainHead(state, view, handlers),
     MainBody: () => {

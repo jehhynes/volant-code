@@ -60,13 +60,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 }
 .search-end button.link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); cursor: pointer; min-height: var(--vc-target, auto); }
 @media (hover: hover) { .search-end button.link:hover { color: var(--vc-link-hover); text-decoration: underline; } }
-/* The range and Projects buttons: quiet chips, as the composer's model chip; a hidden project makes Projects' text stronger. */
-.search-range { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; height: var(--vc-control-height); min-height: var(--vc-target, auto); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); white-space: nowrap; cursor: pointer;
-  & > .codicon { font-size: var(--vc-icon-small); color: var(--vc-muted); }
-  &:is(:active, [aria-expanded="true"]) { background: var(--vc-toolbar-hover); }
-  &.filtered { color: var(--vc-selection-foreground); font-weight: var(--vc-weight-medium); }
-}
-@media (hover: hover) { .search-range:hover { background: var(--vc-toolbar-hover); } }
+/* A hidden project makes the Projects chip's text stronger. */
+.quiet-chip.filtered { color: var(--vc-selection-foreground); font-weight: var(--vc-weight-medium); }
 .search-end { padding: 0 calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); }
 .search-none, .search-note { margin: 0 0 var(--vc-space); color: var(--vc-muted); }
 .search-links { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 3); }

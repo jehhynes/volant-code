@@ -78,7 +78,7 @@ export function ProjectsMenu({ choices, checked, toggle, badges, toggleBadges }:
       as="span"
       class="menu-anchor"
       button={(opened, open) => (
-        <button type="button" class={`search-range${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
+        <button type="button" class={`quiet-chip${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
           <span>{label}</span>
           {waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null}
           <span class={`codicon codicon-chevron-${opened ? 'up' : 'down'}`} aria-hidden="true"></span>

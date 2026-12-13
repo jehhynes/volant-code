@@ -317,7 +317,7 @@ describe('the list header', () => {
     expect(document.activeElement).toBe(root.querySelector('.search-box'));
     expect(filter.getAttribute('aria-pressed')).toBe('true');
     // With one project the row has no Projects button.
-    expect([...root.querySelectorAll('.search-range')].map((one) => one.textContent)).toEqual(['Last 2 weeks']);
+    expect([...root.querySelectorAll('.quiet-chip')].map((one) => one.textContent)).toEqual(['Last 2 weeks']);
     await input('in');
     vi.advanceTimersByTime(SEARCH_DELAY_MS);
     await rendered();
@@ -387,11 +387,11 @@ describe('the list header', () => {
     await searchHello(stream);
     await click('.search-toggle');
     await input('#3');
-    await click('.search-range');
+    await click('[data-action="list-range"]');
     expect([...root.querySelectorAll('.range-menu .menu-row')].map((row) => [row.textContent, row.getAttribute('aria-checked')])).toEqual([['Last 2 weeks', 'true'], ['Last month', 'false'], ['Last 3 months', 'false'], ['All time', 'false']]);
     await click('.range-menu [data-range="1"]');
     expect(root.querySelector('.range-menu')).toBeNull();
-    expect(root.querySelector('.search-range')?.textContent).toBe('Last month');
+    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last month');
     expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-search', body: { pageKey: 'pk', text: '3', since: new Date(2026, 9, 21, 12).getTime() } });
     expect(root.querySelector('.search-note')?.textContent).toBe('Searching…');
     // No "No matches" while the server searches.
@@ -425,7 +425,7 @@ describe('the list header', () => {
     await settle();
     // Search further back widens the range one step; All time is the last.
     await click('[data-action="list-search-further"]');
-    expect(root.querySelector('.search-range')?.textContent).toBe('Last 3 months');
+    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last 3 months');
     replies.push({ status: 500, body: { error: 'disk full' } });
     releases.shift()!();
     await settle();
@@ -438,20 +438,20 @@ describe('the list header', () => {
     expect([...root.querySelectorAll('.search-links button')].map((button) => button.textContent)).toEqual(['Clear search']);
     // Clear search sets the range back.
     await click('.search-links [data-action="list-search-clear"]');
-    expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
+    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last 2 weeks');
     expect(document.activeElement).toBe(root.querySelector('.search-box'));
     // Closing the search drops its range.
-    await click('.search-range');
+    await click('[data-action="list-range"]');
     await click('.range-menu [data-range="3"]');
-    expect(root.querySelector('.search-range')?.textContent).toBe('All time');
+    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('All time');
     await click('.search-toggle');
     await click('.search-toggle');
-    expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
+    expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last 2 weeks');
     // An answer whose rows the page cannot read shows as a failure, never as rows.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     await input('#4');
-    await click('.search-range');
+    await click('[data-action="list-range"]');
     await click('.range-menu [data-range="1"]');
     replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false } });
     releases.shift()!();
@@ -562,7 +562,7 @@ describe('the list header', () => {
     await hello(source, { header: header({ notices: [orphans] }) });
     await click('.search-toggle');
 
-    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['.search-range', '.range-menu']] as const) {
+    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['[data-action="list-range"]', '.range-menu']] as const) {
       await click(opener);
       root.querySelector<HTMLElement>(opener)!.focus();
       await rendered();
