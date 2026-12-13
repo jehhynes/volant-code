@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { LimitReading, HarnessRecord, Session } from '@volant/domain/model';
-import type { LiveState, MarkerReading, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/harness';
+import type { LiveState, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/harness';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
 import { AppServer, AppServerError, object } from './appServer.js';
@@ -94,7 +94,8 @@ export function rolloutEmpty(error: unknown): boolean {
 export const ROLLOUT_WAIT_MS = 3_000;
 const ROLLOUT_RETRY_MS = 100;
 
-export class AppServerRunner implements SessionRunner {
+// Codex installs its hooks apart from the runner (`installCodexHooks`) and has no fast markers, so the runner is the four methods its harness uses.
+export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' | 'stop' | 'reconcile'> {
   readonly #joined = new Map<string, number>();
   /** Counts each thread's stops and releases as each begins and ends, so a read can tell one ran since it began. */
   readonly #stops = new Map<string, number>();
@@ -518,9 +519,6 @@ export class AppServerRunner implements SessionRunner {
       return { sessions: observed, ...(unobserved.length > 0 ? { unobserved } : {}) };
     } catch (error) { return { error: String(error) }; }
   }
-
-  markers(_sessions: Session[]): Map<string, MarkerReading> { return new Map(); }
-  async installHooks(): Promise<null> { return null; }
 
   /**
    * Interrupts a running turn, for a stop, and leaves the thread. With `launchId`, each write goes only while the session, when it still exists,

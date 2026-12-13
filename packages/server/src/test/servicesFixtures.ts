@@ -414,7 +414,7 @@ export function readMarkersOf(services: Services): void {
 export interface FakeRunners {
   codeMode?: SessionRunner;
   /** Codex's app-server runner; undefined has Codex build its own, a fake when left out. */
-  codexAppServer?: SessionRunner | undefined;
+  codexAppServer?: Pick<SessionRunner, 'start' | 'observe' | 'stop' | 'reconcile'> | undefined;
   appServer?: AppServer;
 }
 
