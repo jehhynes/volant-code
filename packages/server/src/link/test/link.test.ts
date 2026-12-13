@@ -600,9 +600,9 @@ describe('review fixes', () => {
   it("holds no grant of the environment a store was copied from", () => {
     const original = new LinkAccess(manager.h.store.link, () => M_ID, () => manager.h.now);
     const copy = new LinkAccess(manager.h.store.link, () => '99999999-2222-4333-8444-555555555555', () => manager.h.now);
-    const { token } = original.grant(S_ID, { host: 'desk.example.ts.net', machine: LAPTOP.machine, login: LAPTOP.login }, ['acme']);
+    const { token } = original.grant(S_ID, { host: 'desk.example.ts.net', machine: LAPTOP.machine, login: 'alex@example.com' }, ['acme']);
 
-    expect([copy.grants(), copy.holder(token, { host: 'desk.example.ts.net', machine: LAPTOP.machine, login: LAPTOP.login })]).toEqual([[], null]);
+    expect([copy.grants(), copy.holder(token, { host: 'desk.example.ts.net', machine: LAPTOP.machine, login: 'alex@example.com' })]).toEqual([[], null]);
   });
 });
 

@@ -90,11 +90,11 @@ describe('renameProject', () => {
     const refused = () => rename('default', 'acme-shop', version).errors;
 
     // Rows kept under the ID of the environment this store was copied from block nothing here.
-    store.link.saveGrant({ tokenHash: 'o', issuer: 'env-original', sender: 'env-b', machine: 'laptop', login: null, projects: ['default'], secret: 's', createdAt: 1, usedAt: 1 });
+    store.link.saveGrant({ tokenHash: 'o', issuer: 'env-original', sender: 'env-b', machine: 'laptop', login: 'someone@example.com', projects: ['default'], secret: 's', createdAt: 1, usedAt: 1 });
     store.link.enqueue({ requestId: 'r0', self: 'env-original', createdAt: 1, project: 'default', source: 'board', sourceKey: '1', url: 'u1', key: 'k' });
     expect(store.link.naming('env-a', 'default')).toEqual([]);
 
-    store.link.saveGrant({ tokenHash: 'h', issuer: 'env-a', sender: 'env-b', machine: 'laptop', login: null, projects: ['home-lab', 'default'], secret: 's', createdAt: 1, usedAt: 1 });
+    store.link.saveGrant({ tokenHash: 'h', issuer: 'env-a', sender: 'env-b', machine: 'laptop', login: 'someone@example.com', projects: ['home-lab', 'default'], secret: 's', createdAt: 1, usedAt: 1 });
     expect(refused()).toEqual(['A pairing another machine made with this one names default, so its key cannot change. Forget the pairing in Devices, or let the notice be answered, then rename it.']);
     store.link.dropGrant('env-a', 'env-b');
 

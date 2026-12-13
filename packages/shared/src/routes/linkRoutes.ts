@@ -200,7 +200,7 @@ export interface LinkCode {
 export interface LinkGrantView {
   environment: string;
   machine: string;
-  login: string | null;
+  login: string;
   projects: string[];
   createdAt: number;
   usedAt: number;
@@ -252,7 +252,7 @@ export const LINKS: Route<Record<string, never>, LinksView> = {
   path: `${PAGE_COMMAND_PATH}links`,
   input: nothing,
   response: objectOf<LinksView>({
-    grants: arrayOf(objectOf<LinkGrantView>({ environment: stringSchema, machine: stringSchema, login: nullOr(stringSchema), projects: arrayOf(stringSchema), createdAt: numberSchema, usedAt: numberSchema })),
+    grants: arrayOf(objectOf<LinkGrantView>({ environment: stringSchema, machine: stringSchema, login: stringSchema, projects: arrayOf(stringSchema), createdAt: numberSchema, usedAt: numberSchema })),
     peers: arrayOf(objectOf<LinkPeerView>({ project: stringSchema, manager: stringSchema, address: nullOr(stringSchema), paired: booleanSchema, waiting: numberSchema, waitingSince: nullOr(numberSchema), lastError: nullOr(stringSchema) })),
     paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, address: stringSchema, projects: arrayOf(stringSchema), pairedAt: numberSchema })),
   }),

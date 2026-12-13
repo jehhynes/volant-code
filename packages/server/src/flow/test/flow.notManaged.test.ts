@@ -86,7 +86,7 @@ describe('the held automatic start (multi-environment.md § Where a work item ru
     const triage = h.poll(issue('1'))[0];
 
     h.store.link.setTicketWork(1, HERE, h.now);
-    h.store.link.saveGrant({ tokenHash: 'h', issuer: MANAGER, sender: HERE, machine: 'laptop', login: null, projects: ['p'], secret: 's', createdAt: 1, usedAt: 1 });
+    h.store.link.saveGrant({ tokenHash: 'h', issuer: MANAGER, sender: HERE, machine: 'laptop', login: 'someone@example.com', projects: ['p'], secret: 's', createdAt: 1, usedAt: 1 });
     expect(h.triaged(triage, 'support:defect')).toEqual([]);
     expect(h.store.work.workItem(1)).toMatchObject({ status: 'unstarted', error: heldElsewhere('laptop') });
   });

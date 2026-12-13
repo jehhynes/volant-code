@@ -14,8 +14,8 @@ export interface LinkGrant {
   sender: string;
   /** The sender's machine name, as `tailscale whois` named it when it paired. */
   machine: string;
-  /** The Tailscale login it paired through; null for a tagged machine. */
-  login: string | null;
+  /** The Tailscale login it paired through. */
+  login: string;
   projects: string[];
   /** The pairing's secret, hex, which proves this environment to the sender. */
   secret: string;
@@ -57,7 +57,7 @@ export interface LinkNotice extends NoticeFields {
 
 const projectList = json((value): value is string[] => Array.isArray(value) && value.every((one) => typeof one === 'string'), 'a list of project keys');
 
-const GRANT: Columns<LinkGrant> = { tokenHash: text, issuer: text, sender: text, machine: text, login: optionalText, projects: projectList, secret: text, createdAt: number, usedAt: number };
+const GRANT: Columns<LinkGrant> = { tokenHash: text, issuer: text, sender: text, machine: text, login: text, projects: projectList, secret: text, createdAt: number, usedAt: number };
 const PEER: Columns<LinkPeer> = { self: text, manager: text, address: text, token: text, secret: text, projects: projectList, pairedAt: number };
 const NOTICE: Columns<LinkNotice> = {
   requestId: text,

@@ -80,9 +80,8 @@ function loopbackPeer(address: string | undefined): boolean {
 
 /**
  * Who calls a link route, or why it is refused. A call must come through `tailscale serve` on this computer: an allowed host over HTTPS, not
- * Funnel, from one Tailscale address that is not this machine's own. `tailscale whois` on that address names the calling machine; an untagged
- * machine must also carry an allowed `Tailscale-User-Login` that is the one whois names, and a tagged machine, which carries none, is known by
- * its machine name (docs/multi-environment.md § Loading another environment's content).
+ * Funnel, from one Tailscale address that is not this machine's own. `tailscale whois` on that address names the calling machine, which must
+ * be untagged and carry an allowed `Tailscale-User-Login` that is the one whois names; a tagged machine carries none and is refused.
  */
 export async function linkCaller(headers: IncomingHttpHeaders, peer: string | undefined, remote: RemoteAccess, whois: WhoIsReader): Promise<LinkCallerIdentity | { refused: string }> {
   const host = (headers.host ?? '').toLowerCase().replace(/:443$/, '');
@@ -118,7 +117,7 @@ export async function linkCaller(headers: IncomingHttpHeaders, peer: string | un
   }
 
   if (found.tagged) {
-    return login === undefined ? { host, machine: found.machine, login: null } : { refused: 'A tagged machine carries no Tailscale login.' };
+    return { refused: `${found.machine} is a tagged Tailscale machine, which carries no login. Remove its tags so it carries your login.` };
   }
 
   const given = typeof login === 'string' ? login.toLowerCase() : null;

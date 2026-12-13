@@ -54,7 +54,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                 <span class="device-name">{one.machine}</span>
                 <span class="device-detail">
                   Environment {one.environment}
-                  {one.login === null ? ', a tagged machine' : ` as ${one.login}`}
+                  {` as ${one.login}`}
                   {one.projects.length === 0 ? '' : ` · ${one.projects.join(', ')}`} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>

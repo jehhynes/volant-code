@@ -192,6 +192,8 @@ export const MIGRATIONS: readonly string[] = [
   "ALTER TABLE tickets ADD COLUMN project TEXT NOT NULL DEFAULT '';",
   // 133: the environment and its device ID a sign-in was relayed through (auto pairing), as JSON, null for one paired by hand.
   'ALTER TABLE pageSessions ADD COLUMN via TEXT;',
+  // 134: tagged machines may no longer pair, so the grants given to one, which have no login, go.
+  'DELETE FROM linkGrants WHERE login IS NULL;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

@@ -72,7 +72,7 @@ describe('LinkAccess', () => {
     expect(store.link.grant(ISSUER, tokenHash(first.token))).toBeNull();
     expect(access.holder(second.token, LAPTOP)?.sender).toBe('env-b');
     expect(access.holder(second.token, { ...LAPTOP, machine: 'other.example.ts.net' })).toBeNull();
-    expect(access.holder(second.token, { ...LAPTOP, login: null })).toBeNull();
+    expect(access.holder(second.token, { ...LAPTOP, login: 'sam@example.com' })).toBeNull();
     expect(access.grantOf('env-b', LAPTOP)?.secret).toBe(second.grant.secret);
     expect(access.grantOf('env-b', { ...LAPTOP, machine: 'other.example.ts.net' })).toBeNull();
     // The token is stored as its hash only.

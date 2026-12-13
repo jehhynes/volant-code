@@ -7,11 +7,11 @@ import { PAIR_CODE_TRIES, PAIR_MS } from './pageAccess.js';
 /** The letters a link code is made of, as a device's: no 0, 1, I or O. */
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/** A caller of the link routes as `linkCaller` names it: its machine, and its Tailscale login, null for a tagged machine. */
+/** A caller of the link routes as `linkCaller` names it: its machine and its Tailscale login. */
 export interface LinkCallerIdentity {
   host: string;
   machine: string;
-  login: string | null;
+  login: string;
 }
 
 /** A link token's stored key. */
@@ -178,7 +178,7 @@ export class LinkAccess {
   }
 }
 
-/** Whether a call comes from the machine a grant was given to: its name, and for an untagged machine its login. */
+/** Whether a call comes from the machine a grant was given to: its name and its login. */
 function sameCaller(grant: LinkGrant, caller: LinkCallerIdentity): boolean {
   return grant.machine === caller.machine && grant.login === caller.login;
 }
