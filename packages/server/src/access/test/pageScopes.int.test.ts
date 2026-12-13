@@ -99,8 +99,10 @@ describe('a support ticket whose session runs in a main checkout and links workt
       expect(await changes.changes('p1', null, null, outside)).toMatchObject({ status: 409, body: { code: 'worktree-gone' } });
       expect(await rows(fix)).toEqual(['app.ts']);
 
-      // Its folder back, it is listed again in its place.
-      mkdirSync(docs);
+      // A folder left behind with no .git is still gone; once it is a worktree again, it is listed in its place.
+      mkdirSync(join(docs, 'node_modules'), { recursive: true });
+      expect(scopes.scope('p1')).toMatchObject({ worktrees: [fix, checkout.root] });
+      writeFileSync(join(docs, '.git'), 'gitdir: elsewhere\n');
       expect(scopes.scope('p1')).toMatchObject({ worktrees: [docs, fix, checkout.root] });
     } finally {
       rmSync(outside, { recursive: true, force: true, maxRetries: 5 });

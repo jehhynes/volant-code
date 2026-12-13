@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isFolder } from '../git/worktrees.js';
+import { isWorktree } from '../git/worktrees.js';
 import { startAllowed } from '@volant/domain/harnesses/detection';
 import type { HarnessDetection } from '../harnesses/detection.js';
 import type { FlowAction, FlowEvent, FlowResult } from './flow.js';
@@ -44,7 +44,7 @@ export interface ConversationReader {
 /** What applying events and running their actions reaches. */
 export interface FlowRunnerDeps {
   store: Store;
-  /** Whether a linked worktree's folder exists (`StartConfig.isFolder`); without it, whether a folder is there. */
+  /** Whether a linked worktree is still there (`StartConfig.isFolder`); without it, whether its folder is a git worktree ({@link isWorktree}). */
   isFolder?(path: string): boolean;
   config(): { settings: Settings; playbooks: ReadonlyMap<string, Playbook> };
   /** The report tools: the reports the server takes, their checks and transitions. */
@@ -374,7 +374,7 @@ export class FlowRunner {
           return kind?.prepare(harnessValues(settings.harnesses, harness), randomUUID, mode) ?? {};
         },
         modes: (harness) => harnesses.get(harness)?.modes,
-        isFolder: this.deps.isFolder ?? isFolder,
+        isFolder: this.deps.isFolder ?? isWorktree,
         harnessRefusal: (harness, kind = 'manual') => {
           if (harnesses.get(harness) === undefined) return `Choose ${harnesses.all().map(([, one]) => one.label).join(' or ')}.`;
 

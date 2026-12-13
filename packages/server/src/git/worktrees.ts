@@ -1,9 +1,18 @@
 import { statSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Git } from './command.js';
 
 /** Whether a folder exists, as a linked worktree must for Volant Code to list it, read it or start a session in it. */
 export function isFolder(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+}
+
+/**
+ * Whether a linked worktree's folder is still a git worktree: it exists and has a `.git` entry at its root. `git worktree remove` can leave the
+ * folder behind with ignored files in it, and that is gone too.
+ */
+export function isWorktree(path: string): boolean {
+  return isFolder(path) && statSync(join(path, '.git'), { throwIfNoEntry: false }) !== undefined;
 }
 
 export interface GitWorktree {

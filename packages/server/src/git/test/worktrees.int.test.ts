@@ -1,8 +1,9 @@
-import { realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { nodeGit } from '../command.js';
-import { listWorktrees } from '../worktrees.js';
+import { isWorktree, listWorktrees } from '../worktrees.js';
 import { isolateGit, makeRepo, removeRepos } from '../../changes/test/gitFixture.js';
 
 beforeAll(() => isolateGit());
@@ -35,5 +36,27 @@ describe('listWorktrees', () => {
 
   it('answers null for a folder outside any repository', gitTimeout, async () => {
     expect(await listWorktrees(tmpdir(), nodeGit)).toBeNull();
+  });
+});
+
+describe('isWorktree', () => {
+  it('lists a real worktree, drops a folder git remove left behind, and lists it again once it is a worktree', gitTimeout, () => {
+    const repo = makeRepo({ 'a.txt': 'a\n' });
+    const linked = `${realpathSync(repo.root)}-linked`;
+
+    expect(isWorktree(repo.root)).toBe(true);
+    repo.git('worktree', 'add', '-q', '--detach', linked);
+    expect(isWorktree(linked)).toBe(true);
+
+    repo.git('worktree', 'remove', '--force', linked);
+    mkdirSync(join(linked, 'node_modules'), { recursive: true });
+    writeFileSync(join(linked, 'node_modules', 'left.txt'), 'x');
+    expect(isWorktree(linked)).toBe(false);
+
+    rmSync(linked, { recursive: true, force: true });
+    expect(isWorktree(linked)).toBe(false);
+
+    repo.git('worktree', 'add', '-q', '--detach', linked);
+    expect(isWorktree(linked)).toBe(true);
   });
 });

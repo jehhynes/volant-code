@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -229,6 +229,9 @@ describe('pageActions', () => {
     const folder = mkdtempSync(join(tmpdir(), 'volant-wt-'));
 
     try {
+      // A folder with no .git is no worktree.
+      expect(ids(linked(folder))).toEqual(expect.arrayContaining(['retry', 'retry-in']));
+      writeFileSync(join(folder, '.git'), 'gitdir: elsewhere\n');
       expect(ids(linked(folder))).toEqual(expect.arrayContaining(['retry']));
       expect(ids(linked(folder))).not.toContain('retry-in');
       // A linked worktree whose folder is gone counts as none, as the setup that Retry runs again does.

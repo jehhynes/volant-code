@@ -5,7 +5,7 @@ import { REFUSAL } from '@volant/shared/routes/route';
 import type { RefusalCode } from '@volant/shared/routes/route';
 import { windowFolders } from './workspaces.js';
 import { pathKeyOn } from '../db/work.js';
-import { isFolder } from '../git/worktrees.js';
+import { isWorktree } from '../git/worktrees.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
 /** Why the server refuses a page key that no connected page holds, as after the page's stream ended or the server restarted (403). */
@@ -387,7 +387,7 @@ export class PageScopes implements ScopeSource {
     }
 
     const same = pathKeyOn(this.deps.platform);
-    const exists = this.deps.isFolder ?? isFolder;
+    const exists = this.deps.isFolder ?? isWorktree;
     const live = page.stored.filter((path) => exists(path));
     const cwd = page.cwd;
     // A session in one of the ticket's worktrees is that row, listed while its folder exists and not again as the session's folder.

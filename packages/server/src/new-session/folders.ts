@@ -7,7 +7,7 @@ import { SKIPPED } from '../files/filePicker.js';
 import type { ComputerPlaces } from '../files/places.js';
 import { under } from '../files/realPath.js';
 import { folderRefusal } from '../sessions/sessionStarts.js';
-import { isFolder } from '../git/worktrees.js';
+import { isWorktree } from '../git/worktrees.js';
 
 /**
  * A folder as the server records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder
@@ -46,7 +46,7 @@ export function sameSessionFolder(one: string, other: string): boolean {
 export function folderRootsOf(
   recent: string[],
   snapshot: { repos: Array<{ name: string; folder: string }>; workItems: ReadonlyArray<{ status: string; worktrees: ReadonlyArray<{ path: string }> }> },
-  exists: (path: string) => boolean = isFolder,
+  exists: (path: string) => boolean = isWorktree,
 ): FolderRoots {
   return { recent, repos: snapshot.repos, worktrees: [...new Set(snapshot.workItems.flatMap((item) => (item.status === 'done' ? [] : item.worktrees.map((worktree) => worktree.path))))].filter(exists) };
 }

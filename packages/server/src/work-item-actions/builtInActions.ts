@@ -9,7 +9,7 @@ import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
 import type { ControlIcon, RowOperatorEvent } from '../read-model/rows.js';
 import { workAction } from './workActions.js';
-import { isFolder } from '../git/worktrees.js';
+import { isWorktree } from '../git/worktrees.js';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ActionForm, ActionOffer, ActionRow, FormField, WorkActionEntry } from './workActions.js';
 import type { ModelPreference } from '@volant/shared/models';
@@ -150,7 +150,7 @@ function retryInForm(item: WorkItemView): ActionForm | null {
   // The harnesses a manual start may use, which a Signed out or Checking one is.
   const labels = Object.entries(item.harnessLabels).flatMap(([id, label]) => (startAllowed(item.harnessStatuses[id] ?? 'checking', 'manual') ? [label] : []));
 
-  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isFolder(worktree.path)) || item.interactive === true || !labels.some((label) => label !== item.harnessLabels[item.latestHarness])) {
+  if (!retryOffered(item) || item.sessions.at(-1)?.kind !== 'setup' || item.worktrees.some((worktree) => isWorktree(worktree.path)) || item.interactive === true || !labels.some((label) => label !== item.harnessLabels[item.latestHarness])) {
     return null;
   }
 
