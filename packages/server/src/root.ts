@@ -26,6 +26,7 @@ import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
 import { newPageAccess, pageApp } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
+import { letLocalPage } from './install/browserExtension.js';
 import { LinkAccess } from './access/linkAccess.js';
 import { keptWhois, tailscaleWhois } from './access/linkCaller.js';
 import { tailscaleCli } from './access/tailscale.js';
@@ -515,6 +516,19 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const launch = options.launch ?? launcher();
   const address = new PageAddress(() => settings().web.port);
   const remote = new RemoteAccessReader({ exec, log });
+
+  // This computer's page at its tailnet name reaches the installed extension as the 127.0.0.1 page does.
+  remote.onChange(() => {
+    const own = remote.ownAddress();
+
+    try {
+      if (own !== null && letLocalPage(join(volantFolder, 'web'), own)) {
+        log(`browser extension: lets ${own} reach it; reload it in chrome://extensions`);
+      }
+    } catch (error) {
+      log(`browser extension: could not let ${own} reach it: ${(error as Error).message}`, 'warn');
+    }
+  });
   // The page that raises needs-you alerts.
   const pageTargets = new PageTargets();
   // Each window sees only its own work item; views are built off the main thread and published whole.
@@ -925,7 +939,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       attachEndSignIn: (end) => (endSignIn = end),
       link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, pageTargets, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
-    extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), now }),
+    extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), ownAddress: () => remote.ownAddress(), now }),
     busy: () => store.sessions.activeSessions().length > 0,
     pause: () => activity.pause(),
     // Stops admitting operations, stops the timers and watchers, waits for the running operations, conversation reads among them, and the

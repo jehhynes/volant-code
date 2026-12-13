@@ -30,7 +30,7 @@ export function AppShortcut({ prepare = shortcutIcon, save = (url: string) => {
     try {
       const answer = await prepare(linux ? 'png' : 'ico');
       if (!active.current) return;
-      if (!answer?.icon) throw new Error(answer?.error ?? 'Reload the Volant Code browser extension, then try again.');
+      if (!answer?.icon) throw new Error(answer?.error ?? 'The Volant Code browser extension did not answer this page. Install it in this browser, or reload it in chrome://extensions after a Volant Code update, then try again.');
       save(`${APP_SHORTCUT.path}?${new URLSearchParams(linux ? { system, browser: 'chrome', profile, icon: answer.icon } : { browser, profile, installation, icon: answer.icon })}`);
       setSaved(true);
     } catch (failure) { if (active.current) setError(failure instanceof Error ? failure.message : 'Could not download the shortcut. Try again.'); }

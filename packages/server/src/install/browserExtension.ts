@@ -1,4 +1,4 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 
@@ -13,8 +13,9 @@ const REMOTE_FILE = 'remote.json';
 
 /**
  * Installs the browser extension's unpacked build an extension carries in `<webDir>/chrome/`, whole or not at all: copied beside it first and
- * renamed into place, the installed copy kept aside until then and put back when the new one cannot take its place. False when the dist carries
- * none; throws when it cannot be copied.
+ * renamed into place, the installed copy kept aside until then and put back when the new one cannot take its place. The tailnet page the
+ * installed copy names (`letLocalPage`) stays named, since an install that leaves the server bundle unchanged restarts no server to name it
+ * again. False when the dist carries none; throws when it cannot be copied.
  */
 export function installBrowserExtension(source: string, webDir: string, rename: (from: string, to: string) => void = renameSync): boolean {
   if (!existsSync(join(source, 'manifest.json'))) {
@@ -23,10 +24,7 @@ export function installBrowserExtension(source: string, webDir: string, rename: 
 
   const target = join(webDir, BROWSER_EXTENSION_DIR);
   const temporary = `${target}.${process.pid}.tmp`;
-
-  if (sameFiles(source, target)) {
-    return true;
-  }
+  const page = localPageOf(join(target, 'manifest.json'));
 
   mkdirSync(webDir, { recursive: true });
   const previous = `${target}.${process.pid}.old`;
@@ -34,6 +32,15 @@ export function installBrowserExtension(source: string, webDir: string, rename: 
   rmSync(temporary, { recursive: true, force: true });
   rmSync(previous, { recursive: true, force: true });
   cpSync(source, temporary, { recursive: true });
+
+  if (page !== null) {
+    nameLocalPage(join(temporary, 'manifest.json'), page);
+  }
+
+  if (sameFiles(temporary, target)) {
+    rmSync(temporary, { recursive: true, force: true });
+    return true;
+  }
 
   const kept = existsSync(target);
 
@@ -53,6 +60,51 @@ export function installBrowserExtension(source: string, webDir: string, rename: 
   }
 
   rmSync(previous, { recursive: true, force: true });
+  return true;
+}
+
+/**
+ * Lets this computer's page at its tailnet name, `origin` (`https://<machine name>`), message the installed extension as the 127.0.0.1 page
+ * does: its manifest's `externally_connectable` keeps the loopback entries and names `origin` in place of any earlier name, and the extension
+ * serves the HTTPS pages listed there. Chrome reads the change when the extension is reloaded, so a Tailscale that stops answering removes
+ * nothing. True when the manifest changed; false when it already named `origin` or no extension is installed.
+ */
+export function letLocalPage(webDir: string, origin: string): boolean {
+  return nameLocalPage(join(webDir, BROWSER_EXTENSION_DIR, 'manifest.json'), origin);
+}
+
+/** The tailnet page a manifest's `externally_connectable` names, or null for none or no manifest. */
+function localPageOf(file: string): string | null {
+  try {
+    const manifest = JSON.parse(readFileSync(file, 'utf8')) as { externally_connectable?: { matches?: string[] } };
+    const match = manifest.externally_connectable?.matches?.find((one) => one.startsWith('https://'));
+
+    return match === undefined ? null : match.replace(/\/\*$/, '');
+  } catch {
+    return null;
+  }
+}
+
+/** `letLocalPage` on one manifest file. */
+function nameLocalPage(file: string, origin: string): boolean {
+  let manifest: { externally_connectable?: { matches?: string[] } };
+
+  try {
+    manifest = JSON.parse(readFileSync(file, 'utf8')) as typeof manifest;
+  } catch {
+    return false;
+  }
+
+  const before = manifest.externally_connectable?.matches ?? [];
+  const matches = [...before.filter((match) => !match.startsWith('https://')), `${origin}/*`];
+
+  if (matches.join('\n') === before.join('\n')) {
+    return false;
+  }
+
+  manifest.externally_connectable = { ...manifest.externally_connectable, matches };
+  writeFileSync(`${file}.tmp`, `${JSON.stringify(manifest, null, 2)}\n`);
+  renameSync(`${file}.tmp`, file);
   return true;
 }
 

@@ -68,7 +68,7 @@ describe('app shortcut download sheet', () => {
     const save = vi.fn();
     render(h(AppShortcut, { prepare: async () => null, save }), root);
     await act(async () => root.querySelector<HTMLButtonElement>('button.primary')!.click());
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Reload the Volant Code browser extension');
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe('The Volant Code browser extension did not answer this page. Install it in this browser, or reload it in chrome://extensions after a Volant Code update, then try again.');
     expect(root.querySelector<HTMLButtonElement>('button.primary')!.disabled).toBe(false);
     expect(save).not.toHaveBeenCalled();
   });

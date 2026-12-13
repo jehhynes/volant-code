@@ -169,13 +169,23 @@ export function iframePageRule(tabId: number, origin: string, id: number): Ifram
   };
 }
 
+/**
+ * This computer's page at its tailnet name, as the server writes it into the installed extension's `externally_connectable`, which lets it
+ * message the extension; none in a copy for another device, whose `remote` names its page.
+ */
+export function localPages(): string[] {
+  const manifest = (globalThis as { chrome?: { runtime?: { getManifest?(): { externally_connectable?: { matches?: string[] } } } } }).chrome?.runtime?.getManifest?.();
+  return (manifest?.externally_connectable?.matches ?? []).flatMap((match) => /^https:\/\/[a-z0-9.-]+\/\*$/.test(match) ? [match.slice(0, -2)] : []);
+}
+
+/** The origin of a Volant Code page the extension serves: this computer's at 127.0.0.1, localhost or its tailnet name, or `remote`'s. */
 export function iframePage(url: string | undefined, remote: string | null): string | null {
   try {
     const page = new URL(url!);
     return page.pathname === '/page/' &&
       page.username === '' &&
       page.password === '' &&
-      (remote === null ? /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(page.origin) : page.origin === remote)
+      (remote === null ? /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(page.origin) || localPages().includes(page.origin) : page.origin === remote)
       ? page.origin
       : null;
   } catch {

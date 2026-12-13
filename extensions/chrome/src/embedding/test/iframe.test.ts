@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { IFRAME } from '@volant/shared/routes/extensionRoutes';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../iframe.js';
 import type { IframeLease, IframeRule, IframeSender } from '../iframe.js';
 
@@ -440,6 +440,24 @@ describe('iframe host authentication', () => {
       ),
     ).toBe(false);
     expect(await iframeEnabled(async () => reply({ enabled: false }), 'https://pc.tail.ts.net', 'https://pc.tail.ts.net')).toBe(false);
+  });
+  it("serves this computer's page at the tailnet name its manifest lists, once the local server vouches for it", async () => {
+    vi.stubGlobal('chrome', { runtime: { getManifest: () => ({ externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.tail.ts.net/*'] } }) } });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    const asked: string[] = [];
+    const vouched: string[] = [];
+    const fetch = async (url: string) => {
+      asked.push(url);
+      return ({ ok: true, json: async () => (url === 'http://127.0.0.1:47615/iframe' ? { enabled: true, origins: ['http://127.0.0.1:4000', ...vouched] } : { enabled: true }) }) as Response;
+    };
+
+    expect([iframePage('https://desk.tail.ts.net/page/', null), iframePage('https://laptop.tail.ts.net/page/', null)]).toEqual(['https://desk.tail.ts.net', null]);
+    // The manifest names it, but the server on this computer does not vouch for it yet.
+    expect(await iframeEnabled(fetch, 'https://desk.tail.ts.net', null)).toBe(false);
+    vouched.push('https://desk.tail.ts.net');
+    asked.length = 0;
+    expect(await iframeEnabled(fetch, 'https://desk.tail.ts.net', null)).toBe(true);
+    expect(asked).toEqual(['http://127.0.0.1:47615/iframe', 'https://desk.tail.ts.net/v1/browser/iframe']);
   });
   it('rejects a local server check at IFRAME.timeoutMs across both addresses, and aborts the address still asked', async () => {
     vi.useFakeTimers();

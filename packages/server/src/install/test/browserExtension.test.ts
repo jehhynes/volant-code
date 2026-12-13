@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { browserExtensionZip, installBrowserExtension, zip } from '../browserExtension.js';
+import { browserExtensionZip, installBrowserExtension, letLocalPage, zip } from '../browserExtension.js';
 import { unzip } from './unzip.js';
 
 /** An extension's `dist/chrome` as extensions/chrome builds it. */
@@ -31,6 +31,27 @@ describe('the browser extension download', () => {
     writeFileSync(join(source, 'background.js'), 'console.log(2);');
     expect(installBrowserExtension(source, web)).toBe(true);
     expect(readFileSync(join(web, 'chrome', 'background.js'), 'utf8')).toBe('console.log(2);');
+  });
+
+  it("names this computer's tailnet page in the installed manifest once, beside the loopback entries, and leaves no extension alone", () => {
+    const web = join(mkdtempSync(join(tmpdir(), 'vc-chrome-volant-')), 'web');
+    const matches = (): unknown => (JSON.parse(readFileSync(join(web, 'chrome', 'manifest.json'), 'utf8')) as { externally_connectable: { matches: string[] } }).externally_connectable.matches;
+
+    expect(letLocalPage(web, 'https://desk.example.ts.net')).toBe(false);
+    installBrowserExtension(built(), web);
+    expect([letLocalPage(web, 'https://desk.example.ts.net'), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.example.ts.net/*']]);
+    expect(letLocalPage(web, 'https://desk.example.ts.net')).toBe(false);
+    expect([letLocalPage(web, 'https://pc.example.ts.net'), matches()]).toEqual([true, ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.example.ts.net/*']]);
+    // Installing the build again keeps the name, as no server restarts to write it.
+    const source = built();
+
+    writeFileSync(join(source, 'background.js'), 'console.log(3);');
+    expect(installBrowserExtension(source, web)).toBe(true);
+    expect([readFileSync(join(web, 'chrome', 'background.js'), 'utf8'), matches()]).toEqual(['console.log(3);', ['http://127.0.0.1/*', 'http://localhost/*', 'https://pc.example.ts.net/*']]);
+    expect(readdirSync(join(web, '..')).sort()).toEqual(['web']);
+    expect(readdirSync(web)).toEqual(['chrome']);
+    // A copy for another device names only that device's page.
+    expect(JSON.parse(unzip(browserExtensionZip(web, 'https://laptop.example.ts.net')!).get('volant-extension/manifest.json')!.toString('utf8')).externally_connectable).toEqual({ matches: ['https://laptop.example.ts.net/*'] });
   });
 
   it('keeps the installed copy when the new one cannot take its place', () => {

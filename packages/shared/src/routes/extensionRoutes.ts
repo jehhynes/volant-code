@@ -58,7 +58,7 @@ export const BOARD_TICKETS: ExtensionRoute<Record<string, never>, { cards: Board
 export type IframeState = {
   /** Whether embedded link tabs are on (`web.iframeBrowser`). */
   enabled: boolean;
-  /** The web page's origins on this computer, which the extension embeds and opens; sent on the extension port only. */
+  /** The web page's origins on this computer, the loopback one first, then its tailnet name's, which the extension embeds and opens; sent on the extension port only. */
   origins?: string[];
 };
 

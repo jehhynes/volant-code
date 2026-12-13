@@ -1,6 +1,6 @@
 import { linkKindRegistry, webLink } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { answerLink, linkOpener, linkRequest, MAX_LINK, openLink, placedKinds, tabKind } from '../tabs.js';
 import type { Tab, Tabs } from '../tabs.js';
 
@@ -273,13 +273,18 @@ describe('answerLink', () => {
     return { opened, open: async (url: string) => void opened.push(url) };
   };
 
-  it("hears a loopback page for the server on this computer and only the page's origin for a copy on another device", async () => {
+  it("hears a loopback page or its manifest's tailnet page for the server on this computer, and only the page's origin for a copy on another device", async () => {
     const local = opener();
 
     expect(await answerLink({ type: 'links' }, 'http://127.0.0.1:47615', null, local.open)).toEqual({ links: true, hostLaunch: true });
     expect(await answerLink({ type: 'open', url: 'https://github.com/o/r/pull/9', until: null }, 'http://localhost:5173', null, local.open)).toEqual({ opened: true });
     expect(await answerLink({ type: 'links' }, 'https://pc.tail.ts.net', null, local.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     expect(local.opened).toEqual(['https://github.com/o/r/pull/9']);
+    // This computer's page at the tailnet name the server wrote into the manifest is heard too.
+    vi.stubGlobal('chrome', { runtime: { getManifest: () => ({ externally_connectable: { matches: ['http://127.0.0.1/*', 'https://pc.tail.ts.net/*'] } }) } });
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    expect(await answerLink({ type: 'links' }, 'https://pc.tail.ts.net', null, local.open)).toEqual({ links: true, hostLaunch: true });
+    expect(await answerLink({ type: 'links' }, 'https://other.tail.ts.net', null, local.open)).toEqual({ error: 'Only the Volant Code page can ask this.' });
     // The page's own deadline goes to the opener unchanged, however late the message arrived.
     const deadlines: Array<number | undefined> = [];
 

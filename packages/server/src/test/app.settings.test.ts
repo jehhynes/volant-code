@@ -272,6 +272,27 @@ describe('createServerApp', () => {
     expect(await extension(app, IFRAME)).toEqual({ status: 503, body: { error: "The web page's address is unknown: Error: not served", enabled: false, origins: [] } });
   });
 
+  it("names this computer's page at its tailnet name once Tailscale names it, and lets that page reach the installed extension", async () => {
+    const tailscale: Exec = async (file, args, options) =>
+      file.endsWith('tailscale') && args.join(' ') === 'status --json'
+        ? { code: 0, stdout: JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'desk.example.ts.net.', UserID: 1, TailscaleIPs: ['100.64.0.1'] }, User: { '1': { LoginName: 'alex@example.com' } } }), stderr: '', missing: false, timedOut: false }
+        : noCli(file, args, options);
+    const manifest = join(temp.home, '.volant', 'web', 'chrome', 'manifest.json');
+    const logs: string[] = [];
+
+    mkdirSync(join(manifest, '..'), { recursive: true });
+    writeFileSync(manifest, JSON.stringify({ name: 'Volant Code', externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://old-name.example.ts.net/*'] } }));
+    writeSettings({ sessions: { installHooks: false }, web: { iframeBrowser: true, port: 4321, tailscale: true } });
+
+    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: tailscale } });
+
+    closers.push(() => app.close());
+    await vi.waitFor(async () => expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:4321', 'http://localhost:4321', 'https://desk.example.ts.net'] } }));
+    // The earlier name gives way; the loopback entries stay.
+    expect(JSON.parse(readFileSync(manifest, 'utf8'))).toEqual({ name: 'Volant Code', externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://desk.example.ts.net/*'] } });
+    expect(logs).toContain('browser extension: lets https://desk.example.ts.net reach it; reload it in chrome://extensions');
+  });
+
   it("tells every page's Settings to read again when settings.json changes", async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();

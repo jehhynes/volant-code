@@ -28,7 +28,7 @@ export class RemoteAccessReader {
   private reads = 0;
   /** Tailscale's name and owner as last read, kept while web.tailscale stays on, so a change of the lists does not drop them until it answers again. */
   private tailscale: { host: string; login: string; addresses: string[] } | null = null;
-  private changed: () => void = () => {};
+  private readonly listeners: Array<() => void> = [];
   private retry: ReturnType<typeof setTimeout> | null = null;
 
   /** This computer's Tailscale CLI, picked once. */
@@ -50,7 +50,13 @@ export class RemoteAccessReader {
 
   /** Has `changed` told of each change, as the HTTP server ends the streams it no longer allows. */
   onChange(changed: () => void): void {
-    this.changed = changed;
+    this.listeners.push(changed);
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 
   read(web: RemoteSettings): void {
