@@ -23,7 +23,6 @@ import type { HoldToTalk } from '../conversation/holdToTalk.js';
 import type { Resume } from '../conversation/resume.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
-import type { HistoryFeature } from '../history/historyFeature.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
 import { PhoneNavBar } from '../list/iconStrip.js';
@@ -105,7 +104,6 @@ export interface PageTreeOwners {
   readonly composer: Pick<ComposerFeature, 'Shows' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
-  readonly history: Pick<HistoryFeature, 'open'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
   readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
   readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
@@ -241,7 +239,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
       composer.newSession();
     },
-    history: owners.history.open,
   };
   /** A head drawn with the header's controls and the open work item's row menu. */
   const headControls = (tree: ComponentChild): ComponentChild => h(HeaderActionsContext.Provider, { value: headerActions }, list.rowControls(tree));

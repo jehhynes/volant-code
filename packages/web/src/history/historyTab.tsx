@@ -30,15 +30,17 @@ function HistoryTab({ selected, unread, attr, pick, closeTab }: { selected: bool
   );
 }
 
-/** What the History tab reads: whether it is open, and whether the state it shows is unread. */
+/** What the History tab reads: whether it is open, whether the state it shows is unread, whether a work item is open to show it for, and how More's row opens it. */
 export interface HistoryStripInput {
   open(): boolean;
   unread(): boolean;
+  available(): boolean;
+  ask(): void;
 }
 
 /**
- * History while open; the unread dot while the state it shows is unread and another tab shows. Its close mark closes the tab, giving the focus
- * to the tab shown next when it had it (`focused`).
+ * History while open, and while closed a row in More that opens it for the open work item; the unread dot while the state it shows is unread and
+ * another tab shows. Its close mark closes the tab, giving the focus to the tab shown next when it had it (`focused`).
  */
 export function historyStrip(input: HistoryStripInput, closeTab: (focused: boolean) => void): StripKind {
   return {
@@ -64,6 +66,7 @@ export function historyStrip(input: HistoryStripInput, closeTab: (focused: boole
         },
       ];
     },
+    more: () => (input.open() || !input.available() ? [] : [{ unread: false, tab: 'history', row: () => <MenuRow attrs={{ 'data-action': 'open-history' }} icon={<span class="codicon codicon-history" />} label="History" unread={false} onClick={input.ask} /> }]),
   };
 }
 

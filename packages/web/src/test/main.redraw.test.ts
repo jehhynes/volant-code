@@ -517,7 +517,7 @@ describe('the page', () => {
   it('walks the session dropdown and the actions menu with Up and Down, and Escape closes each and gives the focus back to its button', async () => {
     const { page, source } = start();
     const workItem = { ...scope.workItem, sessions: [{ sessionId: 'e1', title: 'Earlier', state: 'ended' as const, startedAt: 0 }] };
-    const actions = [{ id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null }];
+    const actions = [{ id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null }, { id: 'unsnooze' as const, label: 'Unsnooze', icon: 'bell', group: 'state' as const, form: null }];
     const key = async (name: string) => {
   act(() => void (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
   await rendered();

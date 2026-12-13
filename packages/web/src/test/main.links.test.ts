@@ -357,7 +357,7 @@ describe('the page in use', () => {
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1', links: [link('PR #5', 'https://github.com/o/r/pull/5'), link(long, 'https://example.test/long')] })])] });
     await click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['History', 'Open ticket', 'Open PR #5', `Open ${long.slice(0, 42).trimEnd()}…`]);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open ticket', 'Open PR #5', `Open ${long.slice(0, 42).trimEnd()}…`]);
     expect(root.querySelector('.actions-menu [data-link="1"]')!.getAttribute('title')).toBe(`Open ${long}`);
     await click('.actions-menu [data-link="ticket"]');
     expect(opened).toEqual(['https://github.com/o/r/issues/1']);
@@ -366,9 +366,9 @@ describe('the page in use', () => {
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', links: [link('One', 'https://example.test/1'), link('Two', 'https://example.test/2'), link('Three', 'https://example.test/3')] })])] });
     await rendered();
     await click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['History', 'Open link']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open link']);
     await click('.actions-menu [data-action="link-menu"]');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['History', 'Open link', 'One', 'Two', 'Three']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open link', 'One', 'Two', 'Three']);
     expect(root.querySelector('.actions-menu [data-action="link-menu"]')!.getAttribute('aria-expanded')).toBe('true');
     await click('.actions-menu [data-link="2"]');
     expect(opened.at(-1)).toBe('https://example.test/3');
@@ -514,8 +514,8 @@ describe('the page in use', () => {
     const shown = () => root.querySelector<HTMLElement>('#head [role="tab"][aria-selected="true"]')?.dataset['tab'];
     // History shows only on request, from the header's menu.
     const openHistory = async () => {
-      await click('#head [data-action="actions"]');
-      await click('.actions-menu [data-action="row-history"]');
+      await click('#head [data-action="tab-menu"]');
+      await click('.tab-menu [data-action="open-history"]');
     };
     const paired = { enabled: true, extension: 'paired', extensionId: 'ext', marker: null, shown: false, error: null };
     const rows = [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])];

@@ -157,8 +157,8 @@ describe('the page in use', () => {
     expect(root.querySelector('.dialog')).toBeNull();
 
     await click('button.actions');
-    // Add comment… is its own group, before History's.
-    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(3);
+    // Add comment… is its own group.
+    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(2);
     await click('.actions-menu [data-id="start-with-guidance"]');
     expect(root.querySelector<HTMLSelectElement>('.dialog-select')!.value).toBe('dev:build');
     // Neither a text nor a changed choice: the button waits.

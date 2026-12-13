@@ -353,11 +353,11 @@ describe("the page's History tab in use", () => {
     await rendered();
     await hello(source, workItemId);
   };
-  /** Opens the History tab as the operator asks for it, from the conversation header's ··· menu, which selects it. */
+  /** Opens the History tab as the operator asks for it, from More, which selects it. */
   const openTab = async () => {
-    act(() => root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click());
+    act(() => root.querySelector<HTMLElement>('[data-action="tab-menu"]')!.click());
     await rendered();
-    act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click());
+    act(() => root.querySelector<HTMLElement>('.tab-menu [data-action="open-history"]')!.click());
     await rendered();
   };
 
@@ -791,19 +791,20 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('offers History in header actions for an open work item without a list row', async () => {
+  it('offers History in More, not in the header actions, for an open work item without a list row', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [], scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned(), artifacts: [] });
     await rendered();
-    act(() => root.querySelector<HTMLElement>('.header [data-action="actions"]')!.click());
+    expect(root.querySelector('.header [data-action="actions"]')).toBeNull();
+    expect(historyTab()).toBeNull();
+    act(() => root.querySelector<HTMLElement>('[data-action="tab-menu"]')!.click());
     await rendered();
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((one) => one.textContent)).toEqual(['History']);
-    act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="open-history"]')!.click());
+    expect([...root.querySelectorAll('.tab-menu .menu-row')].map((one) => one.textContent)).toContain('History');
+    act(() => root.querySelector<HTMLElement>('.tab-menu [data-action="open-history"]')!.click());
     await rendered();
-    expect(root.querySelector('.actions-menu')).toBeNull();
     expect(historyTab()?.getAttribute('aria-selected')).toBe('true');
     expect(root.querySelector('.history-view .hist-now-headline')?.textContent).toBe('2/5 fixing tests');
     page.close();

@@ -62,8 +62,8 @@ describe('the page in use', () => {
 };
   /** Opens History from the conversation header's ··· menu. */
   const openHistory = async () => {
-    await click('[data-action="actions"]');
-    await click('.actions-menu [data-action="row-history"]');
+    if (root.querySelector('.tab-menu') === null) await click('[data-action="tab-menu"]');
+    await click('.tab-menu [data-action="open-history"]');
   };
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
@@ -413,7 +413,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens History from the header menu after Changes and before Console, and replaces it with an artifact tab', async () => {
+  it('opens History from More after Changes and before Console, and replaces it with an artifact tab', async () => {
     window.innerWidth = 1920;
     history.replaceState(null, '', '#w=1');
     onTestFinished(() => {
@@ -432,11 +432,11 @@ describe('the page in use', () => {
     expect(tabs()).toEqual(['Changes', 'Files', 'Console']);
     expect(root.querySelector('#detail .side-switch > :last-child')?.classList.contains('panel-max')).toBe(true);
     expect(root.querySelector('#detail .artifact-tab[data-path="chat/new.md"]')).not.toBeNull();
-    // The header's actions menu opens it, selected, after Changes, with Console last, before the maximize button (operator decision 2026-11-27).
-    await click('[data-action="actions"]');
-    expect(root.querySelector('.actions-menu [data-action="row-history"]')?.textContent).toBe('History');
-    await click('.actions-menu [data-action="row-history"]');
-    expect(root.querySelector('.actions-menu')).toBeNull();
+    // More's History row opens it, selected, after Changes, with Console last, before the maximize button (operator decisions 2026-11-27, 2026-12-12).
+    await click('#detail [data-action="tab-menu"]');
+    expect(root.querySelector('.tab-menu [data-action="open-history"]')?.textContent).toBe('History');
+    await click('.tab-menu [data-action="open-history"]');
+    expect(root.querySelector('.tab-menu')).toBeNull();
     expect(tabs()).toEqual(['Changes', 'Files', 'History', 'Console']);
     expect([...root.querySelectorAll('#detail .side-switch > [data-id]')].map((one) => one.getAttribute('data-id'))).toEqual(['changes', 'files', 'history', 'artifact:chat/new.md', 'console']);
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
@@ -450,9 +450,11 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .tab.selected')!.getAttribute('data-path')).toBe('chat/new.md');
     expect(root.querySelector('.history-view')).toBeNull();
     expect(JSON.parse(localStorage.getItem('volant.artifactsSeen')!)).toEqual({ '1': { 'chat/new.md': 1 } });
-    // Chosen again from the menu while open, it is selected and stays one tab.
-    await click('[data-action="actions"]');
-    await click('.actions-menu [data-action="row-history"]');
+    // Open, it has no More row; its tab selects it again.
+    await click('#detail [data-action="tab-menu"]');
+    expect(root.querySelector('.tab-menu [data-action="open-history"]')).toBeNull();
+    await click('#detail [data-action="tab-menu"]');
+    await click('#detail [data-side="history"]');
     expect(tabs()).toEqual(['Changes', 'Files', 'History', 'Console']);
     expect(root.querySelector('#detail [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
 

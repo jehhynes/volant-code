@@ -47,8 +47,8 @@ describe('the archived artifacts on the page', () => {
     startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => NOW });
     FakeSource.last!.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2)], more: false, state: null, artifacts, unread: 0 });
     await rendered();
-    await click('[data-action="actions"]');
-    await click('.actions-menu [data-action="row-history"]');
+    await click('[data-action="tab-menu"]');
+    await click('.tab-menu [data-action="open-history"]');
     return { source: FakeSource.last! };
   };
 

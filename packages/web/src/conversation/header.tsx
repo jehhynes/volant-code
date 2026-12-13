@@ -45,8 +45,6 @@ export interface HeaderActions {
   openSession(workItemId: number, sessionId: string): void;
   /** New session in this work item…. */
   newSession(): void;
-  /** The History tab of a work item open without a row in the list. */
-  history(): void;
 }
 
 export const HeaderActionsContext = handlersContext<HeaderActions>('A header control');
@@ -107,12 +105,12 @@ const waiting = (menu: RowMenuState): boolean => menu.acting || menu.offline;
 /** Why a row's action waits while offline, as its tooltip. */
 const offlineTitle = (menu: RowMenuState): string | undefined => (menu.offline ? 'This cannot be done while offline.' : undefined);
 
-/** Whether a row has a menu (`menuRows`): any control, a report or VS Code, History for a work item, its ticket or a link. */
-export const hasRowMenu = (row: PageRow): boolean => row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || row.workItemId !== null;
+/** Whether a row has a menu (`menuRows`): any control, a report or VS Code, History for a work item in the list, its ticket or a link. */
+export const hasRowMenu = (row: PageRow, list = true): boolean => row.actions.length + row.opens.length + row.links.length > 0 || row.url !== '' || (list && row.workItemId !== null);
 
 /**
  * A row's menu, as rows of a `menu` list, grouped: the main control, the work controls, the
- * state controls, Add comment…, the order controls, what the row opens (Open in VS Code and Open report, History for a work item's row, Open ticket and its
+ * state controls, Add comment…, the order controls, what the row opens (Open in VS Code and Open report, History for a work item's row in the list, Open ticket and its
  * links, more than two of them in an Open link submenu, open while `links.open`), then the controls that ask first; empty when the row offers none. Each item names its
  * row, so a pool ticket's menu in the list runs as the header's does. An item chosen closes the menu (`close`) before it runs.
  */
@@ -164,10 +162,10 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
           ? item({ 'data-action': 'row-report', 'data-file': one.file, title: one.file }, chosen((on) => on.report(key, { file: one.file! })), one.icon, one.label)
           : item({ 'data-action': 'row-command' }, chosen((on) => on.command(key)), one.icon, one.label),
     ),
-    // History, which opens the work item's History tab and shows it, in the header's menu and a row's (operator decision 2026-11-27: History is
-    // a tab only on request), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
+    // History, which opens the work item's History tab and shows it, in the list's row menu (operator decision 2026-11-27: History is
+    // a tab only on request; 2026-12-12: the header's menu leaves it to More), for every work item, since the tab shows its state without a ticket's History too; a pool ticket has no work item
     // open, so no tab to show it in.
-    ...(row.workItemId === null ? [] : [item({ 'data-action': 'row-history' }, chosen((on) => on.history(key)), 'history', 'History')]),
+    ...(row.workItemId === null || !list ? [] : [item({ 'data-action': 'row-history' }, chosen((on) => on.history(key)), 'history', 'History')]),
     ...(row.url === '' ? [] : [link('ticket', 'Open ticket', 'link-external')]),
     ...(row.links.length > MENU_LINKS ? submenu : row.links.map((one, index) => link(String(index), `Open ${one.label}`, 'link-external'))),
   ];
@@ -199,15 +197,14 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
 
 /**
  * The header's row actions: the row's main control as a button, then the row's menu (`RowMenu`) under an
- * ellipsis; nothing when the row offers none. A work item open without a row in the list still has History, so its menu holds that alone. The
+ * ellipsis; nothing when the row offers none. The
  * menu closes when `closeOn` changes, as when another work item shows.
  */
-function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: DotView | null; workItem: boolean; closeOn: string }) {
-  const header = HeaderActionsContext.use();
+function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | null; closeOn: string }) {
   const rowActions = RowMenuActionsContext.use();
   const menuState = rowMenuState(useContext(ListShownContext).acting, dot);
 
-  if (row === null ? !workItem : !hasRowMenu(row)) {
+  if (row === null || !hasRowMenu(row, false)) {
     return null;
   }
 
@@ -233,27 +230,7 @@ function Actions({ row, dot, workItem, closeOn }: { row: PageRow | null; dot: Do
         )}
       >
         {(close) =>
-          row !== null ? (
-            <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label="Work item actions" />
-          ) : (
-            <ul class="glass menu actions-menu" role="menu" aria-label="Work item actions">
-              <li role="none">
-                <button
-                  type="button"
-                  class="menu-row"
-                  role="menuitem"
-                  data-action="open-history"
-                  onClick={() => {
-                    close();
-                    header.history();
-                  }}
-                >
-                  <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-history"></span></span>
-                  <span class="title">History</span>
-                </button>
-              </li>
-            </ul>
-          )
+          row === null ? null : <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label="Work item actions" />
         }
       </Menu>
     </>
@@ -480,7 +457,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
       >
         {pickerMenu}
       </Menu>
-      <Actions row={state.row ?? null} dot={state.dot ?? null} workItem={state.scope.workItemId != null} closeOn={shown} />
+      <Actions row={state.row ?? null} dot={state.dot ?? null} closeOn={shown} />
       <ConnectionDot dot={state.dot} />
     </header>
   );
@@ -501,7 +478,7 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
       <button type="button" class="picker opening-title" title={titleTooltip(row)} tabindex={-1} disabled>
         <span class="title">{row.title}</span>
       </button>
-      <Actions row={row} dot={dot} workItem={false} closeOn={rowKey(row)} />
+      <Actions row={row} dot={dot} closeOn={rowKey(row)} />
       <ConnectionDot dot={dot} />
     </header>
   );

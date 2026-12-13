@@ -87,8 +87,8 @@ describe('the page in use', () => {
 
     await click('button.actions');
     // The row menu's groups: main, work, state, what the row opens, and what asks first.
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Approve', 'Stop session', 'Mark done', 'Snooze…', 'Unsnooze', 'History', 'Delete']);
-    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(4);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Approve', 'Stop session', 'Mark done', 'Snooze…', 'Unsnooze', 'Delete']);
+    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(3);
     await click('.actions-menu [data-id="unsnooze"]');
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'unsnooze' });
@@ -462,13 +462,13 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("offers only the row's opens and History in the Actions menu while the session has a console", async () => {
+  it("offers only the row's opens in the Actions menu while the session has a console", async () => {
     const { page, source } = start();
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })])] });
     expect(root.querySelector('[data-tab="console"]')).not.toBeNull();
     await click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'History']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code']);
     page.close();
   });
 
@@ -478,7 +478,7 @@ describe('the page in use', () => {
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens })])] });
     await click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open report', 'History']);
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open report']);
     await click('button.actions');
     // A list event drops it too, and the row's own menu shows the same rows.
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens })])] });
@@ -494,9 +494,8 @@ describe('the page in use', () => {
     const { page, source } = start(undefined, { local: false });
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', opens: [{ label: 'Open in VS Code', icon: 'vscode' }] })])] });
-    // History keeps a menu, with nothing else in it.
-    await click('button.actions');
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['History']);
+    // The header has no menu; History is in More.
+    expect(root.querySelector('button.actions')).toBeNull();
     expect(root.querySelector('[data-action="row-command"]')).toBeNull();
     page.close();
   });

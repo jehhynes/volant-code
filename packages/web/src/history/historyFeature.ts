@@ -186,7 +186,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
       createPortal(shows && offered() ? h(HistoryStates, drawn()) : null, statesHost),
     ];
   };
-  const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
+  const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true, available: () => session.scope()?.workItemId != null, ask: () => openTab() }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
 
   /** Opens the open work item's History tab, selects it and gives it the focus. */
   const openTab = (): void => {
@@ -220,8 +220,6 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
       keep: () => (kind.shows() ? { history: true } : {}),
       restore: (set, workItemId) => history.setFor(set['history'] === true ? workItemId : null),
     } satisfies TabSetPart,
-    /** Opens the open work item's History tab, as the header's menu does. */
-    open: openTab,
     /** Opens the open work item's History tab, as a row's menu does once its work item shows: one whose `hello` has not come yet once its kept tabs are back. */
     openWithTabs: (): void => {
       const w = session.scope()?.workItemId;

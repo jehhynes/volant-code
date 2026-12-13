@@ -429,8 +429,8 @@ describe('the page in use', () => {
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.querySelector('.side-head .list-pin')?.getAttribute('aria-label')).toBe('Pin list');
     // History is a tab of the open work item, so the list stays the drawer and keeps its pin.
-    await click('[data-action="actions"]');
-    await click('.actions-menu [data-action="row-history"]');
+    await click('[data-action="tab-menu"]');
+    await click('.tab-menu [data-action="open-history"]');
     expect(root.querySelector('[data-tab="history"], [data-side="history"]')?.getAttribute('aria-selected')).toBe('true');
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.querySelector('.side-head .list-pin')?.getAttribute('aria-label')).toBe('Pin list');

@@ -791,9 +791,9 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     resizeTo(1000);
     await rendered();
     refuse = true;
-    act(() => root.querySelector<HTMLElement>('[data-action="actions"]')!.click());
+    act(() => root.querySelector<HTMLElement>('[data-action="tab-menu"]')!.click());
     await rendered();
-    act(() => root.querySelector<HTMLElement>('.actions-menu [data-action="row-history"]')!.click());
+    act(() => root.querySelector<HTMLElement>('.tab-menu [data-action="open-history"]')!.click());
     await rendered();
     expect(root.querySelector('#head [data-tab="history"]')?.getAttribute('aria-selected')).toBe('true');
     expect(root.classList.contains('off-conversation')).toBe(true);

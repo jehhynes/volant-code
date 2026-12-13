@@ -357,8 +357,8 @@ describe('the page in use', () => {
     answers['/artifact/'] = { status: 200, body: {}, text: '# Reply' };
     await hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, url: 'https://github.com/o/r/issues/1' })])], artifacts: [artifact('@1/reply.md', 'markdown', 'md')] });
     await click('button.actions');
-    // One group: what opens in VS Code, History, then the ticket.
-    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'Open report', 'History', 'Open ticket']);
+    // One group: what opens in VS Code, then the ticket.
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open in VS Code', 'Open report', 'Open ticket']);
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(0);
     expect(root.querySelector('.actions-menu [data-action="row-command"] .codicon-vscode')).not.toBeNull();
     // Open report shows its draft's artifact in its tab, never through VS Code or a file read.

@@ -843,7 +843,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     holdTalk,
     repository,
     layers,
-    history: historyTab,
     links,
     consoles,
     resuming,

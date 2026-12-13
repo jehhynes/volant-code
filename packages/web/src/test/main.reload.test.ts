@@ -68,8 +68,8 @@ describe('the page in use', () => {
 };
   /** Opens History from the conversation header's ··· menu. */
   const openHistory = async () => {
-    await click('[data-action="actions"]');
-    await click('.actions-menu [data-action="row-history"]');
+    await click('[data-action="tab-menu"]');
+    await click('.tab-menu [data-action="open-history"]');
   };
   /** The panel's text as read: a folded reply's fade is only a glimpse, hidden from screen readers. */
   const shownText = () => {
