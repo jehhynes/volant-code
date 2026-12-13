@@ -162,7 +162,7 @@ export const PROJECTS: SettingsPage = {
       details: environmentLines(environment),
       // Join, while another environment the page reaches runs a project this machine does not.
       sections: joins.length === 0 ? [] : [{ heading: 'Join a project another environment runs', advanced: false, summary: '', block: 'join', fields: [] }],
-      newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens, fixed once created. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: typed === '' && !touched ? null : state.entryNameError('projects', typed.trim()) },
+      newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens; only Rename key… changes it later. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: typed === '' && !touched ? null : state.entryNameError('projects', typed.trim()) },
     };
   },
   create: (state, value) => {
