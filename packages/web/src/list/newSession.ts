@@ -29,9 +29,6 @@ export const FOLDER_CHECK_MS = 300;
 /** What a draft says when the server finds no harness's CLI and gives no reason. */
 export const NO_HARNESS = 'No harness is installed.';
 
-/** The Model list's value for Other…, which shows a text box. */
-export const OTHER_MODEL = ':other';
-
 /**
  * The harness a new session starts at, of those offered: `wanted` (the shown session's, or the default) when offered, else the default when
  * Ready, else the first Ready one, else the default, else the first offered; '' with none. `note` says why `wanted` is not offered and which harness is taken, as "Codex is not

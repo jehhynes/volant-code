@@ -6,7 +6,6 @@ import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRoutes';
 import { useRef } from 'preact/hooks';
 import { FileIcon } from '../files/fileIcons.js';
-import { ModelSelect } from '../list/modelSelect.js';
 import { ModelPicker } from '../models/modelPicker.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
