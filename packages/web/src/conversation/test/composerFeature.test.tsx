@@ -4,6 +4,7 @@ import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { failureOf } from '../../connection/request.js';
 import type { Answer } from '../../connection/request.js';
 import { h } from 'preact';
+import { act } from 'preact/test-utils';
 import { mount } from '../../shell/island.js';
 import { pageLayout } from '../../shell/pageLayout.js';
 import { Store } from '../../shell/store.js';
@@ -156,6 +157,16 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
   store.changes([]).subscribe(drawNote);
   drawNote();
 
+  const close = (): void => {
+    closing.abort();
+    toastBox.close();
+    host.remove();
+    note.remove();
+  };
+
+  // A test that fails before its close() would leave the composer taking the next test's file drops through this test's fetch.
+  onTestFinished(close);
+
   const box = host.querySelector('textarea')!;
   const type = (text: string): void => {
     box.value = text;
@@ -195,12 +206,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
     send: () => host.querySelector<HTMLButtonElement>('button.send')!,
     mic: () => host.querySelector<HTMLButtonElement>('button.mic'),
     menu: () => host.querySelector<HTMLElement>('.composer-menu')!,
-    close: () => {
-      closing.abort();
-      toastBox.close();
-      host.remove();
-      note.remove();
-    },
+    close,
   };
 }
 
@@ -880,8 +886,11 @@ describe('the composer list', () => {
 
     const { typeIn, menu, close } = start({}, { fetch: fetch as unknown as typeof globalThis.fetch });
 
-    typeIn('@a');
-    await flush();
+    // The icon waits for the mapping from an effect, which Preact runs on a 35 ms timer in jsdom, later than a flush on a fast machine; act runs it.
+    await act(async () => {
+      typeIn('@a');
+      await flush();
+    });
     await flush();
     expect([...menu().querySelectorAll('.menu-item > span:first-child')].map((icon) => icon.className)).toEqual(['file-icon seti-1', 'codicon codicon-folder']);
     close();
