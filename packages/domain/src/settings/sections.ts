@@ -53,9 +53,8 @@ export const SESSIONS_FIELDS: readonly Field[] = [
     key: 'artifactsFolder',
     label: 'Artifact folder',
     type: 'text',
-    help: 'Where a session writes an artifact nobody gave a place, such as .wip/artifacts: relative to its working folder, or absolute; each work item writes in w<ID> under it, which ignores itself in git. Empty leaves it to the agent’s own scratch folder. Either way, an artifact lists only once a reply names it.',
+    help: 'Where a session writes an artifact nobody gave a place, such as .wip/artifacts: relative to its working folder, or absolute; each work item writes in w<ID> under it, which ignores itself in git. An artifact lists only once a reply names it.',
     default: '',
-    hint: 'Agent’s scratch folder',
   },
 ];
 

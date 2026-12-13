@@ -806,8 +806,8 @@ describe('Services', () => {
     const { services } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: [codex!, eager] });
     const { view, ask } = services.harnesses.get('codex')!.instructions.rules;
 
-    // No artifact folder is set by default: the session writes in its own scratch folder.
-    expect(rules).toContain('write it in your own scratch folder');
+    // No artifact folder is set by default: the rules give no place to write an artifact.
+    expect(rules).not.toContain('Write an artifact where');
     expect(rules).not.toContain('CLAUDE_ARTIFACTS_DIR');
     expect(rules).toContain(view);
     expect(rules).toContain(ask);

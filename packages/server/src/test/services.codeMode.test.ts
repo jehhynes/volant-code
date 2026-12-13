@@ -501,7 +501,7 @@ describe('Code Mode sessions', () => {
 
     const session = context.store.sessions.activeSessions()[0]!;
 
-    // No artifact folder is set by default, so the rules send the session to its own scratch folder.
+    // No artifact folder is set by default, so the rules give no place to write an artifact.
     expect(context.services.reports.contract(session.nativeSessionId!, 'resume')).toBe(conversationRules(null));
     expect(context.services.reports.contract(session.nativeSessionId!, 'compact')).toMatch(/^Report to Volant Code with these commands:\n[\s\S]*\n\n## Conversation view\n/);
     // The rules carry the dictation section, after a resume and after a compaction.

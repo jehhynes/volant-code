@@ -93,14 +93,15 @@ describe('Code Mode command', () => {
     expect(codeModeSettings(false)).toBe('{"viewMode":"focus","tui":"default"}');
   });
 
-  it('sets no CLAUDE_ARTIFACTS_DIR and tells the session to write in its own scratch folder while no artifact folder is set', () => {
+  it('sets no CLAUDE_ARTIFACTS_DIR and gives no place to write an artifact while no artifact folder is set', () => {
     // Not even one the server inherited, as when a session started it.
     expect(codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_ARTIFACTS_DIR: 'D:/other/w1' }, LAUNCH, 'claude', null)).not.toHaveProperty('CLAUDE_ARTIFACTS_DIR');
     expect(codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_ARTIFACTS_DIR: 'D:/other/w1' }, LAUNCH, 'claude', ARTIFACTS)['CLAUDE_ARTIFACTS_DIR']).toBe(ARTIFACTS);
 
     const scratch = codeModePrompt(null);
 
-    expect(scratch).toContain('With no such place, write it in your own scratch folder, never among the repository\'s tracked files');
+    expect(scratch).not.toContain('Write an artifact where');
+    expect(scratch).not.toContain('scratch folder');
     expect(scratch).not.toContain('CLAUDE_ARTIFACTS_DIR');
     expect(scratch).toContain('put `[artifact: <path>]` on a line of its own in the reply that presents it');
   });

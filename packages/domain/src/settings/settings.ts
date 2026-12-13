@@ -21,7 +21,7 @@ export interface SessionSettings {
   /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
   installHooks: boolean;
-  /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for the agent's own scratch folder. */
+  /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for none. */
   artifactsFolder: string;
   /**
    * Work that would queue without the operator's action, from triage or a schedule, queues; off, it waits in Not started. The default for a
