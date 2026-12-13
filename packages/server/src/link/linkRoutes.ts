@@ -82,7 +82,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
 
     if (input.manager !== undefined && input.manager !== own) {
-      return refusal(409, `This is environment ${own}, not ${input.manager}. Check the project's managing environment in Settings › Projects.`);
+      return refusal(409, `This is environment ${own}, not ${input.manager}. Check the project's managing environment on its General page in Settings.`);
     }
 
     if (input.environment === own) {

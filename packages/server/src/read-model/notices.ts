@@ -235,7 +235,7 @@ export function linkNotices(snapshot: Pick<Snapshot, 'link'>, now: number): Noti
     const where = `environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
 
     if (!peer.paired) {
-      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `Work started here in ${peer.project} is not reported to its managing ${where}, since this machine is not paired with it. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } }];
+      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `Work started here in ${peer.project} is not reported to its managing ${where}, since this machine is not paired with it. Pair on the project's General page in Settings.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } }];
     }
 
     const minutes = peer.waitingSince === null ? 0 : Math.floor((now - peer.waitingSince) / 60_000);

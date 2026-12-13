@@ -392,7 +392,7 @@ describe('parseSettings', () => {
         "sources.github.enabled is not a setting; turn a source on and off in the list's header.",
         'sources.github.pollIntervalSeconds must be a whole number of at least 10.',
         'sources.zoho must be an object.',
-        'sources.zoho.projectKey must name a project in Settings › Projects.',
+        'sources.zoho.projectKey must name a project of the project picker in Settings.',
       ],
     });
   });
@@ -475,8 +475,8 @@ describe('parseSettings', () => {
         ),
       ).toMatchObject({
         errors: [
-          { path: 'repos[1].projectKey', message: 'repos[1].projectKey must name a project in Settings › Projects.' },
-          { path: 'playbooks.ops:x.projectKey', message: 'playbooks.ops:x.projectKey must name a project in Settings › Projects.' },
+          { path: 'repos[1].projectKey', message: 'repos[1].projectKey must name a project of the project picker in Settings.' },
+          { path: 'playbooks.ops:x.projectKey', message: 'playbooks.ops:x.projectKey must name a project of the project picker in Settings.' },
           { path: 'sources.desk.repository', message: 'sources.desk.repository names widgets, which is in project p, not q.' },
           { path: 'schedules.nightly.repo', message: 'schedules.nightly.repo names widgets, which is in project p, not q.' },
         ],
@@ -490,8 +490,8 @@ describe('parseSettings', () => {
       ['a name of 81 characters', { acme: { name: 'a'.repeat(81) } }, 'projects.acme.name must be a name of 1 to 80 characters.'],
       ['a key it does not know', { acme: { name: 'ACME', sources: [] } }, 'projects.acme.sources is not a setting.'],
       ['managedBy that is not an object', { acme: { name: 'ACME', managedBy: 'https://pc.example.ts.net' } }, 'projects.acme.managedBy must be an object.'],
-      ['an ID that is not a UUID', { acme: { name: 'ACME', managedBy: { id: 'desktop' } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Projects shows it."],
-      ['an ID in capitals', { acme: { name: 'ACME', managedBy: { id: ID.toUpperCase() } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Projects shows it."],
+      ['an ID that is not a UUID', { acme: { name: 'ACME', managedBy: { id: 'desktop' } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Sessions shows it."],
+      ['an ID in capitals', { acme: { name: 'ACME', managedBy: { id: ID.toUpperCase() } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Sessions shows it."],
       ...['', 'http://pc.example.ts.net', 'https://100.64.0.1', 'https://pc.example.ts.net:8443', 'https://pc.example.ts.net/page/', 'https://pc.example.ts.net?x=1', 'https://user@pc.example.ts.net', 'https://pc'].map(
         (address): [string, unknown, string] => [`the address ${address}`, { acme: { name: 'ACME', managedBy: { id: ID, address } } }, "projects.acme.managedBy.address must be an environment's page address, such as https://pc.tailnet.ts.net, with no port or path."],
       ),
@@ -551,7 +551,7 @@ describe('parseSettings', () => {
 
     it('refuses a name that is not lowercase letters, digits and hyphens, and a schedule that is not an object', () => {
       expect(schedules({ 'Self Review': { playbook: 'ops:a', repo: 'r' }, y: 'weekly' })).toEqual({
-        errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repo must name a repository in Settings › Repositories.', 'schedules.y.projectKey must name a project in Settings › Projects.'],
+        errors: ["schedules.Self Review: a schedule's name must be lowercase letters, digits and hyphens.", 'schedules.y must be an object.', 'schedules.y.playbook must name a task playbook.', 'schedules.y.repo must name a repository in Settings › Repositories.', 'schedules.y.projectKey must name a project of the project picker in Settings.'],
       });
     });
   });

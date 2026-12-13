@@ -492,7 +492,7 @@ class Reader {
     const value = entry[PROJECT_ENTRY_KEY];
 
     if (typeof value !== 'string' || !Object.hasOwn(projects, value)) {
-      this.fail(`${path}.${PROJECT_ENTRY_KEY}`, `${path}.${PROJECT_ENTRY_KEY} must name a project in Settings › Projects.`);
+      this.fail(`${path}.${PROJECT_ENTRY_KEY}`, `${path}.${PROJECT_ENTRY_KEY} must name a project of the project picker in Settings.`);
       return null;
     }
 
@@ -945,7 +945,7 @@ function parseManagedBy(read: Reader, entry: Json, path: string): ManagedBy {
   const address = given === null ? null : environmentAddress(given);
 
   if (!ENVIRONMENT_ID.test(id)) {
-    read.fail(`${path}.id`, `${path}.id must be an environment's ID, as Settings › Projects shows it.`);
+    read.fail(`${path}.id`, `${path}.id must be an environment's ID, as Settings › Sessions shows it.`);
   }
 
   if (given !== null && address === null) {

@@ -62,10 +62,10 @@ describe("each settings entry's project", () => {
       }),
     ).toEqual({
       errors: [
-        'repos[0].projectKey must name a project in Settings › Projects.',
-        'playbooks.dev:fix.projectKey must name a project in Settings › Projects.',
-        'sources.board.projectKey must name a project in Settings › Projects.',
-        'schedules.nightly.projectKey must name a project in Settings › Projects.',
+        'repos[0].projectKey must name a project of the project picker in Settings.',
+        'playbooks.dev:fix.projectKey must name a project of the project picker in Settings.',
+        'sources.board.projectKey must name a project of the project picker in Settings.',
+        'schedules.nightly.projectKey must name a project of the project picker in Settings.',
       ],
     });
   });

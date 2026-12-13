@@ -817,7 +817,7 @@ describe('the page in use', () => {
     expect(opened.mock.calls).toEqual([[pr.url]]);
     button('Get the browser extension')!.click();
     await rendered(); await flush();
-    expect(root.querySelector('.settings-page-title h2')?.textContent).toBe('Embedded browser');
+    expect(root.querySelector('.settings-page-heading')?.textContent).toBe('Embedded browser');
     expect(root.querySelector('[data-key="settings-extension"]')?.textContent).toContain('Get the browser extension');
     expect(root.querySelector('[data-key="settings-extension"] a[download]')?.getAttribute('href')).toBe('/page/volant-extension.zip');
     await click('[data-action="icon-strip-settings"]'); await flush();

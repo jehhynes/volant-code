@@ -226,7 +226,7 @@ describe('projectPreflight', () => {
     it("with an entry that names a project settings do not list", () => {
       databaseAt(131);
       writeSettings({ ...unstamped({ 'acme-shop': { name: 'ACME Shop' } }), schedules: { nightly: { playbook: 'dev:triage', repo: 'acme/app', projectKey: 'gone' } } });
-      stops(/- schedules\.nightly\.projectKey must name a project in Settings › Projects\./);
+      stops(/- schedules\.nightly\.projectKey must name a project of the project picker in Settings\./);
     });
   });
 });

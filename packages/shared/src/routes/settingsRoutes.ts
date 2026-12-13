@@ -20,7 +20,7 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** This environment as Settings › Projects shows it: its ID, its tailnet page address or null, and the ID this folder had before a copy to another computer. */
+/** This environment as Settings › Sessions shows it: its ID, its tailnet page address or null, and the ID this folder had before a copy to another computer. */
 export interface EnvironmentInfo {
   id: string;
   address: string | null;

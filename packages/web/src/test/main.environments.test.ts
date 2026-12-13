@@ -412,7 +412,7 @@ describe('a page that reaches two environments', () => {
       const { page, own, laptop } = await start();
 
       await both(own, laptop, null);
-      expect(root.querySelector('.project-notice')?.textContent).toBe('ACME: set managedBy in Settings › Projects on This computer before starting work in another environment.');
+      expect(root.querySelector('.project-notice')?.textContent).toBe('ACME: set its Managing environment on its General page in Settings on This computer before starting work in another environment.');
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
       expect(root.querySelector<HTMLButtonElement>('.row-main')!.title).toBe('Start');

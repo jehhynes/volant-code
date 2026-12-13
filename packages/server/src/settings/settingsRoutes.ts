@@ -28,7 +28,7 @@ export interface SettingsRoutesDeps {
   /** The default repository each source's tickets record, which the file may not change. */
   recorded(): Readonly<Record<string, string>>;
   snapshot(): Snapshot;
-  /** This environment's ID, address and the ID it was copied from, which Settings › Projects shows. */
+  /** This environment's ID, address and the ID it was copied from, which Settings › Sessions shows. */
   environment(): EnvironmentInfo;
   /** Keeps the icon every device shows for this environment, which Settings › Sessions chooses. */
   setIcon(icon: EnvironmentIcon): void;

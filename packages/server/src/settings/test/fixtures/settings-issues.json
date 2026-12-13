@@ -1905,7 +1905,7 @@
           }
         }
       },
-      "settingsError": "sources.github must be an object. sources.github.projectKey must name a project in Settings › Projects.",
+      "settingsError": "sources.github must be an object. sources.github.projectKey must name a project of the project picker in Settings.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1918,7 +1918,7 @@
       },
       {
         "path": "sources.github.projectKey",
-        "message": "sources.github.projectKey must name a project in Settings › Projects.",
+        "message": "sources.github.projectKey must name a project of the project picker in Settings.",
         "scope": "file"
       }
     ],
@@ -4092,7 +4092,7 @@
           }
         }
       },
-      "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repo must name a repository in Settings › Repositories. schedules.weekly.repo names missing, which is not in Settings › Repositories. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repo must name a repository in Settings › Repositories. schedules.entry.projectKey must name a project in Settings › Projects. schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
+      "settingsError": "schedules.Bad: a schedule's name must be lowercase letters, digits and hyphens. schedules.nightly.extra is not a setting. schedules.nightly.playbook must name a task playbook. schedules.nightly.repo must name a repository in Settings › Repositories. schedules.weekly.repo names missing, which is not in Settings › Repositories. schedules.weekly.day must be one of mon, tue, wed, thu, fri, sat, sun. schedules.weekly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.monthly.day must be a whole number from 1 to 31. schedules.monthly.at must be a time from 00:00 to 23:59, such as 09:00. schedules.hand.day applies only to a weekly or monthly schedule. schedules.hand.at applies only with every. schedules.often.every must be one of day, week, month. schedules.often.at must be a time from 00:00 to 23:59, such as 09:00. schedules.entry must be an object. schedules.entry.playbook must name a task playbook. schedules.entry.repo must name a repository in Settings › Repositories. schedules.entry.projectKey must name a project of the project picker in Settings. schedules.old.repoRoot is no longer a setting; list its folder in Settings › Repositories.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -4180,7 +4180,7 @@
       },
       {
         "path": "schedules.entry.projectKey",
-        "message": "schedules.entry.projectKey must name a project in Settings › Projects.",
+        "message": "schedules.entry.projectKey must name a project of the project picker in Settings.",
         "scope": "file"
       },
       {

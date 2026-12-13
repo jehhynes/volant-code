@@ -1,4 +1,4 @@
-// Rename key and Remove project (Settings › Project settings): each one machine's own act. Rename key gives a project a new key in its tickets
+// Rename key and Remove project (a project's General page in Settings): each one machine's own act. Rename key gives a project a new key in its tickets
 // and settings.json, so two machines that both hold the key stop sharing it; Remove project takes an empty project out of settings.json.
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import { PROJECT_ENTRY_KEY, PROJECT_KEY } from '@volant/domain/settings/settings';

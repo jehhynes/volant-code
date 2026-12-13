@@ -60,12 +60,12 @@ export function startTicketRoutes(deps: StartTicketDeps): RouteHandler[] {
       const project = settings.projects[input.project];
 
       if (project === undefined) {
-        return refused(`This machine does not run ${input.project}, so it cannot start the ticket. Add ${input.project} in its Settings › Projects.`);
+        return refused(`This machine does not run ${input.project}, so it cannot start the ticket. Add ${input.project} with New project… in its Settings.`);
       }
 
       // `managedBy` is required once a second environment runs the project, so every environment names the same manager.
       if (manages(settings.projects, input.project, deps.environment())) {
-        return refused(project.managedBy === null ? `Settings › Projects here leaves out the managing environment of ${project.name}; name it before starting its tickets here.` : `This environment manages ${project.name}, so Start runs the ticket here.`);
+        return refused(project.managedBy === null ? `${project.name}'s General page in Settings here leaves out its managing environment; name it before starting its tickets here.` : `This environment manages ${project.name}, so Start runs the ticket here.`);
       }
 
       if (settings.sources[input.source]?.kind !== input.kind) {

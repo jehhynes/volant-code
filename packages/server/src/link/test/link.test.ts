@@ -472,7 +472,7 @@ describe('the bell', () => {
     const peer = { project: 'acme', manager: M_ID, address: DESK, paired: true, waiting: 2, waitingSince: now - 10 * 60_000, lastError: 'desk.example.ts.net could not be reached' };
 
     expect(linkNotices({ link: [{ ...peer, paired: false, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([
-      { id: `link:unpaired:acme:${M_ID}`, class: 'action', text: `Work started here in acme is not reported to its managing environment ${M_ID} at ${DESK}, since this machine is not paired with it. Pair in Settings › Projects.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
+      { id: `link:unpaired:acme:${M_ID}`, class: 'action', text: `Work started here in acme is not reported to its managing environment ${M_ID} at ${DESK}, since this machine is not paired with it. Pair on the project's General page in Settings.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
     ]);
     expect(linkNotices({ link: [peer] }, now)).toEqual([expect.objectContaining({ class: 'transient', text: `2 notices of work started here in acme have waited 10 minutes for environment ${M_ID} at ${DESK}: desk.example.ts.net could not be reached` })]);
     expect(linkNotices({ link: [{ ...peer, waitingSince: now - 10 * 60_000 + 1 }] }, now)).toEqual([]);

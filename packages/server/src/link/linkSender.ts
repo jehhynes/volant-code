@@ -271,7 +271,7 @@ export class LinkSender {
    */
   #revoked(peer: LinkPeer, trusted: boolean): void {
     if (trusted && this.deps.store.dropPeer(peer.self, peer.manager, peer.token)) {
-      this.deps.log(`link: environment ${peer.manager} no longer holds this environment's pairing; pair again in Settings › Projects`, 'warn');
+      this.deps.log(`link: environment ${peer.manager} no longer holds this environment's pairing; pair again on the project's General page in Settings`, 'warn');
     }
   }
 
