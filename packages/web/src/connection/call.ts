@@ -1,4 +1,3 @@
-import { withCurrentNames } from '@volant/shared/routes/olderNames';
 // The page's typed client: it calls a declared route (packages/shared/src/routes/route.ts), a command, a read or an upload, and parses the answer
 // by the declaration.
 import { PAGE_COMMAND_PATH } from '@volant/shared/routes/route';
@@ -29,7 +28,7 @@ export async function call<I extends Record<string, unknown>, O, P extends Poste
     return { failed: answer };
   }
 
-  const parsed = route.response.parse(withCurrentNames(route.path, answer.body));
+  const parsed = route.response.parse(answer.body);
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
@@ -77,7 +76,7 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
     return { failed: { status: response.status, body: { ...body, error: String(body['error'] ?? `Volant Code could not load this (status ${response.status}). Try again.`) } } };
   }
 
-  const parsed = route.response.parse(withCurrentNames(route.path, body));
+  const parsed = route.response.parse(body);
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);
@@ -108,7 +107,7 @@ export async function upload<I extends Record<string, string | undefined>, O>(de
     return { failed: { status: response.status, body } };
   }
 
-  const parsed = route.response.parse(withCurrentNames(route.path, body));
+  const parsed = route.response.parse(body);
 
   if ('error' in parsed) {
     console.warn(`Volant Code: ${route.path} answered in another form: ${parsed.error}`);

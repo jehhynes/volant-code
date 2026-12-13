@@ -8,7 +8,7 @@ import { showToast } from '../shell/toast.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, extensionHost, FakeSource, HARNESSES, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { BACKOFF_MS, JITTER } from '../connection/connection.js';
-import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
+import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -452,7 +452,7 @@ describe('the page in use', () => {
     };
     const draftPosts = () => posts.filter((post) => post.url.endsWith('/page-session'));
 
-    answers[HARNESS_LIST_AT_OLDER_PATH.path] = { status: 200, body: { defaultHarness: 'codex', harnesses: HARNESSES, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } };
+    answers[HARNESS_LIST.path] = { status: 200, body: { defaultHarness: 'codex', harnesses: HARNESSES, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } };
     answers['/page-session'] = { status: 200, body: { workItemId: 1, sessionId: 's2' } };
     await hello(source, { sessions: [session({ harness: 'claude' })] });
     await typed('The work item draft');

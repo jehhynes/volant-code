@@ -1,8 +1,7 @@
-import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
 // session's first message, in a harness chosen from those installed and a model of its own, kept over a reload; nothing starts until that
 // message is sent. The `newDraft` slice holds its choices; only this module writes it, and its note above the composer draws them.
-import { ITEM_SESSION_STOP_MS, PAGE_SESSION, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
+import { ITEM_SESSION_STOP_MS, PAGE_SESSION, HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { transient } from '../connection/request.js';
 import { chosenModel, harnessChoice, modelReady, NO_HARNESS, OTHER_MODEL, withMode } from '../list/newSession.js';
@@ -84,7 +83,7 @@ export function newSessionDraft(
    */
   const askHarnesses = async (): Promise<void> => {
     const draft = made;
-    const answer = await server.callRoute(HARNESS_LIST_AT_OLDER_PATH, {});
+    const answer = await server.callRoute(HARNESS_LIST, {});
 
     if (!still(draft)) {
       return;
@@ -167,7 +166,7 @@ export function newSessionDraft(
       // go on for that wait too.
       const answer = await server.callRetrying(
         PAGE_SESSION,
-        () => withOlderHarness({ scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1, opId: shown.opId, harness: draft.harness, ...sentModel(chosenModel(draft.model, draft.otherModel), draft.model, draft.lists?.[draft.harness]?.models), ...withMode(chosenMode(draft.mode, draft.modes[draft.harness])), text }),
+        () => ({ scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1, opId: shown.opId, harness: draft.harness, ...sentModel(chosenModel(draft.model, draft.otherModel), draft.model, draft.lists?.[draft.harness]?.models), ...withMode(chosenMode(draft.mode, draft.modes[draft.harness])), text }),
         ITEM_SESSION_STOP_MS + SEND_RETRY_MS,
       );
 

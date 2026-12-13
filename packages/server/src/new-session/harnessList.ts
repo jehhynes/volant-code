@@ -2,7 +2,7 @@
 import { EFFORT_KEY, harnessDescriptor, harnessValues, SPEED_KEY, startMode } from '@volant/domain/harnesses/harness';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Registry } from '@volant/shared/registry';
-import { HARNESS_LIST, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
+import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { ModelOption } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessModels, ModelPreference, ModelProvider, ShownModel } from '@volant/shared/models';
 import { modelRefOf } from '@volant/shared/models';
@@ -126,10 +126,10 @@ export async function installedHarnesses(harnesses: Pick<Registry<HarnessKind>, 
 
 /**
  * The New session form's harnesses and models (`installedHarnesses`): those a manual start may use, with a Signed out one's warning, and why each
- * other registered harness is not offered; at its path and at the path a page of an earlier build asks.
+ * other registered harness is not offered.
  */
 export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>, config: () => Config, detection: Pick<HarnessDetection, 'status' | 'reason' | 'modelList'>): RouteHandler[] {
-  return [HARNESS_LIST, HARNESS_LIST_AT_OLDER_PATH].map((route) => handleRoute(route, async () => {
+  return [handleRoute(HARNESS_LIST, async () => {
     // One reading of the statuses, taken before the models are read, so every field of the answer agrees.
     const snapshot = new Map(harnesses.all().map(([id]) => [id, { status: detection.status(id), reason: detection.reason(id) }]));
     const statusOf = (id: string) => snapshot.get(id)!.status;
@@ -155,5 +155,5 @@ export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>,
         ...(installed.length === 0 ? { error: noneOffered(harnesses.all().map(([id, { label }]) => ({ label, reason: unavailable[id] ?? '' }))) } : {}),
       },
     };
-  }));
+  })];
 }

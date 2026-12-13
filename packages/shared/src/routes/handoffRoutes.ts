@@ -1,4 +1,3 @@
-import { acceptingOlderHarness } from './olderNames.js';
 // Continue in another harness…: the size of the selected work item's conversation against each harness and model it may continue on, and
 // the continue itself, which stops its session and starts one on the chosen harness that reads the conversation first.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
@@ -62,10 +61,10 @@ export type Handoff = {
 export const HANDOFF: Route<Handoff, { workItemId: number; sessionId: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff`,
-  input: acceptingOlderHarness(expecting(
+  input: expecting(
     'Expected {pageKey, scopeGen, opId, harness, model, note?}.',
     objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))) }),
-  )),
+  ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: SEND_TRY_MS,

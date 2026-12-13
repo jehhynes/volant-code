@@ -1,4 +1,3 @@
-import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // A row's controls: the form of the control the operator chose, what is entered in it, and whether a control
 // runs on the server, which makes the others wait. Only this module writes the slice.
 import type { PageAction, RowControl } from '@volant/shared/routes/workItemActionRoutes';
@@ -97,7 +96,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
 
     slice.set({ ...slice.get(), acting: true });
 
-    const answer = await ports.callRetrying(HANDOFF, () => withOlderHarness({ scopeGen: session.scope()?.scopeGen ?? -1, opId, harness: target.harness, model: target.model, note: sent.text?.trim() || null }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
+    const answer = await ports.callRetrying(HANDOFF, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId, harness: target.harness, model: target.model, note: sent.text?.trim() || null }), ITEM_SESSION_STOP_MS + SEND_RETRY_MS);
 
     if ('failed' in answer) {
       slice.set({ ...slice.get(), acting: false });

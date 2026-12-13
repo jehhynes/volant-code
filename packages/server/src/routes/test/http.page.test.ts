@@ -2172,8 +2172,6 @@ describe('the web page routes', () => {
       [FOLDERS.path, { path: 'D:/git' }, { path: 'D:/git' }],
       [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', harness: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', harness: 'claude', model: null, run: 'now' }],
       [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }],
-      // A page of an earlier build names the harness by its older name.
-      [NEW_SESSION.path, { opId: 'n3', folder: 'D:/git', provider: 'codex' }, { opId: 'n3', folder: 'D:/git', harness: 'codex', model: null, run: 'now' }],
       [SCHEDULE_RUN.path, { opId: 'a1', schedule: 'nightly' }, { opId: 'a1', schedule: 'nightly' }],
     ];
 

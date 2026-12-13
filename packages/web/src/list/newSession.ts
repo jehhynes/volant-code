@@ -1,10 +1,9 @@
-import { withOlderHarness } from '@volant/shared/routes/olderNames';
 // The New session form: the `newSession` slice, which holds the form's fields, what the server listed for it and the folder browser over
 // it, and the commands that change and send it. Only this module writes the slice; newSessionForm.tsx draws it.
 import { samePath } from '@volant/domain/git/repo';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
-import { FOLDERS, NEW_SESSION, HARNESS_LIST_AT_OLDER_PATH, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { call } from '../connection/call.js';
 import { chosenMode } from './modeSelect.js';
@@ -258,7 +257,7 @@ export function newSession(
       slice.set({ ...BLANK, opId, run: lastRun() });
       dialogs.open('new');
 
-      const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST_AT_OLDER_PATH, {}), call(post, FOLDERS, { path: null })]);
+      const [harnesses, places] = await Promise.all([call(post, HARNESS_LIST, {}), call(post, FOLDERS, { path: null })]);
 
       if (!live(opId)) {
         return;
@@ -407,7 +406,7 @@ export function newSession(
       const sent = model === undefined ? { model: null } : { model: launchedId(model, form.lists[form.harness]?.models ?? []), modelRef: model };
       const answer = scheduled
         ? await call(manager.post, SCHEDULE_RUN, { opId: form.opId, schedule: form.schedule })
-        : await call(post, NEW_SESSION, withOlderHarness({ opId: form.opId, folder: form.folder.trim(), harness: form.harness, ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.harness])) }));
+        : await call(post, NEW_SESSION, { opId: form.opId, folder: form.folder.trim(), harness: form.harness, ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), run, ...withMode(chosenMode(form.mode, form.modes[form.harness])) });
 
       if (slice.get().opId !== form.opId) return;
 

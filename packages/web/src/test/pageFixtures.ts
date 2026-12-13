@@ -261,9 +261,6 @@ export const serverAnswer = (url: string, init?: unknown, other: Record<string, 
       return { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: 5 * 60_000 };
     case 'page-devices':
       return { devices: [] };
-    // The page asks for New session's harnesses at HARNESS_LIST_AT_OLDER_PATH.
-    case 'providers':
-      return { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {} };
     case 'harnesses':
       return { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} };
     // A start draft's playbooks and its playbook's prompt.

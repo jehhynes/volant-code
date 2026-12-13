@@ -1,4 +1,3 @@
-import { withOlderNames } from '@volant/shared/routes/olderNames';
 import type { StreamEvent } from '@volant/shared/routes/event';
 import { HELLO } from '@volant/shared/routes/pageEvents';
 import type { Hello } from '@volant/shared/routes/pageEvents';
@@ -162,6 +161,6 @@ export class PageEvents {
   #frame<N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>): string {
     const seq = ++this.#seq;
 
-    return `id: ${seq}\nevent: ${event.name}\ndata: ${JSON.stringify(withOlderNames(event.name, { v: PAGE_PROTOCOL, seq, type: event.name, at: this.deps.now(), ...payload }))}\n\n`;
+    return `id: ${seq}\nevent: ${event.name}\ndata: ${JSON.stringify({ v: PAGE_PROTOCOL, seq, type: event.name, at: this.deps.now(), ...payload })}\n\n`;
   }
 }

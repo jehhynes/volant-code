@@ -16,7 +16,7 @@ import { draftOf, keepKindDraft, keepOpenKind } from '../drafts.js';
 import type { DraftKindSpec, DraftOutcome } from '../kindDrafts.js';
 import { COMPOSER_MIC_TIPS, MIC_LISTENING_TIP, MIC_OFF_TIP } from '../voiceControls.js';
 import { keyOf } from '../../test/pageKeys.js';
-import { HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
+import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { registerFileIconLoader, resetFileIcons } from '../../files/fileIcons.js';
 
 const flush = async () => {
@@ -1057,7 +1057,7 @@ describe('the composer list', () => {
 
 describe('New session in this work item…', () => {
   // The route the page asks for the harnesses, by the name the fake server answers it under.
-  const LIST = HARNESS_LIST_AT_OLDER_PATH.path.slice(HARNESS_LIST_AT_OLDER_PATH.path.lastIndexOf('/') + 1);
+  const LIST = HARNESS_LIST.path.slice(HARNESS_LIST.path.lastIndexOf('/') + 1);
   const harnesses = (defaultHarness: string) => ({ value: { defaultHarness, harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } });
 
   it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
@@ -1280,7 +1280,7 @@ describe('New session in this work item…', () => {
 });
 
 describe('drafts of other kinds in the composer', () => {
-  const LIST = HARNESS_LIST_AT_OLDER_PATH.path.slice(HARNESS_LIST_AT_OLDER_PATH.path.lastIndexOf('/') + 1);
+  const LIST = HARNESS_LIST.path.slice(HARNESS_LIST.path.lastIndexOf('/') + 1);
   const answers = { [LIST]: { value: { defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } } };
 
   it('shows the kind it drafts, sends by Enter only with text, read-only until the answer, then takes the reply back', async () => {

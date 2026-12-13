@@ -25,7 +25,7 @@ import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
 import { useAppHome, notifier, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
-import { HARNESS_LIST, HARNESS_LIST_AT_OLDER_PATH } from '@volant/shared/routes/newSessionRoutes';
+import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -182,8 +182,6 @@ describe('session harness metadata', () => {
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([expect.objectContaining({ id: expect.stringMatching(/^claude-/) })]) } } });
     const before = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex' } });
-    // A page of an earlier build asks at the list's earlier path, which answers the same.
-    expect(await routeOf(app, HARNESS_LIST_AT_OLDER_PATH.path)({})).toEqual(await routeOf(app, HARNESS_LIST.path)({}));
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe(before);
   });
 

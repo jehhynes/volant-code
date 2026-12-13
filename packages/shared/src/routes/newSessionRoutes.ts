@@ -1,4 +1,3 @@
-import { acceptingOlderHarness } from './olderNames.js';
 import { modelPreferenceSchema, modelProviderSchema, modelRefSchema, shownModelSchema } from '../models.js';
 import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '../models.js';
 import { HARNESS_STATUSES } from '../harnessStatus.js';
@@ -54,12 +53,6 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
 };
-
-/**
- * `HARNESS_LIST` at the path it had before harnesses were named so. The server answers both; the page asks here while the protocol window takes
- * an environment of that earlier build, which answers only here.
- */
-export const HARNESS_LIST_AT_OLDER_PATH: Route<Record<string, never>, HarnessList> = { ...HARNESS_LIST, path: `${PAGE_COMMAND_PATH}providers` };
 
 /** The starting places of the New session form's folder list and the page's folder browser. */
 export interface FolderPlaces {
@@ -143,7 +136,7 @@ export interface NewSessionMade {
 export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
-  input: acceptingOlderHarness(expecting(
+  input: expecting(
     'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
@@ -157,7 +150,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       speed: levelSchema,
       modelRef: absentOr(modelRefSchema),
     }),
-  )),
+  ),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
   access: { localOnly: false, scope: 'page' },
   timeoutMs: COMMAND_MS,
@@ -197,10 +190,10 @@ export type ItemSession = {
 export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
-  input: acceptingOlderHarness(expecting(
+  input: expecting(
     'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?}.',
     objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema, modelRef: absentOr(modelRefSchema) }),
-  )),
+  ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: SEND_TRY_MS,
