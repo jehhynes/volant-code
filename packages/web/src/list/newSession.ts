@@ -14,7 +14,7 @@ import type { VNode } from 'preact';
 import { call } from '../connection/call.js';
 import { failureOf } from '../connection/request.js';
 import type { Post } from '../connection/call.js';
-import { keepKindDraft, keptDraft, newWorkOwner } from '../conversation/drafts.js';
+import { keepKindDraft, keptDraft, newWorkOwner, poolOwner } from '../conversation/drafts.js';
 import type { DraftKindSpec, DraftOutcome, ShownDraft } from '../conversation/kindDrafts.js';
 import { recentChoices } from '../models/recentChoices.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
@@ -127,22 +127,48 @@ interface Chosen {
   readonly schedule: string;
 }
 
-/** Adds the `newSessionCover` slice: the project whose New session draft shows in the conversation's place; null for none. */
+/**
+ * Adds the `newSessionCover` slice: the draft shown in the conversation's place, a project's New session or, from Start with options…, a pool
+ * ticket's start by its row's key; null for none.
+ */
 export function newSessionCover(store: Store) {
-  const slice = store.own<'newSessionCover', string | null>('newSessionCover', null);
+  const slice = store.own<'newSessionCover', { readonly project: string } | { readonly pool: string } | null>('newSessionCover', null);
+  const project = (): string | null => ((shown) => (shown !== null && 'project' in shown ? shown.project : null))(slice.get());
+  const pool = (): string | null => ((shown) => (shown !== null && 'pool' in shown ? shown.pool : null))(slice.get());
+  /** Drops the shown pool ticket's draft, so no changed draft waits out of view behind its row's Start. */
+  const dropPool = (): void => {
+    if (pool() !== null) keepKindDraft({ item: poolOwner(pool()!), kind: 'pool-start' }, null);
+  };
 
   return {
-    /** The project whose draft shows; null with none. */
-    project: (): string | null => slice.get(),
+    /** The project whose New session draft shows; null with none. */
+    project,
+    /** The key of the pool row whose start draft shows; null with none. */
+    pool,
+    /** Whether a draft shows in the conversation's place. */
+    shown: (): boolean => slice.get() !== null,
     /** The owner the shown draft is kept by; null with none. */
-    owner: (): string | null => (slice.get() === null ? null : newWorkOwner(slice.get()!)),
+    owner: (): string | null => (project() !== null ? newWorkOwner(project()!) : pool() !== null ? poolOwner(pool()!) : null),
+    /** The shown draft's kind; null with none. */
+    kind: (): 'new-work-item' | 'pool-start' | null => (project() !== null ? 'new-work-item' : pool() !== null ? 'pool-start' : null),
     subscribe: slice.subscribe,
-    show: (project: string): void => {
-      if (slice.get() !== project) slice.set(project);
+    show: (shown: string): void => {
+      if (project() === shown) return;
+      dropPool();
+      slice.set({ project: shown });
     },
-    /** The draft no longer shows; it stays kept. */
+    /** Shows a pool ticket's start draft, by its row's key: a new one, since one kept from a page reloaded while it showed is stale. */
+    showPool: (row: string): void => {
+      if (pool() === row) return;
+      dropPool();
+      keepKindDraft({ item: poolOwner(row), kind: 'pool-start' }, null);
+      slice.set({ pool: row });
+    },
+    /** The draft no longer shows: a project's stays kept; a pool ticket's goes. */
     end: (): void => {
-      if (slice.get() !== null) slice.set(null);
+      if (slice.get() === null) return;
+      dropPool();
+      slice.set(null);
     },
   };
 }

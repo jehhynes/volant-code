@@ -132,9 +132,10 @@ export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: b
     press(on, event);
   };
   const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (startLabel(key, list) ?? action.label) : action.label);
-  // A work item's Start is followed by Start with options…, which opens its start draft; no Start shows while a start of it is on its way.
+  // Start is followed by Start with options…, which opens its start draft, a pool ticket's in the conversation's place; no Start shows while a
+  // start of it is on its way.
   const started = (one: PageAction): VNode[] =>
-    one.id !== 'start' ? [act(one)] : startLabel(key, list) === null ? [] : row.workItemId === null ? [act(one)] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
+    one.id !== 'start' ? [act(one)] : startLabel(key, list) === null ? [] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).flatMap(started);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
@@ -484,12 +485,15 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
   );
 }
 
-/** The list header's New session draft's head, while it shows in the conversation's place: its name in the dropdown's place, and Back on a phone. */
-export function renderNewSessionHead(dot: DotView | null): VNode {
-  return <NewSessionHead dot={dot} />;
+/**
+ * The head of a draft in the conversation's place, the list header's New session or a pool ticket's start: its name in the dropdown's place, and
+ * Back on a phone.
+ */
+export function renderNewSessionHead(dot: DotView | null, title = 'New session', icon = 'add'): VNode {
+  return <NewSessionHead dot={dot} title={title} icon={icon} />;
 }
 
-function NewSessionHead({ dot }: { dot: DotView | null }) {
+function NewSessionHead({ dot, title, icon }: { dot: DotView | null; title: string; icon: string }) {
   const actions = HeaderActionsContext.use();
 
   return (
@@ -499,8 +503,8 @@ function NewSessionHead({ dot }: { dot: DotView | null }) {
       </button>
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
       <button type="button" class="picker opening-title" tabindex={-1} disabled>
-        <span class="codicon codicon-add" aria-hidden="true"></span>
-        <span class="title">New session</span>
+        <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+        <span class="title">{title}</span>
       </button>
       <ConnectionDot dot={dot} />
     </header>

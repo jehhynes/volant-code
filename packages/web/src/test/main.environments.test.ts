@@ -460,6 +460,36 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
+  it("starts a pool ticket another environment lists from its start draft there, with that environment's harnesses, while this computer's work item stays open", async () => {
+    const { page, own, laptop } = await start();
+    const harnesses = (id: string, label: string) => ({ status: 200, body: { defaultHarness: id, harnesses: [{ id, label, icon: id }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} } });
+    const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
+
+    answer = (url) =>
+      url === '/v1/conversation/harnesses' ? Promise.resolve(harnesses('claude', 'Claude'))
+      : url === `${LAPTOP}/v1/conversation/harnesses` ? Promise.resolve(harnesses('codex', 'Codex'))
+      : url.endsWith('/pool-action') ? Promise.resolve({ status: 200, body: { done: true } })
+      : undefined;
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [listGroup('progress', [listRow(1, { title: 'Desktop work', order: [5] })])], header: header('acme'), scope: null }));
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('unstarted', [listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', actions: [START], main: 'Start', playbook: 'dev:fix', order: [1] })])], header: header('acme'), scope: null }));
+    await rendered();
+    await click('#list .row[data-row="item:1"]');
+    await shows(own, 'Desktop work');
+    await click('#list [data-action="pool-menu"]');
+    await click('#list .row-menu [data-action="start-options"]');
+    // The model chip lists laptop's harness, which picks the ticket.
+    await click('#composer [data-action="model-picker"]');
+    await vi.waitFor(() => expect([...root.querySelectorAll('.mp-chip[data-harness]')].map((one) => one.getAttribute('data-harness'))).toContain('codex'));
+    expect(root.querySelector('.mp-chip[data-harness="claude"]')).toBeNull();
+    act(() => void root.querySelector<HTMLElement>('#composer [data-action="model-picker"]')!.click());
+    await rendered();
+    await click('#composer .send');
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/pool-action')).map((one) => [one.url, one.body['ticketId'], one.body['id']])).toEqual([[`${LAPTOP}/v1/conversation/pool-action`, 9, 'start']]));
+    // Picked, its draft's place goes, and this computer's work item shows again.
+    await vi.waitFor(() => expect(root.querySelector('.new-session-head')).toBeNull());
+    page.close();
+  });
+
   it('offers the projects of both environments when they differ, and shows the one chosen', async () => {
     const { page, own, laptop } = await start();
 

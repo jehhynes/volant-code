@@ -74,7 +74,7 @@ function start() {
       tabs: { homeShown: () => true, homeChosen: () => true, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
-      cover: { owner: () => covered.get(), subscribe: (listener) => covered.subscribe(() => listener()) },
+      cover: { owner: () => covered.get(), kind: () => (covered.get() === null ? null : 'new-work-item'), subscribe: (listener) => covered.subscribe(() => listener()) },
     },
   );
 

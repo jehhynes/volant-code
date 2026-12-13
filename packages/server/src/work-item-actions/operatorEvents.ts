@@ -3,7 +3,7 @@ import type { FlowEvent } from '../flow/flow.js';
 import type { RowOperatorEvent } from '../read-model/rows.js';
 
 /** Operator events a page's row controls may post. */
-const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'customize']);
+const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'change-start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'customize']);
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
 export function parseAction(body: RowOperatorEvent | Extract<FlowEvent, { type: 'adhoc' }> | Extract<FlowEvent, { type: 'run-schedule' }>): FlowEvent | null {

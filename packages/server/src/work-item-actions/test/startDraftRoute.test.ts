@@ -31,7 +31,7 @@ describe('start-draft', () => {
     h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness: 'codex', effort: 'low', start: false });
 
     expect(h.item(1).status).toBe('unstarted');
-    expect(startDraft(deps(h), 1, null)).toEqual({ playbook: null, playbooks: [], own: { harness: 'codex', effort: 'low' }, mode: null, prompt: null });
+    expect(startDraft(deps(h), 1, null)).toEqual({ playbook: null, playbooks: [], own: { harness: 'codex', effort: 'low' }, mode: null, startChoice: null, guidance: null, prompt: null });
     h.act({ type: 'adhoc', prompt: 'Write bye.txt', repoRoot: 'D:/scratch', harness: 'claude', mode: 'structured', start: false });
     expect(startDraft(deps(h), 2, null)).toMatchObject({ own: { harness: 'claude' }, mode: 'structured' });
 
@@ -40,5 +40,13 @@ describe('start-draft', () => {
     expect(startDraft(deps(t), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this work item can run.' });
     t.act({ type: 'start', workItemId: 1 });
     expect(startDraft(deps(t), 1, null)).toEqual({ refused: 'The work item is not waiting for Start.' });
+  });
+
+  it("answers a queued work item with its pending choices, for Change start…", () => {
+    const h = new Rig();
+    h.triaged(h.poll(issue('1'))[0], 'dev:question');
+    h.store.work.updateWorkItem(1, { status: 'queued', guidance: 'Be brief.', startChoice: { effort: 'high' }, mode: 'terminal' });
+
+    expect(startDraft(deps(h), 1, null)).toMatchObject({ playbook: 'dev:question', guidance: 'Be brief.', startChoice: { effort: 'high' }, mode: 'terminal' });
   });
 });

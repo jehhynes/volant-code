@@ -42,7 +42,7 @@ import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { FittingSlice, TabKind } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
-import { renderNewSessionPane, renderNoWorkItem } from './emptyState.js';
+import { renderNewSessionPane, renderNoWorkItem, renderPoolStartPane } from './emptyState.js';
 import type { FocusSlot } from './focusSlot.js';
 import { nextFrame, perFrame } from './frame.js';
 import { mount, unmount } from './island.js';
@@ -91,7 +91,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing' | 'managerLeftOut'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'projects' | 'project' | 'openProject' | 'shownEnvironments' | 'managedTwice' | 'managing' | 'managerLeftOut'>;
   readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -105,8 +105,8 @@ export interface PageTreeOwners {
   readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
-  /** The list header's New session draft in the conversation's place (newSession.ts). */
-  readonly cover: { project(): string | null };
+  /** The draft in the conversation's place (newSession.ts): the list header's New session, or a pool ticket's start, by its row's key. */
+  readonly cover: { shown(): boolean; pool(): string | null };
   readonly links: Pick<Links, 'Place' | 'hostLaunch'>;
   readonly layers: Pick<PageLayers, 'Sync' | 'sync'>;
   readonly consoles: Pick<ConsoleFeature, 'Covered'>;
@@ -282,8 +282,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     // While Settings or Task Manager is open, the right-hand detail panel hides so it gets full main area width.
     const pending = owners.opening();
 
-    // New session's draft has no column beside it either.
-    const covering = owners.cover.project() !== null && poolRow === null;
+    // A draft in the conversation's place has no column beside it either.
+    const covering = owners.cover.shown() && poolRow === null;
 
     return { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, covering, side: !settingsOpen && !taskManager && !worktrees && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
   };
@@ -343,8 +343,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }
 
     if (covering) {
-      // Its head and a line of what it is for; the note and the composer below are its draft's.
-      return tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: renderNewSessionPane() }, null);
+      // Its head and a line of what it is for; the note and the composer below are its draft's. A pool ticket's names the ticket.
+      const ticket = owners.cover.pool() === null ? null : listed.rowByKey(owners.cover.pool()!);
+
+      return ticket === null
+        ? tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: renderNewSessionPane() }, null)
+        : tree(headControls(barFrame(renderNewSessionHead(dot, ticket.title, 'play'))), null, { id: `pool start ${rowKey(ticket)}`, classes: [], content: renderPoolStartPane() }, null);
     }
 
     if (scope === null || pending !== null) {

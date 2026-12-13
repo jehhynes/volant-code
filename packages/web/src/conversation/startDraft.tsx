@@ -5,6 +5,9 @@
 // Start goes through the draft's one send: `row-action` Start in the row's own environment, or `start-ticket` where the row starts its ticket in
 // another. The chips' choices live only in this page, by work item, and reset on a reload or a start (operator decision 2026-12-12); the box's
 // text is kept as composer text is, with whether it is an edited prompt. The `startDraft` slice holds them; only this module writes it.
+// The same chips and box make two more kinds: Change start… on a queued work item that never had a session (`change-start`), seeded with its
+// pending choices and saved with `row-action` Change start; and a pool ticket's start (`pool-start`), shown in the conversation's place, which
+// Start picks with `pool-action` Start in the environment that lists the ticket. Neither has an Environment chip or a prompt strip.
 import type { ComponentProps, VNode } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import type { SessionMode } from '@volant/shared/sessionMode';
@@ -15,6 +18,8 @@ import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 import { ROW_ACTION } from '@volant/shared/routes/workItemActionRoutes';
 import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { POOL_ACTION } from '@volant/shared/routes/workItemActionRoutes';
+import type { Route } from '@volant/shared/routes/route';
 import type { ListRow } from '../list/listState.js';
 import type { RemoteStarts } from '../list/remoteStarts.js';
 import { byTriage } from '../list/startTargets.js';
@@ -30,7 +35,7 @@ import type { Store } from '../shell/store.js';
 import { ChoiceChip } from './choiceChip.js';
 import type { ChipValue } from './choiceChip.js';
 import type { ComposerServer } from './composerServer.js';
-import { keptDraft } from './drafts.js';
+import { keptDraft, poolRowOf } from './drafts.js';
 import type { KeptDraft } from './drafts.js';
 import type { DraftControls, DraftKindSpec, DraftOutcome, KindDrafts, ShownDraft } from './kindDrafts.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -101,21 +106,39 @@ export interface StartDraftOwners {
   readonly keyOf: (workItemId: number) => string;
   /** Calls `HARNESS_LIST` at the environment with the ID `id`; null when the page does not reach it. */
   readonly harnessListAt?: (id: string) => Promise<Called<HarnessList, Answer>> | null;
+  /** A row of the list by its key, as a pool ticket's draft names its row. */
+  readonly rowByKey: (key: string) => ListRow | null;
+  /** The commands of the environment at `address` (null for the page's own), which a pool ticket's row is listed by; the shown one's when left out. */
+  readonly clientOf?: (address: string | null) => { callRoute<I extends Record<string, unknown>, O>(route: Route<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> };
+  /** A pool ticket's start went: its draft's place ends, by its row's key. */
+  readonly picked: (row: string) => void;
+  /** Puts an answer's text in the box while nothing is typed in it, as Change start…'s pending guidance. */
+  readonly fill: (text: string) => void;
 }
 
 /** Adds the `startDraft` slice to the store and the `start` kind to the composer's drafts. */
 export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute'>, owners: StartDraftOwners, drafts: KindDrafts) {
-  const { session, connection, row: selected, starts, recent, environment, keyOf, harnessListAt } = owners;
+  const { session, connection, row: selected, starts, recent, environment, keyOf, harnessListAt, rowByKey, picked, fill } = owners;
   const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, lists: new Map(), edited: null, open: false, blank: true });
   const set = (change: Partial<StartDraftState>): void => slice.set({ ...slice.get(), ...change });
   /** The work items started from this page whose rows still offer Start, as before the list has their new status. */
   const started = new Set<string>();
-  /** The selected row while it is `item`'s; null otherwise. */
+  /** The work items whose Change start… draft took their pending choices in this page, which it does once. */
+  const seeded = new Set<string>();
+  /** The pool row's key a pool ticket's draft is for; null for a work item's. */
+  const poolOf = (item: string): string | null => poolRowOf(item);
+  /** Whether the draft shown is `item`'s Change start…. */
+  const changing = (item: string): boolean => drafts.get()?.target.kind === 'change-start' && drafts.get()?.target.item === item;
+  /** A pool ticket's row by its draft, else the selected row while it is `item`'s; null otherwise. */
   const rowOf = (item: string): ListRow | null => {
+    if (poolOf(item) !== null) return rowByKey(poolOf(item)!);
+
     const row = selected();
 
     return row !== null && row.workItemId !== null && keyOf(row.workItemId) === item ? row : null;
   };
+  /** The commands of the environment that lists a pool ticket's row. */
+  const poolClient = (row: ListRow) => owners.clientOf?.(row.environment ?? null) ?? server;
   const choicesOf = (item: string): Choices => slice.get().choices.get(item) ?? NONE;
   const choose = (item: string, change: Partial<Choices>): void => {
     if (drafts.frozen()) return;
@@ -151,7 +174,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   /** Where a start of `item` goes when that is another environment than the row's: its machine's name; null for the row's own. */
   const elsewhere = (item: string, row: ListRow | null): string | null => ((place) => (place === null || place.managing ? null : place.name))(placeOf(item, row));
   /** The key the harness lists of the environment a start of `item` goes to are kept by. */
-  const listKey = (item: string, row: ListRow | null): string => ((place) => (place === null || place.managing ? `own:${environment()}` : place.id))(placeOf(item, row));
+  const listKey = (item: string, row: ListRow | null): string =>
+    poolOf(item) !== null ? `pool:${row?.environment ?? ''}` : ((place) => (place === null || place.managing ? `own:${environment()}` : place.id))(placeOf(item, row));
   /** Whether the environment a start of `item` goes to takes a model choice: the row's own always, another when it names `start-choice`. */
   const takesModel = (item: string, row: ListRow | null): boolean => ((place) => place === null || place.managing || row?.startIn?.choosing.includes(place.id) === true)(placeOf(item, row));
   const adhoc = (row: ListRow | null): boolean => row?.adhocPrompt !== undefined;
@@ -166,7 +190,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const shown = slice.get().shown;
     const scope = session.scope();
 
-    if (shown === null || scope?.workItemId !== shown.workItemId || !connection.connected()) return;
+    if (shown === null || poolOf(shown.item) !== null || scope?.workItemId !== shown.workItemId || !connection.connected()) return;
 
     const playbook = choicesOf(shown.item).playbook;
     const read = slice.get().read;
@@ -184,7 +208,24 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         read: { ...now, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The prompt could not be read.') },
         ...('value' in answer ? { known: { item: shown.item, answer: answer.value } } : {}),
       });
+      if ('value' in answer) seed(shown.item, answer.value);
     });
+  };
+  /**
+   * Change start…'s draft takes the work item's pending model choice and mode once its first answer comes, and its guidance where nothing is typed
+   * in the box; the playbook chip starts at its playbook. Save waits for this.
+   */
+  const seed = (item: string, answer: StartDraft): void => {
+    if (!changing(item) || seeded.has(item) || drafts.frozen()) return;
+
+    const choices = new Map(slice.get().choices);
+    const model = answer.startChoice ?? {};
+
+    seeded.add(item);
+    if (empty(model) && (answer.mode ?? null) === null) choices.delete(item);
+    else choices.set(item, { ...NONE, model, mode: answer.mode ?? null });
+    set({ choices });
+    if ((answer.guidance ?? '') !== '') fill(answer.guidance!);
   };
   /** Reads the harness lists of the environment a start of the shown work item goes to, once per environment while the page lives, or again after a failure (Retry). */
   const askLists = (retry = false): void => {
@@ -200,7 +241,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     const place = placeOf(shown.item, row);
     const remote = place !== null && !place.managing;
-    const asked = remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
+    const asked = poolOf(shown.item) !== null ? (row === null ? null : poolClient(row).callRoute(HARNESS_LIST, {})) : remote ? (harnessListAt?.(place.id) ?? null) : connection.connected() ? server.callRoute(HARNESS_LIST, {}) : null;
 
     if (asked === null) {
       if (remote) setList(key, { answer: null, error: `${place.name} is not connected` });
@@ -226,6 +267,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   /** The playbook a start of `item` runs, by name; null for an ad-hoc work item or one another environment's triage chooses. */
   const playbookOf = (item: string, row: ListRow | null): string | null => {
     const chosen = choicesOf(item).playbook;
+
+    if (poolOf(item) !== null) return chosen ?? (row === null || row.playbook === '' ? null : row.playbook);
 
     return elsewhere(item, row) !== null ? chosen : (chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true ? null : row.playbook));
   };
@@ -284,7 +327,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const row = rowOf(item);
     const machine = elsewhere(item, row);
 
-    if (row === null) return 'This work item is not in the list.';
+    if (row === null) return poolOf(item) === null ? 'This work item is not in the list.' : 'This ticket is no longer in the list.';
+    // Change start… sends every choice whole, so it waits for the work item's pending ones.
+    if (changing(item) && !seeded.has(item)) return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? 'Reading how it starts…';
     if ((adhoc(row) || slice.get().edited !== null) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return 'The prompt is empty.';
     if (slice.get().edited !== null && machine !== null) return `${machine} takes no edited prompt. Use the generated prompt.`;
     if (gone(item, row) !== null) return gone(item, row);
@@ -317,12 +362,48 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       ...(choices.mode === null ? {} : { mode: choices.mode }),
     });
 
+    return outcomeOf(answer, 'Start did not work.', 'It may have started; its row shows whether it did.');
+  };
+  /** A send's outcome by its answer: only the server's refusal says nothing happened; any other failure, such as an answer the page could not read, may follow it. */
+  const outcomeOf = (answer: Called<{ done: true }, Answer>, failed: string, unknown: string): DraftOutcome => {
     if ('value' in answer) return { done: true };
 
-    const error = String(answer.failed.body['error'] ?? 'Start did not work.');
+    const error = String(answer.failed.body['error'] ?? failed);
 
-    // Only the server's refusal says nothing started; any other failure, such as an answer the page could not read, may follow a start.
-    return answer.failed.failure === 'refused' || answer.failed.status === 400 ? { refused: error } : { unknown: `${error} It may have started; its row shows whether it did.` };
+    return answer.failed.failure === 'refused' || answer.failed.status === 400 ? { refused: error } : { unknown: `${error} ${unknown}` };
+  };
+  /** Saves Change start… with the draft's opId: every choice whole, the playbook it runs among them, so a blank or cleared one clears it. */
+  const save = async (shown: ShownDraft, row: ListRow, text: string): Promise<DraftOutcome> => {
+    const item = shown.target.item;
+    const scope = session.scope();
+    const choices = choicesOf(item);
+    const answer = await server.callRoute(ROW_ACTION, {
+      scopeGen: scope?.workItemId === row.workItemId ? scope.scopeGen : -1,
+      opId: shown.opId,
+      workItemId: row.workItemId!,
+      id: 'change-start',
+      choice: playbookOf(item, row),
+      text,
+      model: choices.model,
+      mode: choices.mode,
+    });
+
+    return outcomeOf(answer, 'Change start did not work.', 'It may have changed; History shows whether it did.');
+  };
+  /** Picks a pool ticket with the draft's opId, in the environment that lists it, with the guidance and the choices that differ from triage's. */
+  const pick = async (shown: ShownDraft, row: ListRow, text: string): Promise<DraftOutcome> => {
+    const choices = choicesOf(shown.target.item);
+    const answer = await poolClient(row).callRoute(POOL_ACTION, {
+      opId: shown.opId,
+      ticketId: row.ticketId ?? -1,
+      id: 'start',
+      ...(text.trim() === '' ? {} : { text }),
+      ...(choices.playbook === null || choices.playbook === row.playbook ? {} : { choice: choices.playbook }),
+      ...(empty(choices.model) ? {} : { model: choices.model }),
+      ...(choices.mode === null ? {} : { mode: choices.mode }),
+    });
+
+    return outcomeOf(answer, 'Start did not work.', 'It may have started; the list shows whether it did.');
   };
   /** Sends the start to the environment the row starts its ticket in (`start-ticket`), with its playbook, or none for its triage, and the guidance. */
   const startThere = async (shown: ShownDraft, row: ListRow, text: string): Promise<DraftOutcome> => {
@@ -408,14 +489,69 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
   drafts.register(spec);
 
-  /** The Playbook chip: the playbooks the start may run, the one it runs checked; another environment's triage first where it chooses. */
+  /** Forgets the choices of the draft that no longer shows, for a kind whose choices go with it. */
+  const forget = (): void => {
+    const item = slice.get().shown?.item;
+
+    if (item === undefined) return;
+
+    const choices = new Map(slice.get().choices);
+
+    choices.delete(item);
+    seeded.delete(item);
+    set({ choices });
+  };
+  /** Change start… and a pool ticket's start: the start draft's chips, note and box, saved or picked by their own send. */
+  const other = (kind: 'change-start' | 'pool-start'): DraftKindSpec => ({
+    ...spec,
+    kind,
+    placeholder: () => 'Guidance for the session (optional)',
+    button: (shown) => (kind === 'change-start' ? { label: 'Save', title: 'Save how it starts (Enter)', hidden: shown.phase !== 'editing' } : { label: 'Start', title: 'Start (Enter)', hidden: shown.phase !== 'editing' }),
+    async send(shown, text) {
+      const row = rowOf(shown.target.item);
+
+      if (row === null) return { refused: problem(shown.target.item, text) ?? 'This work item is not in the list.' };
+      if (kind === 'change-start') return save(shown, row, text);
+
+      const outcome = await pick(shown, row, text);
+
+      // The ticket now shows as a work item in the list; its draft's place ends.
+      if ('done' in outcome) picked(poolOf(shown.target.item)!);
+      return outcome;
+    },
+    // Change start… is a change to a work item shown, gone once another shows; a pool ticket's goes with its place.
+    dropsOnLeave: kind === 'change-start',
+    initialText: () => '',
+    opened(shown, kept) {
+      set({ shown: { item: shown.target.item, workItemId: rowOf(shown.target.item)?.workItemId ?? -1 }, edited: null, open: false, blank: (kept?.text ?? '').trim() === '' });
+      // Change start… reads the work item's pending choices afresh: one read before, as its start draft's, holds those before its start.
+      if (kind === 'change-start') set({ read: null, known: null });
+      ask();
+      askLists();
+    },
+    fields: () => null,
+    closed: () => {
+      forget();
+      set({ shown: null, edited: null, open: false });
+    },
+  });
+
+  drafts.register(other('change-start'));
+  drafts.register(other('pool-start'));
+
+  /**
+   * The Playbook chip: the playbooks the start may run, the one it runs checked; another environment's triage first where it chooses. A pool
+   * ticket's come with its row; Change start…'s marks the playbook the work item has now.
+   */
   function PlaybookChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
     const machine = elsewhere(item, row);
     const read = readFor(item);
-    const names = read?.playbooks.map((one) => one.name) ?? [];
-    const triaged = read?.playbook ?? row.playbook;
+    const pool = poolOf(item) !== null;
+    const names = pool ? (row.playbooks ?? []) : (read?.playbooks.map((one) => one.name) ?? []);
+    const triaged = pool ? row.playbook : (read?.playbook ?? row.playbook);
+    const mark = changing(item) ? 'now' : "triage's choice";
     const values: ChipValue[] =
-      machine === null ? names.map((name) => ({ value: name, label: name, note: name === triaged ? "triage's choice" : null })) : [{ value: null, label: byTriage(machine), note: null }, ...names.map((name) => ({ value: name, label: name, note: null }))];
+      machine === null ? names.map((name) => ({ value: name, label: name, note: name === triaged ? mark : null })) : [{ value: null, label: byTriage(machine), note: null }, ...names.map((name) => ({ value: name, label: name, note: null }))];
     const chosen = machine === null ? (choicesOf(item).playbook ?? triaged) : choicesOf(item).playbook;
 
     if (values.length < 2) return null;
@@ -427,7 +563,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         action="start-playbook"
         values={values}
         chosen={chosen}
-        frozen={frozen}
+        frozen={frozen || (changing(item) && !seeded.has(item))}
         onChoose={(value) => {
           // Another playbook may run another harness, whose modes differ.
           choose(item, { playbook: machine === null && value === triaged ? null : value, mode: null });
@@ -485,9 +621,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     }
 
     const name = playbookOf(item, row);
-    // Unresolved in another environment, the chip reads "Playbook's default"; its list's first line says whose.
+    // Unresolved in another environment, and for a pool ticket, the chip reads "Playbook's default"; its list's first line says whose.
     const inherited = machine === null ? inheritedOf(item, row, lists) : { label: "Playbook's default", choice: {} };
-    const source = machine === null ? (inherited?.label ?? "The playbook's default") : name === null ? `The playbook ${machine}'s triage chooses` : `${name}'s default in ${machine}`;
+    const source =
+      machine !== null ? (name === null ? `The playbook ${machine}'s triage chooses` : `${name}'s default in ${machine}`) : (inherited?.label ?? (name === null ? "The playbook's default" : `${name}'s default`));
     const value = choicesOf(item).model;
     // Runs as, for the harness the start runs in as far as the page knows it (another environment resolves an inherited one itself), from the
     // destination's own list; a harness the page does not know yet offers none.
@@ -501,8 +638,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       defaults: lists?.defaults ?? {},
       variant: 'chip',
       speeds: true,
-      disabled: frozen || !connection.connected(),
-      recent: { choices: recent, environment: machine === null ? environment() : placeOf(item, row)!.id },
+      // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
+      disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
+      recent: { choices: recent, environment: poolOf(item) !== null ? (row.environment ?? environment()) : machine === null ? environment() : placeOf(item, row)!.id },
       note: empty(value) ? (
         <span>{source}</span>
       ) : (
@@ -513,7 +651,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           </button>
         </>
       ),
-      ...(modes == null ? {} : { runsAs: { mode: choicesOf(item).mode ?? (machine === null ? readFor(item)?.mode : null) ?? modes.default, refusal: null, set: (mode) => choose(item, { mode }) } }),
+      ...(modes == null ? {} : { runsAs: { mode: choicesOf(item).mode ?? (machine === null && !changing(item) ? readFor(item)?.mode : null) ?? modes.default, refusal: null, set: (mode) => choose(item, { mode }) } }),
       // Another harness, whose modes differ, starts at its own mode; a pick that names no harness, as an effort, keeps the inherited one.
       onChange: (next) => choose(item, { model: next, ...((next.harness ?? inherited?.choice.harness) === harness ? {} : { mode: null }) }),
     };
@@ -527,7 +665,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return (
       <>
-        <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} />
+        {shown.target.kind === 'start' ? <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} /> : null}
         {adhoc(row) ? null : <PlaybookChip item={shown.target.item} row={row} frozen={frozen} />}
         <ModelPicker {...modelChip(shown.target.item, row, frozen)} />
       </>
@@ -539,27 +677,36 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const item = shown.target.item;
     const row = rowOf(item);
     const state = slice.get();
+    const changes = shown.target.kind === 'change-start';
     const pending =
       shown.phase === 'sending'
-        ? 'Starting…'
+        ? changes
+          ? 'Saving…'
+          : 'Starting…'
         : shown.phase === 'unknown'
-          ? (shown.error ?? 'The start was sent with no answer, so it may have started.')
-          : (shown.error ?? (row === null ? null : (problem(item, null) ?? harnessNote(item, row)?.text ?? null)));
+          ? (shown.error ?? (changes ? 'The change was sent with no answer, so it may have been made.' : 'The start was sent with no answer, so it may have started.'))
+          : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null)) : (problem(item, null) ?? harnessNote(item, row)?.text ?? null)));
     const listing = row !== null && takesModel(item, row) && listedFor(item, row) === null;
     const failed = listing ? listError(item, row) : null;
     const machine = elsewhere(item, row);
     // While the harness list is read, the note says so with a spinner; a failed read offers Retry.
     const reading = shown.phase === 'editing' && listing && failed === null;
-    const note = shown.phase === 'editing' && listing ? (failed ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`) : pending;
+    const problemNote = shown.phase === 'editing' && listing ? (failed ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`) : pending;
     const spins = shown.phase === 'sending' || reading;
+    // Change start… always says what it changes, with why the work item waits, such as a signed-out harness, and Cancel.
+    const note = changes ? ['Queued. Change how it starts; it applies when it starts.', row?.issue?.text ?? null, problemNote].filter((one) => one !== null).join(' ') : problemNote;
 
     return (
       <>
         {note === null ? null : (
           <div class="session-note start-note" role="status">
-            <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${spins ? 'muted' : 'attention'}`} aria-hidden="true"></span>
+            <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : changes ? 'edit' : 'warning'} state-icon tone-${spins || changes ? 'muted' : 'attention'}`} aria-hidden="true"></span>
             <span class="session-note-text">{note}</span>
-            {shown.phase === 'unknown' ? (
+            {changes ? (
+              <button type="button" class="session-resume" data-action="start-cancel" disabled={shown.phase === 'sending'} onClick={controls.cancel}>
+                Cancel
+              </button>
+            ) : shown.phase === 'unknown' ? (
               <button type="button" class="session-resume" data-action="start-cancel" onClick={controls.cancel}>
                 Cancel
               </button>
@@ -581,7 +728,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
             ) : null}
           </div>
         )}
-        {row === null || adhoc(row) ? null : <PromptStrip item={item} row={row} state={state} shown={shown} controls={controls} />}
+        {row === null || adhoc(row) || shown.target.kind !== 'start' ? null : <PromptStrip item={item} row={row} state={state} shown={shown} controls={controls} />}
       </>
     );
   }

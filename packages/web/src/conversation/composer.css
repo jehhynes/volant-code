@@ -278,8 +278,8 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
 .start-strip-foot { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); }
 .start-strip-hint { flex: 1; min-width: 0; color: var(--vc-muted); }
-/* On a phone a start draft's chips scroll sideways in their row, and Start takes the full width below them, naming where it starts. */
-:where(html.phone) .composer[data-draft-kind="start"] {
+/* On a phone a start draft's chips scroll sideways in their row, and Start (or Change start…'s Save) takes the full width below them, naming where it starts. */
+:where(html.phone) .composer:is([data-draft-kind="start"], [data-draft-kind="change-start"], [data-draft-kind="pool-start"]) {
   & .composer-footer { flex-wrap: wrap; row-gap: var(--vc-space); }
   & .composer-controls { min-width: 0; overflow-x: auto; flex: 1 1 0;
     & > *, & .bar-dropdown { flex-shrink: 0; }

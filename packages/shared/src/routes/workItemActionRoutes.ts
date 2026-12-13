@@ -78,7 +78,7 @@ export const ROW_ACTION: Route<RowAction, { done: true }> = {
 export type PoolAction = RowControl & ControlName & { opId: string; ticketId: number };
 
 /**
- * One of a pool ticket's row controls (Start, Start with guidance…, Triage again, Snooze…, Unsnooze), for any pool ticket the page lists, since
+ * One of a pool ticket's row controls (Start, Triage again, Snooze…, Unsnooze), for any pool ticket the page lists, since
  * a pool ticket has no conversation to select; rechecked against its row when it runs, and refused as `row-action` is. A repeated `opId`
  * answers the first result.
  */

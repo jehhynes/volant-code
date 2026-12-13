@@ -43,7 +43,7 @@ import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triag
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
 import { alwaysLogged, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
-import { applyItemSession, applyMarkDone, applyPickSession, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
+import { applyChangeStart, applyItemSession, applyMarkDone, applyPickSession, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 
 export const MESSAGES = {
@@ -332,6 +332,13 @@ class Flow {
         return applyConversationTitle(store.work, event);
       case 'start':
         return refuseWith(event.choice?.harness === undefined ? applyStartCommand(store, writes, event) : (context.harnessRefusal(event.choice.harness) ?? applyStartCommand(store, writes, event)));
+      case 'change-start': {
+        // A chosen harness passes the manual start's rule, as Start's does.
+        const refused = event.choice?.harness === undefined ? null : context.harnessRefusal(event.choice.harness);
+
+        if (refused !== null) throw new Refusal(refused);
+        return this.applied(applyChangeStart(store, writes, event));
+      }
       case 'approve':
         return refuseWith(applyApprove(store.work, store, event, now));
       case 'mark-done':

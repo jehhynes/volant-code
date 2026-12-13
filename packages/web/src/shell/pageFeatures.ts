@@ -163,7 +163,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // selection, built below, for whether a work item is asked for. The sashes set the widths it is fitted to (sashes.ts).
   // The list header's New session draft shown in the conversation's place (newSession.ts), which the layout opens as a work item on a phone.
   const cover = newSessionCover(store);
-  const shownLayout = pageLayout(store, root, { wanted: () => selection.wanted() }, isPhone, () => cover.project() !== null);
+  const shownLayout = pageLayout(store, root, { wanted: () => selection.wanted() }, isPhone, () => cover.shown());
   const toastBox = toast(shell.toast);
 
   sashes(root, shell, shownLayout, signal);
@@ -343,7 +343,17 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       parts: () => ({ links }),
       keyOf: shown.keyOf,
       cover,
-      starting: { row: () => listed.row(), subscribe: listed.subscribe, starts, environment: () => link.id() ?? link.environment.address, harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null },
+      starting: {
+        row: () => listed.row(),
+        subscribe: listed.subscribe,
+        starts,
+        environment: () => link.id() ?? link.environment.address,
+        harnessListAt: (id) => environments.byId(id)?.callRoute(HARNESS_LIST, {}) ?? null,
+        // A pool ticket's start draft: its row, the environment that lists it, and its place, which ends once it is picked.
+        rowByKey: (key) => listed.rowByKey(key),
+        clientOf: (address) => (address === null ? own : (environments.of(address) ?? own)),
+        picked: (key) => cover.pool() === key && cover.end(),
+      },
     },
   );
   /** Whether Settings, Task Manager or the worktree browser takes the work item's place, on every layout. */
@@ -557,6 +567,24 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
       return client === null || (!client.environment.own && !client.link.connected()) ? [] : [{ address, name: environmentName(client.environment) }];
     });
+  /**
+   * A draft in the conversation's place, a project's New session or a pool ticket's start, shows: over the phone's list, as a work item's screen
+   * with its own history entry, and with nothing over it.
+   */
+  const showCover = (): void => {
+    // The phone's list showed before the draft did: no work item, or the list chosen over it.
+    if (isPhone() && (shownLayout.listChosen() || selection.wanted() === null) && !conversationEntry(history.state)) {
+      history.replaceState(history.state, '', LIST_HASH);
+      history.pushState({ [CONVERSATION_ENTRY]: true }, '', LIST_HASH);
+    }
+
+    shownLayout.chooseList(false);
+    links.pool.end();
+    held.close(false);
+    worktreeView.close();
+    listView.drawer.close();
+    composer.start.show();
+  };
   const sessionForm = newSession(store, {
     cover,
     // Each environment's repositories, and the managing environment's schedules, which only it runs.
@@ -570,27 +598,14 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     selecting,
     dialogs: headerDialogs,
     drafts: composer.drafts,
-    // The draft takes the conversation's place: over the phone's list, as a work item's screen with its own history entry, and with nothing
-    // over it.
-    show: () => {
-      // The phone's list showed before the draft did: no work item, or the list chosen over it.
-      if (isPhone() && (shownLayout.listChosen() || selection.wanted() === null) && !conversationEntry(history.state)) {
-        history.replaceState(history.state, '', LIST_HASH);
-        history.pushState({ [CONVERSATION_ENTRY]: true }, '', LIST_HASH);
-      }
-
-      shownLayout.chooseList(false);
-      links.pool.end();
-      held.close(false);
-      worktreeView.close();
-      listView.drawer.close();
-      composer.start.show();
-    },
+    show: showCover,
     seen: () => !shownLayout.listing(),
     signal,
   });
-  // The draft of another project goes from view as that project closes; it stays kept.
-  signal.addEventListener('abort', listed.subscribe(() => cover.project() !== null && cover.project() !== listed.project() && cover.end()));
+  // A pool ticket's draft goes once the phone's list shows in its place, as by Back, so no changed draft waits behind its row's Start.
+  signal.addEventListener('abort', shownLayout.subscribe(() => cover.pool() !== null && shownLayout.listing() && cover.end()));
+  // The draft of another project goes from view as that project closes, and stays kept; a pool ticket's goes once its row left the list.
+  signal.addEventListener('abort', listed.subscribe(() => ((cover.project() !== null && cover.project() !== listed.project()) || (cover.pool() !== null && listed.rowByKey(cover.pool()!) === null)) && cover.end()));
   const held = heldSessions(store, dialogPost, signal, {
     onOpen: () => {
       listView.drawer.close();
@@ -742,6 +757,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       starting: {
         draft: composer.start,
         continueIn: () => composer.continueIn(),
+        changeStart: () => composer.changeStart(),
         keyOf: (row) => {
           const id = row.environment == null ? own.link.id() : (environments.of(row.environment)?.link.id() ?? null);
 
@@ -751,7 +767,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       session,
       connection: own.link,
       selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView,
-      newSession: { row: sessionForm.row, open: sessionForm.open, end: cover.end } },
+      newSession: { row: sessionForm.row, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()) } },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];

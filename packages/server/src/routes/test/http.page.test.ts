@@ -2372,7 +2372,7 @@ describe('the web page routes', () => {
       // Any action ID parses, so a registered action reaches the server, which refuses one the row does not offer.
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o10', workItemId: 4, id: 'acme-archive' }, { scopeGen: 3, opId: 'o10', workItemId: 4, id: 'acme-archive' }],
       [ROW_ACTION.path, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }],
-      [POOL_ACTION.path, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }],
+      [POOL_ACTION.path, { opId: 'o4', ticketId: 9, id: 'start', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, id: 'start', text: 'Use staging', choice: 'dev:fix' }],
       [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4 }, { scopeGen: 3, opId: 'o7', workItemId: 4 }],
       [ROW_OPEN.path, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }],
       // A pool ticket's row, by its ticket; a work item ID that is not a whole number names no row.

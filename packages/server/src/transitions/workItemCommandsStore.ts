@@ -10,7 +10,7 @@ import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, retur
 import type { StatusContext, StatusStore } from './statusStore.js';
 import type { Session } from '@volant/domain/model';
 import { QUESTION_CARD } from '@volant/domain/list/group';
-import { itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
+import { changeStart, itemSession, markedDone, pickSession, reopen, retry, start } from '@volant/domain/transitions/workItemCommands';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { StopEvent, StopSession } from '@volant/domain/transitions/sessionStop';
@@ -46,6 +46,22 @@ export function applyStart(store: CommandStore, context: Pick<StartContext, 'now
   store.work.updateWorkItem(outcome.changes.workItem.id, outcome.changes.workItem.patch);
   queue(store, context.now, outcome.changes.workItem.id);
   return null;
+}
+
+/**
+ * Change start…: writes the choices of a queued work item that never had a session, in one write with the check, and records those it changed;
+ * the work item keeps its place in the queue.
+ */
+export function applyChangeStart(store: CommandStore, context: Pick<StartContext, 'playbooks'>, event: Extract<WorkItemCommandEvent, { type: 'change-start' }>): Applied<CommandFact> {
+  const item = store.work.workItem(event.workItemId);
+  const outcome = changeStart({ item, ticket: item === null ? null : ticketOf(store, item), playbooks: context.playbooks, sessions: item === null ? 0 : store.sessions.sessionsFor(item.id).length }, event);
+
+  if ('refused' in outcome) {
+    return outcome;
+  }
+
+  store.work.updateWorkItem(event.workItemId, outcome.changes.patch);
+  return { made: null, fact: outcome.changes.changed === null ? null : { type: 'start-changed', ...outcome.changes.changed } };
 }
 
 /**

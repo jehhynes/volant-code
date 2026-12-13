@@ -4,8 +4,9 @@ import { recordRefusal } from '../../flow/eventLog.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { harnessValues } from '@volant/domain/harnesses/harness';
 import { reportTools } from '@volant/domain/reports/reports';
+import { START_CHANGE_LATE } from '@volant/domain/transitions/workItemCommands';
 import type { Change } from '../../db/changes.js';
-import type { FlowEvent } from '../../flow/flow.js';
+import type { FlowEvent, FlowResult } from '../../flow/flow.js';
 import type { HistoryEvent, TicketHistory } from '../../db/store.js';
 import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Playbook } from '@volant/domain/settings/playbook';
@@ -44,12 +45,14 @@ const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'I
 /** Drives a real store through the flow, so the history is what the server would return. */
 class Run {
   now = T0;
+  /** Why each harness holds a queued start, as detection gives it. */
+  waits: Record<string, string> = {};
   #sessions = 0;
 
   constructor(readonly store: Store = migrated.open()) {}
 
-  send(event: FlowEvent): void {
-    this.store.transaction(() => handle(this.store, event, { now: this.now, harnessWaits: {}, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
+  send(event: FlowEvent): FlowResult {
+    return this.store.transaction(() => handle(this.store, event, { now: this.now, harnessWaits: this.waits, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }));
   }
 
   history(): TicketHistory {
@@ -174,6 +177,28 @@ describe('History model', () => {
     run.send({ type: 'start', workItemId: 1, guidance: 'Be brief.', choice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high' } });
 
     expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You started it, in codex with gpt-9 · high, with guidance', detail: 'Be brief.' });
+  });
+
+  it('records Change start… on a queued work item with the choices it changed, and refuses it once a session started', () => {
+    const run = new Run();
+
+    // Claude, the harness the start runs in, holds it queued.
+    run.waits = { claude: 'Claude is signed out.' };
+    run.send({ type: 'adhoc', prompt: 'Fix the <badge>', repoRoot: 'D:/git/widgets' });
+    run.send({ type: 'start', workItemId: 1 });
+    expect(run.store.work.workItem(1)?.status).toBe('queued');
+    run.send({ type: 'change-start', workItemId: 1, playbook: null, guidance: 'Be brief.', choice: { effort: 'high' }, mode: null });
+
+    expect(run.store.work.workItem(1)).toMatchObject({ status: 'queued', guidance: 'Be brief.', startChoice: { effort: 'high' } });
+    expect(historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries.at(-1)).toMatchObject({ text: 'You changed how it starts: with high, with guidance', detail: 'Be brief.' });
+
+    // Once its session started, nothing changes.
+    run.waits = {};
+    run.send({ type: 'adhoc', prompt: 'Fix the cache', repoRoot: 'D:/git/widgets' });
+    run.send({ type: 'start', workItemId: 2 });
+    expect(run.store.work.workItem(2)?.status).toBe('running');
+    expect(run.send({ type: 'change-start', workItemId: 2, playbook: null, guidance: 'Be brief.', choice: null, mode: null })).toMatchObject({ refused: START_CHANGE_LATE });
+    expect(run.store.work.workItem(2)?.guidance).toBeNull();
   });
 
   it("shows an ad-hoc work item's prompt, the edited one after an edited start, and no prompt for a playbook's or a new session", () => {

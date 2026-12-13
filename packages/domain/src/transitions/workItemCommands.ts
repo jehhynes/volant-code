@@ -23,6 +23,11 @@ export type WorkItemCommandEvent =
   /** `guidance` is added to the task session's prompt; `playbook` replaces triage's choice; `prompt` replaces an ad-hoc one. */
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null }
   /**
+   * Change start… on a queued work item that never had a session: the playbook, guidance, model choice and mode its start runs with, each
+   * as the page sends it whole, so null or blank clears it.
+   */
+  | { type: 'change-start'; workItemId: number; playbook: string | null; guidance: string | null; choice: ModelPreference | null; mode: SessionMode | null }
+  /**
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `harness`, else its latest session's; with `model`, a model of `harness`'s, else the model it
    * would start with otherwise. `afterStop`: sent again once the sessions in a turn it stopped ended, so a session in a turn again refuses it.
@@ -122,6 +127,56 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
 
   return { changes: { workItem: { id: item.id, patch: { guidance: textOf(event.guidance), playbook: chosen ?? item.playbook, startChoice: choice, ...(event.mode == null ? {} : { mode: event.mode }), ...(own ? (prompt === null ? {} : { taskPrompt: prompt }) : { startPrompt: prompt }) } } } };
+}
+
+export interface ChangeStartRecords {
+  item: Pick<WorkItem, 'id' | 'status' | 'playbook' | 'guidance' | 'startChoice' | 'mode'> | null;
+  /** The work item's ticket, whose source decides the playbooks it may run; null with no work item. */
+  ticket: Pick<Ticket, 'source'> | null;
+  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
+  /** How many sessions the work item had, a setup session among them. */
+  sessions: number;
+}
+
+/** Why Change start… is refused once the work item left the queue or had a session, as when the scheduler started it first. */
+export const START_CHANGE_LATE = 'It started before your change; its session runs as it was.';
+
+/** What Change start… writes, and the choices it changed for History, each left out when it stayed; null for nothing changed. */
+export interface ChangeStartChanges {
+  patch: Pick<NewWorkItem, 'playbook' | 'guidance' | 'startChoice' | 'mode'>;
+  changed: { playbook?: string | null; guidance?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null } | null;
+}
+
+const same = (one: unknown, other: unknown): boolean => JSON.stringify(one ?? null) === JSON.stringify(other ?? null);
+
+/**
+ * Change start…: a queued work item that never had a session takes the playbook, guidance, model choice and mode its start runs with, staying
+ * where it is in the queue. Refused once it left the queue or had a session, so a session that started meanwhile runs as it was.
+ */
+export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRecords, event: Extract<WorkItemCommandEvent, { type: 'change-start' }>): Outcome<ChangeStartChanges> {
+  if (item === null || ticket === null) {
+    return { refused: `Unknown work item ${event.workItemId}.` };
+  }
+
+  if (item.status !== 'queued' || sessions > 0) {
+    return { refused: START_CHANGE_LATE };
+  }
+
+  const refused = playbookRefusal(item.playbook, ticket.source, event.playbook, playbooks);
+
+  if (refused !== null) {
+    return { refused };
+  }
+
+  const patch = { playbook: event.playbook ?? item.playbook, guidance: textOf(event.guidance), startChoice: event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice, mode: event.mode ?? null };
+  const changed = {
+    ...(patch.playbook === item.playbook ? {} : { playbook: patch.playbook }),
+    ...(same(patch.startChoice, item.startChoice) ? {} : { choice: patch.startChoice }),
+    ...(same(patch.mode, item.mode) ? {} : { mode: patch.mode }),
+    ...(patch.guidance === item.guidance ? {} : { guidance: patch.guidance }),
+  };
+
+  return { changes: { patch, changed: Object.keys(changed).length === 0 ? null : changed } };
 }
 
 export interface RetryRecords {

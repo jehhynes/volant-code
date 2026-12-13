@@ -386,14 +386,13 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/row-action')).some((post) => 'label' in post.body)).toBe(false);
     page.close();
   });
-  it("lists a pool ticket with a menu under its row instead of a conversation, and runs its Start, Start with guidance and Snooze through pool-action", async () => {
+  it("lists a pool ticket with a menu under its row instead of a conversation, and runs its Start, Start with options' draft and Snooze through pool-action", async () => {
     const { page, source, opened } = start();
     const actions = [
       { id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null },
-      { id: 'start-with-guidance' as const, label: 'Start with guidance…', icon: 'comment', group: 'work' as const, form: pageForm('Start with guidance', 'Start', { detail: 'It ends the prompt.', fields: [mainText()] }) },
       { id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Pool ticket') },
     ];
-    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start' });
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start', playbook: 'dev:fix', playbooks: ['dev:fix', 'dev:build'] });
 
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })]), listGroup('unstarted', [pool])] });
     posts = [];
@@ -408,7 +407,7 @@ describe('the page in use', () => {
     // The menu is fixed to the viewport and flips where it has no room, so the list does not scroll for it.
     expect(shown.mock.contexts).not.toContain(root.querySelector('#list .row-menu'));
     delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
-    expect([...root.querySelectorAll('#list .row-menu .menu-row')].map((one) => one.textContent)).toEqual(['Start', 'Start with guidance…', 'Snooze…', 'Open ticket']);
+    expect([...root.querySelectorAll('#list .row-menu .menu-row')].map((one) => one.textContent)).toEqual(['Start', 'Start with options…', 'Snooze…', 'Open ticket']);
     // Its click selects nothing: a pool ticket has no conversation.
     expect(posts).toEqual([]);
 
@@ -419,19 +418,36 @@ describe('the page in use', () => {
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
     expect(root.querySelector('#list .row-menu')).toBeNull();
 
+    // Start with options… opens its start draft in the conversation's place, its row drawn selected, with the playbooks it may run.
     act(() => row().click());
     await rendered();
-    await click('#list .row-menu [data-id="start-with-guidance"]');
-    root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value = 'Use staging';
-    root.querySelector('.dialog-input')!.dispatchEvent(new Event('input', { bubbles: true }));
+    await click('#list .row-menu [data-action="start-options"]');
+    await flush();
+    expect([root.querySelector('.new-session-head .title')?.textContent, root.querySelector('#panel .new-session-pane')?.textContent, root.querySelector('#list .row.selected')?.getAttribute('data-row')]).toEqual([
+      'Pool ticket',
+      'Not picked yet. Start picks it with what this draft holds.',
+      'ticket:9',
+    ]);
+    await click('#composer [data-action="start-playbook"]');
+    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(["dev:fixtriage's choice", 'dev:build']);
+    await click('.start-choice-menu .menu-row[data-value="dev:build"]');
+    const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+    box.value = 'Use staging';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
     await rendered();
     posts = [];
     answers['/pool-action'] = { status: 409, body: { error: 'The ticket is no longer in the pool.' } };
-    await click('.dialog [data-action="dialog-go"]');
+    await click('#composer .send');
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, id: 'start-with-guidance', text: 'Use staging' });
-    // A pool ticket's refusal shows in the toast too.
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The ticket is no longer in the pool.');
+    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, id: 'start', text: 'Use staging', choice: 'dev:build', opId: expect.any(String) });
+    // A refusal keeps the draft, with why.
+    expect(root.querySelector('#note .start-note')?.textContent).toBe('The ticket is no longer in the pool.');
+    answers['/pool-action'] = { status: 200, body: { done: true } };
+    await click('#composer .send');
+    await flush();
+    // Picked, the draft and its place go.
+    expect([root.querySelector('.new-session-head'), localStorage.getItem('volant.composerDrafts')]).toEqual([null, '{}']);
 
     act(() => row().click());
     await rendered();

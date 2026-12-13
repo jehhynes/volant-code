@@ -99,6 +99,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'report':
       return reportLine(context.reports.get(fact.report.kind), fact.report, context.ticketId);
     case 'started':
+    case 'start-changed':
     case 'retried':
     case 'marked-done':
     case 'reopened':

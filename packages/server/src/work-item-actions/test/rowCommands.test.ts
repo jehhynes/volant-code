@@ -119,10 +119,10 @@ describe("the web page's row commands in the window scope rule", () => {
 
     expect(await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
     expect(await rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
-    expect(await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
+    expect(await rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'triage-again' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
     expect(pools).toEqual([
       [9, { id: 'start' }, {}],
-      [9, { id: 'start-with-guidance' }, { text: 'Use staging', choice: 'dev:fix' }],
+      [9, { id: 'triage-again' }, {}],
     ]);
   });
 });

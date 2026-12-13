@@ -2346,37 +2346,6 @@
             "form": null
           },
           {
-            "id": "start-with-guidance",
-            "label": "Start with guidance…",
-            "icon": "comment",
-            "group": "work",
-            "form": {
-              "subtitle": null,
-              "detail": "Volant Code adds your guidance to the end of the session's prompt.",
-              "danger": false,
-              "clear": null,
-              "fields": [
-                {
-                  "kind": "choice",
-                  "key": "choice",
-                  "label": "Playbook",
-                  "value": "dev:develop",
-                  "values": [
-                    "dev:develop",
-                    "dev:other"
-                  ]
-                },
-                {
-                  "kind": "text",
-                  "key": "text",
-                  "text": null
-                }
-              ],
-              "question": "Start with guidance",
-              "action": "Start"
-            }
-          },
-          {
             "id": "snooze",
             "label": "Snooze…",
             "icon": "clockface",
@@ -2410,6 +2379,10 @@
         "order": [
           2,
           9007199254740991
+        ],
+        "playbooks": [
+          "dev:develop",
+          "dev:other"
         ]
       },
       {
@@ -2759,27 +2732,6 @@
             "icon": "play",
             "group": "main",
             "form": null
-          },
-          {
-            "id": "start-with-guidance",
-            "label": "Start with guidance…",
-            "icon": "comment",
-            "group": "work",
-            "form": {
-              "subtitle": null,
-              "detail": "Volant Code adds your guidance to the end of the session's prompt.",
-              "danger": false,
-              "clear": null,
-              "fields": [
-                {
-                  "kind": "text",
-                  "key": "text",
-                  "text": null
-                }
-              ],
-              "question": "Start with guidance",
-              "action": "Start"
-            }
           },
           {
             "id": "snooze",

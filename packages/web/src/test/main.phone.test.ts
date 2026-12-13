@@ -226,6 +226,43 @@ describe('the page', () => {
     page.close();
   });
 
+  it("opens a pool ticket's start draft as a screen of its own, which Back discards", async () => {
+    history.replaceState(null, '', '#');
+    window.innerWidth = 375;
+
+    const { page, source } = start();
+    const listing = () => root.classList.contains('listing');
+    const START = { id: 'start', label: 'Start', icon: 'play', group: 'main' as const, form: null };
+    const open = async () => {
+      act(() => root.querySelector<HTMLElement>('#list [data-action="pool-menu"]')!.click());
+      await flush();
+      act(() => root.querySelector<HTMLElement>('#list .row-menu [data-action="start-options"]')!.click());
+      await flush();
+      await flush();
+    };
+
+    source.emit('hello', { key: 'pk', groups: [listGroup('unstarted', [listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', actions: [START], main: 'Start', playbook: 'dev:fix' })])], scope: null });
+    await rendered();
+    await flush();
+    await open();
+    expect([listing(), root.querySelector('.new-session-head .title')?.textContent]).toEqual([false, 'Pool ticket']);
+    act(() => {
+      const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+      box.value = 'Later.';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await rendered();
+
+    act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
+    await vi.waitFor(() => expect(listing()).toBe(true));
+    // The draft went: its row is no longer drawn as the one shown.
+    expect(root.querySelector('#list .row.selected')).toBeNull();
+    await open();
+    expect([listing(), root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual([false, '']);
+    page.close();
+  });
+
   it("leaves the document's scroll on Back to the page, not the browser's history", () => {
     history.scrollRestoration = 'auto';
     start();

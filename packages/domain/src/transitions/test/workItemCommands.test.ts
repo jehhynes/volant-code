@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Playbook } from '../../settings/playbook.js';
-import { CARRIED_SESSION_STATUS, editedPrompt, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start } from '../workItemCommands.js';
+import { CARRIED_SESSION_STATUS, changeStart, editedPrompt, IN_TURN_AGAIN, ITEM_SESSION_STATUS, itemSession, markedDone, PICK_SESSION_STATUS, pickSession, reopen, retry, RUNS_AGAIN, SETUP_ONLY, SETUP_READ_ONLY, start, START_CHANGE_LATE } from '../workItemCommands.js';
 import type { PickSessionRecords } from '../workItemCommands.js';
 import { commandLine } from '../commandHistory.js';
 import type { ReopenRecords } from '../workItemCommands.js';
@@ -52,6 +52,36 @@ describe('Start', () => {
     expect(start({ item: { ...unstarted, status: 'queued' }, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is not waiting for Start.' });
     expect(start({ item: { ...unstarted, status: 'done' }, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is done.' });
     expect(start({ item: null, ticket: null, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+});
+
+describe('Change start…', () => {
+  const queued = { id: 4, status: 'queued' as const, playbook: 'dev:develop', guidance: 'Be brief.', startChoice: { harness: 'codex' }, mode: null };
+  const records = { item: queued, ticket: { source: 'github' }, playbooks: PLAYBOOKS, sessions: 0 };
+  const CHANGE = { type: 'change-start', workItemId: 4, playbook: 'dev:develop', guidance: 'Be brief.', choice: { harness: 'codex' }, mode: null } as const;
+
+  it('writes every choice as sent, and names only the changed ones for History', () => {
+    expect(changeStart(records, { ...CHANGE, playbook: 'dev:review', choice: { harness: 'claude', effort: 'high' }, mode: 'terminal' })).toEqual({
+      changes: { patch: { playbook: 'dev:review', guidance: 'Be brief.', startChoice: { harness: 'claude', effort: 'high' }, mode: 'terminal' }, changed: { playbook: 'dev:review', choice: { harness: 'claude', effort: 'high' }, mode: 'terminal' } },
+    });
+    // Blank guidance and an empty model choice clear them.
+    expect(changeStart(records, { ...CHANGE, guidance: '  ', choice: {} })).toEqual({ changes: { patch: { playbook: 'dev:develop', guidance: null, startChoice: null, mode: null }, changed: { choice: null, guidance: null } } });
+    expect(changeStart(records, CHANGE)).toMatchObject({ changes: { changed: null } });
+  });
+
+  it('refuses once the work item left the queue or had a session, and a playbook it cannot run', () => {
+    expect(changeStart({ ...records, item: { ...queued, status: 'running' } }, CHANGE)).toEqual({ refused: START_CHANGE_LATE });
+    expect(changeStart({ ...records, sessions: 1 }, CHANGE)).toEqual({ refused: START_CHANGE_LATE });
+    expect(changeStart(records, { ...CHANGE, playbook: 'dev:triage' })).toHaveProperty('refused');
+    expect(changeStart({ ...records, item: null, ticket: null }, CHANGE)).toEqual({ refused: 'Unknown work item 4.' });
+  });
+
+  it('words the changed choices in History, with the guidance as its detail', () => {
+    expect(commandLine({ type: 'start-changed', playbook: 'dev:review', choice: { harness: 'claude', model: { id: 'sonnet' }, effort: 'medium' }, guidance: 'Look at the logs.' })).toMatchObject({
+      text: 'You changed how it starts: as dev:review, in claude with sonnet · medium, with guidance',
+      detail: 'Look at the logs.',
+    });
+    expect(commandLine({ type: 'start-changed', choice: null, mode: 'terminal', guidance: null })).toEqual({ category: 'you', tone: 'accent', icon: 'edit', text: "You changed how it starts: with the playbook's model, in terminal mode, without guidance" });
   });
 });
 

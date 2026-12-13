@@ -263,6 +263,7 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     ...('status' in entry && entry.onlyHere !== undefined ? { onlyHere: entry.onlyHere } : {}),
     ...('status' in entry && entry.workedIn !== undefined ? { workedIn: entry.workedIn } : {}),
     ...('status' in entry && entry.status === 'unstarted' && ownPrompt(entry) !== null ? { adhocPrompt: ownPrompt(entry)! } : {}),
+    ...(!('status' in entry) && entry.playbookChoices.length > 0 ? { playbooks: entry.playbookChoices } : {}),
   };
 }
 

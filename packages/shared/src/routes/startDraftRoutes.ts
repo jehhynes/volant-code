@@ -23,6 +23,10 @@ export interface StartDraft {
   readonly own: ModelPreference | null;
   /** The mode kept for the work item's next session, as New session's form chose for an ad-hoc one; null or absent for its harness's setting. */
   readonly mode?: SessionMode | null;
+  /** A queued work item's pending model choice, which Change start… shows; null or absent for none. */
+  readonly startChoice?: ModelPreference | null;
+  /** A queued work item's pending guidance, which Change start… shows; null or absent for none. */
+  readonly guidance?: string | null;
   /** The asked playbook's template filled for the work item's ticket, as its task session would get it before the guidance; null for none. */
   readonly prompt: string | null;
 }
@@ -30,8 +34,8 @@ export interface StartDraft {
 export type StartDraftInput = { scopeGen: number; playbook: string | null };
 
 /**
- * The start draft's choices for the work item the page shows, and the prompt of `playbook` (triage's for null). 403 with no selection, 409 for a
- * stale `scopeGen`, a work item that is not waiting for Start, a playbook it cannot run, and a template that does not fill.
+ * The start draft's choices for the work item the page shows, waiting for Start or queued, and the prompt of `playbook` (triage's for null). 403
+ * with no selection, 409 for a stale `scopeGen`, a work item that is neither, a playbook it cannot run, and a template that does not fill.
  */
 export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
   method: 'POST',
@@ -42,6 +46,8 @@ export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
     playbooks: arrayOf(objectOf<StartPlaybook>({ name: stringSchema, runAs: modelPreferenceSchema })),
     own: nullOr(modelPreferenceSchema),
     mode: absentOr(nullOr(sessionModeSchema)),
+    startChoice: absentOr(nullOr(modelPreferenceSchema)),
+    guidance: absentOr(nullOr(stringSchema)),
     prompt: nullOr(stringSchema),
   }),
   access: { localOnly: false, scope: 'work-item' },

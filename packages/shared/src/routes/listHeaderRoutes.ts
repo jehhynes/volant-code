@@ -99,6 +99,8 @@ export interface PageRow {
   workedIn?: string;
   /** An unstarted ad-hoc work item's saved prompt, which its start draft's box starts with; absent otherwise. */
   adhocPrompt?: string;
+  /** A pool ticket's playbooks its start draft may choose, triage's among them; absent on a work item's row or with no other to choose. */
+  playbooks?: string[];
 }
 
 /**

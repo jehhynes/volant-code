@@ -20,11 +20,14 @@ describe("a not-started work item's start draft", () => {
   let rowAnswers: Array<(answered: { status: number; body: unknown }) => void> | null;
   /** The harness list's modes: Claude's switch in the tests that set them. */
   let modes: Record<string, unknown>;
+  /** What the start draft answers beside its playbooks, as a queued work item's pending choices. */
+  let pending: Record<string, unknown>;
 
   beforeEach(() => {
     posts = [];
     rowAnswers = null;
     modes = {};
+    pending = {};
     root = document.createElement('div');
     document.body.replaceChildren(root);
     localStorage.clear();
@@ -50,7 +53,7 @@ describe("a not-started work item's start draft", () => {
         : url.endsWith('/handoff-preview')
           ? { status: 200, body: { messages: 2, tokens: 40, targets: [{ id: 'codex gpt-9', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-9', modelLabel: 'GPT-9', readTokens: 40, fits: true, text: 'About 40 tokens of messages; fits Codex.' }], chosen: 'codex gpt-9' } }
         : url.endsWith('/start-draft')
-          ? { status: 200, body: draftOf((body['playbook'] as string | null) ?? null) }
+          ? { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
           : url.endsWith('/harnesses')
             ? { status: 200, body: { ...HARNESSES, modes } }
             : { status: 200, body: serverAnswer(url, init) };
@@ -254,6 +257,40 @@ describe("a not-started work item's start draft", () => {
     expect(button().disabled).toBe(false);
     await click('#note .continue-note .session-resume');
     expect([root.querySelector('#note .continue-note'), box().value]).toEqual([null, 'My reply']);
+    page.close();
+  });
+
+  it("opens Change start… on a queued work item seeded with its pending choices, and saves every choice whole, a cleared guidance among them; a refusal stays with why", async () => {
+    const { page, source } = start();
+    const CHANGE = { id: 'change-start', label: 'Change start…', icon: 'edit', group: 'work' as const, form: null };
+
+    rowAnswers = [];
+    pending = { guidance: 'Be brief.', startChoice: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null };
+    source.emit('hello', { key: 'pk', groups: [listGroup('queued', [listRow(1, { title: 'Fix it', actions: [CHANGE], issue: { tone: 'attention', text: 'Waits: Claude is signed out.' } })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await flush();
+    await click('.conversation-head .actions, [data-action="actions"]');
+    await click('.actions-menu [data-id="change-start"]');
+    // Seeded from the work item: its guidance in the box, its model in the chip; no Environment chip, no prompt strip.
+    expect([box().value, button().textContent, root.querySelector('#composer [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]'), root.querySelector('#note .start-strip')]).toEqual([
+      'Be brief.',
+      'Save',
+      expect.stringContaining('Sonnet 9'),
+      null,
+      null,
+    ]);
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Queued. Change how it starts; it applies when it starts. Waits: Claude is signed out.');
+    await click('#composer [data-action="start-playbook"]');
+    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['dev:buildnow', 'dev:fix']);
+    await click('.start-choice-menu [data-value="dev:fix"]');
+    await type('');
+    await click('#composer .send');
+    expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'change-start', choice: 'dev:fix', text: '', model: { harness: 'claude', model: { id: 'sonnet-9' } }, mode: null }]);
+    // The scheduler started it first: the draft stays with why.
+    act(() => rowAnswers!.shift()!({ status: 409, body: { error: 'It started before your change; its session runs as it was.' } }));
+    await flush();
+    expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Queued. Change how it starts; it applies when it starts. Waits: Claude is signed out. It started before your change; its session runs as it was.');
+    await click('#note .start-note [data-action="start-cancel"]');
+    expect([root.querySelector('#note .start-note'), button().textContent]).toEqual([null, expect.not.stringContaining('Save')]);
     page.close();
   });
 });

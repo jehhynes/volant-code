@@ -820,6 +820,13 @@
           "dim": false,
           "actions": [
             {
+              "id": "change-start",
+              "label": "Change start…",
+              "icon": "edit",
+              "group": "work",
+              "form": null
+            },
+            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -1155,6 +1162,13 @@
           "stripe": null,
           "dim": false,
           "actions": [
+            {
+              "id": "change-start",
+              "label": "Change start…",
+              "icon": "edit",
+              "group": "work",
+              "form": null
+            },
             {
               "id": "mark-done",
               "label": "Mark done",

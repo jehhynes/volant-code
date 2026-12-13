@@ -1613,6 +1613,13 @@
           "dim": false,
           "actions": [
             {
+              "id": "change-start",
+              "label": "Change start…",
+              "icon": "edit",
+              "group": "work",
+              "form": null
+            },
+            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -1955,38 +1962,6 @@
               "form": null
             },
             {
-              "id": "start-with-guidance",
-              "label": "Start with guidance…",
-              "icon": "comment",
-              "group": "work",
-              "form": {
-                "subtitle": null,
-                "detail": "Volant Code adds your guidance to the end of the session's prompt.",
-                "danger": false,
-                "clear": null,
-                "fields": [
-                  {
-                    "kind": "choice",
-                    "key": "choice",
-                    "label": "Playbook",
-                    "value": "dev:fix",
-                    "values": [
-                      "dev:fix",
-                      "dev:old",
-                      "dev:release"
-                    ]
-                  },
-                  {
-                    "kind": "text",
-                    "key": "text",
-                    "text": null
-                  }
-                ],
-                "question": "Start with guidance",
-                "action": "Start"
-              }
-            },
-            {
               "id": "snooze",
               "label": "Snooze…",
               "icon": "clockface",
@@ -2020,6 +1995,11 @@
           "order": [
             4,
             1794848400000
+          ],
+          "playbooks": [
+            "dev:fix",
+            "dev:old",
+            "dev:release"
           ]
         }
       ]

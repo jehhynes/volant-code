@@ -26,6 +26,7 @@ import {
   limitTime,
 } from '../rows.js';
 import type { RowOperatorEvent } from '../rows.js';
+import type { RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { PoolView, WorkItemView } from '../../read-model/snapshot.js';
 import { offersOn, runAction } from '../../work-item-actions/workActions.js';
 import type { ActionRow } from '../../work-item-actions/workActions.js';
@@ -91,7 +92,7 @@ const offered = (entry: WorkItemView | PoolView, id: string) => offers(entry).fi
 /** The label of the row's main action, or null. */
 const mainOf = (entry: WorkItemView | PoolView) => offers(entry).find((offer) => offer.main)?.label ?? null;
 /** The event the action sends to the flow on the row, or why not. */
-const sends = (row: ActionRow, id: string, extra: { text?: string; choice?: string; prompt?: string } = {}) => {
+const sends = (row: ActionRow, id: string, extra: RowControl = {}) => {
   let sent: RowOperatorEvent | null = null;
   const why = runAction(WORK_ACTIONS, row, id, { until: null, ...extra }, { send: (event) => ((sent = event), null) });
 
@@ -148,25 +149,26 @@ describe('the built-in work item actions', () => {
     ]);
   });
 
-  it("offers a work item's Start with no form, its start draft taking guidance and a playbook, and Start with guidance… on a pool ticket only", () => {
+  it("offers a work item's Start with no form, its start draft taking guidance and a playbook", () => {
     const unstarted = item(7, { status: 'unstarted', playbookChoices: ['dev:develop', 'dev:other'] });
 
     expect(offered(unstarted, 'start')).toMatchObject({ label: 'Start', main: true });
     expect(offered(unstarted, 'start')?.form ?? null).toBeNull();
-    expect(offered(unstarted, 'start-with-guidance')).toBeUndefined();
     expect(sends(rowOf(unstarted), 'start', { text: ' Be brief. ', choice: 'dev:other' })).toEqual({ type: 'start', workItemId: 7, guidance: ' Be brief. ', playbook: 'dev:other' });
     expect(offers(unstarted).filter((offer) => (offer.form?.fields.length ?? 0) > 0).map((offer) => offer.label)).toEqual(['Snooze…', 'Customize…', 'Add comment…']);
   });
 
-  it("offers the playbook in a pool ticket's Start with guidance… when there is another to choose, triage's selected", () => {
-    const guided = (entry: WorkItemView | PoolView) => offered(entry, 'start-with-guidance')!.form!.fields.find((field) => field.kind === 'choice');
+  it("offers Change start… on a queued work item that never had a session, which sends every choice whole", () => {
+    const queued = item(7, { status: 'queued' });
 
-    expect(guided(pool(3, { playbookChoices: ['dev:develop'] }))).toBeUndefined();
-    const choosing = pool(3, { playbookChoices: ['dev:develop', 'dev:other'] });
-
-    expect(guided(choosing)).toMatchObject({ value: 'dev:develop', values: ['dev:develop', 'dev:other'] });
-    expect(sends(rowOf(choosing), 'start-with-guidance', { choice: 'dev:other' })).toEqual({ type: 'pick', ticketId: 3, guidance: '', playbook: 'dev:other' });
-    expect(sends(rowOf(choosing), 'start-with-guidance', { text: 'Go', choice: 'dev:unknown' })).toBe('Choose one of the offered playbooks.');
+    expect(offered(queued, 'change-start')).toMatchObject({ label: 'Change start…', main: false });
+    expect(offered(queued, 'change-start')?.form ?? null).toBeNull();
+    expect(offered(item(7, { status: 'queued', sessions: [session({ id: 's1', kind: 'setup' })] }), 'change-start')).toBeUndefined();
+    expect(offered(item(7, { status: 'unstarted' }), 'change-start')).toBeUndefined();
+    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:other', text: 'Be brief.', model: { harness: 'codex' }, mode: 'terminal' })).toEqual({ type: 'change-start', workItemId: 7, playbook: 'dev:other', guidance: 'Be brief.', choice: { harness: 'codex' }, mode: 'terminal' });
+    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop', text: '', model: {}, mode: null })).toEqual({ type: 'change-start', workItemId: 7, playbook: 'dev:develop', guidance: '', choice: {}, mode: null });
+    // A request that leaves a choice out is from a page with no draft.
+    expect(sends(rowOf(queued), 'change-start', { choice: 'dev:develop' })).toBe('Change start… runs from the composer. Reload the page to use it.');
   });
 
   it("makes Start an ad-hoc work item's main control, with no Start with prompt…", () => {
@@ -398,14 +400,15 @@ describe('the pool actions', () => {
   it('offers Start once triage chose a playbook, Triage again after a failed triage, and neither while it runs', () => {
     const shown = (entry: ReturnType<typeof pool>) => [mainOf(entry), labels(entry)];
 
-    expect(shown(pool(3))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…']]);
+    expect(shown(pool(3))).toEqual(['Start', ['Start', 'Snooze…']]);
     expect(shown(pool(3, { triage: triage({ playbook: null, error: 'timed out' }) }))).toEqual(['Triage again', ['Triage again', 'Snooze…']]);
     expect(sends(rowOf(pool(3, { triage: triage({ playbook: null, error: 'timed out' }) })), 'triage-again')).toEqual({ type: 'retriage-pool', ticketId: 3 });
     expect(shown(pool(3, { triage: triage({ playbook: null, endedAt: null }) }))).toEqual([null, ['Snooze…']]);
-    expect(shown(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } }))).toEqual(['Start', ['Start', 'Start with guidance…', 'Snooze…', 'Unsnooze']]);
+    expect(shown(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } }))).toEqual(['Start', ['Start', 'Snooze…', 'Unsnooze']]);
     expect(sends(rowOf(pool(3, { ticket: { ...pool(3).ticket, snoozed: true } })), 'unsnooze')).toEqual({ type: 'restore', ticketId: 3 });
     expect(sends(rowOf(pool(3)), 'start')).toEqual({ type: 'pick', ticketId: 3 });
-    expect(offers(pool(3))[1]).toMatchObject({ id: 'start-with-guidance', form: { action: 'Start', fields: [{ sets: 'guidance' }] } });
+    // A pool ticket's start draft sends its guidance, playbook, model and mode with Start.
+    expect(sends(rowOf(pool(3)), 'start', { text: 'Go', choice: 'dev:other', model: { harness: 'codex' }, mode: 'terminal' })).toEqual({ type: 'pick', ticketId: 3, guidance: 'Go', playbook: 'dev:other', choice: { harness: 'codex' }, mode: 'terminal' });
   });
 });
 

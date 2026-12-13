@@ -62,7 +62,7 @@ export interface ListOwners {
    * A work item's start draft (startDraft.tsx), which Start and Start with options… go through, with the key its draft is kept by for a row;
    * left out, Start runs as a plain row control.
    */
-  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show' | 'machine'>; keyOf(row: ListRow): string | null; continueIn?(): void };
+  starting?: { readonly draft: Pick<ComposerFeature['start'], 'pending' | 'changed' | 'inView' | 'send' | 'show' | 'machine'>; keyOf(row: ListRow): string | null; continueIn?(): void; changeStart?(): void };
   /** The shown work item's scope, whose row is the selected one and whose generation a control names. */
   session: Pick<SessionSlice, 'scope'>;
   /** Whether commands can go, whether this is this computer's page, and the connection the row menus wait on while offline. */
@@ -92,8 +92,11 @@ export interface ListOwners {
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
   /** The worktree browser, which the strip's Worktrees button opens and its group buttons close. */
   worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close' | 'get'>;
-  /** The list header's New session draft: its row, which shows it, and its place over the conversation, which a pool ticket shown ends. */
-  newSession?: { row(): DraftRow | null; open(): void; end(): void };
+  /**
+   * The drafts in the conversation's place: the list header's New session draft, its row, which shows it, and a pool ticket's start draft, by its
+   * row's key, which Start with options… on a pool row opens; a pool ticket shown ends either.
+   */
+  newSession?: { row(): DraftRow | null; open(): void; end(): void; pool(): string | null; openPool(key: string): void };
 }
 
 /** The list as the page composes it, with what the page runs of it. */
@@ -349,8 +352,11 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       ports.openNewTab(target);
     }
   };
-  /** The row the list draws selected: the pool ticket shown, else none while New session's draft shows, else the work item opening or open. */
-  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : newSession?.row()?.selected === true ? null : openRowKey());
+  /**
+   * The row the list draws selected: the pool ticket shown, or whose start draft shows, else none while New session's draft shows, else the work
+   * item opening or open.
+   */
+  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (newSession?.pool() ?? (newSession?.row()?.selected === true ? null : openRowKey())));
 
   type Draft = Parameters<RowMenuActions['report']>[1];
   /**
@@ -402,6 +408,10 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       if (id === 'continue' && starting?.continueIn !== undefined) {
         // Continue in another harness… is a composer draft: the row's work item shows, its composer focused.
         forRow(key, () => starting.continueIn!(), true);
+      } else if (id === 'change-start' && starting?.changeStart !== undefined) {
+        // So is Change start…, on a queued work item, which takes the conversation's place from a draft there.
+        newSession?.end();
+        forRow(key, () => starting.changeStart!(), true);
       } else if (id === 'start' && item !== null) {
         const opens = startOpens(row!, item, list);
 
@@ -422,7 +432,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
       return `${machine === null ? 'Start' : `Start in ${machine}`}${startOpens(row!, item, list) ? '…' : ''}`;
     },
-    startWithOptions: (key) => (draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true)),
+    // A pool ticket's start draft shows in the conversation's place, as it has no work item to open.
+    startWithOptions: (key) => (rowOf(key)?.workItemId === null ? newSession?.openPool(key) : draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true)),
     command: (key) => forRow(key, () => void rowAction.runCommand()),
     report: (key, draft) =>
       forRow(

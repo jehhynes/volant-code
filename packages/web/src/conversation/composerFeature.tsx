@@ -127,12 +127,12 @@ export interface ComposerOwners {
    * What a not-started work item's start draft reads: the selected work item's row and its changes, and the starts sent to other environments;
    * with none, no start draft shows.
    */
-  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment' | 'harnessListAt'> & { subscribe(listener: () => void): () => void };
+  readonly starting?: Pick<StartDraftOwners, 'row' | 'starts' | 'environment' | 'harnessListAt'> & Partial<Pick<StartDraftOwners, 'rowByKey' | 'clientOf' | 'picked'>> & { subscribe(listener: () => void): () => void };
   /**
-   * The list header's New session draft shown in the conversation's place (newSession.ts): the owner it is kept by while it shows, which the
-   * composer follows before the work item shown; null while none shows.
+   * The draft shown in the conversation's place (newSession.ts), the list header's New session or a pool ticket's start: the owner it is kept by
+   * and its kind while it shows, which the composer follows before the work item shown; null while none shows.
    */
-  readonly cover?: { owner(): string | null; subscribe(listener: () => void): () => void };
+  readonly cover?: { owner(): string | null; kind(): 'new-work-item' | 'pool-start' | null; subscribe(listener: () => void): () => void };
 }
 
 /** Adds the composer's slices to the store and draws it into its host. */
@@ -203,7 +203,28 @@ export function composerFeature(
   const recent = recentChoices();
   const continuing = continueDraft(store, server, session, selection, kinds, keyOf);
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf, { choices: recent, environment: starting?.environment ?? (() => '') });
-  const start = startDraft(store, server, { session, connection, row: starting?.row ?? (() => null), starts: starting?.starts ?? null, recent, environment: starting?.environment ?? (() => ''), keyOf, ...(starting?.harnessListAt === undefined ? {} : { harnessListAt: starting.harnessListAt }) }, kinds);
+  const start = startDraft(
+    store,
+    server,
+    {
+      session,
+      connection,
+      row: starting?.row ?? (() => null),
+      rowByKey: starting?.rowByKey ?? (() => null),
+      starts: starting?.starts ?? null,
+      recent,
+      environment: starting?.environment ?? (() => ''),
+      keyOf,
+      ...(starting?.harnessListAt === undefined ? {} : { harnessListAt: starting.harnessListAt }),
+      ...(starting?.clientOf === undefined ? {} : { clientOf: starting.clientOf }),
+      picked: starting?.picked ?? (() => undefined),
+      // An answer the draft waited for fills its box while nothing was typed in it.
+      fill: (typed) => {
+        if (text().trim() === '') controls.setText(typed);
+      },
+    },
+    kinds,
+  );
   /** The spec of the kind of draft the box holds for the work item shown, other than the reply; null for the reply. */
   const other = (): DraftKindSpec | null => (kinds.drafting(shown()) ? kinds.spec() : null);
   /** Whether the box's draft holds dictated words: its kind's draft's, or the work item's reply's. */
@@ -218,14 +239,14 @@ export function composerFeature(
   };
   /** The kind of draft the work item shown holds by itself (`StartDraftFeature.base`) when it was last followed: undefined while not known. */
   let lastBase: 'start' | null | undefined;
-  /** The owner of the New session draft shown in the conversation's place; null with none. */
+  /** The owner of the draft shown in the conversation's place; null with none. */
   const covered = (): string | null => cover?.owner() ?? null;
   /**
-   * Shows the draft an owner holds by itself, the one kept for it or a new one: the list header's New session draft for its owner, or a work
+   * Shows the draft an owner holds by itself, the one kept for it or a new one: the draft in the conversation's place for its owner, or a work
    * item's start draft while it waits for Start; answers its text, else undefined.
    */
   const showBase = (item: string): string | undefined =>
-    item === covered() ? kinds.open({ item, kind: 'new-work-item' }, text, false) : start.base(item) === 'start' ? kinds.open({ item, kind: 'start' }, text, false) : undefined;
+    item === covered() ? kinds.open({ item, kind: cover!.kind()! }, text, false) : start.base(item) === 'start' ? kinds.open({ item, kind: 'start' }, text, false) : undefined;
   /** Puts the work item's own draft back in the box once a draft of another kind left: its start draft while it is not started, else its reply. */
   const restoreBox = (): void => {
     set({ text: shown() === null ? '' : (showBase(shown()!) ?? draftOf(shown()!)) });
@@ -1247,6 +1268,11 @@ export function composerFeature(
     /** Continue in another harness…: its draft in the shown work item, its composer focused; nothing goes until it is sent. */
     continueIn: (): void => {
       openDraft('continue');
+      showComposer();
+    },
+    /** Change start… on the queued work item shown: its draft, its composer focused; nothing changes until it is saved. */
+    changeStart: (): void => {
+      openDraft('change-start');
       showComposer();
     },
     /**

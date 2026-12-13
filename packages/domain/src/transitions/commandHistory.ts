@@ -1,4 +1,5 @@
 import type { ModelPreference } from '@volant/shared/models';
+import type { SessionMode } from '@volant/shared/sessionMode';
 import type { HistoryLine } from './historyLine.js';
 import { aboutTokens } from '../conversation/handoff.js';
 
@@ -12,6 +13,8 @@ export type CommandFact =
    * and model chosen for the task session, absent or null for the playbook's.
    */
   | { type: 'started'; playbook: string | null; guidance: string | null; prompt: string | null; choice?: ModelPreference | null }
+  /** Change start… on a queued work item: each choice it changed, left out when it stayed; null clears it. */
+  | { type: 'start-changed'; playbook?: string | null; guidance?: string | null; choice?: ModelPreference | null; mode?: SessionMode | null }
   | { type: 'retried' }
   | { type: 'marked-done' }
   | { type: 'reopened' }
@@ -55,6 +58,16 @@ export function commandLine(fact: CommandFact): HistoryLine {
         : fact.prompt !== null
           ? { ...you, icon: 'play', text: `${text}${joint}with an edited prompt`, detail: fact.prompt }
           : { ...you, icon: 'play', text };
+    }
+    case 'start-changed': {
+      const parts = [
+        fact.playbook == null ? null : `as ${fact.playbook}`,
+        fact.choice === undefined ? null : fact.choice === null ? "with the playbook's model" : choiceWords(fact.choice).slice(2),
+        fact.mode === undefined ? null : fact.mode === null ? "in its harness's mode" : `in ${fact.mode} mode`,
+        fact.guidance === undefined ? null : fact.guidance === null ? 'without guidance' : 'with guidance',
+      ].filter((one) => one !== null);
+
+      return { ...you, icon: 'edit', text: `You changed how it starts: ${parts.join(', ')}`, ...(fact.guidance == null ? {} : { detail: fact.guidance }) };
     }
     case 'retried':
       return { ...you, icon: 'refresh', text: 'You retried it' };

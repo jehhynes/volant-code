@@ -19,6 +19,17 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
   );
 }
 
+/** A pool ticket's start draft's pane, in the conversation's place: what Start does with it. */
+export function renderPoolStartPane(): VNode {
+  return (
+    <div class="empty-pane new-session-pane">
+      <p class="empty">
+        <b>Not picked yet.</b> Start picks it with what this draft holds.
+      </p>
+    </div>
+  );
+}
+
 /** The list header's New session draft's pane, above its composer: what it is for. */
 export function renderNewSessionPane(): VNode {
   return (

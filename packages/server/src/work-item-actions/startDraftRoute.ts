@@ -22,17 +22,21 @@ export interface StartDraftDeps {
   report(): string;
 }
 
-/** The start draft of a work item waiting for Start, with `asked`'s prompt (triage's for null); why not, else. */
+/**
+ * The start draft of a work item waiting for Start, or of a queued one for Change start… with its pending choices, with `asked`'s prompt
+ * (triage's for null); why not, else.
+ */
 export function startDraft(deps: StartDraftDeps, workItemId: number, asked: string | null): StartDraft | { refused: string } {
   const item = deps.workItem(workItemId);
   const ticket = item === null ? null : deps.ticket(item.ticketId);
 
-  if (item === null || ticket === null || item.status !== 'unstarted') {
+  if (item === null || ticket === null || (item.status !== 'unstarted' && item.status !== 'queued')) {
     return { refused: 'The work item is not waiting for Start.' };
   }
 
   const { settings, playbooks } = deps.config();
   const fallback = settings.models.default.harness;
+  const pending = { mode: item.mode ?? null, startChoice: item.startChoice ?? null, guidance: item.guidance };
   const runAs = (name: string) => {
     const playbook = taskPlaybook(playbooks, name);
 
@@ -40,7 +44,7 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
   };
 
   if (item.playbook === null) {
-    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), mode: item.mode ?? null, prompt: null };
+    return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), ...pending, prompt: null };
   }
 
   const choices = playbookChoices(item.playbook, ticket.source, playbooks);
@@ -58,7 +62,7 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
     return { refused: `Playbook ${playbook.name}: ${rendered.error}` };
   }
 
-  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, mode: item.mode ?? null, prompt: rendered.text };
+  return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: rendered.text };
 }
 
 export function startDraftRoutes(deps: StartDraftDeps): RouteHandler[] {

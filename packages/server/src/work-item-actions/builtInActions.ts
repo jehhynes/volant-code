@@ -135,13 +135,6 @@ const onItem =
 /** Start on a work item, or a pool ticket's pick, which starts triage's playbook. */
 const startEvent = (row: ActionRow): RowOperatorEvent => ('item' in row ? { type: 'start', workItemId: row.item.id } : { type: 'pick', ticketId: row.pool.ticket.id });
 
-/** Start with guidance…'s form: guidance that the task session's prompt ends with, and the playbook when there is another to choose. */
-function guidance(playbook: string | null, playbooks: string[]): ActionForm {
-  const choice: FormField[] = playbook !== null && playbooks.length > 1 ? [{ kind: 'choice', key: 'choice', sets: 'playbook', label: 'Playbook', value: playbook, values: playbooks }] : [];
-
-  return form({ question: 'Start with guidance', detail: "Volant Code adds your guidance to the end of the session's prompt.", action: 'Start', fields: [...choice, mainText('guidance')] });
-}
-
 /**
  * Retry setup in another harness…'s form, for a setup that Retry runs again with no worktree linked while another harness may start: the harness, by its label,
  * starting at the latest session's; null when not offered.
@@ -217,13 +210,17 @@ const snoozes = (row: ActionRow): boolean => 'pool' in row || row.item.status !=
 /** The built-in work item actions, in the row menu's order within each group. */
 export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
   flowAction('start', (row) => (itemOf(row)?.status === 'unstarted' || picks(row) ? { label: 'Start', icon: 'play', group: 'work' } : null), startEvent, true),
-  // A pool ticket's Start, after the page asks for guidance, and for the playbook when there is another; a work item's start draft takes both.
-  flowAction(
-    'start-with-guidance',
-    (row) => (picks(row) && 'pool' in row ? { label: 'Start with guidance…', icon: 'comment', group: 'work', form: guidance(row.pool.triage?.playbook ?? null, row.pool.playbookChoices) } : null),
-    startEvent,
-    true,
-  ),
+  // Change start… on a queued work item that never had a session: the page's draft sends every choice whole (the playbook as `choice`, the
+  // guidance as `text`, and the model and mode), so a blank or null one clears it; one that leaves any out is from a page that has no draft.
+  workAction<Extract<RowOperatorEvent, { type: 'change-start' }>>('change-start', {
+    offer: (row) => {
+      const item = itemOf(row);
+
+      return item?.status === 'queued' && item.sessions.length === 0 ? { label: 'Change start…', icon: 'edit', group: 'work', main: false } : null;
+    },
+    input: (sent) => (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
+    run: (event, row, ports) => ports.send({ ...event, workItemId: itemOf(row)!.id }),
+  }),
   flowAction('approve', (row) => (itemOf(row)?.status === 'awaiting-approval' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them; the page asks first.
   flowAction(
