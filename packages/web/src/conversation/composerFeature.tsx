@@ -32,7 +32,7 @@ import { modelChip } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
-import type { DraftControls, DraftKindSpec, DraftVia, OtherKind } from './kindDrafts.js';
+import type { DraftControls, DraftKindSpec, OtherKind } from './kindDrafts.js';
 import { fileDrop } from './fileDrop.js';
 import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
@@ -361,13 +361,13 @@ export function composerFeature(
   };
   /** Whether the composer takes files now: a conversation shown whose session can take a reply. */
   const canAttach = (): boolean => shown() !== null && connection.key() !== null && session.scope() !== null && connection.connected() && session.session()?.conversation === 'full' && other() === null;
-  // A draft of another kind sends its text alone, with no session yet to take files or commands, when its kind takes it as asked (`via`).
+  // A draft of another kind sends its text alone, with no session yet to take files or commands, when its kind takes it.
   // Dictated words that may still change go with the text, as they are when Send is pressed.
-  const canSend = (via: DraftVia = 'button'): boolean =>
+  const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
     (other() !== null
-      ? kinds.ready(joinWords(text(), slice.get().live), via)
+      ? kinds.ready(joinWords(text(), slice.get().live))
       : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0));
   /** The box's placeholder: what it types, or why it cannot send. */
   const placeholder = (full: boolean): string => {
@@ -540,12 +540,12 @@ export function composerFeature(
       hold.ended('send');
     }
   };
-  /** Sends the box as `via` asks (Enter, the button or a hold's release): as a reply, or through the draft of another kind shown. */
-  const submit = async (via: DraftVia): Promise<void> => {
+  /** Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown. */
+  const submit = async (): Promise<void> => {
     const spec = other();
 
     if (spec !== null) {
-      if (!canSend(via)) {
+      if (!canSend()) {
         return;
       }
 
@@ -556,7 +556,7 @@ export function composerFeature(
       }
 
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
-      if ((await kinds.send(text(), via)) && shown() === from && other() === null) {
+      if ((await kinds.send(text())) && shown() === from && other() === null) {
         restoreBox();
       }
 
@@ -565,7 +565,7 @@ export function composerFeature(
 
     const current = session.session();
 
-    if (!canSend(via) || session.scope() === null || current === null) {
+    if (!canSend() || session.scope() === null || current === null) {
       return;
     }
 
@@ -639,8 +639,8 @@ export function composerFeature(
   const holdSend = async (): Promise<void> => {
     const hold = holding;
 
-    if (canSend('hold')) {
-      await submit('hold');
+    if (canSend()) {
+      await submit();
     } else {
       dictation.finish('release');
     }
@@ -935,7 +935,7 @@ export function composerFeature(
 
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
-        void submit('enter');
+        void submit();
       }
     },
     // Files pasted with no text beside them are attached; text pasted with a picture, as from a web page, stays text.
@@ -957,7 +957,7 @@ export function composerFeature(
         put(chosen, box.current!);
       }
     },
-    send: () => void submit('button'),
+    send: () => void submit(),
     pick: (picker) => {
       if (canAttach()) {
         picker.click();
@@ -1221,7 +1221,7 @@ export function composerFeature(
       /** Starts the work item shown through its draft's one send, as the composer's Start does. */
       send: async (): Promise<void> => {
         if (shown() !== null && other() === null) followShown();
-        if (other()?.kind === 'start') await submit('button');
+        if (other()?.kind === 'start') await submit();
       },
       show: showComposer,
       /**

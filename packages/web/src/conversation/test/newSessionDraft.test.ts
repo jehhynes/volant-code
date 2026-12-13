@@ -76,7 +76,7 @@ describe('New session in this work item…', () => {
 
     open();
     await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
-    const sent = drafts.send('First message', 'button');
+    const sent = drafts.send('First message');
 
     // While the first draft's send waits, Cancel does nothing; the page moves away and back, and the operator opens another draft and types in it.
     expect(drafts.cancel()).toBe(false);
@@ -91,7 +91,7 @@ describe('New session in this work item…', () => {
     expect(drafts.get()?.opId).toBe('op2');
 
     // The newer draft's own send drops it.
-    const second = drafts.send('Second message', 'enter');
+    const second = drafts.send('Second message');
 
     answer({ value: { workItemId: 1, sessionId: 's3' } });
     expect(await second).toBe(true);
@@ -109,7 +109,7 @@ describe('New session in this work item…', () => {
 
     open();
     await vi.waitFor(() => expect(choices.get()?.modes).toEqual({ claude: { default: 'terminal' } }));
-    await drafts.send('Hello', 'button');
+    await drafts.send('Hello');
     expect(bodies[0]).not.toHaveProperty('mode');
 
     open();
@@ -118,21 +118,19 @@ describe('New session in this work item…', () => {
     choices.mode('structured');
     // Kept over a reload with the draft.
     expect(keptDraft(TARGET)).toMatchObject({ fields: { mode: 'structured' }, text: 'Hello' });
-    await drafts.send('Hello', 'button');
+    await drafts.send('Hello');
     expect(bodies[1]).toMatchObject({ harness: 'claude', mode: 'structured' });
   });
 
-  it('sends nothing for an empty box, however asked', async () => {
+  it('sends nothing for an empty box', async () => {
     const send = vi.fn(async () => ({ value: { workItemId: 1, sessionId: 's2' } }));
     const { drafts, choices, open } = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: send });
 
     open();
     await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
 
-    for (const via of ['enter', 'button', 'hold'] as const) {
-      expect(drafts.ready('  ', via)).toBe(false);
-      expect(await drafts.send('  ', via)).toBe(false);
-    }
+    expect(drafts.ready('  ')).toBe(false);
+    expect(await drafts.send('  ')).toBe(false);
 
     expect(send).not.toHaveBeenCalled();
   });
@@ -152,18 +150,18 @@ describe('New session in this work item…', () => {
     drafts.keep('Why did it fail?');
 
     // Refused: editable again, with why.
-    expect(await drafts.send('Why did it fail?', 'button')).toBe(false);
+    expect(await drafts.send('Why did it fail?')).toBe(false);
     expect(drafts.get()).toMatchObject({ phase: 'editing', error: 'A session of this work item is in a turn.' });
     expect(page.current()?.text).toBe('A session of this work item is in a turn.');
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', sent: false });
 
     // No answer: read-only, kept as sent; its text and its choices stay as sent.
-    expect(await drafts.send('Why did it fail?', 'enter')).toBe(false);
+    expect(await drafts.send('Why did it fail?')).toBe(false);
     expect(drafts.get()).toMatchObject({ phase: 'unknown' });
     expect(drafts.frozen()).toBe(true);
     drafts.keep('Edited after');
     choices.mode('structured');
-    expect(await drafts.send('Edited after', 'button')).toBe(false);
+    expect(await drafts.send('Edited after')).toBe(false);
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', fields: { mode: '' }, sent: true });
 
     // Nothing is sent again by itself; Cancel drops it.
@@ -184,7 +182,7 @@ describe('New session in this work item…', () => {
 
     open();
     await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
-    await drafts.send('Hello', 'button');
+    await drafts.send('Hello');
 
     const again = draftOver(server);
     const note = document.createElement('div');
@@ -206,7 +204,7 @@ describe('New session in this work item…', () => {
 
     open();
     await vi.waitFor(() => expect(choices.get()?.installed).not.toBeNull());
-    void drafts.send('Hello', 'button');
+    void drafts.send('Hello');
 
     const again = draftOver({ callRoute: async () => ONE_HARNESS, callRetrying: () => new Promise(() => {}) });
 

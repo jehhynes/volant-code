@@ -10,14 +10,12 @@ import type { VNode } from 'preact';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { Store } from '../shell/store.js';
 import type { DraftKind, DraftTarget, KeptDraft } from './drafts.js';
-import { emptyDraft, keepKindDraft, keepOpenKind, keptDraft, openKind, ownerKey } from './drafts.js';
+import { emptyDraft, keepKindDraft, keepOpenKind, keptDraft, openKind } from './drafts.js';
 
 /** A kind of draft other than the reply. */
 export type OtherKind = Exclude<DraftKind, 'reply'>;
 /** A draft target of a kind other than the reply. */
 export type OtherTarget = DraftTarget;
-/** How a send was asked for: Enter, the composer's button, or a hold's release. */
-export type DraftVia = 'enter' | 'button' | 'hold';
 /** A draft's send: done, refused with why, or no answer, so whether it went is unknown. */
 export type DraftOutcome = { readonly done: true } | { readonly refused: string } | { readonly unknown: string };
 
@@ -55,8 +53,8 @@ export interface DraftKindSpec {
   chips(draft: ShownDraft, controls: DraftControls): VNode | null;
   /** Whether the box takes dictation: the mic and a hold, whose release sends as in a reply. */
   readonly dictates: boolean;
-  /** Whether the box's text, with dictated words that may still change, can be sent now by `via`. */
-  ready(draft: ShownDraft, text: string, via: DraftVia): boolean;
+  /** Whether the box's text, with dictated words that may still change, can be sent now. */
+  ready(draft: ShownDraft, text: string): boolean;
   /** Sends the draft with its opId and the fields kept with it, so the server acts once however often the send arrives. */
   send(draft: ShownDraft, text: string, dictated: boolean): Promise<DraftOutcome>;
   /** Whether the page choosing another work item or session drops the draft, as it does New session in this work item…'s. */
@@ -91,7 +89,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
   const showing = (target: OtherTarget, opId: string): boolean => {
     const draft = slice.get();
 
-    return draft !== null && draft.opId === opId && draft.target.kind === target.kind && ownerKey(draft.target) === ownerKey(target);
+    return draft !== null && draft.opId === opId && draft.target.kind === target.kind && draft.target.item === target.item;
   };
   /** Keeps a draft with `change` over what is kept, the kind's fields as they are now, and its opId. */
   const write = (draft: ShownDraft, change: Partial<KeptDraft>): void => {
@@ -163,11 +161,11 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     register(spec: DraftKindSpec): void {
       specs.set(spec.kind, spec);
     },
-    /** Whether a draft shows for an owner (`ownerKey`), of `kind` when given. */
+    /** Whether a draft shows for an owner, its work item's key, of `kind` when given. */
     drafting: (owner: string | null, kind?: OtherKind): boolean => {
       const draft = slice.get();
 
-      return draft !== null && owner !== null && ownerKey(draft.target) === owner && (kind === undefined || draft.target.kind === kind);
+      return draft !== null && owner !== null && draft.target.item === owner && (kind === undefined || draft.target.kind === kind);
     },
     /** Whether the draft shown is on its way or waits for an answer, so it is read-only and cannot be sent again. */
     frozen: (): boolean => slice.get() !== null && slice.get()!.phase !== 'editing',
@@ -185,7 +183,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
       const kept = fresh ? undefined : keptDraft(target);
 
       if (kept !== undefined) {
-        keepOpenKind(ownerKey(target), target.kind);
+        keepOpenKind(target.item, target.kind);
         show(shownFrom(target, kept), kept, text);
         return kept.text;
       }
@@ -194,19 +192,19 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
       const first = specs.get(target.kind)!.initialText?.(draft) ?? '';
 
       keepKindDraft(target, { ...emptyDraft(draft.opId), text: first });
-      keepOpenKind(ownerKey(target), target.kind);
+      keepOpenKind(target.item, target.kind);
       show(draft, undefined, text);
       write(slice.get()!, {});
       return first;
     },
     /**
-     * Another owner shows (`ownerKey`): the draft of another owner goes from view, and the draft of the kind the owner showed last, as before a
+     * Another owner shows: the draft of another owner goes from view, and the draft of the kind the owner showed last, as before a
      * reload, shows again with its opId, read-only when it was sent with no answer; answers its text then.
      */
     follow(owner: string | null, text: () => string): string | undefined {
       const draft = slice.get();
 
-      if (draft !== null && ownerKey(draft.target) !== owner) {
+      if (draft !== null && draft.target.item !== owner) {
         close();
       }
 
@@ -252,21 +250,21 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
         write(draft, { dictated: on });
       }
     },
-    /** Whether the draft shown can be sent by `via` with the box's text now. */
-    ready(text: string, via: DraftVia): boolean {
+    /** Whether the draft shown can be sent with the box's text now. */
+    ready(text: string): boolean {
       const draft = slice.get();
 
-      return draft !== null && draft.phase === 'editing' && connection.connected() && specOf(draft)!.ready(draft, text, via);
+      return draft !== null && draft.phase === 'editing' && connection.connected() && specOf(draft)!.ready(draft, text);
     },
     /**
-     * Sends the draft shown by `via`, Enter, the button or a hold's release alike, with its opId: read-only until the answer; done, it goes;
+     * Sends the draft shown, by Enter, the button or a hold's release alike, with its opId: read-only until the answer; done, it goes;
      * refused, it is editable again with why; with no answer, it stays read-only, kept as sent. True when the draft shown went, so the box takes
      * the owner's reply again.
      */
-    async send(text: string, via: DraftVia): Promise<boolean> {
+    async send(text: string): Promise<boolean> {
       const draft = slice.get();
 
-      if (draft === null || draft.phase !== 'editing' || !connection.connected() || !specOf(draft)!.ready(draft, text, via)) {
+      if (draft === null || draft.phase !== 'editing' || !connection.connected() || !specOf(draft)!.ready(draft, text)) {
         return false;
       }
 

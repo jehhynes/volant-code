@@ -43,11 +43,6 @@ export interface KeptOwner {
 const KINDS: readonly DraftKind[] = ['new-session', 'start'];
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** The key an owner's drafts are kept by: a work item's key as it is, as its reply, files and sends are kept by it. */
-export function ownerKey(target: DraftTarget): string {
-  return target.item;
-}
-
 /** A kept draft read back; undefined for a malformed one. */
 const draftFrom = (one: unknown): KeptDraft | undefined =>
   isRecord(one) && typeof one['text'] === 'string' && typeof one['opId'] === 'string'
@@ -96,13 +91,13 @@ const write = (all: Record<string, unknown>, key: string, owner: KeptOwner): voi
 
 /** The draft kept for a target of a kind other than the reply; undefined for none or a malformed one. */
 export function keptDraft(target: DraftTarget): KeptDraft | undefined {
-  return ownerFrom(owners()[ownerKey(target)]).drafts[target.kind];
+  return ownerFrom(owners()[target.item]).drafts[target.kind];
 }
 
 /** Keeps a target's draft of a kind other than the reply, or with null drops it. */
 export function keepKindDraft(target: DraftTarget, draft: KeptDraft | null): void {
   const all = owners();
-  const key = ownerKey(target);
+  const key = target.item;
   const owner = ownerFrom(all[key]);
 
   if (draft === null) {
@@ -118,12 +113,12 @@ export function keepKindDraft(target: DraftTarget, draft: KeptDraft | null): voi
   write(all, key, owner);
 }
 
-/** The kind an owner (`ownerKey`) showed last, which shows again when it does; undefined for the reply. */
+/** The kind an owner, its work item's key, showed last, which shows again when it does; undefined for the reply. */
 export function openKind(owner: string): DraftKind | undefined {
   return ownerFrom(owners()[owner]).open;
 }
 
-/** Marks the kind an owner (`ownerKey`) shows, so it shows again when the owner does; undefined for the reply. */
+/** Marks the kind an owner, its work item's key, shows, so it shows again when the owner does; undefined for the reply. */
 export function keepOpenKind(owner: string, kind: DraftKind | undefined): void {
   const all = owners();
   const kept = ownerFrom(all[owner]);

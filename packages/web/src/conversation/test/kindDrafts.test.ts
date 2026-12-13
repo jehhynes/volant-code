@@ -87,12 +87,12 @@ describe("the composer's drafts of other kinds", () => {
 
     drafts.open(NEW, () => '');
     drafts.keepDictated(true);
-    const first = drafts.send('', 'enter');
+    const first = drafts.send('');
 
     // A second Enter, the button and a hold's release while it is on its way send nothing, and the box's edits are not kept.
-    expect(drafts.ready('', 'button')).toBe(false);
-    expect(await drafts.send('', 'button')).toBe(false);
-    expect(await drafts.send('', 'hold')).toBe(false);
+    expect(drafts.ready('')).toBe(false);
+    expect(await drafts.send('')).toBe(false);
+    expect(await drafts.send('')).toBe(false);
     drafts.keep('Typed while sending');
     expect(keptDraft(NEW)).toMatchObject({ text: '', sent: true });
     expect(sent).toEqual([{ opId: 'op1', text: '', dictated: true }]);
@@ -108,26 +108,26 @@ describe("the composer's drafts of other kinds", () => {
 
     drafts.open(NEW, () => '');
     drafts.keep('Guidance');
-    const send = drafts.send('Guidance', 'button');
+    const send = drafts.send('Guidance');
 
     answers.shift()!({ refused: 'The ticket is no longer assigned to you.' });
     expect(await send).toBe(false);
     expect(drafts.get()).toMatchObject({ phase: 'editing', error: 'The ticket is no longer assigned to you.' });
     expect(keptDraft(NEW)).toMatchObject({ text: 'Guidance', sent: false });
-    expect(drafts.ready('Guidance', 'enter')).toBe(true);
+    expect(drafts.ready('Guidance')).toBe(true);
   });
 
   it('freezes a draft with no answer, sending nothing again by itself, over a reload too, and even when the page leaves; Cancel drops it', async () => {
     const { drafts, answers, sent } = draftsWith({ dropsOnLeave: true });
 
     drafts.open(NEW, () => '');
-    const send = drafts.send('Guidance', 'button');
+    const send = drafts.send('Guidance');
 
     expect(drafts.cancel()).toBe(false);
     answers.shift()!({ unknown: 'The server did not answer.' });
     expect(await send).toBe(false);
     expect(drafts.frozen()).toBe(true);
-    expect(await drafts.send('Guidance', 'button')).toBe(false);
+    expect(await drafts.send('Guidance')).toBe(false);
     expect(sent).toHaveLength(1);
     expect(drafts.leave()).toBe(true);
     expect(keptDraft(NEW)).toMatchObject({ sent: true });
@@ -144,7 +144,7 @@ describe("the composer's drafts of other kinds", () => {
     const { drafts, answers } = draftsWith();
 
     drafts.open(NEW, () => '');
-    const send = drafts.send('Guidance', 'button');
+    const send = drafts.send('Guidance');
 
     // The page shows another work item and comes back before the answer: the draft shows read-only.
     drafts.follow('env-a/2', () => '');
@@ -170,7 +170,7 @@ describe("the composer's drafts of other kinds", () => {
     const { drafts, answers } = draftsWith();
 
     drafts.open(NEW, () => '');
-    const send = drafts.send('', 'button');
+    const send = drafts.send('');
 
     expect(drafts.open({ item: 'env-a/1', kind: 'new-session' }, () => '')).toBeUndefined();
     expect(drafts.get()?.opId).toBe('op1');
