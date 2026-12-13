@@ -585,8 +585,6 @@ export function listSlice(
       sent.set({ ...sent.get(), lists });
       merge();
     },
-    /** Checks only `key`, kept on this device. */
-    only: (key: string): void => keep([key]),
     /** Checks or unchecks `key`, kept on this device; the last checked project stays checked. */
     toggle: (key: string): void => {
       const keys = checked();

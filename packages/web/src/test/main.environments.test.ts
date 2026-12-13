@@ -637,7 +637,7 @@ describe('a page that reaches two environments', () => {
       await click('#list .row[data-row="item:1"]');
       await click('[data-action="list-search"]');
       await click('[data-action="project-select"]');
-      await click('.project-menu .project-row[data-value="acme"] [data-action="project-only"]');
+      await click('.project-menu [data-action="project-check"][data-value="contoso"]');
       await click('[data-action="list-new-session"]');
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('acme-app'));
       expect(posts.filter((one) => one.url.endsWith('/page-folders')).map((one) => [one.url, one.body['project']]).at(-1)).toEqual(['/v1/conversation/page-folders', 'acme']);
@@ -683,7 +683,6 @@ describe('a page that reaches two environments', () => {
     const filter = () => root.querySelector<HTMLButtonElement>('[data-action="list-search"]')!;
     const selector = () => root.querySelector<HTMLButtonElement>('.search-row [data-action="project-select"]');
     const boxes = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu [data-action="project-check"]')];
-    const names = () => [...document.querySelectorAll<HTMLButtonElement>('.project-menu [data-action="project-only"]')];
     const rows = () => [...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'));
 
     // The phone's title names the app with projects too.
@@ -696,11 +695,11 @@ describe('a page that reaches two environments', () => {
     expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
     await click('.search-row [data-action="project-select"]');
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
-    expect(names().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
+    expect(boxes().map((one) => one.textContent)).toEqual(['ACACME', 'HLHome lab']);
     // Only the projects and, while several are checked, Show project badge: Settings holds Project and New project….
     expect([...document.querySelectorAll('.project-menu > :not(.project-row, .menu-heading, .menu-separator)')].map((one) => one.getAttribute('data-action'))).toEqual(['project-badges']);
 
-    // A box unchecks its project and leaves the menu open; the last checked project's box is disabled.
+    // A row unchecks its project and leaves the menu open; the last checked project's row is disabled.
     act(() => boxes()[0]!.click());
     await rendered();
     expect(boxes().map((one) => [one.getAttribute('aria-checked'), one.getAttribute('aria-disabled')])).toEqual([
@@ -712,21 +711,27 @@ describe('a page that reaches two environments', () => {
     expect(root.querySelector('#list .row .project-tile-row')).toBeNull();
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['home']);
 
-    // Closing the sheet, then the row, keeps the project hidden, and the filter pressed.
-    await click('#list-dialog .dialog-close');
+    // A click on the last checked project's row changes nothing and leaves the menu open.
+    act(() => boxes()[1]!.click());
+    await rendered();
+    expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+
+    // Closing the menu, then the row, keeps the project hidden, and the filter pressed.
+    await click('.search-row [data-action="project-select"]');
+    expect(boxes()).toEqual([]);
     await click('[data-action="list-search"]');
     expect(root.querySelector('.search-row')).toBeNull();
     expect(rows()).toEqual(['item:env-b/1']);
     expect([filter().getAttribute('aria-pressed'), filter().getAttribute('aria-expanded')]).toEqual(['true', 'false']);
 
-    // A name shows its project alone, and closes the menu.
+    // A row checks its project again, and the menu stays open.
     await click('[data-action="list-search"]');
     await click('.search-row [data-action="project-select"]');
-    act(() => names()[0]!.click());
+    act(() => boxes()[0]!.click());
     await rendered();
-    expect(names()).toEqual([]);
-    expect(selector()?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
-    expect(rows()).toEqual(['item:1']);
+    expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'true']);
+    expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
+    expect(rows()).toEqual(['item:env-b/1', 'item:1']);
     page.close();
   });
 
@@ -749,7 +754,7 @@ describe('a page that reaches two environments', () => {
     ]);
     await click('[data-action="list-search"]');
     await click('.search-row [data-action="project-select"]');
-    expect([...document.querySelectorAll('.project-menu [data-action="project-only"] .project-tile')].map((tile) => tile.textContent)).toEqual(['A1', 'HL']);
+    expect([...document.querySelectorAll('.project-menu [data-action="project-check"] .project-tile')].map((tile) => tile.textContent)).toEqual(['A1', 'HL']);
     expect([badges()?.textContent, badges()?.getAttribute('aria-checked')]).toEqual(['Show project badge', 'true']);
 
     act(() => badges()!.click());
@@ -772,28 +777,31 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("opens a phone's Projects sheet over the inert page on its first box, closes it on Escape, and gives the focus back to the Projects button", async () => {
+  it("opens the Projects menu under its button, which Escape closes with the focus back on the button, as a press outside does", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop, { own: 'acme', laptop: 'home' });
     await click('[data-action="list-search"]');
 
     const selector = () => root.querySelector<HTMLButtonElement>('.search-row [data-action="project-select"]')!;
-    const sheet = () => root.querySelector<HTMLElement>('#list-dialog .dialog.start-choice-sheet');
+    const menu = () => selector().parentElement!.querySelector<HTMLElement>('.menu.project-menu');
 
     act(() => selector().focus());
     await click('.search-row [data-action="project-select"]');
-    expect(sheet()?.getAttribute('aria-modal')).toBe('true');
-    expect(document.activeElement).toBe(sheet()!.querySelector('.project-row[data-value="acme"] [data-action="project-check"]'));
-    expect(selector().closest('[inert]')).not.toBeNull();
-    expect(selector().getAttribute('aria-expanded')).toBe('true');
+    expect([selector().getAttribute('aria-haspopup'), selector().getAttribute('aria-expanded')]).toEqual(['menu', 'true']);
+    expect(menu()?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(3);
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
-    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    act(() => void selector().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
     await rendered();
-    expect(sheet()).toBeNull();
-    expect(root.querySelector('[inert]')).toBeNull();
+    expect(menu()).toBeNull();
     expect(document.activeElement).toBe(selector());
     expect(selector().getAttribute('aria-expanded')).toBe('false');
+
+    await click('.search-row [data-action="project-select"]');
+    act(() => void root.querySelector('#list')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    await rendered();
+    expect(menu()).toBeNull();
     page.close();
   });
 
@@ -823,7 +831,7 @@ describe('a page that reaches two environments', () => {
     await click('[data-action="project-select"]');
     expect(document.querySelector('.project-menu .project-row[data-value="contoso"] .project-waiting')).not.toBeNull();
 
-    act(() => document.querySelector<HTMLButtonElement>('.project-menu .project-row[data-value="contoso"] [data-action="project-check"]')!.click());
+    act(() => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-check"][data-value="contoso"]')!.click());
     await rendered();
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']], ['k', ['acme', 'gone', 'contoso']]]));
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['acme', 'gone', 'contoso']);

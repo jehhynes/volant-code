@@ -82,9 +82,8 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;
   /** The environment Task Manager, the worktree browser and New session show, and its switcher's choices. */
   readonly dialogEnvironment: DialogEnvironment;
-  /** Checks or unchecks a project, or checks one alone, leaving a work item of a project no longer checked. */
+  /** Checks or unchecks a project, leaving a work item of a project no longer checked. */
   toggleProject(key: string): void;
-  onlyProject(key: string): void;
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
   /** The worktree browser, in the list's column and the conversation's place while open. */
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainBody'>;
@@ -186,8 +185,6 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
-  // The Projects sheet on a phone, over the page with the list header's dialogs.
-  const projectsSheet = { host: hosts.listDialog, sync: () => layers.sync() };
   /** The search row's Projects button. */
   const projectsMenu = (): ProjectsMenuProps => ({
     // An environment whose settings name no project stands for one of its own (`projectOf`), listed beside others so the operator can
@@ -195,10 +192,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     choices: listed.projects(),
     checked: listed.checked(),
     toggle: header.toggleProject,
-    only: header.onlyProject,
     badges: list.showProjectBadges(),
     toggleBadges: list.toggleProjectBadges,
-    sheet: projectsSheet,
   });
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [

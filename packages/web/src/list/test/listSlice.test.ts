@@ -142,7 +142,7 @@ describe('the list slice', () => {
       expect(JSON.parse(storage.kept.get(PROJECTS_KEY)!)).toEqual(['acme', 'contoso']);
       expect(rowsOf(list)).toEqual(['item:1', 'item:2']);
 
-      list.only('acme');
+      list.toggle('contoso');
       expect(list.checked()).toEqual(['acme']);
       expect(list.rowByKey('item:1')?.shownProject).toBeUndefined();
       // The last checked project stays checked.
@@ -222,7 +222,7 @@ describe('the list slice', () => {
       expect(list.autoStart()).toBe('mixed');
       expect(list.projectNotices()).toEqual([]);
 
-      list.only('contoso');
+      list.toggle('acme');
       expect(list.autoStart()).toBe('off');
       // One project checked: its source keeps the server's tooltip.
       expect(list.get().header?.sources[0]?.title).toBe('GitHub');

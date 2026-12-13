@@ -998,7 +998,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     settings: settingsPane,
     header: {
       toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),
-      onlyProject: (key: string): void => showProjects(() => listed.only(key)),
       search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
     documents,
     list: listView,

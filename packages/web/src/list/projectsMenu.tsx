@@ -1,12 +1,8 @@
 // The search row's Projects button (docs/multi-environment.md § The web UI): "All projects" or "N of M projects", the amber dot while an
-// unchecked project the page reaches has work waiting on the operator, and a menu of the projects (on a phone, a sheet), where a click on a box
-// checks or unchecks that project and a click on a name shows it alone; the projects' tiles and colours.
-import { createPortal } from 'preact';
-import { useLayoutEffect, useState } from 'preact/hooks';
+// unchecked project the page reaches has work waiting on the operator, and a menu of the projects, where a click on a row checks or unchecks
+// that project and leaves the menu open; the projects' tiles and colours.
 import type { VNode } from 'preact';
 import { isTileColor, TILE_COLORS } from '@volant/shared/list/workLook';
-import { ModalFrame } from '../dialogs/modalFrame.js';
-import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
 import type { ProjectChoice } from './listSlice.js';
 import type { ProjectLook } from './listState.js';
@@ -53,13 +49,9 @@ export interface ProjectsMenuProps {
   checked: readonly string[];
   /** Checks or unchecks a project; the last checked one stays checked. */
   toggle(key: string): void;
-  /** Checks one project alone. */
-  only(key: string): void;
   /** Whether the list's rows show their projects' tiles on this device, which Show project badge toggles while several projects are checked. */
   badges: boolean;
   toggleBadges(): void;
-  /** On a phone, the host the sheet is drawn into, whose dialogs the page's layers take in on `sync`; without one the sheet draws in place. */
-  sheet?: { host: HTMLElement; sync(): void } | undefined;
 }
 
 /** Whether a project the page reaches is unchecked, and whether such a project has work waiting on the operator. */
@@ -70,12 +62,7 @@ export function projectsHidden({ choices, checked }: Pick<ProjectsMenuProps, 'ch
 }
 
 /** The Projects button and its menu; nothing with fewer than two projects. */
-export function ProjectsMenu({ choices, checked, toggle, only, badges, toggleBadges, sheet: sheetHost }: ProjectsMenuProps): VNode | null {
-  const [sheet, setSheet] = useState(false);
-  const sync = sheetHost?.sync;
-
-  useLayoutEffect(() => sync?.(), [sheet, sync]);
-
+export function ProjectsMenu({ choices, checked, toggle, badges, toggleBadges }: ProjectsMenuProps): VNode | null {
   const shown = choices.filter((one) => checked.includes(one.key));
 
   if (choices.length < 2) {
@@ -85,87 +72,6 @@ export function ProjectsMenu({ choices, checked, toggle, only, badges, toggleBad
   const label = shown.length === choices.length ? 'All projects' : `${shown.length} of ${choices.length} projects`;
   const { waiting } = projectsHidden({ choices, checked });
   const title = `Choose which projects to show${waiting ? '\nA hidden project has work waiting on you' : ''}`;
-  const face = (opened: boolean) => [
-    <span>{label}</span>,
-    waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null,
-    <span class={`codicon codicon-chevron-${opened ? 'up' : 'down'}`} aria-hidden="true"></span>,
-  ];
-  // A phone's sheet carries its own title, so only the menu heads its rows.
-  const rows = (close: () => void, headed: boolean) => [
-    headed ? <div class="menu-heading">Projects</div> : null,
-    ...choices.map((one) => {
-      const on = checked.includes(one.key);
-      const last = on && shown.length === 1;
-
-      return (
-        <div class="project-row" data-value={one.key}>
-          <button
-            type="button"
-            class="menu-row project-check"
-            role="menuitemcheckbox"
-            aria-checked={on}
-            aria-disabled={last}
-            aria-label={`Show ${one.name}`}
-            title={last ? 'One project stays checked' : on ? `Hide ${one.name}` : `Show ${one.name} too`}
-            data-action="project-check"
-            onClick={() => {
-              if (!last) toggle(one.key);
-            }}
-          >
-            <span class="menu-gutter" aria-hidden="true">
-              <span class={`codicon codicon-${on ? 'pass-filled' : 'circle-large'}`}></span>
-            </span>
-          </button>
-          <button
-            type="button"
-            class="menu-row project-only"
-            role="menuitem"
-            title={`Show ${one.name} alone`}
-            data-action="project-only"
-            onClick={() => {
-              close();
-              only(one.key);
-            }}
-          >
-            <ProjectTile project={one} size="menu" />
-            <span class="title">{one.name}</span>
-            {one.waiting && !on ? <span class="project-waiting" title="Work waiting on you" aria-label="Work waiting on you"></span> : null}
-          </button>
-        </div>
-      );
-    }),
-    // The rows show a tile only while several projects are checked.
-    ...(shown.length < 2
-      ? []
-      : [
-          <div class="menu-separator" role="separator"></div>,
-          <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={badges} data-action="project-badges" onClick={toggleBadges}>
-            <span class="menu-gutter" aria-hidden="true">
-              {badges ? <span class="codicon codicon-check"></span> : null}
-            </span>
-            <span class="title">Show project badge</span>
-          </button>,
-        ]),
-  ];
-
-  if (isPhone()) {
-    const sheetView = !sheet ? null : (
-      <ModalFrame title="Projects" titleId="project-select-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
-        <div class="start-choice-menu project-menu" role="menu" aria-label="Projects">
-          {rows(() => setSheet(false), false)}
-        </div>
-      </ModalFrame>
-    );
-
-    return (
-      <>
-        <button type="button" class={`search-range${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="dialog" aria-expanded={sheet} title={title} aria-label={`Projects: ${label}`} onClick={() => setSheet(true)}>
-          {face(sheet)}
-        </button>
-        {sheetHost === undefined ? sheetView : createPortal(sheetView, sheetHost.host)}
-      </>
-    );
-  }
 
   return (
     <Menu
@@ -173,13 +79,54 @@ export function ProjectsMenu({ choices, checked, toggle, only, badges, toggleBad
       class="menu-anchor"
       button={(opened, open) => (
         <button type="button" class={`search-range${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
-          {face(opened)}
+          <span>{label}</span>
+          {waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null}
+          <span class={`codicon codicon-chevron-${opened ? 'up' : 'down'}`} aria-hidden="true"></span>
         </button>
       )}
     >
-      {(close) => (
+      {() => (
         <div class="menu glass project-menu" role="menu" aria-label="Projects">
-          {rows(() => close(true), true)}
+          <div class="menu-heading">Projects</div>
+          {choices.map((one) => {
+            const on = checked.includes(one.key);
+            const last = on && shown.length === 1;
+
+            return (
+              <button
+                type="button"
+                class="menu-row project-row"
+                role="menuitemcheckbox"
+                aria-checked={on}
+                aria-disabled={last}
+                title={last ? 'One project stays checked' : undefined}
+                data-action="project-check"
+                data-value={one.key}
+                onClick={() => {
+                  if (!last) toggle(one.key);
+                }}
+              >
+                <span class="menu-gutter" aria-hidden="true">
+                  <span class={`codicon codicon-${on ? 'pass-filled' : 'circle-large'}`}></span>
+                </span>
+                <ProjectTile project={one} size="menu" />
+                <span class="title">{one.name}</span>
+                {one.waiting && !on ? <span class="project-waiting" title="Work waiting on you" aria-label="Work waiting on you"></span> : null}
+              </button>
+            );
+          })}
+          {/* The rows show a tile only while several projects are checked. */}
+          {shown.length < 2 ? null : (
+            <>
+              <div class="menu-separator" role="separator"></div>
+              <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={badges} data-action="project-badges" onClick={toggleBadges}>
+                <span class="menu-gutter" aria-hidden="true">
+                  {badges ? <span class="codicon codicon-check"></span> : null}
+                </span>
+                <span class="title">Show project badge</span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </Menu>

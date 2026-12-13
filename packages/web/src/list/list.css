@@ -431,11 +431,9 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .project-waiting { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-attention-badge); }
 .project-menu .project-waiting { margin-left: auto; }
 .project-menu > .menu-heading:first-child { margin-top: 0; border-top: none; }
-/* A project's row: its box, which checks or unchecks it, then its name, which shows it alone. */
-.project-row { display: flex; align-items: center; }
-.project-row > .project-check { flex: none; width: auto; padding: 0; }
-.project-row > .project-check[aria-disabled="true"] { cursor: default; opacity: 0.6; }
-.project-row > .project-only { flex: 1 1 auto; min-width: 0; }
+/* The last checked project's row, which stays checked. */
+.project-row[aria-disabled="true"] > .menu-gutter { opacity: 0.6; }
+.project-row[aria-disabled="true"] { cursor: default; }
 /* A row's project, at the start of its second line while several projects are checked. */
 .project-tile-row { width: 14px; height: 14px; border-radius: var(--vc-roundness); font-size: calc(var(--vc-font-size) * 7 / 13); }
 /* An added environment that is not live, under the list header. */
