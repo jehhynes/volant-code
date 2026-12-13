@@ -9,7 +9,7 @@ import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/setting
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
 import { environmentAddress, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
-import type { LinkPairingView, LinkPeerView, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
+import type { LinkPaired, LinkPairingView, LinkPeerView, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { proofHolds } from '../access/linkAccess.js';
 import type { LinkPeer, LinkQueries, NoticeFields } from '../db/link.js';
@@ -362,42 +362,13 @@ export class LinkSender {
    * ID it answers. Answers why not, or null.
    */
   async pairAt(typed: string, code: string): Promise<string | null> {
-    const self = this.deps.environment();
     const address = environmentAddress(typed);
 
     if (address === null) {
       return `Type the environment's page address, such as https://laptop.example.ts.net.`;
     }
 
-    let response: LinkResponse;
-
-    try {
-      response = await this.#post(`${address}${LINK_PAIR.path}`, { code, environment: self, protocol: PROTOCOL });
-    } catch (error) {
-      return `${hostOf(address)} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
-    }
-
-    if (response.status !== 200) {
-      return errorOf(response);
-    }
-
-    const paired = LINK_PAIR.response.parse(response.body);
-
-    if ('error' in paired) {
-      return `${hostOf(address)} did not answer as Volant Code.`;
-    }
-
-    const unfit = incompatible(PROTOCOL, paired.value.protocol, hostOf(address));
-
-    if (unfit !== null) {
-      return unfit;
-    }
-
-    this.deps.store.savePeer({ self, manager: paired.value.environment, address, token: paired.value.token, secret: paired.value.secret, projects: paired.value.projects, pairedAt: this.deps.now() });
-    this.deps.log(`link: paired with environment ${paired.value.environment} at ${address}`);
-    this.deps.changed();
-    void this.send();
-    return null;
+    return this.#pairWith(address, code, null, (answer) => incompatible(PROTOCOL, answer.protocol, hostOf(address)));
   }
 
   /** Forgets this environment's pairing with the environment `environment`, whatever it was made for; answers why not, or null. */
@@ -421,7 +392,6 @@ export class LinkSender {
    * not, or null.
    */
   async pair(project: string, code: string): Promise<string | null> {
-    const self = this.deps.environment();
     const manager = this.#manager(project);
 
     if (manager === null) {
@@ -432,12 +402,25 @@ export class LinkSender {
       return `Settings names no address for environment ${manager.id}. Set managedBy.address of ${project}.`;
     }
 
+    const address = manager.address;
+
+    return this.#pairWith(address, code, { manager: manager.id, project }, (answer) =>
+      answer.environment !== manager.id ? `${hostOf(address)} is environment ${answer.environment}, not ${manager.id}, which settings name for ${project}.` : noNotices(answer.protocol, hostOf(address)),
+    );
+  }
+
+  /**
+   * Posts a link code to the environment at `address`, for `project` at its expected managing environment or for none, and keeps the pairing it
+   * answers once `check` finds nothing wrong with the answer. Answers why not, or null.
+   */
+  async #pairWith(address: string, code: string, project: { manager: string; project: string } | null, check: (answer: LinkPaired) => string | null): Promise<string | null> {
+    const self = this.deps.environment();
     let response: LinkResponse;
 
     try {
-      response = await this.#post(`${manager.address}${LINK_PAIR.path}`, { code, environment: self, manager: manager.id, project, protocol: PROTOCOL });
+      response = await this.#post(`${address}${LINK_PAIR.path}`, { code, environment: self, ...(project ?? {}), protocol: PROTOCOL });
     } catch (error) {
-      return `${hostOf(manager.address)} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+      return `${hostOf(address)} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
     }
 
     if (response.status !== 200) {
@@ -447,21 +430,19 @@ export class LinkSender {
     const paired = LINK_PAIR.response.parse(response.body);
 
     if ('error' in paired) {
-      return `${hostOf(manager.address)} did not answer as Volant Code.`;
+      return `${hostOf(address)} did not answer as Volant Code.`;
     }
 
-    if (paired.value.environment !== manager.id) {
-      return `${hostOf(manager.address)} is environment ${paired.value.environment}, not ${manager.id}, which settings name for ${project}.`;
+    const refused = check(paired.value);
+
+    if (refused !== null) {
+      return refused;
     }
 
-    const unfit = noNotices(paired.value.protocol, hostOf(manager.address));
+    const { environment, token, secret, projects } = paired.value;
 
-    if (unfit !== null) {
-      return unfit;
-    }
-
-    this.deps.store.savePeer({ self, manager: manager.id, address: manager.address, token: paired.value.token, secret: paired.value.secret, projects: paired.value.projects, pairedAt: this.deps.now() });
-    this.deps.log(`link: paired with environment ${manager.id} at ${manager.address} for ${paired.value.projects.join(', ')}`);
+    this.deps.store.savePeer({ self, manager: environment, address, token, secret, projects, pairedAt: this.deps.now() });
+    this.deps.log(`link: paired with environment ${environment} at ${address}${project === null ? '' : ` for ${projects.join(', ')}`}`);
     this.deps.changed();
     void this.send();
     return null;
