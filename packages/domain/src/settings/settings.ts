@@ -11,6 +11,8 @@ import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHED
 import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
 import { GENERATIONS, modelRefOf } from '@volant/shared/models';
+import { characters, isTileColor, MAX_LETTER_CHARS, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
+import type { TileColor } from '@volant/shared/list/workLook';
 import type { Generations } from '@volant/shared/models';
 import type { SourceIdentity } from '../contract/source.js';
 
@@ -95,6 +97,10 @@ export interface ProjectSettings {
   managedBy: ManagedBy | null;
   /** Whether work from triage or a schedule starts by itself; left out, `sessions.autoStart` decides (`autoStartOf`). */
   autoStart?: boolean;
+  /** Its tile's colour; left out, the page hashes the key into one. */
+  color?: TileColor;
+  /** Its tile's one or two characters, in capitals; left out, the page takes the name's initials. */
+  abbreviation?: string;
 }
 
 export interface AlertSettings {
@@ -880,7 +886,7 @@ export function environmentAddress(text: string): string | null {
   return REMOTE_HOST.test(host) ? `https://${host}` : null;
 }
 
-/** `projects`: each project's name and the environment that manages it. */
+/** `projects`: each project's name, the environment that manages it, and its tile's colour and abbreviation. */
 function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSettings> {
   const projects: Record<string, ProjectSettings> = {};
 
@@ -893,7 +899,7 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       continue;
     }
 
-    read.unknown(entry, ['name', 'managedBy', 'autoStart'], path);
+    read.unknown(entry, ['name', 'managedBy', 'autoStart', 'color', 'abbreviation'], path);
 
     const name = read.string(entry, 'name', path, '').trim();
 
@@ -907,10 +913,24 @@ function parseProjects(read: Reader, projectsIn: Json): Record<string, ProjectSe
       read.fail(`${path}.managedBy`, `${path}.managedBy must be an object.`);
     }
 
+    const color = entry['color'] === undefined ? null : read.string(entry, 'color', path, '');
+
+    if (color !== null && !isTileColor(color)) {
+      read.fail(`${path}.color`, `${path}.color must be one of ${TILE_COLORS.join(', ')}.`);
+    }
+
+    const abbreviation = entry['abbreviation'] === undefined ? null : read.string(entry, 'abbreviation', path, '');
+
+    if (abbreviation !== null && (abbreviation === '' || /\s/u.test(abbreviation) || characters(abbreviation).length > MAX_LETTER_CHARS)) {
+      read.fail(`${path}.abbreviation`, `${path}.abbreviation must be one or two characters, without spaces.`);
+    }
+
     projects[key] = {
       name,
       managedBy: isObject(managedBy) ? parseManagedBy(read, managedBy, `${path}.managedBy`) : null,
       ...(entry['autoStart'] === undefined ? {} : { autoStart: read.boolean(entry, 'autoStart', path, true) }),
+      ...(color !== null && isTileColor(color) ? { color } : {}),
+      ...(abbreviation === null || tileLetter(abbreviation) === '' ? {} : { abbreviation: tileLetter(abbreviation) }),
     };
   }
 

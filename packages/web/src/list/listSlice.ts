@@ -13,7 +13,7 @@ import type { Environment } from '../connection/environment.js';
 import type { Store } from '../shell/store.js';
 import { sourceIcons } from './list.js';
 import { rowKey } from './listState.js';
-import type { ListRow } from './listState.js';
+import type { ListRow, ProjectLook } from './listState.js';
 import { startTargets, withStarts } from './startTargets.js';
 import type { RemoteStart } from './remoteStarts.js';
 
@@ -67,10 +67,8 @@ interface Sent {
   readonly projects: readonly ProjectEntry[] | null;
 }
 
-/** A project the page reaches: its key, its name, and whether a row of it is the operator's turn. */
-export interface ProjectChoice {
-  readonly key: string;
-  readonly name: string;
+/** A project the page reaches: its key, its name, its tile's colour and abbreviation, and whether a row of it is the operator's turn. */
+export interface ProjectChoice extends ProjectLook {
   readonly waiting: boolean;
 }
 
@@ -146,14 +144,19 @@ function withoutVsCode(groups: readonly PageGroup[]): readonly PageGroup[] {
  * The project an environment's list shows for the page: its key and name, as its header names it. An environment that runs projects but none
  * the page shows has none; one that names none has one of its own, named by its machine name.
  */
-export function projectOf(environment: Pick<Environment, 'address'>, list: Pick<Sent, 'header'> & { readonly projects?: Sent['projects'] }): { key: string; name: string } | null {
+export function projectOf(environment: Pick<Environment, 'address'>, list: Pick<Sent, 'header'> & { readonly projects?: Sent['projects'] }): ProjectLook | null {
   const project = list.header?.project ?? null;
 
   if (project !== null) {
-    return { key: project.key, name: project.name };
+    return look(project);
   }
 
   return (list.projects?.length ?? 0) > 0 ? null : { key: `@${environment.address}`, name: environmentName(environment) };
+}
+
+/** A project as an environment names it, as its tile draws it: its key, its name, and its colour and abbreviation where set. */
+function look(project: ProjectLook): ProjectLook {
+  return { key: project.key, name: project.name, ...(project.color === undefined ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }) };
 }
 
 /** Compares two rows by their groups' `order`, number by number. */
@@ -234,7 +237,7 @@ export function listSlice(
   starts: ListStarts | null = null,
 ) {
   const sent = store.own<'environmentLists', { readonly lists: ReadonlyMap<string, Sent>; readonly saved: readonly string[] | null }>('environmentLists', { lists: new Map(), saved: savedProjects(storage?.read(PROJECTS_KEY) ?? null) });
-  /** Each project the environments the page reaches run, once, the page's own first; one name for each key, the first environment's. */
+  /** Each project the environments the page reaches run, once, the page's own first; one name and look for each key, the first environment's. */
   const choices = (all: ReadonlyArray<Readonly<ReturnType<typeof reached>[number]>>): ProjectChoice[] => {
     const found = new Map<string, ProjectChoice>();
 
@@ -245,7 +248,7 @@ export function listSlice(
       for (const entry of listed) {
         const before = found.get(entry.key);
 
-        found.set(entry.key, { key: entry.key, name: before?.name ?? entry.name, waiting: entry.waiting || before?.waiting === true });
+        found.set(entry.key, before === undefined ? { ...look(entry), waiting: entry.waiting } : { ...before, waiting: entry.waiting || before.waiting });
       }
     }
 
@@ -311,6 +314,12 @@ export function listSlice(
   };
   /** A project's name as the menu lists it. */
   const nameOf = (project: string | undefined, all: readonly Reached[]): string | null => (project === undefined ? null : (choices(all).find((one) => one.key === project)?.name ?? project));
+  /** A project as the menu draws its tile, else named by its key. */
+  const lookOf = (project: string, all: readonly Reached[]): ProjectLook => {
+    const { waiting: _waiting, ...look } = choices(all).find((one) => one.key === project) ?? { key: project, name: project, waiting: false };
+
+    return look;
+  };
   /**
    * The header the list shows: each checked project's sources and schedules from its managing environment's header (the first environment's
    * while none named is reached), with its repositories, harnesses, notices and project from the first checked project's.
@@ -375,7 +384,7 @@ export function listSlice(
         rows: group.rows.flatMap((row) => {
           const project = projectOfRow(row, one) ?? '';
 
-          return !keys.includes(project) ? [] : keys.length > 1 ? [{ ...row, shownProject: { key: project, name: nameOf(project, all) ?? project } }] : [row];
+          return !keys.includes(project) ? [] : keys.length > 1 ? [{ ...row, shownProject: lookOf(project, all) }] : [row];
         }),
       })),
     }));
@@ -481,8 +490,10 @@ export function listSlice(
     checked: (): readonly string[] => checked(),
     /** The name of a project the page reaches, else its key. */
     nameOf: (project: string): string => nameOf(project, reached()) ?? project,
+    /** A project the page reaches as its tile draws it, else named by its key. */
+    lookOf: (project: string): ProjectLook => lookOf(project, reached()),
     /** The project the environment at `address` shows, as its header names it; null before it sent its list, or while it shows none. */
-    projectOf: (address: string): { key: string; name: string } | null => {
+    projectOf: (address: string): ProjectLook | null => {
       const one = environments.all().find((each) => each.environment.address === address);
       const list = sent.get().lists.get(address);
 

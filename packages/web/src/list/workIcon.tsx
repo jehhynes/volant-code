@@ -3,7 +3,7 @@
 import { h } from 'preact';
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, tileLetter } from '@volant/shared/list/workLook';
+import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor, WorkIconFile } from '@volant/shared/list/workLook';
 
 /** The icon set's file by the hashed name of the page's build (packages/web/assets.mjs). */
@@ -36,6 +36,25 @@ export function WorkTile({ icon, letter = null, color, fallback = null, class: c
     <span class={`work-tile tile-${color ?? DEFAULT_TILE_COLOR}${classes === '' ? '' : ` ${classes}`}`} aria-hidden="true">
       {icon !== null ? <IconSvg shapes={icon} /> : letter !== null && letter !== '' ? <TileLetter letter={letter} /> : fallback}
     </span>
+  );
+}
+
+/**
+ * A tile colour's swatches, one radio per colour, `chosen` marked, each marked `data-field` with `field`. With `auto`, they start with Auto, drawn
+ * in the colour that applies while none is chosen, which `choose(null)` picks.
+ */
+export function ColorSwatches({ chosen, choose, labelledBy, field, auto }: { chosen: string; choose: (color: TileColor | null) => void; labelledBy: string; field?: string; auto?: TileColor }): VNode {
+  return (
+    <div class="color-swatches" role="radiogroup" aria-labelledby={labelledBy}>
+      {auto === undefined ? null : (
+        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} title={`Auto: ${auto}`} onClick={() => choose(null)}>
+          Auto
+        </button>
+      )}
+      {TILE_COLORS.map((color) => (
+        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={color} title={color} onClick={() => choose(color)}></button>
+      ))}
+    </div>
   );
 }
 

@@ -6,6 +6,14 @@ import type { StartChoice } from './startTargets.js';
 /** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;
 
+/** A project as its tile draws it: its key, its name, and the colour and abbreviation its settings set, if any. */
+export interface ProjectLook {
+  readonly key: string;
+  readonly name: string;
+  readonly color?: string | undefined;
+  readonly abbreviation?: string | undefined;
+}
+
 /**
  * A row of the merged list (multi-environment.md § The page and its environments): another environment's row names that environment by its
  * address and its ID; the page's own environment's names none.
@@ -16,7 +24,7 @@ export type ListRow = Readonly<PageRow> & {
   /** The name of the environment that runs it, while the list holds more than one environment's rows. */
   readonly environmentName?: string;
   /** Its project, whose tile starts its second line while several projects are checked. */
-  readonly shownProject?: { readonly key: string; readonly name: string };
+  readonly shownProject?: ProjectLook;
   /** Where the managing environment's row may start its ticket, when another environment may (startTargets.ts). */
   readonly startIn?: StartChoice;
 };

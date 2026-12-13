@@ -5,8 +5,8 @@ import { GrowingText } from './grow.js';
 import type { PageForm, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { SnoozeChoice } from '@volant/shared/list/snooze';
 import { firstSnoozeDay, formCleared, formReady, formSent, hasLine, hasMainText } from './dialogModel.js';
-import { TILE_COLORS, defaultLetter, isTileColor } from '@volant/shared/list/workLook';
-import { IconPicker } from '../list/workIcon.js';
+import { defaultLetter, isTileColor } from '@volant/shared/list/workLook';
+import { ColorSwatches, IconPicker } from '../list/workIcon.js';
 import type { FormDialog } from './dialogModel.js';
 import { ModalFrame } from './modalFrame.js';
 
@@ -170,11 +170,7 @@ function formField(dialog: FormDialog, field: PageForm['fields'][number], index:
         <span class="dialog-label" id={`field-${at}-label`}>
           {field.label}
         </span>
-        <div class="color-swatches" role="radiogroup" aria-labelledby={`field-${at}-label`}>
-          {TILE_COLORS.map((color) => (
-            <button type="button" role="radio" class={`color-swatch tile-${color}${value === color ? ' on' : ''}`} data-field={at} data-color={color} aria-checked={value === color} aria-label={color} title={color} onClick={() => actions.enter(index, color)}></button>
-          ))}
-        </div>
+        <ColorSwatches chosen={value} choose={(color) => actions.enter(index, color ?? '')} labelledBy={`field-${at}-label`} field={at} />
       </div>
     );
   }

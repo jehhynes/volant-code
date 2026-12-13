@@ -11,6 +11,24 @@ const parse = (value: unknown) => {
 
 const PROJECTS = { 'acme-shop': { name: 'ACME Shop' }, 'home-lab': { name: 'Home lab' } };
 
+describe("a project's tile", () => {
+  it('reads its colour and abbreviation, keeping the abbreviation in capitals, and leaves them out where unset', () => {
+    const settings = parse({ projects: { 'acme-shop': { name: 'ACME Shop', color: 'teal', abbreviation: 'a1' }, 'home-lab': { name: 'Home lab' } } });
+
+    expect('projects' in settings && settings.projects).toEqual({ 'acme-shop': { name: 'ACME Shop', managedBy: null, color: 'teal', abbreviation: 'A1' }, 'home-lab': { name: 'Home lab', managedBy: null } });
+  });
+
+  it('refuses a colour not in the palette and an abbreviation that is empty, spaced or longer than two characters', () => {
+    const errors = (project: object) => parse({ projects: { 'acme-shop': { name: 'ACME Shop', ...project } } });
+
+    expect(errors({ color: 'orange' })).toEqual({ errors: ['projects.acme-shop.color must be one of blue, green, amber, red, purple, teal, pink, grey.'] });
+
+    for (const abbreviation of ['', 'A B', 'ABC']) {
+      expect(errors({ abbreviation })).toEqual({ errors: ['projects.acme-shop.abbreviation must be one or two characters, without spaces.'] });
+    }
+  });
+});
+
 describe("each settings entry's project", () => {
   it('reads the project of each source and schedule, and accepts one on each repository and playbook', () => {
     const settings = parse({

@@ -15,6 +15,7 @@ import { SESSIONS, SESSIONS_PAGE } from './pages/sessions.js';
 import { SOURCES } from './pages/sources.js';
 import { TRIAGE } from './pages/triage.js';
 import { type NamePart, type NavCategory, type PageView, type SettingsPage, pageOf } from './settingsPage.js';
+import type { ProjectLook } from '../list/listState.js';
 
 /** The settings pages, in the navigation's order. */
 const SETTINGS_PAGES: readonly SettingsPage[] = [
@@ -90,6 +91,9 @@ export class EditorState {
 
   /** The projects the list shows, in the selector's order. */
   shownProjects: () => readonly string[] = () => [];
+
+  /** A project the list shows, as its tile draws it, for a page whose settings name no projects, as a paired device's. */
+  listedProject: (key: string) => ProjectLook | null = () => null;
 
   /** The project the operator picked in Settings' project picker, kept while Settings is in memory; null before a pick. */
   picked: string | null = null;

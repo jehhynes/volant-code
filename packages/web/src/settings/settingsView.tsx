@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { NameFields } from './fieldRows.js';
 import { FieldRows } from './modelRow.js';
-import { type Field, getAt, type SectionView } from './fields.js';
+import { type Field, getAt, isObject, type SectionView } from './fields.js';
 import { FileBlock } from './pages/advanced.js';
 import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
@@ -23,6 +23,8 @@ import type { Machine } from '../connection/machineIcon.js';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { Table } from './pages/playbooks.js';
 import { ProjectTile } from '../list/projectsMenu.js';
+import type { ProjectLook } from '../list/listState.js';
+import { tileLetter } from '@volant/shared/list/workLook';
 import { Menu } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView } from './settingsModel.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
@@ -325,11 +327,20 @@ function NavBody({ state, view, on }: { state: EditorState; view: View; on: Hand
   );
 }
 
-/** A project's name in the settings being edited, else its key, as on a paired device, which reads no `projects`. */
-function projectName(state: EditorState, key: string): string {
-  const name = getAt(state.value ?? undefined, `projects.${key}.name`);
+/**
+ * A project as its tile draws it, from the settings being edited, so the tile shows an edit before it is saved; on a paired device, which reads
+ * no `projects`, as the list draws it.
+ */
+function projectLook(state: EditorState, key: string): ProjectLook {
+  const entry = getAt(state.value ?? undefined, `projects.${key}`);
 
-  return typeof name === 'string' && name !== '' ? name : key;
+  if (!isObject(entry)) {
+    return state.listedProject(key) ?? { key, name: key };
+  }
+
+  const { name, color, abbreviation } = entry;
+
+  return { key, name: typeof name === 'string' && name !== '' ? name : key, ...(typeof color === 'string' ? { color } : {}), ...(typeof abbreviation === 'string' ? { abbreviation: tileLetter(abbreviation) } : {}) };
 }
 
 /**
@@ -344,7 +355,8 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
     return null;
   }
 
-  const name = projectName(state, picked);
+  const look = projectLook(state, picked);
+  const name = look.name;
 
   return (
     <div class="settings-project-picker">
@@ -353,7 +365,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
         class="menu-anchor"
         button={(open, toggle) => (
           <button type="button" class={`bar-dropdown${open ? ' open' : ''}`} data-action="settings-project" aria-haspopup="menu" aria-expanded={open} title={`Project: ${name}`} aria-label={`Project: ${name}`} onClick={(event) => toggle(event)}>
-            <ProjectTile project={{ key: picked, name }} size="menu" />
+            <ProjectTile project={look} size="menu" />
             <span class="bar-dropdown-label">{name}</span>
             <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
           </button>
@@ -374,8 +386,8 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
                 }}
               >
                 <span class="menu-gutter" aria-hidden="true">{key === picked ? <span class="codicon codicon-check"></span> : null}</span>
-                <ProjectTile project={{ key, name: projectName(state, key) }} size="menu" />
-                <span class="title">{projectName(state, key)}</span>
+                <ProjectTile project={projectLook(state, key)} size="menu" />
+                <span class="title">{projectLook(state, key).name}</span>
               </button>
             ))}
             {state.local

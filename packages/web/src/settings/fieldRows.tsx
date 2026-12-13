@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { formatKeyCombo, keyComboOf } from '@volant/shared/settings/keyCombo';
+import { isTileColor, tileLetter } from '@volant/shared/list/workLook';
+import { ColorSwatches } from '../list/workIcon.js';
 import type { Field, FieldView } from './fields.js';
 import { HelpTip } from './helpTip.js';
 import type { NewNameView } from './settingsPage.js';
@@ -73,9 +75,10 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
     );
   }
 
+  // The swatches are a radio group its caption names, with no one control for a label.
   return (
     <div class={`settings-row ${field.kind}`} data-path={field.path}>
-      <Caption id={id} label={field.label} help={field.help} labelFor={id} required={field.required === true} />
+      <Caption id={id} label={field.label} help={field.help} {...(field.kind === 'color' ? {} : { labelFor: id })} required={field.required === true} />
       <div class="settings-input">
         <Input shown={shown} id={id} typed={view.typing.get(field.path)} on={on} />
       </div>
@@ -147,6 +150,36 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
 
   if (field.kind === 'key') {
     return <KeyInput field={field} id={id} described={described} value={value} on={on} />;
+  }
+
+  if (field.kind === 'color') {
+    return <ColorSwatches chosen={value} choose={(color) => on.edit(field, color ?? '')} labelledBy={`${id}-label`} {...(field.placeholder !== undefined && isTileColor(field.placeholder) ? { auto: field.placeholder } : {})} />;
+  }
+
+  if (field.kind === 'letter') {
+    // The box shows what the tile keeps as it is typed, as the work item's Letter does, but not while an input method composes.
+    const typed = (box: HTMLInputElement): void => {
+      box.value = tileLetter(box.value);
+      on.edit(field, box.value);
+    };
+
+    return (
+      <input
+        type="text"
+        id={id}
+        class="settings-text letter"
+        aria-describedby={described}
+        autocomplete="off"
+        autocapitalize="characters"
+        placeholder={hintOf(field)}
+        value={value}
+        spellcheck={false}
+        onInput={(event) => {
+          if (!(event as InputEvent).isComposing) typed(event.currentTarget);
+        }}
+        onCompositionEnd={(event) => typed(event.currentTarget)}
+      />
+    );
   }
 
   const numeric = field.kind === 'integer';

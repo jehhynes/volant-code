@@ -24,7 +24,7 @@ describe("the list's search", () => {
   const search = () =>
     listSearch(
       new Store(),
-      { get: () => ({ groups, header: null }), subscribe: () => () => {}, checked: () => [], nameOf: (key: string) => key },
+      { get: () => ({ groups, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) },
       async (_name, body) => {
         asked.push(body);
         return { status: 200, body: { rows: [listRow(9, { search: 'Older inbox · gh 9' })], more: false } };
@@ -57,7 +57,7 @@ describe("the list's search", () => {
     const answers: Array<(rows: number) => void> = [];
     const one = listSearch(
       new Store(),
-      { get: () => listed, subscribe: (listener) => (listeners.push(listener as () => void), () => {}), checked: () => [], nameOf: (key: string) => key },
+      { get: () => listed, subscribe: (listener) => (listeners.push(listener as () => void), () => {}), checked: () => [], lookOf: (key: string) => ({ key, name: key }) },
       (_name, body) => {
         asked.push(body);
         return new Promise((done) => answers.push((id) => done({ status: 200, body: { rows: [listRow(id, { search: `Older inbox · gh ${id}` })], more: false } })));
@@ -106,7 +106,7 @@ describe("the list's search", () => {
 
   it("searches further back in every environment of the open project, keeps equal IDs apart and names each row's environment", async () => {
     const answer = (rows: PageRow[]) => async () => ({ status: 200, body: { rows, more: false } });
-    const one = listSearch(new Store(), { get: () => ({ groups, header: null }), subscribe: () => () => {}, checked: () => [], nameOf: (key: string) => key }, answer([]), () => new Date(2026, 10, 21, 12).getTime(), page.signal, () => [
+    const one = listSearch(new Store(), { get: () => ({ groups, header: null }), subscribe: () => () => {}, checked: () => [], lookOf: (key: string) => ({ key, name: key }) }, answer([]), () => new Date(2026, 10, 21, 12).getTime(), page.signal, () => [
       { own: true, address: 'http://127.0.0.1:47600', id: 'env-a', name: 'This computer', post: answer([listRow(9, { search: 'inbox', order: [-500] })]) },
       { own: false, address: 'https://laptop.example.ts.net', id: 'env-b', name: 'laptop', post: answer([listRow(9, { search: 'inbox', order: [-900] })]) },
     ]);

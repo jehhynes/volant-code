@@ -189,13 +189,18 @@ export interface ProjectEntry extends PageProject {
   readonly autoStart?: boolean;
 }
 
-export const projectEntrySchema = viewOf<ProjectEntry>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), waiting: booleanSchema, autoStart: absentOr(booleanSchema) });
+export const projectEntrySchema = viewOf<ProjectEntry>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), color: absentOr(stringSchema), abbreviation: absentOr(stringSchema), waiting: booleanSchema, autoStart: absentOr(booleanSchema) });
 
-/** An environment's project as its list header names it: its key, its name and the ID of the environment that manages it, null when left out. */
+/**
+ * An environment's project as its list header names it: its key, its name and the ID of the environment that manages it, null when left out;
+ * and its tile's colour and abbreviation where settings set them, a colour as `TILE_COLORS` names it.
+ */
 export interface PageProject {
   readonly key: string;
   readonly name: string;
   readonly managedBy: string | null;
+  readonly color?: string;
+  readonly abbreviation?: string;
 }
 
 /** A list row, as the page reads it in the list and in a search further back. */
@@ -227,7 +232,7 @@ export const pageHeaderSchema = viewOf<PageHeader>({
   repos: arrayOf(viewOf<PageHeader['repos'][number]>({ name: stringSchema, folder: stringSchema })),
   schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
   autoStart: booleanSchema,
-  project: absentOr(nullOr(viewOf<PageProject>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema) }))),
+  project: absentOr(nullOr(viewOf<PageProject>({ key: stringSchema, name: stringSchema, managedBy: nullOr(stringSchema), color: absentOr(stringSchema), abbreviation: absentOr(stringSchema) }))),
 });
 
 /** A command's answer once the server did it. */

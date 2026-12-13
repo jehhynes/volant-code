@@ -22,6 +22,7 @@ import { LINK_CODE, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_PAI
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
 import { managedHere, type ProjectJoin } from './pages/projects.js';
+import type { ProjectLook } from '../list/listState.js';
 import { SESSIONS_PAGE } from './pages/sessions.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, nav, typeNewName } from './settingsModel.js';
@@ -69,6 +70,8 @@ export interface SettingsDeps {
   catalog?(): readonly ProjectJoin[];
   /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
   shownProjects?(): readonly string[];
+  /** A project the list shows, as its tile draws it. */
+  listedProject?(key: string): ProjectLook;
   /** Ends the window listeners with the page. */
   signal: AbortSignal;
 }
@@ -475,6 +478,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       state = new EditorState(config, isLocal());
       state.catalog = () => deps.catalog?.() ?? [];
       state.shownProjects = () => deps.shownProjects?.() ?? [];
+      state.listedProject = (key) => deps.listedProject?.(key) ?? null;
     } else {
       state.refresh(config);
     }
@@ -782,7 +786,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
         // A key in another form, or one the file holds, is not joined.
         if (join !== undefined && state?.entryNameError('projects', join.key) === null) {
-          change(setAt(value, `projects.${join.key}`, { name: join.name, managedBy: { ...join.managedBy } }), `project:${join.key}`);
+          const { color, abbreviation } = join;
+
+          change(setAt(value, `projects.${join.key}`, { name: join.name, ...(color === undefined ? {} : { color }), ...(abbreviation === undefined ? {} : { abbreviation }), managedBy: { ...join.managedBy } }), `project:${join.key}`);
         }
         break;
       }

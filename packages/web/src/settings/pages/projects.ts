@@ -2,16 +2,21 @@ import type { EnvironmentInfo, JsonObject } from '@volant/shared/routes/settings
 import { type Section, getAt, isObject, setAt } from '../fields.js';
 import type { PageHeader, PageProject } from '@volant/shared/routes/listHeaderRoutes';
 import { environmentName } from '../../connection/environment.js';
+import { projectColor, projectInitials } from '../../list/projectsMenu.js';
+import { isTileColor } from '@volant/shared/list/workLook';
 import type { EditorState } from '../settingsModel.js';
 import { type PageButton, type SettingsPage, add, entryPages, group, item, named, newPage, settingsPage } from '../settingsPage.js';
 
 /**
- * A project another environment the page reaches runs, which a machine with no project may join: its key, its name, its managing environment
- * as `managedBy` names it (the address only while the page reaches it), and that environment's machine name.
+ * A project another environment the page reaches runs, which a machine with no project may join: its key, its name, its tile's colour and
+ * abbreviation where set, its managing environment as `managedBy` names it (the address only while the page reaches it), and that
+ * environment's machine name.
  */
 export interface ProjectJoin {
   readonly key: string;
   readonly name: string;
+  readonly color?: string;
+  readonly abbreviation?: string;
   readonly managedBy: { readonly id: string; readonly address?: string };
   readonly machine: string;
 }
@@ -43,7 +48,7 @@ export function projectJoins(environments: { all(): readonly CatalogEnvironment[
       // An address only where the page reaches the manager now; one remembered for an environment not reached may be stale.
       const manager = all.find((each) => !each.environment.own && each.link.connected() && each.link.id() === id) ?? null;
 
-      found.set(project.key, { key: project.key, name: project.name, managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? `environment ${id}` : environmentName(manager.environment) });
+      found.set(project.key, { key: project.key, name: project.name, ...(project.color === undefined || !isTileColor(project.color) ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }), managedBy: { id, ...(manager === null ? {} : { address: manager.environment.address }) }, machine: manager === null ? `environment ${id}` : environmentName(manager.environment) });
     }
   }
 
@@ -61,9 +66,17 @@ const LEDE = "A project groups the sources, repositories, playbooks and schedule
 function projectFields(state: EditorState, key: string): Section[] {
   const by = getAt(state.value ?? undefined, `projects.${key}.managedBy`);
   const elsewhere = isObject(by) && typeof by['id'] === 'string' && state.config.environment !== undefined && by['id'] !== state.config.environment.id;
+  const name = getAt(state.value ?? undefined, `projects.${key}.name`);
 
   return [
-    { heading: 'Project', fields: [{ path: `projects.${key}.name`, label: 'Name', kind: 'text', help: 'What the page shows for this project.', required: true }] },
+    {
+      heading: 'Project',
+      fields: [
+        { path: `projects.${key}.name`, label: 'Name', kind: 'text', help: 'What the page shows for this project.', required: true },
+        { path: `projects.${key}.color`, label: 'Colour', kind: 'color', help: "The colour of the project's tile. Auto takes one from its key.", placeholder: projectColor(key) },
+        { path: `projects.${key}.abbreviation`, label: 'Abbreviation', kind: 'letter', help: "One or two characters on the project's tile, such as letters, digits or an emoji. Empty shows the name's initials.", placeholder: projectInitials(typeof name === 'string' && name !== '' ? name : key) },
+      ],
+    },
     ...(elsewhere ? [{ heading: 'Managing environment', block: 'project-link' as const, project: key, fields: [] }] : []),
   ];
 }

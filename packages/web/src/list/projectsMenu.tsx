@@ -4,11 +4,12 @@
 import { createPortal } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { VNode } from 'preact';
-import { TILE_COLORS } from '@volant/shared/list/workLook';
+import { isTileColor, TILE_COLORS } from '@volant/shared/list/workLook';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
 import type { ProjectChoice } from './listSlice.js';
+import type { ProjectLook } from './listState.js';
 
 /** A project's tile colour, hashed from its key, so every device draws it alike. */
 export function projectColor(key: string): (typeof TILE_COLORS)[number] {
@@ -21,19 +22,26 @@ export function projectColor(key: string): (typeof TILE_COLORS)[number] {
   return TILE_COLORS[hash % TILE_COLORS.length]!;
 }
 
-/** A project's initials: the first letters of its name's first two words, else its first two letters, in capitals. */
+/**
+ * A project's initials: the first letters of its name's first two words, else its first two letters, in capitals. A capital after a small
+ * letter in the first word starts a second word, so "BlueHarbor" gives BH.
+ */
 export function projectInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter((word) => word !== '');
-  const letters = words.length >= 2 ? [...words[0]!].slice(0, 1).concat([...words[1]!].slice(0, 1)) : [...(words[0] ?? '?')].slice(0, 2);
+  const camel = /^(.*?\p{Ll})(\p{Lu}.*)$/u.exec(words[0] ?? '');
+  const parts = camel === null ? words : [camel[1]!, camel[2]!, ...words.slice(1)];
+  const letters = parts.length >= 2 ? [...parts[0]!].slice(0, 1).concat([...parts[1]!].slice(0, 1)) : [...(parts[0] ?? '?')].slice(0, 2);
 
   return letters.join('').toUpperCase();
 }
 
-/** A project's tile: its initials on its colour. */
-export function ProjectTile({ project, size, title }: { project: Pick<ProjectChoice, 'key' | 'name'>; size: 'menu' | 'row'; title?: string }): VNode {
+/** A project's tile: its abbreviation, else its initials, on its colour, else the one its key hashes to. */
+export function ProjectTile({ project, size, title }: { project: ProjectLook; size: 'menu' | 'row'; title?: string }): VNode {
+  const color = project.color !== undefined && isTileColor(project.color) ? project.color : projectColor(project.key);
+
   return (
-    <span class={`project-tile project-tile-${size} tile-${projectColor(project.key)}`} aria-hidden={title === undefined ? 'true' : undefined} title={title}>
-      {projectInitials(project.name)}
+    <span class={`project-tile project-tile-${size} tile-${color}`} aria-hidden={title === undefined ? 'true' : undefined} title={title}>
+      {project.abbreviation || projectInitials(project.name)}
     </span>
   );
 }

@@ -118,11 +118,13 @@ describe('Settings › Projects', () => {
 
   it("joins a project another environment runs on a machine with none: its key and name, managed by the environment its definition names", async () => {
     // The laptop runs ACME, which names the desk as its manager, and the build box runs Home lab, which names none, so the build box manages it.
-    const header = (project: { key: string; name: string; managedBy: string | null }) => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project });
+    const header = (project: { key: string; name: string; managedBy: string | null; color?: string; abbreviation?: string }) => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project });
     const reached = (address: string, id: string, own = false, connected = true) => ({ environment: { address, own }, link: { id: () => id, connected: () => connected } });
     const headers: Record<string, ReturnType<typeof header>> = {
-      [OTHER.address]: header({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: 'desk-id' }),
+      [OTHER.address]: header({ key: 'acme-storefront', name: 'ACME Storefront', managedBy: 'desk-id', color: 'pink', abbreviation: 'AS' }),
       'https://build.example.ts.net': header({ key: 'home-lab', name: 'Home lab', managedBy: null }),
+      // A colour this build does not know, as from a newer server, which Join leaves out.
+      'https://desk.example.ts.net': header({ key: 'harbor', name: 'BlueHarbor', managedBy: 'desk-id', color: 'orange' }),
       // A key in another form, which Join refuses.
       'https://odd.example.ts.net': header({ key: 'odd.key', name: 'Odd', managedBy: 'nas-id' }),
     };
@@ -134,14 +136,16 @@ describe('Settings › Projects', () => {
 
     // A manager the page does not reach is named by its ID alone, with no remembered address.
     expect(catalog.find((one) => one.key === 'odd.key')?.managedBy).toEqual({ id: 'nas-id' });
-    expect(texts('.join-row .join-row-text')).toEqual(['ACME Storefrontacme-storefront, managed by desk', 'Home labhome-lab, managed by build', 'Oddodd.key, managed by environment nas-id']);
+    expect(catalog.find((one) => one.key === 'harbor')).not.toHaveProperty('color');
+    expect(texts('.join-row .join-row-text')).toEqual(['ACME Storefrontacme-storefront, managed by desk', 'BlueHarborharbor, managed by desk', 'Home labhome-lab, managed by build', 'Oddodd.key, managed by environment nas-id']);
     host.querySelector<HTMLButtonElement>('.join-row[data-key="odd.key"] [data-action="join-project"]')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect([host.querySelector('.settings-page-title h2')?.textContent, host.querySelector('.settings-bar')]).toEqual(['New project', null]);
     host.querySelector<HTMLButtonElement>('.join-row[data-key="acme-storefront"] [data-action="join-project"]')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
-    expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
+    // Join copies the tile's colour and abbreviation with the name.
+    expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', color: 'pink', abbreviation: 'AS', managedBy: { id: 'desk-id', address: 'https://desk.example.ts.net' } } });
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Project settings');
     expect(texts('.settings-note')[0]).toBe("Managed by desk (environment desk-id). Add this project's sources here by hand, with the same names and kinds, so this machine can take its tickets.");
   });
@@ -177,6 +181,34 @@ describe('Settings › Projects', () => {
     expect(row().querySelector('.settings-error')?.textContent).toBe('The store is read-only.');
   });
 
+  it("sets the tile's colour from the swatches, back to Auto, and its abbreviation as the tile keeps it, which the picker's tile shows before Save", async () => {
+    await open({ projects: { 'blue-harbor': { name: 'BlueHarbor' }, contoso: { name: 'Contoso' } } });
+    await projectPage('blue-harbor');
+
+    const tile = () => host.querySelector('[data-action="settings-project"] .project-tile')!;
+    const swatches = () => [...host.querySelectorAll<HTMLButtonElement>('[data-path="projects.blue-harbor.color"] .color-swatch')];
+    const box = host.querySelector<HTMLInputElement>('[data-path="projects.blue-harbor.abbreviation"] input')!;
+
+    // Unset: Auto is chosen in the key's colour, and the box shows the name's initials as its default.
+    expect(swatches().filter((one) => one.getAttribute('aria-checked') === 'true').map((one) => one.dataset['color'])).toEqual(['']);
+    expect([tile().textContent, box.placeholder]).toEqual(['BH', 'Default: BH']);
+
+    swatches().find((one) => one.dataset['color'] === 'purple')!.click();
+    box.value = 'b h7';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+
+    expect(box.value).toBe('BH');
+    expect(checked().projects?.['blue-harbor']).toEqual({ name: 'BlueHarbor', color: 'purple', abbreviation: 'BH' });
+    expect([tile().textContent, tile().classList.contains('tile-purple')]).toEqual(['BH', true]);
+
+    swatches().find((one) => one.dataset['color'] === '')!.click();
+    box.value = '';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().projects?.['blue-harbor']).toEqual({ name: 'BlueHarbor' });
+  });
+
   it('shows a project managed elsewhere, and Use this environment names this one', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } }, { id: HERE.id, address: null, copiedFrom: OTHER.id });
     await projectPage('acme-storefront');
@@ -188,7 +220,7 @@ describe('Settings › Projects', () => {
       `This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`,
     ]);
     // The key is the page's own, not a field.
-    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name']);
+    expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation']);
 
     // Taking over a joined project is a quiet button.
     expect(host.querySelector('[data-command="manage-here"]')?.classList.contains('primary')).toBe(false);
@@ -454,10 +486,15 @@ describe('Settings › Projects', () => {
       await open({}, HERE, false, [], { shownProjects: () => ['contoso'] });
       expect(picker()).toBeNull();
 
-      await open({}, HERE, false, [], { shownProjects: () => ['contoso', 'acme-shop'] });
+      await open({}, HERE, false, [], { shownProjects: () => ['contoso', 'acme-shop'], listedProject: (key) => (key === 'contoso' ? { key, name: 'Contoso', color: 'teal', abbreviation: 'CT' } : { key, name: 'Acme Shop' }) });
       picker()!.click();
       await vi.advanceTimersByTimeAsync(0);
       expect([...document.querySelectorAll('.project-menu .menu-row')].map((one) => one.getAttribute('data-value'))).toEqual(['contoso', 'acme-shop']);
+      // A paired device reads no projects from settings, so it draws each tile as the list does.
+      expect([...document.querySelectorAll('.project-menu .menu-row')].map((one) => [one.querySelector('.project-tile')?.textContent, one.querySelector('.title')?.textContent, one.querySelector('.project-tile')?.classList.contains('tile-teal')])).toEqual([
+        ['CT', 'Contoso', true],
+        ['AS', 'Acme Shop', false],
+      ]);
     });
 
     it("lists the picked project's entries and offers only its playbooks and repositories in a source's selects", async () => {

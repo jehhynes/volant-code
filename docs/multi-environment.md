@@ -64,6 +64,8 @@ Two things connect environments, and no others:
   "projects": {
     "acme-storefront": {
       "name": "ACME Storefront",
+      "color": "teal",
+      "abbreviation": "AS",
       "managedBy": { "id": "6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f", "address": "https://desktop.example.ts.net" },
       "autoStart": false
     }
@@ -73,7 +75,7 @@ Two things connect environments, and no others:
   }
   ```
 
-- A project's `name` is what the page shows, in the switcher and wherever it names the project. It is a label only: changing it changes no identity, and nothing compares it. Where two environments give one key different names, the page shows the name from the environment that served it.
+- A project's `name` is what the page shows, in the switcher and wherever it names the project. It is a label only: changing it changes no identity, and nothing compares it. Where two environments give one key different names, the page shows the name from the environment that served it. Its tile's optional `color` (a tile colour) and `abbreviation` (one or two characters) travel with the name, in the list header and the project catalog, and Join copies them.
 - The key is all that relates a project across environments: each environment has its own store and IDs. Environments mean the same project because they load the same definition, from one settings file shared in git or from a copy.
 - Work item and session IDs are never compared across environments. A ticket is the same ticket in two environments by its source's identity for it, its source kind and key, which neither store assigns.
 - The page warns when two environments give one key a different `managedBy`, because two would then manage one project. It does not compare what their sources read: a source declares too little of that to compare. A project whose key is changed in one environment shows as two projects.

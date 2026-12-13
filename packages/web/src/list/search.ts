@@ -107,7 +107,7 @@ export const NO_SEARCH: Search = { open: false, query: '', filter: '', range: 0,
  * Adds the search slice to the store; `list` gives the rows whose keys the box takes at once, read as it is typed in; `post` asks the server for
  * older Done rows, and `signal` ends the search's timer with the page.
  */
-export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe' | 'checked' | 'nameOf'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[]) {
+export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscribe' | 'checked' | 'lookOf'>, post: Post, now: () => number, signal: AbortSignal, targets?: () => readonly SearchTarget[]) {
   /** The environments searched: the checked projects', else the one `post` reaches. */
   const searched = (): readonly SearchTarget[] => targets?.() ?? [{ own: true, address: '', id: null, name: '', post }];
   const slice = store.own<'search', Search>('search', NO_SEARCH);
@@ -179,7 +179,7 @@ export function listSearch(store: Store, list: Pick<ListSlice, 'get' | 'subscrib
       const one = environments[at]!;
       const name = environments.length > 1 ? { environmentName: one.name } : {};
       // With several projects checked, each row names its project, as the list's rows do.
-      const project = (row: PageRow) => (row.project === undefined || list.checked().length < 2 ? {} : { shownProject: { key: row.project, name: list.nameOf(row.project) } });
+      const project = (row: PageRow) => (row.project === undefined || list.checked().length < 2 ? {} : { shownProject: list.lookOf(row.project) });
 
       return 'failed' in answer ? [] : answer.value.rows.map((row): ListRow => (one.own ? { ...row, ...name, ...project(row) } : { ...row, environment: one.address, environmentId: one.id ?? '', ...name, ...project(row) }));
     });

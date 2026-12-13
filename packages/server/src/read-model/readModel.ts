@@ -196,11 +196,16 @@ export function pageHeader(
   };
 }
 
-/** Project `key` as the page names it: its key, its name and the ID of its managing environment, null when left out; null for a key settings do not name. */
+/**
+ * Project `key` as the page names it: its key, its name, the ID of its managing environment, null when left out, and its tile's colour and
+ * abbreviation where set; null for a key settings do not name.
+ */
 export function pageProject(projects: Readonly<Record<string, ProjectSettings>>, key: string): PageProject | null {
   const project = projects[key];
 
-  return project === undefined ? null : { key, name: project.name, managedBy: project.managedBy?.id ?? null };
+  return project === undefined
+    ? null
+    : { key, name: project.name, managedBy: project.managedBy?.id ?? null, ...(project.color === undefined ? {} : { color: project.color }), ...(project.abbreviation === undefined ? {} : { abbreviation: project.abbreviation }) };
 }
 
 /**

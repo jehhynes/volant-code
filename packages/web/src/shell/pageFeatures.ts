@@ -512,6 +512,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       },
       catalog: () => projectJoins(environments, (address) => listed.headerOf(address), (address) => listed.catalogOf(address)),
       shownProjects: () => listed.checked(),
+      listedProject: (key) => listed.lookOf(key),
       root,
       local: own.link.local,
       focusAfterDraw: focus.after,
@@ -663,7 +664,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     // Each environment's repositories, and each project's schedules from its managing environment, which only it runs.
     list: {
       checked: () => listed.checked(),
-      nameOf: (project) => listed.nameOf(project),
+      lookOf: (project) => listed.lookOf(project),
       headerOf: (address) => listed.headerOf(address),
       schedules: (project) => (listed.get().header?.schedules ?? []).filter((one) => (one.project ?? listed.checked()[0]) === project),
     },

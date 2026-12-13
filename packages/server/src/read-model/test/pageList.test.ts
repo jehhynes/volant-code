@@ -119,6 +119,10 @@ describe('pageProject', () => {
     expect(pageProject({ 'home-lab': { name: 'Home lab', managedBy: null } }, 'home-lab')).toEqual({ key: 'home-lab', name: 'Home lab', managedBy: null });
     expect(pageProject({}, 'home-lab')).toBeNull();
   });
+
+  it("carries the tile's colour and abbreviation where settings set them", () => {
+    expect(pageProject({ contoso: { name: 'Contoso', managedBy: null, color: 'teal', abbreviation: 'CT' } }, 'contoso')).toEqual({ key: 'contoso', name: 'Contoso', managedBy: null, color: 'teal', abbreviation: 'CT' });
+  });
 });
 
 describe('pageHeader', () => {

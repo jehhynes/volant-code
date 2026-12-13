@@ -21,6 +21,7 @@ import { recentChoices } from '../models/recentChoices.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
+import type { ProjectLook } from './listState.js';
 import { folderLabel, NewSessionChips, newSessionModel, NewSessionNote, RUN_AS } from './newSessionChips.js';
 import type { RunAs } from './newSessionChips.js';
 
@@ -195,7 +196,7 @@ export interface NewSessionOwners {
    * The checked projects' keys and a project's name; the header of the environment at an address; a project's schedules, from its managing
    * environment's header.
    */
-  readonly list: { checked(): readonly string[]; nameOf(project: string): string; headerOf(address: string): PageHeader | null; schedules(project: string): PageHeader['schedules'] };
+  readonly list: { checked(): readonly string[]; lookOf(project: string): ProjectLook; headerOf(address: string): PageHeader | null; schedules(project: string): PageHeader['schedules'] };
   /**
    * The environments of a project the page can send commands to, the page's own first (of every checked project for null); the commands of one
    * by its address, null when the page no longer reaches it; and a project's managing environment, which alone runs its schedules.
@@ -549,7 +550,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     addressOf,
     nameOf,
     /** The projects the Project chip offers, the checked ones, while several are checked; none otherwise. */
-    projects: (): ReadonlyArray<{ key: string; name: string }> => (list.checked().length < 2 ? [] : list.checked().map((key) => ({ key, name: list.nameOf(key) }))),
+    projects: (): readonly ProjectLook[] => (list.checked().length < 2 ? [] : list.checked().map((key) => list.lookOf(key))),
     projectOf,
     /** The managing environment of the draft's project, which runs its schedules; null before a project is chosen. */
     manager: () => ((project) => (project === null ? null : where.manager(project)))(slice.get() === null ? null : projectOf(slice.get()!)),
