@@ -156,7 +156,8 @@ describe("the page's environments (environments.ts)", () => {
     const legacy = build(false, () => true, { build: 'b0', signedIn: true }, paired);
     const client = legacy.environments.of(paired.address)!;
 
-    expect((await client.post('scope', {})).failure).toBe('refused');
+    // Before its hello, a command waits for nothing and says the environment is still connecting.
+    expect(await client.post('scope', {})).toMatchObject({ failure: 'refused', body: { error: 'That environment is still connecting. Try again in a moment.' } });
     legacy.environments.start();
     await vi.waitFor(() => expect(client.link.view()).toMatchObject({ state: 'incompatible', outdated: 'environment' }));
     expect((await client.post('scope', {})).failure).toBe('refused');

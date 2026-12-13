@@ -173,7 +173,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     // it did not send goes back to its work item's draft there.
     if (addressOf(environment) !== owners.shown()) {
       if (data.type === 'hello' && link.key() !== keyBefore) {
-        // Commands go once its connection is live, after this `hello`.
+        // Its commands go once this `hello` has come; the report waits for the hello's handling to end.
         soon(() => seen.report(true, environment.address));
       }
 
@@ -245,8 +245,8 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
         selection.ask();
       };
 
-      // A page refuses its commands until the connection is live, which it marks only once the page has read its hello, so after an outage
-      // past the grace period, and on another environment's first connection, these go once the hello's handling ends.
+      // After an outage past the grace period the connection is marked live only once the page has read its hello, and another environment's
+      // first connection is too, so these go once the hello's handling ends.
       if (link.state() === 'offline' || (!environment.own && link.state() === 'connecting')) {
         soon(resume);
       } else {

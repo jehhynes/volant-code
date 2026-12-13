@@ -937,6 +937,25 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
+  it("reopens another environment's work item on reload, bound there before the select", async () => {
+    localStorage.setItem('volant.projects', JSON.stringify(['acme']));
+    history.replaceState(null, '', '#w=1&e=env-b');
+    answer = (url) => (url.endsWith('/page-projects') ? Promise.resolve({ status: 200, body: { projects: ['acme'] } }) : undefined);
+    const { page, own, laptop } = await start();
+    const catalog = [{ key: 'acme', name: 'ACME', managedBy: null, waiting: false }];
+
+    act(() => own.emit('hello', { key: 'k', environment: 'env-a', groups: [], header: header('acme'), projects: catalog, scope: null }));
+    act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('progress', [listRow(1, { title: 'Laptop work', project: 'acme' })])], header: header('acme'), projects: catalog, scope: null }));
+    await rendered();
+
+    await vi.waitFor(() => expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]));
+    const urls = posts.map((one) => one.url);
+
+    expect(urls.indexOf(`${LAPTOP}/v1/conversation/page-projects`)).toBeLessThan(urls.indexOf(`${LAPTOP}/v1/conversation/select`));
+    expect(root.textContent).not.toContain('did not open');
+    page.close();
+  });
+
   it("refuses, on the page, an address naming a work item of an earlier build's environment whose one project is not checked", async () => {
     history.replaceState(null, '', '#w=1&e=env-b');
     localStorage.setItem('volant.projects', JSON.stringify(['acme']));

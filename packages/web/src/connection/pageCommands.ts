@@ -15,7 +15,7 @@ export interface CommandOptions {
   opId?: string;
 }
 
-export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'environment' | 'state' | 'key' | 'whenLive' | 'check'>, now: () => number) {
+export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'environment' | 'state' | 'connected' | 'key' | 'whenLive' | 'check'>, now: () => number) {
   let opId = 0;
   const newOp = (): string => `${now().toString(36)}-${(++opId).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   /**
@@ -29,8 +29,14 @@ export function pageCommands(timers: RequestDeps, link: Pick<ConnectionSlice, 'e
       return { status: 0, body: { error: state === 'offline' ? FAILURE_TEXT.network : FAILURE_TEXT.signedOut }, failure: state === 'offline' ? 'network' : 'signedOut' };
     }
 
-    // Another environment takes commands only once its handshake said which environment answers and that its protocol fits.
-    if (state === 'incompatible' || state === 'otherEnvironment' || (!link.environment.own && state === 'connecting')) {
+    // Another environment takes commands only once its handshake said which environment answers and that its protocol fits: its `hello` has
+    // come, which a command sent while that `hello` is handled, as a reload's project binding is, finds.
+    if (!link.environment.own && state === 'connecting' && !link.connected()) {
+      // Never sent, so a refusal: a draft does not take it for a send with no answer.
+      return { status: 0, body: { error: 'That environment is still connecting. Try again in a moment.' }, failure: 'refused' };
+    }
+
+    if (state === 'incompatible' || state === 'otherEnvironment') {
       return { status: 0, body: { error: FAILURE_TEXT.refused }, failure: 'refused' };
     }
 
