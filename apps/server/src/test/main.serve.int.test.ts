@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { volantFolderOf } from '@volant/core/folders/paths';
 import { FIRST_VERSION, holdServerLock, releaseServerLock, SCHEMA_VERSION } from '@volant/server';
 import { describe, expect, it } from 'vitest';
-import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './serverProcess.js';
+import { home, useTestHome, start, startWith, record, recorded, status, until, stopAndWait, withFakeAgents } from './serverProcess.js';
 
 useTestHome();
 
@@ -148,12 +148,14 @@ describe('server entry point', () => {
 
     expect(noServer).toMatchObject({ code: 2, stderr: 'The Volant Code server is not running, so the report was not recorded.\n' });
 
-    const server = start('--idle-ms=60000');
+    // Hooks install for a harness once detection finds its program.
+    const server = startWith({ PATH: withFakeAgents(join(home, 'bin'))['PATH'] }, '--idle-ms=60000');
     await recorded();
 
     const refused = await start('report', 'stage', 's1', 'Planning').exited;
 
     expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Unknown session s1.\n' });
+    await until(() => (existsSync(join(home, '.claude', 'settings.json')) && existsSync(join(home, '.codex', 'hooks.json')) ? true : null));
     expect(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks.Stop).toHaveLength(1);
     expect(JSON.parse(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).hooks.SessionStart).toHaveLength(1);
 

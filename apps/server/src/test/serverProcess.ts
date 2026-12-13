@@ -137,6 +137,38 @@ export function withoutRealAgents(): Record<string, string | undefined> {
   return { ...inherited, PATH: path.join(delimiter) };
 }
 
+/** What a fake Claude Code or Codex answers detection's checks: a supported version, signed in. Any other call exits 1, as a start's launch does. */
+const FAKE_ANSWERS: Record<string, Record<string, string>> = {
+  claude: { '--version': '999.0.0 (Claude Code)', 'auth status --json': '{"loggedIn":true,"authMethod":"claude.ai"}' },
+  codex: { '--version': 'codex-cli 999.0.0', 'login status': 'Logged in using ChatGPT' },
+};
+
+/**
+ * `withoutRealAgents` with fake `claude` and `codex` programs, written to `dir`, first on PATH, so detection finds both harnesses Ready. On
+ * Windows each is an npm command shim and its script, which the server runs with Node.js.
+ */
+export function withFakeAgents(dir: string): Record<string, string | undefined> {
+  mkdirSync(dir, { recursive: true });
+
+  for (const [command, answers] of Object.entries(FAKE_ANSWERS)) {
+    const script = `const answer = ${JSON.stringify(answers)}[process.argv.slice(2).join(' ')];\nif (answer === undefined) process.exit(1);\nconsole.log(answer);\n`;
+
+    if (process.platform === 'win32') {
+      writeFileSync(join(dir, `${command}.js`), script);
+      writeFileSync(
+        join(dir, `${command}.cmd`),
+        `@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${command}.js" %*\r\n`,
+      );
+    } else {
+      writeFileSync(join(dir, command), `#!${process.execPath}\n${script}`, { mode: 0o755 });
+    }
+  }
+
+  const env = withoutRealAgents();
+
+  return { ...env, PATH: [dir, env['PATH']].join(delimiter) };
+}
+
 export function launch(entry: string, extra: Record<string, string | undefined>, args: string[]): { child: ChildProcess; exited: Promise<{ code: number | null; stdout: string; stderr: string; pid: number | undefined }> } {
   // CLAUDE_CONFIG_DIR and CODEX_HOME keep hook installation inside the temporary OS home folder. PATH holds only a folder with Node.js alone and, on
   // Windows, System32, so the server runs no real Claude or Codex: an orphaned Codex app-server from the hook trust exchange held <home>/.codex

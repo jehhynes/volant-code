@@ -12,7 +12,7 @@ import { HolderLink, buildOf } from '@volant/server';
 import type { HolderConnection } from '@volant/server';
 import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@volant/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
-import { homeLocks, withoutRealAgents } from './serverProcess.js';
+import { homeLocks, withFakeAgents } from './serverProcess.js';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
 // apps/server's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
@@ -246,8 +246,9 @@ describe('a fresh install', () => {
     const home = join(root, 'home-fresh');
     const folder = volantFolderOf(home);
     const work = join(home, 'work');
-    // As the server spawn tests do: its own Claude and Codex configuration folders, and a PATH with no real Claude or Codex.
-    const env = { ...withoutRealAgents(), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex') };
+    // Its own Claude and Codex configuration folders, and a PATH with fake Claude and Codex programs, which New session takes as Ready and
+    // whose launch fails.
+    const env = { ...withFakeAgents(join(home, 'bin')), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex') };
     const server = serverBundlePath(home);
     let holderPid: number | null = null;
     // The page's stream stays open until the server stops, so a needs-you alert from the failed start goes to it, never to a system notification.
