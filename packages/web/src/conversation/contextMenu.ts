@@ -140,5 +140,3 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
     },
   };
 }
-
-export type ContextMenuSlice = ReturnType<typeof contextMenu>;

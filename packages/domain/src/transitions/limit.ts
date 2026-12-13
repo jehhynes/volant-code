@@ -50,11 +50,6 @@ export function waitsOnLimit(session: Pick<Session, 'state' | 'rateLimit'> | nul
   return session != null && session.rateLimit != null && (session.state === 'failed' || session.state === 'idle');
 }
 
-/** When a limit stops holding the session: its reset, else its next attempt. */
-export function limitUntil(limit: Pick<SessionLimit, 'resetsAt' | 'nextAt'>): number {
-  return limit.resetsAt ?? limit.nextAt;
-}
-
 /** Whether the server's wait on the limit has timed out: the last attempt's wait passed with no new turn, or the first attempt was due too long ago. */
 export function timedOut(limit: SessionLimit, now: number): boolean {
   return (limit.attempts >= MAX_ATTEMPTS && now >= limit.nextAt) || now - firstAttemptAt(limit, limit.since) > LIMIT_TIMEOUT_MS;

@@ -144,5 +144,3 @@ export function composerList(store: Store, server: Pick<ComposerServer, 'request
     dismiss,
   };
 }
-
-export type ComposerListSlice = ReturnType<typeof composerList>;

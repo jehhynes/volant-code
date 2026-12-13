@@ -153,5 +153,3 @@ export function modelChip(store: Store, server: Pick<ComposerServer, 'callRoute'
     },
   };
 }
-
-export type ModelChipSlice = ReturnType<typeof modelChip>;

@@ -18,8 +18,3 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
     </div>
   );
 }
-
-/** A pane's one line when it has nothing else to show. */
-export function renderEmpty(text: string): VNode {
-  return <p class="empty">{text}</p>;
-}
