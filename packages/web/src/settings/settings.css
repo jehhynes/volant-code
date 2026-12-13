@@ -132,7 +132,7 @@
 /* A base this clone lacks: a warning under its row, which never refuses a save. */
 .settings-row.repo .field-warning { grid-column: 1 / -1; display: flex; gap: calc(var(--vc-space) * 1.5); align-items: center; color: var(--vc-warning); font-size: var(--vc-text-secondary); }
 :where(html.phone) .settings-row.repo, :where(html.phone) .settings-row.repo.with-base { grid-template-columns: minmax(0, 1fr); }
-.settings-caption { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; overflow-wrap: anywhere; font-size: var(--vc-text-body); }
+.settings-caption { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; overflow-wrap: break-word; font-size: var(--vc-text-body); }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--vc-space); min-width: 0; }
 .settings-help { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);
   &.settings-file { overflow-wrap: anywhere; }
@@ -183,6 +183,8 @@
 }
 .settings-text:focus, .settings-select:focus { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
 textarea.settings-text { width: 100%; max-width: none; }
+/* A tile's one or two characters: a box sized to them, not to the row. */
+.settings-text.letter { width: calc(4ch + var(--vc-field-padding-x) * 2); text-align: center; }
 textarea.settings-text { resize: vertical;
   &.prompt { font-family: var(--vc-code-font, monospace); }
 }
