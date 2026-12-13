@@ -217,7 +217,7 @@ export class PageAccess {
   constructor(
     private readonly sessions: PageSessions,
     private readonly now: () => number = Date.now,
-    /** A device paired through a pairing link or code, by its ID. */
+    /** A device paired through a pairing link or code given here, by its ID; not one relayed through another environment. */
     private readonly paired: (id: string) => void = () => {},
   ) {}
 
@@ -298,7 +298,8 @@ export class PageAccess {
     this.sessions.savePageSession(hashOf(cookie), this.now(), { label, host: origin.host, login: origin.login, pageOrigin, via: entry.via });
     this.sessions.trimPageSessions(this.now() - PAGE_SESSION_MS, PAGE_SESSIONS_KEPT);
 
-    if (entry.host !== null) {
+    // A sign-in relayed through another environment answers no Pair a device dialog here.
+    if (entry.host !== null && entry.via === null) {
       this.paired(deviceId(hashOf(cookie)));
     }
 

@@ -423,7 +423,8 @@ describe('remote access', () => {
   });
 
   it("keeps a relayed code's environment and device with the sign-in, signs in only another environment's page with it, and lists, turns and forgets by it", () => {
-    const access = new PageAccess(store.access);
+    const paired: string[] = [];
+    const access = new PageAccess(store.access, Date.now, (id) => paired.push(id));
     const at = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' } as const;
     const via = { environment: 'env-m', device: 'abcd1234' };
     const desktop = 'https://desktop.tail.ts.net';
@@ -439,6 +440,8 @@ describe('remote access', () => {
     expect(store.access.pageSession(hashOf(byHand))?.via).toBeNull();
     expect(access.vias()).toEqual([via]);
     expect(access.devices().find((one) => one.id === hashOf(relayed).slice(0, 8))?.via).toEqual(via);
+    // Only the code typed by hand completes a Pair a device dialog.
+    expect(paired).toEqual([hashOf(byHand).slice(0, 8)]);
 
     // A relayed code does not replace a turned-off sign-in of that page; Pair a device's code is not held back.
     const header = `vc_page_${createHash('sha256').update(desktop).digest('hex').slice(0, 16)}=${relayed}`;
