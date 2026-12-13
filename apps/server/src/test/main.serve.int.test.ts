@@ -43,11 +43,20 @@ describe('server entry point', () => {
     await new Promise((resolve) => pending.once('socket', (socket) => socket.once('connect', resolve)));
     pending.write('{');
 
-    const stop = start('--stop').exited;
-    const exitedFirst = await Promise.race([first.exited.then(() => 'server'), stop.then(() => '--stop')]);
+    const stopped = await start('--stop').exited;
+    // The two processes' exit events can reach this test in either order, so --stop's claim is checked against the server's process itself.
+    const alive = (() => {
+      try {
+        process.kill(first.child.pid!, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
 
-    expect(exitedFirst).toBe('server');
-    expect((await stop).stdout).toBe('Stopped the server.\n');
+    expect(alive).toBe(false);
+    expect(stopped.stdout).toBe('Stopped the server.\n');
+    await first.exited;
     pending.destroy();
   });
   it('creates the --config folder, and records it', async () => {
