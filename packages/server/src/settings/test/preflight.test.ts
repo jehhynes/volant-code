@@ -120,6 +120,26 @@ describe('projectPreflight', () => {
     expect(existsSync(database())).toBe(false);
   });
 
+  it('on a new install accepts several projects as written: it changes nothing and gives no key, as there is no ticket to stamp', () => {
+    const projects = { 'acme-shop': { name: 'ACME Shop' }, 'home-lab': { name: 'Home lab' } };
+    const settings = { projects, repos: [{ name: 'acme/app', folder: 'D:/git/app', projectKey: 'home-lab' }] };
+
+    writeSettings(settings);
+
+    expect(run()).toBeUndefined();
+    expect(readSettings()).toEqual(settings);
+    expect(existsSync(database())).toBe(false);
+
+    // The store then creates the database, with no ticket to stamp.
+    Store.open(database()).close();
+  });
+
+  it('on a new install with several projects stops on an entry that names none, as it cannot tell which', () => {
+    writeSettings({ projects: { 'acme-shop': { name: 'ACME Shop' }, 'home-lab': { name: 'Home lab' } }, repos: [{ name: 'acme/app', folder: 'D:/git/app' }] });
+
+    expect(run).toThrow(/has errors, so the server did not give its entries and tickets a project:\n- repos\[0\]\.projectKey/);
+  });
+
   it('runs again after a start that stopped before the migration: the stamped file is kept as it is and the earlier backup too', () => {
     databaseAt(131);
     writeSettings(unstamped());

@@ -103,9 +103,9 @@ export interface PreflightDeps {
 
 /**
  * Gives settings.json a project and every entry its project, and backs up volant.db, before the migration that stamps its tickets; returns
- * the key the migration stamps, or undefined when there is nothing to do: a database already migrated, or one `Store.open` refuses. It
- * throws `PreflightStop`, having changed nothing, when settings.json is missing beside an existing database, cannot be read, lists several
- * projects or has an error.
+ * the key the migration stamps, or undefined when there is nothing to do: a database already migrated, one `Store.open` refuses, or a new
+ * install whose settings.json lists several projects. It throws `PreflightStop`, having changed nothing, when settings.json is missing
+ * beside an existing database, cannot be read, has an error, or lists several projects beside a database with tickets to stamp.
  */
 export function projectPreflight({ configDir, database, harnesses, log }: PreflightDeps): string | undefined {
   const version = databaseVersion(database);
@@ -144,17 +144,24 @@ export function projectPreflight({ configDir, database, harnesses, log }: Prefli
   const projects = (value['projects'] ?? {}) as Json;
   const keys = Object.keys(projects);
 
-  if (keys.length > 1) {
+  // A new install has no tickets to stamp, so several projects are accepted as written; their entries must already name theirs.
+  const several = keys.length > 1;
+
+  if (several && version !== null) {
     throw new PreflightStop(`${path} lists ${keys.length} projects (${keys.join(', ')}), and this build gives every ticket one project. Keep one project in settings.json, then start the server again.`);
   }
 
   const key = keys[0] ?? DEFAULT_PROJECT.key;
-  const next = stamped(keys.length === 0 ? { ...value, projects: { [key]: { name: DEFAULT_PROJECT.name } } } : value, key);
+  const next = several ? value : stamped(keys.length === 0 ? { ...value, projects: { [key]: { name: DEFAULT_PROJECT.name } } } : value, key);
   const nextText = `${JSON.stringify(next, null, 2)}\n`;
   const parsed = parseSettings(nextText, harnesses);
 
   if ('errors' in parsed) {
     throw new PreflightStop(`${path} has errors, so the server did not give its entries and tickets a project:\n${parsed.errors.map((issue) => `- ${issue.message}`).join('\n')}\nFix them, then start the server again.`);
+  }
+
+  if (several) {
+    return undefined;
   }
 
   if (version !== null) {
