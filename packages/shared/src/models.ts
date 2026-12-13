@@ -23,8 +23,6 @@ export interface ModelProvider {
 export interface HarnessModel {
   harness: string;
   id: string;
-  /** The ID launched per effort, where the harness's IDs name the effort. */
-  launch?: Record<string, string>;
   label: string;
   /** A key shared by the same model in several harnesses, only where the module has verified the match. */
   model?: string;
@@ -97,7 +95,6 @@ export const SHOWN_VALUES: readonly string[] = ['shown', 'hidden'];
 const harnessModelSchema = objectOf<HarnessModel>({
   harness: stringSchema,
   id: stringSchema,
-  launch: absentOr(recordOf(stringSchema)),
   label: stringSchema,
   model: absentOr(stringSchema),
   provider: absentOr(stringSchema),
