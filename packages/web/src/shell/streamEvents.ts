@@ -187,9 +187,10 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       return true;
     }
 
-    // A new stream's hello, before the page has selected its work item again on it, keeps what the page shows, so a reconnect within the grace
-    // period changes nothing the operator sees.
-    const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore?.value && data.scope == null && wanted() !== null && session.scope()?.workItemId === wanted();
+    // A new stream's hello, and the scope and hello its key gets before the page has selected its work item again on it (as `page-projects`
+    // sends), keep what the page shows, so a reconnect changes nothing the operator sees and does not read as the work item deleted.
+    const newKey = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore?.value;
+    const keep = (newKey || (rebound && (data.type === 'hello' || data.type === 'scope'))) && data.scope == null && wanted() !== null && session.scope()?.workItemId === wanted();
     const scopeBefore = session.scope();
     const stateBefore = session.state();
 

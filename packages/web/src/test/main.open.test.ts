@@ -292,6 +292,38 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("keeps the work item and its address through the scope a reconnect's new key gets before its select, as after page-projects", async () => {
+    vi.useFakeTimers();
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    await hello(source);
+    source.emit('error', {});
+    await rendered();
+    await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    await rendered();
+
+    const next = FakeSource.last!;
+    const unbound = { key: 'pk2', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] };
+
+    // The server answers the new key's bind with its scope and a fresh hello, still with no work item, before the page's select.
+    next.emit('hello', unbound);
+    next.emit('scope', { scope: null });
+    next.emit('hello', unbound);
+    await rendered();
+    expect(location.hash).toBe('#w=1');
+    expect(localStorage.getItem('volant.route')).toBe('#w=1');
+    expect(root.querySelectorAll('#panel .timeline > li').length).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(0);
+    await rendered();
+    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ pageKey: 'pk2', workItemId: 1 });
+    await hello(next, { key: 'pk2', items: [message('m7', 7)] });
+    expect([...root.querySelectorAll('#panel .timeline > li[data-id]')].map((item) => item.getAttribute('data-id'))).toEqual(['m7']);
+    expect(location.hash).toBe('#w=1');
+    page.close();
+  });
+
   it('selects the open work item again on the new stream after a reconnect past the grace period, with no failure shown', async () => {
     vi.useFakeTimers();
     history.replaceState(null, '', '#w=1');
