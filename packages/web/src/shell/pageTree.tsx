@@ -186,6 +186,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
   // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
   const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
+  // The Projects sheet on a phone, over the page with the list header's dialogs.
+  const projectsSheet = { host: hosts.listDialog, sync: () => layers.sync() };
   /** The search row's Projects button. */
   const projectsMenu = (): ProjectsMenuProps => ({
     // An environment whose settings name no project stands for one of its own (`projectOf`), listed beside others so the operator can
@@ -194,6 +196,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     checked: listed.checked(),
     toggle: header.toggleProject,
     only: header.onlyProject,
+    sheet: projectsSheet,
   });
   /** The list's header and its dialogs for the server's latest header and list. */
   const listHeaderTree = (): ComponentChild[] => [

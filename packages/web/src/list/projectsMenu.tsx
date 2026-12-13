@@ -1,7 +1,8 @@
 // The search row's Projects button (docs/multi-environment.md § The web UI): "All projects" or "N of M projects", the amber dot while an
 // unchecked project the page reaches has work waiting on the operator, and a menu of the projects (on a phone, a sheet), where a click on a box
 // checks or unchecks that project and a click on a name shows it alone; the projects' tiles and colours.
-import { useState } from 'preact/hooks';
+import { createPortal } from 'preact';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import { TILE_COLORS } from '@volant/shared/list/workLook';
 import { ModalFrame } from '../dialogs/modalFrame.js';
@@ -46,6 +47,8 @@ export interface ProjectsMenuProps {
   toggle(key: string): void;
   /** Checks one project alone. */
   only(key: string): void;
+  /** On a phone, the host the sheet is drawn into, whose dialogs the page's layers take in on `sync`; without one the sheet draws in place. */
+  sheet?: { host: HTMLElement; sync(): void } | undefined;
 }
 
 /** Whether a project the page reaches is unchecked, and whether such a project has work waiting on the operator. */
@@ -56,8 +59,12 @@ export function projectsHidden({ choices, checked }: Pick<ProjectsMenuProps, 'ch
 }
 
 /** The Projects button and its menu; nothing with fewer than two projects. */
-export function ProjectsMenu({ choices, checked, toggle, only }: ProjectsMenuProps): VNode | null {
+export function ProjectsMenu({ choices, checked, toggle, only, sheet: sheetHost }: ProjectsMenuProps): VNode | null {
   const [sheet, setSheet] = useState(false);
+  const sync = sheetHost?.sync;
+
+  useLayoutEffect(() => sync?.(), [sheet, sync]);
+
   const shown = choices.filter((one) => checked.includes(one.key));
 
   if (choices.length < 2) {
@@ -119,18 +126,20 @@ export function ProjectsMenu({ choices, checked, toggle, only }: ProjectsMenuPro
   ];
 
   if (isPhone()) {
+    const sheetView = !sheet ? null : (
+      <ModalFrame title="Projects" titleId="project-select-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
+        <div class="start-choice-menu project-menu" role="menu" aria-label="Projects">
+          {rows(() => setSheet(false), false)}
+        </div>
+      </ModalFrame>
+    );
+
     return (
       <>
         <button type="button" class="search-range" data-action="project-select" aria-haspopup="dialog" aria-expanded={sheet} title={title} aria-label={`Projects: ${label}`} onClick={() => setSheet(true)}>
           {face(sheet)}
         </button>
-        {sheet ? (
-          <ModalFrame title="Projects" titleId="project-select-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
-            <div class="start-choice-menu project-menu" role="menu" aria-label="Projects">
-              {rows(() => setSheet(false), false)}
-            </div>
-          </ModalFrame>
-        ) : null}
+        {sheetHost === undefined ? sheetView : createPortal(sheetView, sheetHost.host)}
       </>
     );
   }

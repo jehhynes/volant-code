@@ -712,7 +712,8 @@ describe('a page that reaches two environments', () => {
     expect(root.querySelector('#list .row .project-tile-row')).toBeNull();
     expect(JSON.parse(localStorage.getItem('volant.projects')!)).toEqual(['home']);
 
-    // Closing the row keeps the project hidden, and the filter pressed.
+    // Closing the sheet, then the row, keeps the project hidden, and the filter pressed.
+    await click('#list-dialog .dialog-close');
     await click('[data-action="list-search"]');
     expect(root.querySelector('.search-row')).toBeNull();
     expect(rows()).toEqual(['item:env-b/1']);
@@ -726,6 +727,31 @@ describe('a page that reaches two environments', () => {
     expect(names()).toEqual([]);
     expect(selector()?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
     expect(rows()).toEqual(['item:1']);
+    page.close();
+  });
+
+  it("opens a phone's Projects sheet over the inert page on its first box, closes it on Escape, and gives the focus back to the Projects button", async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop, { own: 'acme', laptop: 'home' });
+    await click('[data-action="list-search"]');
+
+    const selector = () => root.querySelector<HTMLButtonElement>('.search-row [data-action="project-select"]')!;
+    const sheet = () => root.querySelector<HTMLElement>('#list-dialog .dialog.start-choice-sheet');
+
+    act(() => selector().focus());
+    await click('.search-row [data-action="project-select"]');
+    expect(sheet()?.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(sheet()!.querySelector('.project-row[data-value="acme"] [data-action="project-check"]'));
+    expect(selector().closest('[inert]')).not.toBeNull();
+    expect(selector().getAttribute('aria-expanded')).toBe('true');
+
+    act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await rendered();
+    expect(sheet()).toBeNull();
+    expect(root.querySelector('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(selector());
+    expect(selector().getAttribute('aria-expanded')).toBe('false');
     page.close();
   });
 
