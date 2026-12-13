@@ -1,4 +1,4 @@
-/** How often an open board reads the snoozed tickets again. */
+/** How often an open board reads the snoozed tickets and its pills' tickets again. */
 export const REFRESH_MS = 60_000;
 
 const SNOOZED = 'data-volant-snoozed';
@@ -230,45 +230,29 @@ export function applySnoozedRows(
   }
 }
 
+/**
+ * A decoration of a project's items drawn from one server read: `read` starts the read and applies its answer unless `current` says a later
+ * refresh overtook it; `apply` draws what it holds, as GitHub renders.
+ */
+export interface BoardDecoration {
+  read(current: () => boolean): void;
+  apply(): void;
+}
+
 export interface BoardWatch {
-  /** Applies the snoozed set now, reading it first when it is older than `REFRESH_MS`; the page's pass (`watchPage`) runs it as GitHub renders. */
+  /** Applies the decorations now, reading them first when older than `REFRESH_MS`; the page's pass (`watchPage`) runs it as GitHub renders. */
   update(): void;
   stop(): void;
 }
 
 /**
- * Keeps a GitHub project's snoozed cards and table rows hidden while GitHub renders it. Reads the snoozed tickets only
- * while a board or table is on the page, because the content script runs on every GitHub page. A failed read shows every card.
+ * Keeps a GitHub project's decorations while GitHub renders it. Reads them only while a board or table is on the page, because the content
+ * script runs on every GitHub page: when one appears, every `REFRESH_MS`, and when the tab becomes visible. Each read settles on its own, so a
+ * failed or slow one affects only its decoration.
  */
-export function watchBoard(doc: Document, read: () => Promise<string[] | null>, now: () => number = Date.now): BoardWatch {
-  const shown = new Set<string>();
-  const keys = new Map<string, string | null>();
-  const seen = new Map<string, string>();
-  let view = '';
-  let snoozed = new Set<string>();
+export function watchBoard(doc: Document, decorations: readonly BoardDecoration[], now: () => number = Date.now): BoardWatch {
   let readAt = -Infinity;
   let reads = 0;
-
-  const apply = (): void => {
-    // Another view or project lists other issues, or the same ones in other groups.
-    const current = viewKey(doc.location);
-
-    if (current !== view) {
-      view = current;
-      seen.clear();
-    }
-
-    applySnoozed(doc, snoozed, shown, toggle, keys);
-    applySnoozedRows(doc, snoozed, shown, toggle, seen);
-  };
-
-  function toggle(group: string): void {
-    if (!shown.delete(group)) {
-      shown.add(group);
-    }
-
-    apply();
-  }
 
   const update = (): void => {
     if (doc.querySelector(PROJECT) === null) {
@@ -280,16 +264,15 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
 
       const current = ++reads;
 
-      void read().then((urls) => {
-        // A read that a later one overtook would restore what the later one removed.
-        if (current === reads) {
-          snoozed = new Set((urls ?? []).flatMap((url) => issueKey(url) ?? []));
-          apply();
-        }
-      });
+      // A read that a later one overtook would restore what the later one removed.
+      for (const decoration of decorations) {
+        decoration.read(() => current === reads);
+      }
     }
 
-    apply();
+    for (const decoration of decorations) {
+      decoration.apply();
+    }
   };
 
   const refresh = (): void => {
@@ -312,5 +295,47 @@ export function watchBoard(doc: Document, read: () => Promise<string[] | null>, 
       clearInterval(timer);
       doc.removeEventListener('visibilitychange', onVisible);
     },
+  };
+}
+
+/** Hides a project's snoozed cards and table rows, with a button per column or group to show them. A failed read shows every card. */
+export function snoozedCards(doc: Document, read: () => Promise<string[] | null>): BoardDecoration {
+  const shown = new Set<string>();
+  const keys = new Map<string, string | null>();
+  const seen = new Map<string, string>();
+  let view = '';
+  let snoozed = new Set<string>();
+
+  const apply = (): void => {
+    // Another view or project lists other issues, or the same ones in other groups.
+    const current = viewKey(doc.location);
+
+    if (current !== view) {
+      view = current;
+      seen.clear();
+    }
+
+    applySnoozed(doc, snoozed, shown, toggle, keys);
+    applySnoozedRows(doc, snoozed, shown, toggle, seen);
+  };
+
+  function toggle(group: string): void {
+    if (!shown.delete(group)) {
+      shown.add(group);
+    }
+
+    apply();
+  }
+
+  return {
+    read: (current) => {
+      void read().then((urls) => {
+        if (current()) {
+          snoozed = new Set((urls ?? []).flatMap((url) => issueKey(url) ?? []));
+          apply();
+        }
+      });
+    },
+    apply,
   };
 }

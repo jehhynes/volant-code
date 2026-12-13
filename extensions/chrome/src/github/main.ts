@@ -1,30 +1,23 @@
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
-import { issueKey, watchBoard } from './board.js';
+import { issueKey, snoozedCards, watchBoard } from './board.js';
 import { LAYOUT_HANDOFF, pageStorage, watchLayout } from './layout.js';
 import { updateCardMenus } from './menu.js';
 import { watchPage } from './observer.js';
 import { pageOpenUrl, watchPillClicks } from './open.js';
-import { boardTicketsByIssue, watchPills } from './pills.js';
+import { ticketPills } from './pills.js';
 
-const board = watchBoard(document, async () => {
+const snoozed = snoozedCards(document, async () => {
   const urls = await chrome.runtime.sendMessage({ type: 'snoozed' }).catch(() => null);
 
   return Array.isArray(urls) ? (urls as string[]) : null;
 });
-
 // The card menu's items follow the pills' latest accepted read, so they need no read of their own.
-let tickets = new Map<string, BoardTicket>();
+const pills = ticketPills(document, async () => {
+  const result = await chrome.runtime.sendMessage({ type: 'cards' }).catch(() => null);
 
-const pills = watchPills(
-  document,
-  async () => {
-    const result = await chrome.runtime.sendMessage({ type: 'cards' }).catch(() => null);
-
-    return Array.isArray(result) ? (result as BoardTicket[]) : null;
-  },
-  Date.now,
-  (result) => (tickets = boardTicketsByIssue(result ?? [])),
-);
+  return Array.isArray(result) ? (result as BoardTicket[]) : null;
+});
+const board = watchBoard(document, [snoozed, pills]);
 
 // The web page's origin: this computer's, or the one whose server gave this copy. Read ahead, so a click opens its tab while it still
 // counts as the operator's.
@@ -59,7 +52,7 @@ const open = (ticketUrl: string): void => {
     return;
   }
 
-  window.open(pageOpenUrl(page, tickets.get(issueKey(ticketUrl) ?? '')), '_blank', 'noopener');
+  window.open(pageOpenUrl(page, pills.tickets().get(issueKey(ticketUrl) ?? '')), '_blank', 'noopener');
   readPage();
 };
 
@@ -68,8 +61,8 @@ document.dispatchEvent(new Event(LAYOUT_HANDOFF));
 const layout = watchLayout(document, pageStorage(window));
 
 watchPage(document, {
-  immediate: [() => updateCardMenus(document, (url) => tickets.get(issueKey(url) ?? ''), open)],
-  coalesced: [board.update, pills.update, layout.update],
+  immediate: [() => updateCardMenus(document, (url) => pills.tickets().get(issueKey(url) ?? ''), open)],
+  coalesced: [board.update, layout.update],
 });
 
 watchPillClicks(document, open);

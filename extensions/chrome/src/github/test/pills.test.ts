@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { BOARD_TICKETS } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REFRESH_MS } from '../board.js';
-import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
+import { REFRESH_MS, watchBoard } from '../board.js';
+import { applyPills, boardTicketsByIssue, readBoardTickets, ticketPills } from '../pills.js';
 import { watchPage } from '../observer.js';
 import { remoteRoutes } from '../../bridge/server.js';
 import { atDeadline, hungServer, stalledServer } from '../../test/deadline.js';
@@ -373,7 +373,7 @@ describe('watchPills', () => {
     const read = vi.fn(async (): Promise<BoardTicket[] | null> => [needs]);
 
     document.body.innerHTML = '<main>repository page</main>';
-    watch = observed(watchPills(document, read, () => time));
+    watch = observed(watchBoard(document, [ticketPills(document, read)], () => time));
     await vi.advanceTimersByTimeAsync(REFRESH_MS);
     expect(read).not.toHaveBeenCalled();
 
@@ -402,7 +402,7 @@ describe('watchPills', () => {
     const replies: ((cards: BoardTicket[]) => void)[] = [];
 
     document.body.innerHTML = COLUMN;
-    watch = observed(watchPills(document, () => new Promise((resolve) => replies.push(resolve)), () => 0));
+    watch = observed(watchBoard(document, [ticketPills(document, () => new Promise((resolve) => replies.push(resolve)))], () => 0));
     document.dispatchEvent(new Event('visibilitychange'));
     expect(replies).toHaveLength(2);
 

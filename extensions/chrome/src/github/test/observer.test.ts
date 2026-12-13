@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { issueKey, watchBoard } from '../board.js';
+import { issueKey, snoozedCards, watchBoard } from '../board.js';
 import { pageStorage, watchLayout } from '../layout.js';
 import { updateCardMenus } from '../menu.js';
 import { PASS_MS, watchPage } from '../observer.js';
-import { boardTicketsByIssue, watchPills } from '../pills.js';
+import { ticketPills } from '../pills.js';
 
 const CARD_MENU = readFileSync(join(import.meta.dirname, 'fixtures', 'card-menu.html'), 'utf8');
 
@@ -70,19 +70,18 @@ describe('watchPage', () => {
   it("keeps a board's snoozed cards, pills, card menus and layout with one observer and one read each", async () => {
     const observe = vi.spyOn(MutationObserver.prototype, 'observe');
     const ticket: BoardTicket = { url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group: 'blocked', snoozed: false, mark: null, stripe: null, links: [], workItemId: null };
-    let tickets = new Map<string, BoardTicket>();
     const snoozedRead = vi.fn(async () => [] as string[]);
     const cardsRead = vi.fn(async () => [ticket]);
 
     document.body.innerHTML = CARD_MENU;
-    const board = watchBoard(document, snoozedRead, () => 0);
-    const pills = watchPills(document, cardsRead, () => 0, (result) => (tickets = boardTicketsByIssue(result ?? [])));
+    const pills = ticketPills(document, cardsRead);
+    const board = watchBoard(document, [snoozedCards(document, snoozedRead), pills], () => 0);
     const layout = watchLayout(document, pageStorage(window), () => '/orgs/github/projects/4');
     const page = watchPage(document, {
-      immediate: [() => updateCardMenus(document, (url) => tickets.get(issueKey(url) ?? ''), () => {})],
-      coalesced: [board.update, pills.update, layout.update],
+      immediate: [() => updateCardMenus(document, (url) => pills.tickets().get(issueKey(url) ?? ''), () => {})],
+      coalesced: [board.update, layout.update],
     });
-    stops.push(page.stop, board.stop, pills.stop, layout.stop);
+    stops.push(page.stop, board.stop, layout.stop);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(observe).toHaveBeenCalledTimes(1);

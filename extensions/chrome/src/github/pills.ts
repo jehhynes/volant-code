@@ -2,7 +2,8 @@ import { MARK_GLYPHS, MARK_TITLES } from '@volant/shared/list/marks';
 import type { BoardTicket } from '@volant/shared/routes/extensionRoutes';
 import type { Group } from '@volant/shared/list/marks';
 import { BOARD_TICKETS } from '@volant/shared/routes/extensionRoutes';
-import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
+import { issueKey, itemHref, tableRows } from './board.js';
+import type { BoardDecoration } from './board.js';
 import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../bridge/server.js';
 import type { FetchWithSignal, ServerRoutes } from '../bridge/server.js';
 
@@ -179,61 +180,23 @@ export function applyPills(root: ParentNode, tickets: ReadonlyMap<string, BoardT
 }
 
 /**
- * Keeps the pills on a GitHub project's cards and table rows while GitHub renders it. Reads the board tickets only while a board or
- * table is on the page, when one appears, every `REFRESH_MS`, and when the tab becomes visible. A failed read removes every pill.
+ * Keeps the pills on a GitHub project's cards and table rows; `tickets` is the latest read accepted, by issue (`issueKey`), which the card menu
+ * uses too. A failed read removes every pill.
  */
-export function watchPills(
-  doc: Document,
-  read: () => Promise<BoardTicket[] | null>,
-  now: () => number = Date.now,
-  onTickets: (tickets: BoardTicket[] | null) => void = () => {},
-): { update(): void; stop(): void } {
+export function ticketPills(doc: Document, read: () => Promise<BoardTicket[] | null>): BoardDecoration & { tickets(): ReadonlyMap<string, BoardTicket> } {
   let tickets = new Map<string, BoardTicket>();
-  let readAt = -Infinity;
-  let reads = 0;
-
-  const update = (): void => {
-    if (doc.querySelector(PROJECT) === null) {
-      return;
-    }
-
-    if (now() - readAt >= REFRESH_MS) {
-      readAt = now();
-
-      const current = ++reads;
-
-      void read().then((result) => {
-        // A read that a later one overtook would restore what the later one removed.
-        if (current === reads) {
-          tickets = boardTicketsByIssue(result ?? []);
-          applyPills(doc, tickets);
-          onTickets(result);
-        }
-      });
-    }
-
-    applyPills(doc, tickets);
-  };
-
-  const refresh = (): void => {
-    readAt = -Infinity;
-    update();
-  };
-  const onVisible = (): void => {
-    if (doc.visibilityState === 'visible') {
-      refresh();
-    }
-  };
-  const timer = setInterval(update, REFRESH_MS);
-
-  doc.addEventListener('visibilitychange', onVisible);
-  update();
+  const apply = (): void => applyPills(doc, tickets);
 
   return {
-    update,
-    stop: () => {
-      clearInterval(timer);
-      doc.removeEventListener('visibilitychange', onVisible);
+    read: (current) => {
+      void read().then((result) => {
+        if (current()) {
+          tickets = boardTicketsByIssue(result ?? []);
+          apply();
+        }
+      });
     },
+    apply,
+    tickets: () => tickets,
   };
 }
