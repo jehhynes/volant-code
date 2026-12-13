@@ -1191,7 +1191,8 @@ describe('the web page routes', () => {
     const here = `http://127.0.0.1:${http.port}`;
     const post = (command: string, body: Record<string, unknown>) => send(http.port, 'POST', `/v1/conversation/${command}`, { 'Content-Type': 'application/json', Cookie: localCookie, Origin: here }, { pageKey: 'page-1', ...body });
     type Listed = { devices: Array<{ id: string; label: string; name: string | null; enabled: boolean; current: boolean }> };
-    const listed = async () => (JSON.parse((await post('page-devices', {})).body) as Listed).devices;
+    // The phone first: both sign-ins can share a last-used millisecond, which leaves the server's order open.
+    const listed = async () => (JSON.parse((await post('page-devices', {})).body) as Listed).devices.sort((a, b) => Number(a.current) - Number(b.current));
     const [phoneDevice, own] = await listed();
 
     expect([phoneDevice, own].map((one) => ({ label: one!.label, name: one!.name, enabled: one!.enabled, current: one!.current }))).toEqual([
