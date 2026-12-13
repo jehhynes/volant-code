@@ -21,15 +21,27 @@ declare const __QR_JS__: string;
 /** The QR reader, while it loads or once it has. */
 let qrReader: Promise<typeof readQr | null> | null = null;
 
-/** Loads the QR reader (src/list/qrEntry.ts) of the build this page was built with, the first time Scan QR code… shows; null when it cannot load, as after a server update. */
+/**
+ * Loads the QR reader (src/list/qrEntry.ts) of the build this page was built with, the first time Scan QR code… shows; null when it cannot load,
+ * as after a server update, which the next Scan tries again.
+ */
 function loadQrReader(): Promise<typeof readQr | null> {
-  qrReader ??= new Promise((resolve) => {
+  qrReader ??= new Promise<typeof readQr | null>((resolve) => {
     const script = document.createElement('script');
 
     script.src = `/page/${__QR_JS__}`;
     script.onload = () => resolve((globalThis as { volantQr?: typeof readQr }).volantQr ?? null);
-    script.onerror = () => resolve(null);
+    script.onerror = () => {
+      script.remove();
+      resolve(null);
+    };
     document.head.append(script);
+  }).then((loaded) => {
+    if (loaded === null) {
+      qrReader = null;
+    }
+
+    return loaded;
   });
   return qrReader;
 }
@@ -53,19 +65,17 @@ export const browserCamera: Camera = {
     }
   },
   start: async (video, read) => {
-    const reader = loadQrReader();
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-
-    // The video plays by its autoplay, so the picture shows while the QR reader loads, and closing the view never waits on playback.
-    video.srcObject = stream;
-
-    const readQr = await reader;
+    // The reader loads before the camera opens, so a view closed meanwhile never leaves the camera on.
+    const readQr = await loadQrReader();
 
     if (readQr === null) {
-      stream.getTracks().forEach((track) => track.stop());
-      video.srcObject = null;
       throw new QrReaderError('The QR reader did not load');
     }
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+
+    // The video plays by its autoplay, so closing the view never waits on playback.
+    video.srcObject = stream;
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d', { willReadFrequently: true });

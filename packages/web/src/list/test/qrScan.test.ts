@@ -55,7 +55,7 @@ describe('Scan QR code (qrScan.tsx)', () => {
       Reflect.deleteProperty(navigator, 'mediaDevices');
     });
 
-    it("shows the camera while the reader of the page's build loads, and stops it with the reader's own error when the reader fails to load", async () => {
+    it("opens the camera only once the reader of the page's build has loaded, and loads it again on the next Scan after it failed to", async () => {
       const track = { stop: vi.fn() };
       const stream = { getTracks: () => [track] };
       const getUserMedia = vi.fn(async () => stream);
@@ -64,18 +64,30 @@ describe('Scan QR code (qrScan.tsx)', () => {
       Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
 
       const video = document.createElement('video');
-      const started = browserCamera.start(video, () => {});
+      const failed = browserCamera.start(video, () => {});
       const script = document.head.querySelector('script')!;
 
       expect(script.getAttribute('src')).toBe('/page/qr-1234567890abcdef.js');
-      await vi.waitFor(() => expect(video.srcObject).toBe(stream));
-      expect(track.stop).not.toHaveBeenCalled();
-
+      expect(getUserMedia).not.toHaveBeenCalled();
       script.dispatchEvent(new Event('error'));
 
-      const error = await started.then(() => null, (reason: unknown) => reason);
+      const error = await failed.then(() => null, (reason: unknown) => reason);
 
-      expect([cameraError(error), track.stop.mock.calls.length, video.srcObject]).toEqual(['The QR reader did not load; type the address and code.', 1, null]);
+      expect([cameraError(error), getUserMedia.mock.calls.length]).toEqual(['The QR reader did not load; type the address and code.', 0]);
+
+      // The next Scan loads the reader again; once it has, the camera opens, and the stop it answers ends it.
+      const started = browserCamera.start(video, () => {});
+      const again = document.head.querySelector('script')!;
+
+      expect(again).not.toBe(script);
+      vi.stubGlobal('volantQr', () => null);
+      again.dispatchEvent(new Event('load'));
+
+      const stop = await started;
+
+      expect([getUserMedia.mock.calls.length, video.srcObject]).toEqual([1, stream]);
+      stop();
+      expect([track.stop.mock.calls.length, video.srcObject]).toEqual([1, null]);
     });
   });
 });
