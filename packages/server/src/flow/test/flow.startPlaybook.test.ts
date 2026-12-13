@@ -81,10 +81,10 @@ describe('Start with guidance… chooses the playbook', () => {
   it("offers the namespace's task playbooks in settings order, and none without a playbook or for a scheduled run", () => {
     const all = playbooks(undefined, OTHER);
 
-    expect(playbookChoices('dev:question', 'github', all)).toEqual(['dev:develop', 'dev:question', 'dev:other']);
-    expect(playbookChoices('support:defect', 'zoho', all)).toEqual(['support:defect']);
-    expect(playbookChoices(null, 'adhoc', all)).toEqual([]);
-    expect(playbookChoices('ops:review', 'schedule', all)).toEqual([]);
+    expect(playbookChoices('dev:question', 'github', 'p', all)).toEqual(['dev:develop', 'dev:question', 'dev:other']);
+    expect(playbookChoices('support:defect', 'zoho', 'p', all)).toEqual(['support:defect']);
+    expect(playbookChoices(null, 'adhoc', 'p', all)).toEqual([]);
+    expect(playbookChoices('ops:review', 'schedule', 'p', all)).toEqual([]);
   });
 
   it("refuses another playbook for an ad-hoc work item and a scheduled run, which keeps its schedule's", () => {
@@ -106,5 +106,35 @@ describe('Start with guidance… chooses the playbook', () => {
 
     expect(scheduled.send({ type: 'start', workItemId: run.id, playbook: 'ops:other' }).refused).toBe('The playbook of this work item cannot change.');
     expect(scheduled.item(run.id)).toMatchObject({ status: 'unstarted', playbook: 'ops:review' });
+  });
+});
+
+describe('a playbook settings moved to another project', () => {
+  const MOVED = 'Playbook dev:question has moved to another project; choose another playbook.';
+
+  it("refuses Start and Change start… keeping it, and starts with a playbook of the ticket's project", () => {
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }), playbooks: playbooks(undefined, OTHER) });
+    unstarted(h);
+    h.playbooks.set('dev:question', { ...h.playbooks.get('dev:question')!, project: 'q' });
+
+    expect(h.send({ type: 'start', workItemId: 1 }).refused).toBe(MOVED);
+    expect(h.send({ type: 'start', workItemId: 1, playbook: 'dev:question' }).refused).toBe(MOVED);
+    expect(h.item(1).status).toBe('unstarted');
+
+    h.act({ type: 'start', workItemId: 1, playbook: 'dev:other' });
+    expect(h.item(1)).toMatchObject({ status: 'queued', playbook: 'dev:other' });
+    h.playbooks.set('dev:other', { ...h.playbooks.get('dev:other')!, project: 'q' });
+    expect(h.send({ type: 'change-start', workItemId: 1, playbook: 'dev:other', guidance: null, choice: null, mode: null }).refused).toBe('Playbook dev:other has moved to another project; choose another playbook.');
+  });
+
+  it('fails a queued start whose playbook moved before it launched', () => {
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 0 } }) });
+    unstarted(h);
+    h.act({ type: 'start', workItemId: 1 });
+    h.playbooks.set('dev:question', { ...h.playbooks.get('dev:question')!, project: 'q' });
+
+    h.settings = settings({ sessions: { concurrency: 1 } });
+    expect(h.act({ type: 'tick' })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Playbook dev:question has moved to another project. Move it back in Settings and Retry, or mark the work item done.' });
   });
 });

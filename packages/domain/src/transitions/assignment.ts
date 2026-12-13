@@ -85,7 +85,7 @@ export type DepartureChange = { id: number; change: 'delete' | 'unassign' | 'don
 /** A pool ticket the operator acts on. */
 export interface PoolRecords {
   /** The event's ticket, or null when it does not exist. */
-  ticket: Pick<Ticket, 'id' | 'source' | 'pool'> | null;
+  ticket: Pick<Ticket, 'id' | 'source' | 'project' | 'pool'> | null;
   /** The ticket has an open work item. */
   open: boolean;
   /** The ticket's pool triages, oldest first. */
@@ -94,7 +94,7 @@ export interface PoolRecords {
 
 export interface PickRecords extends PoolRecords {
   /** The loaded playbooks, which the operator's playbook choice is checked against. */
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
+  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>;
 }
 
 export interface PickChanges {
@@ -280,7 +280,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
   }
 
   const chosen = event.playbook ?? null;
-  const wrongChoice = playbookRefusal(triaged, ticket.source, chosen, records.playbooks);
+  const wrongChoice = playbookRefusal(triaged, ticket.source, chosen, ticket.project, records.playbooks);
 
   if (wrongChoice !== null) {
     return { refused: wrongChoice };

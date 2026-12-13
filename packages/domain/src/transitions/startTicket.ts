@@ -44,7 +44,7 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
 
   // A choice replaces the playbook the managing environment's row showed, as Start with guidance… does there.
   // Here the playbook of that name must be of the ticket's project too, as it may be another's on this machine.
-  if (chosen !== null && (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, records.playbooks) !== null)) {
+  if (chosen !== null && (records.playbooks.get(chosen)?.kind !== 'task' || !inProject(records.playbooks.get(chosen)!, event.project) || event.shown === null || playbookRefusal(event.shown, event.source, chosen, event.project, records.playbooks) !== null)) {
     return { refused: `${chosen} is not a task playbook this environment can start the ticket in.` };
   }
 

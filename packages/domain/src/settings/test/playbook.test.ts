@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlaybookName, parsePlaybook, parsePlaybooks, playbookChoices } from '../playbook.js';
+import { isPlaybookName, parsePlaybook, parsePlaybooks, playbookChoices, playbookRefusal, movedPlaybook } from '../playbook.js';
 import type { Playbook, TaskPlaybook, TriagePlaybook } from '../playbook.js';
 import { HARNESSES, STUB_HARNESSES } from '../../harnesses/test/harnesses.js';
 
@@ -238,7 +238,7 @@ describe('isPlaybookName', () => {
 });
 
 describe('playbookChoices', () => {
-  it("offers the playbooks of the work's own project in its playbook's namespace, and those that name no project", () => {
+  it("offers the playbooks of the ticket's project in its playbook's namespace, and those that name no project", () => {
     const { playbooks } = parsePlaybooks(
       {
         'dev:fix': { description: 'Fixes it.', template: 'Fix it.', projectKey: 'acme' },
@@ -249,7 +249,27 @@ describe('playbookChoices', () => {
     );
 
     expect(playbooks.get('dev:fix')?.project).toBe('acme');
-    expect(playbookChoices('dev:fix', 'board', playbooks)).toEqual(['dev:fix', 'dev:review']);
-    expect(playbookChoices('dev:sweep', 'board', playbooks)).toEqual(['dev:sweep']);
+    expect(playbookChoices('dev:fix', 'board', 'acme', playbooks)).toEqual(['dev:fix', 'dev:review']);
+    expect(playbookChoices('dev:sweep', 'board', 'contoso', playbooks)).toEqual(['dev:sweep']);
+    // The ticket's project decides, not the project the playbook names now.
+    expect(playbookChoices('dev:sweep', 'board', 'acme', playbooks)).toEqual(['dev:fix', 'dev:review']);
+  });
+});
+
+describe('playbookRefusal', () => {
+  const { playbooks } = parsePlaybooks(
+    {
+      'dev:fix': { description: 'Fixes it.', template: 'Fix it.', projectKey: 'contoso' },
+      'dev:review': { description: 'Reviews it.', template: 'Review it.', projectKey: 'acme' },
+    },
+    HARNESSES,
+  );
+
+  it('refuses keeping a playbook that moved to another project, by its name or none, and admits a choice of the ticket’s project', () => {
+    expect(playbookRefusal('dev:fix', 'board', null, 'acme', playbooks)).toBe(movedPlaybook('dev:fix'));
+    expect(playbookRefusal('dev:fix', 'board', 'dev:fix', 'acme', playbooks)).toBe(movedPlaybook('dev:fix'));
+    expect(playbookRefusal('dev:fix', 'board', 'dev:review', 'acme', playbooks)).toBeNull();
+    expect(playbookRefusal('dev:review', 'board', 'dev:fix', 'acme', playbooks)).not.toBeNull();
+    expect(playbookRefusal('dev:fix', 'board', null, 'contoso', playbooks)).toBeNull();
   });
 });

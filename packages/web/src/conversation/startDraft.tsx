@@ -562,7 +562,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       machine === null ? names.map((name) => ({ value: name, label: name, note: name === triaged ? mark : null })) : [{ value: null, label: byTriage(machine), note: null }, ...names.map((name) => ({ value: name, label: name, note: null }))];
     const chosen = machine === null ? (choicesOf(item).playbook ?? triaged) : choicesOf(item).playbook;
 
-    if (values.length < 2) return null;
+    // One playbook to choose shows no chip, unless the one it runs is not among them, as one settings moved to another project.
+    if (values.length < 2 && values.some((one) => one.value === chosen)) return null;
 
     return (
       <ChoiceChip

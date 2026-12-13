@@ -290,18 +290,16 @@ export function taskPlaybook(playbooks: ReadonlyMap<string, Playbook>, name: str
 }
 
 /**
- * The task playbooks a start may choose, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
- * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's.
+ * The task playbooks a start may choose, triage's choice among them: those of the work item's playbook namespace and its ticket's project, in
+ * settings order. None for a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's.
  */
-export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>): string[] {
+export function playbookChoices(playbook: string | null, source: string, project: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>): string[] {
   if (playbook === null || builtInSource(source)?.fixedPlaybook === true) {
     return [];
   }
 
   const namespace = namespaceOf(playbook);
-  const project = playbooks.get(playbook)?.project;
 
-  // Only the playbooks of the work's own project, which its playbook names.
   return [...playbooks.values()].filter((candidate) => candidate.kind === 'task' && namespaceOf(candidate.name) === namespace && inProject(candidate, project)).map((candidate) => candidate.name);
 }
 
@@ -315,9 +313,23 @@ function namespaceOf(playbook: string): string {
 }
 
 
-/** Why the operator's `chosen` playbook cannot replace triage's `triaged` one, or null when it can. */
-export function playbookRefusal(triaged: string | null, source: string, chosen: string | null, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>): string | null {
-  if (chosen === null || chosen === triaged || playbookChoices(triaged, source, playbooks).includes(chosen)) {
+/** Why a playbook that settings moved to another project no longer runs the ticket's work. */
+export function movedPlaybook(name: string): string {
+  return `Playbook ${name} has moved to another project; choose another playbook.`;
+}
+
+/**
+ * Why the operator's `chosen` playbook cannot replace triage's `triaged` one for work of `project`, the ticket's, or null when it can; keeping
+ * `triaged` is refused once settings moved it to another project.
+ */
+export function playbookRefusal(triaged: string | null, source: string, chosen: string | null, project: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>): string | null {
+  if (chosen === null || chosen === triaged) {
+    const kept = triaged === null ? undefined : playbooks.get(triaged);
+
+    return kept === undefined || inProject(kept, project) ? null : movedPlaybook(triaged!);
+  }
+
+  if (playbookChoices(triaged, source, project, playbooks).includes(chosen)) {
     return null;
   }
 

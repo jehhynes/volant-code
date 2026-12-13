@@ -1,5 +1,6 @@
 import type { Session, SessionKind, SessionMode, Ticket, WorkItem, Worktree, PermissionMode, Harness } from '@volant/domain/model';
 import type { Playbook } from '@volant/domain/settings/playbook';
+import { inProject } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
 import type { ModeSupport, HarnessInstructions, SessionLaunch } from '@volant/domain/contract/harness';
 import { harnessValues, startMode } from '@volant/domain/harnesses/harness';
@@ -117,9 +118,16 @@ export function liveWorktree(work: Pick<WorkQueries, 'worktreesFor'>, isFolder: 
   return work.worktreesFor(ticketId).find((worktree) => isFolder(worktree.path)) ?? null;
 }
 
-/** Why New session in this work item… cannot start in the work item, checked before it stops anything: its playbook needs a worktree and none is linked; else null. */
+/**
+ * Why New session in this work item… cannot start in the work item, checked before it stops anything: its playbook moved to another project, or
+ * needs a worktree and none is linked; else null.
+ */
 export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, context: Pick<StartConfig, 'playbooks' | 'isFolder'>, item: WorkItem): string | null {
   const playbook = item.playbook === null ? null : context.playbooks.get(item.playbook);
+
+  if (playbook !== undefined && playbook !== null && !inProject(playbook, store.work.ticket(item.ticketId)!.project)) {
+    return `Playbook ${playbook.name} has moved to another project. Move it back in Settings to start a session in this work item.`;
+  }
 
   return playbook?.kind === 'task' && playbook.requiresWorktree && liveWorktree(store.work, context.isFolder, item.ticketId) === null ? setupRefusal(store, item) : null;
 }
@@ -143,6 +151,11 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
 
   if (playbook !== null && playbook.kind !== 'task') {
     fail(store, now, item.id, `${playbook.name} is not a task playbook.`);
+    return null;
+  }
+
+  if (playbook !== null && !inProject(playbook, ticket.project)) {
+    fail(store, now, item.id, `Playbook ${playbook.name} has moved to another project. Move it back in Settings and Retry, or mark the work item done.`);
     return null;
   }
 

@@ -47,10 +47,15 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
     return { playbook: null, playbooks: [], own: preference(item.model, item.effort, item.speed, item.harness ?? fallback), ...pending, prompt: null };
   }
 
-  const choices = playbookChoices(item.playbook, ticket.source, playbooks);
+  const choices = playbookChoices(item.playbook, ticket.source, ticket.project, playbooks);
   const names = choices.length === 0 ? [item.playbook] : choices;
   const name = asked ?? item.playbook;
   const playbook = names.includes(name) ? taskPlaybook(playbooks, name) : null;
+
+  // A playbook settings moved to another project renders no prompt, and the draft offers the ticket's project's playbooks in its place.
+  if (playbook === null && asked === null && choices.length > 0) {
+    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: null };
+  }
 
   if (playbook === null) {
     return { refused: `${name} is not a playbook this work item can run.` };

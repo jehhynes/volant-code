@@ -18,46 +18,46 @@ describe('Start', () => {
   const START = { type: 'start', workItemId: 4 } as const;
 
   it('writes the trimmed guidance and the chosen playbook, else keeps triage’s', () => {
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '  Keep it small. ', playbook: 'dev:review' })).toEqual({
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, guidance: '  Keep it small. ', playbook: 'dev:review' })).toEqual({
       changes: { workItem: { id: 4, patch: { guidance: 'Keep it small.', playbook: 'dev:review', startChoice: null, startPrompt: null } } },
     });
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, guidance: '   ' })).toEqual({ changes: { workItem: { id: 4, patch: { guidance: null, playbook: 'dev:develop', startChoice: null, startPrompt: null } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, guidance: '   ' })).toEqual({ changes: { workItem: { id: 4, patch: { guidance: null, playbook: 'dev:develop', startChoice: null, startPrompt: null } } } });
   });
 
   it("keeps Start's harness and model for the task session, and none for an empty choice", () => {
     const choice = { harness: 'codex', model: { follow: 'gpt-sol' }, effort: 'high' } as const;
 
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, choice })).toMatchObject({ changes: { workItem: { patch: { startChoice: choice } } } });
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, choice: {} })).toMatchObject({ changes: { workItem: { patch: { startChoice: null } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, choice })).toMatchObject({ changes: { workItem: { patch: { startChoice: choice } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, choice: {} })).toMatchObject({ changes: { workItem: { patch: { startChoice: null } } } });
   });
 
   it("keeps Start's mode for the next session, and leaves the one kept before when Start chooses none", () => {
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, mode: 'structured' })).toMatchObject({ changes: { workItem: { patch: { mode: 'structured' } } } });
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).not.toHaveProperty('changes.workItem.patch.mode');
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, mode: 'structured' })).toMatchObject({ changes: { workItem: { patch: { mode: 'structured' } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).not.toHaveProperty('changes.workItem.patch.mode');
   });
 
   it('writes an edited prompt of a work item without a playbook, and keeps one of a playbook’s work item for its next task session only', () => {
     const adhoc = { ...unstarted, playbook: null, taskPrompt: 'Fix the build' };
 
-    expect(start({ item: adhoc, ticket: { source: 'adhoc' }, playbooks: PLAYBOOKS }, { ...START, prompt: 'Fix the build and the docs' })).toMatchObject({ changes: { workItem: { patch: { taskPrompt: 'Fix the build and the docs' } } } });
+    expect(start({ item: adhoc, ticket: { source: 'adhoc', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, prompt: 'Fix the build and the docs' })).toMatchObject({ changes: { workItem: { patch: { taskPrompt: 'Fix the build and the docs' } } } });
     // The stored prompt sent again is no edit.
-    expect(start({ item: adhoc, ticket: { source: 'adhoc' }, playbooks: PLAYBOOKS }, { ...START, prompt: ' Fix the build ' })).not.toHaveProperty('changes.workItem.patch.taskPrompt');
+    expect(start({ item: adhoc, ticket: { source: 'adhoc', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, prompt: ' Fix the build ' })).not.toHaveProperty('changes.workItem.patch.taskPrompt');
     expect(editedPrompt(adhoc, ' Fix the build ')).toBeNull();
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, prompt: ' Something else ' })).toMatchObject({ changes: { workItem: { patch: { startPrompt: 'Something else' } } } });
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, prompt: 'Something else' })).not.toHaveProperty('changes.workItem.patch.taskPrompt');
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, prompt: ' Something else ' })).toMatchObject({ changes: { workItem: { patch: { startPrompt: 'Something else' } } } });
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, prompt: 'Something else' })).not.toHaveProperty('changes.workItem.patch.taskPrompt');
   });
 
   it('refuses a playbook it cannot choose, a work item that is not unstarted, a done one and an unknown one', () => {
-    expect(start({ item: unstarted, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, { ...START, playbook: 'dev:triage' })).toHaveProperty('refused');
-    expect(start({ item: { ...unstarted, status: 'queued' }, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is not waiting for Start.' });
-    expect(start({ item: { ...unstarted, status: 'done' }, ticket: { source: 'github' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is done.' });
+    expect(start({ item: unstarted, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, { ...START, playbook: 'dev:triage' })).toHaveProperty('refused');
+    expect(start({ item: { ...unstarted, status: 'queued' }, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is not waiting for Start.' });
+    expect(start({ item: { ...unstarted, status: 'done' }, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'The work item is done.' });
     expect(start({ item: null, ticket: null, playbooks: PLAYBOOKS }, START)).toEqual({ refused: 'Unknown work item 4.' });
   });
 });
 
 describe('Change start…', () => {
   const queued = { id: 4, status: 'queued' as const, playbook: 'dev:develop', guidance: 'Be brief.', startChoice: { harness: 'codex' }, mode: null };
-  const records = { item: queued, ticket: { source: 'github' }, playbooks: PLAYBOOKS, sessions: 0 };
+  const records = { item: queued, ticket: { source: 'github', project: 'acme' }, playbooks: PLAYBOOKS, sessions: 0 };
   const CHANGE = { type: 'change-start', workItemId: 4, playbook: 'dev:develop', guidance: 'Be brief.', choice: { harness: 'codex' }, mode: null } as const;
 
   it('writes every choice as sent, and names only the changed ones for History', () => {

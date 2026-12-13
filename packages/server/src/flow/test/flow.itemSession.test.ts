@@ -51,6 +51,16 @@ describe("New session in this work item… in a work item", () => {
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ kind: 'task', promptless: false, cwd: 'D:/git/widgets-wt/15619' });
   });
 
+  it('refuses a new session, stopping nothing, once settings moved its playbook to another project', () => {
+    const h = new Rig();
+    const { task } = developed(h);
+
+    h.playbooks.set('dev:develop', { ...h.playbooks.get('dev:develop')!, project: 'q' });
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Again' }).refused).toBe('Playbook dev:develop has moved to another project. Move it back in Settings to start a session in this work item.');
+    expect(h.store.sessions.sessionsFor(1).at(-1)!.id).toBe(task);
+    expect(h.item(1).status).toBe('blocked');
+  });
+
   it("starts in the harness of the work item's latest session unless another is chosen, and a Codex start in the sessions' own options", () => {
     const h = new Rig({ settings: settings({ harness: 'codex' }) });
 

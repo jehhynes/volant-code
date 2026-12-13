@@ -337,7 +337,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
       waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, harness: itemHarness(settings, playbooks, item) }, inputs.now) : [],
       reopenable: reopenRefusal(item, siblings, ticket) === null,
-      playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
+      playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, ticket.project, playbooks) : [],
       ...((elsewhere) => (elsewhere === null ? {} : { startElsewhere: elsewhere }))(startElsewhere(item, ticket, stored.length)),
       ...((why) => (why === null ? {} : { onlyHere: why }))(onlyHere(item, ticket, stored.length)),
       ...((worked) => (worked === null ? {} : { workedIn: worked }))(workedIn(ticket)),
@@ -355,7 +355,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       const triagesOf = poolTriages.get(ticket.id) ?? [];
       const triage = triagesOf.at(-1) ?? null;
 
-      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks), repository: ticketRepository(settings, ticket, inputs.repoFolders) };
+      return { ticket, triage, focus: effectiveFocus(triagesOf, ticket.url), links: links.get(ticket.id) ?? [], returned: returned(ticketItems.get(ticket.id) ?? [], triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, ticket.project, playbooks), repository: ticketRepository(settings, ticket, inputs.repoFolders) };
     }),
   };
 }

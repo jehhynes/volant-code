@@ -49,4 +49,16 @@ describe('start-draft', () => {
 
     expect(startDraft(deps(h), 1, null)).toMatchObject({ playbook: 'dev:question', guidance: 'Be brief.', startChoice: { effort: 'high' }, mode: 'terminal' });
   });
+
+  it("offers the ticket's project's playbooks, with no prompt, once settings moved its playbook to another project", () => {
+    const h = new Rig();
+    h.triaged(h.poll(issue('1'))[0], 'dev:question');
+    h.store.work.updateWorkItem(1, { status: 'queued', guidance: 'Be brief.' });
+    h.playbooks.set('dev:question', { ...h.playbooks.get('dev:question')!, project: 'q' });
+
+    const draft = startDraft(deps(h), 1, null);
+
+    expect(draft).toMatchObject({ playbook: 'dev:question', guidance: 'Be brief.', prompt: null });
+    expect('playbooks' in draft && draft.playbooks.map((one) => one.name)).toEqual(['dev:develop']);
+  });
 });

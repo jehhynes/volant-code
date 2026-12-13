@@ -87,9 +87,9 @@ export function markedDone(item: Pick<WorkItem, 'id' | 'status'> | null, event: 
 
 export interface StartRecords {
   item: Pick<WorkItem, 'id' | 'status' | 'playbook' | 'taskPrompt'> | null;
-  /** The work item's ticket, whose source decides the playbooks a start may choose; null with no work item. */
-  ticket: Pick<Ticket, 'source'> | null;
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
+  /** The work item's ticket, whose source and project decide the playbooks a start may choose; null with no work item. */
+  ticket: Pick<Ticket, 'source' | 'project'> | null;
+  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>;
 }
 
 /** What Start writes before it queues the work item: the guidance, the playbook and an edited prompt. */
@@ -118,7 +118,7 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
   const own = ownPrompt(item) !== null;
 
   const chosen = event.playbook ?? null;
-  const playbook = playbookRefusal(item.playbook, ticket.source, chosen, playbooks);
+  const playbook = playbookRefusal(item.playbook, ticket.source, chosen, ticket.project, playbooks);
 
   if (playbook !== null) {
     return { refused: playbook };
@@ -131,9 +131,9 @@ export function start({ item, ticket, playbooks }: StartRecords, event: Extract<
 
 export interface ChangeStartRecords {
   item: Pick<WorkItem, 'id' | 'status' | 'playbook' | 'guidance' | 'startChoice' | 'mode'> | null;
-  /** The work item's ticket, whose source decides the playbooks it may run; null with no work item. */
-  ticket: Pick<Ticket, 'source'> | null;
-  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>;
+  /** The work item's ticket, whose source and project decide the playbooks it may run; null with no work item. */
+  ticket: Pick<Ticket, 'source' | 'project'> | null;
+  playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name' | 'project'>>;
   /** How many sessions the work item had, a setup session among them. */
   sessions: number;
 }
@@ -162,7 +162,7 @@ export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRe
     return { refused: START_CHANGE_LATE };
   }
 
-  const refused = playbookRefusal(item.playbook, ticket.source, event.playbook, playbooks);
+  const refused = playbookRefusal(item.playbook, ticket.source, event.playbook, ticket.project, playbooks);
 
   if (refused !== null) {
     return { refused };

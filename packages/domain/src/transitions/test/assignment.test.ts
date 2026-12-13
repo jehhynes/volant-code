@@ -42,7 +42,7 @@ const PLAYBOOKS = new Map<string, Pick<Playbook, 'kind' | 'name'>>([
 ]);
 
 function pool(change: Partial<PickRecords> = {}): PickRecords {
-  return { ticket: { id: 4, source: 'acme', pool: true }, open: false, triages: [{ id: 20, playbook: 'support:case', endedAt: NOW - 10 }], playbooks: PLAYBOOKS, ...change };
+  return { ticket: { id: 4, source: 'acme', project: 'acme', pool: true }, open: false, triages: [{ id: 20, playbook: 'support:case', endedAt: NOW - 10 }], playbooks: PLAYBOOKS, ...change };
 }
 
 describe('poll', () => {
@@ -266,7 +266,7 @@ describe('pick', () => {
     const event = { type: 'pick', ticketId: 4 } as const;
 
     expect(pick(pool({ ticket: null, open: true }), event, NOW)).toEqual({ refused: 'The ticket is not in the pool.' });
-    expect(pick(pool({ ticket: { id: 4, source: 'acme', pool: false }, open: true }), event, NOW)).toEqual({ refused: 'The ticket is not in the pool.' });
+    expect(pick(pool({ ticket: { id: 4, source: 'acme', project: 'acme', pool: false }, open: true }), event, NOW)).toEqual({ refused: 'The ticket is not in the pool.' });
     expect(pick(pool({ open: true, triages: [] }), event, NOW)).toEqual({ refused: 'The ticket already has a work item.' });
     expect(pick(pool({ triages: [{ id: 20, playbook: null, endedAt: null }] }), event, NOW)).toEqual({ refused: 'The ticket has no triage result yet.' });
     expect(retriagePool(pool({ open: true }))).toEqual({ refused: 'The ticket already has a work item.' });
