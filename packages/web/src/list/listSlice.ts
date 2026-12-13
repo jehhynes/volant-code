@@ -470,8 +470,12 @@ export function listSlice(
     harnessesOf: (row: PageRow): readonly HarnessDescriptor[] => headerOfRow(row)?.harnesses ?? NO_HARNESSES,
     /** The header of the environment the page shows a work item of, else the page's own: its harnesses name that work item's sessions. */
     shownHeader: (): PageHeader | null => headerAt(shownAddress()),
-    /** The page's title. */
-    title: (): string => 'Volant Code',
+    /** The page's title, naming the environment whose page it is, so the window says which server it shows. */
+    title: (): string => {
+      const own = environments.all().find((one) => one.environment.own);
+
+      return own === undefined ? 'Volant Code' : `Volant Code · ${environmentName(own.environment)}`;
+    },
     /** The first row waiting on you in Blocked on you, which the empty conversation pane offers, with its environment (null for the page's own). */
     firstBlocked: (): { workItemId: number; title: string; environment: string | null } | null => {
       const blocked = slice.get().groups.find((group) => group.key === 'blocked')?.rows.find((one) => one.workItemId !== null && one.stripe !== null);

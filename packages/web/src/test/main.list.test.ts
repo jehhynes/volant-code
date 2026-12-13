@@ -57,11 +57,11 @@ describe('the page in use', () => {
   await rendered();
 };
 
-  it('titles the page Volant Code without a count of the Blocked on you rows', async () => {
+  it('titles the page Volant Code and its environment, without a count of the Blocked on you rows', async () => {
     const { page, source } = start();
 
     await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(4)]), listGroup('review', [listRow(5)])] });
-    expect(document.title).toBe('Volant Code');
+    expect(document.title).toBe('Volant Code · This computer');
     page.close();
   });
   it("runs the selected work item's row actions from the header: the main button, Stop session and Delete after their question, and Snooze with a choice", async () => {
