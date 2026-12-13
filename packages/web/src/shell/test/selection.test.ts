@@ -41,4 +41,36 @@ describe('the selection across environments', () => {
     sent[2]!.answer(200);
     await vi.waitFor(() => expect(answered).toEqual([[{ workItemId: 2, sessionId: null }, 'taken']]));
   });
+
+  it('shows the failed open when a new stream refuses the work item shown, though the page chose it again while it showed', async () => {
+    const sent: Array<(status: number) => void> = [];
+    const answered: string[] = [];
+    const shown: Target = { workItemId: 1, sessionId: null };
+    let key = pageKey('k');
+    const selection = selectionSlice(new Store(), {
+      key: () => key,
+      shown: () => shown,
+      send: () => new Promise((resolve) => sent.push((status) => resolve({ status, error: status === 200 ? '' : 'Unknown work item 1.' }))),
+      answered: (_target, outcome) => void answered.push(outcome),
+    });
+
+    selection.start(1);
+    selection.ask();
+    sent[0]!(200);
+    await vi.waitFor(() => expect(answered).toEqual(['taken']));
+    selection.hello(1);
+
+    // The row shown, chosen again, needs no select.
+    selection.choose(shown, false);
+    selection.settle();
+    expect(sent).toHaveLength(1);
+
+    key = pageKey('k2');
+    selection.rebind();
+    selection.ask();
+    sent[1]!(403);
+    await vi.waitFor(() => expect(answered).toEqual(['taken', 'lost']));
+    expect(selection.placeholder()).toEqual({ workItemId: 1, error: 'Unknown work item 1.' });
+  });
 });
+

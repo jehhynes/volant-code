@@ -10,6 +10,7 @@ import { itemRowKey } from '../list/listState.js';
 import { LIST_HASH, workHash } from './route.js';
 import type { Answered, SelectionSlice, Target } from './selection.js';
 import type { Toast } from './toast.js';
+import type { SessionSlice } from '../conversation/sessionSlice.js';
 
 /** The owners a select's answer and a failed open's controls change. */
 export interface SelectAnswerOwners {
@@ -19,6 +20,7 @@ export interface SelectAnswerOwners {
   readonly list: Pick<List, 'focusRow' | 'closeRowMenus'>;
   readonly layout: Pick<PageLayoutSlice, 'listChosen'>;
   readonly toast: Pick<Toast, 'refuse'>;
+  readonly session: Pick<SessionSlice, 'clear'>;
   /** Back to the list on a phone (browserHistory.ts). */
   back(): void;
   /** The work item shown was deleted (browserHistory.ts). */
@@ -66,6 +68,8 @@ export function selectAnswers(owners: SelectAnswerOwners): SelectAnswers {
 
       if (outcome !== 'taken') links.refused(asked.workItemId);
       if (outcome !== 'taken' && rowControl.waitsFor(askedRow)) rowControl.take();
+      // The conversation kept through the reconnect is not the server's: the failed open shows in its place, and Back finds none.
+      if (outcome === 'lost') owners.session.clear();
 
       if (outcome === 'refused') {
         // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.

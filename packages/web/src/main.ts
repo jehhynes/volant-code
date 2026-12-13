@@ -33,7 +33,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const page = pageFeatures(root, shell, deps, { store, browseStore, focus, signal }, { answered: (asked, outcome, error) => answers.answered(asked, outcome, error), event: (environment, type, raw) => onEvent(environment, type, raw) });
   const { layout, link, session, listed, selection, rowControl, opened, routing, selecting, tabs, choice, workTabs, links, list, composer, toast } = page;
   // A select's answer and a failed open's controls (selectAnswers.ts).
-  const answers = selectAnswers({ selection, links, rowControl, list, layout, toast, back: () => browsing.back(), deleted: (workItemId, environmentId) => browsing.deleted(workItemId, environmentId), routeId: (address) => page.environments.routeId(address) });
+  const answers = selectAnswers({ selection, links, rowControl, list, layout, toast, session, back: () => browsing.back(), deleted: (workItemId, environmentId) => browsing.deleted(workItemId, environmentId), routeId: (address) => page.environments.routeId(address) });
   // The address and the browser's history (browserHistory.ts), and a phone's Back.
   const browsing = browserHistory(root, shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, cover: page.cover, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
   // Every event of the page's stream (streamEvents.ts).

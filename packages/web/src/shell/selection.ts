@@ -47,8 +47,11 @@ interface Selection {
 
 const SHOWN: Shows = { as: 'shown' };
 
-/** How a select's answer ended: taken; refused, the placeholder showing why; refused under the shown head, which stays; or for an earlier choice. */
-export type Answered = 'taken' | 'failed' | 'refused' | 'late';
+/**
+ * How a select's answer ended: taken; refused, the placeholder showing why; the server refused the work item shown, asked again on a new
+ * stream, the placeholder showing why in its place; refused under the shown head, which stays; or for an earlier choice.
+ */
+export type Answered = 'taken' | 'failed' | 'lost' | 'refused' | 'late';
 
 export interface SelectionDeps {
   /** The page key of the stream; null before its `hello`. */
@@ -118,9 +121,10 @@ export function selection(store: Store, deps: SelectionDeps) {
       if (answer.status === 200) {
         outcome = 'taken';
         update({ request: null, bound: asked });
-      } else if (current !== null && same(current.target, asked) && current.shows.as === 'opening') {
-        // The refusal replaces the view, for the work item asked for, until Try again or Back to the list; it is not asked again meanwhile.
-        outcome = 'failed';
+      } else if (current !== null && same(current.target, asked) && (current.shows.as === 'opening' || (current.shows.as === 'shown' && answer.status !== 0))) {
+        // The refusal replaces the view, for the work item asked for, until Try again or Back to the list; it is not asked again meanwhile. The
+        // work item shown, which the server refused when asked again on a new stream, is no longer the server's.
+        outcome = current.shows.as === 'opening' ? 'failed' : 'lost';
         update({ request: null, bound: asked, chosen: { target: current.target, shows: { as: 'opening', error: answer.error } } });
       } else if (current !== null && same(current.target, asked)) {
         // Another conversation or session of the shown work item's dropdown: the shown one stays.
@@ -194,7 +198,8 @@ export function selection(store: Store, deps: SelectionDeps) {
       const asked = target();
 
       if (asked !== null && same(deps.shown(), asked) && now.request === null && (now.bound === null || same(now.bound, asked))) {
-        update({ bound: asked });
+        // A choice of what the server shows needs no scope to show, so a later refusal of it reads as the shown one's.
+        update({ bound: asked, ...(now.chosen?.shows.as === 'under-head' ? { chosen: { target: asked, shows: SHOWN } } : {}) });
       } else {
         ask();
       }

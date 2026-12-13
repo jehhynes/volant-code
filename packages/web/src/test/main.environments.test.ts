@@ -746,7 +746,7 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("binds a reconnected stream before it selects the open work item again, shows no other project's rows meanwhile, and opens nothing when the bind is refused", async () => {
+  it("binds a reconnected stream before it selects the open work item again, shows no other project's rows meanwhile, and opens nothing when the bind is refused, and shows the failed open when the select is", async () => {
     localStorage.setItem('volant.projects', JSON.stringify(['contoso']));
 
     const { page, own, laptop } = await start();
@@ -781,15 +781,42 @@ describe('a page that reaches two environments', () => {
     act(() => hold!({ status: 200, body: { projects: ['contoso'] } }));
     hello('k2', 'contoso');
     await vi.waitFor(() => expect(sent('/select', 'k2').map((one) => one.body['workItemId'])).toEqual([2]));
+    const shown = { ...scope, key: 'k2', title: 'contoso work', workItemId: 2, workItem: { ...scope.workItem, workItemId: 2, title: 'contoso work' } };
+    act(() => own.emit('scope', { scope: shown }));
+    act(() => own.emit('hello', { key: 'k2', scope: shown, sessions: [session()], items: [], more: false, state: null, artifacts: [] }));
+    await rendered();
+    const title = () => root.querySelector('#head .header:not(.opening-head) .title')?.textContent ?? null;
 
-    // A refused bind on the next reconnect opens nothing.
+    // A refused bind on the next reconnect opens nothing, and keeps the conversation for the next stream to select again.
     hello('k3', 'acme');
     await rendered();
     await vi.waitFor(() => expect(sent('/page-projects', 'k3')).toHaveLength(1));
+    expect(title()).toBe('contoso work');
     act(() => hold!({ status: 403, body: { error: "This page's connection to the server ended, so that was not done." } }));
     await rendered();
     expect(sent('/select', 'k3')).toEqual([]);
     expect(rows()).not.toContain('item:1');
+    expect(title()).toBe('contoso work');
+    expect(root.querySelector('#panel .opening-failed')).toBeNull();
+
+    // A select the server refuses on the next stream, as for a work item deleted meanwhile, ends the kept conversation: the failed open shows,
+    // and Back finds none to return to.
+    const deleted = 'Unknown work item 2.';
+    const bound = answer;
+    answer = (url) => (url.endsWith('/select') ? Promise.resolve({ status: 403, body: { error: deleted } }) : bound(url));
+    hello('k4', 'contoso');
+    await vi.waitFor(() => expect(sent('/page-projects', 'k4')).toHaveLength(1));
+    act(() => hold!({ status: 200, body: { projects: ['contoso'] } }));
+    await vi.waitFor(() => expect(sent('/select', 'k4')).toHaveLength(1));
+    await rendered();
+    await vi.waitFor(() => expect(root.querySelector('#panel .opening-why')?.textContent).toBe(deleted));
+    expect(root.querySelector('[data-action="open-retry"]')).not.toBeNull();
+    expect(title()).toBeNull();
+
+    await click('[data-action="open-back"]');
+    expect(root.querySelector('#panel .opening-failed')).toBeNull();
+    expect(title()).toBeNull();
+    expect(sent('/select', 'k4')).toHaveLength(1);
     page.close();
   });
 
