@@ -45,7 +45,7 @@ export interface HarnessModel {
   model?: string;
   /** Its `ModelProvider` ID; absent when the module cannot place it. */
   provider?: string;
-  /** Its family, such as `opus`, for generations and following the newest. */
+  /** Its family, such as `opus`, for showing and following the newest. */
   family?: string;
   generation?: string;
   /** A native alias that follows its family's newest, such as Claude's `opus`. */
@@ -93,19 +93,15 @@ export interface ModelChoice {
 
 /**
  * What decides whether a harness model shows: an alias, which lists never show; not for coding; hidden by its harness; the operator's switch
- * on it or on its model provider; served through an endpoint by another company; an older generation; the newest; every generation shown.
+ * on it or on its model provider; served through an endpoint by another company; an older generation; the newest.
  */
-export const SHOWN_RULES = ['alias', 'not-coding', 'harness-hidden', 'you', 'provider', 'endpoint', 'older', 'newest', 'every'] as const;
+export const SHOWN_RULES = ['alias', 'not-coding', 'harness-hidden', 'you', 'provider', 'endpoint', 'older', 'newest'] as const;
 export type ShownRule = (typeof SHOWN_RULES)[number];
 
 export type ShownModel = HarnessModel & { shown: boolean; rule: ShownRule };
 
 /** The speed of a harness model's standard tier, which asks for no faster one. */
 export const STANDARD_SPEED = 'standard';
-
-/** `models.generations`: show only each family's newest, or every generation. */
-export const GENERATIONS = ['newest', 'every'] as const;
-export type Generations = (typeof GENERATIONS)[number];
 
 /** A switch's stored value on a harness model or a model provider; absent means the rule below decides. */
 export const SHOWN_VALUES: readonly string[] = ['shown', 'hidden'];

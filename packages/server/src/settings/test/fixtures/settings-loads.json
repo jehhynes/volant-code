@@ -14,8 +14,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -129,8 +128,7 @@
         "models": {
           "default": {
             "harness": "codex"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -222,8 +220,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -320,8 +317,7 @@
         "models": {
           "default": {
             "harness": "codex"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -433,8 +429,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -539,8 +534,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -632,8 +626,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -727,8 +720,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -825,8 +817,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -918,8 +909,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -1016,8 +1006,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -1112,8 +1101,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -1275,8 +1263,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -1521,8 +1508,7 @@
         "models": {
           "default": {
             "harness": "codex"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {
@@ -1686,8 +1672,7 @@
         "models": {
           "default": {
             "harness": "claude"
-          },
-          "generations": "newest"
+          }
         },
         "harnesses": {
           "claude": {

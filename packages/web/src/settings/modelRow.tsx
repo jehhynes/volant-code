@@ -31,15 +31,14 @@ export interface ChoicePaths {
 export function settingsHarnesses(state: EditorState): PickerHarness[] {
   const states: readonly HarnessState[] = state.harnessStatus.states ?? [];
   const draft = state.value ?? {};
-  const generations = getAt(draft, 'models.generations') === 'every' ? 'every' : 'newest';
 
   return state.config.harnesses.map((id) => {
     const found = states.find((one) => one.id === id);
     // A harness that is not Ready says why, Signed out too, as its card does.
     const reason = found === undefined || found.status === 'ready' || found.status === 'checking' ? null : (found.reason ?? null);
     const own = getAt(draft, `harnesses.${id}`);
-    // Models shown as the draft's switches and generations give them, as the card's Models list shows them before Save.
-    const models = found?.models === undefined ? null : modelsShown(found.models.models, shownSwitches(isObject(own) ? own : {}), generations, found.ownProvider);
+    // Models shown as the draft's switches give them, as the card's Models list shows them before Save.
+    const models = found?.models === undefined ? null : modelsShown(found.models.models, shownSwitches(isObject(own) ? own : {}), found.ownProvider);
 
     return {
       id,

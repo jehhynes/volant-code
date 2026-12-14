@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itemHarness, playbookHarness } from '../starts.js';
 import type { Playbook } from '../../settings/playbook.js';
 
-const settings = { models: { default: { harness: 'claude' }, generations: 'newest' as const } };
+const settings = { models: { default: { harness: 'claude' } } };
 const task = (harness: string | null): Playbook => ({ name: 'dev:develop', description: 'Develop', kind: 'task', autoStart: false, requiresWorktree: false, harness, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, returnOf: [], focus: null, template: 'Develop.' });
 const playbooks = new Map<string, Playbook>([['dev:develop', task('codex')], ['dev:any', { ...task(null), name: 'dev:any' }]]);
 

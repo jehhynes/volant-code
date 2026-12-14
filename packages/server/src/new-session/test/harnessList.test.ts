@@ -23,7 +23,7 @@ function harness(label: string): HarnessKind {
 }
 
 const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'beta', id, label: id.toUpperCase(), coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
-const CONFIG = { settings: { triage: { model: '' }, models: { default: { harness: 'acme' }, generations: 'newest' }, harnesses: { beta: { model: 'b-0', models: { 'b-x': 'hidden' } } } }, playbooks: new Map() } as unknown as Config;
+const CONFIG = { settings: { triage: { model: '' }, models: { default: { harness: 'acme' } }, harnesses: { beta: { model: 'b-0', models: { 'b-x': 'hidden' } } } }, playbooks: new Map() } as unknown as Config;
 
 describe('the New session harness list', () => {
   it("offers the harnesses a manual start may use, with each one's shown models, then its configured model", async () => {
@@ -67,7 +67,7 @@ describe('the New session harness list', () => {
     harnesses.add('beta', harness('Beta'));
 
     const lists: Record<string, HarnessModels> = { beta: { from: 'listed', at: 1, providers: [], models: [model('b', { alias: true, family: 'b', label: 'B latest' }), model('b-2', { family: 'b' })] } };
-    const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' }, generations: 'newest' }, harnesses: { beta: { model: 'b' } } } } as unknown as Config;
+    const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' } }, harnesses: { beta: { model: 'b' } } } } as unknown as Config;
     const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined };
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));
@@ -83,7 +83,7 @@ describe('the New session harness list', () => {
     const lists: Record<string, HarnessModels> = {
       beta: { from: 'listed', at: 1, providers: [], models: [model('c', { alias: true, family: 'c' }), model('c-3', { family: 'c', generation: '3' }), model('c-2', { family: 'c', generation: '2' }), model('d-1', { family: 'd' }), model('e')] },
     };
-    const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' }, generations: 'every' }, harnesses: { beta: { model: { follow: 'c' }, effort: 'high', speed: 'fast' } } } } as unknown as Config;
+    const config = { ...CONFIG, settings: { ...CONFIG.settings, models: { default: { harness: 'beta' } }, harnesses: { beta: { model: { follow: 'c' }, effort: 'high', speed: 'fast', models: { 'c-2': 'shown' } } } } } as unknown as Config;
     const detection = { status: () => 'ready' as const, reason: () => null, modelList: (id: string) => lists[id] ?? null, settled: async () => undefined };
     const [list] = harnessListRoutes(harnesses, () => config, detection);
     const reply = declared(HARNESS_LIST, await list!.answer({}, { key: 'page', remote: false }));

@@ -260,7 +260,6 @@ export function composeServices(parts: ServiceParts): Services {
 
       return kind === undefined ? Promise.reject(new Error(`${id} is not registered.`)) : kind.models(values);
     },
-    generations: () => config.current().settings.models.generations,
     ...(parts.listed === undefined ? {} : { listed: parts.listed }),
     // A status change re-runs the queue; one before the services start is applied when they do.
     changed: () => {

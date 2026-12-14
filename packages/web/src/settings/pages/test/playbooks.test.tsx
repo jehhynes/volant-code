@@ -276,8 +276,8 @@ describe('Settings playbooks', () => {
       models: { from: 'listed', at: 1_000, providers: [{ id: 'openai', label: 'OpenAI' }], models },
     });
 
-    // Every generation shows, so an older one can be picked.
-    answers['page-settings-read'] = { status: 200, body: config({ ...file, models: { ...file.models, generations: 'every' } }, { inUse: { 'dev:build': 2 } }) };
+    // The older generation's own switch shows it, so it can be picked.
+    answers['page-settings-read'] = { status: 200, body: config({ ...file, harnesses: { ...file.harnesses, codex: { ...file.harnesses.codex, models: { 'gpt-6.1': 'shown' } } } }, { inUse: { 'dev:build': 2 } }) };
     answers['harnesses/status'] = { status: 200, body: { harnesses: [state('claude', []), state('codex', [model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], defaultEffort: 'medium', isDefault: true }), model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' })])] } };
     await open();
     entry('build').click();

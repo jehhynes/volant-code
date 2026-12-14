@@ -64,7 +64,7 @@ export function settings(
   return {
     plugins: [],
     sessions: { ...DEFAULT_SETTINGS.sessions, ...patch.sessions },
-    models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness }, generations: DEFAULT_SETTINGS.models.generations },
+    models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness } },
     harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, model: SETTINGS_MODELS[id] ?? '', ...patch.harnesses?.[id] }])),
     triage: { ...DEFAULT_SETTINGS.triage, ...patch.triage },
     repos: patch.repos ?? [

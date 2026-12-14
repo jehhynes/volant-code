@@ -62,7 +62,7 @@ function setup(models?: DetectionDeps['models'], listed?: DetectionDeps['listed'
     env: { PATH: '/usr/bin' },
     osHome: '/home/me',
     find,
-    ...(models === undefined ? {} : { models, generations: () => 'newest' as const }),
+    ...(models === undefined ? {} : { models }),
     ...(listed === undefined ? {} : { listed }),
     changed,
     launchChanged,

@@ -70,12 +70,9 @@ describe('parseSettings', () => {
     });
   });
 
-  it('refuses a Models shown switch other than shown or hidden, and generations other than newest or every', () => {
-    expect(parseIssues(JSON.stringify({ harnesses: { codex: { models: { 'gpt-6.1-sol': 'maybe' } } }, models: { generations: 'all' } }), HARNESSES)).toMatchObject({
-      errors: expect.arrayContaining([
-        expect.objectContaining({ path: 'harnesses.codex.models.gpt-6.1-sol', message: 'harnesses.codex.models.gpt-6.1-sol must be one of shown, hidden.' }),
-        expect.objectContaining({ path: 'models.generations' }),
-      ]),
+  it('refuses a Models shown switch other than shown or hidden', () => {
+    expect(parseIssues(JSON.stringify({ harnesses: { codex: { models: { 'gpt-6.1-sol': 'maybe' } } } }), HARNESSES)).toMatchObject({
+      errors: [expect.objectContaining({ path: 'harnesses.codex.models.gpt-6.1-sol', message: 'harnesses.codex.models.gpt-6.1-sol must be one of shown, hidden.' })],
     });
   });
 
@@ -84,7 +81,7 @@ describe('parseSettings', () => {
       settings: {
         plugins: [],
         sessions: { concurrency: 2, nodePath: 'node', artifactsFolder: '', autoStart: true },
-        models: { default: { harness: 'claude' }, generations: 'newest' },
+        models: { default: { harness: 'claude' } },
         harnesses: { claude: { model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto', mode: 'terminal', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto' } },
         triage: { harness: '', model: '', effort: '', concurrency: 2, timeoutSeconds: 180 },
         repos: [],
@@ -122,6 +119,7 @@ describe('parseSettings', () => {
       JSON.stringify({
         plugins: { forum: { path: '~/plugins/forum' }, desk: { path: '~\\plugins\\desk', board: 7 } },
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
+        // The retired models.generations loads without a warning.
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
@@ -138,7 +136,7 @@ describe('parseSettings', () => {
       settings: {
         plugins: [{ id: 'forum', path: '~/plugins/forum', options: {} }, { id: 'desk', path: '~\\plugins\\desk', options: { board: 7 } }],
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
-        models: { default: { harness: 'codex' }, generations: 'every' },
+        models: { default: { harness: 'codex' } },
         harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
         triage: { harness: '', model: 'claude-sonnet-5', effort: '', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets', project: 'p' }],

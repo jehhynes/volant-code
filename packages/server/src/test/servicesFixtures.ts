@@ -109,7 +109,7 @@ export function config({ harness, harnesses, ...sessions }: Partial<Settings['se
     settings: {
       ...DEFAULT_SETTINGS,
       sessions: { ...DEFAULT_SETTINGS.sessions, ...sessions },
-      models: { default: { harness: harness ?? DEFAULT_SETTINGS.models.default.harness }, generations: DEFAULT_SETTINGS.models.generations },
+      models: { default: { harness: harness ?? DEFAULT_SETTINGS.models.default.harness } },
       harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...harnesses?.[id] }])),
       repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
       sources: { github: { project: 'p', kind: 'github', pollIntervalSeconds: 300, repository: '', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },

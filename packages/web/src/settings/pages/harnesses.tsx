@@ -2,10 +2,10 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
-import { MODELS_DEFAULT_FIELDS, MODELS_FIELDS } from '@volant/domain/settings/sections';
+import { MODELS_DEFAULT_FIELDS } from '@volant/domain/settings/sections';
 import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain/harnesses/harness';
 import { familyNewest, modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
-import { GENERATIONS, type Generations, type ShownModel } from '@volant/shared/models';
+import type { ShownModel } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { device } from '../../shell/deviceStorage.js';
@@ -115,7 +115,6 @@ function harnessSections(state: EditorState, page: string): Section[] {
   return [
     { heading: '', block: 'harness-head', fields: [{ ...declaredAt(MODELS_DEFAULT_FIELDS, 'models.default', 'harness'), ...(fallback === undefined ? {} : { placeholder: fallback }), options }] },
     ...state.config.harnesses.map((harness) => cardSection(state, harness)),
-    { heading: '', fields: [declaredAt(MODELS_FIELDS, 'models', 'generations')] },
   ];
 }
 
@@ -385,13 +384,6 @@ function HarnessSwitch({ shown, name, on }: { shown: FieldView; name: string; on
   );
 }
 
-/** The draft's `models.generations`, else its default. */
-function generations(state: EditorState): Generations {
-  const set = getAt(state.value ?? {}, 'models.generations');
-
-  return GENERATIONS.find((one) => one === set) ?? 'newest';
-}
-
 /** A model or provider switch: a label, so a press on the drawn switch or its `children` flips it, with a touch target as the card head's On switch has. */
 function ShownSwitch({ checked, label, onChange, children }: { checked: boolean; label: string; onChange: (checked: boolean) => void; children?: ComponentChildren }) {
   const control = (
@@ -435,11 +427,11 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
   const [hideOlder, setHideOlder] = useState(() => device.read(`${SHOW_OLDER_KEY}${id}`) === null);
   const newest = familyNewest(list.models);
   const older = (model: ShownModel): boolean => model.family !== undefined && !newest.has(model.id);
-  const listed = modelsShown(list.models, switches, generations(state), found.ownProvider).filter((model) => model.rule !== 'alias' && model.rule !== 'not-coding' && model.rule !== 'harness-hidden');
+  const listed = modelsShown(list.models, switches, found.ownProvider).filter((model) => model.rule !== 'alias' && model.rule !== 'not-coding' && model.rule !== 'harness-hidden');
   // Hide older generations leaves out each older one but one whose own switch is on, so a model turned on never disappears from the list.
   const rows = listed.filter((model) => !(hideOlder && older(model) && switches.models[model.id] !== 'shown'));
   // What each model shows without its own switch; a model's switch stores only a value that differs, so switching it back removes it.
-  const inherited = new Map(modelsShown(list.models, { models: {}, providers: switches.providers }, generations(state), found.ownProvider).map((model) => [model.id, model.shown]));
+  const inherited = new Map(modelsShown(list.models, { models: {}, providers: switches.providers }, found.ownProvider).map((model) => [model.id, model.shown]));
   const providerLabel = (provider: string | undefined): string => list.providers.find((one) => one.id === provider)?.label ?? provider ?? 'Other';
   const grouped = list.providers.length > 1;
   const known = new Set(list.providers.map((one) => one.id));

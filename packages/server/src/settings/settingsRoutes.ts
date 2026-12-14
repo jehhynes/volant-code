@@ -249,7 +249,7 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations, plugins: PluginSet
 
   return {
     sessions,
-    models: { default: { harness: true }, generations: true },
+    models: { default: { harness: true } },
     harnesses: own,
     plugins: pluginFields,
     triage: true,

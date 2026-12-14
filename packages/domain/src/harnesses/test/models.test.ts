@@ -73,8 +73,8 @@ describe('modelsShown', () => {
   ];
   const rules = (shown: ReturnType<typeof modelsShown>) => shown.map((one) => [one.id, one.shown, one.rule]);
 
-  it('applies eligibility, then generations, hiding other companies through an endpoint', () => {
-    expect(rules(modelsShown(models, shownSwitches({}), 'newest', 'acme'))).toEqual([
+  it('applies eligibility, then the family newest, hiding other companies through an endpoint', () => {
+    expect(rules(modelsShown(models, shownSwitches({}), 'acme'))).toEqual([
       ['alias', false, 'alias'],
       ['big-2', true, 'newest'],
       ['big-1', false, 'older'],
@@ -83,22 +83,21 @@ describe('modelsShown', () => {
       ['gem-4', false, 'endpoint'],
       ['own-2', true, 'newest'],
     ]);
-    expect(modelsShown(models, shownSwitches({}), 'every', 'acme').find((one) => one.id === 'big-1')).toMatchObject({ shown: true, rule: 'every' });
   });
 
   it('keeps the family newest whatever a switch on one generation says, so no older one counts as newest', () => {
     const family = [model('big-2', { family: 'big' }), model('big-1', { family: 'big' })];
 
-    expect(rules(modelsShown(family, shownSwitches({ models: { 'big-2': 'hidden' } }), 'newest', undefined))).toEqual([
+    expect(rules(modelsShown(family, shownSwitches({ models: { 'big-2': 'hidden' } }), undefined))).toEqual([
       ['big-2', false, 'you'],
       ['big-1', false, 'older'],
     ]);
-    expect(rules(modelsShown(family, shownSwitches({ models: { 'big-2': 'shown' } }), 'newest', undefined))).toEqual([
+    expect(rules(modelsShown(family, shownSwitches({ models: { 'big-2': 'shown' } }), undefined))).toEqual([
       ['big-2', true, 'you'],
       ['big-1', false, 'older'],
     ]);
     // A newest the harness hides leaves the next generation the newest that can show.
-    expect(rules(modelsShown([model('big-3', { family: 'big', hidden: true }), ...family], shownSwitches({}), 'newest', undefined)).slice(1)).toEqual([
+    expect(rules(modelsShown([model('big-3', { family: 'big', hidden: true }), ...family], shownSwitches({}), undefined)).slice(1)).toEqual([
       ['big-2', true, 'newest'],
       ['big-1', false, 'older'],
     ]);
@@ -108,7 +107,7 @@ describe('modelsShown', () => {
     const switches = shownSwitches({ models: { 'big-1': 'shown', secret: 'shown', bad: 'maybe' }, providers: { google: 'shown', acme: 'hidden' } });
 
     expect(switches.models).toEqual({ 'big-1': 'shown', secret: 'shown' });
-    expect(rules(modelsShown([...models.slice(1, 3), models[4]!, models[5]!, model('own-1', { provider: 'acme' }), model('own-3', { provider: 'acme' })], { ...switches, models: { ...switches.models, 'own-3': 'shown' } }, 'newest', 'acme'))).toEqual([
+    expect(rules(modelsShown([...models.slice(1, 3), models[4]!, models[5]!, model('own-1', { provider: 'acme' }), model('own-3', { provider: 'acme' })], { ...switches, models: { ...switches.models, 'own-3': 'shown' } }, 'acme'))).toEqual([
       ['big-2', true, 'newest'],
       ['big-1', true, 'you'],
       ['secret', false, 'harness-hidden'],

@@ -84,10 +84,10 @@ export interface SettingsSaved {
 /**
  * The settings.json shape a Settings editor reads and writes, which it sends with each read, check and save: 2 keeps each harness's settings
  * under `harnesses.<id>` and the default harness under `models.default`; 3 adds model references (`{ "follow": family }`) and a playbook's
- * `effort` and `speed`, which an editor of shape 2 would drop. A page of an earlier build sends an earlier shape or none, and the server refuses
- * it rather than write its edits in the earlier shape.
+ * `effort` and `speed`, which an editor of shape 2 would drop; 5 drops `models.generations`, which a paired editor of shape 4 would send. A page
+ * of an earlier build sends an earlier shape or none, and the server refuses it rather than write its edits in the earlier shape.
  */
-export const SETTINGS_SHAPE = 4;
+export const SETTINGS_SHAPE = 5;
 
 /** Why the server refuses a Settings editor of an earlier shape. */
 export const OLDER_SETTINGS_SHAPE = 'Settings changed format. Reload the page, then re-enter your unsaved changes.';

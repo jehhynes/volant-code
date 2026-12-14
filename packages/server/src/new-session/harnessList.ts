@@ -105,7 +105,7 @@ export async function installedHarnesses(harnesses: Pick<Registry<HarnessKind>, 
     const key = kind.settings.launch.model;
     const configured = idOf(values[key]);
     const listed = lists(id);
-    const shown = listed === null ? null : modelsShown(listed.models, shownSwitches(values), settings.models.generations, kind.ownProvider);
+    const shown = listed === null ? null : modelsShown(listed.models, shownSwitches(values), kind.ownProvider);
     const choices: ModelOption[] = listedChoices(shown ?? []);
 
     // A model settings name is offered even when Models shown hides it, but not one the harness hides or that is not for coding.

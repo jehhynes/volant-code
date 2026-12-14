@@ -5,7 +5,7 @@ import { HARNESSES, STUB_HARNESSES } from './harnesses.js';
 const choices = [{ name: 'dev:build', description: 'Build', focus: null }];
 
 /** Triage's settings with `harness`, `model` and `effort` as given, in a file whose default harness is `fallback`. */
-const triage = (fallback: string, harness: string, model: string | { follow: string }, effort = '') => ({ models: { default: { harness: fallback }, generations: 'newest' as const }, triage: { harness, model, effort, concurrency: 1, timeoutSeconds: 60 } });
+const triage = (fallback: string, harness: string, model: string | { follow: string }, effort = '') => ({ models: { default: { harness: fallback } }, triage: { harness, model, effort, concurrency: 1, timeoutSeconds: 60 } });
 
 describe('triageChoice', () => {
   it.each(['claude-sonnet-5-5', 'Claude-opus-4-1', 'sonnet', 'opus[1m]', 'haiku'])('defaults a Claude model %s on Codex', (model) => {

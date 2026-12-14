@@ -7,7 +7,7 @@ import { harnessStatus, startAllowed, statusReason } from '@volant/domain/harnes
 import type { DetectionResult } from '@volant/domain/harnesses/detection';
 import { detectionInputs, harnessEnabled, pathOverride } from '@volant/domain/harnesses/harness';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
-import type { Generations, HarnessModels } from '@volant/shared/models';
+import type { HarnessModels } from '@volant/shared/models';
 import { modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
@@ -42,8 +42,6 @@ export interface DetectionDeps {
   osHome: string;
   /** Reads a harness's model list under its settings (`HarnessKind.models`); without it, no list is read. */
   models?(id: string, values: HarnessValues): Promise<HarnessModels>;
-  /** `models.generations`, which Models shown applies. */
-  generations?(): Generations;
   /** Hears each list read, before the queue reads the statuses, as Settings' model is filled in from it. */
   listed?(id: string, list: HarnessModels): void;
   /** A test's lookup in place of the file system's. */
@@ -375,7 +373,7 @@ export class HarnessDetection {
 
     if (list === undefined || !harnessEnabled(this.deps.values(id)) || !LISTED.has(harnessStatus(true, result, declaration.program.minVersion))) return own;
 
-    const models = modelsShown(list.models, shownSwitches(this.deps.values(id)), this.deps.generations?.() ?? 'newest', declaration.ownProvider);
+    const models = modelsShown(list.models, shownSwitches(this.deps.values(id)), declaration.ownProvider);
 
     return { ...own, models: { from: list.from, at: list.at, ...(list.error === undefined ? {} : { error: list.error }), providers: list.providers, models } };
   }

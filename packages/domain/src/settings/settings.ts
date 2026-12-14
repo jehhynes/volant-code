@@ -10,10 +10,9 @@ import { validBaseName } from '../git/baseName.js';
 import { APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
-import { GENERATIONS, modelRefOf } from '@volant/shared/models';
+import { modelRefOf } from '@volant/shared/models';
 import { characters, isTileColor, MAX_LETTER_CHARS, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
 import type { TileColor } from '@volant/shared/list/workLook';
-import type { Generations } from '@volant/shared/models';
 import type { SourceIdentity } from '../contract/source.js';
 
 export interface SessionSettings {
@@ -32,8 +31,6 @@ export interface SessionSettings {
 /** `models`: the default harness, which playbook and ad-hoc sessions run in unless a playbook names its own. */
 export interface ModelSettings {
   default: { harness: Harness };
-  /** Which generations Models shown offers: each family's newest, or every one. */
-  generations: Generations;
 }
 
 export interface TriageSettings {
@@ -731,6 +728,7 @@ function parseSessions(read: Reader, sessionsIn: Json): SessionSettings {
 function parseModels(read: Reader, modelsIn: Json, harnesses: HarnessDeclarations): ModelSettings {
   const ids = harnesses.map(([id]) => id);
 
+  // `generations` is a retired setting, ignored so a settings.json that still holds it loads.
   read.unknown(modelsIn, ['default', 'generations'], 'models');
 
   const defaults = read.section(modelsIn, 'default', 'models.default');
@@ -740,7 +738,7 @@ function parseModels(read: Reader, modelsIn: Json, harnesses: HarnessDeclaration
   // No registered harness leaves the harness empty, unless the file names one.
   const harness = ids.length === 0 && defaults['harness'] === undefined ? '' : read.choice(defaults, 'harness', 'models.default', ids, ids[0] ?? '');
 
-  return { default: { harness }, generations: read.choice(modelsIn, 'generations', 'models', GENERATIONS, 'newest') as Generations };
+  return { default: { harness } };
 }
 
 /** `harnesses`: each registered harness's object, read through its own declaration. */

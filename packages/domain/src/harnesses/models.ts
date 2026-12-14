@@ -1,4 +1,4 @@
-import type { Generations, HarnessModel, HarnessModels, ModelChoice, ModelPreference, ModelRef, RunningModel, ShownModel, ShownRule, SwitchFields, SwitchRequest } from '@volant/shared/models';
+import type { HarnessModel, HarnessModels, ModelChoice, ModelPreference, ModelRef, RunningModel, ShownModel, ShownRule, SwitchFields, SwitchRequest } from '@volant/shared/models';
 import type { ModelSwitch } from '../contract/conversation.js';
 
 /**
@@ -123,10 +123,10 @@ export function familyNewest(models: readonly HarnessModel[]): Set<string> {
 /**
  * Which of a harness's models the selectors offer, and the rule that decides each, in order: an alias is never listed; a model not for coding or
  * that the harness hides never shows; then the operator's switch on the model, then on its model provider; then a model another company makes
- * served through a configured endpoint is hidden; then `generations`: each family's newest, or every one. `ownProvider` is the model provider
+ * served through a configured endpoint is hidden; then only each family's newest shows. `ownProvider` is the model provider
  * the harness's own sign-in serves.
  */
-export function modelsShown(models: readonly HarnessModel[], switches: ShownSwitches, generations: Generations, ownProvider: string | undefined): ShownModel[] {
+export function modelsShown(models: readonly HarnessModel[], switches: ShownSwitches, ownProvider: string | undefined): ShownModel[] {
   const newest = familyNewest(models);
 
   return models.map((model) => {
@@ -144,7 +144,6 @@ export function modelsShown(models: readonly HarnessModel[], switches: ShownSwit
 
     if (group !== undefined) return decided(group === 'shown', 'provider');
     if (model.via === 'endpoint' && model.provider !== undefined && model.provider !== ownProvider) return decided(false, 'endpoint');
-    if (generations === 'every') return decided(true, 'every');
 
     return model.family === undefined || newest.has(model.id) ? decided(true, 'newest') : decided(false, 'older');
   });
