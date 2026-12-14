@@ -708,13 +708,13 @@ describe('a page that reaches two environments', () => {
     await rendered();
     expect(boxes().map((one) => one.getAttribute('aria-checked'))).toEqual(['false', 'true']);
 
-    // Closing the menu, then the row, keeps the project hidden, and the filter pressed.
+    // Closing the menu, then the row, keeps the project hidden: the filter is no longer pressed, but its dot and name say a filter applies.
     await click('.search-row [data-action="project-select"]');
     expect(boxes()).toEqual([]);
     await click('[data-action="list-search"]');
     expect(root.querySelector('.search-row')).toBeNull();
     expect(rows()).toEqual(['item:env-b/1']);
-    expect([filter().getAttribute('aria-pressed'), filter().getAttribute('aria-expanded')]).toEqual(['true', 'false']);
+    expect([filter().getAttribute('aria-pressed'), filter().getAttribute('aria-expanded'), filter().getAttribute('aria-label'), filter().querySelector('.unread-dot, .project-waiting') !== null]).toEqual(['false', 'false', 'Filter, applied', true]);
 
     // A row checks its project again, and the menu stays open.
     await click('[data-action="list-search"]');
@@ -817,6 +817,8 @@ describe('a page that reaches two environments', () => {
     // The saved set goes whole, a key no machine reports included; the laptop, of an earlier build, takes no bind.
     await vi.waitFor(() => expect(binds()).toEqual([['k', ['acme', 'gone']]]));
     expect(root.querySelector('[data-action="list-search"] .project-waiting')).not.toBeNull();
+    // A hidden project is an applied filter: the button says so and keeps its dot, but looks pressed only while its row is open.
+    expect([root.querySelector('[data-action="list-search"]')?.getAttribute('aria-pressed'), root.querySelector('[data-action="list-search"]')?.getAttribute('aria-label')]).toEqual(['false', 'Filter, applied']);
     await click('[data-action="list-search"]');
     expect(root.querySelector('[data-action="project-select"]')?.getAttribute('aria-label')).toBe('Projects: 1 of 2 projects');
     expect(root.querySelector('[data-action="project-select"] .project-waiting')).not.toBeNull();

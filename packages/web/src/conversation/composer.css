@@ -12,6 +12,11 @@
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
   }
+  /* Stop ends the turn, so it reads as destructive: a soft danger tint and a square in the error colour, set apart from Send's blue without a
+     heavy red block (operator decision 2026-12-14). */
+  & .send.stop { color: var(--vc-error); background: color-mix(in srgb, var(--vc-danger) 16%, transparent);
+    @media (hover: hover) { &:hover:not(:disabled) { background: color-mix(in srgb, var(--vc-danger) 26%, transparent); } }
+  }
 }
 .composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
 /* The footer's two clusters: the message tools and the context meter on the left, which never shrink under their buttons, and the mic and Send

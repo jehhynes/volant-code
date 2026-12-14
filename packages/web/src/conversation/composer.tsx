@@ -236,7 +236,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class="composer-mic">{view.mic === null ? null : <MicButton {...view.mic} />}</span>
             {/* A press on Send or Stop leaves the focus in the box, so you can go on typing; Tab still reaches it. */}
             {view.button?.hidden === true ? null : <button
-              class={view.button === null ? 'send' : 'send send-text'}
+              class={view.button === null ? (view.stop ? 'send stop' : 'send') : 'send send-text'}
               type="button"
               data-tip={view.stop ? 'Stop' : (view.button?.title ?? 'Send (Enter)')}
               aria-label={view.stop ? 'Stop' : (view.button?.label ?? 'Send')}

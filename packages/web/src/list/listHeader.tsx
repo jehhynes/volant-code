@@ -391,20 +391,25 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           {header === null ? null : <AutoStartSwitch state={list.autoStart() ?? (header.autoStart ? 'on' : 'off')} set={setAutoStart} />}
           {sources.length === 0 ? null : <span class="header-separator" aria-hidden="true"></span>}
           <NoticeBell notices={list.notices()} now={now} act={act} dismiss={dismiss} />
-          {/* Pressed while its row is open or a filter applies, so a filtered list never looks whole; the amber dot as the bell's, while a hidden project has work waiting. */}
+          {/* Pressed while its row is open (operator decision 2026-12-14); a dot as the bell's while a filter applies, so a filtered list never looks
+              whole, amber while a hidden project has work waiting. */}
           <button
             ref={toggleButton}
             type="button"
             class="icon search-toggle"
             data-action="list-search"
-            aria-pressed={searched.open || searched.query !== '' || hidden.hidden}
+            aria-pressed={searched.open}
             aria-expanded={searched.open}
             data-tip={`Filter${hidden.waiting ? '\nA hidden project has work waiting on you' : ''}`}
-            aria-label="Filter"
+            aria-label={searched.query !== '' || hidden.hidden ? 'Filter, applied' : 'Filter'}
             onClick={() => setSearch(!search.get().open)}
           >
             <span class="codicon codicon-filter" aria-hidden="true"></span>
-            {hidden.waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null}
+            {hidden.waiting ? (
+              <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span>
+            ) : searched.query !== '' || hidden.hidden ? (
+              <span class="unread-dot" aria-hidden="true"></span>
+            ) : null}
           </button>
           <button type="button" class="icon" data-action="list-new-session" data-tip="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
