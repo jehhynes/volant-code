@@ -10,7 +10,8 @@ import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
 import { usePanePlace } from '../shell/panes.js';
 import { timeAgo as ago } from '@volant/shared/time';
-import { showToast } from '../shell/toast.js';
+import { copyText } from '../shell/clipboard.js';
+import { CopyButton } from '../shell/copyButton.js';
 import { FileIcon } from './fileIcons.js';
 import { rendererOf } from './fileRenderers.js';
 import type { BodyInput, ViewKind } from './fileRenderers.js';
@@ -232,7 +233,7 @@ export function FileHead(input: HeadInput): VNode {
         {input.extra}
         {input.source == null ? null : <HeadButton action={input.source.action} icon="code" label={input.source.on ? 'Show the preview' : 'Show the source'} pressed={input.source.on} data={view(input.source)} onClick={input.source.onClick} />}
         {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} onClick={input.wrap.onClick} />}
-        {input.copy === false ? null : <HeadButton action="viewer-copy-path" icon="copy" label="Copy path" data={{ 'data-path': full }} onClick={() => copyPath(full)} />}
+        {input.copy === false ? null : <CopyButton class="icon" label="Copy path" data={{ 'data-action': 'viewer-copy-path', 'data-path': full }} onCopy={() => copyText(full)} />}
         {input.open == null ? null : input.open !== 'window' ? (
           <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" title="Open in new window" aria-label="Open in new window">
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
@@ -242,14 +243,6 @@ export function FileHead(input: HeadInput): VNode {
         )}
       </span>
     </>
-  );
-}
-
-/** Copies a file's path (Copy path), saying in the toast whether it was copied. */
-export function copyPath(path: string): void {
-  void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error('no clipboard'))).then(
-    () => showToast('Copied the path.', 'info'),
-    () => showToast('The path could not be copied.'),
   );
 }
 

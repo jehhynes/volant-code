@@ -113,7 +113,7 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
 .color-swatch { width: 24px; height: 24px; padding: 0; border: none; border-radius: 50%; cursor: pointer;
   &.on { outline: 2px solid var(--vc-focus); outline-offset: 2px; }
   &:focus-visible { outline: 2px solid var(--vc-focus); outline-offset: 2px; }
-  /* Auto: a pill in the colour that applies while none is chosen, an outline of that colour until chosen, so it never reads as a second choice. */
+  /* Auto: a pill in the colour that applies while no colour is chosen; an outline of it until Auto is chosen, then filled. */
   &.auto { width: auto; padding: 0 calc(var(--vc-space) * 2); border-radius: var(--vc-radius-capsule); color: var(--vc-tile-foreground); font-size: var(--vc-text-secondary); }
   &.auto:not(.on) { box-shadow: inset 0 0 0 2px var(--tile); background: transparent; color: var(--vc-foreground); }
 }

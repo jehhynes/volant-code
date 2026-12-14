@@ -7,8 +7,9 @@ import type { ChangesList } from '@volant/shared/routes/changeRoutes';
 import { FILE_RAW } from '@volant/shared/routes/changeRoutes';
 import { routeUrl } from '../connection/call.js';
 import { rendererOf } from './fileRenderers.js';
-import { CodeView, copyPath, diffLoader, FileBody, FileHead } from './fileView.js';
+import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
 import { openMarkdownWindow } from './markdownWindow.js';
+import { copyText } from '../shell/clipboard.js';
 import { Menu } from '../shell/menu.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
@@ -127,7 +128,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
             {menu.map((item) => row(item.action, item.icon, item.label, item.run, close, undefined, item.phone))}
             {renderer?.source === true ? row('file-source', 'code', file.source ? 'Show the preview' : 'Show the source', handlers.source, close) : null}
             {code ? row('changes-wrap', 'word-wrap', 'Wrap long lines', handlers.wrap, close, wrapped) : null}
-            {row('viewer-copy-path', 'copy', 'Copy path', () => copyPath(full), close)}
+            {row('viewer-copy-path', 'copy', 'Copy path', () => void copyText(full), close)}
             {kind === 'markdown' && !code
               ? row('artifact-window', 'link-external', 'Open in new window', (event) => openMarkdownWindow(event.currentTarget as HTMLElement), close)
               : raw === null

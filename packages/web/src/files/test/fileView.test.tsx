@@ -175,6 +175,8 @@ describe('the file viewer', () => {
 
     draw(pane, spec());
     pane.querySelector<HTMLElement>('[data-action="viewer-copy-path"] .codicon')!.click();
+    // It says so by turning its icon into a check mark, with no toast.
+    await vi.waitFor(() => expect(pane.querySelector('[data-action="viewer-copy-path"] .codicon-check')).not.toBeNull());
     expect(writeText).toHaveBeenCalledWith('D:/w/docs/plan.md');
   });
 

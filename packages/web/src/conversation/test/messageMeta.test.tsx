@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COPIED_MS } from '../../shell/clipboard.js';
-import { mount, unmount } from '../../shell/island.js';
-import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from '../messageMeta.js';
+import { deliveryMark, MetaLine, stamped, voiceMark } from '../messageMeta.js';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { html } from '../../test/html.js';
 
@@ -41,43 +39,5 @@ describe('the message meta line the web page draws', () => {
     // Open console where the session has one, but not for a message that waits behind another.
     expect(html(deliveryMark({ ...message, hold: { on: 'session', reason: 'a menu is open in the terminal' } }, undefined, () => {}))).toContain('data-action="open-console"');
     expect(html(deliveryMark({ ...message, hold: { on: 'queue' } }, undefined, () => {}))).not.toContain('open-console');
-  });
-
-  it('shows the copied indicator on CopyReply when copying succeeds, resets on repeat clicks, and stays unchanged on failure', async () => {
-    vi.useFakeTimers();
-    let ok = true;
-    const host = document.createElement('div');
-
-    document.body.append(host);
-    mount(host, <CopyReply onCopy={async () => ok} />);
-
-    const button = host.querySelector<HTMLButtonElement>('button.copy')!;
-    const icon = () => button.querySelector('.codicon')!;
-
-    button.click();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(button.classList.contains('copied')).toBe(true);
-    expect(button.getAttribute('title')).toBe('Copied');
-    expect(button.getAttribute('aria-label')).toBe('Copied');
-    expect(icon().classList.contains('codicon-check')).toBe(true);
-
-    await vi.advanceTimersByTimeAsync(COPIED_MS - 400);
-    button.click();
-    await vi.advanceTimersByTimeAsync(500);
-    expect(button.classList.contains('copied')).toBe(true);
-
-    await vi.advanceTimersByTimeAsync(COPIED_MS - 500);
-    expect(button.classList.contains('copied')).toBe(false);
-    expect(button.getAttribute('title')).toBe('Copy reply');
-    expect(button.getAttribute('aria-label')).toBe('Copy reply to clipboard');
-    expect(icon().classList.contains('codicon-copy')).toBe(true);
-
-    ok = false;
-    button.click();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(button.classList.contains('copied')).toBe(false);
-    expect(icon().classList.contains('codicon-copy')).toBe(true);
-
-    unmount(host);
   });
 });

@@ -114,6 +114,7 @@
 .copy:focus-visible { opacity: 1; }
 @media (hover: hover) { .code-block:hover > .copy, .reply:hover .meta .copy { opacity: 1; } }
 .copy.copied { opacity: 1; color: var(--vc-success); }
+.copy.refused { opacity: 1; color: var(--vc-warning); }
 .body blockquote.markdown-alert { margin: 0 0 1em; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-left: 0.25em solid var(--vc-alert); background: none; color: inherit;
   & > :first-child { margin-top: 0; }
   & > :last-child { margin-bottom: 0; }

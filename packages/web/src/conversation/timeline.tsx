@@ -5,7 +5,8 @@ import type { ComponentChild, VNode } from 'preact';
 import { useState } from 'preact/hooks';
 import { fullTime } from '../shell/formatTime.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { CopyReply, deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
+import { CopyButton } from '../shell/copyButton.js';
+import { deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
 import { Going, PermissionCardView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
@@ -206,7 +207,7 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
           </details>
         )}
       </MarkdownBody>
-      <MetaLine marks={[item.provisional ? null : <CopyReply onCopy={() => actions.copyReply(item)} />]} at={item.at} shown={shown} />
+      <MetaLine marks={[item.provisional ? null : <CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]} at={item.at} shown={shown} />
       {card}
     </li>
   );
