@@ -50,6 +50,8 @@ class Manager {
   reads = 0;
   /** The paths called, in order. */
   readonly calls: string[] = [];
+  /** The environments its pages were told paired by its code, in order. */
+  readonly pairedTold: string[] = [];
   managed = ['acme'];
   autoPair = false;
   readonly pageAccess = new PageAccess(this.h.store.access, () => this.h.now);
@@ -81,6 +83,7 @@ class Manager {
       pageAccess: () => this.pageAccess,
       autoPair: () => this.autoPair,
       changed: () => {},
+      paired: (environment) => this.pairedTold.push(environment),
     });
 
     this.server = createServer((incoming, response) => {
@@ -185,14 +188,16 @@ describe('pairing', () => {
     expect([laptop.machine, desk.machine, laptop.secret]).toEqual(['desk.example.ts.net', 'laptop.example.ts.net', desk.secret]);
     expect([tokenHash(laptop.token), tokenHash(desk.token)]).toEqual([desk.tokenHash, laptop.tokenHash]);
     expect(one.paired()).toEqual([{ environment: M_ID, machine: 'desk.example.ts.net', pairedAt: manager.h.now, usedAt: manager.h.now }]);
+    // The desk's pages are told once, so the page showing the code closes it; a used code tells them nothing more.
     expect(await one.pairAt('desk.example.ts.net', code)).toMatch(/wrong or has expired/);
+    expect(manager.pairedTold).toEqual([S_ID]);
   });
 
   it('checks the expected environment before it uses the code, so a wrong one leaves the code usable', async () => {
     const code = manager.access.code('desk.example.ts.net').code;
 
     expect(await sender().pairAt('desk.example.ts.net', code, 'c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b')).toBe(`This is environment ${M_ID}, not c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b.`);
-    expect([laptopRow(), deskRow()]).toEqual([null, null]);
+    expect([laptopRow(), deskRow(), manager.pairedTold]).toEqual([null, null, []]);
     expect(await sender().pairAt('desk.example.ts.net', code, M_ID)).toBeNull();
   });
 

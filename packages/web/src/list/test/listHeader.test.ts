@@ -755,6 +755,40 @@ describe('the list header', () => {
     page.close();
   });
 
+  it("closes Pair an environment…'s panel on the server's environment-paired event, its code used up, and lists the new environment", async () => {
+    const { page, source } = start();
+    const now = Date.now();
+    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now };
+
+    answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
+    answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: {}, error: null }, harnesses: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
+    answers['/page-devices'] = { status: 200, body: { devices: [] } };
+    answers['/links'] = { status: 200, body: { paired: [] } };
+    answers['/link-code'] = { status: 200, body: { code: 'WXYZ-2345', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+    await hello(source);
+    await click('[data-action="icon-strip-settings"]');
+    await flush();
+    await flush();
+    root.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="devices"]')!.click();
+    await rendered();
+    await flush();
+    root.querySelector<HTMLButtonElement>('[data-action="pair-environment"]')!.click();
+    await flush();
+    await rendered();
+    expect(root.querySelector('[data-key="pair-panel"] .pair-code')?.textContent).toBe('WXYZ-2345');
+
+    answers['/links'] = { status: 200, body: { paired: [laptop] } };
+    source.emit('environment-paired', { id: laptop.environment });
+    await flush();
+    await rendered();
+    await flush();
+    await rendered();
+    expect(root.querySelector('[data-key="pair-panel"]')).toBeNull();
+    expect(root.querySelector(`[data-key="paired-${laptop.environment}"]`)?.classList.contains('paired')).toBe(true);
+    expect(document.activeElement).toBe(root.querySelector('[data-action="pair-environment"]'));
+    page.close();
+  });
+
   it("shows the last work item that started needing the operator in the toast, neutral, opens it on a click, and hides it after 10 s off the pointer", async () => {
     vi.useFakeTimers();
     const { source } = start();

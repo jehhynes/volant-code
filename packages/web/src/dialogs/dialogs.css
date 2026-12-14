@@ -147,10 +147,8 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
   & > i:nth-child(4) { bottom: -2px; right: -2px; border-left: none; border-top: none; border-bottom-right-radius: var(--vc-scan-corner); }
 }
 :where(html.phone) .scan-frame { width: 72%; }
-/* A value to copy (copyValue.tsx): its code box, broken anywhere where it does not fit, then Copy, wrapping under it where the row is narrow. */
-/* The value takes the room and wraps inside its box; Copy stays beside it, on its line. */
+/* A value to copy (copyValue.tsx): its code box, which takes the room and breaks anywhere where it does not fit, then the copy button beside it. */
 .copy-value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-stack); min-width: 0; max-width: 100%;
-  & > .dialog-button { flex: none; }
+  & > button { flex: none; }
 }
 .copy-value-text { flex: 1 1 0; min-width: 0; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); overflow-wrap: anywhere; text-align: start; user-select: all; font-family: var(--vc-code-font, monospace); font-size: var(--vc-text-secondary); background: var(--vc-code-block); }
-.copy-value-error { flex-basis: 100%; color: var(--vc-error); }

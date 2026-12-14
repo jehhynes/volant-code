@@ -24,7 +24,7 @@ import type { Registry } from '@volant/shared/registry';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { Activity, tracker } from './activity.js';
 import type { Contributions } from './contributions.js';
-import { newPageAccess, pageApp } from './app.js';
+import { newPageAccess, pageApp, toOwnPages } from './app.js';
 import { RemoteAccessReader } from './access/remoteAccess.js';
 import { letLocalPage } from './install/browserExtension.js';
 import { LinkAccess } from './access/linkAccess.js';
@@ -126,7 +126,7 @@ import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
-import { NOTICE, PLUGINS, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
+import { ENVIRONMENT_PAIRED, NOTICE, PLUGINS, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
@@ -589,6 +589,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageAccess: () => pageAccess,
     autoPair: () => settings().web.autoPair,
     changed: () => builder.schedule(),
+    paired: (id) => toOwnPages({ access: store.access, scopes, pageEvents })(ENVIRONMENT_PAIRED, { id }),
   });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
   const linkStates = new LinkStates({

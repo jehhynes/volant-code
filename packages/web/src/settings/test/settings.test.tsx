@@ -565,33 +565,41 @@ describe('Settings on the web page', () => {
     expect(encodes(dialog()!.querySelector<SVGElement>('.pair-qr')!, url)).toBe(true);
     expect(dialog()!.querySelector('.pair-code')?.textContent).toBe('ABCD-EFGH');
     expect(dialog()!.querySelector('.pair-address .copy-value-text')?.textContent).toBe('https://pc.tail.ts.net/');
-    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
+    // The address and the code each have the page's copy button.
+    const copyAddress = () => dialog()!.querySelector<HTMLButtonElement>('.pair-address button')!;
+    const copyCode = () => dialog()!.querySelector<HTMLButtonElement>('.pair-code button')!;
+
+    expect([copyAddress().getAttribute('aria-label'), copyCode().getAttribute('aria-label')]).toEqual(['Copy the address', 'Copy the code']);
     expect(texts('.dialog .pair .settings-help')[1]).toBe('It works once, for 5 more minutes.');
     // What is behind the dialog takes no focus or clicks.
     expect(host.querySelector('.settings > .settings-body')?.hasAttribute('inert')).toBe(true);
-    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
 
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    buttonIn('.dialog .pair-address', 'Copy').click();
+    copyAddress().click();
     await settle();
-    expect(writeText).toHaveBeenCalledWith('https://pc.tail.ts.net/');
-    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copied');
-    // Copied shows for a moment, then Copy again.
-    await vi.advanceTimersByTimeAsync(COPIED_MS - 1);
-    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copied');
-    await vi.advanceTimersByTimeAsync(1);
-    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
+    expect(writeText).toHaveBeenLastCalledWith('https://pc.tail.ts.net/');
+    copyCode().click();
+    await settle();
+    expect(writeText).toHaveBeenLastCalledWith('ABCD-EFGH');
+    // A check mark shows for a moment, then the copy icon again.
+    expect(copyCode().querySelector('.codicon-check')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(COPIED_MS);
+    expect([copyCode().querySelector('.codicon-copy'), copyAddress().querySelector('.codicon-copy')].every((icon) => icon !== null)).toBe(true);
     // A clipboard the browser refuses says so.
-    buttonIn('.dialog .pair-address', 'Copy').click();
+    copyAddress().click();
     await settle();
     Reflect.deleteProperty(navigator, 'clipboard');
-    expect(dialog()!.querySelector('.pair .copy-value-error')?.textContent).toBe('The browser did not allow the clipboard. Select the text and copy it.');
-    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
-    // New code gives another link in the same dialog.
+    expect(copyAddress().getAttribute('aria-label')).toBe('Not copied: the browser did not allow the clipboard');
+    // New code gives another link in the same dialog, and its copy button says nothing of the code before.
+    copyCode().click();
+    await settle();
+    expect(copyCode().querySelector('.codicon-warning')).not.toBeNull();
     answers['page-pair'] = { status: 200, body: { url, code: 'JKLM-NPQR', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
     buttonIn('.dialog', 'New code').click();
     await settle();
     expect(dialog()!.querySelector('.pair-code')?.textContent).toBe('JKLM-NPQR');
+    expect(copyCode().querySelector('.codicon-copy')).not.toBeNull();
     // Pairing changes nothing in settings.json.
     expect(host.querySelector('.settings-bar')).toBeNull();
 
@@ -670,7 +678,8 @@ describe('Settings on the web page', () => {
     answers['page-devices'] = { status: 200, body: { devices: [] } };
     answers['links'] = { status: 200, body: { paired: [laptop] } };
     answers['link-code'] = { status: 409, body: { error: 'Pairing an environment needs remote access.' } };
-    await opened();
+    const { pane } = await opened();
+
     await go('devices');
 
     const block = () => host.querySelector('[data-key="settings-links"]')!;
@@ -699,7 +708,7 @@ describe('Settings on the web page', () => {
     await settle();
     expect(panel()?.querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
     expect(panel()?.querySelector('.copy-value-text')?.textContent).toBe('https://pc.tail.ts.net');
-    expect([...panel()!.querySelectorAll('.settings-subheading')].map((one) => one.textContent)).toEqual(['On the other computer, enter this address and code', "Or enter the other computer's address and code"]);
+    expect([...panel()!.querySelectorAll('.settings-subheading')].map((one) => one.textContent)).toEqual(['On the other Volant Code server, enter this address and code', "Or enter the other server's address and code"]);
     panel()!.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await settle();
     expect([panel(), host.querySelector('.settings-page') !== null]).toEqual([null, true]);
@@ -721,7 +730,9 @@ describe('Settings on the web page', () => {
     buttonIn('[data-key="pair-at"]', 'Pair').click();
     await settle();
     expect(named('link-pair-at').map((one) => one.body)).toEqual([{ address: 'desktop.tail.ts.net', code: 'ABCD-EFGH' }]);
+    // The side that entered the code closes the panel, its own code with it, and shows the new pairing standing out.
     expect([panel(), block().querySelector(`[data-key="paired-${desktop.environment}"] .device-name`)?.textContent]).toEqual([null, 'desktop']);
+    expect([...block().querySelectorAll('.device.paired')].map((one) => one.getAttribute('data-key'))).toEqual([`paired-${desktop.environment}`]);
 
     answers['link-forget-environment'] = { status: 200, body: { paired: [laptop] } };
     answers['links'] = { status: 200, body: { paired: [laptop] } };
@@ -729,6 +740,40 @@ describe('Settings on the web page', () => {
     await settle();
     expect(named('link-forget-environment').map((one) => one.body)).toEqual([{ environment: desktop.environment }]);
     expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop']);
+    expect(block().querySelector('.device.paired')).toBeNull();
+
+    // The side that showed the code: once another environment pairs by it, the panel closes, the focus on Pair an environment…, and the
+    // new pairing shows, standing out.
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(panel()?.querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
+    answers['links'] = { status: 200, body: { paired: [laptop, desktop] } };
+    pane.environmentPaired();
+    await settle();
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(button('Pair an environment…'));
+    expect([...block().querySelectorAll('.device.paired')].map((one) => one.getAttribute('data-key'))).toEqual([`paired-${desktop.environment}`]);
+  });
+
+  it('closes a code another environment used even while the pairings could not be listed', async () => {
+    const now = Date.now();
+
+    answers['page-devices'] = { status: 200, body: { devices: [] } };
+    answers['links'] = { status: 500, body: { error: 'The store is busy.' } };
+    answers['link-code'] = { status: 200, body: { code: 'WXYZ-2345', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+
+    const { pane } = await opened();
+
+    await go('devices');
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(host.querySelector('[data-key="pair-panel"] .pair-code')?.textContent).toBe('WXYZ-2345');
+
+    answers['links'] = { status: 200, body: { paired: [{ environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now }] } };
+    pane.environmentPaired();
+    await settle();
+    expect(host.querySelector('[data-key="pair-panel"]')).toBeNull();
+    expect([...host.querySelectorAll('[data-key="settings-links"] .device-name')].map((one) => one.textContent)).toEqual(['laptop']);
   });
 
   it('keeps what was typed in a field while the draft holds its reading, and keeps a key the page has no field for', async () => {
@@ -1150,7 +1195,7 @@ describe('Settings on the web page', () => {
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Not found');
       expect(facts('codex')).toEqual([
         ['Program', 'Not found on PATH or in its usual folders.'],
-        ['Install', 'https://example.com/codexnpm install -g codexCopy'],
+        ['Install', 'https://example.com/codexnpm install -g codex'],
       ]);
       expect(card('codex').querySelector('[data-path="harnesses.codex.model"]')).toBeNull();
       // The path field shows on every card, with the program found as its placeholder.
@@ -1172,10 +1217,10 @@ describe('Settings on the web page', () => {
       await opened();
       await go('harnesses');
 
-      expect(facts('claude')[1]).toEqual(['Sign-in', 'Signed out.claude loginCopy']);
+      expect(facts('claude')[1]).toEqual(['Sign-in', 'Signed out.claude login']);
       expect(facts('codex').slice(0, 2)).toEqual([
         ['Version', '1.0.0 is older than 2.0.0, which Volant Code needs.'],
-        ['Update', 'codex updateCopy'],
+        ['Update', 'codex update'],
       ]);
       // What each status means for starts is its label's tooltip.
       expect([card('claude'), card('codex')].map((one) => one.querySelector('.settings-harness-status')?.getAttribute('data-tip'))).toEqual(['Offered with a warning; unattended starts wait.', 'Not offered for new sessions; running ones continue.']);

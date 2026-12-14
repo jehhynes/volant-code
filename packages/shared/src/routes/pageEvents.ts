@@ -185,6 +185,9 @@ export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'no
 /** A device paired through a pairing link or code, by its ID in the device list; sent to this environment's own pages; Devices lists it on this computer's. */
 export const DEVICE_PAIRED: StreamEvent<'device-paired', { id: string }> = { name: 'device-paired', payload: objectOf({ id: stringSchema }) };
 
+/** Another environment paired with this one by a link code this one showed, by its ID; sent to this environment's own pages, as `device-paired` is. */
+export const ENVIRONMENT_PAIRED: StreamEvent<'environment-paired', { id: string }> = { name: 'environment-paired', payload: objectOf({ id: stringSchema }) };
+
 /** settings.json changed on disk. */
 export const SETTINGS_RELOADED: StreamEvent<'settings-reloaded', Record<string, never>> = { name: 'settings-reloaded', payload: objectOf({}) };
 
@@ -232,7 +235,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, DEVICE_PAIRED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:

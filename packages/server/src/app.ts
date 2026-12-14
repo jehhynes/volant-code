@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { DEVICE_PAIRED } from '@volant/shared/routes/pageEvents';
+import type { StreamEvent } from '@volant/shared/routes/event';
 import type { Store } from './db/store.js';
 import { PageAccess } from './access/pageAccess.js';
 import type { PageAddress } from './access/pageAddress.js';
@@ -44,18 +45,25 @@ export interface PageAppDeps {
   iframeEnabled(): boolean;
 }
 
-/** The page's sign-ins; only this environment's own pages hear of a new device, since Devices lists it only on this computer. */
-export function newPageAccess(deps: Pick<PageAppDeps, 'access' | 'now' | 'scopes' | 'pageEvents'>): PageAccess {
-  return new PageAccess(deps.access, deps.now, (id) => {
+/** Sends an event to this environment's own pages only, as Devices shows only on this computer's: of a new device, or a new pairing. */
+export function toOwnPages(deps: Pick<PageAppDeps, 'access' | 'scopes' | 'pageEvents'>) {
+  return <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>): void => {
     for (const key of deps.pageEvents.pages()) {
       const signIn = deps.scopes.signInOf(key);
       const session = signIn === null ? null : deps.access.pageSession(signIn);
 
       if (session !== null && session.pageOrigin === null) {
-        deps.pageEvents.notify(key, DEVICE_PAIRED, { id });
+        deps.pageEvents.notify(key, event, payload);
       }
     }
-  });
+  };
+}
+
+/** The page's sign-ins, which tell this environment's own pages of a new device. */
+export function newPageAccess(deps: Pick<PageAppDeps, 'access' | 'now' | 'scopes' | 'pageEvents'>): PageAccess {
+  const notify = toOwnPages(deps);
+
+  return new PageAccess(deps.access, deps.now, (id) => notify(DEVICE_PAIRED, { id }));
 }
 
 /**

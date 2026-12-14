@@ -1,6 +1,6 @@
 import type { LinkCode, LinksView } from '@volant/shared/routes/linkRoutes';
 import { timeAt } from '@volant/shared/time';
-import { CopyValue } from '../../dialogs/copyValue.js';
+import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import type { Handlers } from '../settingsView.js';
 
 /**
@@ -18,9 +18,11 @@ export interface LinkState {
   joining: string | null;
   busy: boolean;
   error: string | null;
+  /** The environment that just paired, whose row stands out; null for none. */
+  highlight: string | null;
 }
 
-export const NO_LINKS = (): LinkState => ({ view: null, panel: null, typed: {}, joining: null, busy: false, error: null });
+export const NO_LINKS = (): LinkState => ({ view: null, panel: null, typed: {}, joining: null, busy: false, error: null, highlight: null });
 
 /** Whether this environment is paired with the environment `id`; null while the pairings are not listed. */
 export const pairedWith = (links: LinkState, id: string): boolean | null => (links.view === null ? null : links.view.paired.some((one) => one.environment === id));
@@ -41,14 +43,16 @@ export function CodeEntry({ label, value, busy, go, type, press, cancel }: { lab
   return (
     <span class="pair-code-entry" onKeyDown={(event) => (event.key === 'Enter' && value.trim() !== '' ? (event.preventDefault(), press()) : event.key === 'Escape' && cancel !== undefined ? (event.preventDefault(), event.stopPropagation(), cancel()) : undefined)}>
       <input class="settings-text" aria-label={label} data-tip={label} placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
-      {cancel === undefined ? null : (
-        <button type="button" class="dialog-button" disabled={busy} onClick={cancel}>
-          Cancel
+      <span class="control-group">
+        {cancel === undefined ? null : (
+          <button type="button" class="dialog-button" disabled={busy} onClick={cancel}>
+            Cancel
+          </button>
+        )}
+        <button type="button" class="dialog-button emphasis" disabled={busy || value.trim() === ''} onClick={press}>
+          {go}
         </button>
-      )}
-      <button type="button" class="dialog-button emphasis" disabled={busy || value.trim() === ''} onClick={press}>
-        {go}
-      </button>
+      </span>
     </span>
   );
 }
@@ -63,6 +67,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
 
   return (
     <div class="settings-links" data-key="settings-links">
+      <p class="settings-help">Other Volant Code servers paired with this one.</p>
       {paired === null ? (
         links.error === null ? (
           <p class="settings-help">Loading…</p>
@@ -76,7 +81,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
       ) : (
         <ul class="device-list">
           {paired.map((one) => (
-            <li class="device" data-key={`paired-${one.environment}`} data-tip={`Environment ${one.environment}`}>
+            <li class={`device${links.highlight === one.environment ? ' paired' : ''}`} data-key={`paired-${one.environment}`} data-tip={`Environment ${one.environment}`}>
               <span class="device-text">
                 <span class="device-name">{one.machine.split('.')[0]}</span>
                 <span class="device-detail">
@@ -90,7 +95,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} data-tip="Pair this environment with another, once, for both directions" disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
+      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} data-tip="Pair this server with another Volant Code server, once, for both directions" disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
         Pair an environment…
       </button>
       {panel === null ? null : <PairPanel panel={panel} busy={links.busy} on={on} />}
@@ -99,7 +104,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
   );
 }
 
-/** Pair an environment…'s two halves: this side's address and code for the other computer, or why there is none; and the other side's. Escape closes it. */
+/** Pair an environment…'s two halves: this side's address and code for the other server, or why there is none; and the other side's. Escape closes it. */
 function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>; busy: boolean; on: Handlers }) {
   const code = panel.code;
   const minutes = code === null ? 0 : Math.max(0, Math.ceil((code.expiresAt - Date.now()) / 60_000));
@@ -107,13 +112,13 @@ function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>
   return (
     <div class="pair-panel" data-key="pair-panel" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.closePair())}>
       <section class="pair" data-key="link-code">
-        <h4 class="settings-subheading">On the other computer, enter this address and code</h4>
+        <h4 class="settings-subheading">On the other Volant Code server, enter this address and code</h4>
         {code === null ? (
           <p class="settings-help">{panel.codeError ?? 'Loading…'}</p>
         ) : (
           <>
             <CopyValue value={`https://${code.host}`} label="the address" />
-            <p class="pair-code">{code.code}</p>
+            <PairCode code={code.code} />
             <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired.'}</p>
             {minutes > 0 ? null : (
               <button type="button" class="dialog-button emphasis" disabled={busy} onClick={on.newLinkCode}>
@@ -124,9 +129,9 @@ function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>
         )}
       </section>
       <section class="pair-at" data-key="pair-at">
-        <h4 class="settings-subheading">Or enter the other computer's address and code</h4>
-        <input class="settings-text" aria-label="Address of the other computer" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={panel.address} onInput={(event) => on.typePair('address', (event.currentTarget as HTMLInputElement).value)} />
-        <input class="settings-text" aria-label="Code from the other computer" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={panel.typed} onInput={(event) => on.typePair('code', (event.currentTarget as HTMLInputElement).value)} />
+        <h4 class="settings-subheading">Or enter the other server's address and code</h4>
+        <input class="settings-text" aria-label="Address of the other server" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={panel.address} onInput={(event) => on.typePair('address', (event.currentTarget as HTMLInputElement).value)} />
+        <input class="settings-text" aria-label="Code from the other server" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={panel.typed} onInput={(event) => on.typePair('code', (event.currentTarget as HTMLInputElement).value)} />
         <button type="button" class="dialog-button emphasis" disabled={busy || panel.address.trim() === '' || panel.typed.trim() === ''} onClick={on.pairAt}>
           Pair
         </button>

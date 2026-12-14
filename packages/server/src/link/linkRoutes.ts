@@ -53,6 +53,8 @@ export interface LinkRoutesDeps {
   autoPair(): boolean;
   /** The pairings changed, so the page's notices are built again. */
   changed(): void;
+  /** Another environment paired by this one's link code, so the page showing that code closes it. */
+  paired(environment: string): void;
 }
 
 /** Why two sides' protocols do not work together, naming the computer to update; null when they fit. */
@@ -115,6 +117,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     const { token, secret } = deps.access.pair(input.environment, caller, input.token!);
 
     deps.changed();
+    deps.paired(input.environment);
     return { status: 200, body: { environment: own, protocol: PROTOCOL, token, secret } };
   };
 

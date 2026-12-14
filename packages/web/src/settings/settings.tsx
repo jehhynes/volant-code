@@ -102,6 +102,8 @@ export interface Settings {
   reload(): Promise<void>;
   /** A device paired, by its ID: Devices lists it, and once its pairing dialog was open, closes it and moves to the device's name field. */
   paired(id: string): void;
+  /** Another environment paired by this one's link code: Devices lists it, and Pair an environment…'s panel, whose code is used up, closes. */
+  environmentPaired(): void;
   /** Sidebar header for pane mode. */
   SideHead(): VNode;
   /** Sidebar navigation for pane mode. */
@@ -215,13 +217,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
-  /** The environments paired with this one: lists them, after `act` when given, a link command whose answer is a link code or the pairings. */
-  const links = async (act?: () => Promise<Called<unknown>>, code = false): Promise<void> => {
+  /**
+   * The environments paired with this one: lists them, after `act` when given, a link command whose answer is a link code or the pairings, or
+   * at once when `paired` says another environment paired. One listed that was not before stands out.
+   */
+  const links = async (act?: () => Promise<Called<unknown>>, code = false, paired = false): Promise<void> => {
     const shown = view.links;
 
-    if (shown.busy && act === undefined) {
+    if (shown.busy && act === undefined && !paired) {
       return;
     }
+
+    const before = shown.view?.paired.map((one) => one.environment) ?? null;
 
     const mine = ++linksSeq;
 
@@ -238,6 +245,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     shown.busy = false;
     shown.view = 'value' in listed ? listed.value : shown.view;
+    shown.highlight = before === null ? null : (shown.view?.paired.find((one) => !before.includes(one.environment))?.environment ?? null);
     shown.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the paired environments.');
 
     if (code && shown.panel !== null && acted !== null) {
@@ -1286,7 +1294,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         }
 
         return paired;
-      });
+      }).then(() => view.links.panel === null && focusLater(() => document.querySelector<HTMLButtonElement>('[data-action="pair-environment"]')));
     },
     typeLinkCode: (project, text) => {
       view.links.typed = { ...view.links.typed, [project]: text };
@@ -1555,6 +1563,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       view.remote.pairing = null;
       void devices(watching ? { paired: id } : {});
+    },
+    environmentPaired: () => {
+      const showing = view.links.panel !== null;
+
+      // Only a page that listed the pairings, or shows a code, which is now used up, shows the new pairing.
+      if (!view.open || (view.links.view === null && !showing)) {
+        return;
+      }
+
+      view.links.panel = null;
+      // The focus goes back to Pair an environment… once the list is read, as the button is disabled till then.
+      void links(undefined, false, true).then(() => showing && focusLater(() => document.querySelector<HTMLButtonElement>('[data-action="pair-environment"]')));
     },
     SideHead: () => renderSettingsSideHead(state, view, handlers),
     SideNav: () => renderSettingsSideNav(state, view, handlers, isPhone() && view.drill === 'nav'),

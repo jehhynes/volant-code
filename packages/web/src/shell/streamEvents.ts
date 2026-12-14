@@ -51,7 +51,7 @@ export interface StreamOwners {
   readonly selection: Pick<SelectionSlice, 'wanted' | 'scoped' | 'hello' | 'rebind' | 'ask'>;
   readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
   readonly seen: Pick<SeenMarks, 'unreadAgain' | 'check'>;
-  readonly settings: Pick<Settings, 'reload' | 'paired'>;
+  readonly settings: Pick<Settings, 'reload' | 'paired' | 'environmentPaired'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
   readonly answers: Pick<SelectAnswers, 'gone'>;
@@ -157,6 +157,11 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       // A device paired: Devices closes its pairing dialog and shows the device.
       if (data.type === 'device-paired') {
         settings.paired(data.id);
+      }
+
+      // Another environment paired by this one's code: Devices closes Pair an environment…'s panel and shows the environment.
+      if (data.type === 'environment-paired') {
+        settings.environmentPaired();
       }
     }
 

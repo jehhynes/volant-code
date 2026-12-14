@@ -161,6 +161,8 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 :where(html:not(.phone)) .side-sash { display: block; }
 :where(html:not(.phone)) #root.listing > .main, :where(html:not(.phone)) #root:not(.listing) > .side { display: flex; }
 @media (hover: hover) { button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); } }
+/* A row's controls, kept together: beside the row's text while they fit, else wrapped below it as one group, never split. */
+.control-group { display: inline-flex; flex: none; align-items: center; gap: inherit; }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
 /* Button classes (docs/product.md, Design rules): none is the quiet default, a grey outline; primary is the blue fill; emphasis the blue
    outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads

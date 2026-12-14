@@ -5,7 +5,7 @@ import { WEB_FIELDS } from '@volant/domain/settings/sections';
 import { timeAt } from '@volant/shared/time';
 import { type Section, declaredAt } from '../fields.js';
 import { fixedPage } from '../settingsPage.js';
-import { CopyValue } from '../../dialogs/copyValue.js';
+import { CopyValue, PairCode } from '../../dialogs/copyValue.js';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import type { Handlers } from '../settingsView.js';
 
@@ -19,7 +19,7 @@ function devicesFields(): Section[] {
   ];
 }
 
-export const DEVICES = fixedPage('App', 'devices', 'Devices', 'Phones, computers and other environments that reach this one through your tailnet. Changes to the devices and environments apply at once; Remote access waits for Save.', devicesFields);
+export const DEVICES = fixedPage('App', 'devices', 'Devices', 'The browsers and phones that open this server\'s page, and the other Volant Code servers paired with it, through your tailnet. Changes to the devices and environments apply at once; Remote access waits for Save.', devicesFields);
 
 /** The paired devices as the server last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
 export interface RemoteView {
@@ -64,12 +64,14 @@ function DeviceNameField({ device, text, on }: { device: DeviceView; text: strin
           }
         }}
       />
-      <button type="submit" class="dialog-button primary">
-        Save
-      </button>
-      <button type="button" class="dialog-button" onClick={on.cancelDeviceName}>
-        Cancel
-      </button>
+      <span class="control-group">
+        <button type="submit" class="dialog-button primary">
+          Save
+        </button>
+        <button type="button" class="dialog-button" onClick={on.cancelDeviceName}>
+          Cancel
+        </button>
+      </span>
     </form>
   );
 }
@@ -162,11 +164,11 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
     >
       <div class="pair" data-key="pair">
         <QrCode text={pairing.url} />
-        <p class="settings-help">Scan this with the device's camera, or open this address on it and type the code below:</p>
+        <p class="settings-help">For a browser or phone: scan this with its camera, or open this address on it and type the code below:</p>
         <span class="pair-address">
           <CopyValue value={`https://${pairing.host}/`} label="the address" />
         </span>
-        <p class="pair-code">{pairing.code}</p>
+        <PairCode code={pairing.code} />
         <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
         {remote.error === null ? null : (
           <p class="dialog-error" role="alert">
@@ -185,6 +187,7 @@ export function PairDialog({ remote, on }: { remote: RemoteView; on: Handlers })
 export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteView; relays?: boolean; on: Handlers }) {
   return (
     <div class="settings-devices" data-key="settings-devices">
+      <p class="settings-help">Browsers and phones that open this server's page.</p>
       {remote.devices === null ? (
         <p class="settings-help">Loading…</p>
       ) : remote.devices.length === 0 ? (
@@ -214,20 +217,22 @@ export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteVie
                   </span>
                 ) : null}
               </span>
-              <DeviceSwitch device={one} busy={remote.busy} relays={relays} on={on} />
-              {remote.naming?.id === one.id ? null : (
-                <button type="button" class="dialog-button device-rename" data-tip="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
-                  Rename
+              <span class="control-group">
+                <DeviceSwitch device={one} busy={remote.busy} relays={relays} on={on} />
+                {remote.naming?.id === one.id ? null : (
+                  <button type="button" class="dialog-button device-rename" data-tip="Give this device a name" disabled={remote.busy} onClick={() => on.renameDevice(one.id)}>
+                    Rename
+                  </button>
+                )}
+                <button type="button" class="dialog-button danger" data-tip="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
+                  Sign out
                 </button>
-              )}
-              <button type="button" class="dialog-button danger" data-tip="Sign this device out of Volant Code" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
-                Sign out
-              </button>
+              </span>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a device to Volant Code." disabled={remote.busy} onClick={on.pair}>
+      <button type="button" class="dialog-button emphasis device-pair" data-tip="Show a one-time link and code to sign in a browser or phone to this server." disabled={remote.busy} onClick={on.pair}>
         Pair a device…
       </button>
       {remote.error === null || remote.pairing !== null ? null : (
