@@ -31,14 +31,14 @@ export type WorkItemCommandEvent =
    * New session in this work item… on the web page: a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `harness`, else its latest session's; with `model`, a model of `harness`'s, else the model it
    * would start with otherwise. `afterStop`: sent again once the sessions in a turn it stopped ended, so a session in a turn again refuses it.
-   * `carried`: Continue in another harness…, which also stops the work item's own sessions that have not ended, in any state, and records what
+   * `carried`: a handoff to another harness, which also stops the work item's own sessions that have not ended, in any state, and records what
    * it carried to `label`, the harness's label.
    */
   | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: ModelRef; effort?: string; speed?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
   /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
   | { type: 'pick-session'; workItemId: number; sessionId: string };
 
-/** What Continue in another harness… carried: the target harness's label, and how many messages of about how many tokens. */
+/** What a handoff to another harness carried: the target harness's label, and how many messages of about how many tokens. */
 export interface Carried {
   label: string;
   messages: number;
@@ -325,7 +325,7 @@ export interface ItemSessionChanges {
 }
 
 /**
- * The statuses in which New session in this work item… and Continue in another harness… would cut across work the server runs: triage, the
+ * The statuses in which New session in this work item… and a handoff to another harness would cut across work the server runs: triage, the
  * queue and setup. An approval does not refuse them: the new session holds the approval while it runs, as a session the operator resumes does.
  */
 export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
@@ -345,7 +345,7 @@ export const RUNS_AGAIN = 'A session of this work item runs again since it was s
  * progress, as Reopen would, so only the latest work item of its ticket does. Neither starts while another session claims the ticket's assignment.
  * The new session holds the approval the work item awaits, or the one the stopped run held: the approval stays pending, and a run that ends
  * without a new report returns the work item to it, with Approve offered again, as after the operator resumes a session.
- * Continue in another harness… (`carried`) is the same, but also stops the work item's own sessions that have not ended.
+ * A handoff to another harness (`carried`) is the same, but also stops the work item's own sessions that have not ended.
  */
 export function itemSession({ item, ticketItems, ticket, approval, harness, itemSessions }: ItemSessionRecords, event: Extract<WorkItemCommandEvent, { type: 'item-session' }>): Outcome<ItemSessionChanges> {
   if (item === null || ticket === null) {
@@ -372,7 +372,7 @@ export function itemSession({ item, ticketItems, ticket, approval, harness, item
     return { refused: "Another session claims the ticket's assignment." };
   }
 
-  // Continue in another harness… ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
+  // A handoff to another harness ends the work item's own session in any state, since its CLI may continue by itself, as after a usage limit.
   const sessions = itemSessions.filter((one) => one.workItemId === item.id);
   const stop = sessions.filter((one) => TURN_IN_PROGRESS.includes(one.state) || (event.carried !== undefined && one.state !== 'ended')).map(({ id, workItemId }) => ({ id, workItemId }));
 

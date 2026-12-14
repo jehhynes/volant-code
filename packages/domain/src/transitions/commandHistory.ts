@@ -27,7 +27,7 @@ export type CommandFact =
   | { type: 'item-session-asked' }
   /** New session in this work item… that stops the ticket's sessions in a turn first; the new session is worded by its start. */
   | { type: 'item-session-stopping' }
-  /** Continue in another harness…: the session it started, in `harness` (its label) with `model`, carrying `messages` of about `tokens`. */
+  /** A handoff to another harness: the session it started, in `harness` (its label) with `model`, carrying `messages` of about `tokens`. */
   | { type: 'continued'; harness: string; model: string; messages: number; tokens: number }
   /** A reply in an earlier session, `session` (its short ID), which made it the work item's session in place of `previous`. */
   | { type: 'session-picked'; session: string; previous: string };

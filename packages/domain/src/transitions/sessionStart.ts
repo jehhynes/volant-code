@@ -87,7 +87,7 @@ export function startUnconfirmed(session: Session, item: WorkItem | null, messag
 /**
  * The start failed. One that failed before its harness confirmed it, under a launch its harness chose, has no session to resume, so the IDs
  * chosen for it go; Retry starts a new session. `item` is the session's latest work item. A start that held the work item's approval, as New
- * session in this work item… and Continue in another harness… do, returns it to that approval with the cause, as a run that ends without a
+ * session in this work item… and a handoff to another harness do, returns it to that approval with the cause, as a run that ends without a
  * report does.
  */
 export function startFailed(session: Session, item: WorkItem | null, approval: Pick<Approval, 'state'> | null, cause: string, now: number): SessionStep[] {

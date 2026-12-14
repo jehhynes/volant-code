@@ -135,7 +135,7 @@ export class FlowRunner {
    * Starts a new session of the work item with the operator's first message, as New session in this work item… does, with `model` when not
    * null and the effort and speed in `levels`: the session, or why not. `made` runs with the session in the event's transaction. A session of the ticket in a turn is stopped first,
    * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause. With `carried`,
-   * Continue in another harness…'s, the work item's own sessions that have not ended are stopped too.
+   * a handoff's, the work item's own sessions that have not ended are stopped too.
    */
   async startItemSession(workItemId: number, prompt: string, harness: string | undefined, model: ModelRef | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode, levels: { effort?: string; speed?: string } = {}): Promise<{ sessionId: string } | { refused: string }> {
     const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(harness === undefined ? {} : { harness }), ...(model === null ? {} : { model }), ...levels, ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };

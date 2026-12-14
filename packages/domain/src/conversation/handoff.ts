@@ -1,4 +1,4 @@
-// Continue in another harness…: the conversation a new session in another harness reads first, its size against the target's context
+// A handoff to another harness: the conversation a new session in another harness reads first, its size against the target's context
 // window, and the new session's first message. Pure: harnesses export the entries, the server writes the file and starts the session.
 
 /** A user or assistant message of a session's conversation, as text, read from its harness's own transcript. */

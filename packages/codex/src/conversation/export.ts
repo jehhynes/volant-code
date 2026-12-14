@@ -1,4 +1,4 @@
-// Continue in another harness…: a Codex thread's user and assistant messages and its tool calls, read from its rollout file, and a model's
+// A handoff to another harness: a Codex thread's user and assistant messages and its tool calls, read from its rollout file, and a model's
 // context window from Codex's own model cache.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';

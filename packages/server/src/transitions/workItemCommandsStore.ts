@@ -228,7 +228,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
   }
 
   const { prompt, harness, model, effort, speed, mode, reopened, approval, stop } = outcome.changes;
-  // Continue in another harness… stops a working session first, so it takes only a Ready harness.
+  // A handoff to another harness stops a working session first, so it takes only a Ready harness.
   const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? context.interactiveRefusal(harness) ?? freshRefusal(store, context, item!);
 
   if (refused !== null) {

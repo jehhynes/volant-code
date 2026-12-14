@@ -221,7 +221,7 @@ describe('New session in this work item…', () => {
     expect(itemSession(records(), { ...ASK, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
-  it("Continue in another harness… also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
+  it("a handoff to another harness also stops the work item's own sessions that have not ended, in any state, and refuses when one runs again", () => {
     const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
     const itemSessions = [
       { id: 'other', workItemId: 2, state: 'idle' as const },
@@ -237,7 +237,7 @@ describe('New session in this work item…', () => {
     expect(itemSession(records({ itemSessions: [itemSessions[3]!] }), { ...carried, afterStop: true })).toMatchObject({ changes: { stop: [] } });
   });
 
-  it('Continue in another harness… starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
+  it('a handoff to another harness starts while the work item awaits approval, and its session holds the approval, but not during triage, the queue or setup', () => {
     const carried = { ...ASK, carried: { label: 'Codex', messages: 4, tokens: 900 } };
     const awaiting = { id: 4, status: 'awaiting-approval' as const };
     const idle = [{ id: 'idle', workItemId: 4, state: 'idle' as const }];
@@ -253,7 +253,7 @@ describe('New session in this work item…', () => {
     }
   });
 
-  it('starts while the work item awaits approval, and its session holds the approval, as Continue in another harness… does', () => {
+  it('starts while the work item awaits approval, and its session holds the approval, as a handoff to another harness does', () => {
     const awaiting = { id: 4, status: 'awaiting-approval' as const };
 
     expect(itemSession(records({ item: awaiting, approval: { state: 'none' } }), ASK)).toMatchObject({ changes: { approval: 'pending', reopened: null, stop: [] } });

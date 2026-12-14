@@ -1,4 +1,4 @@
-// Continue in another harness…: a Claude session's user and assistant messages, read from its transcripts as the conversation reads them,
+// A handoff to another harness: a Claude session's user and assistant messages, read from its transcripts as the conversation reads them,
 // and its tool calls, each as one line.
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import type { CarriedEntry, CarriedTool } from '@volant/domain/conversation/handoff';
