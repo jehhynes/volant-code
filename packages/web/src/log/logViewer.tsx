@@ -1,7 +1,7 @@
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { copyText } from '../shell/clipboard.js';
+import { COPIED_MS, copyText } from '../shell/clipboard.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 
 export const LOG_POLL_MS = 2_000;
@@ -12,7 +12,6 @@ const STEP = 500;
 export const LOG_MAX_LINES = 20_000;
 /** Lines compared to find where a read meets the lines held, so repeated text is not taken for the same place. */
 const MATCH = 5;
-const COPIED_MS = 3_000;
 /** `file` names the file read and `size` its length, so a rotated, replaced or cut file starts the view again. */
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number };
 
@@ -289,8 +288,9 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     return () => clearInterval(timer);
   }, []);
 
+  // Copied goes after `COPIED_MS`; a failure stays until the next copy.
   useEffect(() => {
-    if (copied === '') return;
+    if (copied !== 'Copied') return;
     const timer = setTimeout(() => setCopied(''), COPIED_MS);
     return () => clearTimeout(timer);
   }, [copied]);

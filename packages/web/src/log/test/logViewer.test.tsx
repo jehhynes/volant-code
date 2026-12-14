@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { render } from 'preact';
 import { earlierLines, LogViewer, LOG_POLL_MS, mergeTail, parseRows, splitLines } from '../logViewer.js';
+import { COPIED_MS } from '../../shell/clipboard.js';
 
 let host: HTMLElement;
 const flush = async () => { await act(async () => { await Promise.resolve(); }); };
@@ -154,12 +155,22 @@ describe('the server log sheet', () => {
     await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-22T12:02:00Z ERROR <img src=x>\n');
     expect(status()).toContain('Copied');
-    // A poll that brings new text leaves the note for its three seconds.
+    // A poll that brings new text leaves the note for its moment.
     read.mockResolvedValue(reply('2026-11-22T12:01:00Z ready\n2026-11-22T12:02:00Z ERROR <img src=x>\n2026-11-22T12:03:00Z error again\n', true));
-    await tick();
+    await tick(COPIED_MS - 1);
     expect(status()).toContain('Copied');
-    await tick(1_100);
+    await tick(1);
     expect(status()).not.toContain('Copied');
+    // A refused copy says so until the next copy.
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    await choose('Log options', 'Copy shown lines');
+    await flush();
+    expect(status()).toContain('Copy failed. Select the log text to copy it.');
+    await tick(COPIED_MS * 2);
+    expect(status()).toContain('Copy failed. Select the log text to copy it.');
+    await choose('Log options', 'Copy shown lines');
+    await flush();
+    expect(status()).toContain('Copied');
     await act(() => { filter.value = 'absent'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(status()).toContain('No lines match in the loaded lines.');
     await openMenu('Log options');

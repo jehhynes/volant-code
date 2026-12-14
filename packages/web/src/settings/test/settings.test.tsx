@@ -6,6 +6,7 @@ import { KEY_HINT } from '../fieldRows.js';
 import { type Answer, CHECK_DELAY_MS, settings } from '../settings.js';
 import { config, issue } from './settingsConfig.js';
 import { OUTSIDE_HOST_HELP } from '../pages/embeddedBrowser.js';
+import { COPIED_MS } from '../../shell/clipboard.js';
 
 /** Whether an SVG's dark squares are the modules of a QR code of `text`, at any error correction level and centred in any quiet zone. */
 const encodes = (svg: SVGElement, text: string): boolean => {
@@ -575,8 +576,13 @@ describe('Settings on the web page', () => {
     await settle();
     expect(writeText).toHaveBeenCalledWith('https://pc.tail.ts.net/');
     expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copied');
+    // Copied shows for a moment, then Copy again.
+    await vi.advanceTimersByTimeAsync(COPIED_MS - 1);
+    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copied');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(dialog()!.querySelector('.pair-address button')?.textContent).toBe('Copy');
     // A clipboard the browser refuses says so.
-    buttonIn('.dialog .pair-address', 'Copied').click();
+    buttonIn('.dialog .pair-address', 'Copy').click();
     await settle();
     Reflect.deleteProperty(navigator, 'clipboard');
     expect(dialog()!.querySelector('.pair .copy-value-error')?.textContent).toBe('The browser did not allow the clipboard. Select the text and copy it.');

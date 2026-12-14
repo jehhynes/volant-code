@@ -1,8 +1,8 @@
 // A value the operator copies, such as an address, a pairing code or a command: set apart in a code box, with Copy beside it, which says
-// Copied, or that the browser refused the clipboard.
+// Copied for `COPIED_MS`, or that the browser refused the clipboard.
 import type { VNode } from 'preact';
-import { useState } from 'preact/hooks';
-import { copyText } from '../shell/clipboard.js';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { COPIED_MS, copyText } from '../shell/clipboard.js';
 
 /** `label` names the value in Copy's tooltip, such as "the address". */
 export function CopyValue({ value, label }: { value: string; label: string }): VNode {
@@ -12,6 +12,15 @@ export function CopyValue({ value, label }: { value: string; label: string }): V
   const copy = (): void => {
     void copyText(value).then((ok) => setCopied({ value, ok }));
   };
+
+  // Copied goes back to Copy; a refusal stays until the next Copy.
+  useLayoutEffect(() => {
+    if (copied?.ok !== true) return undefined;
+
+    const timer = setTimeout(() => setCopied(null), COPIED_MS);
+
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   return (
     <span class="copy-value">
