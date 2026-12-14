@@ -994,7 +994,7 @@ describe("the list's CSS", () => {
     expect(new Set(Object.values(scale)).size).toBe(order.length);
     expect(declarationsOf((selector) => selector === '.header')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-bar)'));
     expect(declarationsOf((selector) => selector === '.sash')).toEqual([expect.stringContaining('z-index: var(--vc-z-sash)')]);
-    expect(css).toContain(':is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }');
+    expect(css).toContain(':is(.header, .list-header, .tabs):has([aria-haspopup][aria-expanded="true"]) { z-index: var(--vc-z-bar-menu); }');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers:not(.listing) > .side')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer)')]);
     expect(declarationsOf((selector) => selector === '.icon-strip')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-icon-strip)'));
     expect(declarationsOf((selector) => selector === '#install-invite')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-invite)'));

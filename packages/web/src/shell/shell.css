@@ -51,7 +51,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  * - invite: the invitation to add Volant Code to the home screen, over the list's bottom.
  * - sash: every sash, the whole height of the page, over the bars, so a drag can start beside a bar too.
  * - hold-talk: the hold-to-talk button in the screen's bottom right corner, over the panes, the sashes and the install invitation.
- * - bar-menu: a bar or tab strip while one of its menus is open, so the menu lies over the sashes.
+ * - bar-menu: a bar or tab strip while one of its menus or panels is open, so it lies over the sashes and the other bars.
  * - maximized: the History and Artifacts column maximized over the page beside the icon strip, its menus inside it.
  * - hold-talk-maximized: the hold-to-talk button while the column is maximized, over it; under the open drawer's backdrop, as it is unmaximized.
  * - drawer-backdrop, drawer: the backdrop under the open drawer, and the drawer, over every
@@ -71,7 +71,8 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  */
 :root { --vc-z-popover: 4; --vc-z-menu: 20; --vc-z-changes-file: 4; --vc-z-changes-tree: 6; --vc-z-changes-menu: 30; --vc-z-terminal-ring: 50; --vc-z-terminal-card: 60; }
 /* Sizes: the bases and roles in tokens.css, which the build puts before this file. */
-:is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--vc-z-bar-menu); }
+/* Keyed on the open button, so a panel (the bell's Notices, the context ring's card) lifts its bar as a menu does. */
+:is(.header, .list-header, .tabs):has([aria-haspopup][aria-expanded="true"]) { z-index: var(--vc-z-bar-menu); }
 /* Safe areas (viewport-fit=cover): on a phone the page keeps out of the notch, the rounded corners and the home indicator. The bars' colour
    fills any band under the status bar: #safe-top is a full-width fixed element as tall as the top inset, 0 under an opaque status bar, where
    the top bars themselves are the page's top edge (above), and the side bands are #root's own. Each column pads its bottom, so its own colour runs under the home
