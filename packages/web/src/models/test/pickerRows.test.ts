@@ -41,15 +41,8 @@ describe('pickerGroups', () => {
     ]);
   });
 
-  it('adds with Show all what the operator, the endpoint or the generation rule hides, never an alias, a model not for coding or one its harness hides', () => {
+  it('lists only the shown models, never what the operator, the endpoint or the generation rule hides, and nothing of a harness that cannot run', () => {
     expect(ids(pickerGroups(codex))).toEqual(['gpt-6.2', 'cx-opus']);
-    expect(ids(pickerGroups(codex, { all: true }))).toEqual(['gpt-6.2', 'gpt-6.1', 'mine', 'theirs', 'routed', 'cx-opus']);
-  });
-
-  it('filters by every word typed, over the model, its family and its model provider, and lists nothing of a harness that cannot run', () => {
-    expect(ids(pickerGroups(codex, { query: 'opus anthropic' }))).toEqual(['cx-opus']);
-    expect(ids(pickerGroups(codex, { query: 'OpenAI' }))).toEqual(['gpt-6.2']);
-    expect(pickerGroups(claude, { query: 'gemini' })).toEqual([]);
     expect(pickerGroups({ ...codex, unavailable: 'Codex is not installed.' })).toEqual([]);
   });
 });
@@ -89,8 +82,6 @@ describe('picked', () => {
     expect(picked(chosen, 'claude', { follow: 'opus' }, opus)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'low', speed: 'fast' });
     expect(picked(chosen, 'claude', { follow: 'sonnet' }, sonnet)).toEqual({ harness: 'claude', model: { follow: 'sonnet' } });
     expect(picked({ ...chosen, effort: 'high' }, 'claude', { follow: 'sonnet' }, sonnet)).toEqual({ harness: 'claude', model: { follow: 'sonnet' }, effort: 'high' });
-    // A model no list describes, such as a typed ID, keeps both.
-    expect(picked(chosen, 'claude', { id: 'typed' }, undefined)).toEqual({ harness: 'claude', model: { id: 'typed' }, effort: 'low', speed: 'fast' });
   });
 });
 

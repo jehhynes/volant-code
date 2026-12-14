@@ -332,8 +332,7 @@ describe('a page that reaches two environments', () => {
       await click('#composer [data-action="model-picker"]');
       await click('.mp-row[data-model="opus-9"]');
       await click('#composer [data-action="model-picker"]');
-      await click('.mp-options');
-      await click('.mp-seg[aria-label="Runs as"] [data-value="structured"]');
+      await click('.mp-dots[aria-label="Runs as"] [data-value="structured"]');
       await click('#composer [data-action="model-picker"]');
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
       await click('#composer .send');
@@ -660,7 +659,7 @@ describe('a page that reaches two environments', () => {
     await click('#list .row-menu [data-action="start-options"]');
     // The model chip lists laptop's harness, which picks the ticket.
     await click('#composer [data-action="model-picker"]');
-    await vi.waitFor(() => expect(root.querySelector('.mp-other input, .mp-foot [title="A model ID Codex takes, as typed"]')).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector('.mp-body')?.textContent).toContain('Codex'));
     expect(root.querySelector('.mp-tabs')).toBeNull();
     act(() => void root.querySelector<HTMLElement>('#composer [data-action="model-picker"]')!.click());
     await rendered();

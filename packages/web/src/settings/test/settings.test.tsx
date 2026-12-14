@@ -34,6 +34,18 @@ const encodes = (svg: SVGElement, text: string): boolean => {
   });
 };
 
+/** A harnesses/status answer whose harnesses list models a selector can pick, each with no family, so a pick stores its ID. */
+const pickable = () => {
+  const model = (harness: string, id: string, isDefault = false) => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
+  const state = (id: string, models: string[]) => ({
+    id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
+    mark: { label: id, icon: 'M0 0' }, program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },
+    models: { from: 'listed', at: 1_000, providers: [], models: models.map((one, index) => model(id, one, index === 0)) },
+  });
+
+  return { status: 200, body: { harnesses: [state('claude', ['claude-default', 'opus', 'haiku']), state('codex', ['gpt-default', 'gpt', 'gpt-9'])] } };
+};
+
 describe('Settings on the web page', () => {
   let host: HTMLElement;
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
@@ -108,20 +120,8 @@ describe('Settings on the web page', () => {
     host.querySelector<HTMLElement>(`[data-path="${path}"] ${selector}`)!.click();
     await settle();
   };
-  /** Opens the selector at `path` and takes a typed model ID. */
-  const typeModel = async (path: string, id: string) => {
-    picker(path)!.click();
-    await settle();
-    buttonIn(`[data-path="${path}"] .mp-foot`, 'Other model ID…').click();
-    await settle();
-    const box = host.querySelector<HTMLInputElement>(`[data-path="${path}"] .mp-other input`)!;
-
-    box.value = id;
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-    await settle();
-    host.querySelector<HTMLFormElement>(`[data-path="${path}"] .mp-other`)!.requestSubmit();
-    await settle();
-  };
+  /** Opens the selector at `path` and picks the model `id`, as `pickable` lists it. */
+  const pickModel = async (path: string, id: string) => choose(path, `.mp-row[data-model="${id}"]`);
 
   it('reads settings.json and opens on Sessions while it names no project: the sections, the fields in order, the title once in the bar with what the page is for behind an icon, and no bar', async () => {
     start().pane.open();
@@ -190,22 +190,16 @@ describe('Settings on the web page', () => {
   });
 
   it('keeps each moved setting on its settings.json key: an edit on its new page drafts the same key, and marks that page alone', async () => {
+    answers['harnesses/status'] = pickable();
     await opened();
 
-    // A Harness and model selector's key is set through it: a model ID typed on the head's Codex segment, or on a card.
+    // A Harness and model selector's key is set through it: a model picked on the head's Codex segment, or on a card.
     const harnessDefault = (harness: string) => async (path: string) => {
       await choose(path, `.mp-tabs [data-harness="${harness}"]`);
-      host.querySelector<HTMLElement>(`[data-path="${path}"] .mp-foot .mp-link`)!.click();
-      await settle();
-      const box = host.querySelector<HTMLInputElement>(`[data-path="${path}"] .mp-other input`)!;
-
-      box.value = 'gpt-9';
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      await settle();
-      host.querySelector<HTMLFormElement>(`[data-path="${path}"] .mp-other`)!.requestSubmit();
+      host.querySelector<HTMLElement>(`[data-path="${path}"] .mp-row[data-model="gpt-9"]`)!.click();
       await settle();
     };
-    const typed = (id: string) => (path: string) => typeModel(path, id);
+    const typed = (id: string) => (path: string) => pickModel(path, id);
     const moved: Array<[page: string, path: string, input: string | boolean | ((path: string) => Promise<void>), value: unknown]> = [
       ['harnesses', 'models.default.harness', harnessDefault('codex'), 'codex'],
       ['sessions', 'sessions.concurrency', '3', 3],
@@ -772,11 +766,12 @@ describe('Settings on the web page', () => {
   });
 
   it('shows a refused save in the bar and keeps the draft, and says why Save is off when the file changed on disk', async () => {
+    answers['harnesses/status'] = pickable();
     const { pane } = await opened();
 
     answers['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } };
     await go('triage');
-    await typeModel('triage.model', 'haiku');
+    await pickModel('triage.model', 'haiku');
     button('Save').click();
     await settle();
     expect(pane.isOpen()).toBe(true);
@@ -1397,17 +1392,15 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('[data-path="harnesses.codex.speed"]')).toBeNull();
         picker('harnesses.codex.model')!.click();
         await settle();
-        // Options name the levels its default model runs with, and offer that model's levels; a model that names no default effort offers Default first.
-        expect(card('codex').querySelector('.mp-options .mp-sub')?.textContent).toBe('Turbo effort · Standard speed');
-        card('codex').querySelector<HTMLElement>('.mp-options')!.click();
-        await settle();
-        const segments = (label: string) => [...card('codex').querySelectorAll(`.mp-seg[aria-label="${label}"] button`)].map((one) => [one.getAttribute('data-value'), one.textContent, one.getAttribute('aria-pressed')]);
-        expect(segments('Effort')).toEqual([['', 'Default', 'false'], ['low', 'Low', 'false'], ['high', 'High', 'false']]);
-        expect(segments('Speed')).toEqual([['standard', 'Standard', 'true'], ['priority', 'Fast', 'false']]);
-        card('codex').querySelector<HTMLElement>('.mp-seg[aria-label="Speed"] button[data-value="priority"]')!.click();
+        // Effort and Speed offer its default model's levels; a model that names no default effort offers Default first.
+        const dots = (label: string) => [...card('codex').querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('data-value'), one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
+        expect(dots('Effort')).toEqual([['', 'Default', 'false'], ['low', 'Low', 'false'], ['high', 'High', 'false']]);
+        expect(card('codex').querySelector('.mp-level[data-level="speed"] .mp-level-label')?.textContent).toBe('Speed (Standard)');
+        expect(card('codex').querySelector('.mp-switch')?.getAttribute('aria-checked')).toBe('false');
+        card('codex').querySelector<HTMLElement>('.mp-switch')!.click();
         await settle(CHECK_DELAY_MS);
         expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ effort: 'turbo', speed: 'priority' });
-        card('codex').querySelector<HTMLElement>('.mp-seg[aria-label="Effort"] button[data-value=""]')!.click();
+        card('codex').querySelector<HTMLElement>('.mp-dots[aria-label="Effort"] button[data-value=""]')!.click();
         await settle(CHECK_DELAY_MS);
         expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ speed: 'priority' });
         // Picking a model keeps the speed only where it takes it.
@@ -1454,16 +1447,18 @@ describe('Settings on the web page', () => {
         });
 
         it('writes a card\'s model as { "follow": family } for the newest and as its ID for an older one', async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, models: { generations: 'every' } }) };
           answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
           await opened();
           await go('harnesses');
 
-          // Scoped to Codex: no harness segments, and nothing written outside its keys.
-          await choose('harnesses.codex.model', '.mp-foot .mp-link[aria-pressed]');
+          // Scoped to Codex: no harness segments, and nothing written outside its keys. An older one, shown with every generation, pins its ID.
+          picker('harnesses.codex.model')!.click();
+          await settle();
           expect(card('codex').querySelector('.mp-tabs')).toBeNull();
-          host.querySelector<HTMLElement>('[data-path="harnesses.codex.model"] .mp-row[data-model="gpt-6.1"]')!.click();
+          card('codex').querySelector<HTMLElement>('.mp-row[data-model="gpt-6.1"]')!.click();
           await settle(CHECK_DELAY_MS);
-          expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, harnesses: { codex: { model: 'gpt-6.1' } } });
+          expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, models: { generations: 'every' }, harnesses: { codex: { model: 'gpt-6.1' } } });
 
           // The newest follows its family; the default model, which the card inherits, removes the key.
           await choose('harnesses.codex.model', '.mp-row[data-model="gpt-6.2"]');
@@ -1483,9 +1478,7 @@ describe('Settings on the web page', () => {
           await choose('triage.model', '.mp-tabs [data-harness="codex"]');
           host.querySelector<HTMLElement>('[data-path="triage.model"] .mp-row[data-model="gpt-6.2"]')!.click();
           await settle();
-          await choose('triage.model', '.mp-options');
-          host.querySelector<HTMLElement>('[data-path="triage.model"] .mp-seg[aria-label="Effort"] button[data-value="medium"]')!.click();
-          await settle();
+          await choose('triage.model', '.mp-dots[aria-label="Effort"] button[data-value="medium"]');
           await settle(CHECK_DELAY_MS);
           // GPT 6.2 is Codex's own default, so the choice names the harness alone and follows that default.
           expect(drafted('triage')).toEqual({ harness: 'codex', effort: 'medium' });

@@ -11,7 +11,6 @@ import { transient } from '../connection/request.js';
 import { chosenMode, harnessChoice, NO_HARNESS, withMode } from '../list/newSession.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
-import type { RecentChoices } from '../models/recentChoices.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -41,7 +40,6 @@ export function newSessionDraft(
   selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>,
   drafts: KindDrafts,
   keyOf: (workItemId: number) => string = String,
-  recent: { readonly choices: RecentChoices; readonly environment: () => string } | null = null,
 ) {
   const slice = store.own<'newDraft', NewDraft | null>('newDraft', null);
   const update = (change: Partial<NewDraft>): void => {
@@ -193,7 +191,6 @@ export function newSessionDraft(
       variant: 'chip',
       speeds: true,
       disabled: frozen || listed === null,
-      ...(recent === null ? {} : { recent: { choices: recent.choices, environment: recent.environment() } }),
       ...(modes == null ? {} : { runsAs: { mode: draft.mode === '' ? modes.default : draft.mode, default: modes.default, refusal: null, set: (mode) => choose({ mode }) } }),
       onChange: (choice) => {
         // Another harness, whose modes differ, starts at its own mode; a pick within the harness keeps the mode chosen.

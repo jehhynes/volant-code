@@ -6,7 +6,6 @@ import type { ModelPreference, ModelProvider, ShownModel } from '@volant/shared/
 import { ModelPicker } from '../modelPicker.js';
 import type { ModelPickerProps } from '../modelPicker.js';
 import type { PickerHarness } from '../pickerRows.js';
-import { recentChoices } from '../recentChoices.js';
 
 const model = (harness: string, id: string, patch: Partial<ShownModel> = {}): ShownModel => ({
   harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch,
@@ -63,11 +62,12 @@ const click = (target: string | Element) => act(() => (typeof target === 'string
 const open = () => click('[data-action="model-picker"]');
 const field = () => host.querySelector('[data-action="model-picker"]')!.textContent;
 const menu = () => host.querySelector('.mp-menu');
-const button = (text: string) => [...host.querySelectorAll<HTMLElement>('.mp-body button')].find((one) => one.textContent?.trim() === text)!;
+const button = (text: string) => [...host.querySelectorAll<HTMLElement>('.mp-body button')].find((one) => (one.textContent?.trim() || one.getAttribute('aria-label')) === text)!;
 const rows = () => [...host.querySelectorAll('.mp-row[data-model]')].map((one) => [one.getAttribute('data-model'), one.getAttribute('aria-checked') === 'true', one.querySelector('.mp-sub')!.textContent!.endsWith('default')]);
 const tabs = () => [...host.querySelectorAll('.mp-tabs button')].map((one) => [one.getAttribute('data-harness'), one.getAttribute('aria-pressed')]);
-const options = () => host.querySelector('.mp-options .mp-sub');
-const segments = (label: string) => [...host.querySelectorAll(`.mp-seg[aria-label="${label}"] button`)].map((one) => [one.textContent, one.getAttribute('aria-pressed')]);
+const strip = () => [...host.querySelectorAll('.mp-level-label')].map((one) => one.textContent);
+const segments = (label: string) => [...host.querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
+const speed = () => host.querySelector('.mp-switch')?.getAttribute('aria-checked');
 const type = (selector: string, text: string) =>
   act(() => {
     const box = host.querySelector<HTMLInputElement>(selector)!;
@@ -82,18 +82,16 @@ describe('ModelPicker', () => {
     expect(field()).toBe("Playbook's default");
   });
 
-  it("opens on a segment per harness, the inherited one shown, then its models, the one it inherits checked, with no search until Show all", () => {
+  it("opens on a segment per harness, the inherited one shown, then its shown models alone, the one it inherits checked", () => {
     show();
     expect(field()).toBe('Default: Opus 5.5 in Claude');
     expect(menu()).toBeNull();
     open();
 
     expect(tabs()).toEqual([['claude', 'true'], ['codex', 'false']]);
-    expect(host.querySelector('.mp-search')).toBeNull();
     expect(host.querySelector('.mp-head')).toBeNull();
-    // No row repeats the default: its own model's row is checked, and marked default.
+    // No row repeats the default: its own model's row is checked, and marked default. A hidden model (Opus 5.1) is Settings' to show.
     expect(rows()).toEqual([['claude-opus-5-5', true, true], ['claude-sonnet-5', false, false]]);
-    expect(host.querySelector('.mp-manage')).toBeNull();
   });
 
   it("picks a model, following its family while it is the newest, and marks the default's row; picking the default stores nothing again", () => {
@@ -120,8 +118,8 @@ describe('ModelPicker', () => {
     expect(tab).toHaveBeenCalledWith('codex');
     expect([...host.querySelectorAll('.mp-head')].map((one) => one.textContent)).toEqual(['OpenAI', 'Anthropic']);
     expect(rows()).toEqual([['gpt-6.2', false, true], ['cx-opus', false, false]]);
-    // Options belong to the model chosen, which runs in Claude.
-    expect(options()).toBeNull();
+    // Effort and speed belong to the model chosen, which runs in Claude.
+    expect(strip()).toEqual([]);
     click('.mp-row[data-model="gpt-6.2"]');
     expect(changes).toEqual([{ harness: 'codex' }]);
     expect(field()).toBe('GPT 6.2 in Codex');
@@ -130,72 +128,43 @@ describe('ModelPicker', () => {
     expect(changes.at(-1)).toEqual({ harness: 'codex', model: { follow: 'opus' } });
   });
 
-  it("shows Options closed to the values it runs, each default muted and a chosen one plain; open, an effort sets it and its default clears it", () => {
+  it("shows Effort and Speed under the models, each on one line with its value, a dot per effort and a switch for Fast; its default clears it", () => {
     show({ start: { harness: 'claude', model: { follow: 'opus' } } });
     open();
 
-    expect(options()?.textContent).toBe('High effort · Standard speed');
-    expect(options()?.querySelectorAll('.mp-set')).toHaveLength(0);
-    click('.mp-options');
+    expect(strip()).toEqual(['Effort (High)', 'Speed (Standard)']);
     expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
-    expect(segments('Speed')).toEqual([['Standard', 'true'], ['Fast', 'false']]);
+    expect(speed()).toBe('false');
     click(button('Low'));
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'low' });
-    // Options' changes leave the list open.
+    // A level leaves the list open.
     expect(menu()).not.toBeNull();
-    expect([...options()!.querySelectorAll('.mp-set')].map((one) => one.textContent)).toEqual(['Low effort']);
     click(button('High'));
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' } });
-    click(button('Fast'));
-    click(button('Pin this version'));
-    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { id: 'claude-opus-5-5' }, speed: 'fast' });
-    click(button('Follow the newest'));
+    click('.mp-switch');
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, speed: 'fast' });
-    expect(field()).toBe('Opus 5.5 · Fast in Claude');
+    expect([strip(), speed()]).toEqual([['Effort (High)', 'Speed (Fast)'], 'true']);
+    // Left and Right step the dots.
+    act(() => void host.querySelector('.mp-dots')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
+    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'low', speed: 'fast' });
+    expect(field()).toBe('Opus 5.5 · Low · Fast in Claude');
+    // Tab and Esc pass on: Tab leaves the dots, and Esc closes the list.
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+
+    host.querySelector('.mp-dots')!.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
+    act(() => void host.querySelector('.mp-dots')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(menu()).toBeNull();
   });
 
-  it("names the inherited effort as Options' default, so choosing it stores none", () => {
+  it("presses the inherited effort as the default, so choosing it stores none", () => {
     show({ inherited: { label: "Playbook's default", choice: { harness: 'claude', model: { follow: 'opus' }, effort: 'low' } } });
     open();
-    expect(options()?.textContent).toBe('Low effort · Standard speed');
-    click('.mp-options');
+    expect(segments('Effort')).toEqual([['Low', 'true'], ['High', 'false']]);
     click(button('High'));
     expect(changes.at(-1)).toEqual({ effort: 'high' });
     click(button('Low'));
     expect(changes.at(-1)).toEqual({});
-  });
-
-  it('takes Other model ID… as typed in the harness shown', () => {
-    show({ start: { harness: 'codex' } });
-    open();
-    click(button('Other model ID…'));
-    type('.mp-other input', ' gpt-7-preview ');
-    act(() => host.querySelector<HTMLFormElement>('.mp-other')!.requestSubmit());
-
-    expect(changes).toEqual([{ harness: 'codex', model: { id: 'gpt-7-preview' } }]);
-    expect(menu()).toBeNull();
-    // A model its list does not have shows with its note.
-    expect(host.querySelector('.mp-warn')?.getAttribute('title')).toBe('Not listed by Codex');
-  });
-
-  it("shows Recent only where the host passes it, for the harness shown and the same environment", () => {
-    const choices = recentChoices();
-
-    show({ recent: { choices, environment: '' } });
-    open();
-    expect(host.querySelector('[data-recent]')).toBeNull();
-    click('.mp-tabs [data-harness="codex"]');
-    click('.mp-row[data-model="cx-opus"]');
-    open();
-    expect([...host.querySelectorAll('[data-recent]')].map((one) => one.textContent)).toEqual(['Opus 5.5']);
-    click('.mp-tabs [data-harness="claude"]');
-    expect(host.querySelector('[data-recent]')).toBeNull();
-
-    // Another environment's selector shares the page's choices but not this one's.
-    act(() => render(null, host));
-    show({ recent: { choices, environment: 'laptop' }, start: { harness: 'codex' } });
-    open();
-    expect(host.querySelector('[data-recent]')).toBeNull();
   });
 
   it('scoped to one harness, shows no segments, and its default model stores nothing', () => {
@@ -254,22 +223,6 @@ describe('ModelPicker', () => {
     expect(host.querySelector('.mp-chip-field .mp-closed-text')?.textContent).toMatch(/^Claude's default: Opus 5\.5/);
   });
 
-  it('offers search and the hidden models after Show all, and Manage harnesses and models… where the host can open Settings', () => {
-    const manage = vi.fn();
-
-    show({ manage });
-    open();
-    expect(host.querySelector('.mp-row[data-model="claude-opus-5-1"]')).toBeNull();
-    click(button('Show all'));
-    expect(host.querySelector('.mp-row[data-model="claude-opus-5-1"] .mp-sub')?.textContent).toBe('hidden');
-    type('.mp-search input', 'sonnet');
-    expect(rows().map(([id]) => id)).toEqual(['claude-sonnet-5']);
-    expect(button('Show fewer')).toBeDefined();
-    click(host.querySelector('.mp-manage')!);
-    expect(manage).toHaveBeenCalledTimes(1);
-    expect(menu()).toBeNull();
-  });
-
   it("shows a harness that cannot be chosen as a disabled segment, and a model it refuses as a disabled row, each saying why", () => {
     show({ harnesses: [{ ...claude, refuses: { 'claude-sonnet-5': 'About 900k tokens; Sonnet 5 takes 200k.' } }, { ...codex, unavailable: 'Codex is signed out.' }] });
     open();
@@ -323,9 +276,9 @@ describe("ModelPicker as a running session's chip", () => {
     expect(changes).toEqual([]);
     expect(host.querySelector('.mp-confirm p')?.textContent).toBe('This stops this Claude session. Continue?');
     expect(host.querySelector('.mp-confirm [data-action="mp-go"]')?.className).toBe('dialog-button primary danger');
-    // The pick shows as chosen while it waits, with its Options, which leave out the session's Runs as.
+    // The pick shows as chosen while it waits, with its levels, which leave out the session's Runs as.
     expect(rows()).toEqual([['gpt-6.2', false, true], ['cx-opus', true, false]]);
-    expect(options()?.textContent).toBe('Default effort');
+    expect(strip()).toEqual(['Effort (Default)']);
     click(button('Cancel'));
     expect(host.querySelector('.mp-confirm')).toBeNull();
     click('.mp-row[data-model="cx-opus"]');
@@ -352,29 +305,29 @@ describe("ModelPicker as a running session's chip", () => {
     expect(host.querySelector('.mp-confirm p')?.textContent).toBe(words);
   });
 
-  it('puts Runs as in Options where the host passes it, asking first where it says so, and disables it with why it cannot switch', () => {
+  it('shows Runs as where the host passes it, asking first where it says so, and disables it with why it cannot switch', () => {
     const modes: string[] = [];
     const runsAs = (refusal: string | null = null) => ({ mode: 'structured' as const, default: 'structured' as const, refusal, set: (mode: string) => void modes.push(mode) });
 
     show(chip);
     open();
-    expect(options()?.textContent).toBe('High effort · Standard speed');
+    expect(strip()).toEqual(['Effort (High)', 'Speed (Standard)']);
 
     show({ ...chip, runsAs: runsAs(), confirm: (pick) => ('mode' in pick ? { text: 'This stops this session and resumes it in the terminal. Continue?', go: 'Stop and resume' } : null) });
-    expect(options()?.textContent).toBe('High effort · Standard speed · Structured');
-    click('.mp-options');
+    expect(strip()).toEqual(['Effort (High)', 'Speed (Standard)', 'Runs as (Structured)']);
     expect(segments('Runs as')).toEqual([['Structured', 'true'], ['Terminal', 'false']]);
     click(button('Terminal'));
     expect(modes).toEqual([]);
     expect(segments('Runs as')).toEqual([['Structured', 'false'], ['Terminal', 'true']]);
-    expect([...options()!.querySelectorAll('.mp-set')].map((one) => one.textContent)).toEqual(['Terminal']);
     click(button('Stop and resume'));
     expect(modes).toEqual(['terminal']);
 
     show({ ...chip, runsAs: runsAs('Claude waits on a request; answer it first.') });
     open();
-    click('.mp-options');
-    expect(button('Terminal').hasAttribute('disabled')).toBe(true);
-    expect(host.querySelector('.mp-seg[aria-label="Runs as"]')?.getAttribute('title')).toBe('Claude waits on a request; answer it first.');
+    expect(host.querySelector('.mp-dots[aria-label="Runs as"]')?.getAttribute('aria-disabled')).toBe('true');
+    expect(host.querySelector('.mp-level[data-level="mode"]')?.getAttribute('title')).toBe('Claude waits on a request; answer it first.');
+    // Pressed, it changes nothing and says why under its row, as a phone shows no tooltip.
+    click(button('Terminal'));
+    expect([modes, host.querySelector('.mp-level[data-level="mode"] + .mp-why')?.textContent]).toEqual([['terminal'], 'Claude waits on a request; answer it first.']);
   });
 });

@@ -40,7 +40,6 @@ import type { SendOutcome } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
 import { startDraft } from './startDraft.js';
 import type { StartDraftOwners } from './startDraft.js';
-import { recentChoices } from '../models/recentChoices.js';
 import { quietVoice } from './pageVoice.js';
 import { HOLD_LOST, holdLost, keyLostWhy, pressHold } from './pressHold.js';
 import type { KeyCalls } from './pressHold.js';
@@ -202,8 +201,7 @@ export function composerFeature(
   const files = attachments(store, server.requests, connection, refuse);
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const kinds = kindDrafts(store, server.newOp, connection);
-  const recent = recentChoices();
-  const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf, { choices: recent, environment: starting?.environment ?? (() => '') });
+  const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
   const start = startDraft(
     store,
     server,
@@ -213,7 +211,6 @@ export function composerFeature(
       row: starting?.row ?? (() => null),
       rowByKey: starting?.rowByKey ?? (() => null),
       starts: starting?.starts ?? null,
-      recent,
       environment: starting?.environment ?? (() => ''),
       keyOf,
       ...(starting?.harnessListAt === undefined ? {} : { harnessListAt: starting.harnessListAt }),

@@ -31,7 +31,6 @@ import type { ModelPicker } from '../models/modelPicker.js';
 import type { Inherited } from '../models/modelPicker.js';
 import { choiceText } from '../models/pickerRows.js';
 import type { ChoiceText, PickerHarness } from '../models/pickerRows.js';
-import type { RecentChoices } from '../models/recentChoices.js';
 import type { Store } from '../shell/store.js';
 import { ChoiceChip } from './choiceChip.js';
 import type { ChipValue } from './choiceChip.js';
@@ -107,8 +106,7 @@ export interface StartDraftOwners {
   readonly row: () => ListRow | null;
   /** The starts sent to other environments; null where the page sends none. */
   readonly starts: Pick<RemoteStarts, 'start'> | null;
-  readonly recent: RecentChoices;
-  /** The shown environment's ID, which Recent is kept by, since two environments may list the same harness with other models. */
+  /** The shown environment's ID, which keys the harness lists of a start in this environment. */
   readonly environment: () => string;
   readonly keyOf: (workItemId: number) => string;
   /** Calls `HARNESS_LIST` at the environment with the ID `id`; null when the page does not reach it. */
@@ -125,7 +123,7 @@ export interface StartDraftOwners {
 
 /** Adds the `startDraft` slice to the store and the `start` kind to the composer's drafts. */
 export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute'>, owners: StartDraftOwners, drafts: KindDrafts) {
-  const { session, connection, row: selected, starts, recent, environment, keyOf, harnessListAt, rowByKey, picked, fill } = owners;
+  const { session, connection, row: selected, starts, environment, keyOf, harnessListAt, rowByKey, picked, fill } = owners;
   const slice = store.own<'startDraft', StartDraftState>('startDraft', { shown: null, choices: new Map(), read: null, known: null, list: null, edited: null, open: false, blank: true });
   const set = (change: Partial<StartDraftState>): void => slice.set({ ...slice.get(), ...change });
   /** The work items started from this page whose rows still offer Start, as before the list has their new status. */
@@ -671,7 +669,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       speeds: true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
-      recent: { choices: recent, environment: poolOf(item) !== null ? (row.environment ?? environment()) : machine === null ? environment() : placeOf(item, row)!.id },
       note: empty(value) ? (
         <span>{source}{runs === null ? '' : `: ${runs}`}</span>
       ) : (

@@ -89,27 +89,24 @@ describe('Settings playbooks', () => {
   };
   /** The playbook's Harness and model selector's field. */
   const chooser = () => host.querySelector<HTMLButtonElement>('[data-path="playbook.model"] [data-action="model-picker"]')!;
-  /** Opens the selector and presses `selector` in its list. */
+  /** Opens the selector, unless it is open, and presses `selector` in its list. */
   const choose = async (selector: string) => {
-    chooser().click();
+    if (host.querySelector('[data-path="playbook.model"] .mp-menu') === null) chooser().click();
     await settle();
     host.querySelector<HTMLElement>(`[data-path="playbook.model"] ${selector}`)!.click();
     await settle();
   };
-  /** Opens the selector and takes a typed model ID. */
-  const typeModel = async (id: string) => {
-    chooser().click();
-    await settle();
-    [...host.querySelectorAll<HTMLButtonElement>('.mp-foot button')].find((one) => one.textContent?.trim() === 'Other model ID…')!.click();
-    await settle();
-    const box = host.querySelector<HTMLInputElement>('.mp-other input')!;
-
-    box.value = id;
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-    await settle();
-    host.querySelector<HTMLFormElement>('.mp-other')!.requestSubmit();
-    await settle();
-  };
+  /** A harnesses/status answer: each harness `ready`, listing `models`, each by its ID with no family, so a pick stores its ID. */
+  const listing = (models: Record<string, string[]>) => ({
+    status: 200,
+    body: {
+      harnesses: Object.entries(models).map(([id, ids]) => ({
+        id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
+        mark: { label: id === 'codex' ? 'Codex' : 'Claude', icon: 'M0 0' }, program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },
+        models: { from: 'listed', at: 1_000, providers: [], models: ids.map((one) => ({ harness: id, id: one, label: one, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' })) },
+      })),
+    },
+  });
 
   it('nests each namespace with its playbooks under Playbooks, then New playbook, marking an entry it cannot read on every group around it', async () => {
     await open();
@@ -168,7 +165,7 @@ describe('Settings playbooks', () => {
       models: { from: 'listed', at: 1_000, providers: [], models },
     });
 
-    answers['harnesses/status'] = { status: 200, body: { harnesses: [ready('claude', [opus]), ready('codex', [])] } };
+    answers['harnesses/status'] = { status: 200, body: { harnesses: [ready('claude', [opus]), ready('codex', [{ ...opus, harness: 'codex', id: 'gpt-9', label: 'gpt-9', isDefault: false }])] } };
     await open();
     entry('build').click();
     await settle();
@@ -185,16 +182,9 @@ describe('Settings playbooks', () => {
     expect(chooser().textContent).toBe("From the default: Opus 5.5 in Claude");
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
-    // Codex offers its own modes and its sessions setting: its segment's model ID chooses it.
+    // Codex offers its own modes and its sessions setting: a model on its segment chooses it.
     await choose('.mp-tabs [data-harness="codex"]');
-    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-foot .mp-link')!.click();
-    await settle();
-    const box = host.querySelector<HTMLInputElement>('[data-path="playbook.model"] .mp-other input')!;
-
-    box.value = 'gpt-9';
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-    await settle();
-    host.querySelector<HTMLFormElement>('[data-path="playbook.model"] .mp-other')!.requestSubmit();
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-9"]')!.click();
     await settle();
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: default', 'default', 'bypassPermissions']);
 
@@ -261,7 +251,8 @@ describe('Settings playbooks', () => {
     expect(checked().playbooks['dev:odd']).toEqual({ description: 'Odd', autoStart: false, requiresWorktree: false, template: 'Do.' });
   });
 
-  it('shows a field emptied by a change of kind as empty, not as typed before, on New playbook', async () => {
+  it('shows a field emptied by a change of kind as empty, not as chosen before, on New playbook', async () => {
+    answers['harnesses/status'] = listing({ claude: ['opus'] });
     await open();
     entry('Playbooks').click();
     await settle();
@@ -269,7 +260,7 @@ describe('Settings playbooks', () => {
     await settle();
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
-    await typeModel('opus');
+    await choose('.mp-row[data-model="opus"]');
     expect(chooser().textContent).toBe('opus in Claude');
     pick('kind', 'triage');
     await settle();
@@ -286,6 +277,8 @@ describe('Settings playbooks', () => {
       models: { from: 'listed', at: 1_000, providers: [{ id: 'openai', label: 'OpenAI' }], models },
     });
 
+    // Every generation shows, so an older one can be picked.
+    answers['page-settings-read'] = { status: 200, body: config({ ...file, models: { ...file.models, generations: 'every' } }, { inUse: { 'dev:build': 2 } }) };
     answers['harnesses/status'] = { status: 200, body: { harnesses: [state('claude', []), state('codex', [model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], isDefault: true }), model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' })])] } };
     await open();
     entry('build').click();
@@ -293,20 +286,17 @@ describe('Settings playbooks', () => {
     // The page reads the harnesses' models when it first shows.
     expect(posts.filter((one) => one.name === 'harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
 
-    // GPT 6.2 on Codex's segment is Codex's own default, so it chooses Codex alone; Options set the effort.
+    // GPT 6.2 on Codex's segment is Codex's own default, so it chooses Codex alone; Effort, under the models, sets the effort.
     await choose('.mp-tabs [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-6.2"]')!.click();
     await settle();
-    await choose('.mp-options');
-    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-seg[aria-label="Effort"] button[data-value="high"]')!.click();
+    await choose('.mp-dots[aria-label="Effort"] button[data-value="high"]');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], harness: 'codex', effort: 'high' });
     expect(chooser().textContent).toBe('GPT 6.2 · High in Codex');
 
-    // An older one, shown with Show all, pins its ID.
-    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-foot .mp-link[aria-pressed]')!.click();
-    await vi.advanceTimersByTimeAsync(0);
-    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-6.1"]')!.click();
+    // An older one, shown with every generation, is pinned by its ID.
+    await choose('.mp-row[data-model="gpt-6.1"]');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toMatchObject({ harness: 'codex', model: 'gpt-6.1' });
 
@@ -316,7 +306,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="playbook.model"] .mp-tabs [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-tabs [data-harness="claude"]')!.click();
     await settle();
-    expect(host.querySelector('[data-path="playbook.model"] .mp-note')?.textContent).toBe('Claude lists no models yet; Other model ID… takes one by its ID.');
+    expect(host.querySelector('[data-path="playbook.model"] .mp-note')?.textContent).toBe('Claude shows no models yet. Settings › Harnesses and models lists them.');
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {

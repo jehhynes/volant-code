@@ -174,19 +174,18 @@ describe("a not-started work item's start draft", () => {
 
   it("offers Runs as for a harness whose modes switch, starting at its setting's mode, and keeps it over an effort, sending both with Start", async () => {
     const { page, source } = start();
-    const runsAs = () => root.querySelector('.mp-sheet .mp-seg[aria-label="Runs as"] [aria-pressed="true"]')?.getAttribute('data-value') ?? null;
+    const runsAs = () => root.querySelector('.mp-sheet .mp-dots[aria-label="Runs as"] [aria-checked="true"]')?.getAttribute('data-value') ?? null;
 
     modes = { claude: { default: 'terminal' } };
     await open(source);
     await click('#composer [data-action="model-picker"]');
     // The list's first line names what the start inherits, by its model.
     expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe("dev:build's default: Opus 9 · High in Claude");
-    await click('.mp-sheet .mp-options');
     expect(runsAs()).toBe('terminal');
-    await click('.mp-sheet .mp-seg[aria-label="Runs as"] [data-value="structured"]');
+    await click('.mp-sheet .mp-dots[aria-label="Runs as"] [data-value="structured"]');
     expect(runsAs()).toBe('structured');
     // An effort names no harness, so the inherited one, and its mode, stay.
-    await click('.mp-sheet .mp-seg[aria-label="Effort"] [data-value="low"]');
+    await click('.mp-sheet .mp-dots[aria-label="Effort"] [data-value="low"]');
     expect(runsAs()).toBe('structured');
     await click('.mp-sheet .dialog-button.primary');
     await enter();

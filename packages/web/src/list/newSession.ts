@@ -17,7 +17,6 @@ import { failureOf } from '../connection/request.js';
 import type { Post } from '../connection/call.js';
 import { keepKindDraft, NEW_WORK_OWNER, poolOwner } from '../conversation/drafts.js';
 import type { DraftKindSpec, DraftOutcome, ShownDraft } from '../conversation/kindDrafts.js';
-import { recentChoices } from '../models/recentChoices.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
@@ -217,8 +216,6 @@ export interface NewSessionOwners {
 export function newSession(store: Store, owners: NewSessionOwners) {
   const { cover, list, where, selecting, dialogs, drafts, signal } = owners;
   const slice = store.own<'newSession', NewSessionForm | null>('newSession', null);
-  // Kept only while the page is open (operator decision, 2026-12-12).
-  const recent = recentChoices();
   /** Counts the reads of an environment's lists, so the answer of one asked before another environment or draft changes nothing. */
   let reads = 0;
   // Each folder check asked of the server, so a newer one, or another environment, drops an older answer.
@@ -574,8 +571,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     warning,
     /** The draft as it showed: sent and waiting, or refused, with why. */
     shown,
-    /** The Harness and model choices made in this page, and the environment the draft starts in. */
-    recent: () => ({ choices: recent, environment: slice.get() === null ? owners.own() : addressOf(slice.get()!) }),
     /**
      * Another environment: the message stays; the folder goes back to that environment's first repository, and the harness chosen stays only
      * where that environment offers it.

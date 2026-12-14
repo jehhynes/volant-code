@@ -1,7 +1,8 @@
-// The Harness and model selector: a field, or a bar's chip, that opens a list headed by a segment per harness, then that harness's models, the
-// one the field runs checked and its default marked; Options holds the effort, speed, Runs as and Pin, closed to their values. A pick the host
-// must ask about first shows its question at the list's foot. On a phone it opens as a sheet. Each host passes the harnesses and lists it has;
-// the selector never fetches.
+// The Harness and model selector: a field, or a bar's chip, that opens a list headed by a segment per harness, then that harness's shown models,
+// the one the field runs checked and its default marked, then a one-line row each for Effort, Speed and Runs as where they apply, its value in
+// parentheses and its control at the right. A pick the host must ask about first shows its question at the list's foot. On a phone it opens as
+// a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Harnesses and
+// models, whose Models switches add it to the list.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
@@ -10,9 +11,9 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
-import { choiceText, effortLabel, modelOf, pickerGroups, picked, refOf, speedLabel } from './pickerRows.js';
+import { choiceText, effortLabel, modelOf, pickerGroups, picked, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
-import type { RecentChoices } from './recentChoices.js';
+import { showMessage } from '../shell/showMessage.js';
 
 /** What a field that sets nothing runs with, and how the closed field names that: "From the default", "Codex's default". */
 export interface Inherited {
@@ -48,15 +49,11 @@ export interface ModelPickerProps {
   /** One harness only, as a harness's card: no harness segments. */
   readonly scope?: string;
   readonly variant?: 'field' | 'chip';
-  /** Whether the host keeps a speed; without one, as triage, Options offers no Speed. */
+  /** Whether the host keeps a speed; without one, as triage, the list offers no Speed. */
   readonly speeds?: boolean;
   readonly disabled?: boolean;
   /** The field's id, for its label. */
   readonly id?: string;
-  /** The page's Recent choices and the environment the choice is for, whose Recent it offers and adds to; left out, as in Settings, for none. */
-  readonly recent?: { readonly choices: RecentChoices; readonly environment: string };
-  /** Opens Settings › Harnesses and models; left out where the page cannot, as inside Settings. */
-  readonly manage?: (() => void) | undefined;
   /** The closed field's text before the value, as a running session's model before a switch that waits ("Opus 5.5"), drawn with an arrow. */
   readonly before?: string | undefined;
   /** The open list's first line, as a switch that waits or a refusal, with its actions. */
@@ -74,8 +71,8 @@ export interface ModelPickerProps {
   onChange(next: ModelPreference): void;
 }
 
-/** Segments, rows, links and buttons, which Up and Down move between. */
-const ROWS = '.mp-tabs button, .mp-row[tabindex], .mp-options, .mp-seg button, .mp-link, .mp-search input, .mp-confirm button';
+/** Segments, rows, the levels' controls, links and buttons, which Up and Down move between. */
+const ROWS = '.mp-tabs button, .mp-row[tabindex], .mp-level [tabindex="0"], .mp-link, .mp-confirm button';
 
 /**
  * The choice the field runs with: the value's fields over the inherited ones, which hold only within the harness they were inherited for; in
@@ -186,37 +183,88 @@ export function ModelPicker(props: ModelPickerProps) {
   );
 }
 
-/** A segmented control's buttons, the chosen one marked; `disabled` says why none can be pressed. */
-function Segments<T extends string>({ label, items, chosen, disabled = null, onPick }: { label: string; items: readonly { value: T; text: string }[]; chosen: T | undefined; disabled?: string | null; onPick: (value: T) => void }) {
+/** A row under the models: Effort, Speed or Runs as, its value, its choices, and why it cannot change now (null when it can). */
+interface Level {
+  readonly key: 'effort' | 'speed' | 'mode';
+  readonly label: string;
+  readonly value: string;
+  readonly refusal: string | null;
+  readonly choices: readonly { readonly value: string; readonly text: string }[];
+  readonly chosen: string;
+  pick(value: string): void;
+}
+
+/**
+ * A level's one-line row: its label with its value in parentheses, then its control at the right. Two choices where the first is the standard,
+ * as Speed's Standard | Fast, are a switch; otherwise a dot per choice, the chosen one filled, which Left and Right step through.
+ */
+function LevelRow({ level }: { level: Level }) {
+  const at = level.choices.findIndex((one) => one.value === level.chosen);
+  const disabled = level.refusal !== null;
+  // Why it cannot change, under the row once pressed: a phone shows no tooltip.
+  const [said, setSaid] = useState(false);
+  const press = (value: string): void => {
+    if (disabled) setSaid(true);
+    else if (value !== level.chosen) level.pick(value);
+  };
+  const toggle = level.key === 'speed' && level.choices.length === 2;
+  // Left and Right step; every other key, Tab and Esc among them, goes on to the menu.
+  const step = (event: KeyboardEvent): void => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+
+    const to = level.choices[at + (event.key === 'ArrowRight' ? 1 : -1)];
+
+    if (to === undefined) return;
+    event.preventDefault();
+    press(to.value);
+  };
+
   return (
-    <span class="mp-seg" role="group" aria-label={label} title={disabled ?? undefined}>
-      {items.map((item) => (
-        <button type="button" class={item.value === chosen ? 'on' : ''} aria-pressed={item.value === chosen} data-value={item.value} disabled={disabled !== null} onClick={() => item.value !== chosen && onPick(item.value)}>
-          {item.text}
-        </button>
-      ))}
-    </span>
+    <>
+    <div class="mp-level" data-level={level.key} title={level.refusal ?? undefined}>
+      <span class="mp-level-label">
+        {level.label} <span class="mp-level-value">({level.value})</span>
+      </span>
+      {toggle ? (
+        <button
+          type="button"
+          class="mp-switch"
+          role="switch"
+          aria-checked={at === 1}
+          aria-label={`${level.label}: ${level.choices[1]!.text}`}
+          tabIndex={0}
+          aria-disabled={disabled ? 'true' : undefined}
+          onClick={() => press(level.choices[at === 1 ? 0 : 1]!.value)}
+        ></button>
+      ) : (
+        <span class="mp-dots" role="radiogroup" aria-label={level.label} tabIndex={0} aria-disabled={disabled ? 'true' : undefined} onKeyDown={step}>
+          {level.choices.map((one) => (
+            <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} title={one.text} tabIndex={-1} data-value={one.value} onClick={() => press(one.value)}></button>
+          ))}
+        </span>
+      )}
+    </div>
+    {said && level.refusal !== null ? <p class="mp-note mp-why">{level.refusal}</p> : null}
+    </>
   );
 }
 
-/** One of Options' values: muted while it is the default, in the text colour once chosen away from it. */
-const Part = ({ text, set }: { text: string; set: boolean }) => <span class={set ? 'mp-set' : ''}>{text}</span>;
-
-/** The list: the harness segments, Recent, the harness's models, Options, the question a pick asks, and the footer. */
+/** The list: the harness segments, the harness's shown models, the Effort, Speed and Runs as rows, and the question a pick asks. */
 function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: () => void; asking?: (on: boolean) => void }) {
-  const { harnesses, value, inherited, scope, manage, runsAs, defaults = {} } = props;
-  const recent = props.recent;
+  const { harnesses, value, inherited, scope, runsAs, defaults = {} } = props;
   const [pending, setAsked] = useState<{ pick: Picking; asks: Confirmation } | null>(null);
   const setPending = (next: { pick: Picking; asks: Confirmation } | null): void => {
     setAsked(next);
     asking?.(next !== null);
   };
-  // A question shown at the foot is scrolled into view, as the list keeps its top edge and may scroll past the bottom.
+  // The question a pick asks, and a refusal the host shows at the top, are brought into view, so neither waits out of sight.
   const question = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => question.current?.scrollIntoView?.({ block: 'nearest' }), [pending]);
-  // Why a harness that cannot be chosen cannot, once its segment is pressed: a phone shows no tooltip.
+  const lead = useRef<HTMLDivElement>(null);
+  // Why a harness that cannot be chosen cannot, once its segment is pressed, under the segments: a phone shows no tooltip.
   const [why, setWhy] = useState<string | null>(null);
+
+  useLayoutEffect(() => showMessage(question.current), [pending]);
+  useLayoutEffect(() => showMessage(lead.current), [props.warning]);
   // The question is asked again on each draw, so its words always say what its go button sends now, as once a turn has started.
   const asks = pending === null ? null : (props.confirm?.(pending.pick) ?? pending.asks);
   // The choice the list shows: a pick waiting on its question, else the field's.
@@ -227,10 +275,6 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   const segments = scope === undefined ? harnesses : harnesses.filter((one) => one.id === scope);
   // The harness the choice runs in, else the first that can be chosen, as when the value names one this list does not offer.
   const [tab, setTab] = useState(segments.find((one) => one.id === shown.harness)?.id ?? segments.find((one) => one.unavailable === undefined)?.id ?? '');
-  const [query, setQuery] = useState('');
-  const [all, setAll] = useState(false);
-  const [other, setOther] = useState<string | null>(null);
-  const [options, setOptions] = useState(false);
   const harness = segments.find((one) => one.id === tab);
   const models = harness?.list?.models ?? [];
   const named = harness?.mark.label ?? tab;
@@ -241,18 +285,13 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   // The model checked, while the choice shown runs in this tab's harness.
   const here = shown.harness === tab;
   const checked = here ? modelOf(shown.model, models) : undefined;
-  const groups = harness === undefined ? [] : pickerGroups(harness, { query, all });
-  const unlisted = here && current.model !== undefined && (checked === undefined ? current.model !== 'default' : !checked.shown && !all) ? choiceText(shown, harnesses) : null;
-  const recentRows = recent === undefined || all ? [] : recent.choices.list(recent.environment).filter((one) => one.harness === tab);
+  const groups = harness === undefined ? [] : pickerGroups(harness);
+  // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
+  const unlisted = here && current.model !== undefined && (checked === undefined ? current.model !== 'default' : !checked.shown) ? choiceText(shown, harnesses) : null;
 
   const apply = (pick: Picking, done: boolean): void => {
-    if ('mode' in pick) {
-      runsAs?.set(pick.mode);
-    } else {
-      props.onChange(pick.choice);
-      recent?.choices.add(recent.environment, pick.choice);
-    }
-
+    if ('mode' in pick) runsAs?.set(pick.mode);
+    else props.onChange(pick.choice);
     if (done) close();
   };
   /** Applies a pick, or asks first where the host says so; `done` closes the list once it applies. */
@@ -298,17 +337,20 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   const showsEffort = checked !== undefined && checked.efforts.length > 0;
   const showsSpeed = checked !== undefined && checked.speeds.length > 1 && props.speeds !== false && speed !== undefined;
   // Runs as belongs to the harness the field runs in, never to one a pick waiting on its question names.
-  const runsHere = runsAs !== undefined && here && running.harness === tab;
-  const relink = checked === undefined ? null : relinkOf(current.model ?? shown.model, checked, models);
-  const parts = [
-    showsEffort ? <Part text={`${effort === undefined ? 'Default' : effortLabel(effort)} effort`} set={current.effort !== undefined && current.effort !== ownEffort} /> : null,
-    showsSpeed ? <Part text={`${speedLabel(speed!, checked)} speed`} set={current.speed !== undefined && current.speed !== ownSpeed} /> : null,
-    runsHere && mode !== undefined ? <Part text={mode === 'structured' ? 'Structured' : 'Terminal'} set={mode !== runsAs.default} /> : null,
-  ].filter((one) => one !== null);
+  const runsHere = runsAs !== undefined && here && running.harness === tab && mode !== undefined;
 
+  const levels: Level[] = [
+    showsEffort
+      ? { key: 'effort' as const, label: 'Effort', value: effort === undefined ? 'Default' : effortLabel(effort), refusal: null, choices: [...(ownEffort === undefined ? [{ value: '', text: 'Default' }] : []), ...checked!.efforts.map((one) => ({ value: one, text: effortLabel(one) }))], chosen: effort ?? '', pick: (level: string) => setLevel('effort', level, ownEffort) }
+      : null,
+    showsSpeed ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed!, checked), refusal: null, choices: checked!.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed!, pick: (level: string) => setLevel('speed', level, ownSpeed) } : null,
+    runsHere
+      ? { key: 'mode' as const, label: 'Runs as', value: mode === 'structured' ? 'Structured' : 'Terminal', refusal: runsAs.refusal, choices: [{ value: 'structured', text: 'Structured' }, { value: 'terminal', text: 'Terminal' }], chosen: mode, pick: (one: string) => choose({ mode: one as SessionMode }, false) }
+      : null,
+  ].filter((one) => one !== null);
   return (
-    <div class="mp-body" onKeyDown={(event) => event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.closest('.mp-search') !== null && event.preventDefault()}>
-      {props.note === undefined || props.note === null ? null : <div class="mp-note mp-lead">{props.note}</div>}
+    <div class="mp-body">
+      {props.note === undefined || props.note === null ? null : <div class="mp-note mp-lead" ref={lead}>{props.note}</div>}
       {segments.length < 2 ? null : (
         <div class="mp-tabs" role="group" aria-label="Harness">
           {segments.map((one) => (
@@ -323,7 +365,6 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
                 setWhy(one.unavailable ?? null);
                 if (one.unavailable !== undefined) return;
                 setTab(one.id);
-                setQuery('');
                 props.onTab?.(one.id);
               }}
             >
@@ -333,30 +374,8 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
           ))}
         </div>
       )}
-      {why === null ? null : <p class="mp-note mp-why">{why}</p>}
-      {!all ? null : (
-        <label class="mp-search">
-          <span class="codicon codicon-search" aria-hidden="true"></span>
-          <input type="search" value={query} placeholder={`Search ${named} models`} aria-label="Search models" autocomplete="off" spellcheck={false} onInput={(event) => setQuery(event.currentTarget.value)} />
-        </label>
-      )}
-      {recentRows.length === 0 ? null : (
-        <div class="mp-group" role="group">
-          <div class="menu-head mp-head">
-            <span class="codicon codicon-history" aria-hidden="true"></span>Recent
-          </div>
-          {recentRows.map((one) => {
-            const text = choiceText(one, harnesses);
-
-            return (
-              <div class="mp-row" role="menuitem" tabIndex={-1} data-recent="" onClick={() => choose({ choice: one }, true)} onKeyDown={(event) => event.key === 'Enter' && (event.preventDefault(), choose({ choice: one }, true))}>
-                <span class="mp-tick"></span>
-                <span class="mp-name">{text.model}</span>
-                <span class="mp-sub">{text.levels}</span>
-              </div>
-            );
-          })}
-        </div>
+      {why === null ? null : (
+<p class="mp-note mp-why">{why}</p>
       )}
       {unlisted === null ? null : (
         <div class="mp-row mp-unlisted" role="menuitemradio" aria-checked="true" aria-disabled="true">
@@ -392,64 +411,20 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
                 <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
                 <span class="mp-name">{model.label}</span>
                 {/* The model the harness runs while nothing is chosen is marked "default", checked or not. */}
-                <span class="mp-sub">{[rowNote(model), model.id === fallback?.id ? 'default' : ''].filter((one) => one !== '').join(' · ')}</span>
+                <span class="mp-sub">{[windowOf(model), model.id === fallback?.id ? 'default' : null].filter((one) => one !== null).join(' · ')}</span>
               </div>
             );
           })}
         </div>
       ))}
-      {groups.length === 0 && query !== '' ? <p class="mp-note">No model matches “{query}”.</p> : null}
-      {groups.length === 0 && query === '' && harness !== undefined && harness.unavailable === undefined ? <p class="mp-note">{named} lists no models yet; Other model ID… takes one by its ID.</p> : null}
+      {groups.length === 0 && harness !== undefined && harness.unavailable === undefined ? <p class="mp-note">{named} shows no models yet. Settings › Harnesses and models lists them.</p> : null}
       {segments.length === 0 ? <p class="mp-note">No harness can run here.</p> : null}
-      {parts.length === 0 ? null : (
-        <>
-          <button type="button" class="mp-options" aria-expanded={options} onClick={() => setOptions(!options)}>
-            <span class="mp-tick">
-              <span class={`codicon codicon-chevron-${options ? 'down' : 'right'}`} aria-hidden="true"></span>
-            </span>
-            <span class="mp-name">Options</span>
-            <span class="mp-sub">{parts.flatMap((part, index) => (index === 0 ? [part] : [' · ', part]))}</span>
-          </button>
-          {!options ? null : (
-            <div class="mp-strip">
-              {!showsEffort ? null : (
-                <>
-                  <span class="mp-strip-label">Effort</span>
-                  <Segments label="Effort" items={[...(ownEffort === undefined ? [{ value: '', text: 'Default' }] : []), ...checked!.efforts.map((one) => ({ value: one, text: effortLabel(one) }))]} chosen={effort ?? ''} onPick={(level) => setLevel('effort', level, ownEffort)} />
-                </>
-              )}
-              {!showsSpeed ? null : (
-                <>
-                  <span class="mp-strip-label">Speed</span>
-                  <Segments label="Speed" items={checked!.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) }))} chosen={speed} onPick={(level) => setLevel('speed', level, ownSpeed)} />
-                </>
-              )}
-              {!runsHere ? null : (
-                <>
-                  <span class="mp-strip-label">Runs as</span>
-                  <Segments<SessionMode>
-                    label="Runs as"
-                    items={[
-                      { value: 'structured', text: 'Structured' },
-                      { value: 'terminal', text: 'Terminal' },
-                    ]}
-                    chosen={mode}
-                    disabled={runsAs.refusal}
-                    onPick={(one) => choose({ mode: one }, false)}
-                  />
-                </>
-              )}
-              {relink === null ? null : (
-                <>
-                  <span></span>
-                  <button type="button" class="mp-link" title={relink.title} onClick={() => choose({ choice: { ...current, harness: tab, model: relink.to } }, false)}>
-                    <span class={`codicon codicon-${relink.pin ? 'pin' : 'sync'}`} aria-hidden="true"></span> {relink.text}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </>
+      {levels.length === 0 ? null : (
+        <div class="mp-levels mp-level-rows">
+          {levels.map((level) => (
+            <LevelRow level={level} />
+          ))}
+        </div>
       )}
       {pending === null || asks === null ? null : (
         <div class="mp-confirm" role="alertdialog" aria-label={asks.text} ref={question}>
@@ -464,50 +439,11 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
           </div>
         </div>
       )}
-      <div class="mp-foot">
-        {other === null ? (
-          <button type="button" class="mp-link" disabled={harness === undefined} title={`A model ID ${named} takes, as typed`} onClick={() => setOther('')}>
-            Other model ID…
-          </button>
-        ) : (
-          <form
-            class="mp-other"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (other.trim() !== '' && harness !== undefined) choose({ choice: picked(current, tab, { id: other.trim() }, undefined) }, true);
-            }}
-          >
-            <input value={other} placeholder={`A ${named} model ID`} aria-label="Model ID" maxLength={200} autocomplete="off" spellcheck={false} autoFocus onInput={(event) => setOther(event.currentTarget.value)} />
-            <button type="submit" class="dialog-button emphasis" disabled={other.trim() === ''}>
-              Use
-            </button>
-          </form>
-        )}
-        <button type="button" class="mp-link" aria-pressed={all} onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : 'Show all'}
-        </button>
-        {manage === undefined ? null : (
-          <button type="button" class="mp-link mp-manage" onClick={() => { close(); manage(); }}>
-            <span class="codicon codicon-gear" aria-hidden="true"></span> Manage harnesses and models…
-          </button>
-        )}
-      </div>
     </div>
   );
 }
 
-/** Pin this version while the choice follows the model's family, Follow the newest while it pins an ID its family's newest replaced; else none. */
-function relinkOf(ref: ModelRef | undefined, model: ShownModel, models: readonly ShownModel[]): { text: string; title: string; to: ModelRef; pin: boolean } | null {
-  const newest = refOf(model, models);
-
-  if (ref !== undefined && ref !== 'default' && 'follow' in ref) return { text: 'Pin this version', title: `Keeps ${model.label} when a newer one comes`, to: { id: model.id }, pin: true };
-  if (ref !== undefined && ref !== 'default' && 'id' in ref && newest !== 'default' && 'follow' in newest) return { text: 'Follow the newest', title: `Moves to each newer ${model.label.replace(/ [\d.]+$/, '')} as it comes`, to: newest, pin: false };
-  return null;
-}
-
-/** A row's note: its context window, and whether it is hidden. */
-function rowNote(model: ShownModel): string {
-  const window = model.contextWindow === undefined ? null : model.contextWindow >= 1_000_000 ? `${model.contextWindow / 1_000_000}M` : `${Math.round(model.contextWindow / 1000)}k`;
-
-  return [window, model.shown ? null : 'hidden'].filter((one) => one !== null).join(' · ');
+/** A row's context window, as 1M or 200k; null where the list names none. */
+function windowOf(model: ShownModel): string | null {
+  return model.contextWindow === undefined ? null : model.contextWindow >= 1_000_000 ? `${model.contextWindow / 1_000_000}M` : `${Math.round(model.contextWindow / 1000)}k`;
 }

@@ -31,9 +31,6 @@ export interface PickerGroup {
   readonly rows: readonly PickerRow[];
 }
 
-/** What Show all adds: the models the operator's switches, the endpoint rule or the generation rule hide, never an alias, a model not for coding or one its harness hides. */
-const SHOWN_BY_ALL: ReadonlySet<ShownModel['rule']> = new Set(['you', 'provider', 'endpoint', 'older']);
-
 /** Each family's newest model in a list, by family: the first non-alias entry, since a module lists each family newest first. */
 function newestByFamily(models: readonly ShownModel[]): Map<string, string> {
   const newest = new Map<string, string>();
@@ -64,26 +61,16 @@ export function modelOf(ref: ModelRef | undefined, models: readonly ShownModel[]
   return id === undefined ? undefined : models.find((one) => one.id === id);
 }
 
-const words = (query: string): string[] => query.toLocaleLowerCase().split(/\s+/).filter((one) => one !== '');
-
 /**
- * The selector's rows for one harness: its shown models (all models with `all`), filtered by `query` over the model's label, family, ID and
- * model provider, and grouped under their model provider only where they span more than one. A harness that cannot be chosen lists nothing.
+ * The selector's rows for one harness: its shown models (Models shown), grouped under their model provider only where they span more than one.
+ * A harness that cannot be chosen lists nothing.
  */
-export function pickerGroups(harness: PickerHarness, { query = '', all = false }: { query?: string; all?: boolean } = {}): PickerGroup[] {
+export function pickerGroups(harness: PickerHarness): PickerGroup[] {
   if (harness.unavailable !== undefined || harness.list === null) return [];
 
   const { list } = harness;
   const providers = new Map(list.providers.map((one) => [one.id, one.label]));
-  const sought = words(query);
-  const rows = list.models
-    .filter((model) => model.alias !== true && (model.shown || (all && SHOWN_BY_ALL.has(model.rule))))
-    .filter((model) => {
-      const text = [model.label, model.provider === undefined ? 'other' : (providers.get(model.provider) ?? model.provider), model.family ?? '', model.id].join(' ').toLocaleLowerCase();
-
-      return sought.every((word) => text.includes(word));
-    })
-    .map((model) => ({ model, ref: refOf(model, list.models) }));
+  const rows = list.models.filter((model) => model.alias !== true && model.shown).map((model) => ({ model, ref: refOf(model, list.models) }));
   const order = [...new Set(rows.map((row) => row.model.provider ?? 'other'))];
 
   if (order.length <= 1) return rows.length === 0 ? [] : [{ provider: null, rows }];
@@ -97,14 +84,14 @@ export function pickerGroups(harness: PickerHarness, { query = '', all = false }
  * The choice after picking `model` in `harness`: the harness and model replaced; the effort and speed kept only where the new model takes them,
  * else left to inherit.
  */
-export function picked(value: ModelPreference, harness: string, ref: ModelRef, model: Pick<ShownModel, 'efforts' | 'speeds'> | undefined): ModelPreference {
-  const keeps = (level: string | undefined, levels: readonly string[] | undefined): level is string => level !== undefined && (levels === undefined || levels.includes(level));
+export function picked(value: ModelPreference, harness: string, ref: ModelRef, model: Pick<ShownModel, 'efforts' | 'speeds'>): ModelPreference {
+  const keeps = (level: string | undefined, levels: readonly string[]): level is string => level !== undefined && levels.includes(level);
 
   return {
     harness,
     model: ref,
-    ...(keeps(value.effort, model?.efforts) ? { effort: value.effort } : {}),
-    ...(keeps(value.speed, model?.speeds) ? { speed: value.speed } : {}),
+    ...(keeps(value.effort, model.efforts) ? { effort: value.effort } : {}),
+    ...(keeps(value.speed, model.speeds) ? { speed: value.speed } : {}),
   };
 }
 
