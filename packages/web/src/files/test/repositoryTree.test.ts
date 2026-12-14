@@ -493,7 +493,7 @@ describe('the repository tree', () => {
     // The bar's ⋯ holds the file's tools: the changed file's diff, its own tab, its source, its path and its window.
     act(() => bar().querySelector<HTMLElement>('[data-action="file-more"]')!.click());
     await rendered();
-    expect([...bar().querySelectorAll<HTMLElement>('.file-more-menu .menu-option')].map((one) => [one.dataset['action'], one.textContent])).toEqual([
+    expect([...bar().querySelectorAll<HTMLElement>('.file-more-menu .menu-row')].map((one) => [one.dataset['action'], one.textContent])).toEqual([
       ['file-diff', 'Show diff'],
       ['file-open-tab', 'Open in tab'],
       ['file-source', 'Show the source'],

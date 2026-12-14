@@ -332,24 +332,29 @@ export interface MenuRowProps {
   onClick?: (event: MouseEvent) => void | undefined;
   /** After the note, as a submenu row's chevron. */
   children?: ComponentChildren | undefined;
+  /** A link it opens in a new window, as a file's Open in new window. */
+  href?: string | undefined;
+  /** A listbox's option in place of a menu item, as the Compare picker's. */
+  option?: boolean | undefined;
 }
 
 /** A menu's row (menu.css): the gutter with its icon or check mark, its lead, its label and its note. */
-export function MenuRow({ check, checked = false, icon, lead, label, note, action, data = {}, class: own, disabled, title, unread = false, type, selected = false, onClick, children }: MenuRowProps): VNode {
+export function MenuRow({ check, checked = false, icon, lead, label, note, action, data = {}, class: own, disabled, title, unread = false, type, selected = false, onClick, children, href, option = false }: MenuRowProps): VNode {
   const gutter = icon !== undefined ? iconOf(icon) : checked ? <span class="codicon codicon-check"></span> : null;
   const named = unread || type !== undefined ? [String(label), ...(unread ? ['unread'] : []), ...(type === undefined ? [] : [type]), ...(note === undefined || note === '' ? [] : [String(note)])].join(', ') : undefined;
+  const Tag = href === undefined ? 'button' : 'a';
 
   return (
-    <button
-      type="button"
+    <Tag
+      {...(href === undefined ? { type: 'button', disabled } : { href, target: '_blank', rel: 'noopener noreferrer' })}
       class={`menu-row${own ? ` ${own}` : ''}${selected ? ' selected' : ''}`}
-      role={check === 'radio' ? 'menuitemradio' : check === 'box' ? 'menuitemcheckbox' : 'menuitem'}
+      role={option ? 'option' : check === 'radio' ? 'menuitemradio' : check === 'box' ? 'menuitemcheckbox' : 'menuitem'}
+      aria-selected={option ? false : undefined}
       aria-checked={check === undefined ? undefined : checked}
       aria-current={selected ? 'true' : undefined}
       aria-label={named}
       {...(action === undefined ? {} : { 'data-action': action })}
       {...data}
-      disabled={disabled}
       data-tip={title}
       onClick={onClick}
     >
@@ -363,6 +368,6 @@ export function MenuRow({ check, checked = false, icon, lead, label, note, actio
       </span>
       {note === undefined ? null : <span class="menu-note">{note}</span>}
       {children}
-    </button>
+    </Tag>
   );
 }

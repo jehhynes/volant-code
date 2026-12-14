@@ -12,7 +12,7 @@
 /* Menus, drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
    160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
    weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */
-.menu-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height-large)); margin: 0; padding: 0 calc(var(--vc-space) * 4) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; white-space: nowrap; cursor: pointer;
+.menu-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height-large)); margin: 0; padding: 0 calc(var(--vc-space) * 4) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
   &:focus { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
   @media (hover: hover) { &:hover { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); } }
   &:disabled { cursor: default; opacity: 0.5; }

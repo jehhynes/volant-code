@@ -333,6 +333,11 @@ describe('the Changes file view', () => {
     await openLine('logo.png', 'new', 1);
 
     expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
+
+    // File actions' Open in new window is a menu row that links to the same file in a new window.
+    const open = (await fileAction('file-open-window'))!;
+
+    expect([open.tagName, open.getAttribute('role'), open.getAttribute('href'), open.getAttribute('target'), open.textContent]).toEqual(['A', 'menuitem', '/v1/conversation/file-raw?pageKey=pk&wt=D%3A%2Fw&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1', '_blank', 'Open in new window']);
   });
 
   it("offers Diff for a file that is a side of a shown row, and names a renamed file's old side by its old path", async () => {
@@ -363,7 +368,7 @@ describe('the Changes file view', () => {
     expect(openTabButton!.textContent).toBe('Open in tab');
     // A changed file's Diff stays on the bar, so its Show diff row is a phone's alone (data-phone, hidden elsewhere by changes.css).
     expect(bar()!.querySelector('.file-tools > [data-action="file-diff"]')).not.toBeNull();
-    expect([...bar()!.querySelectorAll<HTMLElement>('.file-more-menu .menu-option')].map((row) => [row.dataset['action'], row.hasAttribute('data-phone')])).toEqual([
+    expect([...bar()!.querySelectorAll<HTMLElement>('.file-more-menu .menu-row')].map((row) => [row.dataset['action'], row.hasAttribute('data-phone')])).toEqual([
       ['file-diff', true],
       ['file-open-tab', false],
       ['changes-wrap', false],

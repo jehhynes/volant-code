@@ -239,7 +239,7 @@ describe('the Changes tree', () => {
 
     const menu = (label: string) => fixture.row(label).querySelector<HTMLElement>('[data-action="tree-menu"]')!;
     const picker = () => fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu');
-    const options = () => [...picker()!.querySelectorAll<HTMLButtonElement>('[data-action="tree-compare-pick"]')].map((one) => [one.querySelector('.menu-option-text')!.textContent, one.disabled]);
+    const options = () => [...picker()!.querySelectorAll<HTMLButtonElement>('[data-action="tree-compare-pick"]')].map((one) => [one.querySelector('.title-text')!.textContent, one.disabled]);
 
     // From the newer commit: the picker lists every other commit and base, newest first, and the default branch; a base's commit that is its
     // fork point shows once, by the base's name.
@@ -254,6 +254,8 @@ describe('the Changes tree', () => {
       ['200-match-table', false],
       ['main', false],
     ]);
+    // Its rows are the listbox's options, not menu items.
+    expect([...picker()!.querySelectorAll('[data-action="tree-compare-pick"]')].map((one) => [one.getAttribute('role'), one.getAttribute('aria-selected')])).toEqual(Array(3).fill(['option', 'false']));
 
     const filter = picker()!.querySelector<HTMLInputElement>('input[data-compare-filter]')!;
 
@@ -623,7 +625,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
 
     const at = (seconds: number) => fullTime(seconds * 1000);
-    const compareSub = (label: string) => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar .compare-menu [data-action="tree-compare-pick"]')].find((one) => one.querySelector('.menu-option-text')!.textContent === label)!.querySelector('.compare-sub')!.textContent;
+    const compareSub = (label: string) => [...fixture.root.querySelectorAll<HTMLElement>('.changes-bar .compare-menu [data-action="tree-compare-pick"]')].find((one) => one.querySelector('.title-text')!.textContent === label)!.querySelector('.menu-note')!.textContent;
     const openCompare = async () => {
       act(() => fixture.row('drop HNSW rebuild job').querySelector<HTMLElement>('[data-action="tree-menu"]')!.click());
       await rendered();

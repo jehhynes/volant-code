@@ -415,11 +415,7 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
       <div class="compare-list" role="listbox" aria-label="Commits and branches">
         {shown.length === 0 ? <p class="changes-empty">Nothing matches.</p> : null}
         {shown.map((one) => (
-          <button type="button" class="menu-option" role="option" aria-selected={false} data-action="tree-compare-pick" data-point={one.point} disabled={!one.valid} data-tip={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'} onClick={() => handlers.comparePick(one.point)}>
-            <span class={`codicon codicon-${one.kind === 'branch' ? 'git-branch' : 'git-commit'}`} aria-hidden="true"></span>
-            <span class="menu-option-text">{one.label}</span>
-            <span class="compare-sub">{one.sub}</span>
-          </button>
+          <MenuRow option icon={one.kind === 'branch' ? 'git-branch' : 'git-commit'} label={one.label} note={one.sub} action="tree-compare-pick" data={{ 'data-point': one.point }} disabled={!one.valid} title={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'} onClick={() => handlers.comparePick(one.point)} />
         ))}
       </div>
     </div>

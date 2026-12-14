@@ -73,12 +73,6 @@
    where the branch is from whole, and its name gives way. */
 .range-menu:not(.base-step) [role="menuitemradio"] > .title, .base-step .menu-note { flex-shrink: 0; }
 .range-menu .menu-label { flex: none; padding: calc(var(--vc-space) * 2) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-size: var(--vc-text-caption); text-transform: uppercase; letter-spacing: 0.04em; }
-.menu-option { flex: none; display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
-  &:focus-visible { background: var(--vc-hover); outline: none; }
-  @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
-  & .codicon { flex: none; font-size: var(--vc-icon); }
-}
-.menu-option-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Two actions side by side in a menu, as Collapse all and Expand all. */
 .menu-pair { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--vc-space); }
 .menu-heading { flex: none; margin-top: var(--vc-space); padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 6); border-top: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); text-transform: uppercase; }
@@ -309,10 +303,7 @@
 .compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
   &:focus { outline: none; }
 }
-.compare-list { flex: 1 1 auto; min-height: 0;
-  & .menu-option:disabled { opacity: 0.5; cursor: default; }
-}
-.compare-sub { flex: none; color: var(--vc-muted); font-size: var(--vc-text-caption); }
+.compare-list { flex: 1 1 auto; min-height: 0; }
 /* On a phone held sideways its rows pass its height, so it scrolls. */
 .changes-more-menu { left: auto; right: 4px; width: min(300px, calc(100% - 8px));
   & > .menu-separator { flex: none; }

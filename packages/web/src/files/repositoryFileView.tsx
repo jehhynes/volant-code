@@ -10,7 +10,7 @@ import { rendererOf } from './fileRenderers.js';
 import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
 import { openMarkdownWindow } from './markdownWindow.js';
 import { copyText } from '../shell/clipboard.js';
-import { MenuButton } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
@@ -94,13 +94,10 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
   const full = root === '' ? file.path : `${root}/${file.path}`;
   const title = file.path.slice(file.path.lastIndexOf('/') + 1);
   const row = (action: string, icon: string, label: string, run: (event: MouseEvent) => void, close: () => void, pressed?: boolean, phone?: boolean) => (
-    <button type="button" class="menu-option" role={pressed === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={pressed} data-action={action} data-phone={phone === true ? '' : undefined} onClick={(event) => {
+    <MenuRow check={pressed === undefined ? undefined : 'box'} checked={pressed} icon={pressed === undefined ? icon : undefined} label={label} action={action} data={{ 'data-phone': phone === true ? '' : undefined }} onClick={(event) => {
       run(event);
       close();
-    }}>
-      <span class={`codicon codicon-${pressed === undefined ? icon : pressed ? 'check' : 'blank'}`} aria-hidden="true"></span>
-      <span class="menu-option-text">{label}</span>
-    </button>
+    }} />
   );
 
   return (
@@ -118,7 +115,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
         wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap', onClick: handlers.wrap } : null}
         open={kind === 'markdown' && !code ? 'window' : raw === null ? null : { href: raw }}
       />
-      <MenuButton as="span" anchor="file-more-anchor" place={underBar} rows=".menu-option" closeOn={file.path} look="icon" class="file-more" action="file-more" name="File actions" title="File actions" icon="ellipsis">
+      <MenuButton as="span" anchor="file-more-anchor" place={underBar} closeOn={file.path} look="icon" class="file-more" action="file-more" name="File actions" title="File actions" icon="ellipsis">
         {(close) => (
           <div class="glass changes-menu file-more-menu" role="menu" aria-label="File actions">
             {menu.map((item) => row(item.action, item.icon, item.label, item.run, close, undefined, item.phone))}
@@ -129,12 +126,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
               ? row('artifact-window', 'link-external', 'Open in new window', (event) => openMarkdownWindow(event.currentTarget as HTMLElement), close)
               : raw === null
                 ? null
-                : (
-                  <a class="menu-option" role="menuitem" href={raw} target="_blank" rel="noopener noreferrer" data-action="file-open-window" onClick={() => close()}>
-                    <span class="codicon codicon-link-external" aria-hidden="true"></span>
-                    <span class="menu-option-text">Open in new window</span>
-                  </a>
-                )}
+                : <MenuRow href={raw} icon="link-external" label="Open in new window" action="file-open-window" onClick={() => close()} />}
           </div>
         )}
       </MenuButton>
