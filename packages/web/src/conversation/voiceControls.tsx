@@ -69,7 +69,8 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }
       <button
         class={`mic ${state}${look === null ? '' : look === 'away' ? ' cancel' : ' held'}`}
         type="button"
-        title={tip}
+        data-tip={tip}
+        data-hold={hold === undefined ? undefined : ''}
         aria-label={`${NAME[state]}. ${tip}`}
         aria-pressed={state === 'off' && look === null ? 'false' : 'true'}
         aria-busy={state === 'starting' ? 'true' : undefined}

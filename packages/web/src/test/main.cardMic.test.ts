@@ -115,14 +115,14 @@ describe("the question card's mic", () => {
 
     await hello(source);
     expect(cardMic()!.getAttribute('aria-pressed')).toBe('false');
-    expect(cardMic()!.title).toBe(CARD_MIC_TIPS.off);
+    expect(cardMic()!.dataset['tip']).toBe(CARD_MIC_TIPS.off);
     await type('only for new sources');
     field().setSelectionRange(0, 4);
     await click('.question-card button.mic');
     expect(FakeRecognition.last!.started).toBe(true);
-    expect([cardMic()!.className, cardMic()!.getAttribute('aria-busy'), cardMic()!.title]).toEqual(['mic starting', 'true', CARD_MIC_TIPS.starting]);
+    expect([cardMic()!.className, cardMic()!.getAttribute('aria-busy'), cardMic()!.dataset['tip']]).toEqual(['mic starting', 'true', CARD_MIC_TIPS.starting]);
     await heard((recognition) => recognition.listen());
-    expect([cardMic()!.className, cardMic()!.getAttribute('aria-pressed'), cardMic()!.title]).toEqual(['mic listening', 'true', CARD_MIC_TIPS.listening]);
+    expect([cardMic()!.className, cardMic()!.getAttribute('aria-pressed'), cardMic()!.dataset['tip']]).toEqual(['mic listening', 'true', CARD_MIC_TIPS.listening]);
 
     await heard((recognition) => recognition.hear(['and the ones', false]));
     expect([live()!.hidden, live()!.textContent, live()!.dataset['lead']]).toEqual([false, 'and the ones', ' ']);

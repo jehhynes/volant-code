@@ -15,7 +15,7 @@ import type { MoreRow, PaneContext, StripKind, StripLayout, TabFit, TabView } fr
  */
 export function TabButton({ selected, label, icon, unread = false, attrs, onClick }: { selected: boolean; label: string; icon: string; unread?: boolean; attrs: Record<string, string>; onClick?: () => void }) {
   return (
-    <button class={`tab${selected ? ' selected' : ''}`} type="button" role="tab" {...attrs} onClick={onClick} aria-selected={selected} tabindex={selected ? 0 : -1} title={label} aria-label={unread ? `${label}, unread` : label}>
+    <button class={`tab${selected ? ' selected' : ''}`} type="button" role="tab" {...attrs} onClick={onClick} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={unread ? `${label}, unread` : label}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
       {unread ? <UnreadDot /> : null}
       <span class="tab-label">{label}</span>
@@ -72,7 +72,7 @@ export function closableTab(tab: string, label: string, icon: string, context: P
     subject: '',
     tab: () => (
       <span class={`tab ${tab}-tab${selected ? ' selected' : ''}`} role="presentation">
-        <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} title={label} aria-label={unread ? `${label}, unread` : label}>
+        <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={unread ? `${label}, unread` : label}>
           <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
           {unread ? <UnreadDot /> : null}
           <span class="tab-label">{label}</span>
@@ -82,7 +82,7 @@ export function closableTab(tab: string, label: string, icon: string, context: P
           type="button"
           data-action={`close-${tab}`}
           aria-label={`Close ${label}`}
-          title="Close"
+          data-tip="Close"
           tabindex={selected ? 0 : -1}
           onClick={(event) => closeTab(event.currentTarget.closest(`.${tab}-tab`)?.contains(document.activeElement) === true)}
         >
@@ -235,7 +235,7 @@ export function renderMaximize(maximized: boolean, toggle: () => void): VNode {
   const label = maximized ? 'Restore panel' : 'Maximize panel';
 
   return (
-    <button type="button" class="tab panel-max" data-action="panel-max" onClick={toggle} title={label} aria-label={label} aria-controls="detail">
+    <button type="button" class="tab panel-max" data-action="panel-max" onClick={toggle} data-tip={label} aria-label={label} aria-controls="detail">
       <span class={`codicon codicon-${maximized ? 'screen-normal' : 'screen-full'}`} aria-hidden="true"></span>
     </button>
   );

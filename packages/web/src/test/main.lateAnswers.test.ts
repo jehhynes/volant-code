@@ -169,7 +169,7 @@ describe('the page against late answers', () => {
     // The server has not answered: the card shows the question answered and sending, and the conversation the answer message, pending.
     expect(pending).toHaveLength(1);
     expect(card().querySelector('.qc-options')).toBeNull();
-    expect(card().querySelector('.qc-row.qc-answered .qc-state')!.getAttribute('title')).toBe('Sending…');
+    expect(card().querySelector('.qc-row.qc-answered .qc-state')!.getAttribute('data-tip')).toBe('Sending…');
     expect(bubbles()).toHaveLength(1);
     expect(bubbles()[0]!.classList.contains('provisional')).toBe(true);
     expect(bubbles()[0]!.querySelector('.answers-bubble')!.textContent).toContain('Red');
@@ -202,7 +202,7 @@ describe('the page against late answers', () => {
     source.emit('questions', { questions: questionsOf([asked, sent], { sessionId: 's1' }) });
     await rendered();
     expect(bubbles().map((one) => one.dataset['id'])).toEqual(['m5']);
-    expect(card().querySelector('.qc-row.qc-answered .qc-state')!.getAttribute('title')).toBe('Sending…');
+    expect(card().querySelector('.qc-row.qc-answered .qc-state')!.getAttribute('data-tip')).toBe('Sending…');
     page.close();
   });
 

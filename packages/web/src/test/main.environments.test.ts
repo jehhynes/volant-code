@@ -225,7 +225,7 @@ describe('a page that reaches two environments', () => {
 
       const main = root.querySelector<HTMLButtonElement>('.row-main')!;
 
-      expect([main.textContent, main.title]).toEqual(['Start in laptop', 'Start in laptop']);
+      expect([main.textContent, main.dataset['tip']]).toEqual(['Start in laptop', 'Start in laptop']);
       // The guidance typed in the start draft goes with the start to the laptop.
       const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 
@@ -240,7 +240,7 @@ describe('a page that reaches two environments', () => {
       ]);
       // The composer's start draft starts it there too, its button's tooltip naming where, its model chip read-only, its strip saying the
       // laptop's triage chooses the playbook.
-      expect([root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.title, root.querySelector('#note .start-strip')?.textContent]).toEqual(['Start', 'Start in laptop (Enter)', 'Triage in laptop picks the playbook.']);
+      expect([root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#note .start-strip')?.textContent]).toEqual(['Start', 'Start in laptop (Enter)', 'Triage in laptop picks the playbook.']);
       await click('.actions-menu [data-id="start"]');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
 
@@ -355,7 +355,7 @@ describe('a page that reaches two environments', () => {
       await click('#composer [data-action="start-environment"]');
       await click('.start-choice-menu [data-value="env-b"]');
       // The Environment chip names laptop; Start stays Start, its tooltip naming laptop.
-      expect([root.querySelector('#composer .draft-chips [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.title]).toEqual(['laptop', 'Start', 'Start in laptop (Enter)']);
+      expect([root.querySelector('#composer .draft-chips [data-action="start-environment"]')?.textContent, root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.dataset['tip']]).toEqual(['laptop', 'Start', 'Start in laptop (Enter)']);
 
       // Snoozed meanwhile, the ticket starts only here: the draft keeps laptop, says why, and Start stays off.
       act(() => own.emit('list', { groups: [listGroup('unstarted', [{ ...snoozed, onlyHere: 'It is snoozed' }])] }));
@@ -387,7 +387,7 @@ describe('a page that reaches two environments', () => {
       await both(own, laptop);
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
-      expect(root.querySelector('#composer [data-action="model-picker"]')?.getAttribute('title')).toBe('laptop needs a newer Volant Code to choose a model.');
+      expect(root.querySelector('#composer [data-action="model-picker"]')?.getAttribute('data-tip')).toBe('laptop needs a newer Volant Code to choose a model.');
 
       // A snoozed ticket starts only in its managing environment: nothing to choose, so no Environment chip.
       const { startElsewhere: _gone, ...snoozed } = waiting;
@@ -406,7 +406,7 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('.project-notice')?.textContent).toBe('ACME: set its Managing environment on its General page in Settings on This computer before starting work in another environment.');
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
-      expect(root.querySelector<HTMLButtonElement>('.row-main')!.title).toBe('Start');
+      expect(root.querySelector<HTMLButtonElement>('.row-main')!.dataset['tip']).toBe('Start');
       expect((await menu()).map(([id]) => id)).toEqual(['start', 'start-options']);
       expect(root.querySelector('#composer .send')?.textContent).toBe('Start');
       page.close();
@@ -550,7 +550,7 @@ describe('a page that reaches two environments', () => {
 
       const switcher = () => root.querySelector<HTMLButtonElement>('[data-action="list-auto-start"]')!;
 
-      expect([switcher().getAttribute('aria-checked'), switcher().title]).toEqual(['mixed', 'On for some selected projects']);
+      expect([switcher().getAttribute('aria-checked'), switcher().dataset['tip']]).toEqual(['mixed', 'On for some selected projects']);
       await click('[data-action="list-auto-start"]');
       await vi.waitFor(() =>
         expect(posts.filter((one) => one.url.endsWith('/page-auto-start')).map((one) => [one.url, one.body['enabled'], one.body['project']])).toEqual([
@@ -563,7 +563,7 @@ describe('a page that reaches two environments', () => {
       // project's manager.
       const icon = root.querySelector<HTMLButtonElement>('.header-sources button')!;
 
-      expect(icon.title).toBe('board (ACME): on\nboard (Contoso): on');
+      expect(icon.dataset['tip']).toBe('board (ACME): on\nboard (Contoso): on');
       await click('.header-sources button');
       expect([...root.querySelectorAll('[data-action="list-source-entry"]')].map((one) => one.textContent)).toEqual(['board (ACME)', 'board (Contoso)']);
       await click('[data-action="list-source-entry"][data-project="contoso"]');
@@ -684,7 +684,7 @@ describe('a page that reaches two environments', () => {
     expect(filter().getAttribute('aria-pressed')).toBe('false');
     expect(selector()).toBeNull();
     expect(rows()).toEqual(['item:env-b/1', 'item:1']);
-    expect([...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => tile.getAttribute('title'))).toEqual(['Home lab', 'ACME']);
+    expect([...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => tile.getAttribute('data-tip'))).toEqual(['Home lab', 'ACME']);
     await click('[data-action="list-search"]');
     expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
     await click('.search-row [data-action="project-select"]');
@@ -739,7 +739,7 @@ describe('a page that reaches two environments', () => {
     act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('progress', [listRow(1, { title: 'Laptop work', project: 'home', order: [3] })])], header: header('home'), projects: catalog('home'), scope: null }));
     await rendered();
 
-    const tiles = () => [...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => [tile.getAttribute('title'), tile.textContent, tile.classList.contains('tile-pink')]);
+    const tiles = () => [...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => [tile.getAttribute('data-tip'), tile.textContent, tile.classList.contains('tile-pink')]);
     const badges = () => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-badges"]');
 
     expect(tiles()).toEqual([
@@ -1058,7 +1058,7 @@ describe('a page that reaches two environments', () => {
     };
 
     const { page, own, laptop } = await start();
-    const worktreeTitles = () => [...root.querySelectorAll('[data-action="worktree-go-to"]')].map((one) => one.getAttribute('title'));
+    const worktreeTitles = () => [...root.querySelectorAll('[data-action="worktree-go-to"]')].map((one) => one.getAttribute('data-tip'));
     const switchTo = async (address: string) => {
       await click('[data-action="environment-switch"]');
       await click(`.environment-menu [data-value="${address}"]`);

@@ -11,7 +11,7 @@ export function HarnessMark({ harness, mark, class: className = 'harness' }: { h
 
   if (mark === undefined) {
     return (
-      <span class={className} title="The session's harness">
+      <span class={className} data-tip="The session's harness">
         {harness}
       </span>
     );
@@ -21,7 +21,7 @@ export function HarnessMark({ harness, mark, class: className = 'harness' }: { h
   const style = color && /^#[a-f0-9]{6}$/i.test(color.light) && /^#[a-f0-9]{6}$/i.test(color.dark) ? `--harness-color: light-dark(${color.light}, ${color.dark})` : undefined;
 
   return (
-    <span class={className} role="img" style={style} title={mark.label} aria-label={mark.label}>
+    <span class={className} role="img" style={style} data-tip={mark.label} aria-label={mark.label}>
       <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false">
         <path fill="currentColor" d={mark.icon} />
       </svg>

@@ -36,7 +36,7 @@ export function ProjectTile({ project, size, title }: { project: ProjectLook; si
   const color = project.color !== undefined && isTileColor(project.color) ? project.color : projectColor(project.key);
 
   return (
-    <span class={`project-tile project-tile-${size} tile-${color}`} aria-hidden={title === undefined ? 'true' : undefined} title={title}>
+    <span class={`project-tile project-tile-${size} tile-${color}`} aria-hidden={title === undefined ? 'true' : undefined} data-tip={title}>
       {project.abbreviation || projectInitials(project.name)}
     </span>
   );
@@ -96,7 +96,7 @@ export function ProjectsMenu({ choices, checked, toggle, badges, toggleBadges }:
                 if (!last) toggle(one.key);
               }}
             >
-              {one.waiting && !on ? <span class="project-waiting" title="Work waiting on you" aria-label="Work waiting on you"></span> : null}
+              {one.waiting && !on ? <span class="project-waiting" data-tip="Work waiting on you" aria-label="Work waiting on you"></span> : null}
             </MenuRow>
           );
         }),

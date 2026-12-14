@@ -228,9 +228,9 @@ function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }
   const [failed, setFailed] = useState<string | null>(null);
 
   return (
-    <span class="attachment" role="listitem" data-attachment={file.id} title={file.path === null ? `Attaching ${file.name}…` : file.name}>
+    <span class="attachment" role="listitem" data-attachment={file.id} data-tip={file.path === null ? `Attaching ${file.name}…` : file.name}>
       {file.path !== null && file.preview !== null && failed !== file.preview ? (
-        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} title={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} onError={() => setFailed(file.preview)} />
+        <img class="attachment-preview" src={file.preview} alt={file.name} role="button" tabIndex={0} data-tip={`Open ${file.name} in the picture viewer`} data-action="view-picture" draggable={false} onError={() => setFailed(file.preview)} />
       ) : (
         file.path === null ? <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> : <FileIcon path={file.name} />
       )}

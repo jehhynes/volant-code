@@ -725,7 +725,7 @@ describe("Settings › a project's General page", () => {
       host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="source:board"]')!.click();
       await vi.advanceTimersByTimeAsync(0);
       // The bar shows the project's tile, its name in the tooltip.
-      expect(host.querySelector('.settings-main-head .settings-crumb')?.getAttribute('title')).toBe('ACME Shop');
+      expect(host.querySelector('.settings-main-head .settings-crumb')?.getAttribute('data-tip')).toBe('ACME Shop');
       await back();
       await back();
       expect([box().getAttribute('data-depth'), picker()?.getAttribute('aria-label')]).toEqual(['0', 'Project: ACME Shop']);

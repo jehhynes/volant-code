@@ -69,7 +69,7 @@ describe('the status icon strip', () => {
       expect(button.classList.contains('empty')).toBe(true);
       expect(button.querySelector('.icon-strip-badge')).toBeNull();
       expect(button.getAttribute('aria-label')).toBe(title);
-      expect(button.title).toBe(title);
+      expect(button.dataset['tip']).toBe(title);
     }
 
     const review = host.querySelector<HTMLButtonElement>('[data-group="review"]')!;
@@ -77,7 +77,7 @@ describe('the status icon strip', () => {
     expect(review.classList.contains('empty')).toBe(false);
     expect(review.querySelector('.icon-strip-badge')?.textContent).toBe('2');
     expect(review.getAttribute('aria-label')).toBe('Ready for review (2)');
-    expect(review.title).toBe('Ready for review (2)');
+    expect(review.dataset['tip']).toBe('Ready for review (2)');
 
     const unstarted = host.querySelector<HTMLButtonElement>('[data-group="unstarted"]')!;
 
@@ -119,7 +119,7 @@ describe('the status icon strip', () => {
     const closed = draw([], vi.fn(), null, onToggle);
     const buttons = [...closed.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')];
 
-    expect(buttons.map((button) => [button.dataset['action'], button.title, button.getAttribute('aria-label'), button.getAttribute('aria-pressed'), button.querySelector('.codicon')!.className])).toEqual([
+    expect(buttons.map((button) => [button.dataset['action'], button.dataset['tip'], button.getAttribute('aria-label'), button.getAttribute('aria-pressed'), button.querySelector('.codicon')!.className])).toEqual([
       ['icon-strip-worktrees', 'Worktrees', 'Worktrees', 'false', 'codicon codicon-repo'],
       ['icon-strip-task-manager', 'Task Manager', 'Task Manager', 'false', 'codicon codicon-pulse'],
       ['icon-strip-settings', 'Settings', 'Settings', 'false', 'codicon codicon-settings-gear'],
@@ -141,7 +141,7 @@ describe('the status icon strip', () => {
     mount(host, <StatusIconStrip groups={[]} onOpen={vi.fn()} shown="app:radar" onToggle={onToggle} apps={apps} />);
     const buttons = [...host.querySelectorAll<HTMLButtonElement>('[data-action="icon-strip-app"]')];
 
-    expect(buttons.map((one) => [one.dataset['app'], one.title, one.getAttribute('aria-pressed'), one.querySelector('.codicon-calendar, svg.app-icon') !== null])).toEqual([['week-log', 'Week log', 'false', true], ['radar', 'Radar', 'true', true]]);
+    expect(buttons.map((one) => [one.dataset['app'], one.dataset['tip'], one.getAttribute('aria-pressed'), one.querySelector('.codicon-calendar, svg.app-icon') !== null])).toEqual([['week-log', 'Week log', 'false', true], ['radar', 'Radar', 'true', true]]);
     expect(buttons[0]!.previousElementSibling?.className).toBe('icon-strip-rule');
     buttons[0]!.click();
     expect(onToggle.mock.calls).toEqual([['app:week-log']]);
@@ -205,7 +205,7 @@ describe('the status icon strip', () => {
     expect(kinds.filter((kind) => kind !== 'other')).toEqual(['pin', 'pin', 'pin', 'pin', 'pin', 'pin', 'pin', 'rule', 'group', 'group', 'group', 'group', 'group']);
     expect(host.children[kinds.indexOf('pin') - 1]?.className).toContain('brand');
     // The tooltip says why it needs the operator, its group and whether questions wait, never how many.
-    expect(pins.map((one) => one.title)).toEqual([
+    expect(pins.map((one) => one.dataset['tip'])).toEqual([
       'Busy · In progress',
       'Look · Ready for review',
       'Ask · Blocked on you · Questions waiting',
@@ -234,7 +234,7 @@ describe('the status icon strip', () => {
     expect(pins.map((one) => [one.classList.contains('active'), one.getAttribute('aria-current')])).toEqual([[false, null], [false, null], [true, 'true'], [false, null], [false, null], [false, null], [false, null]]);
     // A status group's badge counts only the rows it lists, not its pinned work items', which their own icons count: Blocked on you's failed
     // pin gives it no error tone.
-    expect([...host.querySelectorAll<HTMLElement>('.icon-strip-button[data-group]')].map((one) => [one.dataset['group'], one.title, one.querySelector('.icon-strip-badge')?.textContent ?? null])).toEqual([
+    expect([...host.querySelectorAll<HTMLElement>('.icon-strip-button[data-group]')].map((one) => [one.dataset['group'], one.dataset['tip'], one.querySelector('.icon-strip-badge')?.textContent ?? null])).toEqual([
       ['review', 'Ready for review', null],
       ['blocked', 'Blocked on you', null],
       ['progress', 'In progress (1)', '1'],

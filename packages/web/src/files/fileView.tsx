@@ -189,7 +189,7 @@ export interface HeadInput {
 
 function HeadButton({ action, icon, label, pressed, data = {}, onClick }: { action: string; icon: string; label: string; pressed?: boolean; data?: Record<string, string>; onClick?: ((event: MouseEvent) => void) | undefined }): VNode {
   return (
-    <button class="icon" type="button" data-action={action} {...data} title={label} aria-label={label} aria-pressed={pressed} onClick={onClick}>
+    <button class="icon" type="button" data-action={action} {...data} data-tip={label} aria-label={label} aria-pressed={pressed} onClick={onClick}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
     </button>
   );
@@ -208,7 +208,7 @@ export function FileHead(input: HeadInput): VNode {
   return (
     <>
       <FileIcon path={full} name={type.label} className="artifact-type" />
-      <span class="file-name" title={input.line === null ? full : `${full}:${input.line}`}>
+      <span class="file-name" data-tip={input.line === null ? full : `${full}:${input.line}`}>
         <span class="artifact-title">{input.title}</span>
         {/* The path cuts its start, right to left; the path, its line and revision read left to right as one run, so `../a:12 at HEAD` stays in that order. */}
         <span class="file-path">
@@ -224,7 +224,7 @@ export function FileHead(input: HeadInput): VNode {
         </span>
       </span>
       {input.changed == null ? null : (
-        <time class="artifact-age" dateTime={new Date(input.changed).toISOString()} title={fullTime(input.changed)}>
+        <time class="artifact-age" dateTime={new Date(input.changed).toISOString()} data-tip={fullTime(input.changed)}>
           {ago(input.changed, input.now ?? Date.now())}
         </time>
       )}
@@ -235,7 +235,7 @@ export function FileHead(input: HeadInput): VNode {
         {input.wrap == null ? null : <WrapButton wrapped={input.wrap.on} action={input.wrap.action} className={input.wrap.className ?? 'icon'} onClick={input.wrap.onClick} />}
         {input.copy === false ? null : <CopyButton class="icon" label="Copy path" data={{ 'data-action': 'viewer-copy-path', 'data-path': full }} onCopy={() => copyText(full)} />}
         {input.open == null ? null : input.open !== 'window' ? (
-          <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" title="Open in new window" aria-label="Open in new window">
+          <a class="icon" href={input.open.href} target="_blank" rel="noopener noreferrer" data-tip="Open in new window" aria-label="Open in new window">
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
           </a>
         ) : (
@@ -446,7 +446,7 @@ export function WrapButton({ wrapped, action, className = 'diff-wrap', disabled,
   const label = wrapped ? 'Do not wrap long lines' : 'Wrap long lines';
 
   return (
-    <button class={className} type="button" data-action={action} title={label} aria-label={label} aria-pressed={wrapped} disabled={disabled} onClick={onClick}>
+    <button class={className} type="button" data-action={action} data-tip={label} aria-label={label} aria-pressed={wrapped} disabled={disabled} onClick={onClick}>
       <span class="codicon codicon-word-wrap" aria-hidden="true"></span>
     </button>
   );

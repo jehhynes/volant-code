@@ -68,7 +68,7 @@ describe('the tab strips', () => {
 
     // In the strip's order (tabs.ts): History before the links, Console last, after Changes.
     // Each shows an icon before its label, whichever codicon it is, and is titled by its label.
-    expect(tabs.map((tab) => [tab.dataset['tab'], tab.querySelector('.codicon') !== null, tab.querySelector('.tab-label')!.textContent, tab.title])).toEqual([
+    expect(tabs.map((tab) => [tab.dataset['tab'], tab.querySelector('.codicon') !== null, tab.querySelector('.tab-label')!.textContent, tab.dataset['tip']])).toEqual([
       ['conversation', true, 'Agent', 'Agent'],
       ['files', true, 'Files', 'Files'],
       ['history', true, 'History', 'History'],
@@ -113,7 +113,7 @@ describe('the tab strips', () => {
         ['codicon codicon-globe', null, null, null, '9'],
         ['codicon codicon-globe', null, null, null, 'Docs'],
       ]);
-      expect(tabs.map((tab) => tab.title)).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
+      expect(tabs.map((tab) => tab.dataset['tip'])).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
     }
     // In the colours of the list's links, which the links' views give both.
     expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');

@@ -91,7 +91,7 @@ function PinnedButton({ entry, active, icons, onOpen, onCustomize }: { entry: Pi
       class={`icon-strip-button icon-strip-pinned${active ? ' active' : ''}`}
       data-pinned={String(id)}
       aria-label={label}
-      title={label}
+      data-tip={label}
       aria-current={active ? 'true' : undefined}
       onClick={() => {
         if (hold.current.held) {
@@ -238,7 +238,7 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
             class={`icon-strip-button${count === 0 ? ' empty' : ''}`}
             data-group={entry.key}
             aria-label={label}
-            title={label}
+            data-tip={label}
             onClick={() => onOpen(entry.key)}
           >
             <span class="codicon" aria-hidden="true">{entry.glyph}</span>
@@ -255,7 +255,7 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
       {onToggle === undefined
         ? null
         : apps.map(({ id, name, icon }) => (
-            <button type="button" key={`app:${id}`} class={`icon-strip-button icon-strip-app${shown === `app:${id}` ? ' active' : ''}`} data-action="icon-strip-app" data-app={id} aria-label={name} title={name} aria-pressed={shown === `app:${id}`} onClick={() => onToggle(`app:${id}`)}>
+            <button type="button" key={`app:${id}`} class={`icon-strip-button icon-strip-app${shown === `app:${id}` ? ' active' : ''}`} data-action="icon-strip-app" data-app={id} aria-label={name} data-tip={name} aria-pressed={shown === `app:${id}`} onClick={() => onToggle(`app:${id}`)}>
               <AppIcon icon={icon} />
             </button>
           ))}
@@ -268,7 +268,7 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
               class={`icon-strip-button icon-strip-${view}${shown === view ? ' active' : ''}`}
               data-action={`icon-strip-${view}`}
               aria-label={title}
-              title={title}
+              data-tip={title}
               aria-pressed={shown === view}
               onClick={() => onToggle(view)}
             >
@@ -293,7 +293,7 @@ export interface PhoneNavBarProps {
 /** The sticky bottom navigation bar in the phone layout: Work items, one plugin's app, then the main views. */
 export function PhoneNavBar({ active, onWorkItems, onShow, app = null }: PhoneNavBarProps): VNode {
   const button = (view: MainView | 'work', title: string, icon: VNode, onClick: () => void): VNode => (
-    <button type="button" key={view} class={`bottom-bar-button${view.startsWith('app:') ? ' bottom-bar-app' : ''}${active === view ? ' active' : ''}`} data-action={`bottom-bar-${view.startsWith('app:') ? 'app' : view}`} aria-label={title} title={title} aria-current={active === view ? 'page' : undefined} onClick={onClick}>
+    <button type="button" key={view} class={`bottom-bar-button${view.startsWith('app:') ? ' bottom-bar-app' : ''}${active === view ? ' active' : ''}`} data-action={`bottom-bar-${view.startsWith('app:') ? 'app' : view}`} aria-label={title} data-tip={title} aria-current={active === view ? 'page' : undefined} onClick={onClick}>
       {icon}
       <span class="bottom-bar-label">{title}</span>
     </button>

@@ -48,7 +48,7 @@ export function dotView(view: ConnectionView, now: number): DotView | null {
 }
 
 export function ConnectionDot({ dot }: { dot: DotView | null | undefined }): VNode | null {
-  return dot == null ? null : <span class={`conn-dot ${dot.tone}`} role="img" title={dot.label} aria-label={dot.label}></span>;
+  return dot == null ? null : <span class={`conn-dot ${dot.tone}`} role="img" data-tip={dot.label} aria-label={dot.label}></span>;
 }
 
 /** When the next attempt runs, in words. */
@@ -65,7 +65,7 @@ export function renderBanner(view: ConnectionView, now: number, retry: () => voi
   return (
     <div class="conn-banner" role="status">
       <span class="conn-banner-text">Offline. Showing what was here at {clock(view.lastLiveAt)}.</span>
-      <button type="button" class="conn-retry" data-action="conn-retry" title={retryText(view, now)} onClick={retry}>
+      <button type="button" class="conn-retry" data-action="conn-retry" data-tip={retryText(view, now)} onClick={retry}>
         Retry
       </button>
     </div>

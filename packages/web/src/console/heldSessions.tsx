@@ -282,7 +282,7 @@ export function renderTaskManagerHeader(held: HeldSessions | null = null, switch
       <h2 class="task-manager-title">Task Manager</h2>
       {switcher}
       {held === null || state === null || state.tab !== 'sessions' ? null : (
-        <button type="button" class="icon task-manager-refresh" data-action="list-held-refresh" title="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
+        <button type="button" class="icon task-manager-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
           <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         </button>
       )}
@@ -423,9 +423,9 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
                 <tbody>
                   {rows.map((row) => (
                     <tr class="held-row" key={row.session} data-session={row.session}>
-                      <td class="tm-item" title={row.item}>
+                      <td class="tm-item" data-tip={row.item}>
                         {row.workItemId != null ? (
-                          <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} title={row.item} onClick={() => onOpenWorkItem(row.workItemId!)}>
+                          <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!)}>
                             <WorkItemIcon class="tm-item-icon" />
                             <span class="tm-item-text">{row.item}</span>
                           </button>
@@ -433,25 +433,25 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
                           <span class={row.orphan ? 'tm-muted' : undefined}>{row.item}</span>
                         )}
                       </td>
-                      <td class="tm-state-cell" title={row.state}>
+                      <td class="tm-state-cell" data-tip={row.state}>
                         <span class={`tm-state${row.exited ? ' exited' : ''}`}>{row.state}</span>
                       </td>
-                      <td class="tm-num tm-mono" title={row.memory}>
+                      <td class="tm-num tm-mono" data-tip={row.memory}>
                         {row.memory}
                       </td>
-                      <td class="tm-num tm-mono" title={row.idle}>
+                      <td class="tm-num tm-mono" data-tip={row.idle}>
                         {row.idle}
                       </td>
-                      <td class="tm-num tm-mono" title={String(row.clients)}>
+                      <td class="tm-num tm-mono" data-tip={String(row.clients)}>
                         {row.clients}
                       </td>
-                      <td class="tm-path" title={row.cwd}>
+                      <td class="tm-path" data-tip={row.cwd}>
                         {row.cwd}
                       </td>
-                      <td class="tm-id tm-mono" title={row.session}>
+                      <td class="tm-id tm-mono" data-tip={row.session}>
                         {row.session}
                       </td>
-                      <td class="tm-id tm-mono" title={row.nativeSessionId}>
+                      <td class="tm-id tm-mono" data-tip={row.nativeSessionId}>
                         {row.nativeSessionId}
                       </td>
                       <td class="tm-col-action">

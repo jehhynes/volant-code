@@ -322,13 +322,13 @@ describe('the Changes list', () => {
       ['new.ts', 'src', '+0', 'R'],
       ['logo.png', '', 'binary', 'U'],
     ]);
-    expect(rows[1]!.title).toBe('src/old.ts → src/new.ts\nRenamed · staged');
+    expect(rows[1]!.dataset['tip']).toBe('src/old.ts → src/new.ts\nRenamed · staged');
     expect(root.querySelector('.changes-goto-head')!.textContent).toBe('3 files · +3 −1');
-    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.title).toBe('All changes since the base, 0123456');
+    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.dataset['tip']).toBe('All changes since the base, 0123456');
     expect([...root.querySelectorAll<HTMLInputElement>('.change-viewed input')].map((box) => box.checked)).toEqual([false, true, false]);
     // Two of the three not viewed: the unread dot on the icon's corner, the counts in its name and tooltip.
     expect(button().querySelector('.codicon + .unread-dot')!.getAttribute('aria-hidden')).toBe('true');
-    expect(button().title).toBe("Every changed file's diff since the base\n1 of 3 files viewed");
+    expect(button().dataset['tip']).toBe("Every changed file's diff since the base\n1 of 3 files viewed");
     expect(button().getAttribute('aria-label')).toBe('Changes, 1 of 3 files viewed');
   });
 
@@ -390,7 +390,7 @@ describe('the Changes list', () => {
     await start();
     await openList();
     expect(rangeButton().textContent).toBe('All changes');
-    expect(rangeButton().title).toBe('Comparing: All changes since the base, 0123456');
+    expect(rangeButton().dataset['tip']).toBe('Comparing: All changes since the base, 0123456');
     // The tree and the range button's menu choose the range; the bar has no back arrow for a range (operator decision 2026-12-12).
     expect(root.querySelector('.range-menu, [data-action="changes-back"]')).toBeNull();
 
@@ -409,7 +409,7 @@ describe('the Changes list', () => {
     const { source } = await start();
 
     await openList();
-    expect(button().title).toBe("Every changed file's diff since the base\n1 of 3 files viewed");
+    expect(button().dataset['tip']).toBe("Every changed file's diff since the base\n1 of 3 files viewed");
 
     await pick('Uncommitted changes');
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=HEAD&to=worktree');
@@ -418,9 +418,9 @@ describe('the Changes list', () => {
     act(() => goToButton().click());
     await rendered();
     expect(root.querySelectorAll('.change-row')).toHaveLength(2);
-    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.title).toBe('Uncommitted changes, against the last commit');
+    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.dataset['tip']).toBe('Uncommitted changes, against the last commit');
     expect(button().getAttribute('aria-label')).toBe('Changes, 1 of 2 uncommitted files viewed');
-    expect(button().title).toBe("Every uncommitted file's diff\n1 of 2 uncommitted files viewed");
+    expect(button().dataset['tip']).toBe("Every uncommitted file's diff\n1 of 2 uncommitted files viewed");
 
     // A tick names the range it was shown in.
     root.querySelectorAll<HTMLElement>('.change-viewed input')[0]!.click();
@@ -460,9 +460,9 @@ describe('the Changes list', () => {
     expect(rangeButton().querySelector('.codicon-git-commit')).not.toBeNull();
     act(() => goToButton().click());
     await rendered();
-    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.title).toBe('Commit fedcba9: Second change');
+    expect(root.querySelector<HTMLElement>('.changes-goto-head')!.dataset['tip']).toBe('Commit fedcba9: Second change');
     // One file, named in the singular.
-    expect(button().title).toBe("Every changed file's diff: Commit fedcba9: Second change\n0 of 1 file viewed");
+    expect(button().dataset['tip']).toBe("Every changed file's diff: Commit fedcba9: Second change\n0 of 1 file viewed");
 
     (await viewOption(root, 'changes-refresh')).click();
     await rendered();

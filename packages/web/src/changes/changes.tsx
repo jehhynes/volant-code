@@ -70,7 +70,7 @@ export function changesTab(changes: ChangesView, shown: boolean, open: () => voi
   const title = counts === null ? compared : `${compared}\n${counts[0]!.toUpperCase()}${counts.slice(1)}`;
 
   return (
-    <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} title={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
+    <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} data-tip={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
       <span class="codicon codicon-diff-multiple" aria-hidden="true"></span>
       {changesUnviewed(changes) ? <span class="unread-dot" aria-hidden="true"></span> : null}
       <span class="tab-label">Changes</span>
@@ -126,7 +126,7 @@ function ViewedBox({ row }: { row: ChangeRow }): VNode | null {
 
   // The browser's rows carry no tick: ticks are a work item's.
   return row.viewed === undefined ? null : (
-    <label class="change-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
+    <label class="change-viewed" data-tip={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
       <input type="checkbox" data-action="diff-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
     </label>
   );
@@ -140,7 +140,7 @@ function Row({ row, close }: { row: ChangeRow; close: () => void }): VNode {
 
   return (
     <li class={`change-item${row.viewed === true ? ' viewed' : ''}`}>
-      <button class={`change-row status-${row.status}`} type="button" data-action="diff-open" data-path={row.path} title={rowTitle(row)} onClick={() => {
+      <button class={`change-row status-${row.status}`} type="button" data-action="diff-open" data-path={row.path} data-tip={rowTitle(row)} onClick={() => {
         close();
         handlers.open(row.path);
       }}>
@@ -212,7 +212,7 @@ function GoToMenu({ changes, close }: { changes: ChangesView; close: () => void 
   return (
     <div class="glass changes-menu">
       {list === null || changes.error !== null ? null : (
-        <p class="changes-goto-head" title={listBase(list)}>
+        <p class="changes-goto-head" data-tip={listBase(list)}>
           {listNote(list)}
         </p>
       )}
@@ -355,7 +355,7 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
         <span class="menu-option-text">Compare…</span>
       </button>
       <div class="menu-label">Base</div>
-      <div class="menu-option base-row" title={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>
+      <div class="menu-option base-row" data-tip={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>
         <span class="codicon codicon-git-branch" aria-hidden="true"></span>
         <span class="menu-option-text">
           <b>{branch}</b> {remote}
@@ -435,7 +435,7 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
         <span>
           Compare <strong>{label}</strong> with
         </span>
-        <button type="button" class="icon compare-close" title="Close" aria-label="Close" data-action="compare-close" onClick={() => handlers.compareClose()}>
+        <button type="button" class="icon compare-close" data-tip="Close" aria-label="Close" data-action="compare-close" onClick={() => handlers.compareClose()}>
           <span class="codicon codicon-close" aria-hidden="true"></span>
         </button>
       </div>
@@ -443,7 +443,7 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
       <div class="compare-list" role="listbox" aria-label="Commits and branches">
         {shown.length === 0 ? <p class="changes-empty">Nothing matches.</p> : null}
         {shown.map((one) => (
-          <button type="button" class="menu-option" role="option" aria-selected={false} data-action="tree-compare-pick" data-point={one.point} disabled={!one.valid} title={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'} onClick={() => handlers.comparePick(one.point)}>
+          <button type="button" class="menu-option" role="option" aria-selected={false} data-action="tree-compare-pick" data-point={one.point} disabled={!one.valid} data-tip={one.valid ? undefined : 'Not on this branch’s line, so it cannot be compared'} onClick={() => handlers.comparePick(one.point)}>
             <span class={`codicon codicon-${one.kind === 'branch' ? 'git-branch' : 'git-commit'}`} aria-hidden="true"></span>
             <span class="menu-option-text">{one.label}</span>
             <span class="compare-sub">{one.sub}</span>
@@ -496,7 +496,7 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
       {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace)}
       {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, { title: 'Unchecked, commits show their author dates, which a rebase or amend keeps' })}
       <div class="menu-separator" role="separator"></div>
-      <button type="button" class="menu-option" role="menuitem" data-action="changes-refresh" title="The list reads itself again when the worktree's files change" disabled={changes.loading} onClick={then(handlers.refresh)}>
+      <button type="button" class="menu-option" role="menuitem" data-action="changes-refresh" data-tip="The list reads itself again when the worktree's files change" disabled={changes.loading} onClick={then(handlers.refresh)}>
         <span class={`codicon codicon-refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         <span class="menu-option-text">Refresh</span>
       </button>
@@ -528,7 +528,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     return (
       <>
         {chip}
-        <button class="changes-back" type="button" data-action="changes-back" title="Back to the diffs (Escape)" aria-label="Back to the diffs" onClick={handlers.back}>
+        <button class="changes-back" type="button" data-action="changes-back" data-tip="Back to the diffs (Escape)" aria-label="Back to the diffs" onClick={handlers.back}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
         {tree.file ?? <span class="changes-spacer"></span>}
@@ -627,7 +627,7 @@ export function rowShape(row: ChangeRow): string {
 /** File, on a diff of a file on disk: shows the file in the Files tab. */
 function FileButton({ path, onClick }: { path: string; onClick: () => void }): VNode {
   return (
-    <button class="diff-wrap diff-file" type="button" data-action="diff-file" data-path={path} title="Show this file in Files" aria-label="Show this file in Files" onClick={onClick}>
+    <button class="diff-wrap diff-file" type="button" data-action="diff-file" data-path={path} data-tip="Show this file in Files" aria-label="Show this file in Files" onClick={onClick}>
       <span class="codicon codicon-go-to-file" aria-hidden="true"></span>
     </button>
   );
@@ -636,7 +636,7 @@ function FileButton({ path, onClick }: { path: string; onClick: () => void }): V
 /** Quote, while lines are selected: puts them in the message being written, with the file, lines, side and revision. */
 function QuoteButton({ onClick }: { onClick: () => void }): VNode {
   return (
-    <button class="diff-wrap diff-quote" type="button" data-action="diff-quote" title="Quote the selected lines in the message" aria-label="Quote the selected lines in the message" onClick={onClick}>
+    <button class="diff-wrap diff-quote" type="button" data-action="diff-quote" data-tip="Quote the selected lines in the message" aria-label="Quote the selected lines in the message" onClick={onClick}>
       <span class="codicon codicon-quote" aria-hidden="true"></span>
     </button>
   );
@@ -656,7 +656,7 @@ export function DiffTools({ row, quote, disk, handlers }: { row: ChangeRow | und
       {quote ? <QuoteButton onClick={handlers.quote} /> : null}
       {disk && row.status !== 'D' ? <FileButton path={row.path} onClick={() => handlers.file(row.path)} /> : null}
       {row.viewed === undefined ? null : (
-        <label class="diff-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
+        <label class="diff-viewed" data-tip={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
           <input type="checkbox" data-action="diff-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
           <span class="diff-viewed-label">Viewed</span>
         </label>
@@ -668,7 +668,7 @@ export function DiffTools({ row, quote, disk, handlers }: { row: ChangeRow | und
 /** A file's collapse chevron, before its name in its own header: down while its diff shows, right while it is collapsed to its header. */
 export function Chevron({ path, collapsed, onClick }: { path: string; collapsed: boolean; onClick: () => void }): VNode {
   return (
-    <button class="diff-chevron" type="button" data-action="diff-collapse" data-path={path} aria-expanded={!collapsed} aria-label={collapsed ? `Expand ${path}` : `Collapse ${path}`} title={collapsed ? 'Expand' : 'Collapse'} onClick={onClick}>
+    <button class="diff-chevron" type="button" data-action="diff-collapse" data-path={path} aria-expanded={!collapsed} aria-label={collapsed ? `Expand ${path}` : `Collapse ${path}`} data-tip={collapsed ? 'Expand' : 'Collapse'} onClick={onClick}>
       <span class={`codicon codicon-chevron-${collapsed ? 'right' : 'down'}`} aria-hidden="true"></span>
     </button>
   );

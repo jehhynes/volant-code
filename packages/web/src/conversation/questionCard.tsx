@@ -125,7 +125,7 @@ function RowDetail({ one }: { one: LedgerQuestion }) {
       );
     }
     case 'dismissed':
-      return <span title={one.answer === null ? 'The session is told with your next answers.' : 'The session was told.'}>Skipped.</span>;
+      return <span data-tip={one.answer === null ? 'The session is told with your next answers.' : 'The session was told.'}>Skipped.</span>;
     default:
       return null;
   }
@@ -156,11 +156,11 @@ function SettledRows({ rows }: { rows: readonly LedgerQuestion[] }) {
 
         return (
           <li class={`qc-row qc-${one.state}`}>
-            <span class="qc-state" title={name}>
+            <span class="qc-state" data-tip={name}>
               <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
               <span class="qc-sr">{name}</span>
             </span>
-            <span class="qc-row-main" title={whole}>
+            <span class="qc-row-main" data-tip={whole}>
               <MarkdownBody tag="span" class={`qc-row-question${struck ? ' qc-struck' : ''}`} webLinks={false}>{trusted(renderInline(answered ? briefLead(brief) : brief))}</MarkdownBody>
               {answered ? ' ' : null}
               <span class="qc-row-detail">
@@ -186,7 +186,7 @@ function DoneHead({ card }: { card: LedgerCard }) {
     <div class="qc-head qc-done">
       <span class="qc-progress">{what}</span>
       {message === null ? null : (
-        <button type="button" class="qc-link qc-cross-link" data-target={message} title="Show your answer" onClick={() => actions.gotoMessage(message)}>
+        <button type="button" class="qc-link qc-cross-link" data-target={message} data-tip="Show your answer" onClick={() => actions.gotoMessage(message)}>
           Your answer
         </button>
       )}
@@ -312,7 +312,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
             role="menuitem"
             class="qc-dismiss"
             data-slug={slug}
-            title="Skip this question; the session is told with your next answers"
+            data-tip="Skip this question; the session is told with your next answers"
             onClick={() => {
               close();
               actions.dismiss(key, slug);

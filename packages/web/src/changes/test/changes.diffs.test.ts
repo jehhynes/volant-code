@@ -1401,7 +1401,7 @@ describe('the Changes list', () => {
     await rendered();
     expect(fileSets.at(-1)).toBe('stacked false');
     expect(fileWrap().getAttribute('aria-pressed')).toBe('false');
-    expect(fileWrap().title).toBe('Wrap long lines');
+    expect(fileWrap().dataset['tip']).toBe('Wrap long lines');
     expect(localStorage.getItem('volant.diffWrap')).toBe('off');
     fileWrap().click();
     await rendered();

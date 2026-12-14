@@ -434,7 +434,6 @@ describe('the console', () => {
     expect([...host.children].map((child) => child.className)).toEqual(['console-screen', 'console-keys', 'console-foot', '']);
     expect(host.querySelector<HTMLElement>('.console-foot')!.hidden).toBe(true);
     expect(host.querySelector('.console-screen')!.getAttribute('aria-label')).toBe('Session console');
-    expect(host.querySelector('.console-screen')!.getAttribute('title')).toBe('Session console');
     expect(host.textContent).not.toMatch(/120|Click|Watching/);
     // Data that no key produced, such as the terminal's answer to a query, never reaches the session.
     term.emit('\u001b[?1;2c');

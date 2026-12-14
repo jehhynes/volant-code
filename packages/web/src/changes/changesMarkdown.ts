@@ -43,7 +43,7 @@ export function worktreeMarkdown(file: string, text: string, raw: (path: string)
   const link = (href: string): LinkAnswer => {
     const target = worktreeTarget(file, href);
 
-    return target === null ? { denied: LINK_REFUSED } : { attributes: { class: 'path-link', title: target.path, tabindex: '0', role: 'link', 'data-action': 'changes-file', 'data-path': target.path, ...(target.line === null ? {} : { 'data-line': String(target.line) }) } };
+    return target === null ? { denied: LINK_REFUSED } : { attributes: { class: 'path-link', 'data-tip': target.path, tabindex: '0', role: 'link', 'data-action': 'changes-file', 'data-path': target.path, ...(target.line === null ? {} : { 'data-line': String(target.line) }) } };
   };
   const picture = (src: string): string | null => {
     const target = worktreeTarget(file, src);

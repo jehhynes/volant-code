@@ -130,7 +130,7 @@ describe('the page in use', () => {
     await rendered();
     await flush();
     expect(root.querySelector('li[data-id="m7"] .delivery')!.textContent).toBe('Not confirmed');
-    expect(root.querySelector('li[data-id="m7"] .delivery')!.getAttribute('title')).toBe("The session's record does not show this message.");
+    expect(root.querySelector('li[data-id="m7"] .delivery')!.getAttribute('data-tip')).toBe("The session's record does not show this message.");
     await click('li[data-id="m7"] .resend');
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('.composer textarea')!.value).toBe('lost words');
@@ -164,7 +164,7 @@ describe('the page in use', () => {
 
     await hello(FakeSource.last!);
     // The unread reply's dot is its plain bullet: unread replies are marked only on conversations not selected.
-    expect(root.querySelector('.reply[data-unread="r1"] .dot')!.getAttribute('title')).toBeNull();
+    expect(root.querySelector('.reply[data-unread="r1"] .dot')!.getAttribute('data-tip')).toBeNull();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
     await rendered();
@@ -842,7 +842,7 @@ describe('the page in use', () => {
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Task session s1');
     expect(root.querySelector('button.picker .harness')!.getAttribute('aria-label')).toBe('Claude');
-    expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Task session s1 · Fix it');
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Task session s1 · Fix it');
     // Its timeline ends where the current session became the work item's: an artifact written before then shows in it, one after only in the current one.
     for (const [path, updatedAt] of [['chat/early.md', 1_100], ['chat/late.md', 1_300]] as const) {
       source.emit('artifact', { artifact: { path, owner: 'chat', kind: 'note', title: path, ext: 'md', type: 'markdown', updatedAt } });
@@ -1028,7 +1028,7 @@ describe('the page in use', () => {
       source.emit('hello', { key: 'pk', groups, scope: scopeOf(workItemId), sessions: [session()], items: [reply('r1', 2, { opening: 'See [a](src/a.ts#L3) and [b](src/b.ts).' })], more: false, state: null, artifacts: [artifact('chat/plan.md', 'markdown', 'md')] });
       await rendered();
     };
-    const fileTabs = () => [...root.querySelectorAll<HTMLElement>('#detail .detail-head [data-action="local-tab"]')].map((one) => `${one.title}${one.getAttribute('aria-selected') === 'true' ? ' *' : ''}`);
+    const fileTabs = () => [...root.querySelectorAll<HTMLElement>('#detail .detail-head [data-action="local-tab"]')].map((one) => `${one.dataset['tip']}${one.getAttribute('aria-selected') === 'true' ? ' *' : ''}`);
     const shown = () => root.querySelector<HTMLElement>('#detail .detail-head [aria-selected="true"]');
     // Read or not, a file tab is named by its link's target.
     answers['local-file'] = { status: 404, body: { error: 'Not found.' } };

@@ -199,7 +199,7 @@ describe("the page's History", () => {
     expect(root.querySelectorAll('[data-section="ticket"] .hist-group-toggle .codicon')).toHaveLength(1);
     expect(root.querySelector('[data-section="w0"] .hist-pill')?.textContent).toBe('Done');
     expect(root.querySelector('[data-section="w0"] .hist-group-facts')?.textContent).toBe('Created 2026-10-06 09:00 · Plan written · 1 entry');
-    expect(root.querySelector('[data-section="w0"] .hist-group-facts span')?.getAttribute('title')).toBe('Last state');
+    expect(root.querySelector('[data-section="w0"] .hist-group-facts span')?.getAttribute('data-tip')).toBe('Last state');
     expect(root.querySelector('[data-section="w0"] .hist-entry')).toBeNull();
     expect(root.querySelector('[data-section="ticket"] .hist-prompt')).toBeNull();
   });
@@ -273,7 +273,7 @@ describe("the page's History", () => {
     expect(texts(root, '[data-entry="c"] .hist-detail')).toEqual(['Not now.']);
     expect(root.querySelector('[data-entry="c"] .hist-lines li')?.textContent).toBe('gh 78 moved');
     expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('data-action')).toBe('history-folder');
-    expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('title')).toBe('D:/w1\nOpens the work item in VS Code.');
+    expect(root.querySelector('[data-entry="b"] button.hist-link')?.getAttribute('data-tip')).toBe('D:/w1\nOpens the work item in VS Code.');
     expect(historyUrl({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toBeNull();
     // A file opens in a file tab, a session in the conversation by its work item and Volant Code ID; a session without them opens nowhere.
     expect(historyAction({ label: 'f', icon: 'file', title: '', open: { type: 'openUrl', url: 'D:/report.md' } })).toEqual({ 'data-action': 'history-file', 'data-path': 'D:/report.md' });
@@ -290,7 +290,7 @@ describe("the page's History", () => {
 
     expect(root.querySelector('[data-entry="b"] [data-action="history-folder"]')).toBeNull();
     expect(root.querySelector('[data-entry="b"] .hist-link.off')?.textContent).toBe('Open');
-    expect(root.querySelector('[data-entry="b"] .hist-link.off')?.getAttribute('title')).toBe('D:/w1');
+    expect(root.querySelector('[data-entry="b"] .hist-link.off')?.getAttribute('data-tip')).toBe('D:/w1');
     expect(historyAction({ label: 'Open', icon: 'folder-opened', title: '', open: { type: 'openFolder', path: 'D:/w' } }, false)).toBeNull();
   });
 });

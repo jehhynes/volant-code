@@ -11,7 +11,7 @@ import { fullTime } from '../shell/formatTime.js';
 /** An item's time as shown: hour and minute, its full time as the tooltip. */
 export function StampTime({ at }: { at: number }) {
   return (
-    <time class="stamp" dateTime={new Date(at).toISOString()} title={fullTime(at)}>
+    <time class="stamp" dateTime={new Date(at).toISOString()} data-tip={fullTime(at)}>
       {timeAt(at, at, 'time')}
     </time>
   );
@@ -27,7 +27,7 @@ export function MetaLine({ marks, at, shown }: { marks: readonly (VNode | null)[
   const left = marks.filter((mark) => mark !== null);
 
   return left.length === 0 && !shown ? null : (
-    <div class="meta" title={shown ? undefined : fullTime(at)}>
+    <div class="meta" data-tip={shown ? undefined : fullTime(at)}>
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}
       {shown ? <StampTime at={at} /> : null}
     </div>
@@ -41,7 +41,7 @@ export function voiceMark(item: { origin: string }, details: boolean): VNode | n
   }
 
   return (
-    <span class="voice-mark" title="Dictated">
+    <span class="voice-mark" data-tip="Dictated">
       <span class="codicon codicon-mic" aria-hidden="true"></span>
       <span>dictated</span>
     </span>
@@ -74,7 +74,7 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
   if (item.delivery === 'unconfirmed') {
     return (
       <>
-        <span class="delivery uncertain" title={item.error ?? ''}>
+        <span class="delivery uncertain" data-tip={item.error ?? ''}>
           Not confirmed
         </span>
         {resend === undefined ? null : (
@@ -87,7 +87,7 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
   }
 
   return item.delivery === 'uncertain' ? (
-    <span class="delivery uncertain" title={item.error ?? ''}>
+    <span class="delivery uncertain" data-tip={item.error ?? ''}>
       uncertain
     </span>
   ) : null;

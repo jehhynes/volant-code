@@ -63,7 +63,7 @@ export function RepositoryTree({ state, pinned, canPin, mode, loading, selectedF
           <RefreshButton loading={loading} />
         ) : null}
         {canPin ? (
-          <button class="tree-pin" type="button" data-action="tree-pin" aria-pressed={pinned} aria-label={pinLabel} title={`${pinLabel} (Ctrl+B)`} onClick={handlers.pin}>
+          <button class="tree-pin" type="button" data-action="tree-pin" aria-pressed={pinned} aria-label={pinLabel} data-tip={`${pinLabel} (Ctrl+B)`} onClick={handlers.pin}>
             <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
           </button>
         ) : null}
@@ -86,7 +86,7 @@ function WorktreeLine({ root, branch, head }: { root: string; branch: string | n
   const label = branch !== null ? `branch ${branch}` : at === null ? '' : `detached at ${at}`;
 
   return (
-    <div class="tree-worktree" title={label === '' ? root : `${root} · ${label}`}>
+    <div class="tree-worktree" data-tip={label === '' ? root : `${root} · ${label}`}>
       <span class="tree-worktree-name">{baseName(root)}</span>
       {at === null ? (
         <span class="tree-sub">worktree · {root}</span>
@@ -107,7 +107,7 @@ function RefreshButton({ loading }: { loading: boolean }): VNode {
   const handlers = ExplorerHandlersContext.use();
 
   return (
-    <button class="tree-pin" type="button" data-action="changes-refresh" title="Refresh" aria-label="Refresh" disabled={loading} onClick={handlers.refresh}>
+    <button class="tree-pin" type="button" data-action="changes-refresh" data-tip="Refresh" aria-label="Refresh" disabled={loading} onClick={handlers.refresh}>
       <span class={`codicon codicon-refresh${loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
     </button>
   );
@@ -142,12 +142,12 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
           tabIndex={-1}
           aria-expanded={open}
           aria-label={`${open ? 'Collapse' : 'Expand'} the files of ${typeof label === 'string' ? label : 'this row'}`}
-          title={open ? 'Collapse' : 'Expand'}
+          data-tip={open ? 'Collapse' : 'Expand'}
           onMouseDown={(event) => event.preventDefault()}
           onClick={onToggle}
         ></button>
       )}
-      <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} aria-current={current === true ? 'true' : undefined} title={title} onClick={onClick}>
+      <button class="tree-row" type="button" data-action={action} {...attrs} aria-expanded={open} aria-current={current === true ? 'true' : undefined} data-tip={title} onClick={onClick}>
         {open === undefined || onToggle !== undefined ? null : <span class={`tree-twisty codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>}
         {/* A row that opens has its chevron first, then its icon, as VS Code's do. */}
         {open === undefined ? null : before}

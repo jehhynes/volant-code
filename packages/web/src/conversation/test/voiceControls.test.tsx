@@ -20,7 +20,7 @@ describe('MicButton', () => {
 
     expect(attr(off, 'class')).toBe('mic off');
     expect(attr(off, 'aria-pressed')).toBe('false');
-    expect(attr(off, 'title')).toBe(MIC_OFF_TIP);
+    expect(attr(off, 'data-tip')).toBe(MIC_OFF_TIP);
     expect(attr(off, 'aria-label')).toBe(`Mic off. ${MIC_OFF_TIP}`);
     expect(off).toContain('codicon codicon-mic"');
     expect(off).not.toContain('mic-ring');
@@ -28,7 +28,7 @@ describe('MicButton', () => {
     expect(attr(starting, 'aria-pressed')).toBe('true');
     expect(attr(starting, 'aria-busy')).toBe('true');
     expect(starting).toContain('codicon codicon-mic-filled"');
-    expect(attr(starting, 'title')).toBe(COMPOSER_MIC_TIPS.starting);
+    expect(attr(starting, 'data-tip')).toBe(COMPOSER_MIC_TIPS.starting);
     expect(starting).toContain('class="mic-ring"');
     expect(attr(listening, 'class')).toBe('mic listening');
     expect(attr(listening, 'aria-pressed')).toBe('true');

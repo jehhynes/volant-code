@@ -22,7 +22,7 @@ describe('the harness marks', () => {
     for (const [markup, name] of [[claude, 'Claude'], [codex, 'Codex']] as const) {
       const mark = read(markup);
 
-      expect(attrs(mark.span)).toEqual({ class: 'harness', role: 'img', title: name, 'aria-label': name });
+      expect(attrs(mark.span)).toEqual({ class: 'harness', role: 'img', 'data-tip': name, 'aria-label': name });
       expect(attrs(mark.svg)['aria-hidden']).toBe('true');
       expect(mark.fills).toEqual(['currentColor']);
       expect(mark.path).toBe(icons[name]);
@@ -38,8 +38,8 @@ describe('the harness marks', () => {
   });
 
   it('falls back to the ID as text for a harness with no descriptor, and to nothing for none, escaping what it draws', () => {
-    expect(harnessMark('gemini<x>', undefined)).toBe(`<span class="harness" title="The session's harness">gemini&lt;x&gt;</span>`);
-    expect(harnessMark('acme', { label: 'A<b>', icon: 'M0 0"/>' }, 'harness-option-mark')).toBe('<span class="harness-option-mark" role="img" title="A&lt;b&gt;" aria-label="A&lt;b&gt;"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0&quot;/&gt;"></path></svg></span>');
+    expect(harnessMark('gemini<x>', undefined)).toBe(`<span class="harness" data-tip="The session's harness">gemini&lt;x&gt;</span>`);
+    expect(harnessMark('acme', { label: 'A<b>', icon: 'M0 0"/>' }, 'harness-option-mark')).toBe('<span class="harness-option-mark" role="img" data-tip="A&lt;b&gt;" aria-label="A&lt;b&gt;"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false"><path fill="currentColor" d="M0 0&quot;/&gt;"></path></svg></span>');
     expect(harnessMark(undefined, undefined)).toBe('');
     expect(harnessMark(null, undefined)).toBe('');
     expect(harnessMark('', undefined)).toBe('');

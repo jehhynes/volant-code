@@ -457,22 +457,22 @@ function LightboxView({ pictures, at, phone, step, close, openInTab }: ViewProps
         <span class="lightbox-zoom" aria-live="polite">
           {isZoomed ? `${Math.round(view.scale * 100)}%` : ''}
         </span>
-        <button type="button" class="lightbox-button square zoom-out" title="Zoom out (-)" aria-label="Zoom out" disabled={!isZoomed} onClick={() => zoomBy(1 / KEY_ZOOM)}>
+        <button type="button" class="lightbox-button square zoom-out" data-tip="Zoom out (-)" aria-label="Zoom out" disabled={!isZoomed} onClick={() => zoomBy(1 / KEY_ZOOM)}>
           <span class="codicon codicon-zoom-out" aria-hidden="true"></span>
         </button>
-        <button type="button" class="lightbox-button square zoom-in" title="Zoom in (+)" aria-label="Zoom in" onClick={() => zoomBy(KEY_ZOOM)}>
+        <button type="button" class="lightbox-button square zoom-in" data-tip="Zoom in (+)" aria-label="Zoom in" onClick={() => zoomBy(KEY_ZOOM)}>
           <span class="codicon codicon-zoom-in" aria-hidden="true"></span>
         </button>
-        <button type="button" class="lightbox-button square zoom-fit" title="Fit (0)" aria-label="Fit the picture" disabled={!isZoomed} onClick={() => setView(FIT)}>
+        <button type="button" class="lightbox-button square zoom-fit" data-tip="Fit (0)" aria-label="Fit the picture" disabled={!isZoomed} onClick={() => setView(FIT)}>
           <span class="codicon codicon-screen-normal" aria-hidden="true"></span>
         </button>
         {openInTab === null ? null : (
-          <button type="button" class="lightbox-button open" title="Open the picture in a tab" aria-label="Open in tab" onClick={openInTab}>
+          <button type="button" class="lightbox-button open" data-tip="Open the picture in a tab" aria-label="Open in tab" onClick={openInTab}>
             <span class="codicon codicon-link-external" aria-hidden="true"></span>
             <span class="label">Open in tab</span>
           </button>
         )}
-        <button ref={closeButton} type="button" class="lightbox-button square close" title="Close (Esc)" aria-label="Close" onClick={close}>
+        <button ref={closeButton} type="button" class="lightbox-button square close" data-tip="Close (Esc)" aria-label="Close" onClick={close}>
           <span class="codicon codicon-close" aria-hidden="true"></span>
         </button>
       </div>
@@ -484,10 +484,10 @@ function LightboxView({ pictures, at, phone, step, close, openInTab }: ViewProps
             </div>
           ))}
         </div>
-        <button type="button" class="lightbox-button lightbox-nav prev" aria-label="Previous picture" title="Previous (Left arrow)" disabled={at === 0 || isZoomed} onClick={() => step(at - 1)}>
+        <button type="button" class="lightbox-button lightbox-nav prev" aria-label="Previous picture" data-tip="Previous (Left arrow)" disabled={at === 0 || isZoomed} onClick={() => step(at - 1)}>
           <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
         </button>
-        <button type="button" class="lightbox-button lightbox-nav next" aria-label="Next picture" title="Next (Right arrow)" disabled={at === pictures.length - 1 || isZoomed} onClick={() => step(at + 1)}>
+        <button type="button" class="lightbox-button lightbox-nav next" aria-label="Next picture" data-tip="Next (Right arrow)" disabled={at === pictures.length - 1 || isZoomed} onClick={() => step(at + 1)}>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </button>
       </div>

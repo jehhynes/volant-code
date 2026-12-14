@@ -231,12 +231,12 @@ describe('ModelPicker', () => {
     show({ harnesses: [{ ...claude, refuses: { 'claude-sonnet-5': 'About 900k tokens; Sonnet 5 takes 200k.' } }, { ...codex, unavailable: 'Codex is signed out.' }] });
     open();
 
-    expect(host.querySelector('.mp-tabs [data-harness="codex"]')?.getAttribute('title')).toBe('Codex is signed out.');
+    expect(host.querySelector('.mp-tabs [data-harness="codex"]')?.getAttribute('data-tip')).toBe('Codex is signed out.');
     expect(host.querySelector('.mp-tabs [data-harness="codex"]')?.getAttribute('aria-disabled')).toBe('true');
     // Pressed, it stays on Claude and says why under the segments, as a phone shows no tooltip.
     click('.mp-tabs [data-harness="codex"]');
     expect([host.querySelector('.mp-why')?.textContent, tabs()]).toEqual(['Codex is signed out.', [['claude', 'true'], ['codex', 'false']]]);
-    expect(host.querySelector('.mp-row[data-model="claude-sonnet-5"]')?.getAttribute('title')).toBe('About 900k tokens; Sonnet 5 takes 200k.');
+    expect(host.querySelector('.mp-row[data-model="claude-sonnet-5"]')?.getAttribute('data-tip')).toBe('About 900k tokens; Sonnet 5 takes 200k.');
     click('.mp-row[data-model="claude-sonnet-5"]');
     expect(changes).toEqual([]);
   });
@@ -263,8 +263,8 @@ describe("ModelPicker as a running session's chip", () => {
   it('is a plain label while nothing can be chosen, its reason the tooltip, opening nothing', () => {
     show({ ...chip, readOnly: 'A reply resumes this session on Opus 5.5.', warning: 'Refused.' });
     expect(host.querySelector('button[data-action="model-picker"]')).toBeNull();
-    expect(host.querySelector('.mp-label')?.getAttribute('title')).toBe('A reply resumes this session on Opus 5.5.');
-    expect(host.querySelector('.mp-warn')?.getAttribute('title')).toBe('Refused.');
+    expect(host.querySelector('.mp-label')?.getAttribute('data-tip')).toBe('A reply resumes this session on Opus 5.5.');
+    expect(host.querySelector('.mp-warn')?.getAttribute('data-tip')).toBe('Refused.');
     click('[data-action="model-picker"]');
     expect(menu()).toBeNull();
   });

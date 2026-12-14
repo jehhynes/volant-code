@@ -579,7 +579,7 @@ describe('the page in use', () => {
       await openHistory();
       // Unmeasured, the strip shows every tab, and More, which lists the artifacts, has none of its own to count.
       expect(paths()).toHaveLength(10);
-      expect(root.querySelector('#detail .tab-more-button')!.getAttribute('title')).toBe('More');
+      expect(root.querySelector('#detail .tab-more-button')!.getAttribute('data-tip')).toBe('More');
 
       const narrow = vi.spyOn(root.querySelector('#detail .tabs')!, 'getBoundingClientRect').mockReturnValue({ width: 417 } as DOMRect);
 
@@ -597,7 +597,7 @@ describe('the page in use', () => {
       expect(paths()).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md']);
       expect(root.querySelector('#detail .side-switch > .changes-tab')).not.toBeNull();
       expect(root.querySelector('#detail .side-switch > [data-id="history"]')).not.toBeNull();
-      expect(root.querySelector('#detail .tab-more-button')!.getAttribute('title')).toBe('6 more tabs');
+      expect(root.querySelector('#detail .tab-more-button')!.getAttribute('data-tip')).toBe('6 more tabs');
 
       await click('#detail [data-action="tab-menu"]');
       expect(menuRows().slice(0, 8).map((row) => row.dataset['path'])).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
@@ -1143,7 +1143,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.file-viewer [data-action="viewer-wrap"]')).not.toBeNull();
     expect(root.querySelector('.file-viewer [data-action="viewer-copy-path"]')!.getAttribute('data-path')).toBe('D:/w/.wip/artifacts/w1/chat/data.json');
     expect(root.querySelector('.artifact-view a[download]')).toBeNull();
-    expect(root.querySelector('.artifact-view [title="Open in new window"]')).not.toBeNull();
+    expect(root.querySelector('.artifact-view [data-tip="Open in new window"]')).not.toBeNull();
 
     answers['/artifact/'] = { status: 200, body: {}, text: 'plain <b>text</b>' };
     await click('#head .artifact-tab[data-path="chat/notes.txt"]');
@@ -1176,7 +1176,7 @@ describe('the page in use', () => {
     // Primary source logo sits in .row-head before .row-title; line 2's reference is its text alone, with the key in its tooltip.
     const source = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-head > .row-source`)!;
     const ref = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-link.ref`);
-    const shown = (id: number) => [source(id).firstElementChild!.getAttribute('class'), ref(id)?.textContent ?? null, ref(id)?.getAttribute('title') ?? null, ref(id)?.querySelector('svg, .codicon, .key-label') ?? null];
+    const shown = (id: number) => [source(id).firstElementChild!.getAttribute('class'), ref(id)?.textContent ?? null, ref(id)?.getAttribute('data-tip') ?? null, ref(id)?.querySelector('svg, .codicon, .key-label') ?? null];
 
     expect(shown(1)).toEqual(['source-logo source-color', '#1', 'gh 1', null]);
     expect(shown(3)).toEqual(['source-logo source-color', '#7', 'zoho 7', null]);

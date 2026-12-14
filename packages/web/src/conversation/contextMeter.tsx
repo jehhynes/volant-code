@@ -148,7 +148,7 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
     }
   };
   const button = (
-    <button class={`composer-tool context-ring${fill === null ? ' unknown' : ''}`} type="button" data-context="toggle" title={lines.join('\n')} aria-label={lines.join(' ')} aria-haspopup="dialog" aria-expanded={menu !== 'closed' ? 'true' : 'false'} onClick={actions.toggle} onKeyDown={escape}>
+    <button class={`composer-tool context-ring${fill === null ? ' unknown' : ''}`} type="button" data-context="toggle" data-tip={lines.join('\n')} aria-label={lines.join(' ')} aria-haspopup="dialog" aria-expanded={menu !== 'closed' ? 'true' : 'false'} onClick={actions.toggle} onKeyDown={escape}>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
         <circle class="context-track" cx="8" cy="8" r="6" fill="none" stroke-width="2" />
         {fill === null ? null : <circle class="context-arc" cx="8" cy="8" r="6" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray={`${(RING * fill).toFixed(2)} ${RING.toFixed(2)}`} transform="rotate(-90 8 8)" />}

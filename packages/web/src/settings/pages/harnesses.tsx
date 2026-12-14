@@ -186,7 +186,7 @@ function Checked({ state, harness, on }: { state: EditorState; harness?: string;
       <button
         type="button"
         class="dialog-button"
-        title={harness === undefined ? "Look for every harness's program again" : `Look for ${harnessName(state, harness)} again`}
+        data-tip={harness === undefined ? "Look for every harness's program again" : `Look for ${harnessName(state, harness)} again`}
         disabled={shown.busy}
         onClick={() => on.checkHarnesses(harness)}
       >
@@ -315,12 +315,12 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
       <HarnessMark harness={id} mark={found?.mark} class="harness settings-harness-mark" />
       <span class="settings-harness-name">{name}</span>
       {status === null ? null : (
-        <span class={`settings-harness-status ${status}`} title={MEANS[status]}>
+        <span class={`settings-harness-status ${status}`} data-tip={MEANS[status]}>
           {LABELS[status]}
         </span>
       )}
       {version === null || status === 'off' || status === 'not-found' ? null : <span class="settings-harness-version">{version}</span>}
-      {errors ? <span class="settings-harness-error-mark" title="A setting has an error">Error in its settings</span> : null}
+      {errors ? <span class="settings-harness-error-mark" data-tip="A setting has an error">Error in its settings</span> : null}
     </>
   );
 
@@ -376,7 +376,7 @@ function HarnessSwitch({ shown, name, on }: { shown: FieldView; name: string; on
   const id = inputId(shown.field.path);
 
   return (
-    <label class="settings-switch settings-harness-switch" data-path={shown.field.path} title={shown.checked ? `${name} is on` : `${name} is off`}>
+    <label class="settings-switch settings-harness-switch" data-path={shown.field.path} data-tip={shown.checked ? `${name} is on` : `${name} is off`}>
       <input type="checkbox" role="switch" id={id} checked={shown.checked} aria-label={`${name} on`} onChange={(event) => on.edit(shown.field, '', (event.currentTarget as HTMLInputElement).checked)} />
       <span class="settings-switch-track" aria-hidden="true"></span>
     </label>
@@ -402,7 +402,7 @@ function ShownSwitch({ checked, label, onChange }: { checked: boolean; label: st
 
 function Reset({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <button type="button" class="settings-link" title={title} onClick={onClick}>
+    <button type="button" class="settings-link" data-tip={title} onClick={onClick}>
       Reset
     </button>
   );

@@ -781,7 +781,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return (
       <div class={`start-strip${state.open ? ' open' : ''}`} data-strip="prompt">
-        <button type="button" class="start-strip-head" aria-expanded={state.open} disabled={prompt === null} data-action="start-prompt-toggle" title={state.open ? 'Collapse' : 'Show the whole prompt'} onClick={() => set({ open: !state.open })}>
+        <button type="button" class="start-strip-head" aria-expanded={state.open} disabled={prompt === null} data-action="start-prompt-toggle" data-tip={state.open ? 'Collapse' : 'Show the whole prompt'} onClick={() => set({ open: !state.open })}>
           <span class={`codicon codicon-chevron-${state.open ? 'down' : 'right'}`} aria-hidden="true"></span>
           <span class="start-strip-label">Prompt</span>
           <span class="start-strip-playbook">{name}</span>
@@ -789,7 +789,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         </button>
         {state.open && prompt !== null ? (
           <>
-            <pre class="start-strip-body" title="What Start sends, your guidance after it.">
+            <pre class="start-strip-body" data-tip="What Start sends, your guidance after it.">
               {prompt}
             </pre>
             <div class="start-strip-foot">

@@ -152,7 +152,7 @@ describe('the strips drawn from stripTabs', () => {
     expect(draw(drawSideSwitch('history', state, true, { ...open, fit }, true)).map(name)).toEqual(drawnOrder.slice(0, 3));
     // After every tab drawn, naming how many it holds, Console among them.
     expect(host.querySelector('nav')!.lastElementChild!.classList.contains('tab-more')).toBe(true);
-    expect(host.querySelector('.tab-more-button')!.getAttribute('title')).toBe(`${drawnOrder.length - 3} more tabs`);
+    expect(host.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe(`${drawnOrder.length - 3} more tabs`);
     // Each drawn tab names its id, by which the page measures it.
     expect([...host.querySelectorAll<HTMLElement>('nav > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(ORDER.slice(0, 3));
   });
@@ -181,7 +181,7 @@ describe('the strips drawn from stripTabs', () => {
 
     mount(host, drawSideSwitch('browser', state, true, strip, true));
     expect(host.querySelector<HTMLElement>(`[data-url="${links[0]!.url}"].tab-open`)!.textContent).toBe('#1');
-    expect(host.querySelector<HTMLElement>(`[data-url="${links[0]!.url}"].tab-open`)!.title).toBe(`Issue 1 · ${links[0]!.url}`);
+    expect(host.querySelector<HTMLElement>(`[data-url="${links[0]!.url}"].tab-open`)!.dataset['tip']).toBe(`Issue 1 · ${links[0]!.url}`);
   });
 });
 
@@ -292,7 +292,7 @@ describe('a kind of tab the strip does not know', () => {
 
     mount(host, drawSideSwitch('history', state, true, { ...strip, fit: { get: writer.get, subscribe: writer.subscribe } }, true));
     // Unmeasured, every tab shows; More stays for the artifacts, with no tab of its own to count.
-    expect(host.querySelector('.tab-more-button')!.getAttribute('title')).toBe('More');
+    expect(host.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('More');
     writer.set({ width: 350, more: 50, plain: 100, closable: 100, measured: {} });
     await Promise.resolve();
     expect([...host.querySelectorAll<HTMLElement>('nav > [data-id]')].map((tab) => tab.dataset['id'])).toEqual(['changes', 'history', 'acme:one']);

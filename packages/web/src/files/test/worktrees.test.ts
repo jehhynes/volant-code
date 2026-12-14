@@ -70,7 +70,7 @@ describe("a work item's worktrees", () => {
     expect(chip.querySelector('.worktree-dot')).toBeNull();
     expect(chip.getAttribute('aria-label')).toBe('Show the tree and worktrees, worktree wt');
     // A phone's tree never pins, so Ctrl+B shows and hides it.
-    expect(chip.title).toBe('/wt\nmain\nShow or hide the tree (Ctrl+B)');
+    expect(chip.dataset['tip']).toBe('/wt\nmain\nShow or hide the tree (Ctrl+B)');
     act(() => chip.click());
     await rendered();
     expect(fixture.root.querySelector('.diff-view')!.classList.contains('tree-open')).toBe(true);
@@ -87,7 +87,7 @@ describe("a work item's worktrees", () => {
 
     // The session's folder, which the tabs read until the list says otherwise.
     expect(chip.querySelector('.worktree-chip-name')!.textContent).toBe('wt');
-    expect(chip.title).toBe('/wt\nShow or hide the tree (Ctrl+B)');
+    expect(chip.dataset['tip']).toBe('/wt\nShow or hide the tree (Ctrl+B)');
     expect(chip.querySelector('.worktree-dot')).toBeNull();
   });
 
@@ -372,7 +372,7 @@ describe("a work item's worktrees", () => {
 
     expect(view().classList.contains('tree-pinned')).toBe(true);
     expect(chip().getAttribute('aria-pressed')).toBe('true');
-    expect(chip().title).toBe('/wt/web\nweb\nShow or hide the tree (Ctrl+B pins it)');
+    expect(chip().dataset['tip']).toBe('/wt/web\nweb\nShow or hide the tree (Ctrl+B pins it)');
     act(() => chip().click());
     await rendered();
     expect(localStorage.getItem('volant.changesTreePinned')).toBe('0');

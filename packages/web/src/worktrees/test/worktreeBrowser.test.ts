@@ -76,7 +76,7 @@ describe('the worktree browser', () => {
   it("lists Settings' repositories, each worktree with its icon, branch, how far it is ahead of and behind its upstream, work item and count, the counts read in batches", async () => {
     await open();
 
-    expect(heads().map((one) => [one.querySelector('.group-title')!.textContent, one.querySelector('.group-count')!.textContent, one.title, one.getAttribute('aria-expanded')])).toEqual([
+    expect(heads().map((one) => [one.querySelector('.group-title')!.textContent, one.querySelector('.group-count')!.textContent, one.dataset['tip'], one.getAttribute('aria-expanded')])).toEqual([
       ['acme/orbit', '3', 'D:/src/orbit', 'true'],
       ['acme/lantern-docs', '1', 'D:/src/lantern-docs', 'true'],
     ]);
@@ -258,7 +258,7 @@ describe('the worktree browser', () => {
 
     const label = () => fixture.root.querySelector<HTMLElement>('.wt-view .changes-bar > .worktree-chip');
 
-    await vi.waitFor(() => expect(label()?.title).toBe(`D:/src/orbit.worktrees/billing-export\n${STACK.branch}\nShow or hide the tree (Ctrl+B)`));
+    await vi.waitFor(() => expect(label()?.dataset['tip']).toBe(`D:/src/orbit.worktrees/billing-export\n${STACK.branch}\nShow or hide the tree (Ctrl+B)`));
     expect(label()!.querySelector('.worktree-dot')).toBeNull();
     expect(label()!.textContent).toBe('billing-export');
 

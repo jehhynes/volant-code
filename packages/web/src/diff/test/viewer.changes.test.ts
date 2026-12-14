@@ -314,7 +314,7 @@ describe('mountChanges', () => {
 
     mount.setCollapsed('package-lock.json', true);
     expect(suffix(-1)).toBe('+5 · −5 · generated');
-    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => HTMLElement)(view.updates.at(-1)!.fileDiff).title).toBe('A generated file: expand it to read its diff.');
+    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => HTMLElement)(view.updates.at(-1)!.fileDiff).dataset['tip']).toBe('A generated file: expand it to read its diff.');
     mount.setCollapsed('c.png', true);
     expect(suffix(-1)).toBe('binary');
     mount.setCollapsed('a.ts', true);

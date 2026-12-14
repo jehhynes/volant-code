@@ -77,7 +77,7 @@ function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source:
 
     return (
       <div class="menu-anchor" {...attrs}>
-        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} title={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={() => one !== undefined && turn(one)}>
+        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-pressed={group.enabled} data-tip={group.title} aria-label={sourceName(group, one?.name ?? group.kind)} onClick={() => one !== undefined && turn(one)}>
           {logo}
         </button>
       </div>
@@ -158,7 +158,7 @@ function AutoStartSwitch({ state, set }: { state: AutoStartState; set(on: boolea
       aria-checked={shown === 'mixed' ? 'mixed' : shown === 'on'}
       aria-label="Auto-start"
       data-action="list-auto-start"
-      title={title}
+      data-tip={title}
       onClick={press}
     >
       <span class="auto-start-track" aria-hidden="true">
@@ -399,14 +399,14 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
             data-action="list-search"
             aria-pressed={searched.open || searched.query !== '' || hidden.hidden}
             aria-expanded={searched.open}
-            title={`Filter${hidden.waiting ? '\nA hidden project has work waiting on you' : ''}`}
+            data-tip={`Filter${hidden.waiting ? '\nA hidden project has work waiting on you' : ''}`}
             aria-label="Filter"
             onClick={() => setSearch(!search.get().open)}
           >
             <span class="codicon codicon-filter" aria-hidden="true"></span>
             {hidden.waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null}
           </button>
-          <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session" onClick={() => void newSession.open()}>
+          <button type="button" class="icon" data-action="list-new-session" data-tip="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
           </button>
           <MenuButton attrs={{ 'data-key': 'more' }} look="icon" class="more-actions" action="list-more" title="More actions" name="More actions" icon="ellipsis" onPress={() => setSourcesAsked(false)}>
@@ -436,7 +436,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           </MenuButton>
           {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (pageTree.tsx). */}
           {pinned === undefined ? null : (
-            <button type="button" class="icon list-pin" data-action="list-pin" title={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={togglePin}>
+            <button type="button" class="icon list-pin" data-action="list-pin" data-tip={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={togglePin}>
               <span class={`codicon codicon-${pinned ? 'pinned' : 'pin'}`} aria-hidden="true"></span>
             </button>
           )}
@@ -452,7 +452,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               class="search-box"
               placeholder="Search"
               aria-label="Search"
-              title="Search title, key, PR, playbook, branch"
+              data-tip="Search title, key, PR, playbook, branch"
               value={searched.query}
               autocomplete="off"
               spellcheck={false}
@@ -462,7 +462,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               type="button"
               class="icon"
               data-action="list-search-clear"
-              title="Clear search"
+              data-tip="Clear search"
               aria-label="Clear search"
               onClick={() => {
                 search.clear();

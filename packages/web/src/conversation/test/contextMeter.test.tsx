@@ -64,7 +64,7 @@ describe('ContextMeter', () => {
     expect(html.replace(/<[^>]*>/g, '')).toBe('');
     // Nearly full is drawn as any other size: no warning or error class.
     expect(attr(html, 'class')).toBe('composer-tool context-ring');
-    expect(attr(html, 'title')).toBe('190k of 200k tokens of context');
+    expect(attr(html, 'data-tip')).toBe('190k of 200k tokens of context');
     expect(attr(html, 'aria-label')).toBe('190k of 200k tokens of context');
     expect(attr(html, 'aria-expanded')).toBe('false');
     expect(Number(/class="context-arc"[^>]*stroke-dasharray="([\d.]+) /.exec(html)![1])).toBeCloseTo(2 * Math.PI * 6 * 0.95, 1);

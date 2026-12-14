@@ -31,7 +31,7 @@ function clipLabel(label: string): string {
 export function Codicon({ icon, text, tone }: { icon: string; text: string; tone?: string }) {
   const [name, modifier] = icon.split('~');
 
-  return <span class={`codicon codicon-${name}${modifier === undefined ? '' : ` codicon-modifier-${modifier}`}${tone === undefined ? '' : ` state-icon tone-${tone}`}`} title={text} role="img" aria-label={text}></span>;
+  return <span class={`codicon codicon-${name}${modifier === undefined ? '' : ` codicon-modifier-${modifier}`}${tone === undefined ? '' : ` state-icon tone-${tone}`}`} data-tip={text} role="img" aria-label={text}></span>;
 }
 
 const Separator = () => <li class="menu-separator" role="separator"></li>;
@@ -204,7 +204,7 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
   return (
     <>
       {main === undefined || label === null ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
+        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(menuState)} data-tip={offlineTitle(menuState) ?? label} onClick={() => rowActions.act(rowKey(row!), main.id)}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{label}</span>
         </button>
@@ -240,11 +240,11 @@ export function ApprovalNote({ row, dot }: { row: PageRow; dot: DotView | null }
   return (
     <Note class="approval-note" icon="check" tone="attention" title={summary?.title ?? undefined} text={summary?.text ?? row.mark?.title ?? 'Waiting for your approval.'}>
       {report === undefined ? null : (
-        <button type="button" class="session-resume" data-action="row-report" disabled={waiting(menuState)} title={offlineTitle(menuState)} onClick={() => rowActions.report(key, report.artifact !== undefined ? { artifact: report.artifact, ...(report.file === undefined ? {} : { file: report.file }) } : { file: report.file! })}>
+        <button type="button" class="session-resume" data-action="row-report" disabled={waiting(menuState)} data-tip={offlineTitle(menuState)} onClick={() => rowActions.report(key, report.artifact !== undefined ? { artifact: report.artifact, ...(report.file === undefined ? {} : { file: report.file }) } : { file: report.file! })}>
           {report.label}
         </button>
       )}
-      <button type="button" class="approval-approve" data-action="row-action" data-row={key} data-id={approve.id} disabled={waiting(menuState)} title={offlineTitle(menuState)} onClick={() => rowActions.act(key, approve.id)}>
+      <button type="button" class="approval-approve" data-action="row-action" data-row={key} data-id={approve.id} disabled={waiting(menuState)} data-tip={offlineTitle(menuState)} onClick={() => rowActions.act(key, approve.id)}>
         {approve.label}
       </button>
     </Note>
@@ -289,7 +289,7 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
       <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} onClick={() => {
           close();
           actions.openSession(entry.workItemId, one.sessionId);
-        }} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
+        }} data-tip={`${one.title}, started ${ago(one.startedAt, now)}`}>
         <SessionLabel icon={icon} mark={<SessionMark harness={one.harness} state={state} />} title={one.title} />
         <span class="menu-note">{ago(one.startedAt, now)}</span>
       </button>
@@ -406,14 +406,14 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   );
   return (
     <header class="header">
-      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <Menu
         class="menu-anchor picker-anchor"
         closeOn={shown}
         button={(open, toggle) => (
-          <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} title={drafting ? `New session · ${title}` : tooltip}>
+          <button type="button" class="picker" data-action="picker" onClick={toggle} aria-haspopup="menu" aria-expanded={open} data-tip={drafting ? `New session · ${title}` : tooltip}>
             {drafting ? (
               <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
             ) : earlier !== null ? (
@@ -447,7 +447,7 @@ function PoolHead({ row, dot }: { row: PageRow; dot: DotView | null }) {
   return (
     <header class="header pool-head">
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
-      <button type="button" class="picker opening-title" title={titleTooltip(row)} tabindex={-1} disabled>
+      <button type="button" class="picker opening-title" data-tip={titleTooltip(row)} tabindex={-1} disabled>
         <span class="title">{row.title}</span>
       </button>
       <Actions row={row} dot={dot} closeOn={rowKey(row)} />
@@ -469,7 +469,7 @@ function NewSessionHead({ dot, title, icon }: { dot: DotView | null; title: stri
 
   return (
     <header class="header new-session-head">
-      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       {/* Drawn as the picker a work item's head has, so the head keeps its height. */}

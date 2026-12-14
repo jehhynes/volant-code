@@ -189,7 +189,7 @@ describe('the page in use', () => {
     expect([...windowHead.children].map((node) => node.className)).toEqual(['file-icon seti-1 artifact-type', 'artifact-title', 'artifact-age']);
     expect(windowHead.firstElementChild!.getAttribute('aria-label')).toBe('Markdown document');
     expect(openedPage.querySelector('style')!.textContent).toContain(`src:url('${location.origin}/page/seti.woff')`);
-    expect(time.textContent).toBe(time.getAttribute('title'));
+    expect(time.getAttribute('title')).toBe(time.textContent);
     expect(time.textContent).toMatch(/^\d{4}-\d{2}-\d{2} /);
     // Its pictures and links name the server in full, since a blob: document has no base for the page's paths.
     expect(html).toContain(`src="${location.origin}/v1/conversation/artifact/pk/chat/plan/pic.png"`);
@@ -382,7 +382,7 @@ describe('the page in use', () => {
     await flush();
     expect(posts.some((post) => post.url.startsWith('/v1/conversation/local-file?') && post.url.endsWith(`path=${encodeURIComponent('D:/drafts/reply.md')}`))).toBe(true);
     expect(root.querySelector('#detail .local-tab.selected .tab-label')?.textContent).toBe('reply.md');
-    expect(root.querySelector('#detail .local-tab.selected [data-action="local-tab"]')?.getAttribute('title')).toBe('D:/drafts/reply.md');
+    expect(root.querySelector('#detail .local-tab.selected [data-action="local-tab"]')?.getAttribute('data-tip')).toBe('D:/drafts/reply.md');
     expect(root.querySelector('#detail .file-viewer .empty')?.textContent).toBe('No such file in this conversation’s folders.');
     expect(root.querySelector('#detail .artifact-tab')).toBeNull();
 

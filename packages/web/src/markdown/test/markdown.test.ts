@@ -189,7 +189,7 @@ describe('GitHub-flavoured Markdown', () => {
 
     expect(drawn.getAttribute('src')).toBe('/r/a%20b.png');
     expect(drawn.getAttribute('alt')).toBe('say "hi" & bye');
-    expect(drawn.getAttribute('title')).toBe('t & u');
+    expect(drawn.getAttribute('data-tip')).toBe('t & u');
     expect([drawn.getAttribute('width'), drawn.getAttribute('height')]).toEqual(['300', '50%']);
     expect(img('<IMG SRC=x.png />')!.getAttribute('src')).toBe('/r/x.png');
     // A size that is not a number is dropped; an event handler, srcset, style, a repeated attribute or no src leaves the tag as text.
@@ -205,7 +205,7 @@ describe('GitHub-flavoured Markdown', () => {
     }
 
     // A quote in a value cannot leave the attribute.
-    expect(img('<img src=\'x.png" onerror="alert(1)\'>')!.getAttributeNames().sort()).toEqual(['alt', 'data-action', 'data-picture', 'data-target', 'loading', 'role', 'src', 'tabindex', 'title']);
+    expect(img('<img src=\'x.png" onerror="alert(1)\'>')!.getAttributeNames().sort()).toEqual(['alt', 'aria-label', 'data-action', 'data-picture', 'data-target', 'data-tip', 'loading', 'role', 'src', 'tabindex']);
     // Only a <p> or <div> with no attributes but align is dropped; any other stays text.
     expect(renderMarkdown('<p align="center">\n<img src="x.png">\n</p>', base)).not.toContain('&lt;p');
     expect(renderInline('<div class="x">a')).toBe('&lt;div class=&quot;x&quot;&gt;a');
@@ -213,7 +213,7 @@ describe('GitHub-flavoured Markdown', () => {
 
   it('puts a note in the place of a picture with no source the page can read, naming it by its alt text or file name', () => {
     expect(dom('![](shots/my%20shot.png)').querySelector('.picture.broken .picture-missing')!.textContent).toBe('Picture not shown: my shot.png');
-    expect(dom('![The list](shots/a.png)').querySelector('.picture.broken .picture-missing')!.getAttribute('title')).toBe('shots/a.png');
+    expect(dom('![The list](shots/a.png)').querySelector('.picture.broken .picture-missing')!.getAttribute('data-tip')).toBe('shots/a.png');
     expect(dom('![x](shots/a.png)').querySelector('img')).toBeNull();
     // Hidden until the picture fails.
     expect(rule('.picture-missing')).toContain('display: none');
@@ -317,7 +317,7 @@ describe('GitHub-flavoured Markdown', () => {
     // Nothing but the renderer's own attributes reaches the page.
     const names = new Set([...host.querySelectorAll('*')].flatMap((node) => [...node.attributes].map((one) => one.name)));
 
-    expect([...names].sort()).toEqual(['aria-hidden', 'aria-label', 'checked', 'class', 'data-action', 'data-anchor', 'data-target', 'disabled', 'href', 'open', 'rel', 'role', 'style', 'tabindex', 'target', 'title', 'type']);
+    expect([...names].sort()).toEqual(['aria-hidden', 'aria-label', 'checked', 'class', 'data-action', 'data-anchor', 'data-target', 'data-tip', 'disabled', 'href', 'open', 'rel', 'role', 'style', 'tabindex', 'target', 'type']);
   });
 });
 
@@ -381,7 +381,7 @@ describe('links a caller refuses', () => {
     for (const link of links.slice(0, 3)) {
       expect(link.classList.contains('denied')).toBe(true);
       expect(link.getAttribute('aria-disabled')).toBe('true');
-      expect(link.getAttribute('title')).toBe('Only files of this worktree <open> here.');
+      expect(link.getAttribute('data-tip')).toBe('Only files of this worktree <open> here.');
       expect(link.hasAttribute('data-action')).toBe(false);
       expect(link.hasAttribute('data-target')).toBe(false);
       expect(link.hasAttribute('tabindex')).toBe(false);
@@ -395,13 +395,13 @@ describe('links a caller refuses', () => {
     const host = document.createElement('div');
     const path = 'docs/a "b" <img src=x onerror=alert(1)> & \'c\'.md';
 
-    host.innerHTML = renderMarkdown('[x](notes.md)', undefined, () => ({ attributes: { 'data-action': 'changes-file', 'data-path': path, title: path } }));
+    host.innerHTML = renderMarkdown('[x](notes.md)', undefined, () => ({ attributes: { 'data-action': 'changes-file', 'data-path': path, 'data-tip': path } }));
     const link = host.querySelector('a')!;
 
     expect([...link.attributes].map((one) => [one.name, one.value])).toEqual([
       ['data-action', 'changes-file'],
       ['data-path', path],
-      ['title', path],
+      ['data-tip', path],
     ]);
     expect(host.querySelector('img')).toBeNull();
   });
@@ -515,15 +515,15 @@ describe('renderReply', () => {
     const [named, unnamed, titled, linked] = [...host.querySelectorAll('img')];
 
     expect(named!.parentElement!.className).toBe('picture thumb');
-    expect([named!.getAttribute('role'), named!.getAttribute('tabindex'), named!.dataset['action'], named!.dataset['target'], named!.title]).toEqual(['button', '0', 'picture', 'shots/a%20b.png', 'The list']);
-    expect(unnamed!.title).toBe('c.png');
-    expect(titled!.title).toBe('A title');
+    expect([named!.getAttribute('role'), named!.getAttribute('tabindex'), named!.dataset['action'], named!.dataset['target'], named!.dataset['tip']]).toEqual(['button', '0', 'picture', 'shots/a%20b.png', 'The list']);
+    expect([unnamed!.dataset['tip'], unnamed!.getAttribute('aria-label')]).toEqual(['c.png', 'c.png']);
+    expect(titled!.dataset['tip']).toBe('A title');
     // A picture in a link is the link's: no button of its own.
     expect(linked!.parentElement!.className).toBe('picture');
     expect(linked!.getAttributeNames().sort()).toEqual(['alt', 'data-picture', 'loading', 'src']);
     // No marker is left in the HTML, and Markdown's own text cannot make one.
     expect(host.innerHTML).not.toContain('data-thumb');
-    expect(reply('![a](a.png "x data-thumb=&quot;&quot;")').querySelector('img')!.title).toBe('x data-thumb=""');
+    expect(reply('![a](a.png "x data-thumb=&quot;&quot;")').querySelector('img')!.dataset['tip']).toBe('x data-thumb=""');
   });
 
   it("draws no row of thumbnails in Markdown that is not a reply's, as an artifact's, but each picture outside a link opens the viewer", () => {

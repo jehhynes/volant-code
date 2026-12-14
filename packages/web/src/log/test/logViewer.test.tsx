@@ -100,7 +100,7 @@ describe('the server log sheet', () => {
     expect(host.textContent).not.toContain('now for session');
     const first = host.querySelector('.server-log-line')!;
     expect(first.querySelector('.server-log-time')!.textContent).toBe(new Date('2026-11-25T10:00:00.000Z').toLocaleTimeString());
-    expect(first.getAttribute('title')).toBe('2026-11-25T10:00:00.000Z');
+    expect(first.getAttribute('data-tip')).toBe('2026-11-25T10:00:00.000Z');
     expect([...host.querySelectorAll('.server-log-day')].map((node) => node.textContent)).toEqual(['2026-11-25T10:00:00.000Z', '2026-11-26T10:00:02.000Z'].map((at) => new Date(at).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })));
     expect(host.querySelector('.server-log-line.level-warn')!.textContent).toContain('could not list');
     expect(host.querySelector('.server-log-line.level-error:not(.continued)')!.textContent).toContain('boom');

@@ -206,7 +206,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <div class="composer-footer">
           <div class="composer-controls">
             {/* The + button opens the browser's file picker, which a phone offers its camera and photos in too. */}
-            <button class="composer-tool attach" type="button" title="Attach files…" aria-label="Attach files" disabled={!view.attach} onClick={() => actions.pick(picker.current!)}>
+            <button class="composer-tool attach" type="button" data-tip="Attach files…" aria-label="Attach files" disabled={!view.attach} onClick={() => actions.pick(picker.current!)}>
               <span class="codicon codicon-attach" aria-hidden="true"></span>
             </button>
             <input
@@ -233,7 +233,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             {view.button?.hidden === true ? null : <button
               class={view.button === null ? 'send' : 'send send-text'}
               type="button"
-              title={view.button?.title ?? 'Send (Enter)'}
+              data-tip={view.button?.title ?? 'Send (Enter)'}
               aria-label={view.button?.label ?? 'Send'}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}

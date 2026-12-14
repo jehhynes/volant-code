@@ -36,7 +36,7 @@ export function renderToast(message: ToastMessage | null, hide: () => void): VNo
           type="button"
           class="toast-text toast-open"
           data-action="toast-open"
-          title="Open this work item"
+          data-tip="Open this work item"
           onClick={() => {
             hide();
             message.open?.();
@@ -45,7 +45,7 @@ export function renderToast(message: ToastMessage | null, hide: () => void): VNo
           {message.text}
         </button>
       )}
-      <button type="button" class="icon dismiss" data-action="toast-dismiss" title="Dismiss" aria-label="Dismiss" onClick={hide}>
+      <button type="button" class="icon dismiss" data-action="toast-dismiss" data-tip="Dismiss" aria-label="Dismiss" onClick={hide}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </div>

@@ -50,12 +50,12 @@ describe('artifacts', () => {
     expect(head.querySelector('.artifact-head .artifact-title')!.textContent).toBe('Demo');
     expect(head.querySelector('.artifact-view')!.getAttribute('data-version')).toBe('1500');
     expect(head.querySelector('video')!.getAttribute('src')).toBe('/v1/conversation/artifact/key/chat/v.mp4?v=1500');
-    expect(head.querySelector('a[title="Open in new window"]')!.getAttribute('target')).toBe('_blank');
-    expect(head.querySelector('a[title="Open in new window"]')!.getAttribute('href')).toBe('/v1/conversation/artifact/key/chat/v.mp4?v=1500');
-    expect(head.querySelector('.artifact-head a[download], .artifact-head [title="Download"]')).toBeNull();
+    expect(head.querySelector('a[data-tip="Open in new window"]')!.getAttribute('target')).toBe('_blank');
+    expect(head.querySelector('a[data-tip="Open in new window"]')!.getAttribute('href')).toBe('/v1/conversation/artifact/key/chat/v.mp4?v=1500');
+    expect(head.querySelector('.artifact-head a[download], .artifact-head [data-tip="Download"]')).toBeNull();
     // Markdown, which the page draws itself, opens as drawn rather than as its source text.
     head.innerHTML = drawArtifact(pageArtifact('chat/a.md', 'markdown', 'md'));
-    expect(head.querySelector('a[title="Open in new window"]')).toBeNull();
+    expect(head.querySelector('a[data-tip="Open in new window"]')).toBeNull();
     expect(head.querySelector('button[data-action="artifact-window"]')).not.toBeNull();
     expect(artifactUrl(pageKey('k y'), 'chat/a b.md')).toBe('/v1/conversation/artifact/k%20y/chat/a%20b.md');
     expect(artifactUrl(pageKey('k y', OTHER), 'chat/a b.md')).toBe('https://laptop.example.ts.net/v1/conversation/artifact/k%20y/chat/a%20b.md');

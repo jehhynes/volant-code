@@ -238,7 +238,7 @@ export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, '
       aria-haspopup={popup}
       aria-expanded={open}
       disabled={disabled}
-      title={title}
+      data-tip={title}
       aria-label={name}
       onClick={onClick}
     >
@@ -305,7 +305,7 @@ export const filtersLook = (own: string, count: number, counted: string) => ({
 
 /** The unread mark's dot, named for a screen reader and on hover. */
 export function UnreadDot({ label = 'Unread' }: { label?: string }) {
-  return <span class="unread-dot" role="img" title={label} aria-label={label}></span>;
+  return <span class="unread-dot" role="img" data-tip={label} aria-label={label}></span>;
 }
 
 export interface MenuRowProps {
@@ -350,7 +350,7 @@ export function MenuRow({ check, checked = false, icon, lead, label, note, actio
       {...(action === undefined ? {} : { 'data-action': action })}
       {...data}
       disabled={disabled}
-      title={title}
+      data-tip={title}
       onClick={onClick}
     >
       <span class="menu-gutter" aria-hidden="true">

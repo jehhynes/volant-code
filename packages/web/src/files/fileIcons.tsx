@@ -274,5 +274,5 @@ export function FileIcon({ path, name, className }: { path: string; name?: strin
 
   const shown = `${classes ?? 'codicon codicon-file'}${className === undefined ? '' : ` ${className}`}`;
 
-  return name === undefined ? <span class={shown} aria-hidden="true"></span> : <span class={shown} role="img" aria-label={name} title={name}></span>;
+  return name === undefined ? <span class={shown} aria-hidden="true"></span> : <span class={shown} role="img" aria-label={name} data-tip={name}></span>;
 }

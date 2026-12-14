@@ -5,7 +5,7 @@ export function Note({ icon, spin = false, tone = 'muted', class: own, title, te
   return (
     <div class={`session-note${own === undefined ? '' : ` ${own}`}`} role="status">
       <span class={`codicon codicon-${icon}${spin ? ' codicon-modifier-spin' : ''} state-icon tone-${tone}`} aria-hidden="true"></span>
-      <span class="session-note-text" title={title}>
+      <span class="session-note-text" data-tip={title}>
         {text}
       </span>
       {children}

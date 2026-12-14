@@ -21,7 +21,7 @@ import type { PageKey } from '../connection/environment.js';
 export function FileToggle({ onDiff }: { onDiff: () => void }): VNode {
   return (
     <span class="file-toggle" role="group" aria-label="Show">
-      <button type="button" data-action="file-diff" aria-pressed="false" title="Show this file's diff" onClick={onDiff}>
+      <button type="button" data-action="file-diff" aria-pressed="false" data-tip="Show this file's diff" onClick={onDiff}>
         Diff
       </button>
       <button type="button" aria-pressed="true" disabled>
@@ -34,7 +34,7 @@ export function FileToggle({ onDiff }: { onDiff: () => void }): VNode {
 /** Diff, in the Files tab's view of a changed file: shows that file's diff in the Changes tab, the file staying in the Files tab for the way back. */
 export function DiffButton({ onDiff }: { onDiff: () => void }): VNode {
   return (
-    <button class="icon" type="button" data-action="file-diff" title="Show this file's diff in Changes" aria-label="Show this file's diff in Changes" onClick={onDiff}>
+    <button class="icon" type="button" data-action="file-diff" data-tip="Show this file's diff in Changes" aria-label="Show this file's diff in Changes" onClick={onDiff}>
       <span class="codicon codicon-diff" aria-hidden="true"></span>
     </button>
   );

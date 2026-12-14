@@ -192,7 +192,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
     return node;
   };
   // No bar above the screen: the focus border alone shows that it types.
-  const screen = element('div', 'console-screen', { role: 'group', 'aria-label': 'Session console', title: 'Session console' });
+  const screen = element('div', 'console-screen', { role: 'group', 'aria-label': 'Session console' });
   const foot = element('div', 'console-foot');
   const note = element('p', 'console-note', { role: 'alert' });
   const reconnect = element('button', 'console-reconnect', { type: 'button' });
@@ -202,7 +202,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   const keyButtons = new Map<string, HTMLButtonElement>();
 
   for (const key of CONSOLE_KEYS) {
-    const button = element('button', `console-key key-${key.id}`, { type: 'button', tabindex: '-1', 'aria-label': key.name, title: key.name, 'data-key': key.id });
+    const button = element('button', `console-key key-${key.id}`, { type: 'button', tabindex: '-1', 'aria-label': key.name, 'data-tip': key.name, 'data-key': key.id });
 
     if (key.icon !== undefined) {
       button.append(element('span', `codicon codicon-${key.icon}`, { 'aria-hidden': 'true' }));

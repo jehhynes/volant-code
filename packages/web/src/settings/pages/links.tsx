@@ -40,7 +40,7 @@ export function ErrorLine({ error }: { error: string | null }) {
 export function CodeEntry({ label, value, busy, go, type, press, cancel }: { label: string; value: string; busy: boolean; go: string; type(text: string): void; press(): void; cancel?: () => void }) {
   return (
     <span class="pair-code-entry" onKeyDown={(event) => (event.key === 'Enter' && value.trim() !== '' ? (event.preventDefault(), press()) : event.key === 'Escape' && cancel !== undefined ? (event.preventDefault(), event.stopPropagation(), cancel()) : undefined)}>
-      <input class="settings-text" aria-label={label} title={label} placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
+      <input class="settings-text" aria-label={label} data-tip={label} placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
       {cancel === undefined ? null : (
         <button type="button" class="dialog-button" disabled={busy} onClick={cancel}>
           Cancel
@@ -76,21 +76,21 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
       ) : (
         <ul class="device-list">
           {paired.map((one) => (
-            <li class="device" data-key={`paired-${one.environment}`} title={`Environment ${one.environment}`}>
+            <li class="device" data-key={`paired-${one.environment}`} data-tip={`Environment ${one.environment}`}>
               <span class="device-text">
                 <span class="device-name">{one.machine.split('.')[0]}</span>
                 <span class="device-detail">
                   paired {timeAt(one.pairedAt, Date.now())} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
-              <button type="button" class="dialog-button danger" title="End this pairing on both environments" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
+              <button type="button" class="dialog-button danger" data-tip="End this pairing on both environments" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
                 Forget
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} title="Pair this environment with another, once, for both directions" disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
+      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} data-tip="Pair this environment with another, once, for both directions" disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
         Pair an environment…
       </button>
       {panel === null ? null : <PairPanel panel={panel} busy={links.busy} on={on} />}

@@ -38,7 +38,7 @@ describe('the connection screen (connectionScreen.ts)', () => {
     never.end();
 
     const was = rig({ state: 'offline', since: 0, lastLiveAt: 0, nextAt: 3_000, update: false, outdated: null, local: null });
-    const retry = () => was.hosts.banners.map((one) => one.querySelector('.conn-retry')?.getAttribute('title'));
+    const retry = () => was.hosts.banners.map((one) => one.querySelector('.conn-retry')?.getAttribute('data-tip'));
 
     expect(retry()).toEqual(['Trying again in 3 s.', 'Trying again in 3 s.']);
     expect(was.root.classList.contains('stale')).toBe(true);

@@ -731,7 +731,7 @@ export function Table({ table, on }: { table: PlaybookTable; on: Handlers }) {
           <tr>
             <th class="settings-table-name">Name</th>
             {table.columns.map((column) => (
-              <th title={column.help}>{column.label}</th>
+              <th data-tip={column.help}>{column.label}</th>
             ))}
           </tr>
         </thead>
@@ -739,11 +739,11 @@ export function Table({ table, on }: { table: PlaybookTable; on: Handlers }) {
           <tbody data-playbook={row.name}>
             <tr>
               <td class="settings-table-name">
-                <button type="button" class="link" title={row.description === '' ? undefined : row.description} onClick={() => on.navigate(`playbook:${row.name}`)}>
+                <button type="button" class="link" data-tip={row.description === '' ? undefined : row.description} onClick={() => on.navigate(`playbook:${row.name}`)}>
                   {row.label}
                 </button>
                 {row.dirty ? (
-                  <span class="settings-dirty" title="Unsaved changes" aria-label="Unsaved changes">
+                  <span class="settings-dirty" data-tip="Unsaved changes" aria-label="Unsaved changes">
                     ●
                   </span>
                 ) : null}

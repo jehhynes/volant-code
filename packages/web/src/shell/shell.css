@@ -61,7 +61,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  * - update, toast: Update ready and the toast, over every dialog, so their buttons still take a press while one is open.
  * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
  */
-:root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-hold-talk: 17; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk-maximized: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
+:root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-hold-talk: 17; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk-maximized: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-tip: 80; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
 /* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
  * - popover: a part's own menu or pill over its other boxes: a row's menu in the list, a question card's menu, the Answer pill over the
  *   composer, the folder list in New session.

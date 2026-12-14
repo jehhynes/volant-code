@@ -251,7 +251,7 @@ describe('the hold-to-talk button', () => {
     const { button, show, turn, touch, close } = start();
 
     expect(button()!.getAttribute('aria-label')).toBe(HOLD_NAME);
-    expect(button()!.getAttribute('title')).toBe(HOLD_NAME);
+    expect(button()!.getAttribute('data-tip')).toBe(HOLD_NAME);
     expect(button()!.getAttribute('aria-disabled')).toBeNull();
     expect(button()!.getAttribute('aria-description')).toBeNull();
     expect(button()!.className).toBe('hold-talk idle off');
@@ -296,7 +296,7 @@ describe('the hold-to-talk button', () => {
       await flush();
       expect(button()!.className, why).toBe('hold-talk unavailable off');
       expect(button()!.getAttribute('aria-disabled'), why).toBe('true');
-      expect(button()!.getAttribute('title'), why).toBe(why);
+      expect(button()!.getAttribute('data-tip'), why).toBe(why);
       expect(button()!.getAttribute('aria-description'), why).toBe(why);
       expect(button()!.getAttribute('aria-label'), why).toBe(HOLD_NAME);
 
@@ -317,7 +317,7 @@ describe('the hold-to-talk button', () => {
     FakeRecognition.last!.hear(['still', false]);
     mic().click();
     await flush();
-    expect(button()!.getAttribute('title')).toBe(HOLD_WHY.composerWords);
+    expect(button()!.getAttribute('data-tip')).toBe(HOLD_WHY.composerWords);
     FakeRecognition.last!.end();
     await flush();
     expect(button()!.className).toBe('hold-talk idle off');

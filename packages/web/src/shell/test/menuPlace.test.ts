@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuPlace, placeMenus } from '../menuPlace.js';
+import { menuPlace, placeMenus, tipPlace } from '../menuPlace.js';
 import type { Box, MenuElement } from '../menuPlace.js';
 
 const VIEW = { width: 800, height: 600 };
@@ -205,5 +205,22 @@ describe('placing the open menus', () => {
     long.scrollTop = 200;
     placeMenus({ querySelectorAll: () => [long, fits] }, VIEW);
     expect(long.scrollTop).toBe(200);
+  });
+});
+
+describe('where a tooltip shows', () => {
+  it('shows centred under its control, 6 px below it', () => {
+    expect(tipPlace(box(100, 10, 30, 20), { width: 80, height: 24 }, VIEW)).toEqual({ left: 75, top: 36, above: false });
+  });
+
+  it('shows above when below has no room and above has more', () => {
+    expect(tipPlace(box(100, 560, 30, 20), { width: 80, height: 60 }, VIEW)).toEqual({ left: 75, top: 494, above: true });
+    // Little room either way: below, where it was going.
+    expect(tipPlace(box(100, 20, 30, 20), { width: 80, height: 60 }, { width: 800, height: 90 })).toMatchObject({ above: false });
+  });
+
+  it('moves sideways to stay 8 px inside the viewport', () => {
+    expect(tipPlace(box(770, 10, 24, 20), { width: 200, height: 24 }, VIEW)).toMatchObject({ left: 592 });
+    expect(tipPlace(box(0, 10, 24, 20), { width: 200, height: 24 }, VIEW)).toMatchObject({ left: 8 });
   });
 });

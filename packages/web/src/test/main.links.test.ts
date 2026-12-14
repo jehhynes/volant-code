@@ -407,7 +407,7 @@ describe('the page in use', () => {
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1', links: [link('PR #5', 'https://github.com/o/r/pull/5'), link(long, 'https://example.test/long')] })])] });
     await click('button.actions');
     expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Open ticket', 'Open PR #5', `Open ${long.slice(0, 42).trimEnd()}…`]);
-    expect(root.querySelector('.actions-menu [data-link="1"]')!.getAttribute('title')).toBe(`Open ${long}`);
+    expect(root.querySelector('.actions-menu [data-link="1"]')!.getAttribute('data-tip')).toBe(`Open ${long}`);
     await click('.actions-menu [data-link="ticket"]');
     expect(opened).toEqual(['https://github.com/o/r/issues/1']);
     expect(root.querySelector('.actions-menu')).toBeNull();
@@ -514,7 +514,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.conversation-menu')).toBeNull();
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('New session');
-    expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('New session · Fix it');
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('New session · Fix it');
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
     expect(draftPosts()).toEqual([]);
@@ -1295,15 +1295,15 @@ describe('the page in use', () => {
     await hello(source, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
     expect(root.querySelector('[data-action="iframe-open"]')).not.toBeNull();
     await click('#detail [data-action="iframe-open"]');
-    expect(root.querySelector('iframe[title="GitHub browser experiment"]')).toBeNull();
+    expect(root.querySelector('iframe[data-tip="GitHub browser experiment"]')).toBeNull();
     resolve({ ok: true }); await flush();
-    const frame = root.querySelector<HTMLIFrameElement>('iframe[title="GitHub browser experiment"]')!;
+    const frame = root.querySelector<HTMLIFrameElement>('iframe[data-tip="GitHub browser experiment"]')!;
     // In the extension's host, the pane offers neither a browser tab, sign-in support nor the extension.
     expect(root.textContent).not.toContain('Open with sign-in support');
     expect(root.querySelector('.iframe-actions')).toBeNull();
     expect(root.textContent).not.toContain('Get the browser extension');
     source.emit('reply', { reply: reply('r9', 9) });
-    await rendered(); expect(root.querySelector('iframe[title="GitHub browser experiment"]')).toBe(frame);
+    await rendered(); expect(root.querySelector('iframe[data-tip="GitHub browser experiment"]')).toBe(frame);
     await click('[data-action="artifact"][data-path="chat/p.html"]');
     expect(root.querySelector('#detail .detail-body')!.classList.contains('framed')).toBe(true);
     await click('#detail [data-action="iframe-open"]');
@@ -1311,7 +1311,7 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/pane-pair') || post.url.endsWith('/pane-rect'))).toEqual([]);
     source.emit('settings', { settings: { iframeBrowser: false } });
     await rendered();
-    expect(root.querySelector('iframe[title="GitHub browser experiment"]')).toBeNull(); expect(sent.at(-1)).toEqual({ type: 'iframe-disable' });
+    expect(root.querySelector('iframe[data-tip="GitHub browser experiment"]')).toBeNull(); expect(sent.at(-1)).toEqual({ type: 'iframe-disable' });
     page.close();
   });
 

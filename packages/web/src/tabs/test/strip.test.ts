@@ -48,12 +48,12 @@ describe('the artifact tabs', () => {
     expect(markup).toMatch(/class="tab file-tab artifact-tab selected"[^>]*data-path="chat\/a2.md"/);
     // Each artifact tab has its own close button beside the tab's, so each takes the keyboard; the open one's is in the tab order.
     expect(markup.match(/<button class="tab-close" type="button" data-action="close-artifact"/g)).toHaveLength(2);
-    expect(markup).toContain('data-path="chat/a2.md" aria-label="Close Note 2" title="Close" tabindex="0"');
+    expect(markup).toContain('data-path="chat/a2.md" aria-label="Close Note 2" data-tip="Close" tabindex="0"');
     expect(markup.match(/role="tab"/g)).toHaveLength(4);
     // More shows its icon alone and counts the tabs it holds, the six other artifacts and Console, in its name and tooltip.
     expect(parse(markup).querySelector('.tab-more-button')!.textContent).toBe('');
     expect(parse(markup).querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('7 more tabs');
-    expect(parse(markup).querySelector('.tab-more-button')!.getAttribute('title')).toBe('7 more tabs');
+    expect(parse(markup).querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('7 more tabs');
     expect(markup).not.toContain('tab-menu" role="menu"');
   });
 
@@ -87,7 +87,7 @@ describe('the artifact tabs', () => {
     expect(menu.textContent).not.toMatch(/plan|report/);
     expect(markup).not.toContain('menu-kind');
     // The tab: a tooltip naming its title, type and age; its icon is the file type icon of the file tabs (fileIcons.test.tsx).
-    expect(markup).toContain('title="Note 7 · Markdown document · 2 min ago"');
+    expect(markup).toContain('data-tip="Note 7 · Markdown document · 2 min ago"');
   });
 
   it('names a More menu link row as a link only for screen readers', () => {
@@ -106,12 +106,12 @@ describe('the artifact tabs', () => {
     const menu = parse(markup).querySelector('.tab-menu')!;
 
     expect(tabPaths(markup)).toEqual(['@3/summary.md']);
-    expect(menu.querySelector('[data-path="chat/a7.md"]')!.getAttribute('title')).toBe('chat/a7.md');
+    expect(menu.querySelector('[data-path="chat/a7.md"]')!.getAttribute('data-tip')).toBe('chat/a7.md');
     expect(artifactUrl(pageKey('k'), outside.path)).toBe('/v1/conversation/artifact/k/%403/summary.md');
     // In More, its row's tooltip is its real path.
     const hidden = parse(html(drawSideSwitch('history', { ...state, artifacts: [...eight, { ...outside, updatedAt: 0 }] }, false, { history: true, openArtifactPath: null, fit: room(2), now: 2_000 }), '.tab-more-button')).querySelector('.tab-menu')!;
 
-    expect(hidden.querySelector('[data-path="@3/summary.md"]')!.getAttribute('title')).toBe('D:/git/research/topic/summary.md');
+    expect(hidden.querySelector('[data-path="@3/summary.md"]')!.getAttribute('data-tip')).toBe('D:/git/research/topic/summary.md');
   });
 
   it('leave out the closed artifacts but the open one, and list them among the other artifacts by latest change', () => {
@@ -127,7 +127,7 @@ describe('the artifact tabs', () => {
     const all = parse(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(6) }, false, { history: true, openArtifactPath: null, now: 2_000, closedArtifactPaths: closed }), '.tab-more-button'));
 
     expect([...all.querySelectorAll<HTMLElement>('.tab-menu > *')].map((row) => row.dataset['path'])).toEqual(['chat/a7.md', 'chat/a6.md']);
-    expect(all.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab');
+    expect(all.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('1 more tab');
   });
 
   it('order the tabs and More by latest change or announcement, never by an opening, closed and archived artifacts in their places', () => {
@@ -146,7 +146,7 @@ describe('the artifact tabs', () => {
     expect(rows(menu)).toEqual(['console', 'menu-separator', 'chat/a3.md', 'chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a1.md', 'menu-separator', 'menu-row archived-toggle', 'chat/a2.md', 'chat/a0.md']);
     // Each row's age is its last change or announcement, so the ages run down the list.
     expect([...menu.querySelectorAll('.tab-menu [data-path] .menu-note')].map((note) => note.textContent)).toEqual(['6 min ago', ...Array<string>(7).fill('21 min ago')]);
-    expect(menu.querySelector('.tab-more-button')!.getAttribute('title')).toBe('5 more tabs, 2 archived');
+    expect(menu.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('5 more tabs, 2 archived');
   });
 
   it('list every artifact not archived in More, those with a tab too, the same at any width, the selected one marked', () => {
@@ -168,8 +168,8 @@ describe('the artifact tabs', () => {
       expect(doc.querySelector('[data-path="chat/a7.md"].menu-row')!.hasAttribute('aria-current')).toBe(false);
     }
     // More counts only the rows without a tab in the strip.
-    expect(wide.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab, 2 archived');
-    expect(narrow.querySelector('.tab-more-button')!.getAttribute('title')).toBe('5 more tabs, 2 archived');
+    expect(wide.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('1 more tab, 2 archived');
+    expect(narrow.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('5 more tabs, 2 archived');
     // Focused or hovered, the selected row shows as any row does, so the keyboard's place stays visible.
     expect(css).toContain('.tab-menu .menu-row.selected:not(:focus) { background: var(--vc-selected-background); }');
     expect(css).toContain('@media (hover: hover) { .tab-menu .menu-row.selected:not(:focus):hover { background: var(--vc-menu-selection); } }');
@@ -185,7 +185,7 @@ describe('the artifact tabs', () => {
 
     expect(tabPaths(markup)).toEqual(['chat/a19.md', 'chat/a18.md', 'chat/a15.md']);
     expect(rows).toEqual(['chat/a19.md', 'chat/a18.md', 'chat/a17.md', 'chat/a16.md', 'chat/a15.md', 'chat/a14.md', 'chat/a13.md', 'chat/a12.md', 'chat/a11.md', 'chat/a10.md', 'chat/a2.md', 'menu-separator', 'menu-row archived-toggle']);
-    expect(parse(markup).querySelector('.tab-more-button')!.getAttribute('title')).toBe('8 more tabs, 9 archived');
+    expect(parse(markup).querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('8 more tabs, 9 archived');
   });
 
   it('mark unread rows with the dot after the title, named in the row, and More with the dot while a row without a tab in the strip is unread', () => {
@@ -226,9 +226,9 @@ describe('the artifact tabs', () => {
     expect(rows(collapsed)).toEqual(['chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a1.md', 'menu-separator', 'archived-artifacts']);
     expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-expanded')).toBe('false');
     expect(collapsed.querySelector('[data-action="archived-artifacts"]')!.getAttribute('aria-label')).toBe('Show more, 2');
-    expect(collapsed.querySelector('.tab-more-button')!.getAttribute('title')).toBe('1 more tab, 2 archived');
+    expect(collapsed.querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('1 more tab, 2 archived');
     // With every kept artifact's tab in the strip, More is More alone, its archived rows counted under Show more.
-    expect(parse(html(drawSideSwitch('artifacts', state, false, { ...options, closedArtifactPaths: new Set() }))).querySelector('.tab-more-button')!.getAttribute('title')).toBe('More');
+    expect(parse(html(drawSideSwitch('artifacts', state, false, { ...options, closedArtifactPaths: new Set() }))).querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('More');
 
     // Pressed, it stays in the open menu and shows the archived rows under it.
     const expanded = parse(html(drawSideSwitch('artifacts', state, false, options), ['.tab-more-button', '[data-action="archived-artifacts"]']));
@@ -239,7 +239,7 @@ describe('the artifact tabs', () => {
   });
 
   it('show More while the work item has artifacts, even with every tab in the strip, and no More or artifact tab without artifacts', () => {
-    expect(parse(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 2) }, false, { openArtifactPath: null, fit: room(5), now: 0 }))).querySelector('.tab-more-button')!.getAttribute('title')).toBe('More');
+    expect(parse(html(drawSideSwitch('history', { ...state, artifacts: eight.slice(0, 2) }, false, { openArtifactPath: null, fit: room(5), now: 0 }))).querySelector('.tab-more-button')!.getAttribute('data-tip')).toBe('More');
     expect(html(drawSideSwitch('history', NOTHING, false, { openArtifactPath: null, fit: room(5), now: 0 }))).not.toContain('tab-more');
     // Unmeasured, every tab shows.
     expect(tabPaths(html(drawSideSwitch('history', state, false, { openArtifactPath: null, now: 0 })))).toHaveLength(8);
@@ -264,7 +264,7 @@ describe('the artifact tabs', () => {
 
     expect(paths(markup, 'data-tab')).toEqual(['conversation', 'history']);
     expect(tabPaths(markup)).toEqual(['chat/a7.md']);
-    expect(markup).toContain('title="8 more tabs"');
+    expect(markup).toContain('data-tip="8 more tabs"');
     expect(markup).not.toContain('tab-badge');
   });
 });

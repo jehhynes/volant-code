@@ -109,7 +109,7 @@ export function decodedTarget(text: string): string {
 
 /** A link's attributes that open its target, as `linkTarget` reads it, in a file tab of the page (`LocalFilesController`). */
 export function fileTabLink(target: string): LinkAnswer {
-  return { attributes: { class: 'path-link', title: target, tabindex: '0', role: 'link', 'data-action': 'local-file', 'data-target': target } };
+  return { attributes: { class: 'path-link', 'data-tip': target, tabindex: '0', role: 'link', 'data-action': 'local-file', 'data-target': target } };
 }
 
 /** Where a conversation's relative links and pictures resolve: the page key, and the shown session and its folder, which the server resolves them in. */

@@ -23,11 +23,11 @@ function OpeningHead({ opening, dot }: { opening: Opening; dot: DotView | null |
 
   return (
     <header class="header opening-head">
-      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} title="Back to work items" aria-label="Back to work items">
+      <button type="button" class="icon back-toggle" data-action="back" onClick={actions.back} data-tip="Back to work items" aria-label="Back to work items">
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       {/* Drawn as the picker the work item's own head has, so the head keeps its height. */}
-      <button type="button" class="picker opening-title" title={opening.title} tabindex={-1} disabled>
+      <button type="button" class="picker opening-title" data-tip={opening.title} tabindex={-1} disabled>
         <span class="title">{opening.title}</span>
       </button>
       <ConnectionDot dot={dot} />

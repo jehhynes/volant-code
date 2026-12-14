@@ -219,12 +219,12 @@ function Link({ link, local }: { link: HistoryLink; local: boolean }) {
         : link.title;
 
   return target === null ? (
-    <span class="hist-link off" title={link.title}>
+    <span class="hist-link off" data-tip={link.title}>
       <span class={`codicon codicon-${link.icon}`} aria-hidden="true"></span>
       {link.label}
     </span>
   ) : (
-    <button type="button" class="hist-link" {...action} title={title} onClick={() => actions.open(target)}>
+    <button type="button" class="hist-link" {...action} data-tip={title} onClick={() => actions.open(target)}>
       <span class={`codicon codicon-${link.icon}`} aria-hidden="true"></span>
       {label}
     </button>
@@ -436,7 +436,7 @@ function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string;
   return (
     <ModalFrame title="States" titleId="hist-state-title" dismiss={() => actions.closeStates()} escape={() => actions.closeStates()} keys={key} focus=".hist-state-pick" close wide="hist-state-dialog">
       <div class="hist-state-nav">
-        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="-1" disabled={at === 0} title="Older state" aria-label="Older state" onClick={() => actions.step(-1)}>
+        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="-1" disabled={at === 0} data-tip="Older state" aria-label="Older state" onClick={() => actions.step(-1)}>
           <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
         </button>
         <select class="dialog-select hist-state-pick" aria-label="Choose a state" onInput={(event) => actions.pick(event.currentTarget.value)}>
@@ -446,7 +446,7 @@ function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string;
             </option>
           ))}
         </select>
-        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="1" disabled={latest} title="Newer state" aria-label="Newer state" onClick={() => actions.step(1)}>
+        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="1" disabled={latest} data-tip="Newer state" aria-label="Newer state" onClick={() => actions.step(1)}>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </button>
       </div>
@@ -460,7 +460,7 @@ function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string;
       </div>
       <article class="hist-state" data-state={state.id}>
         <p class="hist-state-meta">
-          <time dateTime={new Date(state.at).toISOString()} title={fullTime(state.at)}>
+          <time dateTime={new Date(state.at).toISOString()} data-tip={fullTime(state.at)}>
             {timeAt(state.at, now, 'dated')}
           </time>
           {state.shortId === null ? null : <span>{`Session ${state.shortId}`}</span>}
@@ -579,7 +579,7 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
 
   return (
     <li class={classes} data-entry={entry.key}>
-      <time dateTime={new Date(entry.at).toISOString()} title={fullTime(entry.at)}>
+      <time dateTime={new Date(entry.at).toISOString()} data-tip={fullTime(entry.at)}>
         {clock(entry.at)}
       </time>
       <span class="hist-dot">
@@ -597,7 +597,7 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
               data-section={stateSection}
               data-state={entry.stateId}
               aria-haspopup="dialog"
-              title="Show this state"
+              data-tip="Show this state"
               onClick={() => actions.showState({ section: stateSection, id: entry.stateId!, opener: `.hist-entry[data-entry=${JSON.stringify(entry.key)}] .hist-state-link` })}
             >
               {text}
@@ -605,7 +605,7 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
           )}
           {entry.stage && !pinned ? <span class="hist-tag">stage report</span> : null}
           {entry.shortId === null || text.includes(entry.shortId) ? null : (
-            <span class="hist-sid" title={`Session ${entry.shortId}`}>
+            <span class="hist-sid" data-tip={`Session ${entry.shortId}`}>
               {entry.shortId}
             </span>
           )}
@@ -718,7 +718,7 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
     >
       <div class="hist-now-card">
         <div class="hist-now-top">
-          <time dateTime={new Date(state.at).toISOString()} title={fullTime(state.at)}>
+          <time dateTime={new Date(state.at).toISOString()} data-tip={fullTime(state.at)}>
             {clock(state.at)}
           </time>
           <span class="hist-dot">
@@ -741,7 +741,7 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
               data-section={section}
               data-state={state.id}
               aria-haspopup="dialog"
-              title="Page through this work item's states"
+              data-tip="Page through this work item's states"
               onClick={() => actions.showState({ section, id: state.id, opener: '.hist-now-earlier' })}
             >
               <span class="codicon codicon-history" aria-hidden="true"></span>
@@ -762,7 +762,7 @@ function GroupHead({ group }: { group: Group }) {
 
   // A closed group's last state shows bare; its tooltip names it.
   if (!group.open && group.lastState !== null) {
-    facts.push(<span title="Last state">{group.lastState}</span>);
+    facts.push(<span data-tip="Last state">{group.lastState}</span>);
   }
 
   if (filtering) {

@@ -33,6 +33,7 @@ A failed GitHub Actions run on `main` is fixed before other work.
 - **Blocked names ([tools/blocked-names.mjs](../tools/blocked-names.mjs)):** Fails if tracked/staged files contain any name in [tools/blocked-names.txt](../tools/blocked-names.txt).
 - **Git config guard ([tools/git-guard.mjs](../tools/git-guard.mjs)):** Runs checks without caller `GIT_*` variables and fails if a test mutates shared git config (or HEAD/index during pre-commit).
 - **Slice ownership (`packages/web`):** Web typecheck verifies slice ownership rules ([check-slice-ownership.mjs](../packages/web/scripts/check-slice-ownership.mjs)).
+- **Tooltips (`packages/web`):** Web typecheck fails on a `title` attribute on an element, which the page's tooltip replaces with `data-tip`; an iframe's and an option's title stay ([check-tips.mjs](../packages/web/scripts/check-tips.mjs)).
 
 ## Writing tests
 

@@ -101,7 +101,7 @@ function Closed({ props }: { props: ModelPickerProps }) {
         {text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
       </span>
-      {warning === null ? null : <span class="codicon codicon-warning mp-warn" title={warning} aria-label={warning}></span>}
+      {warning === null ? null : <span class="codicon codicon-warning mp-warn" data-tip={warning} aria-label={warning}></span>}
     </>
   );
 }
@@ -116,7 +116,7 @@ export function ModelPicker(props: ModelPickerProps) {
 
   if (props.readOnly !== undefined) {
     return (
-      <span id={props.id} class={`${buttonClass} mp-label`} title={props.readOnly} data-action="model-picker">
+      <span id={props.id} class={`${buttonClass} mp-label`} data-tip={props.readOnly} data-action="model-picker">
         <Closed props={props} />
       </span>
     );
@@ -200,7 +200,7 @@ function LevelRow({ level }: { level: Level }) {
       ) : (
         <span class="mp-dots" role="radiogroup" aria-label={level.label} tabIndex={0} onKeyDown={step}>
           {level.choices.map((one) => (
-            <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} title={one.text} tabIndex={-1} data-value={one.value} onClick={() => press(one.value)}></button>
+            <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} data-tip={one.text} tabIndex={-1} data-value={one.value} onClick={() => press(one.value)}></button>
           ))}
         </span>
       )}
@@ -308,7 +308,7 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
               aria-pressed={one.id === tab}
               data-harness={one.id}
               aria-disabled={one.unavailable === undefined ? undefined : 'true'}
-              title={one.unavailable}
+              data-tip={one.unavailable}
               onClick={() => {
                 setWhy(one.unavailable ?? null);
                 if (one.unavailable !== undefined) return;
@@ -350,7 +350,7 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
                 role="menuitemradio"
                 aria-checked={on}
                 aria-disabled={refused === undefined ? undefined : 'true'}
-                title={refused ?? model.label}
+                data-tip={refused ?? model.label}
                 tabIndex={-1}
                 data-model={model.id}
                 onClick={press}

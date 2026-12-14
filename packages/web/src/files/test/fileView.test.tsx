@@ -66,7 +66,7 @@ describe('the file viewer', () => {
     expect(host.querySelector('.file-path .diff-at')!.textContent).toBe(':12 at HEAD');
     // The path, its line and revision are one left-to-right run, so the line follows the path in the right-to-left box that cuts its start.
     expect(host.querySelector('.file-path > .file-path-run[dir="ltr"]')!.textContent).toBe('src/a.ts:12 at HEAD');
-    expect(host.querySelector('.file-name')!.getAttribute('title')).toBe('D:/w/src/a.ts:12');
+    expect(host.querySelector('.file-name')!.getAttribute('data-tip')).toBe('D:/w/src/a.ts:12');
     expect(host.querySelector('.artifact-age')!.textContent).toBe('5 min ago');
     // Copy path copies the full path; with no other tools there is nothing else.
     expect([...host.querySelectorAll<HTMLElement>('.file-tools [data-action]')].map((one) => [one.dataset['action'], one.dataset['path'] ?? null])).toEqual([['viewer-copy-path', 'D:/w/src/a.ts']]);
@@ -82,8 +82,8 @@ describe('the file viewer', () => {
 
     mount(host, <FileHead kind="image" title="a.png" path="a.png" line={null} copy={false} open={{ href: '/raw/a.png' }} />);
     expect(host.querySelector('[data-action="viewer-copy-path"]')).toBeNull();
-    expect(host.querySelector('a[title="Open in new window"]')!.getAttribute('href')).toBe('/raw/a.png');
-    expect(host.querySelector('a[title="Open in new window"]')!.getAttribute('target')).toBe('_blank');
+    expect(host.querySelector('a[data-tip="Open in new window"]')!.getAttribute('href')).toBe('/raw/a.png');
+    expect(host.querySelector('a[data-tip="Open in new window"]')!.getAttribute('target')).toBe('_blank');
   });
 
   it('toggles Markdown between its preview and its source in the code view', async () => {

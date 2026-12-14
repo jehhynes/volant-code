@@ -5,7 +5,7 @@ import { drawShell } from '../shell.js';
 const SPANS = [{ min: 200, max: 600 }, { min: 400, max: 1200 }] as const;
 
 describe('the shell', () => {
-  it("draws the page's frame in order, the toast and Settings last, and gives each host", () => {
+  it("draws the page's frame in order, the toast, Settings and the tooltip last, and gives each host", () => {
     const root = document.createElement('div');
     const frame = drawShell(root, ...SPANS);
     const children = [...root.children].map((one) => `${one.tagName.toLowerCase()}${one.id === '' ? '' : `#${one.id}`}${one.className === '' ? '' : `.${one.className.replaceAll(' ', '.')}`}`);
@@ -29,6 +29,7 @@ describe('the shell', () => {
       'div.live',
       'div#toast',
       'div#settings',
+      'div#tip.tip',
     ]);
     expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'install-invite', 'sash drawer-sash']);
     expect([...frame.main.children].map((one) => one.id || one.className)).toEqual(['head', 'conn-banner-host', 'panel', 'note', 'composer']);

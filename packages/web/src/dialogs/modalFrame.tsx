@@ -61,7 +61,7 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
       <div ref={box} class={`dialog${wide === undefined ? '' : ` ${wide}`}`} role={role} aria-modal="true" aria-labelledby={titleId}>
         <div class="dialog-head">
           {subtitle === undefined ? (
-            <h2 id={titleId} class="dialog-title" title={typeof title === 'string' ? title : undefined}>
+            <h2 id={titleId} class="dialog-title" data-tip={typeof title === 'string' ? title : undefined}>
               {title}
             </h2>
           ) : (
@@ -69,13 +69,13 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
               <h2 id={titleId} class="dialog-title">
                 {title}
               </h2>
-              <p class="dialog-subtitle" title={subtitle}>
+              <p class="dialog-subtitle" data-tip={subtitle}>
                 {subtitle}
               </p>
             </div>
           )}
           {close ? (
-            <button type="button" class="icon dialog-close" {...action} onClick={typeof dismiss === 'string' ? undefined : dismiss} data-dismiss title="Close" aria-label="Close">
+            <button type="button" class="icon dialog-close" {...action} onClick={typeof dismiss === 'string' ? undefined : dismiss} data-dismiss data-tip="Close" aria-label="Close">
               <span class="codicon codicon-close" aria-hidden="true"></span>
             </button>
           ) : null}

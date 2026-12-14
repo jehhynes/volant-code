@@ -32,8 +32,8 @@ function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<str
 function LinkTab({ link, selected, icons, input }: { link: FrameLink; selected: boolean; icons: Readonly<Record<string, SourceIcon>>; input: LinksStripInput }) {
   return (
     <span class={`tab artifact-tab link-tab${selected ? ' selected' : ''}`} role="presentation">
-      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} title={`${link.name} · ${link.url}`} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
-      <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={`Close ${link.name}`} title="Close" tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
+      <button class="tab-open" type="button" role="tab" data-action="iframe-open" data-url={link.url} data-tip={`${link.name} · ${link.url}`} aria-selected={selected} tabindex={selected ? 0 : -1} onClick={() => input.open(link.url)}><LinkIcon link={link} icons={icons} /><span class="tab-label">{link.label}</span></button>
+      <button class="tab-close" type="button" data-action="iframe-close" data-url={link.url} aria-label={`Close ${link.name}`} data-tip="Close" tabindex={selected ? 0 : -1} onClick={() => input.close(link.url)}><span class="codicon codicon-close" aria-hidden="true" /></button>
     </span>
   );
 }

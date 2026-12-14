@@ -16,15 +16,15 @@ describe('the message meta line the web page draws', () => {
   });
 
   it('puts the marks left and the time right, or the time as the tooltip, and nothing with neither', () => {
-    expect(html(<MetaLine marks={[<b>x</b>, null]} at={at} shown />)).toMatch(/^<div class="meta"><span class="meta-marks"><b>x<\/b><\/span><time class="stamp" datetime="[^"]+" title="2026-11-20 09:05:07 [^"]+">9:05 AM<\/time><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toMatch(/^<div class="meta" title="2026-11-20 09:05:07 [^"]+"><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
+    expect(html(<MetaLine marks={[<b>x</b>, null]} at={at} shown />)).toMatch(/^<div class="meta"><span class="meta-marks"><b>x<\/b><\/span><time class="stamp" datetime="[^"]+" data-tip="2026-11-20 09:05:07 [^"]+">9:05 AM<\/time><\/div>$/);
+    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toMatch(/^<div class="meta" data-tip="2026-11-20 09:05:07 [^"]+"><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
     expect(html(<MetaLine marks={[null]} at={at} shown={false} />)).toBe('');
   });
 
   it('marks a dictated message only with message details on', () => {
     expect(voiceMark({ origin: 'voice' }, false)).toBeNull();
     expect(voiceMark({ origin: 'typed' }, true)).toBeNull();
-    expect(html(voiceMark({ origin: 'voice' }, true))).toBe('<span class="voice-mark" title="Dictated"><span class="codicon codicon-mic" aria-hidden="true"></span><span>dictated</span></span>');
+    expect(html(voiceMark({ origin: 'voice' }, true))).toBe('<span class="voice-mark" data-tip="Dictated"><span class="codicon codicon-mic" aria-hidden="true"></span><span>dictated</span></span>');
   });
 
   it("says why an unsent message waits, and nothing once it is no longer open", () => {

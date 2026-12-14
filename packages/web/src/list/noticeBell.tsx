@@ -109,7 +109,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
                 <li key={`${entry.address} ${notice.id}`} class={`notice ${notice.class}`} data-id={notice.id}>
                   <span class={`codicon codicon-${notice.class === 'transient' ? 'sync' : 'warning'} notice-icon`} aria-hidden="true"></span>
                   <div class="notice-body">
-                    <p class="notice-text" title={notice.title}>{notice.text}</p>
+                    <p class="notice-text" data-tip={notice.title}>{notice.text}</p>
                     <p class="notice-meta">
                       {entry.machine === null ? null : (
                         <span class="notice-machine">
@@ -117,7 +117,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
                           {entry.machine.name}
                         </span>
                       )}
-                      <time dateTime={new Date(notice.at).toISOString()} title={fullTime(notice.at)}>
+                      <time dateTime={new Date(notice.at).toISOString()} data-tip={fullTime(notice.at)}>
                         {noticeTime(notice.at, now)}
                       </time>
                       {action === null ? null : (
@@ -133,7 +133,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
                     </p>
                   </div>
                   {notice.dismissible ? (
-                    <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} title="Dismiss" aria-label="Dismiss" onClick={() => dismiss(entry)}>
+                    <button type="button" class="icon dismiss" data-action="list-notice-dismiss" data-id={notice.id} data-tip="Dismiss" aria-label="Dismiss" onClick={() => dismiss(entry)}>
                       <span class="codicon codicon-close" aria-hidden="true"></span>
                     </button>
                   ) : null}

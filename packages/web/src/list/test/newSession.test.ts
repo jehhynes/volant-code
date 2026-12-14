@@ -220,7 +220,7 @@ describe("the list header's New session draft", () => {
     await click('.start-choice-menu [data-value="nightly"]');
     expect([chips(), model(), box().value, box().disabled, box().placeholder, button()?.textContent]).toEqual([['Run nightly now'], null, '', true, 'The schedule runs its own prompt.', 'Run']);
     // Run's tooltip names where the schedule runs; no note says it.
-    expect([button()?.title, note()]).toEqual(['Run nightly in This computer (Enter)', []]);
+    expect([button()?.dataset['tip'], note()]).toEqual(['Run nightly in This computer (Enter)', []]);
     await click('#composer [data-action="new-run-as"]');
     await click('.start-choice-menu [data-value=""]');
     expect(box().value).toBe('Kept for later.');

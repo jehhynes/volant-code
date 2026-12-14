@@ -32,7 +32,7 @@ export interface FileRenderer {
  * A picture, an SVG artifact's too, which runs none of its scripts drawn as one; a press or Enter opens it in the picture viewer
  * (`view-picture`, pageFeatures.ts).
  */
-const picture = ({ name, rawUrl }: BodyInput): VNode => <img class="media" alt={name} src={rawUrl} role="button" tabIndex={0} title="Open in the picture viewer" data-action="view-picture" />;
+const picture = ({ name, rawUrl }: BodyInput): VNode => <img class="media" alt={name} src={rawUrl} role="button" tabIndex={0} data-tip="Open in the picture viewer" data-action="view-picture" />;
 
 /** A page, in a frame sandboxed to scripts with an opaque origin, so its scripts reach neither the page nor the network. */
 const frame = ({ name, rawUrl }: BodyInput): VNode => <iframe class="artifact-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" src={rawUrl} title={name}></iframe>;

@@ -158,7 +158,7 @@ export function InviteCard({ view, safari, act }: { view: InviteView; safari: bo
           </p>
         </div>
       </div>
-      <button type="button" class="icon install-invite-close" data-action="install-invite-close" title="Close" aria-label="Close" onClick={act.done}>
+      <button type="button" class="icon install-invite-close" data-action="install-invite-close" data-tip="Close" aria-label="Close" onClick={act.done}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
       {view === 'install' ? null : <Steps view={view} safari={safari} />}

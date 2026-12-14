@@ -54,7 +54,7 @@ export function CopyButton({ onCopy, label, name = label, class: classes, data =
   const said = copied === 'copied' ? 'Copied' : copied === 'refused' ? 'Not copied: the browser did not allow the clipboard' : null;
 
   return (
-    <button class={`${classes}${copied === null ? '' : ` ${copied}`}`} type="button" {...data} title={said ?? label} aria-label={said ?? name} onClick={click}>
+    <button class={`${classes}${copied === null ? '' : ` ${copied}`}`} type="button" {...data} data-tip={said ?? label} aria-label={said ?? name} onClick={click}>
       <span class={`codicon ${copied === 'copied' ? 'codicon-check' : copied === 'refused' ? 'codicon-warning' : 'codicon-copy'}`} aria-hidden="true"></span>
     </button>
   );

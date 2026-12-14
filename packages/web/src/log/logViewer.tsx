@@ -335,7 +335,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const areaOptions = [<option value="">All areas</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
   // Pressed, it shows only the errors; pressed again, the default levels.
   const errorsOnly = levels.size === 1 && levels.has('error');
-  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" aria-pressed={errorsOnly} title={errorsOnly ? 'Show the default levels again' : 'Show only the errors'} onClick={() => setLevels(new Set<Level>(errorsOnly ? DEFAULT_LEVELS : ['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>;
+  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" aria-pressed={errorsOnly} data-tip={errorsOnly ? 'Show the default levels again' : 'Show only the errors'} onClick={() => setLevels(new Set<Level>(errorsOnly ? DEFAULT_LEVELS : ['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>;
   // The filters that differ from the default: the levels as one and the area, and in the phone's sheet the log too.
   const filtered = (levels.size === DEFAULT_LEVELS.length && DEFAULT_LEVELS.every((one) => levels.has(one)) ? 0 : 1) + (area === '' ? 0 : 1);
   const changed = (source === 'server' ? 0 : 1) + filtered;
@@ -357,8 +357,8 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const phoneMatches = empty !== null ? empty : !selecting ? `${m.drawn.length.toLocaleString()} lines` : shown.length === 0 ? 'No lines match' : `${shown.length.toLocaleString()} of ${m.drawn.length.toLocaleString()} lines`;
   const resume = m.waiting > 0 ? 'Jump to latest' : 'Resume';
   const pause = following
-    ? <button type="button" class="icon server-log-pause" title="Pause" aria-label="Pause" onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
-    : <button type="button" class="icon server-log-pause" title={resume} aria-label={resume} onClick={toLatest}><span class="codicon codicon-play" aria-hidden="true"></span></button>;
+    ? <button type="button" class="icon server-log-pause" data-tip="Pause" aria-label="Pause" onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
+    : <button type="button" class="icon server-log-pause" data-tip={resume} aria-label={resume} onClick={toLatest}><span class="codicon codicon-play" aria-hidden="true"></span></button>;
   const filterBox = <input class="dialog-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />;
   const phoneBar = <>
     <div class="server-log-bar">
@@ -489,7 +489,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
             {m.latest.length >= LOG_MAX_LINES
               ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
               : m.limited
-                ? <span class="dialog-detail" title="Earlier and very long lines are left out.">Last 4 MiB only</span>
+                ? <span class="dialog-detail" data-tip="Earlier and very long lines are left out.">Last 4 MiB only</span>
                 : <button type="button" class="dialog-button" disabled={busy && wantEarlier.current} onClick={() => {
                 wantEarlier.current = true;
                 kick.current();
@@ -505,7 +505,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
               {divider}
               {row.continued || row.at === null
                 ? <div class={`server-log-line continued level-${row.level}`}>{row.raw}</div>
-                : <div class={`server-log-line level-${row.level}`} title={row.at.toISOString()}><span class="server-log-time">{row.at.toLocaleTimeString()}</span> <span class="server-log-level">{row.level.padEnd(5)}</span> {row.text}</div>}
+                : <div class={`server-log-line level-${row.level}`} data-tip={row.at.toISOString()}><span class="server-log-time">{row.at.toLocaleTimeString()}</span> <span class="server-log-level">{row.level.padEnd(5)}</span> {row.text}</div>}
             </>
           );
         })}

@@ -58,7 +58,7 @@ export function localTabName(tab: LocalTab): string {
 export function FileTab({ attrs = {}, open, close, onOpen, onClose, path, label, title, selected, unread = false, className = '' }: { attrs?: Record<string, string>; open: Record<string, string>; close: Record<string, string>; onOpen: () => void; onClose: () => void; path: string; label: string; title: string; selected: boolean; unread?: boolean; className?: string }) {
   return (
     <span class={`tab file-tab ${className}${selected ? ' selected' : ''}`} role="presentation" {...attrs} onClick={onOpen}>
-      <button class="tab-open" type="button" role="tab" {...open} aria-selected={selected} tabindex={selected ? 0 : -1} title={title} aria-label={unread ? `${label}, unread` : label}>
+      <button class="tab-open" type="button" role="tab" {...open} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={title} aria-label={unread ? `${label}, unread` : label}>
         <FileIcon path={path} />
         {unread ? <span class="unread-dot" aria-hidden="true"></span> : null}
         <span class="tab-label">{label}</span>
@@ -68,7 +68,7 @@ export function FileTab({ attrs = {}, open, close, onOpen, onClose, path, label,
         type="button"
         {...close}
         aria-label={`Close ${label}`}
-        title="Close"
+        data-tip="Close"
         tabindex={selected ? 0 : -1}
         onClick={(event) => {
           // The close mark is in the tab's cell, whose click opens it.

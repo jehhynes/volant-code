@@ -24,7 +24,7 @@ describe('attachment chips', () => {
     drawChips(host, [file(1, name, 'C:/Temp/pasted.png', true)], () => {});
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('.attachment-name')!.textContent).toBe(name);
-    expect(host.querySelector('.attachment')!.getAttribute('title')).toBe(name);
+    expect(host.querySelector('.attachment')!.getAttribute('data-tip')).toBe(name);
     expect(host.querySelector('.attachment-remove')!.getAttribute('aria-label')).toBe(`Remove ${name}`);
   });
 
@@ -49,13 +49,13 @@ describe('attachment chips', () => {
     const chip = host.querySelector('.attachment')!;
 
     expect(host.querySelector<HTMLElement>('.attachments')!.hidden).toBe(false);
-    expect(chip.getAttribute('title')).toBe('Attaching notes.txt…');
+    expect(chip.getAttribute('data-tip')).toBe('Attaching notes.txt…');
     expect(chip.querySelector('.codicon')!.className).toBe('codicon codicon-loading codicon-modifier-spin');
 
     drawChips(host, [{ ...uploading, path: 'C:/Temp/notes.txt' }, file(8, 'shot.png', 'C:/Temp/shot.png', true)], (id) => removed.push(id));
     expect(host.querySelector('.attachment')).toBe(chip);
     expect(chip.querySelector('.codicon')!.className).toBe('codicon codicon-file');
-    expect(chip.getAttribute('title')).toBe('notes.txt');
+    expect(chip.getAttribute('data-tip')).toBe('notes.txt');
 
     host.querySelectorAll<HTMLButtonElement>('.attachment-remove')[1]!.click();
     expect(removed).toEqual([8]);

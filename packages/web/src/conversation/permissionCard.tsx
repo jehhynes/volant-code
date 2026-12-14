@@ -58,7 +58,7 @@ function Countdown({ expires, now }: { expires: number; now: () => number }): VN
   const left = timeLeft(expires, now());
 
   return left === null ? null : (
-    <span class="permission-countdown" title="The agent decides by itself when this runs out.">
+    <span class="permission-countdown" data-tip="The agent decides by itself when this runs out.">
       Ends in {left}
     </span>
   );
@@ -127,7 +127,7 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
       </button>
     ),
     interrupt ? (
-      <button type="button" class="link" data-action="interrupt" title="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
+      <button type="button" class="link" data-action="interrupt" data-tip="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
         Interrupt
       </button>
     ) : null,

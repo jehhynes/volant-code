@@ -200,10 +200,10 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
       </div>
       {shown.buttons ? (
         <div class="settings-bar-buttons">
-          <button type="button" class="dialog-button danger" title="Drop every unsaved change" disabled={!shown.canDiscard} onClick={on.discard}>
+          <button type="button" class="dialog-button danger" data-tip="Drop every unsaved change" disabled={!shown.canDiscard} onClick={on.discard}>
             Discard
           </button>
-          <button type="button" class="dialog-button primary" title="Save settings (Ctrl+S)" disabled={!shown.canSave} onClick={on.save}>
+          <button type="button" class="dialog-button primary" data-tip="Save settings (Ctrl+S)" disabled={!shown.canSave} onClick={on.save}>
             Save
           </button>
         </div>
@@ -220,7 +220,7 @@ export function renderSettingsSideHead(state: EditorState | null, view: View, on
   return (
     <div class="settings-head settings-side-head" data-drill={view.drill} data-depth={view.navPath.length}>
       {view.navPath.length > 0 ? (
-        <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
+        <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
       ) : null}
@@ -259,7 +259,7 @@ function EnvironmentLabel({ state }: { state: EditorState | null }) {
 export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
-      <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
+      <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <PageTitle state={state} />
@@ -275,7 +275,7 @@ function PageTitle({ state }: { state: EditorState | null }) {
   return (
     <>
       {look === null ? null : (
-        <span class="settings-crumb" title={look.name}>
+        <span class="settings-crumb" data-tip={look.name}>
           <ProjectTile project={look} size="menu" />
           <span class="settings-crumb-name">{look.name}</span>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
@@ -322,14 +322,14 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
     <div class="settings-backdrop" onClick={(event) => event.target === event.currentTarget && on.close()}>
       <div class="settings" data-drill={view.drill} data-depth={view.navPath.length} role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="settings-head">
-          <button type="button" class="icon settings-back" aria-label="All settings" title="All settings" onClick={on.back}>
+          <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
             <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
           </button>
           <h1 id="settings-title" class="settings-title">
             Settings
             <EnvironmentLabel state={state} />
           </h1>
-          <button type="button" class="icon settings-close" aria-label="Close settings" title="Close settings" onClick={on.close}>
+          <button type="button" class="icon settings-close" aria-label="Close settings" data-tip="Close settings" onClick={on.close}>
             <span class="codicon codicon-close" aria-hidden="true"></span>
           </button>
         </div>
@@ -519,12 +519,12 @@ function NavButton({ entry, open, on }: { entry: NavEntry; open: boolean; on: Ha
         </span>
       ) : null}
       {entry.dirty ? (
-        <span class={`settings-dirty${isGroup ? ' settings-group-mark' : ''}`} title="Unsaved changes" aria-label="Unsaved changes">
+        <span class={`settings-dirty${isGroup ? ' settings-group-mark' : ''}`} data-tip="Unsaved changes" aria-label="Unsaved changes">
           ●
         </span>
       ) : null}
       {entry.errors ? (
-        <span class={`settings-errors${isGroup ? ' settings-group-mark' : ''}`} title="Errors" aria-label="Errors">
+        <span class={`settings-errors${isGroup ? ' settings-group-mark' : ''}`} data-tip="Errors" aria-label="Errors">
           ⚠
         </span>
       ) : null}
@@ -548,7 +548,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {head.length === 0 ? null : (
         <div class="settings-buttons">
           {head.map((button) => (
-            <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} title={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
+            <button type="button" class={`dialog-button${button.primary === true ? ' primary' : ''}`} data-tip={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -571,7 +571,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {page.buttons.some((button) => button.danger === true) ? (
         <div class="settings-page-end">
           {page.buttons.filter((button) => button.danger === true).map((button) => (
-            <button type="button" class="dialog-button danger" title={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
+            <button type="button" class="dialog-button danger" data-tip={button.tip} disabled={button.disabled} data-command={button.command} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}

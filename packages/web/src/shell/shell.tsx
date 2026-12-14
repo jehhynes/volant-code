@@ -48,6 +48,8 @@ export interface Frame {
   readonly lightbox: HTMLElement;
   readonly connection: HTMLElement;
   readonly toast: HTMLElement;
+  /** The page's one tooltip (tip.ts). */
+  readonly tip: HTMLElement;
   readonly settings: HTMLElement;
   /** The hold-to-talk button's place, the screen's bottom right corner in every layout; on a phone just above the bottom navigation bar. */
   readonly holdTalk: HTMLElement;
@@ -58,7 +60,7 @@ export interface Frame {
 /**
  * The frame: the background image's layer; the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column; the phone's bottom
- * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the lightbox, the connection screen, the live region, the toast and Settings.
+ * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the lightbox, the connection screen, the live region, the toast, Settings and the tooltip.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
@@ -71,9 +73,9 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div id="list"></div>
         {/* The invitation to add Volant Code to the home screen, over the list's bottom (installInvite.tsx). */}
         <div id="install-invite"></div>
-        <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
+        <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} data-tip="Drag to resize; double-click to reset"></div>
       </aside>
-      <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
+      <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} data-tip="Drag to resize; double-click to reset"></div>
       <div class="drawer-backdrop" aria-hidden="true"></div>
       <main class="main">
         <div id="head"></div>
@@ -82,7 +84,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div id="note"></div>
         <div id="composer" hidden></div>
       </main>
-      <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label="Conversation width" aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} title="Drag to resize; double-click to reset"></div>
+      <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label="Conversation width" aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} data-tip="Drag to resize; double-click to reset"></div>
       <aside id="detail" class="detail" aria-label="Side panel">
         <div class="detail-head"></div>
         <div class="detail-body scroll"></div>
@@ -100,6 +102,8 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       <div id="toast"></div>
       {/* Settings over the whole page (settings.tsx). */}
       <div id="settings"></div>
+      {/* The tooltip over everything (tip.ts). */}
+      <div id="tip" class="tip" role="tooltip" hidden></div>
     </>
   );
 }
@@ -140,6 +144,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     lightbox: host('#lightbox'),
     connection: host('#connection'),
     toast: host('#toast'),
+    tip: host('#tip'),
     settings: host('#settings'),
     holdTalk: host('#hold-talk'),
     pageBackground: host('#page-background'),

@@ -28,7 +28,7 @@ describe('the list header', () => {
     expect(title?.querySelector('img.list-title-icon')?.getAttribute('srcset')).toBe('icons/icon-72.png 2x, icons/icon-96.png 3x');
     expect(title?.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(buttons.map((one) => one.getAttribute('aria-label'))).toEqual(['gh', 'Zoho Desk', 'jira']);
-    expect(buttons[0]!.title).toBe('gh: on\nClick to stop polling gh');
+    expect(buttons[0]!.dataset['tip']).toBe('gh: on\nClick to stop polling gh');
     expect(buttons[0]!.getAttribute('aria-pressed')).toBe('true');
     expect(buttons[1]!.getAttribute('aria-haspopup')).toBe('menu');
     // A logo is its kind's declared path, filled or outlined, in its colour for each theme.
@@ -184,7 +184,7 @@ describe('the list header', () => {
     expect(toggle().getAttribute('role')).toBe('switch');
     expect(toggle().getAttribute('aria-label')).toBe('Auto-start');
     expect(toggle().getAttribute('aria-checked')).toBe('true');
-    expect(toggle().title).toBe('Auto-start is on: new work starts by itself');
+    expect(toggle().dataset['tip']).toBe('Auto-start is on: new work starts by itself');
     expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-run-all')).toBe(true);
 
     await click('.list-header > button.auto-start');
@@ -196,7 +196,7 @@ describe('the list header', () => {
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ autoStart: false }) });
     await rendered();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
-    expect(toggle().title).toBe('Auto-start is off: new work waits in Not started');
+    expect(toggle().dataset['tip']).toBe('Auto-start is off: new work waits in Not started');
     expect(toggle().querySelector('.auto-start-knob')?.classList.contains('codicon-debug-pause')).toBe(true);
 
     answers['/page-auto-start'] = { status: 409, body: { error: 'sessions.concurrency must be a whole number from 1 to 10.' } };
@@ -816,7 +816,7 @@ describe('the list header', () => {
 
     await hello(source, { header: header({ notices: [notice('setup:sources', { text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } }), unpaired] }) });
     await click('.notice-bell');
-    expect(root.querySelector('[data-id="link:unpaired:acme:m1"] .notice-text')?.getAttribute('title')).toBe('Environment m1 at https://desk.example.ts.net.');
+    expect(root.querySelector('[data-id="link:unpaired:acme:m1"] .notice-text')?.getAttribute('data-tip')).toBe('Environment m1 at https://desk.example.ts.net.');
     await click('[data-action="list-notice-action"][data-id="setup:sources"]');
     expect(root.querySelector('.notice-panel')).toBeNull();
     // The source rows show though the header is wide enough for the icons; More opened by hand lists them only where it folds them.

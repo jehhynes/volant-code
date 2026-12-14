@@ -49,7 +49,7 @@ function RangeLink({ range, title, disabled }: { range: TreeRange; title: string
   const handlers = ChangesTreeHandlersContext.use();
 
   return (
-    <button class="tree-link icon" type="button" data-action="tree-range" data-from={range.from} data-to={range.to} title={title} aria-label={title} disabled={disabled} onClick={() => handlers.range(range)}>
+    <button class="tree-link icon" type="button" data-action="tree-range" data-from={range.from} data-to={range.to} data-tip={title} aria-label={title} disabled={disabled} onClick={() => handlers.range(range)}>
       <span class="codicon codicon-diff" aria-hidden="true"></span>
     </button>
   );
@@ -260,14 +260,14 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
             <PushGroups stack={stack} own={own} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           )}
           {stack?.upstream?.state === 'gone' ? (
-            <p class="tree-note" style={`--depth: ${ownDepth}`} title="It was deleted from the remote, as of the last fetch.">{stack.upstream.ref} is gone</p>
+            <p class="tree-note" style={`--depth: ${ownDepth}`} data-tip="It was deleted from the remote, as of the last fetch.">{stack.upstream.ref} is gone</p>
           ) : null}
           {below.map((link) => (
             <LinkRows link={link} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
-          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note" title="A base could not be found or measured, so the stack ends at the default branch.">Stack incomplete</p> : null}
+          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note" data-tip="A base could not be found or measured, so the stack ends at the default branch.">Stack incomplete</p> : null}
           {stack?.notice != null ? (
-            <p style="--depth: 1" class="tree-note" title={stack.notice.title}>
+            <p style="--depth: 1" class="tree-note" data-tip={stack.notice.title}>
               {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}.`}
             </p>
           ) : null}
@@ -390,7 +390,7 @@ function ChangedFiles({ state, shown, selectedPath }: { state: TreeState; shown:
           className={`file status-${row.status}${row.viewed === true ? ' viewed' : ''}`}
           before={
             row.viewed === undefined ? undefined : (
-              <label class="tree-viewed" title={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
+              <label class="tree-viewed" data-tip={row.viewed === true ? 'Viewed; untick to read it again' : 'Mark viewed'}>
                 <input type="checkbox" data-action="tree-viewed" data-path={row.path} checked={row.viewed === true} aria-label={`Viewed ${row.path}`} onClick={() => handlers.viewed(row.path)} />
               </label>
             )
@@ -434,7 +434,7 @@ function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNod
       {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={`Show every change since ${link.name}`} disabled={!link.actions.diffSince} />}
       {link.forkPoint === null ? null : <PointMore point={link.forkPoint} label={link.name} />}
       {link.pr === undefined ? null : (
-        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" title={`Pull request #${link.pr.number}, ${link.pr.state}`}>
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request #${link.pr.number}, ${link.pr.state}`}>
           #{link.pr.number}
         </a>
       )}
@@ -447,7 +447,7 @@ function UpperRow({ link }: { link: StackLink }): VNode {
   return (
     <TreeRow depth={1} action="tree-noop" label={link.name} sub={<LinkInfo link={link} />} title={`${link.name}, stacked on this branch`} className="branch above" before={<BranchIcon />}>
       {link.pr === undefined ? null : (
-        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" title={`Pull request #${link.pr.number}, ${link.pr.state}`}>
+        <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" data-tip={`Pull request #${link.pr.number}, ${link.pr.state}`}>
           #{link.pr.number}
         </a>
       )}

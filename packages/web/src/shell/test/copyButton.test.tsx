@@ -23,7 +23,7 @@ describe('the icon copy button', () => {
     button.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(button.classList.contains('copied')).toBe(true);
-    expect(button.getAttribute('title')).toBe('Copied');
+    expect(button.getAttribute('data-tip')).toBe('Copied');
     expect(button.getAttribute('aria-label')).toBe('Copied');
     expect(icon().classList.contains('codicon-check')).toBe(true);
 
@@ -34,7 +34,7 @@ describe('the icon copy button', () => {
 
     await vi.advanceTimersByTimeAsync(COPIED_MS - 500);
     expect(button.classList.contains('copied')).toBe(false);
-    expect(button.getAttribute('title')).toBe('Copy reply');
+    expect(button.getAttribute('data-tip')).toBe('Copy reply');
     expect(button.getAttribute('aria-label')).toBe('Copy reply to clipboard');
     expect(icon().classList.contains('codicon-copy')).toBe(true);
 
@@ -43,7 +43,7 @@ describe('the icon copy button', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(button.classList.contains('copied')).toBe(false);
     expect(icon().classList.contains('codicon-warning')).toBe(true);
-    expect(button.getAttribute('title')).toBe('Not copied: the browser did not allow the clipboard');
+    expect(button.getAttribute('data-tip')).toBe('Not copied: the browser did not allow the clipboard');
 
     await vi.advanceTimersByTimeAsync(COPIED_MS);
     expect(icon().classList.contains('codicon-copy')).toBe(true);

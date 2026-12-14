@@ -51,7 +51,7 @@ describe('text with markup characters', () => {
 
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('.row-title')!.textContent).toBe(tricky('ticket'));
-    expect(host.querySelector('.comment')!.getAttribute('title')).toBe(tricky('comment'));
+    expect(host.querySelector('.comment')!.getAttribute('data-tip')).toBe(tricky('comment'));
   });
 
   it("stays the value of a question card's comment", () => {
@@ -89,13 +89,13 @@ describe('text with markup characters', () => {
     const changes = drawn(<FileBody kind="markdown" name={TRICKY} html={worktreeMarkdown('docs/x.md', `[open](${href})`, (path) => `/raw/${path}`)} />);
     const changesLink = changes.querySelector('a')!;
 
-    expect([changesLink.dataset['action'], changesLink.dataset['path'], changesLink.title]).toEqual(['changes-file', `docs/${name}`, `docs/${name}`]);
-    expect([...changesLink.attributes].map((one) => one.name)).toEqual(['class', 'title', 'tabindex', 'role', 'data-action', 'data-path']);
+    expect([changesLink.dataset['action'], changesLink.dataset['path'], changesLink.dataset['tip']]).toEqual(['changes-file', `docs/${name}`, `docs/${name}`]);
+    expect([...changesLink.attributes].map((one) => one.name)).toEqual(['class', 'data-tip', 'tabindex', 'role', 'data-action', 'data-path']);
 
     const local = drawn(<FileBody kind="markdown" name={TRICKY} html={localMarkdown(pageKey('pk'), { path: 'D:/w/docs/x.md', kind: 'markdown', contents: `[open](${href})` } as Parameters<typeof localMarkdown>[1])} />);
     const localLink = local.querySelector('a')!;
 
-    expect([localLink.dataset['action'], localLink.dataset['target'], localLink.title]).toEqual(['local-file', `D:/w/docs/${name}`, `D:/w/docs/${name}`]);
+    expect([localLink.dataset['action'], localLink.dataset['target'], localLink.dataset['tip']]).toEqual(['local-file', `D:/w/docs/${name}`, `D:/w/docs/${name}`]);
     expect(local.querySelector('img')).toBeNull();
   });
 

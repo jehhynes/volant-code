@@ -293,12 +293,12 @@ describe('the composer', () => {
     expect(host.querySelector<HTMLElement>('.attachments')!.hidden).toBe(true);
     type('see');
     paste(new File(['picture'], 'shot.png', { type: 'image/png' }));
-    expect(chips().map((chip) => chip.title)).toEqual(['Attaching shot.png…']);
+    expect(chips().map((chip) => chip.dataset['tip'])).toEqual(['Attaching shot.png…']);
     expect(host.querySelector<HTMLElement>('.attachments')!.hidden).toBe(false);
     expect(send().disabled).toBe(true);
 
     arrive(new Response(JSON.stringify({ path: 'C:\\Temp\\shot.png', image: true }), { status: 200 }));
-    await vi.waitFor(() => expect(chips().map((chip) => chip.title)).toEqual(['shot.png']));
+    await vi.waitFor(() => expect(chips().map((chip) => chip.dataset['tip'])).toEqual(['shot.png']));
     // A pasted picture shows its preview in place of an icon.
     expect(chips()[0]!.querySelector<HTMLImageElement>('img.attachment-preview')!.alt).toBe('shot.png');
     expect(send().disabled).toBe(false);
@@ -308,12 +308,12 @@ describe('the composer', () => {
 
     Object.defineProperty(picker, 'files', { value: [new File(['notes'], 'notes.txt', { type: 'text/plain' })], configurable: true });
     picker.dispatchEvent(new Event('change'));
-    expect(chips().map((chip) => chip.title)).toEqual(['shot.png', 'Attaching notes.txt…']);
+    expect(chips().map((chip) => chip.dataset['tip'])).toEqual(['shot.png', 'Attaching notes.txt…']);
 
     const upload = (fetch.mock.calls as unknown as Array<[string, RequestInit]>)[1]![1].signal!;
 
     host.querySelector<HTMLButtonElement>('[aria-label="Remove notes.txt"]')!.click();
-    expect(chips().map((chip) => chip.title)).toEqual(['shot.png']);
+    expect(chips().map((chip) => chip.dataset['tip'])).toEqual(['shot.png']);
     expect(upload.aborted).toBe(true);
     expect(document.activeElement).toBe(box);
 
@@ -328,16 +328,16 @@ describe('the composer', () => {
     const { box, type, mic, page, composer, host, close } = start();
 
     expect(mic()!.getAttribute('aria-pressed')).toBe('false');
-    expect(mic()!.title).toBe(MIC_OFF_TIP);
+    expect(mic()!.dataset['tip']).toBe(MIC_OFF_TIP);
     type('fix it');
     box.setSelectionRange(1, 4, 'backward');
     mic()!.click();
     expect(FakeRecognition.last!.started).toBe(true);
-    expect(mic()!.title).toBe(COMPOSER_MIC_TIPS.starting);
+    expect(mic()!.dataset['tip']).toBe(COMPOSER_MIC_TIPS.starting);
     expect(mic()!.getAttribute('aria-busy')).toBe('true');
 
     FakeRecognition.last!.listen();
-    expect(mic()!.title).toBe(MIC_LISTENING_TIP);
+    expect(mic()!.dataset['tip']).toBe(MIC_LISTENING_TIP);
     expect(mic()!.classList.contains('listening')).toBe(true);
 
     // Words that may still change show dimmed after the text; final ones join its end.
@@ -708,7 +708,7 @@ describe("the composer's sends", () => {
     FakeRecognition.last!.listen();
     typeIn('Please');
     FakeRecognition.last!.hear(['fix the', true], ['login', false]);
-    expect([send().disabled, send().title, send().getAttribute('aria-label')]).toEqual([false, 'Send (Enter)', 'Send']);
+    expect([send().disabled, send().dataset['tip'], send().getAttribute('aria-label')]).toEqual([false, 'Send (Enter)', 'Send']);
 
     // Enter sends the typed text, the final words and the words still being heard as one message, and dictation stops.
     const first = FakeRecognition.last!;
@@ -1526,10 +1526,10 @@ describe("the context meter's menu", () => {
     const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
 
     expect(ring().textContent).toBe('');
-    expect(ring().title).toBe('150k of 200k tokens of context');
+    expect(ring().dataset['tip']).toBe('150k of 200k tokens of context');
     expect(slot.querySelector('.context-menu')).toBeNull();
     page.show({ session: session({ context: { ...context, used: 20_000 } }) });
-    expect(ring().title).toBe('20k of 200k tokens of context');
+    expect(ring().dataset['tip']).toBe('20k of 200k tokens of context');
 
     input.value = 'my draft';
     input.dispatchEvent(new Event('input'));

@@ -358,7 +358,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
 
               return (
                 <li class="environment" data-environment={environment.address} key={environment.address}>
-                  <span class="environment-address" title={listed ? `Reached through ${through}. To stop reaching it, forget the pairing in Settings › Devices on ${through}.` : undefined}>
+                  <span class="environment-address" data-tip={listed ? `Reached through ${through}. To stop reaching it, forget the pairing in Settings › Devices on ${through}.` : undefined}>
                     {environment.address}
                     {environment.own ? ' (this page)' : listed ? ` through ${through}` : ''}
                   </span>

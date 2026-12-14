@@ -101,7 +101,7 @@ describe('question cards in replies', () => {
       expect(shown?.previousElementSibling?.className).toBe('codicon codicon-history');
       expect(shown?.nextElementSibling?.className).toBe('tab-label');
       expect(shown?.getAttribute('aria-label')).toBe('Unread');
-      expect(shown?.getAttribute('title')).toBe('Unread');
+      expect(shown?.getAttribute('data-tip')).toBe('Unread');
       expect(host.querySelector(tab)?.textContent).toBe('History');
     }
     expect(dot(html(renderState(unread.state, 2)), '.hist-now-head .unread-dot')?.getAttribute('aria-label')).toBe('Unread');
@@ -248,15 +248,15 @@ describe('drawing', () => {
     expect(host.querySelector('.voice-mark')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .copy')).not.toBeNull();
     expect(host.querySelector('li[data-id="m2"] .delivery.uncertain')).not.toBeNull();
-    expect(host.querySelector('li[data-id="r1"] .meta')!.getAttribute('title')).toMatch(/^2026-11-20 09:05:00 /);
+    expect(host.querySelector('li[data-id="r1"] .meta')!.getAttribute('data-tip')).toMatch(/^2026-11-20 09:05:00 /);
     expect(host.querySelector('li[data-id="m3"] .meta')).toBeNull();
-    expect(host.querySelector('li[data-id="m3"] .bubble')!.getAttribute('title')).toMatch(/^2026-11-20 11:00:00 /);
+    expect(host.querySelector('li[data-id="m3"] .bubble')!.getAttribute('data-tip')).toMatch(/^2026-11-20 11:00:00 /);
 
     host.innerHTML = html(timelineOf({ ...pageState(items), messageTimes: true }, timelineUi(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:9:05 AM', 'm2:10:00 AM', 'm3:11:00 AM']);
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.textContent).toBe('dictated');
-    expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('title')).toBe('Dictated');
-    expect(host.querySelector('li[data-id="r1"] .meta')!.hasAttribute('title')).toBe(false);
+    expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('data-tip')).toBe('Dictated');
+    expect(host.querySelector('li[data-id="r1"] .meta')!.hasAttribute('data-tip')).toBe(false);
   });
 
   it("puts a message's and a reply's metadata on one line under it, the reply's copy button first and the time at the right", () => {
@@ -422,7 +422,7 @@ describe('drawing', () => {
 
     expect(html).not.toContain('<img');
     expect(html).toContain('<a href="https://example.com" target="_blank" rel="noopener noreferrer"');
-    expect(html).toContain('<a class="path-link" title="src/a.ts"');
+    expect(html).toContain('<a class="path-link" data-tip="src/a.ts"');
     expect(html).not.toContain('href="javascript');
   });
 
@@ -558,13 +558,13 @@ describe('drawing', () => {
     // The primary ticket's source logo sits in .row-head right before .row-title; default hides ticket numbers on line 2.
     expect(first.querySelector('.row-head > .row-source')?.nextElementSibling?.className).toBe('row-title');
     expect(first.querySelector('.row-head > .row-source svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
-    expect(first.querySelector('.row-head > .row-source')!.getAttribute('title')).toBe('gh 1');
+    expect(first.querySelector('.row-head > .row-source')!.getAttribute('data-tip')).toBe('gh 1');
     expect(first.querySelector('.row-link.ticket')).toBeNull();
     // The mark by the shared icon name; playbook hides its namespace prefix while keeping it in title.
     expect(first.querySelector('.mark')!.className).toBe('codicon codicon-eye mark');
     expect(first.querySelector('.mark')!.getAttribute('aria-label')).toBe('Review, then approve');
     expect(first.querySelector('.playbook')!.textContent).toBe('build');
-    expect(first.querySelector('.playbook')!.getAttribute('title')).toBe('dev:build');
+    expect(first.querySelector('.playbook')!.getAttribute('data-tip')).toBe('dev:build');
     expect(root.querySelector('[data-work-item="2"]')!.className).toBe('row stripe-warning dim');
     expect(root.querySelectorAll('.voice-mark')).toHaveLength(0);
     expect(root.querySelector('[data-work-item="2"] .row-head .row-source .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
@@ -573,9 +573,9 @@ describe('drawing', () => {
     expect(root.querySelector('[data-work-item="3"] .mark')!.className).toBe('codicon codicon-loading mark codicon-modifier-spin');
     expect(root.querySelector('[data-work-item="4"] .mark')!.className).toBe('codicon codicon-error mark failed');
     expect(root.querySelector('[data-work-item="5"] .mark')!.className).toBe('codicon codicon-warning mark attention');
-    expect(root.querySelector('[data-work-item="5"] .mark')!.getAttribute('title')).toBe('Still assigned.');
+    expect(root.querySelector('[data-work-item="5"] .mark')!.getAttribute('data-tip')).toBe('Still assigned.');
     expect(root.querySelector('[data-work-item="6"] .mark')!.className).toBe('codicon codicon-debug-pause mark muted');
-    expect(root.querySelector('[data-work-item="6"] .mark')!.getAttribute('title')).toBe('Stopped by you.');
+    expect(root.querySelector('[data-work-item="6"] .mark')!.getAttribute('data-tip')).toBe('Stopped by you.');
     // An overridden warning icon on a running mark does not spin.
     expect(root.querySelector('[data-work-item="7"] .mark')!.className).toBe('codicon codicon-warning mark attention');
     expect(root.querySelector('[data-work-item="3"]')!.className).toBe('row selected');
@@ -611,19 +611,19 @@ describe('drawing', () => {
 
     expect(row.children).toHaveLength(3);
     // Priority dot sits inside .row-source (on the primary ticket icon), right before .row-title.
-    expect(head!.querySelector('.row-source > .priority')!.getAttribute('title')).toBe('Priority: P1');
-    expect(head!.querySelector('.row-source')!.getAttribute('title')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
+    expect(head!.querySelector('.row-source > .priority')!.getAttribute('data-tip')).toBe('Priority: P1');
+    expect(head!.querySelector('.row-source')!.getAttribute('data-tip')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
     expect(head!.querySelector('.row-source')!.getAttribute('aria-label')).toBe('gh 1');
     expect(head!.querySelector('.row-source')!.getAttribute('data-link')).toBe('ticket');
     expect(head!.querySelector('.row-title')!.textContent).toBe('Item 1');
     expect(head!.querySelector('.row-time')!.textContent).toBe('2h');
-    expect(head!.querySelector('.row-time')!.getAttribute('title')).toBe('In queue since 11:40');
+    expect(head!.querySelector('.row-time')!.getAttribute('data-tip')).toBe('In queue since 11:40');
     // Line 2 in order: secondary links, then at its end the playbook, the comment and Returned; this row has no reference, so line 1's logo links the ticket.
     expect([...line2!.children].map((child) => child.className)).toEqual(['row-links', 'playbook', 'row-line-end']);
     expect([...line2!.querySelector('.row-line-end')!.children].map((child) => child.className)).toEqual(['codicon comment', 'returned']);
     expect([...line2!.querySelectorAll('.row-links > .row-link')].map((child) => child.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
     // Secondary links are icon-only when showItemNumbers is OFF, keeping aria-label and full title; GitHub issue uses the solid SVG icon, not the outline glyph.
-    expect([...line2!.querySelectorAll('.row-links > .row-link')].map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('title')])).toEqual([
+    expect([...line2!.querySelectorAll('.row-links > .row-link')].map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('data-tip')])).toEqual([
       ['\u{ea64}', 'PR #19002', 'PR #19002\nhttps://github.com/o/r/pull/19002'],
       ['', 'gh 18800', 'gh 18800, named in the ticket\nhttps://github.com/o/r/issues/18800'],
     ]);
@@ -635,7 +635,7 @@ describe('drawing', () => {
     const once = root.querySelector<HTMLElement>('[data-work-item="3"] .returned')!;
     expect(once.querySelector('.returned-count')).toBeNull();
     expect(once.getAttribute('aria-label')).toBe('Rework: 1 earlier work item');
-    expect(once.getAttribute('title')).toContain('Rework: 1 earlier work item for this ticket');
+    expect(once.getAttribute('data-tip')).toContain('Rework: 1 earlier work item for this ticket');
 
     // With showItemNumbers = true: link numbers appear on line 2.
     root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
@@ -659,7 +659,7 @@ describe('drawing', () => {
     // Line 3: the mark, then each detail in its tone with a muted separator between them, never before the first.
     expect(line3!.className).toBe('row-line row-details');
     expect(line3!.firstElementChild!.className).toBe('codicon codicon-vc-hourglass mark');
-    expect([...line3!.querySelectorAll('.row-detail')].map((one) => [one.className, one.textContent, one.getAttribute('title')])).toEqual([
+    expect([...line3!.querySelectorAll('.row-detail')].map((one) => [one.className, one.textContent, one.getAttribute('data-tip')])).toEqual([
       ['row-detail warning', 'Usage limit · resumes 1:20 PM', 'Resets at 1:20 PM'],
       ['row-detail error', 'Setup <failed>', null],
       ['row-detail', 'Post the reply', null],
@@ -671,7 +671,7 @@ describe('drawing', () => {
     const bare = root.querySelector<HTMLElement>('[data-work-item="2"]')!;
     expect(bare.children).toHaveLength(2);
     expect(bare.querySelector('.priority, .row-time, .comment, .row-links, .returned, .row-details')).toBeNull();
-    expect(bare.querySelector('.row-source')!.getAttribute('title')).toBe('gh 2');
+    expect(bare.querySelector('.row-source')!.getAttribute('data-tip')).toBe('gh 2');
   });
 
   it("ends line 3 with the latest session's harness's mark, muted once its session ends, which alone draws the line", () => {
@@ -685,7 +685,7 @@ describe('drawing', () => {
     expect(line3(1).querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');
     expect(line3(1).querySelector('.row-harness path')!.getAttribute('d')).toBe(HARNESSES[1]!.icon);
     // Muted once the session has ended or failed.
-    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('title')])).toEqual([['harness row-harness idle', 'Claude']]);
+    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('data-tip')])).toEqual([['harness row-harness idle', 'Claude']]);
     // A harness without a descriptor shows its ID.
     expect(line3(3).querySelector('.row-harness')!.textContent).toBe('other');
   });
@@ -721,7 +721,7 @@ describe('drawing', () => {
 
     expect([...root.querySelectorAll('.row-head > .row-source')].map((source) => source.querySelector('path')?.getAttribute('d'))).toEqual(logos);
     // Playbook hides its namespace prefix in visible text while preserving the full name in its tooltip; a stand-in is left off.
-    expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('title')])).toEqual([
+    expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('data-tip')])).toEqual([
       ['review-with-a-long-name', 'dev:review-with-a-long-name'],
       ['build', 'dev:build'],
     ]);
@@ -743,7 +743,7 @@ describe('drawing', () => {
     const line2 = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-line:not(.row-details)`);
 
     expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'row-links numbered', 'playbook', 'row-line-end']);
-    expect(line2(1)!.querySelector('.row-repo')!.getAttribute('title')).toBe('fabrikam/fleet-telemetry-api');
+    expect(line2(1)!.querySelector('.row-repo')!.getAttribute('data-tip')).toBe('fabrikam/fleet-telemetry-api');
     expect([...line2(1)!.querySelector('.row-repo')!.children].map((child) => [child.className, child.textContent])).toEqual([
       ['codicon codicon-repo', ''],
       ['row-repo-name', 'fleet-telemetry-api'],
@@ -791,7 +791,7 @@ describe('drawing', () => {
 
     const badge = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
 
-    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('title'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', 'Questions waiting', 'Questions waiting\nOpens the work item at its questions', 'goto-questions', '1', -1]);
+    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('data-tip'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', 'Questions waiting', 'Questions waiting\nOpens the work item at its questions', 'goto-questions', '1', -1]);
     // What matters is that questions wait, not how many (the operator's decision, 2026-12-11): no count in its text, name or tooltip.
     expect([...badge.children].map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([['?', 'true']]);
     expect(badge.textContent).toBe('?');
@@ -846,12 +846,12 @@ describe('drawing', () => {
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Review PR 21576');
     expect(root.querySelector('button.picker .harness')!.getAttribute('aria-label')).toBe('Codex');
-    expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Review PR 21576 · Fix it');
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Review PR 21576 · Fix it');
     // From a server that sends no session name, or a session named as its work item, the title alone, said once.
     root.innerHTML = html(renderHeader({ scope, session: session() }));
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
-    expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('Fix it');
+    expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Fix it');
     root.innerHTML = html(renderHeader({ scope: { ...scope, workItem: { ...scope.workItem!, sessionTitle: 'Fix it' } }, session: session() }));
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
   });
@@ -870,7 +870,7 @@ describe('drawing', () => {
     const at = Date.UTC(2026, 10, 20, 18, 30, 17);
     const markup = html(timelineOf({ ...NOTHING, connected: true, scope, session: session({ state: 'idle' }), items: [message('m1', at - 1_000), reply('r1', at)] }, timelineUi()));
 
-    expect(markup).toMatch(/<time class="stamp" datetime="2026-11-20T18:30:17\.000Z" title="2026-11-20 \d{2}:30:17 [^"]+">/);
+    expect(markup).toMatch(/<time class="stamp" datetime="2026-11-20T18:30:17\.000Z" data-tip="2026-11-20 \d{2}:30:17 [^"]+">/);
   });
 
   it('draws a card under a reply that asks, answered by the next message', () => {
@@ -983,8 +983,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, the hold-to-talk button over the sashes and under a bar\'s open menu, that menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, and Update ready and the toast over every sheet and dialog', () => {
-    const order = ['bar', 'invite', 'sash', 'hold-talk', 'bar-menu', 'maximized', 'hold-talk-maximized', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, the hold-to-talk button over the sashes and under a bar\'s open menu, that menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, Update ready and the toast over every sheet and dialog, and the tooltip over the toast', () => {
+    const order = ['bar', 'invite', 'sash', 'hold-talk', 'bar-menu', 'maximized', 'hold-talk-maximized', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'tip', 'top-line', 'top-band'];
     const parts = ['popover', 'menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));

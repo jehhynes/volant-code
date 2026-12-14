@@ -54,9 +54,9 @@ function revertCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement
   button.classList.remove('copied');
 
   if (state.title === null) {
-    button.removeAttribute('title');
+    button.removeAttribute('data-tip');
   } else {
-    button.setAttribute('title', state.title);
+    button.setAttribute('data-tip', state.title);
   }
 
   if (state.label === null) {
@@ -74,7 +74,7 @@ function revertCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement
 /** Shows the copied confirmation on a Markdown copy button and reverts it after `COPIED_MS`, resetting any active timer. */
 function markCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement, text: string): void {
   const existing = active.get(button);
-  const title = existing !== undefined ? existing.title : button.getAttribute('title');
+  const title = existing !== undefined ? existing.title : button.getAttribute('data-tip');
   const label = existing !== undefined ? existing.label : button.getAttribute('aria-label');
 
   if (existing !== undefined) {
@@ -82,7 +82,7 @@ function markCopied(active: Map<HTMLElement, CopiedState>, button: HTMLElement, 
   }
 
   button.classList.add('copied');
-  button.setAttribute('title', 'Copied');
+  button.setAttribute('data-tip', 'Copied');
   button.setAttribute('aria-label', 'Copied');
 
   const icon = button.querySelector('.codicon');

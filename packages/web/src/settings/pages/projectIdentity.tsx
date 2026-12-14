@@ -22,7 +22,7 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
           type="button"
           class="dialog-button"
           data-command="rename-project"
-          title="Give the project a new key on this environment."
+          data-tip="Give the project a new key on this environment."
           onClick={() => on.button({ command: 'rename-project', label: 'Rename…', argument: project })}
         >
           Rename…
@@ -36,7 +36,7 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
         errors={errors}
       >
         {environment === undefined || !manager.stale ? null : (
-          <button type="button" class="dialog-button" data-command="manage-here" title="Name this environment's ID and address as the project's managing environment." onClick={() => on.button({ command: 'manage-here', label: 'Use this environment', argument: project })}>
+          <button type="button" class="dialog-button" data-command="manage-here" data-tip="Name this environment's ID and address as the project's managing environment." onClick={() => on.button({ command: 'manage-here', label: 'Use this environment', argument: project })}>
             Use this environment
           </button>
         )}

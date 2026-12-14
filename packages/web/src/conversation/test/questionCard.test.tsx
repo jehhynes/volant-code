@@ -165,11 +165,11 @@ describe('the question card (design § 6)', () => {
     const view = drawCard(changed.cards.get('reply:r1')!, undefined, { canAnswer: true });
 
     expect(view.querySelector('.qc-progress')?.textContent).toBe('Question 1 of 1');
-    expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('title'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-struck')?.textContent, row.querySelector('.qc-row-detail')?.textContent])).toEqual([
+    expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('data-tip'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-struck')?.textContent, row.querySelector('.qc-row-detail')?.textContent])).toEqual([
       ['Withdrawn', 'codicon codicon-close', 'Source registration', 'Withdrawn by the session: "your message settled it"'],
       ['Replaced', 'codicon codicon-arrow-swap', 'Design first?', 'Replaced by a newer version of this question. Go to it'],
     ]);
-    expect(view.querySelector('.qc-row-main')?.getAttribute('title')).toBe('Register on save, or after its connection check?');
+    expect(view.querySelector('.qc-row-main')?.getAttribute('data-tip')).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.qc-link')?.getAttribute('data-target-card')).toBe('reply:r3');
     expect(view.querySelector('.qc-send')?.textContent).toBe('Send answer');
   });
@@ -200,7 +200,7 @@ describe('the question card (design § 6)', () => {
 
     expect(view.querySelector('.qc-done .qc-progress')?.textContent).toBe('All 2 questions closed');
     expect(view.querySelector('.qc-collapsed')).toBeNull();
-    expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('title'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-row-main')?.textContent])).toEqual([
+    expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('data-tip'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-row-main')?.textContent])).toEqual([
       ['Answered', 'codicon codicon-check', 'Port: 8765; the default port; Comment: and log it'],
       ['Skipped', 'codicon codicon-dash', 'Keep the old route for now?Skipped.'],
     ]);
@@ -377,7 +377,7 @@ describe('the Answers bubble (design § 4)', () => {
     expect(drawBubble('[answers]\n- gone-one: Which? → B) Two; Comment: Step A; B) keep it', []).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A; B) keep it');
     expect(drawBubble('[answers]\n- gone-one: Which? → B) Two; Comment: Step A', []).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A');
     expect(drawBubble('[answers]\n- gone-one: Which? → Comment: mine', []).querySelector('.answers-answer')?.textContent).toBe('Comment: mine');
-    expect(view.querySelector('.answers-line')?.getAttribute('title')).toBe('Register on save, or after its connection check?');
+    expect(view.querySelector('.answers-line')?.getAttribute('data-tip')).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.answers-head .answers-link')?.getAttribute('data-target-card')).toBe('reply:r1');
     const actions = noActions();
 

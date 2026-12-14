@@ -515,7 +515,8 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
         <button
           type="button"
           class={`hold-talk ${look} ${state.mic}`}
-          title={why ?? HOLD_NAME}
+          data-tip={why ?? HOLD_NAME}
+          data-hold=""
           aria-label={HOLD_NAME}
           aria-disabled={why === null ? undefined : 'true'}
           aria-description={why ?? undefined}

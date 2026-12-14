@@ -41,7 +41,7 @@ describe('the Changes tree', () => {
     return {
       parts: [...line.querySelectorAll('.tree-worktree-name, .tree-branch, .tree-sub')].map((one) => one.textContent),
       icon: icon === null ? null : icon.classList.contains('codicon-git-branch') ? 'branch' : icon.classList.contains('codicon-git-commit') ? 'commit' : 'other',
-      title: line.title,
+      title: line.dataset['tip'],
     };
   };
 
@@ -394,7 +394,7 @@ describe('the Changes tree', () => {
     await fixture.start();
     await fixture.openTab();
 
-    const notice = () => fixture.tree().querySelector('[title="Acme is unavailable."]')!.textContent;
+    const notice = () => fixture.tree().querySelector('[data-tip="Acme is unavailable."]')!.textContent;
     expect(notice()).toBe('Acme could not be read, so its stack is from 6 min ago.');
     now += 10 * 60_000;
     fixture.root.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
@@ -441,7 +441,7 @@ describe('the Changes tree', () => {
     expect(fixture.gets).toContain('/v1/conversation/stack?pageKey=pk&refresh=1');
     expect(fixture.tree().textContent).toContain('Stack incomplete');
     expect(fixture.tree().textContent).toContain('Acme evidence is unavailable.');
-    expect(fixture.tree().querySelector('[title="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
+    expect(fixture.tree().querySelector('[data-tip="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
   });
 
   it('unpins with the pin and Ctrl+B, kept on the device, and is a flyout under 720 px', async () => {
@@ -609,9 +609,9 @@ describe('the Changes tree', () => {
     const at = (seconds: number) => fullTime(seconds * 1000);
 
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('3 h ago');
-    expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C3}\nquery the match pool by exact distance\nAuthored ${at(NOW - 3 * 3600)} · Committed ${at(NOW - 3600)}`);
+    expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C3}\nquery the match pool by exact distance\nAuthored ${at(NOW - 3 * 3600)} · Committed ${at(NOW - 3600)}`);
     // Dates that agree are named once.
-    expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C2}\ndrop HNSW rebuild job\nAuthored ${at(NOW - 4 * 3600)}`);
+    expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C2}\ndrop HNSW rebuild job\nAuthored ${at(NOW - 4 * 3600)}`);
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
     expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-checked')).toBe('false');
@@ -643,8 +643,8 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
     expect(localStorage.getItem('volant.commitDate')).toBe('committed');
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('1 h ago');
-    expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C3}\nquery the match pool by exact distance\nCommitted ${at(NOW - 3600)} · Authored ${at(NOW - 3 * 3600)}`);
-    expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C2}\ndrop HNSW rebuild job\nCommitted ${at(NOW - 4 * 3600)}`);
+    expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C3}\nquery the match pool by exact distance\nCommitted ${at(NOW - 3600)} · Authored ${at(NOW - 3 * 3600)}`);
+    expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C2}\ndrop HNSW rebuild job\nCommitted ${at(NOW - 4 * 3600)}`);
     await openCompare();
     expect(compareSub('query the match pool by exact distance')).toBe('3333333 · 1 h ago');
     act(() => void fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
@@ -659,7 +659,7 @@ describe('the Changes tree', () => {
     fixture.row('200-match-table').querySelector<HTMLElement>('.tree-row')!.click();
     await rendered();
     expect(fixture.rows().find(([label]) => label === 'add match table')![1]).toBe('3 h ago');
-    expect(fixture.row('add match table').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C1}\nadd match table\nCommitted ${at(NOW - 3 * 3600)} · Authored ${at(NOW - 5 * 3600)}`);
+    expect(fixture.row('add match table').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C1}\nadd match table\nCommitted ${at(NOW - 3 * 3600)} · Authored ${at(NOW - 5 * 3600)}`);
 
     // Unchecked, author dates again.
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());

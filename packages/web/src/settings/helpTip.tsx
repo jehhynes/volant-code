@@ -1,12 +1,14 @@
-// A setting's help behind an info icon beside its label. Hovering the icon with a mouse shows the help in a small popover, and pressing it
-// (a tap on a touch screen, Enter or Space from the keyboard) keeps it open; Escape, a press outside, or the focus leaving closes it.
+// A setting's help behind an info icon beside its label. Hovering the icon with a mouse shows the help in a popover drawn and placed as the
+// page's tooltip (tip.ts), and pressing it (a tap on a touch screen, Enter or Space from the keyboard) keeps it open; Escape, a press outside,
+// or the focus leaving closes it.
 import type { ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { placeTip } from '../shell/tip.js';
 
 /**
  * The info icon and its popover. `id` is the help's own, which the setting's control and the icon both name in `aria-describedby`, so a screen
  * reader reads the help with either while the popover is closed. A press on the icon or the popover is marked handled, so it acts on nothing
- * around them. The popover moves left as far as it must to end inside Settings' page.
+ * around them. The popover follows the icon as the page scrolls.
  */
 export function HelpTip({ id, label, children }: { id: string; label: string; children: ComponentChildren }): VNode {
   const [pressed, setPressed] = useState(false);
@@ -24,16 +26,9 @@ export function HelpTip({ id, label, children }: { id: string; label: string; ch
       return;
     }
 
-    const tip = popover.current!;
+    const place = (): void => placeTip(popover.current!, wrap.current!.firstElementChild!);
 
-    tip.style.left = '';
-
-    const end = tip.closest('.settings-page')?.getBoundingClientRect().right ?? window.innerWidth;
-    const over = tip.getBoundingClientRect().right - (end - 8);
-
-    if (over > 0) {
-      tip.style.left = `${-over}px`;
-    }
+    place();
 
     const press = (event: Event): void => {
       if (!(event.target instanceof Node && wrap.current?.contains(event.target) === true)) {
@@ -50,9 +45,13 @@ export function HelpTip({ id, label, children }: { id: string; label: string; ch
 
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('keydown', key, true);
+    document.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
     return () => {
       document.removeEventListener('pointerdown', press, true);
       document.removeEventListener('keydown', key, true);
+      document.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
     };
   }, [open]);
 
@@ -87,7 +86,7 @@ export function HelpTip({ id, label, children }: { id: string; label: string; ch
       >
         <span class="codicon codicon-info" aria-hidden="true"></span>
       </button>
-      <span class="settings-help settings-help-popover" ref={popover} id={id} role="tooltip" hidden={!open}>
+      <span class="settings-help settings-help-popover tip" ref={popover} id={id} role="tooltip" hidden={!open}>
         {children}
       </span>
     </span>

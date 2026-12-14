@@ -77,6 +77,17 @@ markdown.use(emoji, { shortcuts: {} });
 markdown.use(footnote);
 markdown.inline.ruler.disable('footnote_inline');
 
+/** A link's or picture's Markdown title shows as the page's tooltip (`data-tip`, tip.ts), not the browser's. */
+const tipTitles = (state: { tokens: Token[] }): void => {
+  for (const token of state.tokens.flatMap((one) => one.children ?? [])) {
+    const at = token.attrIndex('title');
+
+    if (at >= 0) token.attrs![at]![0] = 'data-tip';
+  }
+};
+
+markdown.core.ruler.push('tip_titles', tipTitles);
+
 /** A link to a place in the same document: no `href`, so the page's own route in the address is never changed; the page scrolls to it. */
 const anchorLink = (target: string, extra = ''): string => `class="anchor-link${extra}" tabindex="0" role="link" data-action="anchor" data-target="${escape(target)}"`;
 
@@ -194,7 +205,7 @@ function htmlPicture(text: string): { html: string; length: number } | null {
   }
 
   const title = values.get('title');
-  const html = `<img src="${markdown.utils.escapeHtml(markdown.normalizeLink(src))}" alt="${markdown.utils.escapeHtml(values.get('alt') ?? '')}"${title === undefined ? '' : ` title="${markdown.utils.escapeHtml(title)}"`}${size('width')}${size('height')}>`;
+  const html = `<img src="${markdown.utils.escapeHtml(markdown.normalizeLink(src))}" alt="${markdown.utils.escapeHtml(values.get('alt') ?? '')}"${title === undefined ? '' : ` data-tip="${markdown.utils.escapeHtml(title)}"`}${size('width')}${size('height')}>`;
 
   return { html, length: tag[0].length };
 }
@@ -611,7 +622,7 @@ markdown.core.ruler.push('pictures', pictures);
 const defaultFence = markdown.renderer.rules.fence!;
 
 /** A code block's copy button, in its corner, shown on hover or focus. */
-const COPY_CODE = '<button class="copy" type="button" data-action="copy-code" title="Copy code" aria-label="Copy code to clipboard"><span class="codicon codicon-copy" aria-hidden="true"></span></button>';
+const COPY_CODE = '<button class="copy" type="button" data-action="copy-code" data-tip="Copy code" aria-label="Copy code to clipboard"><span class="codicon codicon-copy" aria-hidden="true"></span></button>';
 
 // A Mermaid block becomes a diagram once Mermaid loads; every other block sits in a frame with its copy button. Mermaid replaces the block's
 // contents with its drawing, so the block is keyed by its place and its source: a changed source is a new block, drawn afresh, never a
@@ -656,7 +667,7 @@ const placed = textCache<Markup>(KEPT_ENTRIES, KEPT_CHARS, KEPT_LONGEST);
 export type LinkAnswer = { attributes: Readonly<Record<string, string>> } | { denied: string } | null;
 
 /** The attributes a resolver may give a link, besides `data-` ones of lowercase words. */
-const LINK_ATTRIBUTES = new Set(['class', 'title', 'tabindex', 'role', 'href', 'target', 'rel']);
+const LINK_ATTRIBUTES = new Set(['class', 'tabindex', 'role', 'href', 'target', 'rel']);
 
 const linkAttribute = (name: string): boolean => LINK_ATTRIBUTES.has(name) || /^data-[a-z]+(?:-[a-z]+)*$/.test(name);
 
@@ -751,6 +762,7 @@ export function renderInline(text: string): Markup {
 const cardMarkdown = new MarkdownIt('zero', { html: false, linkify: true, breaks: false }).enable(['list', 'newline', 'escape', 'entity', 'backticks', 'emphasis', 'strikethrough', 'link', 'autolink', 'linkify']);
 
 cardMarkdown.validateLink = markdown.validateLink;
+cardMarkdown.core.ruler.push('tip_titles', tipTitles);
 cardMarkdown.linkify.set(LINKIFY);
 cardMarkdown.linkify.tlds(FUZZY_TLDS, false);
 
@@ -789,11 +801,11 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
 
       if (to !== null && 'denied' in to) {
         // Text with no action: nothing the page could open, with why as its tooltip.
-        return `<a class="path-link denied" aria-disabled="true" title="${escape(to.denied)}"`;
+        return `<a class="path-link denied" aria-disabled="true" data-tip="${escape(to.denied)}"`;
       }
 
       // The page opens a path's file in a tab (`LocalFilesController`); a focusable link, though it has no href a browser could follow.
-      return to === null ? `<a class="path-link" title="${href}" tabindex="0" role="link" data-action="local-file" data-target="${href}"` : `<a ${Object.entries(to.attributes).filter(([name]) => linkAttribute(name)).map(([name, value]) => `${name}="${escape(value)}"`).join(' ')}`;
+      return to === null ? `<a class="path-link" data-tip="${href}" tabindex="0" role="link" data-action="local-file" data-target="${href}"` : `<a ${Object.entries(to.attributes).filter(([name]) => linkAttribute(name)).map(([name, value]) => `${name}="${escape(value)}"`).join(' ')}`;
     })
     .replace(/<img src="([^"]*)" alt="([^"]*)"([^>]*)>/g, (_match, src: string, alt: string, rest: string) => {
       const web = /^(?:https?:|data:)/i.test(src);
@@ -814,7 +826,7 @@ function picture(to: string | null, src: string, alt: string, rest: string): str
   // Without alt text, the file name, decoded as written (`anchorTarget` undoes markdown-it's escaping and encoding).
   const named = alt !== '' ? alt : escape(anchorTarget(`#${src.split(/[?#]/)[0]!.split('/').pop() ?? ''}`));
   const open = webLink(src) ? ` <a href="${src}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
-  const note = `<span class="picture-missing" title="${src}">Picture not shown: ${named}${open}</span>`;
+  const note = `<span class="picture-missing" data-tip="${src}">Picture not shown: ${named}${open}</span>`;
 
   const thumb = rest.endsWith(THUMB);
   const own = thumb ? rest.slice(0, -THUMB.length) : rest;
@@ -825,7 +837,7 @@ function picture(to: string | null, src: string, alt: string, rest: string): str
 
   // A picture for the viewer is a button that opens it over the page, its file the target a link to it opens; a web picture,
   // which the page's CSP blocks, is not one.
-  const button = thumb && !webLink(src) ? ` role="button" tabindex="0" data-action="picture" data-target="${src}"${/ title="/.test(own) ? '' : ` title="${named}"`}` : '';
+  const button = thumb && !webLink(src) ? ` role="button" tabindex="0" data-action="picture" data-target="${src}" aria-label="${named}"${/ data-tip="/.test(own) ? '' : ` data-tip="${named}"`}` : '';
 
   return `<span class="picture${button === '' ? '' : ' thumb'}"><img src="${to}" alt="${alt}"${own} loading="lazy" data-picture=""${button}>${note}</span>`;
 }

@@ -384,7 +384,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       <div class="wt-list-head">
         <h2>Worktrees</h2>
         {ports.switcher?.() ?? null}
-        <button class="icon" type="button" data-action="worktrees-refresh" title="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
+        <button class="icon" type="button" data-action="worktrees-refresh" data-tip="Refresh" aria-label="Refresh" disabled={view.loading} onClick={commands.refresh}>
           <span class={`codicon codicon-refresh${view.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         </button>
       </div>
@@ -440,13 +440,13 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     };
 
     return (
-      <button class={`wt-item${selected ? ' selected' : ''}`} type="button" data-action="worktree-open" data-path={worktree.path} aria-current={selected ? 'true' : undefined} title={worktree.path} onClick={choose}>
+      <button class={`wt-item${selected ? ' selected' : ''}`} type="button" data-action="worktree-open" data-path={worktree.path} aria-current={selected ? 'true' : undefined} data-tip={worktree.path} onClick={choose}>
         <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
         <span class="wt-name">{worktree.name}</span>
         <span class="wt-end">
-          {worktree.locked ? <span class="codicon codicon-lock" title="Locked" aria-label="Locked"></span> : null}
+          {worktree.locked ? <span class="codicon codicon-lock" data-tip="Locked" aria-label="Locked"></span> : null}
           {changed != null && changed > 0 ? (
-            <span class="worktree-count" title={`${changed} uncommitted ${changed === 1 ? 'change' : 'changes'}`}>
+            <span class="worktree-count" data-tip={`${changed} uncommitted ${changed === 1 ? 'change' : 'changes'}`}>
               {changed}
             </span>
           ) : null}
@@ -490,12 +490,12 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return (
       <span class="wt-actions">
         {code ? (
-          <button class="wt-icon-button" type="button" data-action="worktree-open-code" title="Open in VS Code" aria-label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)}>
+          <button class="wt-icon-button" type="button" data-action="worktree-open-code" data-tip="Open in VS Code" aria-label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)}>
             <span class="codicon codicon-vscode" aria-hidden="true"></span>
           </button>
         ) : null}
         {item === undefined ? null : (
-          <button class="wt-icon-button" type="button" data-action="worktree-go-to" title={`Go to this work item: ${item.title}`} aria-label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)}>
+          <button class="wt-icon-button" type="button" data-action="worktree-go-to" data-tip={`Go to this work item: ${item.title}`} aria-label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)}>
             <WorkItemIcon />
           </button>
         )}
@@ -523,7 +523,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
     const back =
       phone || openList !== undefined ? (
-        <button class="wt-back" type="button" data-action="worktree-back" title="Back to the worktrees" aria-label="Back to the worktrees" onClick={phone ? commands.back : openList}>
+        <button class="wt-back" type="button" data-action="worktree-back" data-tip="Back to the worktrees" aria-label="Back to the worktrees" onClick={phone ? commands.back : openList}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
         </button>
       ) : null;

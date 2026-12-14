@@ -92,6 +92,7 @@ import { EVENTS } from './streamEvents.js';
 import { toast } from './toast.js';
 import { holdViewport } from './viewportHold.js';
 import { showMessages } from './showMessage.js';
+import { tips } from './tip.js';
 import { workItemTabs } from './workItemTabs.js';
 
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
@@ -153,7 +154,7 @@ export interface FeatureBase {
 }
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
-export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'settings' | 'pageBackground'>;
+export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'tip' | 'settings' | 'pageBackground'>;
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, browseStore, focus, signal }: FeatureBase, hooks: FeatureHooks) {
@@ -922,6 +923,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   signal.addEventListener('abort', holdViewport(window));
   showMessages(window, signal);
+  tips(shell.tip, signal);
   signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Interactions (interactions.ts): question cards, a harness's requests and prompts in the terminal ----

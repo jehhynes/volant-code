@@ -386,7 +386,7 @@ function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>
   span.className = 'vc-loading';
 
   if (reason !== null && collapsed.has(kind.path)) {
-    span.title = `${reason === 'large' ? 'More than 1,500 changed lines' : reason === 'generated' ? 'A generated file' : 'A binary file'}: expand it to read its diff.`;
+    span.dataset.tip = `${reason === 'large' ? 'More than 1,500 changed lines' : reason === 'generated' ? 'A generated file' : 'A binary file'}: expand it to read its diff.`;
   }
 
   span.textContent = [...(binary ? ['binary'] : counts), ...state].join(' · ');

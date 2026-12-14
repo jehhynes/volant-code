@@ -135,7 +135,7 @@ describe("the composer's mic, tapped or held", () => {
     const { mic, close } = start();
 
     expect(mic().getAttribute('aria-label')).toMatch(/^Mic off\. Tap to start dictation.* Hold to talk and send the box on release; slide away to keep the words without sending\.$/);
-    expect(mic().title).toMatch(/Tap .*Hold to talk/);
+    expect(mic().dataset['tip']).toMatch(/Tap .*Hold to talk/);
     close();
   });
 

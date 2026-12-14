@@ -82,7 +82,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
-      <div class="bubble" title={meta ? undefined : fullTime(item.at)}>
+      <div class="bubble" data-tip={meta ? undefined : fullTime(item.at)}>
         {bubble || answered.length === 0 ? null : <AnswerReference card={answered[0]!.card} lines={answered} />}
         {bubble ? (
           <div class="box answers">
@@ -253,7 +253,7 @@ function ArtifactRow({ artifact, now }: { artifact: ArtifactView; now: number })
 
   return (
     <li class="artifact">
-      <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} title={artifact.file ?? artifact.path} onClick={() => actions.openArtifact(artifact.path)}>
+      <button class="artifact-open" type="button" data-action="artifact" data-path={artifact.path} data-tip={artifact.file ?? artifact.path} onClick={() => actions.openArtifact(artifact.path)}>
         <ArtifactFileIcon artifact={artifact} />
         <span class="artifact-title">{artifact.title}</span>
         <span class="artifact-age">{ago(artifact.updatedAt, now)}</span>
@@ -290,7 +290,7 @@ export function stillOpenCards(state: Pick<TimelineData, 'items' | 'questions'>,
 function StillOpen({ keys, questions, data, canAnswer }: { keys: string[]; questions: PageQuestions; data: TimelineData; canAnswer: boolean }) {
   return (
     <section class="still-open" aria-labelledby="still-open-title" data-key="still-open">
-      <h2 class="still-open-title" id="still-open-title" title="Asked in a reply that is no longer shown.">
+      <h2 class="still-open-title" id="still-open-title" data-tip="Asked in a reply that is no longer shown.">
         Still open
       </h2>
       {keys.map((key) => (
@@ -546,7 +546,7 @@ function InterruptButton({ session }: { session: SessionView }): VNode | null {
   const actions = TimelineActionsContext.use();
 
   return session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting') ? (
-    <button type="button" class="request-button interrupt" data-action="interrupt" title="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
+    <button type="button" class="request-button interrupt" data-action="interrupt" data-tip="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
       Interrupt
     </button>
   ) : null;

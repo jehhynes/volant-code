@@ -85,7 +85,7 @@ export function openMarkdownWindow(button: HTMLElement): void {
   const time = shown.querySelector('.artifact-age')?.cloneNode(true) as HTMLElement | undefined;
 
   if (time !== undefined) {
-    time.textContent = time.title;
+    time.textContent = time.dataset['tip'] ?? '';
   }
 
   // The icon of the head the button is in: an artifact view's or a file tab's head, or the Files or Changes tab's bar.
@@ -94,6 +94,11 @@ export function openMarkdownWindow(button: HTMLElement): void {
   head.append(...(icon === undefined ? [] : [icon]), title, ...(time === undefined ? [] : [time]));
   view.append(head, page.importNode(copy, true));
   page.body.append(view);
+  // The window runs none of the page's scripts, so its tooltips are the browser's.
+  for (const one of page.querySelectorAll<HTMLElement>('[data-tip]')) {
+    one.title = one.dataset['tip']!;
+    one.removeAttribute('data-tip');
+  }
 
   // The file type icons' font and classes as loaded now, the font's address made absolute, since a blob URL has no path. The head's icon is
   // copied as drawn: the generic file icon while they load.

@@ -18,7 +18,7 @@ export interface GroupHeadProps {
 /** The button that opens or closes a group: its chevron, codicon, title and count. */
 export function GroupHead({ group, action, open, icon, title, count, countLabel, tooltip, toggle }: GroupHeadProps): VNode {
   return (
-    <button type="button" class="group-head" data-action={action} data-group={group} aria-expanded={open} title={tooltip} onClick={toggle}>
+    <button type="button" class="group-head" data-action={action} data-group={group} aria-expanded={open} data-tip={tooltip} onClick={toggle}>
       <span class={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>
       {'glyph' in icon ? (
         <span class="codicon group-icon" aria-hidden="true">{icon.glyph}</span>

@@ -16,7 +16,7 @@ export function CopyValue({ value, label }: { value: string; label: string }): V
   return (
     <span class="copy-value">
       <code class="copy-value-text">{value}</code>
-      <button type="button" class="dialog-button" title={`Copy ${label}`} onClick={copy}>
+      <button type="button" class="dialog-button" data-tip={`Copy ${label}`} onClick={copy}>
         <span aria-live="polite">{shown === true ? 'Copied' : 'Copy'}</span>
       </button>
       {shown === false ? (

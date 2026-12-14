@@ -47,12 +47,12 @@ export function ColorSwatches({ chosen, choose, labelledBy, field, auto }: { cho
   return (
     <div class="color-swatches" role="radiogroup" aria-labelledby={labelledBy}>
       {auto === undefined ? null : (
-        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} title={`Auto: ${auto}`} onClick={() => choose(null)}>
+        <button type="button" role="radio" class={`color-swatch auto tile-${auto}${chosen === '' ? ' on' : ''}`} data-field={field} data-color="" aria-checked={chosen === ''} data-tip={`Auto: ${auto}`} onClick={() => choose(null)}>
           Auto
         </button>
       )}
       {TILE_COLORS.map((color) => (
-        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={color} title={color} onClick={() => choose(color)}></button>
+        <button type="button" role="radio" class={`color-swatch tile-${color}${chosen === color ? ' on' : ''}`} data-field={field} data-color={color} aria-checked={chosen === color} aria-label={color} data-tip={color} onClick={() => choose(color)}></button>
       ))}
     </div>
   );
@@ -202,7 +202,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
       class={`icon-choice${name === value ? ' on' : ''}${name === null ? ' none' : ''}`}
       aria-checked={name === value}
       aria-label={name ?? 'None'}
-      title={name ?? 'None'}
+      data-tip={name ?? 'None'}
       data-icon={name ?? ''}
       onClick={() => choose(name)}
     >
@@ -239,7 +239,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
             class="dialog-input tile-letter-input"
             aria-label="Letter"
             placeholder="Aa"
-            title="One or two characters: a letter, digits or an emoji. Empty shows the source logo."
+            data-tip="One or two characters: a letter, digits or an emoji. Empty shows the source logo."
             autocomplete="off"
             autocapitalize="characters"
             spellcheck={false}

@@ -367,7 +367,7 @@ describe('the page in use', () => {
     // Pinned by default, whatever an earlier page kept: a column, and the pin offers to unpin it.
     expect(root.classList.contains('drawers')).toBe(false);
     expect(pin().getAttribute('aria-label')).toBe('Unpin list');
-    expect(pin().title).toBe('Unpin list');
+    expect(pin().dataset['tip']).toBe('Unpin list');
     expect(pin().querySelector('.codicon-pinned')).not.toBeNull();
     // Unpinned, the list is a drawer at any width, hidden, with the focus on the button that shows it.
     pin().focus();
@@ -680,7 +680,7 @@ describe('the page in use', () => {
 
     await hello(source);
     expect(button()!.getAttribute('aria-label')).toBe('Maximize panel');
-    expect(button()!.title).toBe('Maximize panel');
+    expect(button()!.dataset['tip']).toBe('Maximize panel');
     expect(button()!.querySelector('.codicon-screen-full')).not.toBeNull();
     // The strip's last control, after Changes.
     expect(button()!.parentElement!.lastElementChild).toBe(button());

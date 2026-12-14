@@ -517,7 +517,7 @@ describe('local file tabs', () => {
     expect(files).toEqual([{ path: 'D:/w/src/a.ts', contents: 'const a = 1;', line: 42 }]);
     expect(root.querySelector('.file-viewer .file-path bdi')!.textContent).toBe('src/a.ts');
     expect(root.querySelector('.file-viewer .file-path .diff-at')!.textContent).toBe(':42');
-    expect(root.querySelector('.local-tab.selected .tab-open')!.getAttribute('title')).toBe('D:/w/src/a.ts:42');
+    expect(root.querySelector('.local-tab.selected .tab-open')!.getAttribute('data-tip')).toBe('D:/w/src/a.ts:42');
 
     // A folder of the worktree opens in the Files tab, at that folder, and gets no tab.
     link('9 screenshots').click();
@@ -591,7 +591,7 @@ describe('local file tabs', () => {
     await rendered();
     await flush();
     expect(root.querySelector('.file-viewer video.media')!.getAttribute('src')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
-    expect(root.querySelector('.file-viewer a[title="Open in new window"]')!.getAttribute('href')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
+    expect(root.querySelector('.file-viewer a[data-tip="Open in new window"]')!.getAttribute('href')).toBe(`${localFileUrl(pageKey('pk'), 'D:/w/demo.mp4', true)}&v=6`);
   });
 
   it("wraps a code tab's long lines as the Changes tab's diffs do, by this device's choice, which its Wrap toggles for both", async () => {

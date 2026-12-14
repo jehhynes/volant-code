@@ -117,7 +117,7 @@ describe('Markdown output (markdownLinks.tsx)', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(button.classList.contains('copied')).toBe(true);
-    expect(button.getAttribute('title')).toBe('Copied');
+    expect(button.getAttribute('data-tip')).toBe('Copied');
     expect(button.getAttribute('aria-label')).toBe('Copied');
     expect(icon.classList.contains('codicon-check')).toBe(true);
     expect(icon.classList.contains('codicon-copy')).toBe(false);
@@ -127,7 +127,7 @@ describe('Markdown output (markdownLinks.tsx)', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(button.classList.contains('copied')).toBe(false);
-    expect(button.getAttribute('title')).toBe('Copy code');
+    expect(button.getAttribute('data-tip')).toBe('Copy code');
     expect(button.getAttribute('aria-label')).toBe('Copy code to clipboard');
     expect(icon.classList.contains('codicon-copy')).toBe(true);
     expect(icon.classList.contains('codicon-check')).toBe(false);
@@ -152,11 +152,11 @@ describe('Markdown output (markdownLinks.tsx)', () => {
     // Past the first click's deadline, the second click's timer still holds the indicator.
     await vi.advanceTimersByTimeAsync(600);
     expect(button.classList.contains('copied')).toBe(true);
-    expect(button.getAttribute('title')).toBe('Copied');
+    expect(button.getAttribute('data-tip')).toBe('Copied');
 
     await vi.advanceTimersByTimeAsync(COPIED_MS - 600);
     expect(button.classList.contains('copied')).toBe(false);
-    expect(button.getAttribute('title')).toBe('Copy code');
+    expect(button.getAttribute('data-tip')).toBe('Copy code');
     expect(button.getAttribute('aria-label')).toBe('Copy code to clipboard');
   });
 
@@ -181,7 +181,7 @@ describe('Markdown output (markdownLinks.tsx)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(button.classList.contains('copied')).toBe(false);
-    expect(button.getAttribute('title')).toBe('Copy code');
+    expect(button.getAttribute('data-tip')).toBe('Copy code');
     expect(icon.classList.contains('codicon-copy')).toBe(true);
   });
 
@@ -229,7 +229,7 @@ describe('Markdown output (markdownLinks.tsx)', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const { host, redraw } = draw(
       <div class="code-block">
-        <button class="copy" type="button" data-action="copy-code" title="Copy code" aria-label="Copy code to clipboard">
+        <button class="copy" type="button" data-action="copy-code" data-tip="Copy code" aria-label="Copy code to clipboard">
           <span class="codicon codicon-copy" aria-hidden="true"></span>
         </button>
         <pre>
@@ -242,7 +242,7 @@ describe('Markdown output (markdownLinks.tsx)', () => {
     press(button);
     redraw(
       <div class="code-block">
-        <button class="copy" type="button" data-action="copy-code" title="Copy code" aria-label="Copy code to clipboard">
+        <button class="copy" type="button" data-action="copy-code" data-tip="Copy code" aria-label="Copy code to clipboard">
           <span class="codicon codicon-copy" aria-hidden="true"></span>
         </button>
         <pre>
@@ -256,7 +256,7 @@ describe('Markdown output (markdownLinks.tsx)', () => {
     resolveWrite();
     await vi.advanceTimersByTimeAsync(0);
     expect(button.classList.contains('copied')).toBe(false);
-    expect(button.getAttribute('title')).toBe('Copy code');
+    expect(button.getAttribute('data-tip')).toBe('Copy code');
     expect(vi.getTimerCount()).toBe(0);
   });
 

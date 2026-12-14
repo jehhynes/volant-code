@@ -419,7 +419,7 @@ describe('Settings on the web page', () => {
     answers['page-devices'] = { status: 200, body: { devices: [relayed] } };
     await opened();
     await go('devices');
-    expect([switchOf().checked, switchOf().disabled, switchOf().closest('label')?.title]).toEqual([false, true, "Turned on or off in desktop's Devices list, checked every hour."]);
+    expect([switchOf().checked, switchOf().disabled, switchOf().closest('label')?.dataset['tip']]).toEqual([false, true, "Turned on or off in desktop's Devices list, checked every hour."]);
     expect(host.querySelector(`#${switchOf().getAttribute('aria-describedby')!}`)?.textContent).toBe("Turned on or off in desktop's Devices list, checked every hour.");
     expect(texts('.settings-devices .device-detail')[0]).toMatch(/^laptop\.tail\.ts\.net as alex@example\.com · via desktop · turned off · last used /);
 
@@ -675,7 +675,7 @@ describe('Settings on the web page', () => {
     expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop']);
     // The machine heads the row, so its environment's ID is the row's tooltip.
     expect(block().querySelector('.device-detail')?.textContent).toMatch(/^paired .* · last used /);
-    expect(block().querySelector(`[data-key="paired-${laptop.environment}"]`)?.getAttribute('title')).toBe(`Environment ${laptop.environment}`);
+    expect(block().querySelector(`[data-key="paired-${laptop.environment}"]`)?.getAttribute('data-tip')).toBe(`Environment ${laptop.environment}`);
 
     // While remote access is off the code's half says why, and the other half still pairs.
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
@@ -1172,7 +1172,7 @@ describe('Settings on the web page', () => {
         ['Update', 'codex updateCopy'],
       ]);
       // What each status means for starts is its label's tooltip.
-      expect([card('claude'), card('codex')].map((one) => one.querySelector('.settings-harness-status')?.getAttribute('title'))).toEqual(['Offered with a warning; unattended starts wait.', 'Not offered for new sessions; running ones continue.']);
+      expect([card('claude'), card('codex')].map((one) => one.querySelector('.settings-harness-status')?.getAttribute('data-tip'))).toEqual(['Offered with a warning; unattended starts wait.', 'Not offered for new sessions; running ones continue.']);
       expect(host.querySelector('[data-key="harness-default-warning"]')?.textContent).toBe('Codex 1.0.0 is older than 2.0.0. Open its settings');
       buttonIn('[data-key="harness-default-warning"]', 'Open its settings').click();
       await settle();
@@ -1202,7 +1202,7 @@ describe('Settings on the web page', () => {
       await settle();
       expect(card('claude').querySelector('.settings-harness-status')?.textContent).toBe('Off');
       expect(card('claude').querySelector('[data-path="harnesses.claude.model"]')).toBeNull();
-      expect(card('claude').querySelector('.settings-harness-status')?.getAttribute('title')).toBe('Not offered anywhere; its settings are kept.');
+      expect(card('claude').querySelector('.settings-harness-status')?.getAttribute('data-tip')).toBe('Not offered anywhere; its settings are kept.');
     });
 
     it('shows a harness a save changed as Checking until a newer result comes, and drops an older read', async () => {
