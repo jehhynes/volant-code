@@ -70,7 +70,8 @@ export function LinksBlock({ links, on, name }: { links: LinkState; on: Handlers
         {code === null ? 'Pair an environment…' : 'New code'}
       </button>
       {code === null ? null : (
-        <div class="pair" data-key="link-code">
+        // Done or Esc hides the code; Esc there never closes Settings.
+        <div class="pair" data-key="link-code" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.closeLinkCode())}>
           <p class="settings-help">
             On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter this address and code
             {code.projects.length === 0 ? '' : `, or enter the code on the General page of ${code.projects.map(name).join(', ')} in its Settings`}:
@@ -78,6 +79,9 @@ export function LinksBlock({ links, on, name }: { links: LinkState; on: Handlers
           <CopyValue value={`https://${code.host}`} label="the address" />
           <p class="pair-code">{code.code}</p>
           <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
+          <button type="button" class="dialog-button" data-action="link-code-done" onClick={on.closeLinkCode}>
+            Done
+          </button>
         </div>
       )}
       <h4 class="settings-subheading">Environments this one reaches</h4>
@@ -106,7 +110,8 @@ export function LinksBlock({ links, on, name }: { links: LinkState; on: Handlers
           Pair with an environment…
         </button>
       ) : (
-        <div class="pair-at" data-key="pair-at">
+        // Esc cancels the form, as Cancel does, rather than closing Settings.
+        <div class="pair-at" data-key="pair-at" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.cancelPairAt())}>
           <input class="settings-text" aria-label="Address of the other environment" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={pairAt.address} onInput={(event) => on.typePairAt('address', (event.currentTarget as HTMLInputElement).value)} />
           <input class="settings-text" aria-label="Code from the other environment" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={pairAt.code} onInput={(event) => on.typePairAt('code', (event.currentTarget as HTMLInputElement).value)} />
           <button type="button" class="dialog-button" disabled={links.busy} onClick={on.cancelPairAt}>

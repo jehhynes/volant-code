@@ -278,6 +278,14 @@ describe('the Changes tree', () => {
     act(() => void picker()!.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await rendered();
     expect(picker()).toBeNull();
+    // Its ✕ closes it too.
+    act(() => menu('drop HNSW rebuild job').click());
+    await rendered();
+    act(() => fixture.tree().querySelector<HTMLElement>('.tree-menu [data-action="tree-compare"]')!.click());
+    await rendered();
+    act(() => picker()!.querySelector<HTMLElement>('[data-action="compare-close"]')!.click());
+    await rendered();
+    expect(picker()).toBeNull();
   });
 
   it("takes Escape in the Go to, ⋯ and a row's … menus, giving the focus back to the button that opened each, and Up and Down in the row's menu", async () => {
@@ -1131,6 +1139,12 @@ describe('the Changes tree', () => {
       ['origin/main', 'repository base'],
       ['201-exact-scan', 'local branch'],
     ]);
+    // Esc in the filter goes back to the ranges, not out of the menu.
+    act(() => void fixture.root.querySelector('input[data-base-filter]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    await rendered();
+    expect([fixture.root.querySelector('.base-step'), fixture.root.querySelector('[data-action="range-change-base"]') !== null]).toEqual([null, true]);
+    fixture.root.querySelector<HTMLElement>('[data-action="range-change-base"]')!.click();
+    await rendered();
 
     const before = fixture.listGets().length;
 

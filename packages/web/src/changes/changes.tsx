@@ -291,7 +291,8 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
     const view = list?.baseRef.source === 'view' || stack?.main.source === 'view';
 
     return (
-      <div class="glass changes-menu range-menu base-step" role="menu" aria-label="Base for this view">
+      // Esc steps back to the ranges, as the back row does, rather than closing the menu.
+      <div class="glass changes-menu range-menu base-step" role="menu" aria-label="Base for this view" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), setQuery(''), setStep('ranges'))}>
         <button type="button" class="menu-option back-row" role="menuitem" data-action="range-base-back" onClick={() => setStep('ranges')}>
           <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
           <span class="menu-option-text">Base for this view</span>
@@ -431,7 +432,12 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
   return (
     <div class="glass changes-menu compare-menu" role="dialog" aria-label={`Compare ${label} with`} ref={element} onKeyDown={keyDown} onFocusOut={focusOut}>
       <div class="compare-head">
-        Compare <strong>{label}</strong> with
+        <span>
+          Compare <strong>{label}</strong> with
+        </span>
+        <button type="button" class="icon compare-close" title="Close" aria-label="Close" data-action="compare-close" onClick={() => handlers.compareClose()}>
+          <span class="codicon codicon-close" aria-hidden="true"></span>
+        </button>
       </div>
       <input class="compare-filter" type="text" data-compare-filter value={query} placeholder="Filter commits and branches" aria-label="Filter commits and branches" spellcheck={false} ref={filter} onInput={(event) => handlers.compareFilter(event.currentTarget.value)} />
       <div class="compare-list" role="listbox" aria-label="Commits and branches">

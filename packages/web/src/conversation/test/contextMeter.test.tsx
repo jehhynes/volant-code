@@ -8,7 +8,7 @@ import type { ContextDetailsState, ContextMenuState, ContextMeterActions } from 
 import type { ContextDetails, ContextView } from '@volant/shared/routes/sessionRoutes';
 import { html } from '../../test/html.js';
 
-const noActions = (): ContextMeterActions => ({ toggle: vi.fn(), details: vi.fn(), compact: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), escape: vi.fn() });
+const noActions = (): ContextMeterActions => ({ toggle: vi.fn(), details: vi.fn(), hideDetails: vi.fn(), compact: vi.fn(), cancel: vi.fn(), confirm: vi.fn(), escape: vi.fn() });
 
 /** The meter's markup for a view, menu, Compact offer, details and time, with controls that do nothing. */
 const renderContextMeter = (view: ContextView | null, menu?: ContextMenuState, compact?: boolean, details?: ContextDetailsState, now?: number): string =>
@@ -105,7 +105,7 @@ describe('ContextMeter', () => {
       limit: null,
     };
 
-    it('offers Show details, says it is loading, shows a failure with Try again, and leaves Compact where it was', () => {
+    it('offers Show details, says it is loading, shows a failure with Try again, then Hide details, and leaves Compact where it was', () => {
       const view = sonnet(124_000);
 
       expect(renderContextMeter(view, 'open', true, { state: 'loading' }, now)).toContain('<div class="context-line" role="status">Loading details…</div>');
@@ -114,7 +114,7 @@ describe('ContextMeter', () => {
 
       expect(failed).toContain('<div class="context-error" role="alert">Claude Code did not answer &lt;b&gt;</div>');
       expect(failed).toContain('data-context="details">Try again</button>');
-      expect(actions(renderContextMeter(view, 'open', true, { state: 'shown', details: claude }, now))).toEqual(['toggle', 'compact']);
+      expect(actions(renderContextMeter(view, 'open', true, { state: 'shown', details: claude }, now))).toEqual(['toggle', 'hide-details', 'compact']);
       // Closed, the meter is the ring alone whatever the details hold.
       expect(renderContextMeter(view, 'closed', true, { state: 'shown', details: claude }, now)).not.toContain('context-details');
     });

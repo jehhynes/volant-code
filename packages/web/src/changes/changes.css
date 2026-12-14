@@ -303,7 +303,10 @@
   &.error { color: var(--vc-error); }
 }
 .compare-menu { gap: var(--vc-space); }
-.compare-head { flex: none; padding: var(--vc-row-padding-y) var(--vc-row-padding-x) 0; color: var(--vc-foreground); }
+.compare-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--vc-gap-inline); padding: var(--vc-row-padding-y) var(--vc-row-padding-x) 0; color: var(--vc-foreground);
+  /* ✕ closes the picker, as Esc and a press outside do. */
+  & .compare-close { flex: none; }
+}
 .compare-filter { flex: none; box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit;
   &:focus { outline: none; }
 }

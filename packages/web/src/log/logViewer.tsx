@@ -338,7 +338,9 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const sourceOptions = LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>);
   const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>);
   const areaOptions = [<option value="">All areas</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
-  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" title="Show only the errors" onClick={() => setLevels(new Set<Level>(['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>;
+  // Pressed, it shows only the errors; pressed again, the default levels.
+  const errorsOnly = levels.size === 1 && levels.has('error');
+  const errorsButton = errors === 0 ? null : <button type="button" class="server-log-errors" aria-pressed={errorsOnly} title={errorsOnly ? 'Show the default levels again' : 'Show only the errors'} onClick={() => setLevels(new Set<Level>(errorsOnly ? DEFAULT_LEVELS : ['error']))}>{errors === 1 ? '1 error' : `${errors.toLocaleString()} errors`} in loaded lines</button>;
   // The filters that differ from the default: the levels as one and the area, and in the phone's sheet the log too.
   const filtered = (levels.size === DEFAULT_LEVELS.length && DEFAULT_LEVELS.every((one) => levels.has(one)) ? 0 : 1) + (area === '' ? 0 : 1);
   const changed = (source === 'server' ? 0 : 1) + filtered;

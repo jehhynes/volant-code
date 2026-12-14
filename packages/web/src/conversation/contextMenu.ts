@@ -107,7 +107,9 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
         cancel: () => set('open', 'compact'),
         confirm: () => void compact().then((error) => error !== null && refused(error)),
         details: () => void showDetails(),
-        escape: () => set('closed', 'toggle'),
+        hideDetails: () => slice.set({ ...slice.get(), details: null }),
+        // Esc steps back from Compact's question to the menu, and closes the menu from there.
+        escape: () => (slice.get().menu === 'confirm' ? set('open', 'compact') : set('closed', 'toggle')),
       };
 
       return shown === null

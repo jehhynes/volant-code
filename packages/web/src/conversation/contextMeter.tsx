@@ -76,11 +76,13 @@ export interface ContextMeterActions {
   toggle(): void;
   /** Show details, or Try again after a failure. */
   details(): void;
+  /** Hide details. */
+  hideDetails(): void;
   /** Compact…, which asks to confirm, Cancel, which goes back, and Compact, which sends `/compact`. */
   compact(): void;
   cancel(): void;
   confirm(): void;
-  /** Escape while the menu is open. */
+  /** Escape while the menu is open: back from Compact's question, else closed. */
   escape(): void;
 }
 
@@ -166,6 +168,10 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
     ) : details.state === 'failed' ? (
       <button class="context-action" type="button" data-context="details" onClick={actions.details}>
         Try again
+      </button>
+    ) : details.state === 'shown' ? (
+      <button class="context-action" type="button" data-context="hide-details" onClick={actions.hideDetails}>
+        Hide details
       </button>
     ) : null;
 

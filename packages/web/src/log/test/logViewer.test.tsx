@@ -113,6 +113,11 @@ describe('the server log sheet', () => {
     await click('1 error in loaded lines');
     expect(lines()).toEqual([expect.stringContaining('boom'), '    at main (server.js:1)']);
     expect(status()).toContain('2 of 6 lines match');
+    // Pressed again, it shows the default levels; pressed once more, only the errors.
+    await click('1 error in loaded lines');
+    expect(lines()).toHaveLength(5);
+    await click('1 error in loaded lines');
+    expect(lines()).toHaveLength(2);
     // Clicks between renders all count.
     await openMenu('Filters');
     await act(() => { for (const label of ['Errors', 'Info', 'Warnings', 'Details']) button(label)!.click(); });

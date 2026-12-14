@@ -686,6 +686,10 @@ describe('Settings on the web page', () => {
     expect(block().querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
     expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter this address and code, or enter the code on the General page of acme in its Settings:");
     expect(block().querySelector('.pair .copy-value-text')?.textContent).toBe('https://pc.tail.ts.net');
+    // Done hides the code, and Pair an environment… shows a new one.
+    buttonIn('.pair', 'Done').click();
+    await settle();
+    expect(block().querySelector('.pair')).toBeNull();
 
     answers['link-revoke'] = { status: 200, body: { revoked: 1 } };
     answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
@@ -697,6 +701,12 @@ describe('Settings on the web page', () => {
     // Pair with an environment… pairs this one with another by its address and code, outside any project, and Forget ends it.
     const desktop = { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://desktop.tail.ts.net', projects: [], pairedAt: now };
 
+    buttonIn('[data-key="settings-links"]', 'Pair with an environment…').click();
+    await settle();
+    // Esc in the form cancels it alone; Settings stays open.
+    block().querySelector('.pair-at input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    expect([block().querySelector('.pair-at'), host.querySelector('.settings-page') !== null]).toEqual([null, true]);
     buttonIn('[data-key="settings-links"]', 'Pair with an environment…').click();
     await settle();
 

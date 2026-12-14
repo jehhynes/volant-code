@@ -1290,6 +1290,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.links.pairAt = null;
       draw();
     },
+    closeLinkCode: () => {
+      view.links.code = null;
+      draw();
+    },
     forgetEnvironment: (environment) => void links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
     // A relayed device pairs here again through its environment while auto pairing is on, so its sign-out asks first.
     signOut: (id) => {

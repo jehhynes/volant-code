@@ -99,6 +99,8 @@ export interface Handlers {
   enableDevice(id: string, enabled: boolean): void;
   /** Devices' Pair an environment…: a new link code. */
   pairEnvironment(): void;
+  /** Hides the link code Pair an environment… showed. */
+  closeLinkCode(): void;
   /** Ends another environment's pairing, by its ID. */
   revokeEnvironment(environment: string): void;
   /** The link code typed on a project's page. */

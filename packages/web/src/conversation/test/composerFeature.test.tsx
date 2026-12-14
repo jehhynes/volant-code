@@ -1548,8 +1548,11 @@ describe("the context meter's menu", () => {
     expect(slot.querySelector('.context-menu')).toBeNull();
     expect(input.value).toBe('my draft');
 
-    // Escape and a click elsewhere close the menu.
+    // Escape steps back from Compact's question, then closes the menu; a click elsewhere closes it too.
     ring().click();
+    slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
+    slot.querySelector('.context-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect([slot.querySelector('[data-context="compact-confirm"]'), slot.querySelector('[data-context="compact"]') !== null]).toEqual([null, true]);
     slot.querySelector('.context-menu')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(slot.querySelector('.context-menu')).toBeNull();
     ring().click();
