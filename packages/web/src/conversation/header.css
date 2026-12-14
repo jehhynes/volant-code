@@ -15,8 +15,9 @@
 .picker-anchor { flex: 1 1 0; min-width: 6em; }
 .harness { flex: none; display: inline-flex; align-items: center; color: var(--vc-foreground); font-size: var(--vc-icon-large); }
 :is(.harness, .harness-option-mark)[style] { color: var(--harness-color); }
-/* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them. */
-:where(html.phone) .header { padding-top: 0; padding-bottom: 0;
+/* On a phone the conversation's header is one row as tall as its 44 px targets, with no padding above or below them; Back's own target
+   gives the left edge its space, so the bar adds no more there than on the right. */
+:where(html.phone) .header { padding: 0 calc(var(--vc-space) * 1.5);
   /* On a phone the main control is its icon alone, its label its tooltip and accessible name, so the title keeps the rest of the header: a
      28 px fill inside a 44 px target, the transparent border taking the difference. Approve is not in the header, but in the approval note
      above the composer and in Actions. */
