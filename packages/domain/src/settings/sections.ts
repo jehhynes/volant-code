@@ -37,12 +37,12 @@ export const SESSIONS_FIELDS: readonly Field[] = [
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [
-  { key: 'harness', label: 'Harness', type: 'text', help: 'The harness triage runs in; empty for the one in Harnesses and models.', default: '' },
+  { key: 'harness', label: 'Harness', type: 'text', help: 'The harness triage runs in; empty for the one in Models and harnesses.', default: '' },
   {
     key: 'model',
-    label: 'Harness and model',
+    label: 'Model and harness',
     type: 'model',
-    help: 'The harness and model triage runs with. Each part left unset takes the harness, model and effort in Harnesses and models.',
+    help: 'The model and harness triage runs with. Each part left unset takes the harness, model and effort in Models and harnesses.',
     default: '',
     companions: { harness: 'harness', effort: 'effort' },
   },

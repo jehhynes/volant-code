@@ -25,7 +25,7 @@ const PLACEMENT = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/se
 }>;
 
 describe('the Settings model (settingsModel.ts)', () => {
-  it('draws each harness the server offers from its declared settings: its card on Harnesses and models, its local-only fields only on this computer, and a playbook’s mode and model', () => {
+  it('draws each harness the server offers from its declared settings: its card on Models and harnesses, its local-only fields only on this computer, and a playbook’s mode and model', () => {
     // Settings places the fields: an advanced path under Programs, another advanced field under Experiments, the rest on the harness's card.
     const acme = {
       fields: [
@@ -64,12 +64,12 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(pageSections(state, 'advanced')[0]!.fields.map((field) => field.path)).toEqual(['sessions.nodePath']);
 
     const fields = playbookFields(state, EMPTY_PLAYBOOK);
-    // The harness, model, effort and speed are one Harness and model selector, its companions carrying their errors to it.
-    expect(fields.find((field) => field.path === 'model')).toMatchObject({ label: 'Harness and model', kind: 'model', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
-    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Harnesses and models: bold' }, ...modes] });
+    // The harness, model, effort and speed are one Model and harness selector, its companions carrying their errors to it.
+    expect(fields.find((field) => field.path === 'model')).toMatchObject({ label: 'Model and harness', kind: 'model', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
+    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Models and harnesses: bold' }, ...modes] });
     // A playbook of an agent the server does not offer has no modes to choose, and no default of another agent's.
     const other = playbookFields(state, { ...EMPTY_PLAYBOOK, harness: 'gone' });
-    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Harnesses and models: ' }]);
+    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Models and harnesses: ' }]);
     expect(other.find((field) => field.path === 'model')?.kind).toBe('model');
   });
 

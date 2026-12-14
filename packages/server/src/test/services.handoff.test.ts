@@ -229,8 +229,8 @@ describe('a handoff to another harness', () => {
     const { h, first, folder, claudeRunner, answer } = await handoffWorld();
 
     expect(await answer(HANDOFF, { opId: 'u', harness: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown takes.') } });
-    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a harness and model this work item may continue on.' } });
-    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a harness and model this work item may continue on.' } });
+    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a model and harness this work item may continue on.' } });
+    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a model and harness this work item may continue on.' } });
     expect(claudeRunner.stops).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);
     expect(existsSync(join(folder, '.wip'))).toBe(false);

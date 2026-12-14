@@ -174,7 +174,7 @@ describe('Services', () => {
     expect(codexCall?.[codexCall.indexOf('--model') + 1]).toBe('gpt-5.5');
     expect(cli.calls.some((call) => call.includes('-p'))).toBe(false);
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', model: 'gpt-5.5', error: null });
-    expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's model in Settings › Harnesses and models. Change Settings › Triage › Harness and model.");
+    expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's model in Settings › Models and harnesses. Change Settings › Triage › Model and harness.");
 
     services.config.apply({ ...cfg, settings: { ...cfg.settings, models: { ...cfg.settings.models, default: { harness: 'claude' } } } });
     source.result = { tickets: [issue('7'), issue('8')] };

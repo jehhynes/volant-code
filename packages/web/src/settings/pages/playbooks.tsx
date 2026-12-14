@@ -179,7 +179,7 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
   }
 }
 
-/** A task playbook's Harness and model as its selector edits it: each field it sets. */
+/** A task playbook's Model and harness as its selector edits it: each field it sets. */
 export function playbookChoice(playbook: PlaybookFields): ModelPreference {
   if (playbook.kind !== 'task') return {};
 
@@ -188,7 +188,7 @@ export function playbookChoice(playbook: PlaybookFields): ModelPreference {
   return { ...(playbook.harness === null ? {} : { harness: playbook.harness }), ...(model === undefined ? {} : { model }), ...(playbook.effort === null ? {} : { effort: playbook.effort }), ...(playbook.speed === null ? {} : { speed: playbook.speed }) };
 }
 
-/** A task playbook with its Harness and model replaced by `choice`, a field it leaves out unset so it inherits. */
+/** A task playbook with its Model and harness replaced by `choice`, a field it leaves out unset so it inherits. */
 export function withPlaybookChoice(playbook: PlaybookFields, choice: ModelPreference): PlaybookFields {
   return playbook.kind !== 'task'
     ? playbook
@@ -408,7 +408,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     fields.push({ path: 'approvalSends', label: 'Approve publishes', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
-  fields.push({ path: 'model', label: 'Harness and model', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left unset takes the harness and its choice in Harnesses and models.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
+  fields.push({ path: 'model', label: 'Model and harness', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left unset takes the harness and its choice in Models and harnesses.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
   // The selector's companions, which carry their errors to it.
   fields.push(...(['harness', 'effort', 'speed'] as const).map((path): Field => ({ path, label: path, kind: 'text', help: '' })));
   fields.push({
@@ -416,7 +416,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     label: 'Permission mode',
     kind: 'select',
     help: modeField?.help ?? '',
-    options: withCurrent([{ value: '', label: `From Harnesses and models: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
+    options: withCurrent([{ value: '', label: `From Models and harnesses: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
   });
   fields.push({ path: 'returnOf', label: 'Rework of', kind: 'list', help: RETURN_OF_HELP });
   fields.push({

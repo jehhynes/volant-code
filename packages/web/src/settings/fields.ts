@@ -30,7 +30,7 @@ export interface Field {
   options?: readonly FieldOption[];
   fallback?: boolean;
   listDefault?: readonly string[];
-  /** A `model` field's companions, the paths of the harness, effort and speed it edits with it as one Harness and model selector. */
+  /** A `model` field's companions, the paths of the harness, effort and speed it edits with it as one Model and harness selector. */
   companions?: { readonly harness?: string; readonly effort?: string; readonly speed?: string };
 }
 

@@ -1,8 +1,8 @@
-// The Harness and model selector: a field, or a bar's chip, that opens a list headed by a segment per harness, then that harness's shown models,
+// The Model and harness selector: a field, or a bar's chip, that opens a list headed by a segment per harness, then that harness's shown models,
 // the one the field runs checked, then a one-line row each for Effort and Speed where they apply, its value in parentheses and its control at
 // the right. A pick the host must ask about first shows its question at the list's foot. On a phone it opens as
-// a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Harnesses and
-// models, whose Models switches add it to the list.
+// a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Models and
+// harnesses, whose Models switches add it to the list.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
@@ -74,7 +74,7 @@ function baseOf(harness: string | undefined, base: ModelPreference | null, scope
 }
 
 /**
- * The open list's first line for a field that inherits: where its value comes from while it sets nothing, such as "From Harnesses and models",
+ * The open list's first line for a field that inherits: where its value comes from while it sets nothing, such as "From Models and harnesses",
  * else "Your choice" with Reset, which returns it to inheriting.
  */
 export function sourceNote(source: string, value: ModelPreference, reset: () => void, action = 'model-reset'): ComponentChildren {
@@ -117,7 +117,7 @@ export function ModelPicker(props: ModelPickerProps) {
   const { variant = 'field', disabled = false } = props;
   // While a pick's question waits, the sheet shows no Done beside it: the question's Cancel and go button are its two ways out.
   const [asking, setAsking] = useState(false);
-  const label = 'Harness and model';
+  const label = 'Model and harness';
   const buttonClass = variant === 'chip' ? 'bar-dropdown mp-field mp-chip-field' : 'dialog-select mp-field';
 
   if (props.readOnly !== undefined) {
@@ -362,7 +362,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
           })}
         </div>
       ))}
-      {groups.length === 0 && harness !== undefined && harness.unavailable === undefined ? <p class="mp-note">{named} shows no models yet. Settings › Harnesses and models lists them.</p> : null}
+      {groups.length === 0 && harness !== undefined && harness.unavailable === undefined ? <p class="mp-note">{named} shows no models yet. Settings › Models and harnesses lists them.</p> : null}
       {segments.length === 0 ? <p class="mp-note">No harness can run here.</p> : null}
       {levels.length === 0 ? null : (
         <div class="mp-levels mp-level-rows">

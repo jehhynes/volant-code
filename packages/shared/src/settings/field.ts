@@ -25,7 +25,7 @@ export interface Field {
   max?: number;
   /** Shown after an integer field, such as `s`. */
   unit?: string;
-  /** A `model` field's sibling keys that Settings edits with it as one Harness and model selector, drawn in place of their own rows. */
+  /** A `model` field's sibling keys that Settings edits with it as one Model and harness selector, drawn in place of their own rows. */
   companions?: { readonly harness?: string; readonly effort?: string; readonly speed?: string };
   /** Rarely changed: Settings draws it apart from the owner's everyday fields. */
   advanced?: boolean;

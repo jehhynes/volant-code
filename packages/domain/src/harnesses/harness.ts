@@ -29,7 +29,7 @@ export const PROVIDERS_KEY = 'providers';
 /** The key of the model each harness declares: an ID or `{ follow }`, empty until the server fills it in from the harness's list. */
 export const MODEL_KEY = 'model';
 
-/** The keys a harness's `model` field is edited with, as one Harness and model selector scoped to the harness. */
+/** The keys a harness's `model` field is edited with, as one Model and harness selector scoped to the harness. */
 export const MODEL_COMPANIONS = { effort: EFFORT_KEY, speed: SPEED_KEY } as const;
 
 /** The fields every harness declares for its models: its effort and speed, and its Models shown switches, which only the cards and settings.json set. */

@@ -47,7 +47,7 @@ export function seedModel(
 
     if (saved.version === null) throw new Error(saved.errors.join(' '));
     deps.loadNow();
-    deps.log(`harnesses: set ${declaration.label}'s ${named === undefined ? `model to ${[model.label, effort].filter((one) => one !== undefined).join(' · ')}` : `effort to ${effort}`}; change it in Settings › Harnesses and models.`);
+    deps.log(`harnesses: set ${declaration.label}'s ${named === undefined ? `model to ${[model.label, effort].filter((one) => one !== undefined).join(' · ')}` : `effort to ${effort}`}; change it in Settings › Models and harnesses.`);
   } catch (error) {
     deps.log(`harnesses: ${declaration.label}'s model was not set: ${(error as Error).message}`, 'warn');
   }

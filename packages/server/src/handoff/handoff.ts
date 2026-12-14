@@ -165,7 +165,7 @@ export class Handoffs {
     const target = (await this.#targets(conversation.latest)).find((one) => one.harness === harness && one.model === model);
 
     if (target === undefined) {
-      return { refused: 'Choose a harness and model this work item may continue on.' };
+      return { refused: 'Choose a model and harness this work item may continue on.' };
     }
 
     // The note is read first too, so it takes from the file's part read first and counts in the final fit check.

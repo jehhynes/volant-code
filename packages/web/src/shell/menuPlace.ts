@@ -2,7 +2,7 @@
  * Where a menu opens, for the web page: under the element that holds it, their left
  * edges lined up, so it extends right and down as a desktop menu does; lined up with that element's right edge instead only when it would pass
  * the viewport's right edge and has more room that way, and above it only when it would pass the bottom and has more room above. A menu whose
- * button's text changes width while it stays open (`aligns-right`, as the Harness and model field's) lines up right edges unless it would pass the
+ * button's text changes width while it stays open (`aligns-right`, as the Model and harness field's) lines up right edges unless it would pass the
  * viewport's left edge and has more room the other way, so it stays put beside a right-aligned button. A menu that opens up (`opens-up`, as the
  * composer's model chip's) also lines up right edges, and opens above its element unless it would pass the viewport's top and has more room below.
  */

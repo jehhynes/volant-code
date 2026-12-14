@@ -113,7 +113,7 @@ describe('Settings on the web page', () => {
     host.querySelector<HTMLButtonElement>(`.settings-nav-entry[data-key="${page}"]`)!.click();
     await settle();
   };
-  /** The Harness and model selector's field in the row at `path`. */
+  /** The Model and harness selector's field in the row at `path`. */
   const picker = (path: string) => host.querySelector<HTMLButtonElement>(`[data-path="${path}"] [data-action="model-picker"]`);
   /** Opens the selector at `path`, unless it is open, as an Effort pick leaves it, and presses `selector` in its list. */
   const choose = async (path: string, selector: string) => {
@@ -132,7 +132,7 @@ describe('Settings on the web page', () => {
     expect(named('page-settings-read')).toHaveLength(1);
     // With no project there is no picker; the project's section offers New project, then its pages.
     expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Harnesses and models', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
     expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
@@ -150,7 +150,7 @@ describe('Settings on the web page', () => {
     // Before the server fills in each harness's model from its list, the selectors ask for one; no default stands in for it.
     expect(picker('harnesses.claude.model')!.textContent).toBe('Choose a model');
     expect(picker('models.default.harness')!.textContent).toBe('Choose a model in Claude');
-    expect([host.querySelector('[data-path="models.default.harness"] .settings-caption label')?.textContent, host.querySelector('[data-path="harnesses.claude.model"] .settings-caption label')?.textContent]).toEqual(['Default harness and model', 'Default model']);
+    expect([host.querySelector('[data-path="models.default.harness"] .settings-caption label')?.textContent, host.querySelector('[data-path="harnesses.claude.model"] .settings-caption label')?.textContent]).toEqual(['Default model and harness', 'Default model']);
     picker('models.default.harness')!.click();
     await settle();
     expect([...host.querySelectorAll('[data-path="models.default.harness"] .mp-tabs button')].map((tab) => tab.textContent)).toEqual(['Claude', 'Codex']);
@@ -166,7 +166,7 @@ describe('Settings on the web page', () => {
       return { title: host.querySelector('.settings-page-heading')?.textContent, headings: headings(), labels: texts('.settings-section:not(.advanced) .settings-caption :is(label, .settings-switch-label)') };
     };
 
-    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Advanced'], labels: ['Harness and model', 'Triage concurrency'] });
+    expect(await shown('triage')).toEqual({ title: 'Triage', headings: ['Advanced'], labels: ['Model and harness', 'Triage concurrency'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Triage timeout');
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
@@ -197,7 +197,7 @@ describe('Settings on the web page', () => {
     answers['harnesses/status'] = pickable();
     await opened();
 
-    // A Harness and model selector's key is set through it: a model picked on the head's Codex segment, or on a card.
+    // A Model and harness selector's key is set through it: a model picked on the head's Codex segment, or on a card.
     const harnessDefault = (harness: string) => async (path: string) => {
       await choose(path, `.mp-tabs [data-harness="${harness}"]`);
       host.querySelector<HTMLElement>(`[data-path="${path}"] .mp-row[data-model="gpt-9"]`)!.click();
@@ -1134,7 +1134,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Harnesses and models', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
   });
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
@@ -1174,7 +1174,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-nav .settings-nav-message')?.textContent).toBe('The server did not answer: offline');
   });
 
-  describe('Harnesses and models', () => {
+  describe('Models and harnesses', () => {
     const program = (name: string) => ({ name, install: { url: `https://example.com/${name}`, command: `npm install -g ${name}` }, update: `${name} update`, signIn: `${name} login` });
     const harness = (id: string, patch: Record<string, unknown>) => ({
       id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000,
@@ -1524,7 +1524,7 @@ describe('Settings on the web page', () => {
         expect(card('claude').querySelector('.settings-models-error')!.textContent).toBe('model/list did not answer.');
       });
 
-      describe('Harness and model selectors', () => {
+      describe('Model and harness selectors', () => {
         const anthropic = { id: 'anthropic', label: 'Anthropic' };
         const lists = () => [
           harness('claude', { mark: { label: 'Claude', icon: 'M0 0' }, ...listed([model('claude-opus-5-5', { harness: 'claude', label: 'Opus 5.5', family: 'opus', provider: 'anthropic', efforts: ['low', 'high'], isDefault: true })], [anthropic]), ownProvider: 'anthropic' }),
@@ -1584,8 +1584,8 @@ describe('Settings on the web page', () => {
           expect(host.querySelector('[data-path="triage.harness"]')).toBeNull();
           expect(host.querySelector('[data-path="triage.effort"]')).toBeNull();
           await choose('triage.model', '.mp-tabs [data-harness="codex"]');
-          // Unset, triage takes Harnesses and models' choice, and the list's first line says so.
-          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('From Harnesses and models');
+          // Unset, triage takes Models and harnesses' choice, and the list's first line says so.
+          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('From Models and harnesses');
           host.querySelector<HTMLElement>('[data-path="triage.model"] .mp-row[data-model="gpt-6.2"]')!.click();
           await settle();
           await choose('triage.model', '.mp-dots[aria-label="Effort"] button[data-value="medium"]');
@@ -1593,12 +1593,12 @@ describe('Settings on the web page', () => {
           // Each pick stores, the model Codex marks included.
           expect(drafted('triage')).toEqual({ harness: 'codex', model: { follow: 'gpt' }, effort: 'medium' });
           expect(picker('triage.model')!.textContent).toBe('GPT 6.2 · Medium in Codex');
-          // Reset returns triage to Harnesses and models' choice.
+          // Reset returns triage to Models and harnesses' choice.
           expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('Your choiceReset');
           await choose('triage.model', '[data-action="model-reset"]');
           await settle(CHECK_DELAY_MS);
           expect(drafted('triage') ?? {}).toEqual({});
-          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('From Harnesses and models');
+          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('From Models and harnesses');
         });
       });
     });
@@ -1687,7 +1687,7 @@ describe('Settings on the web page', () => {
       expect(pane.canBack()).toBe(true);
       pane.back();
       await settle();
-      expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Harnesses and models');
+      expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Models and harnesses');
     });
   });
 
@@ -1914,7 +1914,7 @@ describe('Settings on the web page', () => {
 
     remote.pane.open('devices');
     await settle();
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Harnesses and models', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
     expect(posts.some((one) => one.name === 'page-devices')).toBe(false);
 

@@ -125,11 +125,11 @@ export interface Handlers {
   checkHarnesses(harness?: string): void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
   setShown(harness: string, map: 'models' | 'providers', key: string, shown: 'shown' | 'hidden' | null): void;
-  /** Sets each path in the draft, or removes it where undefined, as a Harness and model selector writes its keys together. */
+  /** Sets each path in the draft, or removes it where undefined, as a Model and harness selector writes its keys together. */
   setValues(values: Readonly<Record<string, Json | undefined>>): void;
   /** Keeps the icon every device shows for this environment. */
   setEnvironmentIcon(icon: EnvironmentIcon): void;
-  /** Sets the shown playbook's Harness and model: its harness, model, effort and speed, each it leaves out removed. */
+  /** Sets the shown playbook's Model and harness: its harness, model, effort and speed, each it leaves out removed. */
   editPlaybookChoice(choice: ModelPreference): void;
 }
 

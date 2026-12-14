@@ -1,5 +1,5 @@
 // The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
-// checked, Environment, Folder and, while the project has schedules, Run as with each schedule's Run now; in the composer Harness and model; the note says what stops
+// checked, Environment, Folder and, while the project has schedules, Run as with each schedule's Run now; in the composer Model and harness; the note says what stops
 // the draft, warns, or how its send is going.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
@@ -173,7 +173,7 @@ function ProjectChips({ session, form, frozen }: { session: NewSessionApi; form:
   );
 }
 
-/** The Harness and model chip in the composer, selector B across the environment's harnesses; none before a project or for a schedule's run. */
+/** The Model and harness chip in the composer, selector B across the environment's harnesses; none before a project or for a schedule's run. */
 export function newSessionModel(session: NewSessionApi, form: NewSessionForm, frozen: boolean): ComponentProps<typeof ModelPicker> | null {
   if (session.projectOf(form) === null || form.schedule !== '') return null;
 
@@ -186,7 +186,7 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     value: form.choice,
     base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
     bases: listed?.defaults ?? {},
-    note: sourceNote('From Harnesses and models', form.choice, () => session.setChoice({})),
+    note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice({})),
     variant: 'chip',
     speeds: true,
     disabled: frozen || listed === null,

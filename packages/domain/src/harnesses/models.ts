@@ -12,7 +12,7 @@ export function resolveChoice(harness: string, layers: readonly (ModelPreference
   const requested = own.find((layer) => layer.model !== undefined)?.model;
 
   if (requested === undefined) {
-    return { error: list === null ? 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Harnesses and models.' : 'No model is chosen. Choose one in Settings › Harnesses and models, then Retry.' };
+    return { error: list === null ? 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Models and harnesses.' : 'No model is chosen. Choose one in Settings › Models and harnesses, then Retry.' };
   }
 
   const models = list?.models ?? [];

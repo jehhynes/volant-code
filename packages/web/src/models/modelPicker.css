@@ -1,4 +1,4 @@
-/* The Harness and model selector (modelPicker.tsx): a form field or a bar's chip, and the list it opens, a menu on a desktop and a sheet on a
+/* The Model and harness selector (modelPicker.tsx): a form field or a bar's chip, and the list it opens, a menu on a desktop and a sheet on a
    phone: a segment per harness, then its models in 28 px rows (a 44 px target on touch), Effort and Speed, and a pick's question. */
 .mp-anchor { display: inline-flex; min-width: 0; max-width: 100%; }
 .mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;

@@ -1,4 +1,4 @@
-// What the Harness and model selector lists: a harness's rows, grouped by model provider where they span more than one, and how a pick becomes a
+// What the Model and harness selector lists: a harness's rows, grouped by model provider where they span more than one, and how a pick becomes a
 // model choice. Pure, so the component only draws it.
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';

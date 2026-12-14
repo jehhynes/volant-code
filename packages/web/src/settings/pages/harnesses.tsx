@@ -125,7 +125,7 @@ export const HARNESSES: SettingsPage = {
   key: HARNESSES_PAGE,
   owns: ['models', 'harnesses'],
   holds: isHarnessPage,
-  entry: (state) => item(state, HARNESSES_PAGE, 'Harnesses and models'),
+  entry: (state) => item(state, HARNESSES_PAGE, 'Models and harnesses'),
   // Only the harnesses' page holds fields' errors, so an error on a harness's field marks its entry; each card shows its own.
   pages: () => [HARNESSES_PAGE],
   parent: (page) => (page.startsWith(PREFIX) ? HARNESSES_PAGE : null),
@@ -142,7 +142,7 @@ export const HARNESSES: SettingsPage = {
       return { title: id, lede: null, buttons: [], notes: [], errors: [], message: 'This harness is no longer registered.', sections: [] };
     }
 
-    return settingsPage(state, id === null ? 'Harnesses and models' : harnessName(state, id), harnessSections(state, page), [], [], id === null ? LEDE : null);
+    return settingsPage(state, id === null ? 'Models and harnesses' : harnessName(state, id), harnessSections(state, page), [], [], id === null ? LEDE : null);
   },
 };
 

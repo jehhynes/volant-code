@@ -57,7 +57,7 @@ export class EditorState {
   saving = false;
   /** Whether a save succeeded since Settings opened, so the bar says Saved only after one. */
   saved = false;
-  /** Harnesses and models' detection results, read from the server, and what the page did with them. */
+  /** Models and harnesses' detection results, read from the server, and what the page did with them. */
   harnessStatus: HarnessesView = NO_HARNESSES();
   /** The name typed and kind chosen on the New source page, empty for the first kind. */
   newSource = { name: '', kind: '' };

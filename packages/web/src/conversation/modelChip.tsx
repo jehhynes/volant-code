@@ -1,4 +1,4 @@
-// The running session's model chip in the composer's toolbar: the Harness and model selector over every harness the page lists. A pick in the
+// The running session's model chip in the composer's toolbar: the Model and harness selector over every harness the page lists. A pick in the
 // session's harness switches its model, effort and speed within the session (`switch-model`), at once or with the next message, Undo then
 // taking it back; a terminal Claude session's switch stops the session and resumes it, and a pick in another
 // harness hands the conversation to a new session there (`handoff`), each asked once in the list first. Its lists come from `HARNESS_LIST`,

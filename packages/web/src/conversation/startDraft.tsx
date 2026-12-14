@@ -1,6 +1,6 @@
 // A not-started work item's start draft: the `start` kind of the composer's drafts (kindDrafts.ts), which the composer shows while the selected
 // row offers Start. Its box holds the guidance, or an ad-hoc work item's prompt, or the prompt the operator chose to edit; the row above the
-// composer its Environment chip; the composer the Harness and model chip (selector B across the environment's harnesses); the strip above that
+// composer its Environment chip; the composer the Model and harness chip (selector B across the environment's harnesses); the strip above that
 // row the Playbook chip and the playbook's prompt.
 // Start goes through the draft's one send: `row-action` Start in the row's own environment, or `start-ticket` where the row starts its ticket in
 // another. The chips' choices live only in this page, by work item, and reset on a reload or a start (operator decision 2026-12-12); the box's
@@ -298,7 +298,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const harness = own.harness;
     const sets = own.model !== undefined || own.effort !== undefined || own.speed !== undefined;
 
-    return { source: !sets ? 'From Harnesses and models' : name === null ? 'From this work item' : `From ${name}`, choice: { ...(harness === undefined ? {} : (lists?.defaults[harness] ?? {})), ...own } };
+    return { source: !sets ? 'From Models and harnesses' : name === null ? 'From this work item' : `From ${name}`, choice: { ...(harness === undefined ? {} : (lists?.defaults[harness] ?? {})), ...own } };
   };
   /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
   const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
@@ -633,7 +633,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
   }
 
   /**
-   * The Harness and model chip before the start: selector B across the harnesses of the environment the start goes to. In another environment the
+   * The Model and harness chip before the start: selector B across the harnesses of the environment the start goes to. In another environment the
    * inherited value stays unresolved, since that environment's playbook settings decide it; one that does not name `start-choice` keeps it read-only.
    */
   const modelChip = (item: string, row: ListRow, frozen: boolean): ComponentProps<typeof ModelPicker> => {
@@ -662,7 +662,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       speeds: true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
-      note: sourceNote(base?.source ?? unresolved ?? 'From Harnesses and models', value, () => choose(item, { model: {} }), 'start-model-reset'),
+      note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: {} }), 'start-model-reset'),
       onChange: (next) => choose(item, { model: next }),
     };
   };

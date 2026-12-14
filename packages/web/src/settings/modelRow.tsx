@@ -1,4 +1,4 @@
-// A Harness and model selector in Settings: a `model` field and its companions (harness, effort, speed) drawn as one row, over the harnesses'
+// A Model and harness selector in Settings: a `model` field and its companions (harness, effort, speed) drawn as one row, over the harnesses'
 // last status read.
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
@@ -94,7 +94,7 @@ export interface ModelRowProps {
   onChange(next: ModelPreference): void;
 }
 
-/** A settings row holding a Harness and model selector, its warning when the chosen harness cannot run here, and its errors. */
+/** A settings row holding a Model and harness selector, its warning when the chosen harness cannot run here, and its errors. */
 export function ModelRow({ state, label, help, path, value, base, bases, scope, errors, note, speeds = true, onChange }: ModelRowProps) {
   const id = inputId(path);
   const harnesses = settingsHarnesses(state);
@@ -105,7 +105,7 @@ export function ModelRow({ state, label, help, path, value, base, bases, scope, 
     <div class="settings-row model" data-path={path}>
       <Caption id={id} label={label} help={help} labelFor={id} />
       <div class="settings-input">
-        <ModelPicker id={id} harnesses={harnesses} value={value} base={base ?? null} speeds={speeds} {...(bases === undefined ? {} : { bases })} {...(scope === undefined ? {} : { scope })} {...(base === undefined ? {} : { note: sourceNote('From Harnesses and models', value, () => onChange({})) })} onChange={onChange} />
+        <ModelPicker id={id} harnesses={harnesses} value={value} base={base ?? null} speeds={speeds} {...(bases === undefined ? {} : { bases })} {...(scope === undefined ? {} : { scope })} {...(base === undefined ? {} : { note: sourceNote('From Models and harnesses', value, () => onChange({})) })} onChange={onChange} />
         {warning === null ? null : <span class="settings-help settings-harness-warning">{warning}</span>}
       </div>
       {errors.length === 0 ? null : (
@@ -120,7 +120,7 @@ export function ModelRow({ state, label, help, path, value, base, bases, scope, 
 /** The harness a settings path is under, `harnesses.<id>.…`, which scopes its selector; undefined elsewhere. */
 const scopeOf = (path: string): string | undefined => /^harnesses\.([^.]+)\./.exec(path)?.[1];
 
-/** The harness the draft names in Harnesses and models, else the server's first. */
+/** The harness the draft names in Models and harnesses, else the server's first. */
 export const draftDefaultHarness = (state: EditorState): string | undefined => {
   const named = getAt(state.value ?? {}, 'models.default.harness');
 
@@ -129,7 +129,7 @@ export const draftDefaultHarness = (state: EditorState): string | undefined => {
 
 /**
  * A declared `model` field and its companions as one selector: on a harness's card scoped to it, a choice the field always holds once the server
- * fills it in; elsewhere, as triage's, choosing the harness too, each part left unset taking the harness and its choice in Harnesses and models.
+ * fills it in; elsewhere, as triage's, choosing the harness too, each part left unset taking the harness and its choice in Models and harnesses.
  */
 export function SettingsModelField({ state, shown, errors, on }: { state: EditorState; shown: FieldView; errors: readonly string[]; on: Handlers }) {
   const { field } = shown;
@@ -168,7 +168,7 @@ function ownPaths(state: EditorState, id: string): ChoicePaths {
   return { model: `harnesses.${id}.${state.config.harnessSettings[id]?.launch.model ?? 'model'}`, effort: `harnesses.${id}.${EFFORT_KEY}`, speed: `harnesses.${id}.${SPEED_KEY}` };
 }
 
-/** A playbook's Run as: its harness, model, effort and speed, each left unset taking the harness and its choice in Harnesses and models. */
+/** A playbook's Run as: its harness, model, effort and speed, each left unset taking the harness and its choice in Models and harnesses. */
 function PlaybookModelField({ state, shown, errors, on }: { state: EditorState; shown: FieldView; errors: readonly string[]; on: Handlers }) {
   const playbook = state.page === 'new-playbook' ? state.newPlaybook.playbook : state.playbookValue(state.page.slice('playbook:'.length));
   const bases = draftChoices(state);
@@ -207,7 +207,7 @@ export function FieldRows({ state, fields, view, on }: { state: EditorState; fie
 }
 
 /**
- * Harnesses and models' "Default harness and model": `models.default.harness` and that harness's model, effort and speed, the keys its card edits, so
+ * Models and harnesses' "Default model and harness": `models.default.harness` and that harness's model, effort and speed, the keys its card edits, so
  * the two never disagree; choosing another harness keeps each harness's own.
  */
 export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; shown: FieldView; on: Handlers }) {
@@ -218,7 +218,7 @@ export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; sho
   return (
     <ModelRow
       state={state}
-      label="Default harness and model"
+      label="Default model and harness"
       help="What sessions run with unless a playbook or a start chooses another: the harness, and its model, effort and speed, which its card shows too."
       path={shown.field.path}
       value={value}

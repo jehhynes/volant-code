@@ -59,7 +59,7 @@ export interface DraftKindSpec {
   note(draft: ShownDraft, controls: DraftControls): VNode | null;
   /** The chips in the row above the composer; null for none. */
   chips(draft: ShownDraft, controls: DraftControls): VNode | null;
-  /** The Harness and model chip in the composer, where a reply has its own; null or left out for none. */
+  /** The Model and harness chip in the composer, where a reply has its own; null or left out for none. */
   model?(draft: ShownDraft): ComponentProps<typeof ModelPicker> | null;
   /** Cancel at the end of the chips' row, and whether it waits; null for none now. */
   cancel(draft: ShownDraft, controls: DraftControls): DraftCancel | null;

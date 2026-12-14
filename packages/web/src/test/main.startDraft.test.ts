@@ -180,7 +180,7 @@ describe("a not-started work item's start draft", () => {
     // The chip names the model and effort the start inherits; the list's first line, where they come from, as dev:build sets neither.
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Opus 9 · High');
     await click('#composer [data-action="model-picker"]');
-    expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe('From Harnesses and models');
+    expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe('From Models and harnesses');
     expect(root.querySelector('.mp-sheet .mp-level[data-level="mode"]')).toBeNull();
     await click('.mp-sheet .mp-dots[aria-label="Effort"] [data-value="low"]');
     await click('.mp-sheet .dialog-button.primary');

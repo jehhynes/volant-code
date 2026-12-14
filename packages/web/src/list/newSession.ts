@@ -84,7 +84,7 @@ export interface NewSessionForm {
   readonly folder: string;
   /** Why the server refuses the folder, or null. */
   readonly folderError: string | null;
-  /** The Harness and model chip's choice, its harness among it; {} to inherit. */
+  /** The Model and harness chip's choice, its harness among it; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
   /** The schedule Run now runs, or '' for none. */
   readonly schedule: string;
@@ -573,7 +573,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       choose({ folder: folder.trim(), folderError: null });
       checkFolder();
     },
-    /** The Harness and model chosen. */
+    /** The Model and harness chosen. */
     setChoice: (next: ModelPreference): void => choose({ choice: next, notice: null }),
     /** Run as: a schedule's Run now, or '' for an interactive session. */
     setSchedule: (schedule: string): void => choose({ schedule }),

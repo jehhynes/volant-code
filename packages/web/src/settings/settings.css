@@ -321,7 +321,7 @@ textarea.settings-text { resize: vertical;
 :where(html.phone) .settings-nav-entry { min-height: 44px;
   &[aria-expanded="true"] > :is(.settings-nav-count, .settings-group-mark) { display: inline; }
 }
-/* On a phone a switch, a number, a tile's letter or a value stays on its label's row; a select, a text or key field, a Harness and model picker,
+/* On a phone a switch, a number, a tile's letter or a value stays on its label's row; a select, a text or key field, a Model and harness picker,
    colour swatches and This environment go under it at the row's width. */
 :where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model, .settings-row.color, .settings-row.environment-row, .settings-row.value-row:has(.copy-value)) { grid-template-columns: minmax(0, 1fr); }
 :where(html.phone) :is(.settings-row.color, .settings-row.value-row:has(.copy-value)) .settings-input { align-items: flex-start; justify-content: flex-start; }
@@ -370,7 +370,7 @@ textarea.settings-text { resize: vertical;
   & input[type="range"] { flex: 1; width: auto; }
 }
 
-/* Harnesses and models: a card per harness, its head (mark, name, status, version, On switch), what detection found, then its settings. */
+/* Models and harnesses: a card per harness, its head (mark, name, status, version, On switch), what detection found, then its settings. */
 .settings-harness { border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);
   & > * + * { border-top: 1px solid var(--vc-border); }
 }

@@ -79,7 +79,7 @@ export class TriageRunner {
       // Once per server start: the setting does not change between triages.
       this.warned.add(`${harness} ${dropped}`);
       const label = deps.harnesses.get(harness)?.label ?? harness;
-      deps.log(`triage: the model ${dropped} is not a ${label} model, so triage uses ${label}'s model in Settings › Harnesses and models. Change Settings › Triage › Harness and model.`, 'warn');
+      deps.log(`triage: the model ${dropped} is not a ${label} model, so triage uses ${label}'s model in Settings › Models and harnesses. Change Settings › Triage › Model and harness.`, 'warn');
     }
     const kind = deps.harnesses.get(harness);
     const readMs = limitMs - (deps.now() - startedAt);
@@ -114,7 +114,7 @@ export class TriageRunner {
     const classified = readMs <= 0
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
-        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Harnesses and models › Default harness and model' : 'Settings › Triage › Harness and model'}.` })
+        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Models and harnesses › Default model and harness' : 'Settings › Triage › Model and harness'}.` })
         : refusal !== null
           ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
           : leftMs <= 0

@@ -43,7 +43,7 @@ describe('seedModel', () => {
     const first = seed({ sessions: { concurrency: 3 }, harnesses: { claude: { permissionMode: 'plan' } } });
 
     expect(file()).toEqual({ sessions: { concurrency: 3 }, harnesses: { claude: { permissionMode: 'plan', model: { follow: 'opus' }, effort: 'medium' } } });
-    expect(first).toEqual({ logged: ["info harnesses: set Claude's model to opus-9 · medium; change it in Settings › Harnesses and models."], loads: 1 });
+    expect(first).toEqual({ logged: ["info harnesses: set Claude's model to opus-9 · medium; change it in Settings › Models and harnesses."], loads: 1 });
 
     // Set now, so the next list read leaves it alone, though another model is marked.
     const text = readFileSync(join(dir, 'settings.json'), 'utf8');
@@ -74,7 +74,7 @@ describe('seedModel', () => {
 
       expect(seed(settings)).toEqual({ logged: [], loads: 0 });
       expect(file()).toEqual(settings);
-      expect(seed({ harnesses: { claude: { model: chosen } } })).toEqual({ logged: ["info harnesses: set Claude's effort to medium; change it in Settings › Harnesses and models."], loads: 1 });
+      expect(seed({ harnesses: { claude: { model: chosen } } })).toEqual({ logged: ["info harnesses: set Claude's effort to medium; change it in Settings › Models and harnesses."], loads: 1 });
       expect(file()).toEqual({ harnesses: { claude: { model: chosen, effort: 'medium' } } });
     }
 

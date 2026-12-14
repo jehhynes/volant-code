@@ -268,7 +268,7 @@ type Entry = NonNullable<ScopeView['workItem']>;
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /**
- * A session's harness as its mark from the server's harness descriptors, the one the Harness and model chip shows, in the column after the state
+ * A session's harness as its mark from the server's harness descriptors, the one the Model and harness chip shows, in the column after the state
  * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness.
  */
 function SessionMark({ harness, state }: { harness: string | undefined; state: HeaderShown }) {

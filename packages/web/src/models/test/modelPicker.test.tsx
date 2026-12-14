@@ -219,18 +219,18 @@ describe('ModelPicker', () => {
         setValue(next);
       };
 
-      return <ModelPicker harnesses={[claude, codex]} base={BASE} bases={BASES} value={value} note={sourceNote('From Harnesses and models', value, () => set({}))} onChange={set} />;
+      return <ModelPicker harnesses={[claude, codex]} base={BASE} bases={BASES} value={value} note={sourceNote('From Models and harnesses', value, () => set({}))} onChange={set} />;
     }
 
     act(() => render(<Sourced />, host));
     open();
-    expect(host.querySelector('.mp-lead')?.textContent).toBe('From Harnesses and models');
+    expect(host.querySelector('.mp-lead')?.textContent).toBe('From Models and harnesses');
     click('.mp-row[data-model="claude-sonnet-5"]');
     open();
     expect(host.querySelector('.mp-lead')?.textContent).toBe('Your choiceReset');
     click('[data-action="model-reset"]');
     expect(changes.at(-1)).toEqual({});
-    expect(host.querySelector('.mp-lead')?.textContent).toBe('From Harnesses and models');
+    expect(host.querySelector('.mp-lead')?.textContent).toBe('From Models and harnesses');
     expect(field()).toBe('Opus 5.5 · High in Claude');
   });
 
@@ -252,7 +252,7 @@ describe('ModelPicker', () => {
     open();
 
     expect(menu()).toBeNull();
-    expect(host.querySelector('.dialog.mp-sheet .dialog-title')?.textContent).toBe('Harness and model');
+    expect(host.querySelector('.dialog.mp-sheet .dialog-title')?.textContent).toBe('Model and harness');
     expect(host.querySelector('.mp-sheet .mp-row[data-model="claude-sonnet-5"]')).not.toBeNull();
     click([...host.querySelectorAll<HTMLElement>('.mp-sheet button')].find((one) => one.textContent === 'Done')!);
     expect(host.querySelector('.mp-sheet')).toBeNull();

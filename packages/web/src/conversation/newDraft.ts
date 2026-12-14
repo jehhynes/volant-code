@@ -10,7 +10,7 @@ export interface NewDraft {
   readonly workItemId: string;
   /** The harness of the session shown when the draft opened, which it inherits while offered; '' for none. */
   readonly preset: string;
-  /** The Harness and model chip's choice; {} to inherit. */
+  /** The Model and harness chip's choice; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
   readonly listed: {
     readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;

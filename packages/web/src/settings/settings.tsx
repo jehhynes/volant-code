@@ -29,7 +29,7 @@ import { type NamePart, named, navEntry, navPathTo, pageOf, type PageButton, pag
 import { type Handlers, navOpen, renderSettings, renderSettingsAsk, renderSettingsMainBody, renderSettingsMainHead, renderSettingsSideHead, renderSettingsSideNav, type View } from './settingsView.js';
 
 
-/** Whether a page shows the harnesses' status: Harnesses and models, and the pages whose Harness and model selectors list their models. */
+/** Whether a page shows the harnesses' status: Models and harnesses, and the pages whose Model and harness selectors list their models. */
 const readsHarnesses = (page: string): boolean => isHarnessPage(page) || page === 'triage' || page === 'new-playbook' || page.startsWith('playbook:');
 
 export type Answer = { status: number; body: Record<string, unknown> };
@@ -143,7 +143,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // them; and each links request, so an answer a close or a newer request overtook is dropped.
   let linksAsked: string | null = null;
   let linksSeq = 0;
-  // Whether Harnesses and models read the harnesses' status since Settings opened, and each read, so only the latest answer shows.
+  // Whether Models and harnesses read the harnesses' status since Settings opened, and each read, so only the latest answer shows.
   let harnessesAsked = false;
   let harnessSeq = 0;
   // The Refresh in flight, which a background read waits for rather than replacing its answer.
@@ -358,7 +358,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       void devices();
     }
 
-    // Harnesses and models, and the pages with a Harness and model selector, read the harnesses' status when one first shows.
+    // Models and harnesses, and the pages with a Model and harness selector, read the harnesses' status when one first shows.
     if (state !== null && readsHarnesses(state.page) && !harnessesAsked) {
       harnessesAsked = true;
       void harnessStatus('stale');

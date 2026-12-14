@@ -1,5 +1,5 @@
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
-// session's first message, with the Harness and model chip (selector B) in the composer; nothing starts until that message is sent, in its
+// session's first message, with the Model and harness chip (selector B) in the composer; nothing starts until that message is sent, in its
 // harness's mode setting. Choosing a session in the header's dropdown, the one shown too, or another work item leaves it. The text and model
 // choice are kept over a reload. The `newDraft` slice holds its choices; only this module writes it.
 import type { ComponentProps } from 'preact';
@@ -152,7 +152,7 @@ export function newSessionDraft(
     },
     dropsOnLeave: true,
     opened(shown, kept) {
-      // A new draft inherits the harness of the session shown, current or earlier; with none, the one in Harnesses and models once the server lists its harnesses.
+      // A new draft inherits the harness of the session shown, current or earlier; with none, the one in Models and harnesses once the server lists its harnesses.
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
@@ -172,7 +172,7 @@ export function newSessionDraft(
     return draft.choice.harness ?? draft.listed?.base ?? '';
   }
 
-  /** The Harness and model chip: selector B across the offered harnesses, inheriting the shown session's harness with its choice in Settings. */
+  /** The Model and harness chip: selector B across the offered harnesses, inheriting the shown session's harness with its choice in Settings. */
   function chip(draft: NewDraft, frozen: boolean): ComponentProps<typeof ModelPicker> {
     const listed = draft.listed;
     const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, list: listed?.lists[mark.id] ?? null }));
@@ -183,7 +183,7 @@ export function newSessionDraft(
       value: draft.choice,
       base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
       bases: listed?.defaults ?? {},
-      note: sourceNote('From Harnesses and models', draft.choice, () => choose({ choice: {} })),
+      note: sourceNote('From Models and harnesses', draft.choice, () => choose({ choice: {} })),
       variant: 'chip',
       speeds: true,
       disabled: frozen || listed === null,

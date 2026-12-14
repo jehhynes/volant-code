@@ -88,7 +88,7 @@ describe('Settings playbooks', () => {
     box.value = value;
     box.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  /** The playbook's Harness and model selector's field. */
+  /** The playbook's Model and harness selector's field. */
   const chooser = () => host.querySelector<HTMLButtonElement>('[data-path="playbook.model"] [data-action="model-picker"]')!;
   /** Opens the selector, unless it is open, and presses `selector` in its list. */
   const choose = async (selector: string) => {
@@ -150,7 +150,7 @@ describe('Settings playbooks', () => {
 
     entry('build').click();
     await settle();
-    expect(control<HTMLSelectElement>('permissionMode').options[0]!.textContent).toBe('From Harnesses and models: auto');
+    expect(control<HTMLSelectElement>('permissionMode').options[0]!.textContent).toBe('From Models and harnesses: auto');
     expect(control<HTMLSelectElement>('permissionMode').value).toBe('');
 
     entry('gh').click();
@@ -174,12 +174,12 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Harness and model', 'Permission mode', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Harnesses and models: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
-    // One Harness and model selector, which inherits the harness in Harnesses and models and its model, which the server fills in; with none yet, it asks for one.
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
+    // One Model and harness selector, which inherits the harness in Models and harnesses and its model, which the server fills in; with none yet, it asks for one.
     expect(chooser().textContent).toBe('Choose a model in Claude');
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
@@ -187,7 +187,7 @@ describe('Settings playbooks', () => {
     await choose('.mp-tabs [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-9"]')!.click();
     await settle();
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Harnesses and models: default', 'default', 'bypassPermissions']);
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: default', 'default', 'bypassPermissions']);
 
     // Unchecking Approval drops Approve sends with it.
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
@@ -268,7 +268,7 @@ describe('Settings playbooks', () => {
     expect(chooser().textContent).toBe('Choose a model in Claude');
   });
 
-  it("writes a playbook's harness, model, effort and speed from its Harness and model selector, and says how to name a model where a harness lists none", async () => {
+  it("writes a playbook's harness, model, effort and speed from its Model and harness selector, and says how to name a model where a harness lists none", async () => {
     const model = (id: string, patch: Record<string, unknown>) => ({ harness: 'codex', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
     const state = (id: string, models: unknown[]) => ({
       id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
@@ -305,7 +305,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="playbook.model"] .mp-tabs [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-tabs [data-harness="claude"]')!.click();
     await settle();
-    expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Harnesses and models lists them.');
+    expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Models and harnesses lists them.');
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {

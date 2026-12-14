@@ -11,7 +11,7 @@ import { TriageRunner } from '../triageRunner.js';
 const T0 = Date.UTC(2026, 10, 18, 9, 30);
 const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triageId: 3, workItemId: 1, ticket: { source: 'github', ref: '#5' } as Ticket, systemPrompt: 's', choices: [], rates: false, timeoutSeconds: 60, actedOn: null };
 
-/** Acme's settings: its model and effort in Harnesses and models. */
+/** Acme's settings: its model and effort in Models and harnesses. */
 const ACME_SETTINGS = { acme: { model: 'acme-1', effort: 'low' } };
 
 /**
@@ -73,7 +73,7 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Default harness and model.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Models and harnesses › Default model and harness.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
   });
 
   it("classifies in the triage settings' model and effort, a followed family resolved against the harness's list", async () => {
@@ -109,7 +109,7 @@ describe('running a triage', () => {
     await t.runner.run(ACTION);
     await t.runner.run(ACTION);
     expect(t.classified.map(({ model }) => model)).toEqual(['acme-1', 'acme-1']);
-    expect(logged).toEqual(["triage: the model gpt-9 is not a Acme model, so triage uses Acme's model in Settings › Harnesses and models. Change Settings › Triage › Harness and model."]);
+    expect(logged).toEqual(["triage: the model gpt-9 is not a Acme model, so triage uses Acme's model in Settings › Models and harnesses. Change Settings › Triage › Model and harness."]);
   });
 
   it('fails a triage in the harness the triage settings name when it is not registered', async () => {

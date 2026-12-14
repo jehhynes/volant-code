@@ -25,8 +25,8 @@ describe('resolveChoice', () => {
   });
 
   it('refuses a start no layer names a model for, saying whether the list was read, and keeps a custom ID', () => {
-    expect(resolveChoice('acme', [null, undefined, { effort: 'high' }], list)).toEqual({ error: 'No model is chosen. Choose one in Settings › Harnesses and models, then Retry.' });
-    expect(resolveChoice('acme', [{}], null)).toEqual({ error: 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Harnesses and models.' });
+    expect(resolveChoice('acme', [null, undefined, { effort: 'high' }], list)).toEqual({ error: 'No model is chosen. Choose one in Settings › Models and harnesses, then Retry.' });
+    expect(resolveChoice('acme', [{}], null)).toEqual({ error: 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Models and harnesses.' });
     expect(resolveChoice('acme', [{ model: { id: 'custom-9' }, effort: 'high' }], list)).toMatchObject({ launched: 'custom-9', effort: 'high' });
     expect(resolveChoice('acme', [{ model: { id: 'custom-9' }, effort: 'ultra' }], list)).toMatchObject({ effort: null });
   });
