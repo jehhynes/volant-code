@@ -185,7 +185,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             {view.chips}
           </div>
           {view.cancel === null ? null : (
-            <button type="button" class="draft-cancel" data-action="draft-cancel" disabled={view.cancel.disabled} onClick={view.cancel.press}>
+            <button type="button" class="dialog-button draft-cancel" data-action="draft-cancel" disabled={view.cancel.disabled} onClick={view.cancel.press}>
               Cancel
             </button>
           )}
