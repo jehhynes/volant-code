@@ -173,10 +173,15 @@ export interface ArtifactTag {
 
 /** An artifact tag: `[artifact: <path>]`, optionally with ` | title: <title>` and ` | kind: <kind>`, alone on its line, up to three spaces in. */
 const ARTIFACT_LINE = /^ {0,3}\[artifact:[ \t]*([^\]\n]+?)[ \t]*\][ \t\r]*$/i;
+/** An artifact tag that ends a line after other text, such as `Plan: [artifact: plan.md]`; a tag with text after it is prose quoting the syntax. */
+const ARTIFACT_END = /^(?! {4}| {0,3}\t)(.*\S)[ \t]+\[artifact:[ \t]*([^\]\n]+?)[ \t]*\][ \t\r]*$/i;
 /** An artifact tag still being drawn on the text's last line. */
-const OPEN_ARTIFACT = /^ {0,3}\[artifact(?::[^\]\n]*)?$/i;
+const OPEN_ARTIFACT = /(?:^ {0,3}|[ \t])\[artifact(?::[^\]\n]*)?$/i;
 
-/** A line that is a whole artifact tag, kept apart when the screen's wrapped lines are joined. */
+/**
+ * A line that is a whole artifact tag, kept apart when the screen's wrapped lines are joined. A row ending in a tag after text is not: prose
+ * can wrap just after a quoted tag.
+ */
 export const isArtifactLine = (line: string): boolean => ARTIFACT_LINE.test(line);
 /** A line that starts an artifact tag, which the screen may wrap onto the lines after it. */
 export const startsArtifactLine = (line: string): boolean => /^ {0,3}\[artifact:/i.test(line);
@@ -243,8 +248,9 @@ function spannedLines(lines: string[], fenced: boolean[]): Set<number> {
 export const folderTag = (path: string): boolean => !((path.split(/[\\/]/).pop() ?? '').lastIndexOf('.') > 0);
 
 /**
- * The artifact tags of a text, in order, and the text without their lines. Only a tag alone on its line outside
- * code counts, so a reply that quotes the tag inline or in a code block, as when it explains the rule, keeps it as text. A tag that names a
+ * The artifact tags of a text, in order, and the text without their lines. Only a tag alone on its line or ending a line outside
+ * code counts, so a reply that quotes the tag mid-sentence or in code, as when it explains the rule, keeps it as text. A tag that ends a line
+ * after other text, such as a label, leaves that text with a link to its file in place of the tag. A tag that names a
  * folder (`folderTag`) is no artifact: it stays in the text as a link to the folder, which the page opens in the Changes tab's explorer. The
  * rest of the text is kept as written, but for a blank line a removed tag would leave doubled.
  */
@@ -277,12 +283,26 @@ export function splitArtifacts(text: string): { artifacts: ArtifactTag[]; text: 
   let removed = false;
   let folders = 0;
 
-  lines.forEach((line, index) => {
-    const tag = fenced[index] || spanned.has(index) ? null : ARTIFACT_LINE.exec(line);
-    const parsed = tag === null ? null : artifactTag(tag[1]!);
+  const link = (tag: ArtifactTag): string => `[${(tag.title ?? tag.path).replace(/[[\]\\]/g, '\\$&')}](<${tag.path.replace(/[<>]/g, encodeURIComponent)}>)`;
 
-    if (parsed !== null && folderTag(parsed.path)) {
-      kept.push(`[${(parsed.title ?? parsed.path).replace(/[[\]\\]/g, '\\$&')}](<${parsed.path.replace(/[<>]/g, encodeURIComponent)}>)`);
+  lines.forEach((line, index) => {
+    const code = fenced[index] || spanned.has(index);
+    const tag = code ? null : ARTIFACT_LINE.exec(line);
+    const end = code || tag !== null ? null : ARTIFACT_END.exec(line);
+    const parsed = tag !== null ? artifactTag(tag[1]!) : end !== null ? artifactTag(end[2]!) : null;
+
+    if (parsed !== null && end !== null) {
+      // The text before the tag stays, with a link to the file in place of the tag.
+      kept.push(`${end[1]} ${link(parsed)}`);
+      removed = false;
+
+      if (folderTag(parsed.path)) {
+        folders++;
+      } else {
+        artifacts.push(parsed);
+      }
+    } else if (parsed !== null && folderTag(parsed.path)) {
+      kept.push(link(parsed));
       removed = false;
       folders++;
     } else if (parsed !== null) {

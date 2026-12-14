@@ -6,13 +6,19 @@ describe('screen tag lines', () => {
     ['[state]', isStateLine],
     ['[status]', isStateLine],
     ['[details]', isDetailsLine],
-    ['[artifact: report.md]', isArtifactLine],
   ] as const)('recognizes %s alone on a line, including at the edge of code indentation', (tag, matches) => {
     expect(matches(`   ${tag.toUpperCase()}\t`)).toBe(true);
     expect(matches(`    ${tag}`)).toBe(false);
     expect(matches(`See ${tag}`)).toBe(false);
     expect(matches(`${tag} here`)).toBe(false);
     expect(matches('[aside]')).toBe(false);
+  });
+
+  it('recognizes an artifact tag alone on a line, outside code indentation, and not one after text, which may be wrapped prose', () => {
+    expect(isArtifactLine('   [ARTIFACT: report.md]\t')).toBe(true);
+    expect(isArtifactLine('    [artifact: report.md]')).toBe(false);
+    expect(isArtifactLine('See [artifact: report.md]')).toBe(false);
+    expect(isArtifactLine('[artifact: report.md] here')).toBe(false);
   });
 
   it('recognizes the start of a wrapped artifact before the screen contains the whole tag', () => {
@@ -116,6 +122,8 @@ describe('reply tags', () => {
     expect(endsInOpenTag('Done.\n[artif')).toBe(true);
     expect(endsInOpenTag('Done.\n[artifact: D:/research/rep')).toBe(true);
     expect(endsInOpenTag('Done.\n[artifact: D:/research/report.md]')).toBe(false);
+    expect(endsInOpenTag('Done.\nPlan: [artifact: D:/research/rep')).toBe(true);
+    expect(endsInOpenTag('Done.\nPlan: [artifact: D:/research/report.md]')).toBe(false);
   });
 });
 
@@ -154,6 +162,22 @@ describe('artifact tags', () => {
 
     expect(splitArtifacts(`${code}\n\n[artifact: D:/r.md]\n\nNext.`).text).toBe(`${code}\n\nNext.`);
     expect(splitArtifacts('[artifact: D:/r.md]\n\nNext.').text).toBe('Next.');
+  });
+
+  it('reads a tag that ends a line after a label, keeping the label with a link to the file in place of the tag', () => {
+    const text = 'Done.\nRound record: [artifact: .wip/review/round-2/notes.md | title: Round 2 notes]\n- Folder: [artifact: D:/w/out/]\nNext.';
+
+    expect(splitArtifacts(text)).toEqual({
+      artifacts: [{ path: '.wip/review/round-2/notes.md', title: 'Round 2 notes', kind: null }],
+      text: 'Done.\nRound record: [Round 2 notes](<.wip/review/round-2/notes.md>)\n- Folder: [D:/w/out/](<D:/w/out/>)\nNext.',
+    });
+    expect(parseReply('Saved.\n\nPlan: [artifact: plan.md]')).toMatchObject({ opening: 'Saved.\n\nPlan: [plan.md](<plan.md>)', artifacts: [{ path: 'plan.md' }] });
+  });
+
+  it('leaves a tag ending a line as text inside a code span, a fence or a code block', () => {
+    const text = 'Write `Plan: [artifact: a.md]\nlike this` to list one.\n```\nPlan: [artifact: b.md]\n```\n    Plan: [artifact: c.md]\nWrite `Plan: [artifact: d.md]`';
+
+    expect(splitArtifacts(text)).toEqual({ artifacts: [], text });
   });
 
   it('reads a tag after a closed code block', () => {

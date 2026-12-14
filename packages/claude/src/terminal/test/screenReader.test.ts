@@ -48,7 +48,11 @@ describe('screen blocks', () => {
     // An artifact tag keeps a line of its own, its wrapped rest joined to it, so the view never shows it; one still being drawn waits.
     expect(screenBlocks(['● Report ready.', '  [artifact: D:/git/research/topic/2026-11-23/report/', '  summary.md]', '  Next.', '', '> '], all)).toEqual(['Report ready.\n[artifact: D:/git/research/topic/2026-11-23/report/ summary.md]\nNext.']);
     expect(parseReply(screenBlocks(['● Report ready.', '  [artifact: D:/r/summary.md]', '  Next.', '', '> '], all)[0]!)).toMatchObject({ opening: 'Report ready.\nNext.', primaryResponse: 'Report ready.\nNext.' });
+    // A tag ending a line after a label is read once its wrapped rest joins it; prose that wraps just after a quoted tag stays prose.
+    expect(parseReply(screenBlocks(['● Report ready.', '', '  Plan: [artifact: D:/r/plan.md | title: The', '  plan]', '', '> '], all)[0]!)).toMatchObject({ opening: 'Report ready.\n\nPlan: [The plan](<D:/r/plan.md>)', artifacts: [{ path: 'D:/r/plan.md' }] });
+    expect(parseReply(screenBlocks(['● Use [artifact: report.md]', '  here.', '', '> '], all)[0]!)).toMatchObject({ opening: 'Use [artifact: report.md] here.', artifacts: [] });
     expect(screenBlocks(['● Report ready.', '  [artifact: D:/git/research/rep', '', '> '], all)).toEqual([null]);
+    expect(screenBlocks(['● Plan: [artifact: D:/git/research/rep', '', '> '], all)).toEqual([null]);
     expect(screenBlocks(['● Done. [asi', '', '> '], all)).toEqual([null]);
     expect(screenBlocks(['● Answer', '', '> '], () => false)).toEqual([]);
   });
