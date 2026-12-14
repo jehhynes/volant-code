@@ -3,7 +3,7 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { FileIcon } from './fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
 import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
 import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
@@ -198,40 +198,17 @@ function SearchBox({ state, mode }: { state: TreeState; mode: TreeMode }): VNode
       <span class="codicon codicon-search" aria-hidden="true"></span>
       <input type="search" data-tree-search="1" value={state.query} placeholder={named} aria-label={named} onInput={(event) => handlers.search(event.currentTarget.value)} />
       {/* The tree clips its menu, so the menu fits in the tree as far as the viewport shows it; the page's own placing of menus leaves it alone. */}
-      <Menu
-        class="menu-anchor tree-options"
-        place={placeTreeMenu}
-        button={(open, toggle) => (
-          <button class={`tree-options-button${on > 0 ? ' active' : ''}`} type="button" data-action="tree-options" aria-haspopup="menu" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
-            <span class="codicon codicon-filter" aria-hidden="true"></span>
-            {on > 0 ? (
-              <span class="tree-options-count" aria-hidden="true">
-                {on}
-              </span>
-            ) : null}
-          </button>
-        )}
-      >
+      <MenuButton anchor="menu-anchor tree-options" place={placeTreeMenu} class={`tree-options-button${on > 0 ? ' active' : ''}`} action="tree-options" title={label} name={label} icon="filter" count={on}>
         {() => (
           <ul class="glass menu tree-options-menu placed-in-box" role="menu" aria-label="Search options">
             {options.map(({ name, label: text, glyph }) => (
               <li role="none">
-                <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={state[name]} data-action="tree-option" data-option={name} onClick={() => handlers.option(name)}>
-                  <span class="menu-gutter" aria-hidden="true">
-                    {state[name] ? <span class="codicon codicon-check"></span> : null}
-                  </span>
-                  <span class="title">{text}</span>
-                  {glyph === null ? null : (
-                    <span class="menu-note" aria-hidden="true">
-                      {glyph}
-                    </span>
-                  )}
-                </button>
+                <MenuRow check="box" checked={state[name]} action="tree-option" data={{ 'data-option': name }} label={text} note={glyph === null ? undefined : <span aria-hidden="true">{glyph}</span>} onClick={() => handlers.option(name)} />
               </li>
             ))}
           </ul>
         )}
-      </Menu>
+      </MenuButton>
     </div>
   );
 }

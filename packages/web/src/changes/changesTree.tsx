@@ -1,6 +1,6 @@
 import { RepositoryTree, ToggleRow, TreeHandlersContext, TreeRow } from '../files/repositoryTree.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton } from '../shell/menu.js';
 import { baseName, dirName, matches, isOpen, sameRange, UNCOMMITTED } from '../files/repositoryModel.js';
 import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js';
 // The trees of the Changes and Files tabs: the repository and worktree and a
@@ -82,15 +82,11 @@ function PointMenu({ point, close }: { point: string; close: () => void }): VNod
 /** The row's menu hangs under its button, where its CSS puts it. */
 const inRow = (): void => undefined;
 
-function MenuButton({ point, label }: { point: string; label: string }): VNode {
+function PointMore({ point, label }: { point: string; label: string }): VNode {
   return (
-    <Menu as="span" class="tree-more" place={inRow} closeOn={point} button={(open, toggle) => (
-      <button class="tree-link icon" type="button" data-action="tree-menu" data-point={point} aria-haspopup="menu" aria-expanded={open} aria-label={`More for ${label}`} title="More" onClick={toggle}>
-        <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-      </button>
-    )}>
+    <MenuButton as="span" anchor="tree-more" place={inRow} closeOn={point} look="icon" class="tree-link" action="tree-menu" data={{ 'data-point': point }} name={`More for ${label}`} title="More" icon="ellipsis">
       {(close) => <PointMenu point={point} close={close} />}
-    </Menu>
+    </MenuButton>
   );
 }
 
@@ -130,7 +126,7 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
         onClick={() => handlers.range(range)}
         onToggle={() => tree.toggle(key, sha)}
       >
-        <MenuButton point={sha} label={short(sha)} />
+        <PointMore point={sha} label={short(sha)} />
       </TreeRow>
       {!open ? null : peek === undefined || peek === 'loading' ? (
         <p class="tree-note" style={`--depth: ${depth + 1}`}>
@@ -436,7 +432,7 @@ function LinkTools({ link, state }: { link: StackLink; state: TreeState }): VNod
   return (
     <>
       {link.forkPoint === null ? null : <RangeLink range={{ from: link.forkPoint, to: 'worktree' }} title={`Show every change since ${link.name}`} disabled={!link.actions.diffSince} />}
-      {link.forkPoint === null ? null : <MenuButton point={link.forkPoint} label={link.name} />}
+      {link.forkPoint === null ? null : <PointMore point={link.forkPoint} label={link.name} />}
       {link.pr === undefined ? null : (
         <a class="tree-link" href={link.pr.url} target="_blank" rel="noopener noreferrer" title={`Pull request #${link.pr.number}, ${link.pr.state}`}>
           #{link.pr.number}

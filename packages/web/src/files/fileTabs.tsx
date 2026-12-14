@@ -2,7 +2,7 @@
 import { FileIcon } from './fileIcons.js';
 import { filePath, LocalTabButton, localTabName } from './localFiles.js';
 import type { LocalFiles, LocalFilesView, LocalTab } from './localFiles.js';
-import { MenuRow } from '../tabs/strip.js';
+import { MenuRow } from '../shell/menu.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind, TabView } from '../tabs/tabs.js';
 import { routeWith, whole } from '../shell/route.js';
@@ -39,7 +39,7 @@ export function fileStrip(files: () => Pick<LocalFilesView, 'tabs' | 'open'>, ac
             const name = localTabName(file);
             const dir = file.entry.state === 'ok' && file.entry.data.kind === 'dir';
 
-            return <MenuRow attrs={{ 'data-action': 'local-tab', 'data-local': String(file.id) }} icon={dir ? <span class="codicon codicon-folder" /> : <FileIcon path={path} />} label={name} type={dir ? 'folder' : 'file'} title={path} onClick={() => actions.open(file)} />;
+            return <MenuRow note="" action="local-tab" data={{ 'data-local': String(file.id) }} icon={dir ? 'folder' : <FileIcon path={path} />} label={name} type={dir ? 'folder' : 'file'} title={path} onClick={() => actions.open(file)} />;
           },
         };
       });

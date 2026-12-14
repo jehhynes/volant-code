@@ -10,7 +10,7 @@ import { rendererOf } from './fileRenderers.js';
 import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
 import { openMarkdownWindow } from './markdownWindow.js';
 import { copyText } from '../shell/clipboard.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton } from '../shell/menu.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
@@ -118,11 +118,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
         wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap', onClick: handlers.wrap } : null}
         open={kind === 'markdown' && !code ? 'window' : raw === null ? null : { href: raw }}
       />
-      <Menu as="span" class="file-more-anchor" place={underBar} rows=".menu-option" closeOn={file.path} button={(open, toggle) => (
-        <button class={`icon file-more${open ? ' open' : ''}`} type="button" data-action="file-more" title="File actions" aria-label="File actions" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-        </button>
-      )}>
+      <MenuButton as="span" anchor="file-more-anchor" place={underBar} rows=".menu-option" closeOn={file.path} look="icon" class="file-more" action="file-more" name="File actions" title="File actions" icon="ellipsis">
         {(close) => (
           <div class="glass changes-menu file-more-menu" role="menu" aria-label="File actions">
             {menu.map((item) => row(item.action, item.icon, item.label, item.run, close, undefined, item.phone))}
@@ -141,7 +137,7 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
                 )}
           </div>
         )}
-      </Menu>
+      </MenuButton>
     </span>
   );
 }

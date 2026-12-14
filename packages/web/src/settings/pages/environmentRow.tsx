@@ -7,7 +7,7 @@ import type { EnvironmentInfo } from '@volant/shared/routes/settingsRoutes';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { ICON_LABELS, MachineIcon } from '../../connection/machineIcon.js';
 import type { Machine } from '../../connection/machineIcon.js';
-import { Menu } from '../../shell/menu.js';
+import { MenuButton, MenuRow } from '../../shell/menu.js';
 import { Caption, ValueRow } from '../fieldRows.js';
 
 export function EnvironmentBlock({ machine, environment, error, choose }: { machine: Machine | null; environment: EnvironmentInfo | undefined; error: string | null; choose(icon: EnvironmentIcon): void }): VNode {
@@ -41,39 +41,23 @@ function EnvironmentRow({ machine, error, choose }: { machine: Machine; error: s
       <Caption id="settings-environment" label="This environment" help="Its machine name, and the icon every device shows for it. A new icon applies at once." />
       <div class="settings-input environment-row-value">
         <span class="environment-row-name">{machine.name}</span>
-        <Menu
-          as="span"
-          class="menu-anchor"
-          button={(open, toggle) => (
-            <button type="button" class="dialog-select settings-select environment-icon" data-action="environment-icon" aria-haspopup="menu" aria-expanded={open} aria-label={`Icon: ${ICON_LABELS[machine.icon]}`} onClick={(event) => toggle(event)}>
-              <MachineIcon icon={machine.icon} />
-              <span class="environment-icon-label">{ICON_LABELS[machine.icon]}</span>
-              <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
-            </button>
-          )}
-        >
-          {(close) => (
-            <div class="menu glass" role="menu" aria-label="Icon">
-              {ENVIRONMENT_ICONS.map((icon) => (
-                <button
-                  type="button"
-                  class="menu-row"
-                  role="menuitemradio"
-                  aria-checked={icon === machine.icon}
-                  data-value={icon}
-                  onClick={() => {
-                    close(true);
-                    choose(icon);
-                  }}
-                >
-                  <span class="menu-gutter" aria-hidden="true">{icon === machine.icon ? <span class="codicon codicon-check"></span> : null}</span>
-                  <MachineIcon icon={icon} />
-                  <span class="title">{ICON_LABELS[icon]}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </Menu>
+        <MenuButton as="span" look="select" class="settings-select environment-icon" action="environment-icon" name={`Icon: ${ICON_LABELS[machine.icon]}`} menuName="Icon" icon={<MachineIcon icon={machine.icon} />} label={ICON_LABELS[machine.icon]} chevron="flips" menu="">
+          {(close) =>
+            ENVIRONMENT_ICONS.map((icon) => (
+              <MenuRow
+                check="radio"
+                checked={icon === machine.icon}
+                data={{ 'data-value': icon }}
+                lead={<MachineIcon icon={icon} />}
+                label={ICON_LABELS[icon]}
+                onClick={() => {
+                  close(true);
+                  choose(icon);
+                }}
+              />
+            ))
+          }
+        </MenuButton>
       </div>
       {error === null ? null : (
         <div class="settings-row-errors">

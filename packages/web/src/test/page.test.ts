@@ -134,8 +134,8 @@ describe('question cards in replies', () => {
     const shell = stylesheet(readFileSync(join(__dirname, '../shell/shell.css'), 'utf8'));
 
     expect(page).toContain('.tab :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 -4px 0 calc(4px - 6px - var(--vc-unread-dot)); box-shadow: 0 0 0 1.5px var(--vc-tab-strip); }');
-    expect(page).toContain('.tab:is(.selected, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }');
-    expect(page).toContain('@media (hover: hover) { .tab:hover :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); } }');
+    expect(page).toContain('.tab.selected :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }');
+    expect(page).toContain('@media (hover: hover) { .tab:hover:not(.tab-more-button) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); } }');
     expect(page).not.toContain('.tab-label + .unread-dot');
     expect(page).not.toMatch(/\.tab(:has\([^)]*\))? > \.unread-dot/);
     expect(page).not.toContain('.status-new');

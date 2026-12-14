@@ -1,7 +1,7 @@
 // The conversation's header: the selected work item's session dropdown and the row's actions.
 import type { ComponentChildren, VNode } from 'preact';
 import { useContext, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Menu, placeInView } from '../shell/menu.js';
+import { Menu, MenuButton, MenuRow, placeInView } from '../shell/menu.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { sessionIcon } from '@volant/domain/list/group';
 import { SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
@@ -72,17 +72,6 @@ export interface RowMenuActions {
 
 export const RowMenuActionsContext = handlersContext<RowMenuActions>('A row menu');
 
-/** A row menu's item: a `menu-row` button that runs `press` with the row's handlers. */
-function MenuItem({ attrs, press, disabled, title, children }: { attrs: Record<string, string>; press: (actions: RowMenuActions, event: MouseEvent) => void; disabled: boolean; title: string | undefined; children: ComponentChildren }) {
-  const actions = RowMenuActionsContext.use();
-
-  return (
-    <button type="button" role="menuitem" {...attrs} disabled={disabled} title={title} onClick={(event) => press(actions, event)}>
-      {children}
-    </button>
-  );
-}
-
 /** What a row's menu and main control read of the page: whether an action runs, or the page is offline and could not send one (the operator's decision: no queue). */
 export interface RowMenuState {
   acting: boolean;
@@ -114,28 +103,26 @@ export const hasRowMenu = (row: PageRow, list = true): boolean => row.actions.le
  * links, more than two of them in an Open link submenu, open while `links.open`), then the controls that ask first; empty when the row offers none. Each item names its
  * row, so a pool ticket's menu in the list runs as the header's does. An item chosen closes the menu (`close`) before it runs.
  */
-export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: boolean; toggle(): void }, close: () => void, startLabel: (row: string, list?: boolean) => string | null = () => 'Start', list = false): VNode[] {
+export function menuRows(row: PageRow, menuState: RowMenuState, links: { open: boolean; toggle(): void }, close: () => void, handlers: RowMenuActions, list: boolean): VNode[] {
   const actions = row.actions;
   const commands = row.opens;
   const key = rowKey(row);
-  const item = (attrs: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes = ''): VNode => (
+  const item = ({ title, ...attrs }: Record<string, string>, press: (actions: RowMenuActions, event: MouseEvent) => void, icon: string | null, label: string, after: ComponentChildren = null, classes?: string): VNode => (
     <li role="none">
-      <MenuItem attrs={{ class: `menu-row${classes === '' ? '' : ` ${classes}`}`, 'data-row': key, ...attrs }} press={press} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? attrs['title']}>
-        <span class="menu-gutter" aria-hidden="true">{icon === null ? null : <span class={`codicon codicon-${icon}`}></span>}</span>
-        <span class="title">{label}</span>
+      <MenuRow class={classes} data={{ 'data-row': key, ...attrs }} disabled={waiting(menuState)} title={offlineTitle(menuState) ?? title} icon={icon ?? undefined} label={label} onClick={(event) => press(handlers, event)}>
         {after}
-      </MenuItem>
+      </MenuRow>
     </li>
   );
   const chosen = (press: (actions: RowMenuActions, event: MouseEvent) => void) => (on: RowMenuActions, event: MouseEvent): void => {
     close();
     press(on, event);
   };
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (startLabel(key, list) ?? action.label) : action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, chosen((on) => on.act(key, action.id, list)), action.icon, action.id === 'start' ? (handlers.startLabel(key, list) ?? action.label) : action.label);
   // Start is followed by Start with options…, which opens its start draft, a pool ticket's in the conversation's place; no Start shows while a
   // start of it is on its way.
   const started = (one: PageAction): VNode[] =>
-    one.id !== 'start' ? [act(one)] : startLabel(key, list) === null ? [] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
+    one.id !== 'start' ? [act(one)] : handlers.startLabel(key, list) === null ? [] : [act(one), item({ 'data-action': 'start-options' }, chosen((on) => on.startWithOptions(key)), 'settings', 'Start with options…')];
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).flatMap(started);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
@@ -191,7 +178,7 @@ export function RowMenu({ row, menuState, close, class: classes, label, focusabl
 
   return (
     <ul ref={list} class={classes} role="menu" aria-label={label} tabIndex={focusable ? -1 : undefined}>
-      {menuRows(row, menuState, { open: links, toggle: () => setLinks(!links) }, close, RowMenuActionsContext.use().startLabel, inList)}
+      {menuRows(row, menuState, { open: links, toggle: () => setLinks(!links) }, close, RowMenuActionsContext.use(), inList)}
     </ul>
   );
 }
@@ -221,19 +208,11 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
           <span class="row-main-label">{label}</span>
         </button>
       )}
-      <Menu
-        class="menu-anchor actions-anchor"
-        closeOn={closeOn}
-        button={(open, toggle) => (
-          <button type="button" class="actions" data-action="actions" onClick={toggle} aria-haspopup="menu" aria-expanded={open} title="Work item actions" aria-label="Work item actions">
-            <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-          </button>
-        )}
-      >
+      <MenuButton anchor="menu-anchor actions-anchor" closeOn={closeOn} class="actions" action="actions" name="Work item actions" title="Work item actions" icon="ellipsis">
         {(close) =>
           row === null ? null : <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label="Work item actions" />
         }
-      </Menu>
+      </MenuButton>
     </>
   );
 }
@@ -415,21 +394,16 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
       </>}
       <Separator />
       <li role="none">
-        <button
-          type="button"
-          class="menu-row new-row"
-          role="menuitem"
-          data-action="new-conversation"
+        <MenuRow
+          class="new-row"
+          action="new-conversation"
+          icon="add"
+          label="New session in this work item…"
           onClick={() => {
             close();
             actions.newSession();
           }}
-        >
-          <span class="menu-gutter" aria-hidden="true">
-            <span class="codicon codicon-add"></span>
-          </span>
-          <span class="title">New session in this work item…</span>
-        </button>
+        />
       </li>
     </ul>
   );

@@ -6,7 +6,7 @@ import { byChange, changedAt } from '../files/artifactState.js';
 import { FileIcon } from '../files/fileIcons.js';
 import { FileTab } from '../files/localFiles.js';
 import { timeAgo as ago } from '@volant/shared/time';
-import { MenuRow } from './strip.js';
+import { MenuRow } from '../shell/menu.js';
 import { FIT_REST } from './tabs.js';
 import type { PaneContext, StripKind, TabKind, TabPane, TabView } from './tabs.js';
 
@@ -33,7 +33,7 @@ function ArtifactTab({ artifact, selected, unread, now, input }: { artifact: Art
 
 /** The row of More for an artifact, aged by its last change or announcement (`changedAt`), the order More lists it in; marked while its tab is selected. */
 function artifactRow(artifact: ArtifactView, unread: boolean, selected: boolean, now: number, input: ArtifactsStripInput): VNode {
-  return <MenuRow attrs={{ 'data-action': 'artifact', 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifactIconPath(artifact)} />} label={artifact.title} type={artifactType(artifact).name} note={ago(changedAt(artifact), now)} unread={unread} selected={selected} title={artifact.file ?? artifact.path} />;
+  return <MenuRow action="artifact" data={{ 'data-path': artifact.path }} onClick={() => input.show(artifact.path)} icon={<FileIcon path={artifactIconPath(artifact)} />} label={artifact.title} type={artifactType(artifact).name} note={ago(changedAt(artifact), now)} unread={unread} selected={selected} title={artifact.file ?? artifact.path} />;
 }
 
 /**

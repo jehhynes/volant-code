@@ -5,7 +5,8 @@ import type { FrameLink } from './linkTab.js';
 import { SourceLogo } from '../list/listHeader.js';
 import type { SourceIcon } from '@volant/shared/routes/listHeaderRoutes';
 import { linkColor } from '../list/list.js';
-import { fixedTab, MenuRow } from './strip.js';
+import { fixedTab } from './strip.js';
+import { MenuRow } from '../shell/menu.js';
 import { FIT_REST } from './tabs.js';
 import type { StripKind, TabKind, TabPane, TabView } from './tabs.js';
 import { routeWith } from '../shell/route.js';
@@ -70,7 +71,7 @@ export function linksStrip(input: LinksStripInput): StripKind {
           closable: true,
           subject: link.url,
           tab: () => LinkTab({ link, selected, icons: input.icons(), input }),
-          row: () => <MenuRow attrs={{ 'data-action': 'iframe-open', 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={`${link.name} · ${link.url}`} onClick={() => input.open(link.url)} />,
+          row: () => <MenuRow note="" action="iframe-open" data={{ 'data-url': link.url }} icon={<LinkIcon link={link} icons={input.icons()} />} label={link.label} type="link" title={`${link.name} · ${link.url}`} onClick={() => input.open(link.url)} />,
         };
       });
     },

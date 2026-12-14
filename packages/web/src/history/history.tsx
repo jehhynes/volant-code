@@ -7,7 +7,6 @@ import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, Histor
 import { fullTime } from '../shell/formatTime.js';
 import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
 import { timeAt, timeAgo as ago } from '@volant/shared/time';
-import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
@@ -20,7 +19,7 @@ import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { FiltersButton, Menu } from '../shell/menu.js';
+import { filtersLook, MenuButton, MenuRow, PopupButton, UnreadDot } from '../shell/menu.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
 /** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
@@ -816,18 +815,7 @@ function FilterBox({ ui }: { ui: HistoryUi }) {
 function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonly HistoryCategory[]; phone: boolean }) {
   const actions = HistoryActionsContext.use();
   const hidden = ui.hidden.length;
-  const filters = (open: boolean, onClick: (event: Event) => void) => (
-    <FiltersButton
-      count={hidden}
-      counted="hidden"
-      open={open}
-      popup={phone ? 'dialog' : 'menu'}
-      onClick={onClick}
-      class="filters-button"
-      action="history-chips"
-      title={hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden`}
-    />
-  );
+  const filters = { ...filtersLook('filters-button', hidden, 'hidden'), action: 'history-chips', title: hidden === 0 ? 'Choose the types of entry to show' : `${hidden} ${hidden === 1 ? 'type' : 'types'} of entry hidden` };
 
   return (
     <div class="hist-toolbar">
@@ -837,11 +825,11 @@ function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonl
       <div class="hist-filter-row">
         <FilterBox ui={ui} />
         {phone ? (
-          filters(ui.chips, () => actions.chips())
+          <PopupButton {...filters} popup="dialog" open={ui.chips} onClick={() => actions.chips()} />
         ) : (
-          <Menu as="span" class="hist-filters-anchor" button={filters}>
+          <MenuButton as="span" anchor="hist-filters-anchor" {...filters}>
             {(close) => <FiltersMenu ui={ui} categories={categories} close={close} />}
-          </Menu>
+          </MenuButton>
         )}
       </div>
     </div>
@@ -859,39 +847,14 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
   return (
     <div class="menu glass hist-filters-menu" role="menu" aria-label="Timeline filters">
       <p class="menu-head">SHOW</p>
-      {categories.map(({ key: category, label, icon }) => {
-        const on = !ui.hidden.includes(category);
-
-        return (
-          <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={on} data-action="history-chip" data-category={category} onClick={() => actions.chip(category)}>
-            <span class="menu-gutter" aria-hidden="true">
-              {on ? <span class="codicon codicon-check"></span> : null}
-            </span>
-            <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-            <span class="title">{label}</span>
-          </button>
-        );
-      })}
+      {categories.map(({ key: category, label, icon }) => (
+        <MenuRow check="box" checked={!ui.hidden.includes(category)} action="history-chip" data={{ 'data-category': category }} lead={<span class={`codicon codicon-${icon}`} aria-hidden="true"></span>} label={label} onClick={() => actions.chip(category)} />
+      ))}
       <div class="menu-separator" role="separator"></div>
-      <button type="button" class="menu-row" role="menuitem" data-action="history-all" data-all="open" onClick={then(() => actions.all(true))}>
-        <span class="menu-gutter" aria-hidden="true">
-          <span class="codicon codicon-expand-all"></span>
-        </span>
-        <span class="title">Expand all</span>
-      </button>
-      <button type="button" class="menu-row" role="menuitem" data-action="history-all" data-all="close" onClick={then(() => actions.all(false))}>
-        <span class="menu-gutter" aria-hidden="true">
-          <span class="codicon codicon-collapse-all"></span>
-        </span>
-        <span class="title">Collapse all</span>
-      </button>
+      <MenuRow action="history-all" data={{ 'data-all': 'open' }} icon="expand-all" label="Expand all" onClick={then(() => actions.all(true))} />
+      <MenuRow action="history-all" data={{ 'data-all': 'close' }} icon="collapse-all" label="Collapse all" onClick={then(() => actions.all(false))} />
       <div class="menu-separator" role="separator"></div>
-      <button type="button" class="menu-row" role="menuitem" data-action="history-reset" disabled={ui.hidden.length === 0} onClick={then(actions.resetChips)}>
-        <span class="menu-gutter" aria-hidden="true">
-          <span class="codicon codicon-discard"></span>
-        </span>
-        <span class="title">Reset filters</span>
-      </button>
+      <MenuRow action="history-reset" disabled={ui.hidden.length === 0} icon="discard" label="Reset filters" onClick={then(actions.resetChips)} />
     </div>
   );
 }

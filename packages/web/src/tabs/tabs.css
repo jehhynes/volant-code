@@ -30,8 +30,8 @@
      margins cancel its width and the gap before it, so it reaches 4 px past the icon and changes neither the tab's width nor
      where its label or close mark sits. */
   & :is(.codicon, .file-icon) + .unread-dot { flex: none; position: relative; top: -7px; margin: 0 calc(-1 * var(--vc-space)) 0 calc(var(--vc-space) - var(--vc-gap-inline) - var(--vc-unread-dot)); box-shadow: 0 0 0 1.5px var(--vc-tab-strip); }
-  &:is(.selected, .open) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }
-  @media (hover: hover) { &:hover :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); } }
+  &.selected :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); }
+  @media (hover: hover) { &:hover:not(.tab-more-button) :is(.codicon, .file-icon) + .unread-dot { box-shadow: 0 0 0 1.5px var(--vc-tab-surface); } }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */
     --vc-tab-close-room: 50px;
@@ -89,10 +89,20 @@
   }
 }
 .tab.panel-max { flex: none; min-width: var(--vc-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--vc-button-padding-x-compact); border-right: none; cursor: pointer; }
-/* The maximize button is no tab: it keeps the strip's background when focused or pressed, so it never looks chosen, shows the focus outline
-   alone for the keyboard, and takes an icon button's hover where the pointer can hover. */
-.tab.panel-max, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }
-@media (hover: hover) { .tab.panel-max:hover { background: var(--vc-toolbar-hover); } }
+/* More and the maximize button are no tabs but icon buttons in a tab's cell: the cell keeps the strip's colour whether focused, pressed or open,
+   so it never looks chosen, and the icon takes an icon button's rounded fill inset in the cell while hovered, pressed or open (operator report
+   2026-12-13), 24 px with a mouse and 34 px on touch, as a bar's controls are drawn. */
+.tab:is(.tab-more-button, .panel-max) { isolation: isolate;
+  &, &:is(:focus, :active) { background: transparent; }
+  @media (hover: hover) { &:hover { background: transparent; } }
+  &::before { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border-radius: var(--vc-radius-control); transform: translate(-50%, -50%);
+    @media (hover: none), (pointer: coarse) { width: calc(var(--vc-space) * 8.5); height: calc(var(--vc-space) * 8.5); }
+  }
+  @media (hover: hover) { &:hover::before { background: var(--vc-toolbar-hover); } }
+  &:is(:active, [aria-expanded="true"]) { color: var(--vc-foreground);
+    &::before { background: var(--vc-toolbar-hover); }
+  }
+}
 /* A link tab's icon: its link's glyph, drawn as a codicon class draws it, so the tab's text stays its label, in its pill's colour; a source's
    mark at a tab icon's size. */
 .link-icon[data-glyph]::before { content: attr(data-glyph); }

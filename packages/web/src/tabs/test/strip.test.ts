@@ -64,7 +64,7 @@ describe('the artifact tabs', () => {
     expect([...menu.children].map((row) => (row as HTMLElement).dataset['path'] ?? (row as HTMLElement).dataset['side'] ?? row.className)).toEqual(['console', 'menu-separator', 'chat/a7.md', 'chat/a6.md', 'chat/a5.md', 'chat/a4.md', 'chat/a3.md', 'chat/a2.md', 'chat/a1.md', 'chat/a0.md']);
     // Console's row is drawn as its tab, by its icon and label, and chooses it as the tab does.
     expect(menu.querySelector('[data-side="console"] .codicon-terminal')).not.toBeNull();
-    expect(menu.querySelector('[data-side="console"]')!.getAttribute('aria-label')).toBe('Console');
+    expect(menu.querySelector('[data-side="console"]')!.textContent).toBe('Console');
     // With only artifact tabs hidden, no separator.
     const artifactsOnly = parse(html(drawSideSwitch('history', state, false, { history: true, openArtifactPath: null, fit: room(3), now: 2_000 }, false), '.tab-more-button')).querySelector('.tab-menu')!;
 
@@ -316,9 +316,11 @@ describe('the tab strip on a narrow screen', () => {
     expect(changes).not.toContain('.changes-bar > button[data-action="changes-wrap"]');
   });
 
-  it('keeps the strip background on a focused or pressed maximize button instead of the chosen tab\'s', () => {
-    expect(css).toContain('.tab.panel-max, .tab.panel-max:focus, .tab.panel-max:active { background: var(--vc-tab-strip); }');
-    expect(css).toContain('@media (hover: hover) { .tab.panel-max:hover { background: var(--vc-toolbar-hover); } }');
+  it('keeps the strip background on a focused, pressed or open maximize and More button, filling only an inset round its icon', () => {
+    expect(css).toContain('.tab:is(.tab-more-button, .panel-max), .tab:is(.tab-more-button, .panel-max):is(:focus, :active) { background: transparent; }');
+    expect(css).toContain('@media (hover: hover) { .tab:is(.tab-more-button, .panel-max):hover { background: transparent; } }');
+    expect(css).toContain('@media (hover: hover) { .tab:is(.tab-more-button, .panel-max):hover::before { background: var(--vc-toolbar-hover); } }');
+    expect(css).toContain('.tab:is(.tab-more-button, .panel-max):is(:active, [aria-expanded="true"])::before { background: var(--vc-toolbar-hover); }');
     // The keyboard's focus shows as the outline every tab has.
     expect(css).toContain('.tab:focus-visible { outline: 1px solid var(--vc-focus);');
   });

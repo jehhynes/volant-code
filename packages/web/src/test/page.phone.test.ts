@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
 import { Markup, renderMarkdown } from '../markdown/markdown.js';
 import { menuRows, rowMenuState } from '../conversation/header.js';
+import type { RowMenuActions } from '../conversation/header.js';
 import { html } from './html.js';
 import { composerMax } from '../conversation/composer.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
@@ -229,7 +230,7 @@ describe('the page on a phone', () => {
       const row = { workItemId: 1, ticketId: null, ticket: 'gh 1', url: '', links: [], actions: [{ id: 'stop', label: 'Stop session', icon: 'debug-stop', group: 'state' } as PageAction, main], opens: [], history: null } as unknown as PageRow;
       const host = document.createElement('ul');
 
-      host.innerHTML = html(menuRows(row, rowMenuState(false, null), { open: false, toggle: () => {} }, () => {}));
+      host.innerHTML = html(menuRows(row, rowMenuState(false, null), { open: false, toggle: () => {} }, () => {}, { startLabel: () => 'Start' } as unknown as RowMenuActions, false));
       expect(host.querySelector('[data-action="row-action"] .title')?.textContent).toBe(label);
     }
   });

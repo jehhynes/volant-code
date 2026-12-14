@@ -277,7 +277,8 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 /* A start draft's Environment and Playbook chips, each name cut short, and the prompt strip above its box (startDraft.tsx): one line, or the whole prompt capped
    and scrolling with Edit prompt. */
 .start-chip { max-width: 16em;
-  & > .start-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  /* Its text sits as it did before it took the bar dropdown's label, which menu.css, later in the page, lines up apart. */
+  &.bar-dropdown > .bar-dropdown-label { line-height: 1; }
 }
 .start-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) var(--vc-gap-inline); box-sizing: border-box; margin: 0 0 calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); background: var(--vc-input); font-size: var(--vc-text-secondary);
   & .mp-link { flex: none; }

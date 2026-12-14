@@ -27,7 +27,7 @@ import { Table } from './pages/playbooks.js';
 import { ProjectTile } from '../list/projectsMenu.js';
 import type { ProjectLook } from '../list/listState.js';
 import { tileLetter } from '@volant/shared/list/workLook';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView, projectPage } from './settingsModel.js';
 import { HelpTip } from './helpTip.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
@@ -395,59 +395,37 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
 
   return (
     <div class="settings-nav-project">
-    <Menu
-      as="span"
-      class="menu-anchor settings-project-anchor"
-      button={(open, toggle) => (
-        <button type="button" class="quiet-chip" data-action="settings-project" aria-haspopup="menu" aria-expanded={open} title={`Project: ${name}`} aria-label={`Project: ${name}`} onClick={(event) => toggle(event)}>
-          <ProjectTile project={look} size="menu" />
-          <span class="quiet-chip-label">{name}</span>
-          <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
-        </button>
-      )}
-    >
-      {(close) => (
-        <div class="menu glass project-menu" role="menu" aria-label="Project">
-          {choices.map((key) => (
-            <button
-              type="button"
-              class="menu-row"
-              role="menuitemradio"
-              aria-checked={key === picked}
-              data-value={key}
-              onClick={() => {
-                close(true);
-                on.pickProject(key);
-              }}
-            >
-              <span class="menu-gutter" aria-hidden="true">{key === picked ? <span class="codicon codicon-check"></span> : null}</span>
-              <ProjectTile project={projectLook(state, key)} size="menu" />
-              <span class="title">{projectLook(state, key).name}</span>
-            </button>
-          ))}
-          {state.local
-            ? [
-                <div class="menu-separator" role="separator"></div>,
-                <button
-                  type="button"
-                  class="menu-row"
-                  role="menuitem"
-                  data-action="settings-new-project"
-                  onClick={() => {
-                    close(true);
-                    on.navigate('new-project');
-                  }}
-                >
-                  <span class="menu-gutter" aria-hidden="true">
-                    <span class="codicon codicon-add"></span>
-                  </span>
-                  <span class="title">New project…</span>
-                </button>,
-              ]
-            : null}
-        </div>
-      )}
-    </Menu>
+    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={`Project: ${name}`} name={`Project: ${name}`} menuName="Project" icon={<ProjectTile project={look} size="menu" />} label={name} chevron="flips" menu="project-menu">
+      {(close) => [
+        choices.map((key) => (
+          <MenuRow
+            check="radio"
+            checked={key === picked}
+            data={{ 'data-value': key }}
+            lead={<ProjectTile project={projectLook(state, key)} size="menu" />}
+            label={projectLook(state, key).name}
+            onClick={() => {
+              close(true);
+              on.pickProject(key);
+            }}
+          />
+        )),
+        state.local
+          ? [
+              <div class="menu-separator" role="separator"></div>,
+              <MenuRow
+                action="settings-new-project"
+                icon="add"
+                label="New project…"
+                onClick={() => {
+                  close(true);
+                  on.navigate('new-project');
+                }}
+              />,
+            ]
+          : null,
+      ]}
+    </MenuButton>
     </div>
   );
 }

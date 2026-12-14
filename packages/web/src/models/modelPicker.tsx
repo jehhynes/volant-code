@@ -4,12 +4,10 @@
 // a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Harnesses and
 // models, whose Models switches add it to the list.
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
-import { ModalFrame } from '../dialogs/modalFrame.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
-import { isPhone } from '../shell/layout.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton } from '../shell/menu.js';
 import { choiceText, effortLabel, modelOf, pickerGroups, picked, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
 
@@ -81,7 +79,7 @@ function baseOf(harness: string | undefined, inherited: Inherited | null, scope:
 const isEmpty = (value: ModelPreference): boolean => value.harness === undefined && value.model === undefined && value.effort === undefined && value.speed === undefined;
 
 /** The closed field: the harness's mark, the model, its effort and speed, and in a form the harness's name. */
-function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
+function Closed({ props }: { props: ModelPickerProps }) {
   const { value, inherited, harnesses, scope, variant = 'field' } = props;
   const shown = effective(value, inherited, scope, props.defaults);
   const text = choiceText(shown, harnesses);
@@ -104,8 +102,6 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
       </span>
       {warning === null ? null : <span class="codicon codicon-warning mp-warn" title={warning} aria-label={warning}></span>}
-      {/* The composer's chip is plain text, as a chat app's model name is: no chevron; nor has a label that opens nothing. */}
-      {variant === 'chip' || props.readOnly !== undefined ? null : <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>}
     </>
   );
 }
@@ -113,58 +109,45 @@ function Closed({ props, open }: { props: ModelPickerProps; open: boolean }) {
 /** The selector: its field and, open, its list; a plain label while nothing can be chosen. */
 export function ModelPicker(props: ModelPickerProps) {
   const { variant = 'field', disabled = false } = props;
-  const [sheet, setSheet] = useState(false);
   // While a pick's question waits, the sheet shows no Done beside it: the question's Cancel and go button are its two ways out.
   const [asking, setAsking] = useState(false);
-  // However the sheet closes, a question it held goes with it.
-  const shut = (): void => {
-    setAsking(false);
-    setSheet(false);
-  };
   const label = 'Harness and model';
   const buttonClass = variant === 'chip' ? 'bar-dropdown mp-field mp-chip-field' : 'dialog-select mp-field';
 
   if (props.readOnly !== undefined) {
     return (
       <span id={props.id} class={`${buttonClass} mp-label`} title={props.readOnly} data-action="model-picker">
-        <Closed props={props} open={false} />
+        <Closed props={props} />
       </span>
     );
   }
 
-  if (isPhone()) {
-    return (
-      <>
-        <button type="button" id={props.id} class={buttonClass} aria-label={label} aria-haspopup="dialog" aria-expanded={sheet} disabled={disabled} data-action="model-picker" onClick={() => setSheet(true)}>
-          <Closed props={props} open={sheet} />
-        </button>
-        {sheet ? (
-          <ModalFrame title={label} titleId="mp-sheet-title" dismiss={shut} escape={shut} wide="mp-sheet" close buttons={asking ? undefined : <button type="button" class="dialog-button primary" onClick={shut}>Done</button>}>
-            <PickerBody props={props} close={shut} asking={setAsking} />
-          </ModalFrame>
-        ) : null}
-      </>
-    );
-  }
-
   return (
-    <Menu
+    <MenuButton
       as="span"
-      class={`menu-anchor mp-anchor mp-as-${variant}`}
+      anchor={`menu-anchor mp-anchor mp-as-${variant}`}
       rows={ROWS}
-      button={(open, toggle) => (
-        <button type="button" id={props.id} class={`${buttonClass}${open ? ' open' : ''}`} aria-label={label} aria-haspopup="menu" aria-expanded={open} disabled={disabled} data-action="model-picker" onClick={(event) => toggle(event)}>
-          <Closed props={props} open={open} />
-        </button>
-      )}
+      class={buttonClass}
+      id={props.id}
+      name={label}
+      action="model-picker"
+      disabled={disabled}
+      face={<Closed props={props} />}
+      // The composer's chip is plain text, as a chat app's model name is: no chevron.
+      chevron={variant === 'chip' ? 'none' : 'flips'}
+      sheet={{ title: label, class: 'mp-sheet', buttons: (close) => (asking ? undefined : <button type="button" class="dialog-button primary" onClick={close}>Done</button>) }}
     >
-      {(close) => (
-        // The composer's chip opens its list above it, right edges lined up, so the list stays over the conversation (`opens-up`).
-        <div class={`menu glass mp-menu${variant === 'chip' ? ' opens-up' : ''}`} role="menu" aria-label={label}>
-          <PickerBody props={props} close={() => close(true)} />
-        </div>
-      )}
-    </Menu>
+      {(close, inSheet) =>
+        inSheet ? (
+          <PickerBody props={props} close={close} asking={setAsking} />
+        ) : (
+          // The composer's chip opens its list above it, right edges lined up, so the list stays over the conversation (`opens-up`).
+          <div class={`menu glass mp-menu${variant === 'chip' ? ' opens-up' : ''}`} role="menu" aria-label={label}>
+            <PickerBody props={props} close={() => close(true)} />
+          </div>
+        )
+      }
+    </MenuButton>
   );
 }
 
@@ -233,6 +216,9 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
     setAsked(next);
     asking?.(next !== null);
   };
+
+  // However the sheet closes, a question it held goes with it.
+  useEffect(() => () => asking?.(false), []);
   // Why a harness that cannot be chosen cannot, once its segment is pressed, under the segments: a phone shows no tooltip.
   const [why, setWhy] = useState<string | null>(null);
 

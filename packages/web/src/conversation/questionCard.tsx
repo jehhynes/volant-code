@@ -8,7 +8,7 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { grow, GrowingText } from '../dialogs/grow.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
@@ -304,16 +304,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
     );
   });
   const menu = render.canAnswer ? (
-    <Menu
-      as="span"
-      class="qc-menu-anchor"
-      place={placeCardMenu}
-      button={(open, toggle) => (
-        <button type="button" class="qc-menu-button" data-card={key} aria-haspopup="menu" aria-expanded={open ? 'true' : 'false'} title="More actions" onClick={toggle}>
-          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-        </button>
-      )}
-    >
+    <MenuButton as="span" anchor="qc-menu-anchor" place={placeCardMenu} class="qc-menu-button" data={{ 'data-card': key }} name="More actions" title="More actions" icon="ellipsis">
       {(close) => (
         <span class="qc-menu" role="menu">
           <button
@@ -331,7 +322,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
           </button>
         </span>
       )}
-    </Menu>
+    </MenuButton>
   ) : null;
   const shown = withoutMultiAsk(question);
   const hintId = `qc-hint-${key}-${slug}`;

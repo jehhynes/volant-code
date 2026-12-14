@@ -1,5 +1,6 @@
 // The Console's kind of tab: last in the strip while the session has a console (console.ts) and its tab is not closed, with a close mark.
-import { closableTab, MenuRow } from '../tabs/strip.js';
+import { closableTab } from '../tabs/strip.js';
+import { MenuRow } from '../shell/menu.js';
 import { FIT_REST } from '../tabs/tabs.js';
 import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
 
@@ -17,7 +18,7 @@ export interface ConsoleStripInput {
 export function consoleStrip(input: ConsoleStripInput): StripKind {
   return {
     tabs: (context) => (input.available() && !input.closed() ? [closableTab('console', 'Console', 'terminal', context, FIT_REST, false, input.close)] : []),
-    more: () => (input.available() && input.closed() ? [{ unread: false, leads: true as const, tab: 'console', row: () => <MenuRow attrs={{ 'data-action': 'open-console' }} icon={<span class="codicon codicon-terminal" />} label="Console" onClick={input.reopen} /> }] : []),
+    more: () => (input.available() && input.closed() ? [{ unread: false, leads: true as const, tab: 'console', row: () => <MenuRow note="" action="open-console" icon="terminal" label="Console" onClick={input.reopen} /> }] : []),
   };
 }
 

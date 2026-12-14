@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { device } from '../shell/deviceStorage.js';
 import { fullTime } from '../shell/formatTime.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton } from '../shell/menu.js';
 import type { BellNotice } from './listSlice.js';
 import { allowNotifications, deviceAlerts, keepDeviceAlerts, notificationsRefused, notifying } from './alerts.js';
 import type { DeviceAlerts } from './alerts.js';
@@ -82,16 +82,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
   const label = count === 0 ? 'Notices' : `Notices: ${count}`;
 
   return (
-    <Menu
-      class="menu-anchor notice-anchor"
-      attrs={{ 'data-key': 'notices' }}
-      button={(open, toggle) => (
-        <button type="button" class="icon notice-bell" data-action="list-notices" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
-          <span class="codicon codicon-bell" aria-hidden="true"></span>
-          {count === 0 ? null : <span class="unread-dot" aria-hidden="true"></span>}
-        </button>
-      )}
-    >
+    <MenuButton anchor="menu-anchor notice-anchor" attrs={{ 'data-key': 'notices' }} look="icon" class="notice-bell" action="list-notices" popup="dialog" title={label} name={label} icon="bell" after={count === 0 ? null : <span class="unread-dot" aria-hidden="true"></span>}>
       {(close) => (
         <div class="glass menu notice-panel" role="dialog" aria-label="Notices">
           <div class="notice-head">
@@ -153,6 +144,6 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
           <DeviceAlertSwitches />
         </div>
       )}
-    </Menu>
+    </MenuButton>
   );
 }

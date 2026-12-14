@@ -3,7 +3,7 @@
 // that project and leaves the menu open; the projects' tiles and colours.
 import type { VNode } from 'preact';
 import { isTileColor, TILE_COLORS } from '@volant/shared/list/workLook';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import type { ProjectChoice } from './listSlice.js';
 import type { ProjectLook } from './listState.js';
 
@@ -74,61 +74,35 @@ export function ProjectsMenu({ choices, checked, toggle, badges, toggleBadges }:
   const title = `Choose which projects to show${waiting ? '\nA hidden project has work waiting on you' : ''}`;
 
   return (
-    <Menu
-      as="span"
-      class="menu-anchor"
-      button={(opened, open) => (
-        <button type="button" class={`quiet-chip${shown.length === choices.length ? '' : ' filtered'}`} data-action="project-select" aria-haspopup="menu" aria-expanded={opened} title={title} aria-label={`Projects: ${label}`} onClick={(event) => open(event)}>
-          <span>{label}</span>
-          {waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null}
-          <span class={`codicon codicon-chevron-${opened ? 'up' : 'down'}`} aria-hidden="true"></span>
-        </button>
-      )}
-    >
-      {() => (
-        <div class="menu glass project-menu" role="menu" aria-label="Projects">
-          <div class="menu-heading">Projects</div>
-          {choices.map((one) => {
-            const on = checked.includes(one.key);
-            const last = on && shown.length === 1;
+    <MenuButton as="span" look="quiet" class={shown.length === choices.length ? '' : 'filtered'} action="project-select" title={title} name={`Projects: ${label}`} menuName="Projects" label={label} after={waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null} chevron="flips" menu="project-menu">
+      {() => [
+        <div class="menu-heading">Projects</div>,
+        choices.map((one) => {
+          const on = checked.includes(one.key);
+          const last = on && shown.length === 1;
 
-            return (
-              <button
-                type="button"
-                class="menu-row project-row"
-                role="menuitemcheckbox"
-                aria-checked={on}
-                aria-disabled={last}
-                title={last ? 'One project stays checked' : undefined}
-                data-action="project-check"
-                data-value={one.key}
-                onClick={() => {
-                  if (!last) toggle(one.key);
-                }}
-              >
-                <span class="menu-gutter" aria-hidden="true">
-                  <span class={`codicon codicon-${on ? 'pass-filled' : 'circle-large'}`}></span>
-                </span>
-                <ProjectTile project={one} size="menu" />
-                <span class="title">{one.name}</span>
-                {one.waiting && !on ? <span class="project-waiting" title="Work waiting on you" aria-label="Work waiting on you"></span> : null}
-              </button>
-            );
-          })}
-          {/* The rows show a tile only while several projects are checked. */}
-          {shown.length < 2 ? null : (
-            <>
-              <div class="menu-separator" role="separator"></div>
-              <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={badges} data-action="project-badges" onClick={toggleBadges}>
-                <span class="menu-gutter" aria-hidden="true">
-                  {badges ? <span class="codicon codicon-check"></span> : null}
-                </span>
-                <span class="title">Show project badge</span>
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </Menu>
+          return (
+            <MenuRow
+              check="box"
+              checked={on}
+              class="project-row"
+              action="project-check"
+              data={{ 'data-value': one.key, 'aria-disabled': String(last) }}
+              title={last ? 'One project stays checked' : undefined}
+              icon={on ? 'pass-filled' : 'circle-large'}
+              lead={<ProjectTile project={one} size="menu" />}
+              label={one.name}
+              onClick={() => {
+                if (!last) toggle(one.key);
+              }}
+            >
+              {one.waiting && !on ? <span class="project-waiting" title="Work waiting on you" aria-label="Work waiting on you"></span> : null}
+            </MenuRow>
+          );
+        }),
+        // The rows show a tile only while several projects are checked.
+        shown.length < 2 ? null : [<div class="menu-separator" role="separator"></div>, <MenuRow check="box" checked={badges} action="project-badges" label="Show project badge" onClick={toggleBadges} />],
+      ]}
+    </MenuButton>
   );
 }

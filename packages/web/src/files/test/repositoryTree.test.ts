@@ -117,7 +117,7 @@ describe('the repository tree', () => {
       expect(search().querySelector('[data-option]')).toBeNull();
       expect(button().getAttribute('aria-expanded')).toBe('false');
       expect(button().getAttribute('aria-label')).toBe('Search options');
-      expect(button().querySelector('.tree-options-count')).toBeNull();
+      expect(button().querySelector('.menu-button-count')).toBeNull();
 
       act(() => button().click());
       await rendered();
@@ -145,7 +145,7 @@ describe('the repository tree', () => {
       ]);
       expect(button().classList.contains('active')).toBe(true);
       expect(button().getAttribute('aria-label')).toBe('Search options, 2 on');
-      expect(button().querySelector('.tree-options-count')?.textContent).toBe('2');
+      expect(button().querySelector('.menu-button-count')?.textContent).toBe('2');
     });
 
     it('keeps the menu for a press inside it, and closes it on Escape, giving the focus back to the button, or on a press outside, keeping the options chosen', async () => {

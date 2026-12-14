@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { validBaseName } from '@volant/domain/git/baseName';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton } from '../shell/menu.js';
 import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import { branchName, commitCount, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
@@ -465,22 +465,22 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
     close();
     act();
   };
-  const check = (action: string, onClick: () => void, label: string, on: boolean, disabled?: boolean, extra?: Record<string, string>) => (
-    <button type="button" class="menu-option" data-action={action} aria-pressed={on} disabled={disabled} onClick={onClick} {...extra}>
+  const check = (action: string, onClick: () => void, label: string, on: boolean, disabled?: boolean, extra?: Record<string, string>, role: 'menuitemcheckbox' | 'menuitemradio' = 'menuitemcheckbox') => (
+    <button type="button" class="menu-option" role={role} data-action={action} aria-checked={on} disabled={disabled} onClick={onClick} {...extra}>
       <span class={`codicon codicon-${on ? 'check' : 'blank'}`} aria-hidden="true"></span>
       <span class="menu-option-text">{label}</span>
     </button>
   );
   const act = (action: string, icon: string, onClick: () => void, label: string, disabled?: boolean) => (
-    <button type="button" class="menu-option" data-action={action} disabled={disabled} onClick={onClick}>
+    <button type="button" class="menu-option" role="menuitem" data-action={action} disabled={disabled} onClick={onClick}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
       <span class="menu-option-text">{label}</span>
     </button>
   );
-  const layout = (value: 'auto' | 'split' | 'stacked', label: string) => check('changes-layout', () => handlers.layout(value), label, tree.layout === value, undefined, { 'data-layout': value });
+  const layout = (value: 'auto' | 'split' | 'stacked', label: string) => check('changes-layout', () => handlers.layout(value), label, tree.layout === value, undefined, { 'data-layout': value }, 'menuitemradio');
 
   return (
-    <div class="glass changes-menu changes-more-menu" role="group" aria-label="View options">
+    <div class="glass changes-menu changes-more-menu" role="menu" aria-label="View options">
       <div class="menu-heading">View</div>
       {check('changes-hide-viewed', handlers.hideViewed, 'Hide viewed files', changes.hideViewed, empty)}
       {check('changes-wrap', handlers.wrap, 'Wrap long lines', wrapped, empty)}
@@ -496,7 +496,7 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
       {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace)}
       {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, { title: 'Unchecked, commits show their author dates, which a rebase or amend keeps' })}
       <div class="menu-separator" role="separator"></div>
-      <button type="button" class="menu-option" data-action="changes-refresh" title="The list reads itself again when the worktree's files change" disabled={changes.loading} onClick={then(handlers.refresh)}>
+      <button type="button" class="menu-option" role="menuitem" data-action="changes-refresh" title="The list reads itself again when the worktree's files change" disabled={changes.loading} onClick={then(handlers.refresh)}>
         <span class={`codicon codicon-refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         <span class="menu-option-text">Refresh</span>
       </button>
@@ -542,27 +542,30 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     // The chip first. A range other than every change has no way back of its own: the range menu's first row is All
     // changes (operator decision 2026-12-12).
     chip,
-    <Menu as="span" class="changes-goto-anchor" place={inBar} rows=".change-row" button={(open, toggle) => (
-      <button class={`bar-dropdown changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-haspopup="menu" aria-expanded={open} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} aria-label={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} ref={goTo} onClick={toggle}>
-        <span class="bar-dropdown-label">{list === null ? 'Go to' : goToCount(list)}</span>
-        <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-      </button>
-    )}>
+    <MenuButton as="span" anchor="changes-goto-anchor" place={inBar} rows=".change-row" look="bar" class="changes-goto" action="changes-menu" buttonRef={goTo} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} name={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} label={list === null ? 'Go to' : goToCount(list)}>
       {(close) => <GoToMenu changes={changes} close={close} />}
-    </Menu>,
+    </MenuButton>,
     changes.compare !== null && tree.compare !== null ? <CompareMenu query={changes.compare.query} label={tree.compare.label} points={tree.compare.points} goTo={goTo} /> : null,
     // What the diffs compare, which the tree and this menu choose.
-    <Menu as="span" class="changes-range-anchor" place={inBar} rows=".range-menu .menu-option[role], .range-menu input" closeOn={changes.for ?? ''} button={(open, toggle) => (
-      <button class={`bar-dropdown changes-range${open ? ' open' : ''}`} type="button" data-action="changes-range" aria-expanded={open} aria-haspopup="menu" title={`Comparing: ${title}`} onClick={toggle}>
-        <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
-        {label.sha === null ? null : <span class="changes-range-sha">{label.sha}</span>}
-        {label.sha === null ? null : ' '}
-        <span class="bar-dropdown-label changes-range-label">{label.text}</span>
-        <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-      </button>
-    )}>
+    <MenuButton
+      as="span"
+      anchor="changes-range-anchor"
+      place={inBar}
+      rows=".range-menu .menu-option[role], .range-menu input"
+      closeOn={changes.for ?? ''}
+      look="bar"
+      class="changes-range"
+      action="changes-range"
+      title={`Comparing: ${title}`}
+      face={[
+        <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>,
+        label.sha === null ? null : <span class="changes-range-sha">{label.sha}</span>,
+        label.sha === null ? null : ' ',
+        <span class="bar-dropdown-label changes-range-label">{label.text}</span>,
+      ]}
+    >
       {(close) => <RangeMenu changes={changes} tree={tree} close={close} />}
-    </Menu>,
+    </MenuButton>,
     // A read that failed while a list shows says why in the bar; otherwise the bar's room goes to its controls, View options at its end.
     changes.error !== null && list !== null ? (
       <span class="changes-note error" role="alert">
@@ -571,18 +574,9 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     ) : (
       <span class="changes-spacer"></span>
     ),
-    <Menu as="span" class="changes-more-anchor" place={inBar} rows="button.menu-option, .range-menu input" button={(open, toggle) => (
-      <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title={hiding === 0 ? 'View options' : `View options, ${hiding} hiding content`} aria-label={hiding === 0 ? 'View options' : `View options, ${hiding} on`} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-        <span class="codicon codicon-settings" aria-hidden="true"></span>
-        {hiding === 0 ? null : (
-          <span class="changes-more-count" aria-hidden="true">
-            {hiding}
-          </span>
-        )}
-      </button>
-    )}>
+    <MenuButton as="span" anchor="changes-more-anchor" place={inBar} rows="button.menu-option, .range-menu input" look="icon" class="changes-more" action="changes-more" title={hiding === 0 ? 'View options' : `View options, ${hiding} hiding content`} name={hiding === 0 ? 'View options' : `View options, ${hiding} on`} icon="settings" count={hiding}>
       {(close) => <MoreMenu changes={changes} wrapped={wrapped} tree={tree} empty={empty} close={close} />}
-    </Menu>,
+    </MenuButton>,
       ]}
     </>
   );

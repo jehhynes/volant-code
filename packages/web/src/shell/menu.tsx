@@ -1,8 +1,10 @@
 // A menu: a button and the menu it opens, in one element. The menu holds whether it is open. It
 // closes on Escape, which gives the focus back to its button, on a press outside it, when the focus moves out of it and when the page's window
 // loses the focus; Up and Down move between its rows that show.
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, Ref, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { ModalFrame } from '../dialogs/modalFrame.js';
+import { isPhone } from './layout.js';
 import { MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
 
 /** A menu's rows. */
@@ -47,19 +49,19 @@ export function PlaceMenus({ root }: { root: HTMLElement }): null {
 
 export interface MenuProps {
   /** The element that holds the button and the menu, and its class. */
-  as?: 'div' | 'span' | 'li';
+  as?: 'div' | 'span' | 'li' | undefined;
   class: string;
-  attrs?: Record<string, string>;
+  attrs?: Record<string, string> | undefined;
   /** Draws the button, which opens and closes the menu with `toggle`, or with `on` opens or closes it, as a list row's right click opens its menu. */
   button(open: boolean, toggle: (event: Event, on?: boolean) => void): ComponentChildren;
   /** Draws the open menu; a row that is done with it calls `close`, with `refocus` to give the focus back to the button. */
   children(close: (refocus?: boolean) => void): ComponentChildren;
   /** Places the open menu after each draw, a resize and a scroll; by default under its button in the viewport. */
-  place?(anchor: HTMLElement): void;
+  place?: ((anchor: HTMLElement) => void) | undefined;
   /** The menu closes when this changes, as More's when another tab shows. */
-  closeOn?: string;
+  closeOn?: string | undefined;
   /** The rows Up and Down move between, where they are not menu items by role. */
-  rows?: string;
+  rows?: string | undefined;
 }
 
 export function Menu({ as: Tag = 'div', class: classes, attrs, button, children, place = placeInView, closeOn = '', rows: rowSelector = ROWS }: MenuProps) {
@@ -168,42 +170,199 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
   );
 }
 
-/** What a Filters button takes: how many filters are set apart from the default, and the word for them a screen reader hears, such as `hidden`. */
-export interface FiltersButtonProps {
-  count: number;
-  counted: string;
-  open: boolean;
-  /** What it opens: a sheet on a phone, else a menu under it. */
-  popup: 'dialog' | 'menu';
-  onClick: (event: Event) => void;
-  /** The feature's own class, which places it. */
-  class: string;
-  title?: string;
-  /** The `data-action` a test or a handler finds it by. */
-  action?: string;
+/** A button's looks (menu.css, shell.css): its class and its label's class. */
+const LOOKS = {
+  bar: ['bar-dropdown', 'bar-dropdown-label'],
+  quiet: ['quiet-chip', 'quiet-chip-label'],
+  icon: ['icon', ''],
+  select: ['dialog-select', 'dialog-select-label'],
+} as const;
+
+/** A codicon by name, or the node given, as a menu button's or row's icon. */
+const iconOf = (icon: string | VNode): VNode => (typeof icon === 'string' ? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span> : icon);
+
+export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place' | 'closeOn' | 'rows'> {
+  /** The bar dropdown, the quiet chip, an icon button or a form's select-like field; left out, the button has only its own `class`. */
+  look?: keyof typeof LOOKS | undefined;
+  /** The button's own classes. */
+  class?: string | undefined;
+  /** The class of the element that holds the button and its menu. */
+  anchor?: string | undefined;
+  /** Its accessible name, where its text does not say it all, and its menu's unless `menuName` names that. */
+  name?: string | undefined;
+  menuName?: string | undefined;
+  title?: string | undefined;
+  icon?: string | VNode | undefined;
+  /** The text shown after the icon, in the look's label. */
+  label?: ComponentChildren | undefined;
+  /** Drawn in place of the icon and the label, as the model selector's and the range's own parts. */
+  face?: ComponentChildren | undefined;
+  /** After the label: a dot. */
+  after?: ComponentChildren | undefined;
+  /** A count of settings on, none at 0: after the label in a bar dropdown, on the corner of an icon. */
+  count?: number | undefined;
+  /** The chevron: pointing down, turning up while open, or none; by default down, and none on an icon. */
+  chevron?: 'down' | 'flips' | 'none' | undefined;
+  /** Its `data-action`, which tests and page handlers find it by. */
+  action?: string | undefined;
+  data?: Record<string, string> | undefined;
+  id?: string | undefined;
+  disabled?: boolean | undefined;
+  buttonRef?: Ref<HTMLButtonElement> | undefined;
+  /** What it opens: a menu, or a panel such as the bell's. */
+  popup?: 'menu' | 'dialog' | undefined;
+  /** Runs as a press opens or closes it. */
+  onPress?: () => void | undefined;
+  /** The class of the `menu glass` element its rows are drawn in, named `name`; left out, the rows draw their own. */
+  menu?: string | undefined;
+  /** On a phone it opens a sheet with this title, class and footer in place of the menu, its rows in `menu` without the menu's panel. */
+  sheet?: { title: string | undefined; class: string; buttons?: (close: () => void) => ComponentChildren };
+  /** The rows, in a sheet while `inSheet`; one that is done with the menu calls `close`, with `refocus` to give the focus back to the button. */
+  children(close: (refocus?: boolean) => void, inSheet: boolean): ComponentChildren;
 }
 
-/** A bar's Filters dropdown (menu.css): the filter icon, Filters, the count of filters set apart from the default, and the chevron. */
-export function FiltersButton({ count, counted, open, popup, onClick, class: own, title, action }: FiltersButtonProps) {
+/** A menu button's button, drawn by `MenuButton`, or alone by a feature that opens its own sheet, as History's and the server log's Filters on a phone. */
+export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, 'children' | 'as' | 'attrs' | 'place' | 'closeOn' | 'rows' | 'anchor' | 'menu' | 'menuName' | 'sheet' | 'onPress'> & { open: boolean; onClick: (event: Event) => void }): VNode {
+  const { look, class: own = '', name, title, icon, label, face, after, count = 0, action, data = {}, id, disabled, buttonRef, popup = 'menu' } = props;
+  const [base, labelClass] = look === undefined ? ['', ''] : LOOKS[look];
+  const chevron = props.chevron ?? (look === undefined || look === 'icon' ? 'none' : 'down');
+
   return (
     <button
       type="button"
-      class={`bar-dropdown ${own}${count === 0 ? '' : ' on'}${open ? ' open' : ''}`}
+      {...(buttonRef === undefined ? {} : { ref: buttonRef })}
+      id={id}
+      class={[base, own].filter((one) => one !== '').join(' ')}
       {...(action === undefined ? {} : { 'data-action': action })}
+      {...data}
       aria-haspopup={popup}
       aria-expanded={open}
-      {...(title === undefined ? {} : { title })}
-      aria-label={count === 0 ? 'Filters' : `Filters, ${count} ${counted}`}
+      disabled={disabled}
+      title={title}
+      aria-label={name}
       onClick={onClick}
     >
-      <span class="codicon codicon-filter" aria-hidden="true"></span>
-      <span class="bar-dropdown-label">Filters</span>
+      {face ?? [icon === undefined ? null : iconOf(icon), label === undefined ? null : <span class={labelClass}>{label}</span>]}
+      {after}
       {count === 0 ? null : (
-        <span class="bar-dropdown-count" aria-hidden="true">
+        <span class={look === 'icon' || look === undefined ? 'menu-button-count' : 'bar-dropdown-count'} aria-hidden="true">
           {count}
         </span>
       )}
-      <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
+      {chevron === 'none' ? null : <span class={`codicon codicon-chevron-${chevron === 'flips' && open ? 'up' : 'down'}`} aria-hidden="true"></span>}
+    </button>
+  );
+}
+
+/** A button and the menu it opens (`Menu`), or on a phone the sheet (`sheet`); the button draws its look, its open state and its chevron. */
+export function MenuButton({ as, attrs, place, closeOn, rows, anchor = 'menu-anchor', menu, menuName = '', sheet, children, onPress, ...button }: MenuButtonProps): VNode {
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  if (sheet !== undefined && isPhone()) {
+    const shut = (): void => setSheetOpen(false);
+
+    return (
+      <>
+        <PopupButton {...button} popup="dialog" open={sheetOpen} onClick={() => (onPress?.(), setSheetOpen(true))} />
+        {sheetOpen ? (
+          <ModalFrame title={sheet.title} titleId={`${button.action ?? anchor}-title`} dismiss={shut} escape={shut} wide={sheet.class} close buttons={sheet.buttons?.(shut)}>
+            {menu === undefined ? children(shut, true) : (
+              <div class={menu} role="menu" aria-label={menuName || button.name}>
+                {children(shut, true)}
+              </div>
+            )}
+          </ModalFrame>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <Menu as={as} class={anchor} attrs={attrs} place={place} closeOn={closeOn} rows={rows} button={(open, toggle) => <PopupButton {...button} open={open} onClick={(event) => (onPress?.(), toggle(event))} />}>
+      {(close) =>
+        menu === undefined ? children(close, false) : (
+          <div class={`menu glass ${menu}`.trim()} role="menu" aria-label={menuName || button.name}>
+            {children(close, false)}
+          </div>
+        )
+      }
+    </Menu>
+  );
+}
+
+/**
+ * A bar's Filters dropdown with the feature's own class: the filter icon, Filters, and the count of filters set apart from the default, marked
+ * `on` and named for a screen reader with `counted`, such as `hidden`.
+ */
+export const filtersLook = (own: string, count: number, counted: string) => ({
+  look: 'bar' as const,
+  class: count === 0 ? own : `${own} on`,
+  icon: 'filter',
+  label: 'Filters',
+  count,
+  name: count === 0 ? 'Filters' : `Filters, ${count} ${counted}`,
+});
+
+/** The unread mark's dot, named for a screen reader and on hover. */
+export function UnreadDot({ label = 'Unread' }: { label?: string }) {
+  return <span class="unread-dot" role="img" title={label} aria-label={label}></span>;
+}
+
+export interface MenuRowProps {
+  /** A checked kind: a radio or a check box, its check mark in the gutter while `checked`; left out, a plain row. */
+  check?: 'radio' | 'box' | undefined;
+  checked?: boolean | undefined;
+  /** The gutter's icon, in place of a checked row's check mark. */
+  icon?: string | VNode | undefined;
+  /** After the gutter, as an environment's or a project's icon. */
+  lead?: ComponentChildren | undefined;
+  label: ComponentChildren;
+  /** The muted text at its right. */
+  note?: ComponentChildren | undefined;
+  /** Its `data-action`. */
+  action?: string | undefined;
+  data?: Record<string, string | undefined>;
+  class?: string | undefined;
+  disabled?: boolean | undefined;
+  title?: string | undefined;
+  /** A More menu's row: the unread dot after its label, what it opens for a screen reader (`type`), and its tab shown (`selected`). */
+  unread?: boolean | undefined;
+  type?: string | undefined;
+  selected?: boolean | undefined;
+  onClick?: (event: MouseEvent) => void | undefined;
+  /** After the note, as a submenu row's chevron. */
+  children?: ComponentChildren | undefined;
+}
+
+/** A menu's row (menu.css): the gutter with its icon or check mark, its lead, its label and its note. */
+export function MenuRow({ check, checked = false, icon, lead, label, note, action, data = {}, class: own, disabled, title, unread = false, type, selected = false, onClick, children }: MenuRowProps): VNode {
+  const gutter = icon !== undefined ? iconOf(icon) : checked ? <span class="codicon codicon-check"></span> : null;
+  const named = unread || type !== undefined ? [String(label), ...(unread ? ['unread'] : []), ...(type === undefined ? [] : [type]), ...(note === undefined || note === '' ? [] : [String(note)])].join(', ') : undefined;
+
+  return (
+    <button
+      type="button"
+      class={`menu-row${own ? ` ${own}` : ''}${selected ? ' selected' : ''}`}
+      role={check === 'radio' ? 'menuitemradio' : check === 'box' ? 'menuitemcheckbox' : 'menuitem'}
+      aria-checked={check === undefined ? undefined : checked}
+      aria-current={selected ? 'true' : undefined}
+      aria-label={named}
+      {...(action === undefined ? {} : { 'data-action': action })}
+      {...data}
+      disabled={disabled}
+      title={title}
+      onClick={onClick}
+    >
+      <span class="menu-gutter" aria-hidden="true">
+        {gutter}
+      </span>
+      {lead}
+      <span class="title">
+        <span class="title-text">{label}</span>
+        {unread ? <UnreadDot /> : null}
+      </span>
+      {note === undefined ? null : <span class="menu-note">{note}</span>}
+      {children}
     </button>
   );
 }

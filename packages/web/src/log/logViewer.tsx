@@ -1,7 +1,7 @@
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { FiltersButton, Menu } from '../shell/menu.js';
+import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 
 export const LOG_POLL_MS = 2_000;
 /** Lines each poll reads; new lines beyond it in one poll leave a gap the view says. */
@@ -335,6 +335,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     setArea('');
     setSource(next);
   };
+  const sourceLabel = LOG_SOURCES.find((one) => one.value === source)!.label;
   const sourceOptions = LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>);
   const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>);
   const areaOptions = [<option value="">All areas</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
@@ -361,10 +362,6 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       : <span>Paused{m.waiting === 0 ? '' : m.gap ? ' · new lines, some skipped' : ` · ${m.waiting.toLocaleString()} new line${m.waiting === 1 ? '' : 's'}`}</span>;
   const phoneMatches = empty !== null ? empty : !selecting ? `${m.drawn.length.toLocaleString()} lines` : shown.length === 0 ? 'No lines match' : `${shown.length.toLocaleString()} of ${m.drawn.length.toLocaleString()} lines`;
   const resume = m.waiting > 0 ? 'Jump to latest' : 'Resume';
-  /** Filters, a bar dropdown (menu.css) with the count of filters changed from the default. */
-  const filtersButton = (count: number, open: boolean, popup: 'dialog' | 'menu', onClick: (event: Event) => void) => (
-    <FiltersButton count={count} counted="changed" open={open} popup={popup} onClick={onClick} class="server-log-filters" />
-  );
   const pause = following
     ? <button type="button" class="icon server-log-pause" title="Pause" aria-label="Pause" onClick={() => setPaused(true)}><span class="codicon codicon-debug-pause" aria-hidden="true"></span></button>
     : <button type="button" class="icon server-log-pause" title={resume} aria-label={resume} onClick={toLatest}><span class="codicon codicon-play" aria-hidden="true"></span></button>;
@@ -372,83 +369,69 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const phoneBar = <>
     <div class="server-log-bar">
       {filterBox}
-      {filtersButton(changed, sheetShown, 'dialog', () => setSheetOpen(true))}
+      <PopupButton {...filtersLook('server-log-filters', changed, 'changed')} popup="dialog" open={sheetShown} onClick={() => setSheetOpen(true)} />
       {pause}
     </div>
     <p class="server-log-note server-log-status" role="status">{phoneLive}{' · '}{phoneMatches}{copied === '' ? '' : ` · ${copied}`}</p>
   </>;
-  const check = (on: boolean, label: string, onClick: () => void, attrs: Record<string, string> = {}) => (
-    <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={on} {...attrs} onClick={onClick}>
-      <span class="menu-gutter" aria-hidden="true">{on ? <span class="codicon codicon-check"></span> : null}</span>
-      <span class="title">{label}</span>
-    </button>
-  );
-  const radio = (on: boolean, label: string, onClick: () => void, attrs: Record<string, string> = {}) => (
-    <button type="button" class="menu-row" role="menuitemradio" aria-checked={on} {...attrs} onClick={onClick}>
-      <span class="menu-gutter" aria-hidden="true">{on ? <span class="codicon codicon-check"></span> : null}</span>
-      <span class="title">{label}</span>
-    </button>
-  );
   // Outside the phone: the log, the filter, Filters (the levels and the area), Pause, and Log options (Wrap long lines, Copy shown lines) on
   // one row, the status with the errors under it.
   const bar = <>
     <div class="server-log-bar">
-      <Menu as="span" class="server-log-anchor" button={(open, toggle) => (
-        <button type="button" class={`bar-dropdown server-log-source${open ? ' open' : ''}`} aria-haspopup="menu" aria-expanded={open} aria-label={`Log: ${LOG_SOURCES.find((one) => one.value === source)!.label}`} onClick={toggle}>
-          <span class="codicon codicon-output" aria-hidden="true"></span>
-          <span class="bar-dropdown-label">{LOG_SOURCES.find((one) => one.value === source)!.label}</span>
-          <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-        </button>
-      )}>
-        {(close) => (
-          <div class="menu glass" role="menu" aria-label="Log">
-            {LOG_SOURCES.map((one) => radio(one.value === source, one.label, () => {
-              choose(one.value);
-              close(true);
-            }, { 'data-source': one.value }))}
-          </div>
-        )}
-      </Menu>
+      <MenuButton as="span" anchor="server-log-anchor" look="bar" class="server-log-source" name={`Log: ${sourceLabel}`} menuName="Log" icon="output" label={sourceLabel} menu="">
+        {(close) =>
+          LOG_SOURCES.map((one) => (
+            <MenuRow
+              check="radio"
+              checked={one.value === source}
+              data={{ 'data-source': one.value }}
+              label={one.label}
+              onClick={() => {
+                choose(one.value);
+                close(true);
+              }}
+            />
+          ))
+        }
+      </MenuButton>
       {filterBox}
-      <Menu as="span" class="server-log-anchor" button={(open, toggle) => filtersButton(filtered, open, 'menu', toggle)}>
-        {(close) => (
-          <div class="menu glass server-log-filters-menu" role="menu" aria-label="Log filters">
-            <p class="menu-head">SHOW LINES</p>
-            {LEVELS.map(({ level, label }) => check(levels.has(level), label, () => toggle(level), { 'data-level': level }))}
-            <p class="menu-head">AREA</p>
-            {radio(area === '', 'All areas', () => setArea(''), { 'data-area': '' })}
-            {areas.map((one) => radio(area === one, one, () => setArea(one), { 'data-area': one }))}
-            <div class="menu-separator" role="separator"></div>
-            <button type="button" class="menu-row" role="menuitem" data-action="log-reset" disabled={filtered === 0} onClick={() => {
+      <MenuButton as="span" anchor="server-log-anchor" {...filtersLook('server-log-filters', filtered, 'changed')} menuName="Log filters" menu="server-log-filters-menu">
+        {(close) => [
+          <p class="menu-head">SHOW LINES</p>,
+          LEVELS.map(({ level, label }) => <MenuRow check="box" checked={levels.has(level)} data={{ 'data-level': level }} label={label} onClick={() => toggle(level)} />),
+          <p class="menu-head">AREA</p>,
+          <MenuRow check="radio" checked={area === ''} data={{ 'data-area': '' }} label="All areas" onClick={() => setArea('')} />,
+          areas.map((one) => <MenuRow check="radio" checked={area === one} data={{ 'data-area': one }} label={one} onClick={() => setArea(one)} />),
+          <div class="menu-separator" role="separator"></div>,
+          <MenuRow
+            action="log-reset"
+            disabled={filtered === 0}
+            icon="discard"
+            label="Reset filters"
+            onClick={() => {
               setLevels(new Set<Level>(DEFAULT_LEVELS));
               setArea('');
               close(true);
-            }}>
-              <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-discard"></span></span>
-              <span class="title">Reset filters</span>
-            </button>
-          </div>
-        )}
-      </Menu>
+            }}
+          />,
+        ]}
+      </MenuButton>
       {pause}
-      <Menu as="span" class="server-log-anchor" button={(open, toggle) => (
-        <button type="button" class={`icon server-log-more${open ? ' open' : ''}`} title="Log options" aria-label="Log options" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
-          <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-        </button>
-      )}>
-        {(close) => (
-          <div class="menu glass server-log-options-menu" role="menu" aria-label="Log options">
-            {check(wrap, 'Wrap long lines', () => setWrap(!wrap), { 'data-action': 'log-wrap' })}
-            <button type="button" class="menu-row" role="menuitem" data-action="log-copy" disabled={shown.length === 0} onClick={() => {
+      <MenuButton as="span" anchor="server-log-anchor" look="icon" class="server-log-more" name="Log options" title="Log options" icon="ellipsis" menu="server-log-options-menu">
+        {(close) => [
+          <MenuRow check="box" checked={wrap} action="log-wrap" label="Wrap long lines" onClick={() => setWrap(!wrap)} />,
+          <MenuRow
+            action="log-copy"
+            disabled={shown.length === 0}
+            icon="copy"
+            label="Copy shown lines"
+            onClick={() => {
               void copy();
               close(true);
-            }}>
-              <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-copy"></span></span>
-              <span class="title">Copy shown lines</span>
-            </button>
-          </div>
-        )}
-      </Menu>
+            }}
+          />,
+        ]}
+      </MenuButton>
     </div>
     <p class="server-log-note server-log-live" role="status">{live}{' · '}{matches}{further}{errorsButton === null ? null : <>{' · '}{errorsButton}</>}{copied === '' ? '' : ` · ${copied}`}</p>
   </>;

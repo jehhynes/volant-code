@@ -1045,10 +1045,10 @@ describe('the Changes list', () => {
     (await viewOption(root, 'changes-hide-viewed')).click();
     await rendered();
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'logo.png']);
-    expect((await viewOption(root, 'changes-hide-viewed')).getAttribute('aria-pressed')).toBe('true');
+    expect((await viewOption(root, 'changes-hide-viewed')).getAttribute('aria-checked')).toBe('true');
     // View options counts its settings on that hide content.
     expect(root.querySelector('[data-action="changes-more"]')!.getAttribute('aria-label')).toBe('View options, 1 on');
-    expect(root.querySelector('.changes-more-count')!.textContent).toBe('1');
+    expect(root.querySelector('.changes-more .menu-button-count')!.textContent).toBe('1');
     (await viewOption(root, 'changes-collapse-all')).click();
     await rendered();
     // The viewed file started collapsed, and so did the binary one; the viewed file is hidden now, so only the other collapses.
@@ -1308,7 +1308,7 @@ describe('the Changes list', () => {
     await start();
     await openRow(0);
     // A phone's width under auto: wrapped, so View options' Wrap long lines shows checked.
-    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('true');
+    expect((await wrapButton()).getAttribute('aria-checked')).toBe('true');
     expect((await wrapButton()).textContent).toBe('Wrap long lines');
     expect((await wrapButton()).querySelector('.codicon-check')).not.toBeNull();
 
@@ -1318,7 +1318,7 @@ describe('the Changes list', () => {
     observers.forEach((callback) => callback([{ target: pane }]));
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
-    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('false');
+    expect((await wrapButton()).getAttribute('aria-checked')).toBe('false');
     expect((await wrapButton()).querySelector('.codicon-blank')).not.toBeNull();
     expect(localStorage.getItem('volant.diffWrap')).toBeNull();
     vi.unstubAllGlobals();
@@ -1330,13 +1330,13 @@ describe('the Changes list', () => {
     (await wrapButton()).click();
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked false');
-    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('false');
+    expect((await wrapButton()).getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('volant.diffWrap')).toBe('off');
 
     (await wrapButton()).click();
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
-    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('true');
+    expect((await wrapButton()).getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('volant.diffWrap')).toBe('on');
   });
 
@@ -1374,7 +1374,7 @@ describe('the Changes list', () => {
     await openRow(0);
     // Auto would wrap at a phone's width; the stored choice does not.
     expect(changesMounts[0]).toMatchObject({ layout: 'stacked', wrap: false });
-    expect((await wrapButton()).getAttribute('aria-pressed')).toBe('false');
+    expect((await wrapButton()).getAttribute('aria-checked')).toBe('false');
   });
 
   it("uses automatic wrapping when the stored choice is unknown", async () => {

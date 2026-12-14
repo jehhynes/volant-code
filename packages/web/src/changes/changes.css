@@ -54,7 +54,7 @@
 }
 /* View options' count of its settings on that hide content (Hide viewed, Ignore whitespace), inside its button's corner. */
 .changes-more { position: relative; }
-.changes-more-count { position: absolute; top: 0; right: -2px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge);
+.changes-more > .menu-button-count { top: 0; right: -2px; font-weight: var(--vc-weight-strong);
   @media (hover: none), (pointer: coarse) { top: 4px; right: 4px; }
 }
 .range-menu { left: 0; width: min(400px, calc(100cqw - 8px));
@@ -214,7 +214,7 @@
 .tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
-.tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }
+.tree-options-button > .menu-button-count { top: -5px; right: -5px; }
 /* A row's indent stops at half the tree's width, so a deep folder's chevron and name stay in view in a tree that does not scroll sideways. */
 .tree-item { position: relative; display: flex; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-row-height); padding: 0 var(--vc-row-padding-x) 0 calc(var(--vc-row-padding-x) + min(var(--depth, 0) * var(--vc-space) * 3.5, 50%));
   @media (hover: hover) { &:hover { background: var(--vc-hover); } }
@@ -355,7 +355,7 @@
   .tree-item:not(.section) { height: var(--vc-target-small); }
   .tree-item.section .tree-link { min-width: var(--vc-target); min-height: var(--vc-target); }
   /* The options' count sits inside its button's corner, so no part of the button takes a press outside the box it shows. */
-  .tree-options-count { top: 3px; right: 3px; }
+  .tree-options-button > .menu-button-count { top: 3px; right: 3px; }
   .tree-item:not(.section) :is(.tree-link, .tree-viewed) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: var(--vc-target-small); height: var(--vc-target-small); }
   .tree-item:not(.section) :is(.tree-more > .tree-link, .tree-viewed) { min-width: var(--vc-target); }
   /* The search field itself is 44 px tall, as the list's is. */

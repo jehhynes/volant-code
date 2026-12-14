@@ -7,7 +7,7 @@ import type { ChangesSlice } from './changesSlice.js';
 import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
-import { MenuRow } from '../tabs/strip.js';
+import { MenuRow } from '../shell/menu.js';
 import { routeWith } from '../shell/route.js';
 import { ownerOfKey } from '../files/repoTarget.js';
 
@@ -28,7 +28,7 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
           closable: false,
           subject: '',
           tab: () => changesTab(shown, selected, open),
-          row: () => <MenuRow attrs={{ 'data-action': 'diff-tab' }} onClick={open} icon={<span class="codicon codicon-diff-multiple" />} label="Changes" unread={unread} />,
+          row: () => <MenuRow note="" action="diff-tab" onClick={open} icon="diff-multiple" label="Changes" unread={unread} />,
         },
       ];
     },

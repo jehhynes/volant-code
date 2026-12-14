@@ -12,13 +12,12 @@ import { errorOf } from '../files/repositoryModel.js';
 import { aheadBehind } from '../files/worktreeRow.js';
 import { GroupHead } from '../list/groupHead.js';
 import { device } from '../shell/deviceStorage.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 import type { Store } from '../shell/store.js';
 import { BROWSE_OPEN_CODE, BROWSE_REPOSITORIES, BROWSE_STATUS, STATUS_BATCH } from '@volant/shared/routes/worktreeRoutes';
 import type { BrowsedRepository, BrowsedWorktree, BrowseStatusRow } from '@volant/shared/routes/worktreeRoutes';
-import { MenuRow } from '../tabs/strip.js';
 import { browseTabs } from './browseTabs.js';
 import type { PageKey } from '../connection/environment.js';
 
@@ -477,23 +476,14 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
 
     if (phone) {
       return (
-        <Menu
-          as="span"
-          class="tab-more wt-more"
-          closeOn={worktree.path}
-          button={(open, toggle) => (
-            <button class={`tab tab-more-button${open ? ' open' : ''}`} type="button" data-action="worktree-more" onClick={toggle} aria-haspopup="menu" aria-expanded={open} title="Worktree actions" aria-label="Worktree actions">
-              <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-            </button>
-          )}
-        >
+        <MenuButton as="span" anchor="tab-more wt-more" closeOn={worktree.path} class="tab tab-more-button" action="worktree-more" name="Worktree actions" title="Worktree actions" icon="ellipsis">
           {(close) => (
             <div class="menu glass tab-menu" role="menu" aria-label="Worktree actions" onClickCapture={(event) => (event.target as Element).closest('.menu-row') !== null && close()}>
-              {code ? <MenuRow attrs={{ 'data-action': 'worktree-open-code' }} icon={<span class="codicon codicon-vscode" />} label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)} /> : null}
-              {item === undefined ? null : <MenuRow attrs={{ 'data-action': 'worktree-go-to' }} icon={<WorkItemIcon />} label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)} />}
+              {code ? <MenuRow note="" action="worktree-open-code" icon="vscode" label="Open in VS Code" onClick={() => void commands.openCode(worktree.path)} /> : null}
+              {item === undefined ? null : <MenuRow note="" action="worktree-go-to" icon={<WorkItemIcon />} label="Go to this work item" onClick={() => commands.goTo(item.id, worktree.path)} />}
             </div>
           )}
-        </Menu>
+        </MenuButton>
       );
     }
 

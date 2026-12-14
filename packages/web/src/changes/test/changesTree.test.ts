@@ -599,7 +599,7 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('[data-action="changes-whitespace"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.root.querySelector('[data-action="changes-whitespace"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
   it('shows author dates by default with both commit dates in the tooltip', async () => {
@@ -614,7 +614,7 @@ describe('the Changes tree', () => {
     expect(fixture.row('drop HNSW rebuild job').querySelector('.tree-row')!.getAttribute('title')).toBe(`${C2}\ndrop HNSW rebuild job\nAuthored ${at(NOW - 4 * 3600)}`);
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-pressed')).toBe('false');
+    expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-checked')).toBe('false');
     expect(localStorage.getItem('volant.commitDate')).toBeNull();
   });
 
@@ -651,7 +651,7 @@ describe('the Changes tree', () => {
     await rendered();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-checked')).toBe('true');
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
 

@@ -7,11 +7,9 @@ import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { ChoiceChip } from '../conversation/choiceChip.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
 import type { ShownDraft } from '../conversation/kindDrafts.js';
-import { ModalFrame } from '../dialogs/modalFrame.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
-import { isPhone } from '../shell/layout.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { samePath } from '@volant/domain/git/repo';
 import type { NewSessionApi, NewSessionForm } from './newSession.js';
 import { MachineIcon } from '../connection/machineIcon.js';
@@ -71,67 +69,35 @@ function FolderMenu({ session, form, close }: { session: NewSessionApi; form: Ne
         <>
           <div class="menu-head">{group.label}</div>
           {group.folders.map((folder) => (
-            <button type="button" class="menu-row" role="menuitemradio" aria-checked={folder === form.folder} data-action="new-folder-pick" data-path={folder} title={folder} onClick={() => pick(folder)}>
-              <span class="menu-gutter" aria-hidden="true">{folder === form.folder ? <span class="codicon codicon-check"></span> : null}</span>
-              <span class="title">{group.label === 'Repositories' ? folderLabel(folder, repos) : folder}</span>
-              {group.label === 'Repositories' ? <span class="menu-note">{folder}</span> : null}
-            </button>
+            <MenuRow check="radio" checked={folder === form.folder} action="new-folder-pick" data={{ 'data-path': folder }} title={folder} label={group.label === 'Repositories' ? folderLabel(folder, repos) : folder} note={group.label === 'Repositories' ? folder : undefined} onClick={() => pick(folder)} />
           ))}
         </>
       ))}
       {addRepository === null ? null : (
-        <button type="button" class="menu-row" role="menuitem" data-action="new-add-repository" onClick={() => (close(), addRepository())}>
-          <span class="menu-gutter" aria-hidden="true"></span>
-          <span class="title">Add repository…</span>
-        </button>
+        <MenuRow action="new-add-repository" label="Add repository…" onClick={() => (close(), addRepository())} />
       )}
       <div class="menu-separator" role="separator"></div>
-      <button
-        type="button"
-        class="menu-row"
-        role="menuitem"
-        data-action="new-folder-browse"
+      <MenuRow
+        action="new-folder-browse"
+        icon="ellipsis"
+        label="Other folder…"
         onClick={() => {
           close();
           session.browseFolders();
         }}
-      >
-        <span class="menu-gutter" aria-hidden="true"><span class="codicon codicon-ellipsis"></span></span>
-        <span class="title">Other folder…</span>
-      </button>
+      />
     </div>
   );
 }
 
 /** The Folder chip: the repository's name, or the folder's last part, its path as the tooltip; a menu, or a sheet on a phone. */
 function FolderChip({ session, form, frozen }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean }) {
-  const [sheet, setSheet] = useState(false);
   const label = form.folder === '' ? 'Choose a folder' : folderLabel(form.folder, session.repos());
-  const chip = (open: boolean, onClick: (event: Event) => void) => (
-    <button type="button" class={`bar-dropdown start-chip${open ? ' open' : ''}`} aria-label="Folder" aria-haspopup={isPhone() ? 'dialog' : 'menu'} aria-expanded={open} disabled={frozen} data-action="new-folder" title={form.folder === '' ? 'Folder' : form.folder} onClick={onClick}>
-      <span class="codicon codicon-repo" aria-hidden="true"></span>
-      <span class="start-chip-text">{label}</span>
-      <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
-    </button>
-  );
-
-  if (isPhone()) {
-    return (
-      <>
-        {chip(sheet, () => setSheet(true))}
-        {sheet ? (
-          <ModalFrame title="Folder" titleId="new-folder-title" dismiss={() => setSheet(false)} escape={() => setSheet(false)} wide="start-choice-sheet" close>
-            <FolderMenu session={session} form={form} close={() => setSheet(false)} />
-          </ModalFrame>
-        ) : null}
-      </>
-    );
-  }
 
   return (
-    <Menu as="span" class="menu-anchor start-choice" button={(open, toggle) => chip(open, (event) => toggle(event))}>
+    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action="new-folder" disabled={frozen} name="Folder" title={form.folder === '' ? 'Folder' : form.folder} icon="repo" label={label} chevron="flips" sheet={{ title: 'Folder', class: 'start-choice-sheet' }}>
       {(close) => <FolderMenu session={session} form={form} close={() => close(true)} />}
-    </Menu>
+    </MenuButton>
   );
 }
 

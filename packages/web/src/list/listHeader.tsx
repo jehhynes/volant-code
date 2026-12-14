@@ -19,7 +19,7 @@ import { useHeaderFit } from './headerFit.js';
 import { NoticeBell } from './noticeBell.js';
 import { ProjectsMenu, projectsHidden } from './projectsMenu.js';
 import type { ProjectsMenuProps } from './projectsMenu.js';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { RANGES } from './search.js';
 import type { ListSearch } from './search.js';
 
@@ -51,11 +51,6 @@ export function SourceLogo({ icon, enabled, extra = '' }: { icon: SourceIcon | u
   );
 }
 
-/** A menu row's left gutter: a check mark for a checked row, or nothing, as the page's other menus draw it. */
-function Gutter({ checked }: { checked: boolean }) {
-  return <span class="menu-gutter" aria-hidden="true">{checked ? <span class="codicon codicon-check"></span> : null}</span>;
-}
-
 /** A source as the header and More name it: its kind's label, such as GitHub, with the source's own name when the kind has several. */
 function sourceName(group: SourceGroup, name: string): string {
   return group.sources.length > 1 ? `${group.label ?? group.kind}: ${name}` : (group.label ?? name);
@@ -65,15 +60,8 @@ function sourceName(group: SourceGroup, name: string): string {
 type HeaderSource = SourceGroup['sources'][number];
 
 /** A check row of a source, which turns it on or off. */
-function SourceRow({ source, turn, children }: { source: HeaderSource; turn(source: HeaderSource): void; children: ComponentChildren }) {
-  const { name, enabled } = source;
-
-  return (
-    <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={enabled} data-action="list-source-entry" data-source={name} data-project={source.project} onClick={() => turn(source)}>
-      <Gutter checked={enabled} />
-      {children}
-    </button>
-  );
+function SourceRow({ source, turn, lead, label }: { source: HeaderSource; turn(source: HeaderSource): void; lead?: ComponentChildren; label: string }) {
+  return <MenuRow check="box" checked={source.enabled} action="list-source-entry" data={{ 'data-source': source.name, 'data-project': source.project }} lead={lead} label={label} onClick={() => turn(source)} />;
 }
 
 /**
@@ -97,27 +85,17 @@ function SourceButton({ group, turn, named }: { group: SourceGroup; turn(source:
   }
 
   return (
-    <Menu
-      class="menu-anchor"
-      attrs={attrs}
-      button={(open, toggle) => (
-        <button type="button" class="icon source-toggle" data-action="list-source" data-kind={group.kind} aria-haspopup="menu" aria-expanded={open} title={group.title} aria-label={group.label ?? group.kind} onClick={toggle}>
-          {logo}
-        </button>
-      )}
-    >
+    <MenuButton attrs={attrs} look="icon" class="source-toggle" action="list-source" data={{ 'data-kind': group.kind }} title={group.title} name={group.label ?? group.kind} face={logo}>
       {() => (
         <ul class="glass menu source-menu" role="menu" aria-label={`${group.label ?? group.kind} sources`}>
           {group.sources.map((one) => (
             <li role="none">
-              <SourceRow source={one} turn={turn}>
-                <span class="title">{named(one)}</span>
-              </SourceRow>
+              <SourceRow source={one} turn={turn} label={named(one)} />
             </li>
           ))}
         </ul>
       )}
-    </Menu>
+    </MenuButton>
   );
 }
 
@@ -194,12 +172,7 @@ function AutoStartSwitch({ state, set }: { state: AutoStartState; set(on: boolea
 function MoreRow({ action, icon, label, run }: { action: string; icon: string; label: string; run(): void }) {
   return (
     <li role="none">
-      <button type="button" class="menu-row" role="menuitem" data-action={action} onClick={run}>
-        <span class="menu-gutter" aria-hidden="true">
-          <span class={`codicon codicon-${icon}`}></span>
-        </span>
-        <span class="title">{label}</span>
-      </button>
+      <MenuRow action={action} icon={icon} label={label} onClick={run} />
     </li>
   );
 }
@@ -227,10 +200,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
-        <SourceRow source={one} turn={actions.turn}>
-          <SourceLogo enabled={one.enabled} icon={group.icon} />
-          <span class="title">{actions.named(one) === one.name ? sourceName(group, one.name) : `${group.label ?? group.kind}: ${actions.named(one)}`}</span>
-        </SourceRow>
+        <SourceRow source={one} turn={actions.turn} lead={<SourceLogo enabled={one.enabled} icon={group.icon} />} label={actions.named(one) === one.name ? sourceName(group, one.name) : `${group.label ?? group.kind}: ${actions.named(one)}`} />
       </li>
     )),
   );
@@ -239,10 +209,7 @@ function MoreMenu({ header, folded, showItemNumbers, actions }: { header: PageHe
     <ul class={`glass menu more-menu${folded ? ' folded' : ''}`} role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
       <li role="none">
-        <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={showItemNumbers} data-action="list-item-numbers" onClick={actions.toggleItemNumbers}>
-          <Gutter checked={showItemNumbers} />
-          <span class="title">Show item numbers</span>
-        </button>
+        <MenuRow check="box" checked={showItemNumbers} action="list-item-numbers" label="Show item numbers" onClick={actions.toggleItemNumbers} />
       </li>
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" run={actions.poll} />
@@ -442,20 +409,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
           <button type="button" class="icon" data-action="list-new-session" title="New session" aria-label="New session" onClick={() => void newSession.open()}>
             <span class="codicon codicon-add" aria-hidden="true"></span>
           </button>
-          <Menu
-            class="menu-anchor"
-            attrs={{ 'data-key': 'more' }}
-            button={(open, toggle) => (
-              <button type="button" class="icon more-actions" data-action="list-more" aria-haspopup="menu" aria-expanded={open} title="More actions" aria-label="More actions"
-                onClick={(event) => {
-                  setSourcesAsked(false);
-                  toggle(event);
-                }}
-              >
-                <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-              </button>
-            )}
-          >
+          <MenuButton attrs={{ 'data-key': 'more' }} look="icon" class="more-actions" action="list-more" title="More actions" name="More actions" icon="ellipsis" onPress={() => setSourcesAsked(false)}>
             {(close) => {
               /** A row that is done with the menu closes it first. */
               const then = (run: () => void) => (): void => {
@@ -479,7 +433,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
                 />
               );
             }}
-          </Menu>
+          </MenuButton>
           {/* Outside the phone's layout (list.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (pageTree.tsx). */}
           {pinned === undefined ? null : (
             <button type="button" class="icon list-pin" data-action="list-pin" title={pinned ? 'Unpin list' : 'Pin list'} aria-label={pinned ? 'Unpin list' : 'Pin list'} aria-controls="list" onClick={togglePin}>
@@ -518,39 +472,27 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               <span class="codicon codicon-close" aria-hidden="true"></span>
             </button>
           </div>
-          <Menu
-            class="menu-anchor"
-            button={(open, toggle) => (
-              <button type="button" class="quiet-chip" data-action="list-range" aria-haspopup="menu" aria-expanded={open} title="Choose how far back to search" aria-label={`Search range: ${RANGES[searched.range]}`} onClick={toggle}>
-                <span>{RANGES[searched.range]}</span>
-                <span class={`codicon codicon-chevron-${open ? 'up' : 'down'}`} aria-hidden="true"></span>
-              </button>
-            )}
-          >
+          <MenuButton look="quiet" action="list-range" title="Choose how far back to search" name={`Search range: ${RANGES[searched.range]}`} label={RANGES[searched.range]} chevron="flips">
             {(close) => (
               <ul class="glass menu range-menu" role="menu" aria-label="Search range">
                 {RANGES.map((label, index) => (
                   <li role="none">
-                    <button
-                      type="button"
-                      class="menu-row"
-                      role="menuitemradio"
-                      aria-checked={index === searched.range}
-                      data-action="list-range-pick"
-                      data-range={String(index)}
+                    <MenuRow
+                      check="radio"
+                      checked={index === searched.range}
+                      action="list-range-pick"
+                      data={{ 'data-range': String(index) }}
+                      label={label}
                       onClick={() => {
                         close(true);
                         search.setRange(index);
                       }}
-                    >
-                      <Gutter checked={index === searched.range} />
-                      <span class="title">{label}</span>
-                    </button>
+                    />
                   </li>
                 ))}
               </ul>
             )}
-          </Menu>
+          </MenuButton>
           <ProjectsMenu {...projectsMenu} />
         </div>
       ) : null}

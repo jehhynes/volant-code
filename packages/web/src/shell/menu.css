@@ -39,8 +39,8 @@
 }
 /* Every control that opens a menu, sheet or popover (`aria-haspopup` with `aria-expanded`) takes the toolbar's hover fill while it is pressed or
    what it opens shows, whether an icon or text, so the control that owns an open menu always reads as selected; a menu's own submenu row keeps
-   the menu's highlight. */
-:is(button, [role="button"])[aria-haspopup][aria-expanded]:is(:active, [aria-expanded="true"]):not(:disabled, .primary, .menu-row) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+   the menu's highlight, and a tab strip's More its cell's colour, with the fill around its icon (tabs.css). */
+:is(button, [role="button"])[aria-haspopup][aria-expanded]:is(:active, [aria-expanded="true"]):not(:disabled, .primary, .menu-row, .tab) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
 @media (hover: hover) { .quiet-chip:hover { background: var(--vc-toolbar-hover); } }
 /* A bar's dropdown, every button in a bar that opens a menu or the tree (the worktree chip, Go to, the range, Filters, the log's source): 24 px with a
    mouse, 34 px drawn inside a 44 px target on touch, 13 px text, a muted icon and chevron, and the one border a bar's buttons have, so a
@@ -57,3 +57,5 @@
     &::after { content: ''; position: absolute; left: -1px; right: -1px; top: 50%; height: var(--vc-target); transform: translateY(-50%); }
   }
 }
+/* An icon menu button's count of settings on, over its corner; each button sets where (View options, the tree's search options). */
+.menu-button-count { position: absolute; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }

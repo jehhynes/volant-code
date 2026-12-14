@@ -3,7 +3,7 @@
 import { cloneElement } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, VNode } from 'preact';
-import { Menu } from '../shell/menu.js';
+import { MenuButton, MenuRow, UnreadDot } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
 import type { Readable } from '../shell/store.js';
 import { fitTabs, stripTabs, UNMEASURED } from './tabs.js';
@@ -23,10 +23,6 @@ export function TabButton({ selected, label, icon, unread = false, attrs, onClic
   );
 }
 
-/** The unread mark's dot, named for a screen reader and on hover. */
-export function UnreadDot({ label = 'Unread' }: { label?: string }) {
-  return <span class="unread-dot" role="img" title={label} aria-label={label}></span>;
-}
 
 /** How a strip draws: the room its tabs have, the list row whose tabs it shows, and the page's kinds of tab, in strip order. */
 export interface TabStripOptions {
@@ -37,25 +33,6 @@ export interface TabStripOptions {
   kinds: readonly StripKind[];
   /** What a fixed tab's press does (`PaneContext.pick`). */
   pick(id: string): void;
-}
-
-/**
- * A row of the More menu: its icon, its label, with the unread dot while `unread`, and its age in a column; `type`, what it opens, names it for
- * screen readers only. A row whose tab is selected is marked (`selected`).
- */
-export function MenuRow({ attrs, icon, label, type = '', note = '', unread = false, selected = false, title, onClick }: { attrs: Record<string, string>; icon: ComponentChildren; label: string; type?: string; note?: string; unread?: boolean; selected?: boolean; title?: string | undefined; onClick?: () => void }) {
-  const named = [label, ...(unread ? ['unread'] : []), ...(type === '' ? [] : [type]), ...(note === '' ? [] : [note])].join(', ');
-
-  return (
-    <button class={`menu-row${selected ? ' selected' : ''}`} type="button" role="menuitem" {...attrs} aria-current={selected ? 'true' : undefined} title={title} aria-label={named} onClick={onClick}>
-      <span class="menu-gutter">{icon}</span>
-      <span class="title">
-        <span class="title-text">{label}</span>
-        {unread ? <UnreadDot /> : null}
-      </span>
-      <span class="menu-note">{note}</span>
-    </button>
-  );
 }
 
 /** The attribute that names a fixed tab: `data-side` in the column's strip, `data-tab` in the conversation's. */
@@ -74,7 +51,7 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
     closable: false,
     subject: '',
     tab: () => TabButton({ selected, label, icon, unread, attrs: { [attr]: tab }, onClick: () => context.pick(tab) }),
-    row: () => <MenuRow attrs={{ [attr]: tab }} icon={<span class={`codicon codicon-${icon}`} />} label={label} unread={unread} onClick={() => context.pick(tab)} />,
+    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} unread={unread} onClick={() => context.pick(tab)} />,
   };
 }
 
@@ -113,7 +90,7 @@ export function closableTab(tab: string, label: string, icon: string, context: P
         </button>
       </span>
     ),
-    row: () => <MenuRow attrs={{ [attr]: tab }} icon={<span class={`codicon codicon-${icon}`} />} label={label} unread={unread} onClick={() => context.pick(tab)} />,
+    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} unread={unread} onClick={() => context.pick(tab)} />,
   };
 }
 
@@ -177,19 +154,9 @@ function MoreMenu({ others, rows: given, shown, closeOn }: { others: ReadonlyArr
   const unreadCount = [...others, ...given.filter(out)].filter((one) => one.unread).length;
 
   return (
-    <Menu
-      as="span"
-      class="tab-more"
-      closeOn={closeOn}
-      button={(open, toggle) => (
-        <button class={`tab tab-more-button${open ? ' open' : ''}`} type="button" data-action="tab-menu" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title}>
-          <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
-          {unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}
-        </button>
-      )}
-    >
+    <MenuButton as="span" anchor="tab-more" closeOn={closeOn} class="tab tab-more-button" action="tab-menu" name={`${title}${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`} title={title} icon="chevron-down" after={unreadCount > 0 ? <span class="unread-dot" aria-hidden="true"></span> : null}>
       {(close) => <MoreRows others={others} rows={rows} archived={archived} close={close} />}
-    </Menu>
+    </MenuButton>
   );
 }
 

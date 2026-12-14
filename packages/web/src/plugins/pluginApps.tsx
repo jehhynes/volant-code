@@ -9,8 +9,7 @@ import { EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import { isPhone } from '../shell/layout.js';
-import { Menu } from '../shell/menu.js';
-import { MenuRow } from '../tabs/strip.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import type { Store } from '../shell/store.js';
 import { PluginFrame } from './pluginFrame.js';
 import type { FrameActions } from './pluginFrame.js';
@@ -115,21 +114,9 @@ export function AppHead({ apps }: { apps: PluginApps }): VNode {
     <div class="header plugin-app-header">
       <h2 class="plugin-app-title">{app?.name ?? apps.shown()}</h2>
       <EnvironmentPicker choice={apps.choice} />
-      <Menu
-        as="span"
-        class="menu-anchor plugin-app-more"
-        button={(open, toggle) => (
-          <button type="button" class={`icon${open ? ' open' : ''}`} data-action="plugin-app-more" aria-haspopup="menu" aria-expanded={open} title="App actions" aria-label="App actions" onClick={(event) => toggle(event)}>
-            <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
-          </button>
-        )}
-      >
-        {(close) => (
-          <div class="menu glass" role="menu" aria-label="App actions">
-            <MenuRow attrs={{ 'data-action': 'plugin-app-reload' }} icon={<span class="codicon codicon-refresh" />} label="Reload" onClick={() => (close(true), apps.reload())} />
-          </div>
-        )}
-      </Menu>
+      <MenuButton as="span" anchor="menu-anchor plugin-app-more" look="icon" action="plugin-app-more" name="App actions" title="App actions" icon="ellipsis" menu="">
+        {(close) => <MenuRow action="plugin-app-reload" icon="refresh" label="Reload" onClick={() => (close(true), apps.reload())} />}
+      </MenuButton>
     </div>
   );
 }
