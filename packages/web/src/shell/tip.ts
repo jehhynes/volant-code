@@ -147,6 +147,8 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     }
     if (from === shown) hide();
   });
+  const typesText = (element: Element): boolean =>
+    element instanceof HTMLTextAreaElement || (element instanceof HTMLElement && element.isContentEditable) || (element instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'].includes(element.type));
   on('focusin', (event) => {
     const control = controlOf(event.target);
     let keyboard = false;
@@ -156,7 +158,8 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     } catch {
       // A DOM without :focus-visible shows no tip on focus.
     }
-    if (control !== null && keyboard) show(control, true);
+    // A text field matches :focus-visible however it was focused, so it shows its tip only on hover, never on focus.
+    if (control !== null && keyboard && !typesText(control)) show(control, true);
   });
   on('focusout', (event) => {
     if (shown !== null && event.target instanceof Node && shown.contains(event.target)) hide();

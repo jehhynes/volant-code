@@ -450,9 +450,8 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               ref={box}
               type="search"
               class="search-box"
-              placeholder="Search"
-              aria-label="Search"
-              data-tip="Search title, key, PR, playbook, branch"
+              placeholder="Search title, key, PR, playbook, branch"
+              aria-label="Search title, key, PR, playbook, branch"
               value={searched.query}
               autocomplete="off"
               spellcheck={false}
