@@ -66,8 +66,8 @@ export const PERMISSION_ANSWER: Route<PermissionAnswer, { answered: true }> = {
 export type Interrupt = { scopeGen: number; opId: string; sessionId: string };
 
 /**
- * Ends the running turn of the page's session in structured mode and keeps the session and its queued messages; answers once the interrupt has
- * settled. 409 for a session with no turn to interrupt, and with why, such as an outcome that is not known. A repeated opId answers the first result.
+ * Ends the running turn of the page's session and keeps the session and its queued messages: a structured leg by its harness's interrupt, a
+ * terminal one by one Esc; answers once the interrupt has settled. 409 for a session with no turn to interrupt, and with why, such as an outcome that is not known. A repeated opId answers the first result.
  */
 export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
   method: 'POST',

@@ -33,9 +33,9 @@ const card: PermissionCard = {
 const session = { id: 's1', state: 'waiting', modes: { active: ['terminal'] } } as unknown as SessionView;
 
 function drawn(shown: PermissionCard = card, openConsole: (() => void) | null = () => {}, host = document.createElement('div')) {
-  const actions: PermissionCardActions & { answerPermission: ReturnType<typeof vi.fn> } = { answerPermission: vi.fn(async (): Promise<string | null> => null), requestValue: vi.fn(), openConsole, interrupt: vi.fn() };
+  const actions: PermissionCardActions & { answerPermission: ReturnType<typeof vi.fn> } = { answerPermission: vi.fn(async (): Promise<string | null> => null), requestValue: vi.fn(), openConsole };
   document.body.append(host);
-  mount(host, <PermissionCardView card={shown} session={session} who="Claude" values={new Map([['L:3:reason', 'Use pnpm']])} actions={actions} now={() => NOW} />);
+  mount(host, <PermissionCardView card={shown} who="Claude" values={new Map([['L:3:reason', 'Use pnpm']])} actions={actions} now={() => NOW} />);
 
   const button = (id: string) => host.querySelector<HTMLButtonElement>(`button[data-decision="${id}"]`)!;
 

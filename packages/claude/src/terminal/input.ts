@@ -94,6 +94,25 @@ export function menuCursor(lines: readonly string[]): boolean {
   return lines.some((line, index) => /^\s*❯\s*\d+\.\s/.test(line) || (/^\s*>\s*\d+\.\s/.test(line) && [...lines.slice(Math.max(0, index - 11), index), ...lines.slice(index + 1, index + 12)].some((other) => /^\s+\d+\.\s/.test(other))));
 }
 
+/** Where the last input box is on the lines: its "❯" line right under a rule, and its closing rule (or the end of the lines); null with none. */
+function boxAt(lines: readonly string[]): { prompt: number; end: number } | null {
+  for (let index = lines.length - 1; index > 0; index--) {
+    if (!PROMPT.test(lines[index]!) || !/^─{10,}/.test(lines[index - 1] ?? '')) {
+      continue;
+    }
+
+    let end = index + 1;
+
+    while (end < lines.length && !/^─{10,}/.test(lines[end]!)) {
+      end++;
+    }
+
+    return { prompt: index, end };
+  }
+
+  return null;
+}
+
 /** What the visible screen says about typing, from Claude Code's classic renderer. */
 export const screenState = {
   /**
@@ -112,44 +131,27 @@ export const screenState = {
    */
   draft: (undimmed: string): string => {
     const lines = undimmed.split('\n');
+    const at = boxAt(lines);
 
-    for (let index = lines.length - 1; index > 0; index--) {
-      const match = PROMPT.exec(lines[index]!);
-
-      if (match === null || !/^─{10,}/.test(lines[index - 1] ?? '')) {
-        continue;
-      }
-
-      const text = [match[1]!];
-
-      for (let next = index + 1; next < lines.length && !/^─{10,}/.test(lines[next]!); next++) {
-        text.push(lines[next]!);
-      }
-
-      return text.map((line) => line.trim()).join('\n').trim();
-    }
-
-    return '';
+    return at === null ? '' : [PROMPT.exec(lines[at.prompt]!)![1]!, ...lines.slice(at.prompt + 1, at.end)].map((line) => line.trim()).join('\n').trim();
   },
   /** The input box as drawn, rules included, or '' with none: what an Enter changes. */
   box: (undimmed: string): string => {
     const lines = undimmed.split('\n');
+    const at = boxAt(lines);
 
-    for (let index = lines.length - 1; index > 0; index--) {
-      if (!PROMPT.test(lines[index]!) || !/^─{10,}/.test(lines[index - 1] ?? '')) {
-        continue;
-      }
+    return at === null ? '' : lines.slice(at.prompt - 1, at.end + 1).join('\n');
+  },
+  /**
+   * Claude Code is in a turn that Esc ends: "esc to interrupt" shows on the status line under the input box, or in the brackets after the
+   * spinner's "…" on the last line above it with text, as older versions draw it. A reply's words do not count.
+   */
+  turn: (text: string): boolean => {
+    const lines = text.split('\n');
+    const at = boxAt(lines);
+    const spinner = at === null ? undefined : lines.slice(0, at.prompt - 1).reverse().find((line) => line.trim() !== '');
 
-      let end = index + 1;
-
-      while (end < lines.length && !/^─{10,}/.test(lines[end]!)) {
-        end++;
-      }
-
-      return lines.slice(index - 1, end + 1).join('\n');
-    }
-
-    return '';
+    return at !== null && (/…\s*\([^)]*esc to interrupt/i.test(spinner ?? '') || lines.slice(at.end + 1).some((line) => /esc to interrupt/i.test(line)));
   },
 };
 
@@ -282,6 +284,8 @@ export interface InputScreen {
   draft: string;
   /** The input box as drawn, rules included. */
   box: string;
+  /** Claude Code says Esc interrupts its turn. */
+  turn: boolean;
 }
 
 /** Replays a snapshot and reads its visible rows: as drawn, and with dim cells blanked, which hides the input box's placeholder. */
@@ -322,8 +326,9 @@ export async function readInputScreen(snapshot: { data: string; cols: number; ro
     }
 
     const shown = undimmed.join('\n');
+    const drawn = plain.join('\n');
 
-    return { menu: screenState.menu(plain.join('\n')), draft: screenState.draft(shown), box: screenState.box(shown) };
+    return { menu: screenState.menu(drawn), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(drawn) };
   } finally {
     term.dispose();
   }
@@ -525,6 +530,99 @@ export function blockedBy(screen: InputScreen, keyAt: number | null, now: number
   }
 
   return keyAt !== null && now - keyAt < TYPING_PAUSE_MS ? 'a key was typed in a terminal' : null;
+}
+
+/** How long an interrupt waits for Claude Code to stop saying "esc to interrupt" after its Esc. */
+export const INTERRUPT_WAIT_MS = 10_000;
+/** How many fresh screens an interrupt's Esc is tried on, since Claude Code's spinner redraws the screen between a read and a write. */
+export const INTERRUPT_TRIES = 10;
+
+/** What an interrupt reads, writes and holds: the session's screen, the holder's revision-checked write and the session's input lane. */
+export interface InterruptIo {
+  /** The visible screen, or null when the terminal host shows none. */
+  snapshot(): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null>;
+  /** Writes only while the screen is still revision `rev`; rejects with `NotWritten` when nothing was written. */
+  write(data: string, rev: number): Promise<unknown>;
+  check(): string | null;
+  reserve(): Promise<Reservation>;
+  now(): number;
+  sleep(ms: number): Promise<void>;
+}
+
+/**
+ * Ends a terminal session's turn as Esc in its console does (Claude Code's `chat:cancel`): one Esc, under the session's input lane, written only on
+ * a screen that says "esc to interrupt" and shows no menu, which Esc would cancel instead, no draft, which Esc would start to clear, and no key typed
+ * in a terminal in the last `TYPING_PAUSE_MS`. It never sends a second Esc, which on an empty box opens Rewind, and holds the lane until the screen
+ * no longer says "esc to interrupt", so another interrupt finds no turn. Resolves why not, or null.
+ */
+export async function interruptTurn(io: InterruptIo): Promise<string | null> {
+  const reservation = await io.reserve();
+
+  if ('refused' in reservation) {
+    return reservation.refused;
+  }
+
+  const read = async (): Promise<{ refused: string } | { rev: number; keyAt: number | null; screen: InputScreen }> => {
+    const why = reservation.current() ? io.check() : SUPERSEDED;
+    const snapshot = why === null ? await io.snapshot() : null;
+
+    return why !== null ? { refused: why } : snapshot === null ? { refused: 'The terminal host did not show the screen. Press Esc in the Console.' } : { rev: snapshot.rev, keyAt: snapshot.keyAt, screen: await readInputScreen(snapshot) };
+  };
+
+  try {
+    for (let tries = 1; ; tries++) {
+      const found = await read();
+
+      if ('refused' in found) {
+        return found.refused;
+      }
+
+      const { screen, keyAt } = found;
+      const why = screen.menu ? 'Claude Code shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : screen.draft !== '' ? 'The input box in the Console holds a draft. Press Esc there.' : keyAt !== null && io.now() - keyAt < TYPING_PAUSE_MS ? 'A key was just typed in the terminal. Try again in a moment.' : null;
+
+      if (why !== null) {
+        return why;
+      }
+
+      // A Stop may have taken the lane, or the session ended, while the screen was read.
+      const now = reservation.current() ? io.check() : SUPERSEDED;
+
+      if (now !== null) {
+        return now;
+      }
+
+      try {
+        await io.write('\u001b', found.rev);
+        break;
+      } catch (error) {
+        if (!(error instanceof NotWritten)) {
+          return `Whether Claude Code got the Esc is unknown: ${(error as Error).message}`;
+        }
+
+        if (tries >= INTERRUPT_TRIES) {
+          return 'Claude Code kept redrawing its screen, so no Esc was sent. Press Esc in the Console.';
+        }
+      }
+    }
+
+    for (const until = io.now() + INTERRUPT_WAIT_MS; io.now() < until; ) {
+      await io.sleep(GUARD_POLL_MS);
+
+      const found = await read();
+
+      if ('refused' in found) {
+        return found.refused;
+      }
+
+      if (!found.screen.turn) {
+        return null;
+      }
+    }
+
+    return `Claude Code still said "esc to interrupt" ${INTERRUPT_WAIT_MS / 1000} seconds after the Esc. Check the Console.`;
+  } finally {
+    reservation.release();
+  }
 }
 
 /**

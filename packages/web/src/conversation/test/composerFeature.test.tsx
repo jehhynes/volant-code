@@ -261,6 +261,45 @@ describe('the composer', () => {
     close();
   });
 
+  it("shows Send as Stop while the session's turn runs and the box is empty, which interrupts the turn, and as Send again once the box holds text", async () => {
+    const { type, send, page, calls, pending, error } = start({ session: session({ state: 'running' }) }, { hold: /^interrupt$/ });
+    const look = () => ({ label: send().getAttribute('aria-label'), tip: send().dataset['tip'], icon: send().querySelector('.codicon')!.className, disabled: send().disabled });
+
+    expect(look()).toEqual({ label: 'Stop', tip: 'Stop', icon: 'codicon codicon-debug-stop', disabled: false });
+    send().click();
+    expect(pending.map((one) => [one.route, one.body])).toEqual([['interrupt', { scopeGen: 3, opId: 'op-1', sessionId: 's' }]]);
+    // A second press while the first is on its way sends none.
+    expect(send().disabled).toBe(true);
+    send().click();
+    expect(pending).toHaveLength(1);
+    pending[0]!.fail(409, 'No turn runs.');
+    await flush();
+    expect(error()).toBe('No turn runs.');
+    expect(send().disabled).toBe(false);
+
+    // Text in the box makes it Send, which joins the turn as before.
+    type('also check the docs');
+    expect(look()).toEqual({ label: 'Send', tip: 'Send (Enter)', icon: 'codicon codicon-arrow-up', disabled: false });
+    type('');
+    expect(look().label).toBe('Stop');
+
+    // No Stop once the turn ended, while only background work runs after it, or for a session with no modes known.
+    for (const shown of [session({ state: 'idle' }), session({ state: 'running', background: { agents: 0, shells: 1, other: 0 } }), session({ state: 'running', modes: { active: [] } })]) {
+      page.show({ session: shown });
+      expect(look()).toMatchObject({ label: 'Send', disabled: true });
+    }
+
+    // An earlier session still running is stopped from its note.
+    page.show({ scope: { ...scope, earlier: true }, session: session({ state: 'running' }) });
+    expect(look().label).toBe('Send');
+    page.show({ scope });
+
+    // A turn waiting on the operator takes Stop too.
+    page.show({ session: session({ state: 'waiting', waitingFor: 'permission', modes: { active: ['structured'] } }) });
+    expect(look().label).toBe('Stop');
+    expect(calls.filter((one) => one.route === 'send')).toHaveLength(0);
+  });
+
   it('keeps the focus, the text and the selection in the box when the page draws it again', () => {
     const { composer, page, box, type, host, close } = start();
 

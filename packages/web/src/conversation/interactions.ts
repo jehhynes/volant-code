@@ -7,7 +7,7 @@ import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { Send } from '@volant/shared/routes/conversationRoutes';
-import { ANSWER, INTERRUPT, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import type { PromptKeyName } from '@volant/shared/routes/sessionInputRoutes';
 import { answerMessage, cardSteps, currentStep, picked } from '@volant/shared/conversation/questions';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -393,8 +393,6 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
       setDraft(key, pickLetter(card, cardDraftOf(key), slug, letter));
     }
   };
-  /** An interrupt is on its way, so another press sends none. */
-  let interrupting = false;
   /**
    * Answers a request: a permission with its decision, with the operator's reason when the decision takes one and the field holds some; questions with
    * every answer given. The server checks it is still pending.
@@ -739,26 +737,6 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     /** Answers a request; resolves once the server answered. */
     answerRequest,
     answerPermission,
-    /** Interrupt: ends the running turn of the structured session shown, keeping the session and its queued messages; a refusal shows as a toast. */
-    interrupt: async (): Promise<void> => {
-      const current = session.session();
-
-      if (current == null || interrupting) {
-        return;
-      }
-
-      interrupting = true;
-
-      try {
-        const reply = await callRoute(INTERRUPT, { scopeGen: session.scope()?.scopeGen ?? -1, opId: newOp(), sessionId: current.id });
-
-        if ('failed' in reply) {
-          showToast(String(reply.failed.body['error'] ?? 'The session did not confirm the interrupt.'));
-        }
-      } finally {
-        interrupting = false;
-      }
-    },
     /**
      * A message this page sent that was not sent, with why: a card's answer goes back to its card, shown or not, by the server's message ID;
      * true when it was one.

@@ -379,20 +379,23 @@ describe('switching and interrupting from the page', () => {
     expect(JSON.parse(app.store.operations.find('operator', 'interrupt', 'new')!.result)).toEqual({ status: 200, body: { interrupted: true } });
     expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`]);
   });
-  it('interrupts a structured session through its adapter once per opId, and refuses a terminal one', async () => {
+  it("interrupts a structured or terminal session through its adapter once per opId, and refuses one whose adapter has no interrupt", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const interrupt = async (session: Session) => (calls.asked!.push(`interrupt ${session.id}`), null);
     const app = await serverWith([
       madeUp('kite', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer: async () => {}, interrupt }, calls),
       madeUp('reel', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, { interrupt }, calls),
+      madeUp('moss', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, {}, calls),
     ]);
     const kite = await opened(app, 'kite');
     const reel = await opened(app, 'reel');
+    const moss = await opened(app, 'moss');
 
     expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'i1', sessionId: kite.sessionId })).toMatchObject({ status: 200, body: { interrupted: true } });
     expect(await routeOf(app, INTERRUPT.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'i1', sessionId: kite.sessionId })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, INTERRUPT.path)({ pageKey: reel.page, scopeGen: reel.scopeGen, opId: 'i2', sessionId: reel.sessionId })).toMatchObject({ status: 409, body: { error: 'This session has no turn to interrupt.' } });
-    expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`]);
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: reel.page, scopeGen: reel.scopeGen, opId: 'i2', sessionId: reel.sessionId })).toMatchObject({ status: 200, body: { interrupted: true } });
+    expect(await routeOf(app, INTERRUPT.path)({ pageKey: moss.page, scopeGen: moss.scopeGen, opId: 'i3', sessionId: moss.sessionId })).toMatchObject({ status: 409, body: { error: 'This session has no turn to interrupt.' } });
+    expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`, `interrupt ${reel.sessionId}`]);
   });
 
   it("switches a session's model and effort through its adapter, checked against the harness's list, and records what the harness took", async () => {

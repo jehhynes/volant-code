@@ -687,15 +687,15 @@ export class ConversationService {
   }
 
   /**
-   * `interrupt` (`INTERRUPT`): ends the running turn of the page's session in structured mode through its adapter, which holds the session's input
-   * like an answer; why not, or null once the interrupt settled.
+   * `interrupt` (`INTERRUPT`): ends the running turn of the page's session through its adapter, which holds the session's input like an answer;
+   * why not, or null once the interrupt settled.
    */
   async interrupt(scope: SessionScope): Promise<string | null> {
     const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
 
-    if (session === null || adapter?.interrupt === undefined || !runsIn(this.deps.harnessView(session), 'structured')) return 'This session has no turn to interrupt.';
+    if (session === null || adapter?.interrupt === undefined) return 'This session has no turn to interrupt.';
     if (session.state !== 'running' && session.state !== 'waiting') return 'No turn runs.';
 
     const launch = session.launchId ?? null;

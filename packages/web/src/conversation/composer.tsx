@@ -49,7 +49,10 @@ export interface ComposerView {
   readOnly: boolean;
   /** Whether the + button takes files: a session the composer can talk to. */
   attach: boolean;
+  /** Whether Send, or Stop, takes a press. */
   send: boolean;
+  /** Send shows as Stop: the box is empty while the session's turn runs, which Stop interrupts. */
+  stop: boolean;
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
@@ -77,6 +80,8 @@ export interface ComposerActions {
   /** An option of the list chosen with the pointer. */
   choose(index: number): void;
   send(): void;
+  /** Stop: interrupts the session's turn. */
+  stop(): void;
   /** The + button: opens the browser's file picker while the composer takes files. */
   pick(picker: HTMLInputElement): void;
   attach(files: readonly File[]): void;
@@ -229,17 +234,17 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
           </div>
           <div class="composer-end">
             <span class="composer-mic">{view.mic === null ? null : <MicButton {...view.mic} />}</span>
-            {/* A press on Send leaves the focus in the box, so you can go on typing; Tab still reaches it. */}
+            {/* A press on Send or Stop leaves the focus in the box, so you can go on typing; Tab still reaches it. */}
             {view.button?.hidden === true ? null : <button
               class={view.button === null ? 'send' : 'send send-text'}
               type="button"
-              data-tip={view.button?.title ?? 'Send (Enter)'}
-              aria-label={view.button?.label ?? 'Send'}
+              data-tip={view.stop ? 'Stop' : (view.button?.title ?? 'Send (Enter)')}
+              aria-label={view.stop ? 'Stop' : (view.button?.label ?? 'Send')}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
-              onClick={actions.send}
+              onClick={view.stop ? actions.stop : actions.send}
             >
-              {view.button === null ? <span class="codicon codicon-arrow-up"></span> : view.button.label}
+              {view.button === null ? <span class={`codicon codicon-${view.stop ? 'debug-stop' : 'arrow-up'}`}></span> : view.button.label}
             </button>}
           </div>
         </div>

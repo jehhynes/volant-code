@@ -9,7 +9,7 @@ import type { Session, Ticket, WorkItem } from '@volant/domain/model';
 import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitching, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { ContextView, HarnessContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
-import { joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
+import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps } from '../terminal/input.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
@@ -231,8 +231,17 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Answer it in the terminal.');
     await this.deps.structured.input.answer(session, id, (request) => answerLine(request, answer));
   }
+  /** A structured leg ends its turn with an `interrupt` control request; a terminal one with one Esc (`interruptTurn`). */
   interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
-    return this.deps.structured === undefined || !isStructured(session) ? Promise.resolve('Only a structured session takes Interrupt; press Esc in its console.') : this.deps.structured.input.interrupt(session, guard);
+    if (isStructured(session)) return this.deps.structured === undefined ? Promise.resolve('This session has no turn to interrupt.') : this.deps.structured.input.interrupt(session, guard);
+    return interruptTurn({
+      snapshot: () => this.deps.screen(session.id, 0).catch(() => null),
+      write: (data, rev) => this.deps.input.write(session.id, data, rev),
+      check: () => guard.check(),
+      reserve: () => guard.reserve(),
+      now: this.deps.now,
+      sleep: (ms) => this.#sleep(ms),
+    });
   }
   /**
    * A structured session switches its model and effort at once with control requests (M192). A terminal one switches only by typing /model,

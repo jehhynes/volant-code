@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import { NotWritten, SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
-import { CLEAR_LINE, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
+import { CLEAR_LINE, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, INTERRUPT_TRIES, INTERRUPT_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, interruptTurn, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptLine } from '../../transcript/file.js';
 import type { CursorStart, TranscriptConsumer, TranscriptCursor, TranscriptFile } from '../../transcript/file.js';
 
@@ -65,9 +65,9 @@ describe('readInputScreen', () => {
     expect(await readInputScreen({ data: [RULE, '❯ one', '  two', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: 'one\ntwo' });
     // Without TERM, Claude Code 2.1.330 draws the prompt as ">" (server.log 2026-11-22: no input box on any held session's screen); a quoted line
     // that is not under a rule is not the box.
-    expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}` });
+    expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}`, turn: false });
     expect(await readInputScreen({ data: ['> quoted', '', RULE, '> \u001b[2mTry "fix the build"\u001b[22m', RULE].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: '', box: `${RULE}\n>\n${RULE}` });
-    expect(await readInputScreen({ data: ['> quoted', 'more'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: '', box: '' });
+    expect(await readInputScreen({ data: ['> quoted', 'more'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: '', box: '', turn: false });
     // Its menu cursor is ">" too; a quoted numbered list is no menu.
     expect((await readInputScreen({ data: [' Do you want to proceed?', ' > 1. Yes', '   2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
     expect((await readInputScreen({ data: [' Do you want to proceed?', '   1. Yes', ' > 2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
@@ -90,7 +90,7 @@ describe('readInputScreen', () => {
   });
 
   it('blocks on a menu, a draft and a key typed in a terminal within 1.5 seconds', () => {
-    const clear = { menu: false, draft: '', box: '' };
+    const clear = { menu: false, draft: '', box: '', turn: false };
 
     expect(blockedBy(clear, null, T0)).toBeNull();
     expect(blockedBy(clear, T0 - 1_499, T0)).toBe('a key was typed in a terminal');
@@ -1253,5 +1253,87 @@ describe('pasteAndSubmit', () => {
     expect(clock).toBe(T0 + 60 + 150);
     // The read after the settle only: none after the Enter.
     expect(reads).toBe(1);
+  });
+});
+
+describe('interruptTurn', () => {
+  const working = readFileSync(join(import.meta.dirname, 'fixtures', 'screens', 'focus-working.txt'), 'utf8').replace(/\r?\n/g, '\r\n');
+  /** A screen whose turn ended: the same box, its status line without the hint. */
+  const ended = working.replace(' · esc to interrupt', '');
+
+  /** A terminal whose screen is `screen` until an Esc, then `after`; each write may first be refused as a redraw. */
+  function terminal(screen: string, after = ended, { keyAt = null as number | null, redraws = 0, reserve = { refused: null as string | null }, lost = false } = {}) {
+    let clock = T0;
+    let rev = 1;
+    let shown = screen;
+    const written: Array<{ data: string; rev: number }> = [];
+    const lane = { taken: 0, released: 0, read: false };
+    const io = {
+      snapshot: async () => ((lane.read = true), { data: shown, cols: 120, rows: 30, rev, keyAt }),
+      write: async (data: string, at: number) => {
+        if (redraws > 0) {
+          redraws--;
+          rev++;
+          throw new NotWritten('The screen changed.');
+        }
+
+        written.push({ data, rev: at });
+        shown = after;
+        rev++;
+      },
+      check: () => null,
+      // `lost`: a Stop takes the lane while the screen is read.
+      reserve: async () => (reserve.refused !== null ? { refused: reserve.refused } : (lane.taken++, { current: () => !(lost && lane.read), release: () => void lane.released++ })),
+      now: () => clock,
+      sleep: async (ms: number) => void (clock += ms),
+    };
+
+    return { io, written, lane };
+  }
+
+  it("reads Claude Code's turn from its status line or spinner line, never from a reply's words", async () => {
+    expect((await readInputScreen({ data: working, cols: 120, rows: 30 })).turn).toBe(true);
+    expect((await readInputScreen({ data: ended, cols: 120, rows: 30 })).turn).toBe(false);
+    // An older layout puts the hint on the spinner's line, right above the box.
+    expect((await readInputScreen({ data: ['● Reading', '', '✶ Boogieing… (esc to interrupt)', '', RULE, '❯ ', RULE].join('\r\n'), cols: 60, rows: 8 })).turn).toBe(true);
+    expect((await readInputScreen({ data: ['● Press esc to interrupt a turn.', '', '✻ Baked for 1s', '', RULE, '❯ ', RULE].join('\r\n'), cols: 60, rows: 8 })).turn).toBe(false);
+    expect((await readInputScreen({ data: ['● Press esc to interrupt a turn.', '', RULE, '❯ ', RULE].join('\r\n'), cols: 60, rows: 8 })).turn).toBe(false);
+  });
+
+  it('writes one Esc on the screen it checked, retrying a redraw, and holds the lane until the turn ends', async () => {
+    const { io, written, lane } = terminal(working, ended, { redraws: 2 });
+
+    expect(await interruptTurn(io)).toBeNull();
+    expect(written).toEqual([{ data: '\u001b', rev: 3 }]);
+    expect(lane).toMatchObject({ taken: 1, released: 1 });
+  });
+
+  it('sends no Esc without a turn, over a menu or a draft, just after a key, or when the lane is refused', async () => {
+    const menu = working.replace('● I\'ll run', 'Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No\r\n\r\n● I\'ll run');
+    // A permission prompt replaces the status line, so it is no turn Esc ends, but the prompt is what to say.
+    const prompt = ['Bash command', '  npm test', 'Do you want to proceed?', '❯ 1. Yes', '  2. No', 'Esc to cancel · Tab to amend'].join('\r\n');
+    const draft = working.replace('❯\u00a0\r\n', '❯ half typed\r\n');
+    const cases: Array<[ReturnType<typeof terminal>, string]> = [
+      [terminal(ended), 'No turn runs.'],
+      [terminal(menu), 'Claude Code shows a prompt. Answer it, or press Esc in the Console.'],
+      [terminal(prompt), 'Claude Code shows a prompt. Answer it, or press Esc in the Console.'],
+      [terminal(working, ended, { lost: true }), SUPERSEDED],
+      [terminal(draft), 'The input box in the Console holds a draft. Press Esc there.'],
+      [terminal(working, ended, { keyAt: T0 - 1_000 }), 'A key was just typed in the terminal. Try again in a moment.'],
+      [terminal(working, ended, { reserve: { refused: 'The session ended.' } }), 'The session ended.'],
+      [terminal(working, ended, { redraws: INTERRUPT_TRIES }), 'Claude Code kept redrawing its screen, so no Esc was sent. Press Esc in the Console.'],
+    ];
+
+    for (const [{ io, written }, why] of cases) {
+      expect(await interruptTurn(io)).toBe(why);
+      expect(written).toEqual([]);
+    }
+  });
+
+  it('never sends a second Esc, which on an empty box opens Rewind, when the turn goes on', async () => {
+    const { io, written } = terminal(working, working);
+
+    expect(await interruptTurn(io)).toBe(`Claude Code still said "esc to interrupt" ${INTERRUPT_WAIT_MS / 1000} seconds after the Esc. Check the Console.`);
+    expect(written).toHaveLength(1);
   });
 });

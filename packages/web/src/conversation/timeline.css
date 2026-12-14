@@ -166,6 +166,4 @@
   .meta .copy { display: none; }
 }
 
-/* Interrupt, at the end of a structured session's turn row. */
-.working > .interrupt { margin-left: auto; }
 

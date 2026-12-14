@@ -225,8 +225,8 @@ export interface ConversationAdapter {
   details?(session: Session): HarnessContextDetails | Promise<HarnessContextDetails>;
   answer?(session: Session, id: string, answer: unknown): Promise<void>;
   /**
-   * Structured mode: ends the running turn and keeps the session and its queued messages, holding its input like an answer (`guard.reserve`);
-   * resolves once the interrupt is settled, with why not, or null. Required of every harness that runs structured sessions (`checkModes`).
+   * Ends the running turn and keeps the session and its queued messages, holding its input like an answer (`guard.reserve`); resolves once the
+   * interrupt is settled, with why not, or null. Required of every harness that runs structured sessions (`checkModes`).
    */
   interrupt?(session: Session, guard: ResolveGuard): Promise<string | null>;
   /**

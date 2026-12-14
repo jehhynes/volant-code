@@ -16,26 +16,12 @@ function drawn(shown: SessionView, values: ReadonlyMap<string, string> = new Map
 }
 
 describe("a structured session's timeline", () => {
-  it('offers Interrupt while its turn runs, and not for a terminal session', () => {
-    const { host, actions } = drawn(session({ state: 'running', modes: STRUCTURED }));
-
-    host.querySelector<HTMLButtonElement>('[data-action="interrupt"]')!.click();
-    expect(actions.interrupt).toHaveBeenCalledTimes(1);
-    expect(drawn(session({ state: 'running' })).host.querySelector('[data-action="interrupt"]')).toBeNull();
-
-    // A request card of a structured turn offers it too.
-    const asked: NativeRequest = { shape: 'request', id: 'L1:r0', title: 'Bash: ls', kind: 'permission', questions: [], decisions: [{ id: 'allow', label: 'Allow' }, { id: 'deny', label: 'Deny' }] };
-
-    expect(drawn(session({ state: 'waiting', interactions: [asked], modes: STRUCTURED })).host.querySelector('.request [data-action="interrupt"]')).not.toBeNull();
-  });
-
-  it('draws a request Volant Code may have missed with its reason and Interrupt, and no decision', () => {
+  it('draws a request Volant Code may have missed with its reason, and no decision', () => {
     const request: NativeRequest = { shape: 'request', id: 'L1:r1', title: 'Bash: rm -rf build', kind: 'permission', questions: [], decisions: [], uncertain: 'Volant Code may have missed a question from Claude.' };
     const { host } = drawn(session({ state: 'waiting', waitingFor: 'permission', interactions: [request], modes: STRUCTURED }));
 
     expect(host.querySelector('.request.uncertain')?.textContent).toContain('Volant Code may have missed a question from Claude.');
     expect(host.querySelector('[data-decision]')).toBeNull();
-    expect(host.querySelector('[data-action="interrupt"]')).not.toBeNull();
   });
 
   it('lets several options of a question that takes them be chosen, in their order, and dropped again', () => {

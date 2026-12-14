@@ -42,7 +42,7 @@ export interface TimelineOwners {
   readonly connection: Pick<ConnectionSlice, 'connected' | 'key'>;
   readonly settings: Pick<WebSettingsSlice, 'get'>;
   readonly list: Pick<ListSlice, 'shownHeader'>;
-  readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission' | 'interrupt'>;
+  readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
   readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & { readonly drafts: Pick<ComposerFeature['drafts'], 'drafting'>; readonly start?: Pick<ComposerFeature['start'], 'summary'> };
@@ -119,7 +119,6 @@ export function timelineView(
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
     answerRequest: (requestId, decision) => asked.answerRequest(requestId, decision),
-    interrupt: () => void asked.interrupt(),
     answerPermission: (requestId, decision) => asked.answerPermission(requestId, decision),
     get openConsole() {
       return consoleTab.shows() ? () => consoleTab.open() : null;

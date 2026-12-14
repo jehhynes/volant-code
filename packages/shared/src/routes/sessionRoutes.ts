@@ -100,8 +100,8 @@ export interface NativeRequest {
    */
   decisions: Array<{ id: string; label: string; reason?: string }>;
   /**
-   * Why Volant Code cannot tell whether the session still waits on it, as after a restart whose check failed: the card shows it with Interrupt
-   * and Stop and no decisions, and it is never answered.
+   * Why Volant Code cannot tell whether the session still waits on it, as after a restart whose check failed: the card shows it with no decisions,
+   * and it is never answered; the composer's Stop ends the turn.
    */
   uncertain?: string;
 }

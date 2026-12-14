@@ -5,17 +5,15 @@
  */
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
 
-/** What a permission card does: answer it, keep its reason as typed, open the Console, and interrupt the turn. */
+/** What a permission card does: answer it, keep its reason as typed, and open the Console. */
 export interface PermissionCardActions {
   /** Sends the decision, with the card's reason when it takes one; resolves with why the server refused it, or null once it answered. */
   answerPermission(requestId: string, decision: string): Promise<string | null>;
   requestValue(field: string, value: string, draw: boolean): void;
   /** Opens the session's Console tab, or null when the session has none. */
   openConsole: (() => void) | null;
-  interrupt(): void;
 }
 
 /** Text with `code` spans, as a harness's labels and summaries write commands and rules. */
@@ -66,7 +64,7 @@ function Countdown({ expires, now }: { expires: number; now: () => number }): VN
 
 const ORDER: Record<PermissionDecision['kind'], number> = { 'allow-once': 0, 'allow-always': 1, deny: 2 };
 
-export function PermissionCardView({ card, session, who, values, actions, now }: { card: PermissionCard; session: SessionView | null; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number }): VNode {
+export function PermissionCardView({ card, who, values, actions, now }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number }): VNode {
   const shape = JSON.stringify(card);
   // The decision armed, with the card as it was then, so a card that changed since never takes the second press as a confirmation.
   const [armedAt, setArmed] = useState<{ id: string; shape: string } | null>(null);
@@ -118,7 +116,6 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
       () => setPressed(null),
     );
   };
-  const interrupt = session !== null && session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting');
   const more = card.more && card.notNow === null;
   const links = [
     actions.openConsole === null ? null : (
@@ -126,11 +123,6 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
         {more ? 'More choices…' : 'Open console'}
       </button>
     ),
-    interrupt ? (
-      <button type="button" class="link" data-action="interrupt" data-tip="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
-        Interrupt
-      </button>
-    ) : null,
   ].filter((one) => one !== null);
   const key = `permission-${card.id}`;
 

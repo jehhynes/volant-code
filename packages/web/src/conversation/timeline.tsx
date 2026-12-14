@@ -55,8 +55,6 @@ export interface TimelineActions {
   requestValue(field: string, value: string, draw: boolean): void;
   /** Answers a request: a permission with its decision, questions (null) with every answer given; resolves once the server answered. */
   answerRequest(requestId: string, decision: string | null): Promise<void> | void;
-  /** Ends the running turn of the structured session shown. */
-  interrupt(): void;
   /** Answers a permission card with one of its decisions, with its reason when it takes one; resolves once the server answered. */
   answerPermission(requestId: string, decision: string): Promise<string | null>;
   /** Opens the session's Console tab; null while it has none. */
@@ -479,10 +477,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
         </ol>
       )}
       {(state.session.permissions ?? []).map((card) => (
-        <PermissionCardView key={`${state.owner ?? ''} ${card.id}`} card={card} session={state.session} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
+        <PermissionCardView key={`${state.owner ?? ''} ${card.id}`} card={card} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
       ))}
       {requests.length > 0
-        ? requests.map((request) => <Request key={`${state.owner ?? ''} ${request.id}`} request={request} values={state.requestValues} session={state.session} />)
+        ? requests.map((request) => <Request key={`${state.owner ?? ''} ${request.id}`} request={request} values={state.requestValues} />)
         : shownPrompt?.prompt != null && terminalPrompt !== undefined
           ? <Prompt prompt={shownPrompt.prompt} title={terminalPrompt.title} waitingFor={state.session.waitingFor} sending={shownPrompt.sending} />
           : null}
@@ -530,20 +528,8 @@ export function turnRow(session: SessionView | null, awaiting: boolean, who: str
     <li class="working" key="turn">
       <span class={`codicon codicon-loading${session.state === 'waiting' ? '' : ' codicon-modifier-spin'}`} aria-hidden="true"></span>
       {session.state === 'running' && session.activity !== undefined ? <span class="working-label working-activity">{session.activity}</span> : <span>{session.state === 'starting' ? 'Starting' : 'Thinking'}…</span>}
-      {session.state === 'running' && session.modes.active.includes('structured') ? <InterruptButton session={session} /> : null}
     </li>
   );
-}
-
-/** Interrupt, for a session in structured mode in a turn: it ends the turn and keeps the session and its queued messages. */
-function InterruptButton({ session }: { session: SessionView }): VNode | null {
-  const actions = TimelineActionsContext.use();
-
-  return session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting') ? (
-    <button type="button" class="request-button interrupt" data-action="interrupt" data-tip="End this turn; the session and any message you queued stay." onClick={() => actions.interrupt()}>
-      Interrupt
-    </button>
-  ) : null;
 }
 
 /**
@@ -619,7 +605,7 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
  * harness takes one, a field whose text goes with one of them, such as a Deny's reason; or questions
  * with their options and a field for a typed answer, a secret one hidden; one the page cannot answer says to answer it in the terminal.
  */
-function Request({ request, values, session }: { request: NativeRequest; values: ReadonlyMap<string, string>; session: SessionView | null }): VNode {
+function Request({ request, values }: { request: NativeRequest; values: ReadonlyMap<string, string> }): VNode {
   const actions = TimelineActionsContext.use();
   // The decision pressed, or Submit (null), from the press until the server answers: the request takes no other press meanwhile.
   const [pressed, setPressed] = useState<{ id: string | null } | null>(null);
@@ -644,11 +630,6 @@ function Request({ request, values, session }: { request: NativeRequest; values:
       <div class="request uncertain" data-key={key} key={key}>
         {head}
         <p class="empty">{request.uncertain}</p>
-        {session === null ? null : (
-          <div class="request-actions">
-            <InterruptButton session={session} />
-          </div>
-        )}
       </div>
     );
   }
@@ -679,7 +660,6 @@ function Request({ request, values, session }: { request: NativeRequest; values:
               {decision.label}
             </button>
           ))}
-          {session === null ? null : <InterruptButton session={session} />}
         </div>
       </div>
     );
@@ -730,7 +710,6 @@ function Request({ request, values, session }: { request: NativeRequest; values:
         <button type="button" class="question-submit" disabled={sending} aria-busy={sending ? 'true' : undefined} onClick={() => answer(null)}>
           {going(null) ? 'Sending…' : 'Submit'}
         </button>
-        {session === null ? null : <InterruptButton session={session} />}
       </div>
     </div>
   );

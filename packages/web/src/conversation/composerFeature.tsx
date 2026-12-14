@@ -10,6 +10,7 @@ import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
+import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { Confirm } from '../dialogs/confirm.js';
 import { mount } from '../shell/island.js';
@@ -411,6 +412,48 @@ export function composerFeature(
     (other() !== null
       ? kinds.ready(joinWords(text(), slice.get().live))
       : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0));
+  /** An interrupt is on its way: Stop takes no press until it settles. */
+  let interrupting = false;
+  /**
+   * Whether Send is Stop: the reply's box holds no text, live words or files while the current session shown is in a turn, waiting on the
+   * operator or running with no background work alone after it. An earlier session still running is stopped from its note.
+   */
+  const stops = (): boolean => {
+    const current = session.session();
+
+    return (
+      other() === null &&
+      current != null &&
+      session.scope()?.earlier !== true &&
+      current.modes.active.length > 0 &&
+      (current.state === 'waiting' || (current.state === 'running' && current.background === null)) &&
+      text().trim() === '' &&
+      slice.get().live.trim() === '' &&
+      shownFiles().length === 0
+    );
+  };
+  /** Stop: ends the turn of the session shown, keeping the session and its queued messages; a refusal shows as a toast. */
+  const stop = async (): Promise<void> => {
+    const current = session.session();
+
+    if (current == null || interrupting || !connection.connected()) {
+      return;
+    }
+
+    interrupting = true;
+    draw();
+
+    try {
+      const reply = await server.callRoute(INTERRUPT, { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: current.id });
+
+      if ('failed' in reply) {
+        showToast(String(reply.failed.body['error'] ?? 'The session did not confirm the interrupt.'));
+      }
+    } finally {
+      interrupting = false;
+      draw();
+    }
+  };
   /** The box's placeholder: what it types, or why it cannot send. */
   const placeholder = (full: boolean): string => {
     const shownSession = session.session();
@@ -472,7 +515,8 @@ export function composerFeature(
           disabled: !full || off !== null,
           readOnly: sending || (spec !== null && kinds.frozen()),
           attach: replies(),
-          send: canSend(),
+          send: stops() ? connection.connected() && !interrupting : canSend(),
+          stop: stops(),
           meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
@@ -1011,6 +1055,7 @@ export function composerFeature(
       }
     },
     send: () => void submit(true),
+    stop: () => void stop(),
     pick: (picker) => {
       if (canAttach()) {
         picker.click();
