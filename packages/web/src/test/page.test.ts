@@ -1086,7 +1086,7 @@ describe("the list's CSS", () => {
 
     expect(group).toContain('--group-head-height: 44px;');
     expect(group).not.toContain('margin');
-    expect(declarationsOf((selector) => selector === '.group::after').join(' ')).toContain('height: 8px');
+    expect(declarationsOf((selector) => selector === 'section.group::after').join(' ')).toContain('height: 8px');
     // A row or menu scrolled into view lands below the pinned header, which is as tall as the variable says.
     expect(declarationsOf((selector) => selector === '.work-list .row')).toEqual(['scroll-margin-top: var(--group-head-height);']);
     const fine = css.split('@media (pointer: fine) {').slice(1).map((block) => block.slice(0, block.indexOf('\n}'))).join('\n');

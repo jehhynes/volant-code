@@ -126,7 +126,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 }
 button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-.empty, .notice { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
+p.empty, p.notice { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 .live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 :where(html.phone) #root.swiping { user-select: none; -webkit-user-select: none;
   /* Swipe right to go back (swipeBack.ts): while the conversation is dragged right, the list shows under it across the screen, shaded and moved

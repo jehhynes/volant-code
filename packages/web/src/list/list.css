@@ -128,7 +128,7 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 /* A group: the work items list's, and the worktree browser's per repository (worktreeBrowser.tsx). The gap after a group is inside its section,
    so its pinned header stays until the next group's header reaches it. */
 .group { --group-head-height: calc(var(--vc-space) * 11); }
-.group::after { content: ''; display: block; height: calc(var(--vc-space) * 2); }
+section.group::after { content: ''; display: block; height: calc(var(--vc-space) * 2); }
 /* A group's header is a light tint of the focus blue: chevron, the group's codicon, its title and its count. It stays pinned at the
    top of the list while the group's rows scroll under it, until the next group's header pushes it up; the tint, which in the dark scheme is
    itself translucent, lies over the list's opaque background, so the bar is opaque and rows do not show through it. Rows and their menus scroll to below it. */
@@ -407,20 +407,20 @@ svg.source-logo.wide { width: var(--source-icon-width); }
   &.emoji { font-size: 62cqh; }
   &.emoji.two { font-size: 40cqh; letter-spacing: 0; }
 }
-.tile-blue { background: var(--vc-tile-blue); }
-.tile-green { background: var(--vc-tile-green); }
-.tile-amber { background: var(--vc-tile-amber); }
-.tile-red { background: var(--vc-tile-red); }
-.tile-purple { background: var(--vc-tile-purple); }
-.tile-teal { background: var(--vc-tile-teal); }
-.tile-pink { background: var(--vc-tile-pink); }
-.tile-grey { background: var(--vc-tile-grey); }
+.tile-blue { --tile: var(--vc-tile-blue); background: var(--tile); }
+.tile-green { --tile: var(--vc-tile-green); background: var(--tile); }
+.tile-amber { --tile: var(--vc-tile-amber); background: var(--tile); }
+.tile-red { --tile: var(--vc-tile-red); background: var(--tile); }
+.tile-purple { --tile: var(--vc-tile-purple); background: var(--tile); }
+.tile-teal { --tile: var(--vc-tile-teal); background: var(--tile); }
+.tile-pink { --tile: var(--vc-tile-pink); background: var(--tile); }
+.tile-grey { --tile: var(--vc-tile-grey); background: var(--tile); }
 .row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 12px; height: 12px; }
 }
 
 /* The checked projects' warnings, under the list header. */
-.project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 var(--vc-space) var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.project-bar { display: flex; flex-direction: column; gap: var(--vc-space); padding: 0 calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .project-notice { margin: 0; }
 /* A project's initials on a colour hashed from its key (projectsMenu.tsx). */
 .project-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; color: var(--vc-tile-foreground); font-weight: var(--vc-weight-strong); line-height: 1; letter-spacing: -0.02em; }
