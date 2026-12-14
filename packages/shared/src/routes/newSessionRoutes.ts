@@ -97,9 +97,6 @@ export const FOLDERS: Route<{ path: string | null; project?: string }, FolderPla
   timeoutMs: COMMAND_MS,
 };
 
-/** How the New session form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
-export type NewSessionRun = 'now' | 'queue' | 'wait';
-
 /** A model chosen for a new session: a name of up to 200 characters, or null, also when left out, for its harness's configured one. */
 const modelSchema: Schema<string | null> = { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) };
 
@@ -116,7 +113,6 @@ export type NewSession = {
   model: string | null;
   /** The first message; none when left out. */
   prompt?: string;
-  run: NewSessionRun;
   /** The mode of its session, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
   /** The effort and speed of `model`; left out for the inherited ones. */
@@ -131,11 +127,10 @@ export type NewSession = {
 export interface NewSessionMade {
   workItemId: number;
   folder: string;
-  run: NewSessionRun;
 }
 
 /**
- * A standalone session, or with `run` `queue` or `wait` and a first message an ad-hoc task; the work item opens on the page. 400
+ * A standalone session that starts at once; the work item opens on the page. 400
  * for a folder the page may not use, a harness that is not registered or a mode its harness does not switch to, 409 with the server's refusal. A repeated `opId` of the same sign-in, also
  * after a reconnect or a server restart, answers the first success, and 409 with other fields.
  */
@@ -143,14 +138,13 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
   input: expecting(
-    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?, project?}.',
+    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, project?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
       harness: stringSchema,
       model: modelSchema,
       prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
-      run: { parse: (value) => (value === undefined || value === null ? { value: 'now' } : oneOf<NewSessionRun>('now', 'queue', 'wait').parse(value)) },
       mode: absentOr(sessionModeSchema),
       effort: levelSchema,
       speed: levelSchema,
@@ -158,7 +152,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       project: absentOr(stringSchema),
     }),
   ),
-  response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
+  response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema }),
   access: { localOnly: false, scope: 'page', project: { inProject: 'project' } },
   timeoutMs: COMMAND_MS,
 };

@@ -1,5 +1,5 @@
 // The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
-// checked, Environment, Folder and Run as with each schedule's Run now; in the composer Harness and model with Runs as; the note says what stops
+// checked, Environment, Folder and, while the project has schedules, Run as with each schedule's Run now; in the composer Harness and model with Runs as; the note says what stops
 // the draft, warns, or how its send is going.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
@@ -16,16 +16,6 @@ import { samePath } from '@volant/domain/git/repo';
 import type { NewSessionApi, NewSessionForm } from './newSession.js';
 import { MachineIcon } from '../connection/machineIcon.js';
 import { ProjectTile } from './projectsMenu.js';
-
-/** How a first message runs: an interactive session now, a task when there is room, or a task that waits for Start. */
-export type RunAs = 'now' | 'queue' | 'wait';
-
-/** The Run as choices, in the chip's order, each with what it does and its button. */
-export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string; title: string; button: string }> = [
-  { value: 'now', label: 'Interactive', title: 'Starts now', button: 'Start' },
-  { value: 'queue', label: 'Queue', title: 'A task, queued to start', button: 'Queue' },
-  { value: 'wait', label: 'Wait for me', title: 'A task you start later', button: 'Add' },
-];
 
 /** A folder's label: its repository's name when it is a listed repository's folder, else its last part. */
 export function folderLabel(folder: string, repos: ReadonlyArray<{ name: string; folder: string }>): string {
@@ -147,10 +137,10 @@ function FolderChip({ session, form, frozen }: { session: NewSessionApi; form: N
 
 /**
  * The chips: Project first while several projects are checked, empty until chosen, with no other chip before it; then Environment, since the
- * folders and harnesses offered are that environment's, then Folder and Run as; a schedule's Run now, which runs in the managing environment,
- * leaves Run as alone.
+ * folders and harnesses offered are that environment's, then Folder and, while the project has schedules, Run as; a schedule's Run now, which
+ * runs in the managing environment, leaves Run as alone.
  */
-export function NewSessionChips({ session, form, frozen, text }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean; text: string }) {
+export function NewSessionChips({ session, form, frozen }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean }) {
   const projects = session.projects();
   const chip =
     projects.length === 0 ? null : (
@@ -171,32 +161,30 @@ export function NewSessionChips({ session, form, frozen, text }: { session: NewS
   return (
     <>
       {chip}
-      <ProjectChips session={session} form={form} frozen={frozen} text={text} />
+      <ProjectChips session={session} form={form} frozen={frozen} />
     </>
   );
 }
 
 /** The chips after Project, once the draft has its project. */
-function ProjectChips({ session, form, frozen, text }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean; text: string }) {
+function ProjectChips({ session, form, frozen }: { session: NewSessionApi; form: NewSessionForm; frozen: boolean }) {
   const places = session.places();
   const address = session.addressOf(form);
   const scheduled = form.schedule !== '';
-  const empty = text.trim() === '';
-  const runs: ChipValue[] = [
-    ...RUN_AS.map((one) => ({ value: one.value, label: one.label, note: null, title: one.title, ...(one.value !== 'now' && empty ? { disabled: 'Needs a first message' } : {}) })),
-    ...session.schedules().map((one, index) => ({ value: `schedule:${one.name}`, label: `Run ${one.name} now`, note: one.playbook, separated: index === 0 })),
-  ];
-  const run = (
-    <ChoiceChip
-      name="Run as"
-      icon={scheduled ? 'play' : 'run-all'}
-      action="new-run-as"
-      values={scheduled && !runs.some((one) => one.value === `schedule:${form.schedule}`) ? [...runs, { value: `schedule:${form.schedule}`, label: `Run ${form.schedule} now`, note: null, disabled: 'No longer in settings.json' }] : runs}
-      chosen={scheduled ? `schedule:${form.schedule}` : session.runOf(form, text)}
-      frozen={frozen}
-      onChoose={(value) => (value?.startsWith('schedule:') === true ? session.setRun(null, value.slice('schedule:'.length)) : session.setRun(value === 'queue' || value === 'wait' ? value : 'now'))}
-    />
-  );
+  const schedules = session.schedules();
+  const runs: ChipValue[] = [{ value: null, label: 'Interactive', note: null }, ...schedules.map((one, index) => ({ value: one.name, label: `Run ${one.name} now`, note: one.playbook, separated: index === 0 }))];
+  const run =
+    schedules.length === 0 && !scheduled ? null : (
+      <ChoiceChip
+        name="Run as"
+        icon={scheduled ? 'play' : 'run-all'}
+        action="new-run-as"
+        values={scheduled && !schedules.some((one) => one.name === form.schedule) ? [...runs, { value: form.schedule, label: `Run ${form.schedule} now`, note: null, disabled: 'No longer in settings.json' }] : runs}
+        chosen={scheduled ? form.schedule : null}
+        frozen={frozen}
+        onChoose={(value) => session.setSchedule(value ?? '')}
+      />
+    );
 
   if (scheduled) return run;
 

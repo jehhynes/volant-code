@@ -209,7 +209,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
 
     const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'acme', model: 'acme-small', prompt: 'Tidy the readme' });
 
-    expect(made).toMatchObject({ status: 200, body: { folder, run: 'now' } });
+    expect(made).toMatchObject({ status: 200, body: { folder } });
 
     const workItemId = (made.body as { workItemId: number }).workItemId;
 

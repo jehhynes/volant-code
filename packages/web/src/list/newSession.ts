@@ -1,7 +1,7 @@
 // The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), shown in the conversation's place while the
-// `newSessionCover` slice names it; its text goes when it closes, its project, environment, folder, model choice and Run as stay for this page
+// `newSessionCover` slice names it; its text goes when it closes, its project, environment, folder, model choice and schedule stay for this page
 // only (operator decision 2026-12-12). Its chips (newSessionChips.tsx) choose the project while several are checked, which starts empty,
-// the environment, the folder, the harness and model with Runs as, and Run as, with each schedule's Run now; its button starts, queues, adds or runs. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
+// the environment, the folder, the harness and model with Runs as, and Run as with each schedule's Run now; its button starts an interactive session or runs the schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
 // folder browser over it; only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
@@ -22,8 +22,7 @@ import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 import type { ProjectLook } from './listState.js';
-import { folderLabel, NewSessionChips, newSessionModel, NewSessionNote, RUN_AS } from './newSessionChips.js';
-import type { RunAs } from './newSessionChips.js';
+import { folderLabel, NewSessionChips, newSessionModel, NewSessionNote } from './newSessionChips.js';
 
 /** How long after the last key the draft asks the server about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
@@ -102,7 +101,6 @@ export interface NewSessionForm {
   readonly choice: Readonly<ModelPreference>;
   /** The mode Runs as chose for this start, never kept; '' for the harness's default. */
   readonly mode: SessionMode | '';
-  readonly run: RunAs;
   /** The schedule Run now runs, or '' for none. */
   readonly schedule: string;
   /** The folders the environment lists; null while they load. */
@@ -115,7 +113,7 @@ export interface NewSessionForm {
   readonly failed: string | null;
 }
 
-const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', run: 'now', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
+const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
 const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
@@ -127,7 +125,6 @@ interface Chosen {
   readonly folder: string;
   readonly choice: Readonly<ModelPreference>;
   readonly mode: SessionMode | '';
-  readonly run: RunAs;
   readonly schedule: string;
 }
 
@@ -243,15 +240,13 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
   /** The draft shown, with its phase as it is now; null while another shows. */
   const shown = (): ShownDraft | null => (drafts.shown()?.target.kind === 'new-work-item' ? drafts.shown() : null);
-  /** The box's text as last typed, which Run as and the button follow. */
-  let typed = '';
-  /** The draft's choices, in this page only: a reload starts them again at their defaults; only the typed text is kept on the device. */
+  /** The draft's choices, in this page only: a reload starts them again at their defaults. */
   let chosen: Chosen | null = null;
   /** Remembers the shown draft's choices while the page is open. */
   const remember = (): void => {
     const form = slice.get();
 
-    if (cover.isNew() && form !== null) chosen = { project: form.project, readFor, environment: form.environment, folder: form.folder, choice: form.choice, mode: form.mode, run: form.run, schedule: form.schedule };
+    if (cover.isNew() && form !== null) chosen = { project: form.project, readFor, environment: form.environment, folder: form.folder, choice: form.choice, mode: form.mode, schedule: form.schedule };
   };
   /** Changes the draft's choices for this page; not while its send is on its way or waits for an answer, whose choices are the ones sent. */
   const choose = (change: Partial<NewSessionForm>): void => {
@@ -412,8 +407,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
   /** The harness the draft starts in: the chosen one, else the one it inherits; '' before the list. */
   const harnessOf = (form: NewSessionForm): string => form.choice.harness ?? form.listed?.base ?? '';
-  /** How the box's text runs: as chosen with a message, interactive with none. */
-  const runOf = (form: NewSessionForm, text: string): RunAs => (text.trim() === '' ? 'now' : form.run);
   /** A project's schedules; none before one is chosen. */
   const schedulesOf = (project: string | null): PageHeader['schedules'] => (project === null ? [] : list.schedules(project));
   /**
@@ -438,8 +431,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
    */
   const warning = (form: NewSessionForm): string | null =>
     [form.notice, form.choice.harness === undefined ? form.listed?.baseNote : null, form.listed?.warnings[harnessOf(form)]].filter((one) => one != null).join(' ') || null;
-  /** The button's label: Run for a schedule, else the effective Run as's. */
-  const buttonOf = (form: NewSessionForm): string => (form.schedule !== '' ? 'Run' : (RUN_AS.find((one) => one.value === runOf(form, typed))?.button ?? 'Start'));
 
   /**
    * Sends the draft with its opId: a run of its schedule at the managing environment, else a new session at the draft's environment. Done, the
@@ -464,7 +455,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
     const answer = scheduled
       ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
-      : await call(post!, NEW_SESSION, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), run: runOf(form, text), ...withMode(chosenMode(form.mode, form.listed?.modes[harness])) });
+      : await call(post!, NEW_SESSION, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), ...withMode(chosenMode(form.mode, form.listed?.modes[harness])) });
 
     if ('failed' in answer) {
       const error = String(answer.failed.body['error'] ?? 'The server did not answer.');
@@ -492,16 +483,15 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     label: 'First message',
     placeholder: () => 'First message…',
     button: (draft) => {
-      const form = slice.get();
-      const label = form === null ? 'Start' : buttonOf(form);
+      const schedule = slice.get()?.schedule ?? '';
 
       // A schedule runs in the managing environment, which only the tooltip names.
-      const title = label === 'Run' ? `Run ${form!.schedule} in ${api.manager()?.name ?? 'the managing environment'} (Enter)` : label === 'Start' ? 'Start (Enter with a message)' : `${label} (Enter)`;
-
-      return { label, title, hidden: draft.phase !== 'editing' };
+      return schedule === ''
+        ? { label: 'Start', title: 'Start (Enter with a message)', hidden: draft.phase !== 'editing' }
+        : { label: 'Run', title: `Run ${schedule} in ${api.manager()?.name ?? 'the managing environment'} (Enter)`, hidden: draft.phase !== 'editing' };
     },
     note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft }) as VNode)),
-    chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing', text: typed }) as VNode)),
+    chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing' }) as VNode)),
     model: (draft) => (slice.get() === null ? null : newSessionModel(api, slice.get()!, draft.phase !== 'editing')),
     // Choosing a work item leaves the draft (`ComposerFeature.mayLeave`); only one sent with no answer offers Cancel.
     cancel: (draft) => (draft.phase === 'unknown' ? { disabled: false, press: api.discard } : null),
@@ -515,16 +505,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     },
     send,
     dropsOnLeave: true,
-    typed: (text) => {
-      typed = text;
-      // Run as and the button follow the box: Queue and Wait for me need a message.
-      update({});
-    },
-    opened(_draft, kept) {
-      // The box shows the kept draft's text once it opens; a new draft's is empty.
-      typed = kept?.text ?? '';
-
-      // Choices made in another project than the draft's now keep only the harness and Run as.
+    opened() {
+      // Choices made in another project than the draft's now keep only the harness.
       const before: Partial<NewSessionForm> = chosen === null ? {} : projectOf(chosen) === chosen.readFor ? chosen : { ...chosen, environment: null, folder: '', schedule: '' };
       // A draft starts in its project's first environment, held as chosen, so it never moves to another unseen while the page is open.
       const environment = before.environment ?? where.places(projectOf({ project: before.project ?? null }))[0]?.address ?? owners.own();
@@ -588,7 +570,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       void read();
     },
     harnessOf,
-    runOf,
     problem,
     warning,
     /** The draft as it showed: sent and waiting, or refused, with why. */
@@ -624,8 +605,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       choose({ choice: next, notice: null, ...((next.harness ?? form.listed?.base) === harnessOf(form) ? {} : { mode: '' as const }) });
     },
     setMode: (mode: SessionMode): void => choose({ mode }),
-    /** Run as: how a message runs, or with null a schedule's Run now. */
-    setRun: (run: RunAs | null, schedule = ''): void => choose(run === null ? { schedule } : { run, schedule: '' }),
+    /** Run as: a schedule's Run now, or '' for an interactive session. */
+    setSchedule: (schedule: string): void => choose({ schedule }),
     /** Cancel, on a draft sent with no answer: it goes from the conversation's place, which shows what it covered. */
     discard: (): void => {
       chosen = null;

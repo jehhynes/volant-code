@@ -502,7 +502,7 @@ describe('a page that reaches two environments', () => {
       : url === `${LAPTOP}/v1/conversation/harnesses` ? Promise.resolve(harnesses(['claude']))
       : url === '/v1/conversation/page-folders' ? Promise.resolve(places('D:/git/desk-app'))
       : url === `${LAPTOP}/v1/conversation/page-folders` ? Promise.resolve(places('/home/me/laptop-app'))
-      : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 7, folder: '/home/me/laptop-app', run: 'now' } })
+      : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 7, folder: '/home/me/laptop-app' } })
       : undefined;
     await hellos(own, laptop);
     await click('[data-action="list-new-session"]');
@@ -590,7 +590,7 @@ describe('a page that reaches two environments', () => {
         url.endsWith('/v1/conversation/harnesses') ? Promise.resolve(harnesses)
         : url === `${LAPTOP}/v1/conversation/page-folders` ? Promise.resolve(places('/home/me/contoso-app'))
         : url === '/v1/conversation/page-folders' ? Promise.resolve(places('D:/git/acme-app'))
-        : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 9, folder: '/home/me/contoso-app', run: 'now' } })
+        : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 9, folder: '/home/me/contoso-app' } })
         : undefined;
       await twoProjects(own, laptop);
       await click('[data-action="list-new-session"]');
@@ -614,7 +614,7 @@ describe('a page that reaches two environments', () => {
       expect(posts.filter((one) => one.url.endsWith('/page-folders')).map((one) => [one.url, one.body['project']])).toEqual([[`${LAPTOP}/v1/conversation/page-folders`, 'contoso']]);
       await click('#composer [data-action="new-run-as"]');
       expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toContain('Run contoso-nightly nowdev:sweep');
-      await click('.start-choice-menu [data-value="now"]');
+      await click('.start-choice-menu [data-value=""]');
 
       await click('#composer .send');
       await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-new-session')).map((one) => [one.url, one.body['project']])).toEqual([[`${LAPTOP}/v1/conversation/page-new-session`, 'contoso']]));

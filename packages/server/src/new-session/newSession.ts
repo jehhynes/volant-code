@@ -41,11 +41,6 @@ export interface NewSessionDeps {
    * runs with the work item in the transaction that makes it.
    */
   newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
-  /**
-   * Makes an ad-hoc task with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
-   * `made` runs with the work item in the transaction that makes it.
-   */
-  newTask(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string, start: boolean, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now: the run's work item, or why not. */
@@ -64,12 +59,11 @@ export interface NewSessionDeps {
   workItemChanged(): void;
 }
 
-/** The work New session, New session in this work item… and Run now make through the flow: a standalone session, a task, a work item's session and a schedule's run. */
-export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'newTask' | 'runSchedule' | 'newItemSession'> {
+/** The work New session, New session in this work item… and Run now make through the flow: a standalone session, a work item's session and a schedule's run. */
+export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'runSchedule' | 'newItemSession'> {
   return {
     newItemSession: (workItemId, prompt, harness, model, made, mode, levels) => flow.startItemSession(workItemId, prompt, harness, model, made, undefined, mode, levels),
     newStandalone: (project, folder, harness, model, prompt, made, mode, levels) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels }, 'The session was not made.', made),
-    newTask: (project, folder, harness, model, prompt, start, made, mode, levels) => flow.makeWorkItem({ type: 'adhoc', project, prompt, repoRoot: folder, start, harness, model, ...(mode === undefined ? {} : { mode }), ...levels }, 'The task was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
   };
 }
@@ -111,9 +105,9 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       return 'error' in listed ? { status: 400, body: listed } : { status: 200, body: listed };
     }),
-    // Without a first message, or with `run` `now`, a standalone session that starts at once; with `queue` or `wait`, an ad-hoc task
-    // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
-    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, run, mode, effort, speed, project: named }, { key, remote }) => {
+    // A standalone session that starts at once, with the first message when there is one. The folder must pass `allowedFolder`; the work
+    // item opens on the page.
+    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, mode, effort, speed, project: named }, { key, remote }) => {
       const harnesses = deps.harnesses();
 
       if (!harnesses.some((one) => one.id === harness)) {
@@ -126,10 +120,6 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       const message = prompt?.trim() ?? '';
 
-      if (run !== 'now' && message === '') {
-        return { status: 400, body: { error: 'A task needs a first message.' } };
-      }
-
       // A success is kept by sign-in and `opId`, bound to the request; a refusal is not kept, so a retry after it runs again.
       const actor = deps.actor(key);
 
@@ -137,10 +127,10 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return pageClosed();
       }
 
-      // Without a mode, effort or speed the key is the one it had before they could be chosen.
+      // Without a mode, effort or speed the key is the one it had before they could be chosen, `now` being the Run as every New session has.
       const levels = levelsOf(effort, speed);
       const project = named ?? deps.project(key) ?? '';
-      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, run, ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef), ...(named === undefined ? [] : [named])]);
+      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, 'now', ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef), ...(named === undefined ? [] : [named])]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
       if (earlier !== null) {
@@ -154,9 +144,9 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       }
 
       const chosen = chosenRef(model, modelRef);
-      const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder, run });
+      const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder });
       const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
-      const result = run === 'now' ? deps.newStandalone(project, allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels) : deps.newTask(project, allowed.folder, harness, chosen, message, run === 'queue', made, mode, levels);
+      const result = deps.newStandalone(project, allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels);
 
       if ('refused' in result) {
         return { status: 409, body: { error: result.refused } };

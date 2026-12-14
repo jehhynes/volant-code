@@ -85,7 +85,7 @@ describe("the list header's New session draft", () => {
     window.innerWidth = 1440;
     answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
-    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/widgets', run: 'now' } };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/widgets' } };
 
     const { page, source } = start();
 
@@ -102,13 +102,13 @@ describe("the list header's New session draft", () => {
     // Nothing to warn of: no note, no Cancel, and no row in the list.
     expect([note(), root.querySelector('[data-action="draft-cancel"]'), root.querySelector('.draft-row')]).toEqual([[], null, null]);
     // One environment: nothing to choose, so no Environment chip; the model chip is in the composer, as a reply's is.
-    expect([chips(), model()]).toEqual([['widgets', 'Interactive'], 'Default: Sonnet 5']);
+    expect([chips(), model()]).toEqual([['widgets'], 'Default: Sonnet 5']);
     expect([box().placeholder, button()?.textContent, button()?.disabled]).toEqual(['First message…', 'Start', false]);
 
     await enter();
     expect(sent('page-new-session')).toEqual([]);
     await click('#composer .send');
-    expect(sent('page-new-session')).toEqual([{ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: null, run: 'now' }]);
+    expect(sent('page-new-session')).toEqual([{ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: null }]);
     // The work item it made opens in its place, and the draft goes.
     expect(sent('select').at(-1)?.['workItemId']).toBe(11);
     expect([root.querySelector('.new-session-head'), localStorage.getItem('volant.composerDrafts')]).toEqual([null, '{}']);
@@ -133,30 +133,16 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it('runs a message as Run as chose it, Queue and Wait for me needing one, and sends the model chosen', async () => {
+  it('starts an interactive session with its message and the model chosen, with no Run as while the project has no schedule', async () => {
     const { page } = await open();
 
     await click('[data-action="list-new-session"]');
-    await click('#composer [data-action="new-run-as"]');
-    expect([...root.querySelectorAll<HTMLElement>('.start-choice-menu .menu-row')].map((one) => [one.textContent, one.title, one.hasAttribute('disabled')])).toEqual([
-      ['Interactive', 'Starts now', false],
-      ['QueueNeeds a first message', 'Needs a first message', true],
-      ['Wait for meNeeds a first message', 'Needs a first message', true],
-    ]);
-    await click('#composer [data-action="new-run-as"]');
     await type('Write the migration note.');
-    await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value="queue"]');
-    expect(button()?.textContent).toBe('Queue');
-    // Emptied, the box runs interactively, and says so.
-    await type(' ');
-    expect([button()?.textContent, chips().at(-1)]).toEqual(['Start', 'Interactive']);
-    await type('Write the migration note.');
-    expect([button()?.textContent, chips().at(-1)]).toEqual(['Queue', 'Queue']);
+    expect([root.querySelector('#composer [data-action="new-run-as"]'), button()?.textContent]).toEqual([null, 'Start']);
     await click('#composer [data-action="model-picker"]');
     await click('.mp-row[data-model="claude-opus-5-5"]');
     await enter();
-    expect(sent('page-new-session')).toEqual([{ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: 'claude-opus-5-5', modelRef: { follow: 'opus' }, prompt: 'Write the migration note.', run: 'queue' }]);
+    expect(sent('page-new-session')).toEqual([{ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: 'claude-opus-5-5', modelRef: { follow: 'opus' }, prompt: 'Write the migration note.' }]);
     page.close();
   });
 
@@ -231,15 +217,15 @@ describe("the list header's New session draft", () => {
     await click('[data-action="list-new-session"]');
     await type('Kept for later.');
     await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value="schedule:nightly"]');
+    await click('.start-choice-menu [data-value="nightly"]');
     expect([chips(), model(), box().value, box().disabled, box().placeholder, button()?.textContent]).toEqual([['Run nightly now'], null, '', true, 'The schedule runs its own prompt.', 'Run']);
     // Run's tooltip names where the schedule runs; no note says it.
     expect([button()?.title, note()]).toEqual(['Run nightly in This computer (Enter)', []]);
     await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value="now"]');
+    await click('.start-choice-menu [data-value=""]');
     expect(box().value).toBe('Kept for later.');
     await click('#composer [data-action="new-run-as"]');
-    await click('.start-choice-menu [data-value="schedule:nightly"]');
+    await click('.start-choice-menu [data-value="nightly"]');
 
     // The schedule goes from settings.json: nothing runs, and the note says why.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ schedules: [] }) });
@@ -268,7 +254,7 @@ describe("the list header's New session draft", () => {
     await enter();
     expect([note()[0], box().readOnly]).toEqual(['This device is signed out.', false]);
 
-    answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/widgets', run: 'now' } };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/widgets' } };
     await enter();
     const [first, second, third] = sent('page-new-session');
 

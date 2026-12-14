@@ -2197,8 +2197,8 @@ describe('the web page routes', () => {
       [HARNESS_LIST.path, {}, {}],
       [FOLDERS.path, {}, { path: null }],
       [FOLDERS.path, { path: 'D:/git' }, { path: 'D:/git' }],
-      [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', harness: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', harness: 'claude', model: null, run: 'now' }],
-      [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }],
+      [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', harness: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', harness: 'claude', model: null }],
+      [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug' }, { opId: 'n2', folder: 'D:/git', harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug' }],
       [SCHEDULE_RUN.path, { opId: 'a1', schedule: 'nightly' }, { opId: 'a1', schedule: 'nightly' }],
     ];
 
@@ -2212,7 +2212,7 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const malformed = 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, run?, mode?, project?}.';
+    const malformed = 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, project?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', harness: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [HARNESS_LIST.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
@@ -2220,7 +2220,6 @@ describe('the web page routes', () => {
       [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone, code: 'page-closed' }],
       [FOLDERS.path, { Cookie: ada }, { pageKey: 'page-1', path: 7 }, 400, { error: 'Expected {pageKey, path?, project?}.', code: 'invalid-input' }],
       [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: '', folder: 'D:/git', harness: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
-      [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n4', folder: 'D:/git', harness: 'claude', run: 'later' }, 400, { error: malformed, code: 'invalid-input' }],
       [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n5', folder: 'D:/git', harness: 'claude', model: ' ' }, 400, { error: malformed, code: 'invalid-input' }],
       [NEW_SESSION.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'n6', harness: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
       [SCHEDULE_RUN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'a3' }, 400, { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' }],
