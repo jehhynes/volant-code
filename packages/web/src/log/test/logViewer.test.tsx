@@ -151,6 +151,7 @@ describe('the server log sheet', () => {
     expect(output().classList.contains('wrap')).toBe(true);
     expect(button('Wrap long lines')!.getAttribute('aria-checked')).toBe('true');
     await click('Copy shown lines');
+    await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-22T12:02:00Z ERROR <img src=x>\n');
     expect(status()).toContain('Copied');
     // A poll that brings new text leaves the note for its three seconds.
@@ -483,6 +484,7 @@ describe('the server log on a phone', () => {
     await act(() => wrap.querySelector('input')!.click());
     expect(output().classList.contains('wrap')).toBe(true);
     await click('Copy shown lines');
+    await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-26T10:00:03.000Z error server: unexpected error: boom\n2026-11-26T10:00:04.000Z info  server: listening\n');
     expect(sheet()!.querySelector('.dialog-note')!.textContent).toBe('Copied');
 

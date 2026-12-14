@@ -16,6 +16,7 @@ import { consoleNote, hasConsole } from './consoleState.js';
 import type { TabKind } from '../tabs/tabs.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { consoleKind } from './consoleTab.js';
+import { copyText } from '../shell/clipboard.js';
 import type { PageKey } from '../connection/environment.js';
 import { environmentUrl, keyText, streamInit } from '../connection/environment.js';
 
@@ -137,7 +138,7 @@ export function consoleFeature(
 
           return 'value' in answer ? null : String(answer.failed.body['error'] ?? `The keys were not sent to the session (status ${answer.failed.status}).`);
         },
-        copy: (text) => void navigator.clipboard?.writeText(text).catch(() => undefined),
+        copy: (text) => void copyText(text),
       });
     });
     return screen;

@@ -29,6 +29,7 @@ import { HeaderDialogs } from '../list/headerDialogs.js';
 import { AppHead, AppPane } from '../plugins/pluginApps.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
 import type { FrameActions } from '../plugins/pluginFrame.js';
+import { copyText } from './clipboard.js';
 import { appOf } from './mainView.js';
 import type { Toast } from './toast.js';
 import { PhoneNavBar } from '../list/iconStrip.js';
@@ -352,7 +353,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         // A work item of the frame's own environment.
         openWorkItem: (workItemId) => list.views.show(null, () => void selecting.select(workItemId, null, false, client.environment.own ? null : client.environment.address)),
         openSettings: () => header.settings.open(`plugin:${appOf(view)}`),
-        copy: (text) => void navigator.clipboard?.writeText(text).then(() => owners.toast.show('Copied.', 'info'), () => owners.toast.show('The text was not copied: the browser refused.')),
+        copy: (text) => void copyText(text).then((ok) => (ok ? owners.toast.show('Copied.', 'info') : owners.toast.show('The text was not copied: the browser refused.'))),
       };
 
       return [

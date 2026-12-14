@@ -2,6 +2,7 @@
 // Copied, or that the browser refused the clipboard.
 import type { VNode } from 'preact';
 import { useState } from 'preact/hooks';
+import { copyText } from '../shell/clipboard.js';
 
 /** `label` names the value in Copy's tooltip, such as "the address". */
 export function CopyValue({ value, label }: { value: string; label: string }): VNode {
@@ -9,7 +10,7 @@ export function CopyValue({ value, label }: { value: string; label: string }): V
   const [copied, setCopied] = useState<{ value: string; ok: boolean } | null>(null);
   const shown = copied?.value === value ? copied.ok : null;
   const copy = (): void => {
-    void (navigator.clipboard?.writeText(value).then(() => true, () => false) ?? Promise.resolve(false)).then((ok) => setCopied({ value, ok }));
+    void copyText(value).then((ok) => setCopied({ value, ok }));
   };
 
   return (

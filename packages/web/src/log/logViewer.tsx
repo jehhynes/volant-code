@@ -1,6 +1,7 @@
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
+import { copyText } from '../shell/clipboard.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 
 export const LOG_POLL_MS = 2_000;
@@ -294,14 +295,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(shown.map((line) => `${line}\n`).join(''));
-      setCopied('Copied');
-    } catch {
-      setCopied('Copy failed. Select the log text to copy it.');
-    }
-  };
+  const copy = async (): Promise<void> => setCopied((await copyText(shown.map((line) => `${line}\n`).join(''))) ? 'Copied' : 'Copy failed. Select the log text to copy it.');
 
   const canLoadEarlier = m.loaded && !m.missing && !m.atStart && !m.limited && m.latest.length < LOG_MAX_LINES;
   const time = lastTime(m.drawn);
