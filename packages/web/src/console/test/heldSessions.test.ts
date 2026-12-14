@@ -440,7 +440,7 @@ describe('heldSessions (Task Manager)', () => {
       await flush();
       expect(root.querySelector('.task-manager')).not.toBeNull();
       expect(root.classList.contains('listing')).toBe(false);
-      expect((history.state as Record<string, unknown> | null)?.['volantTaskManager']).toBe(true);
+      expect((history.state as Record<string, unknown> | null)?.['volantView']).toBe('task-manager');
       expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
 
       // Browser/Android Back closes Task Manager and returns focus to More actions on the phone list.
@@ -456,14 +456,14 @@ describe('heldSessions (Task Manager)', () => {
       // Reopen Task Manager, then close it with the bottom bar's Work items: pops the history entry.
       await click('[data-action="bottom-bar-task-manager"]');
       await flush();
-      expect((history.state as Record<string, unknown> | null)?.['volantTaskManager']).toBe(true);
+      expect((history.state as Record<string, unknown> | null)?.['volantView']).toBe('task-manager');
       const poppedBack = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
 
       await click('[data-action="bottom-bar-work"]');
       await poppedBack;
       await rendered();
       expect(root.querySelector('.task-manager')).toBeNull();
-      expect((history.state as Record<string, unknown> | null)?.['volantTaskManager']).not.toBe(true);
+      expect((history.state as Record<string, unknown> | null)?.['volantView']).not.toBe('task-manager');
       expect(root.classList.contains('listing')).toBe(true);
       page.close();
     } finally {

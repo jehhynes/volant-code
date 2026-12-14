@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { answers, click, flush, hello, listGroup, listRow, posts, root, start } from '../../list/test/listHeaderFixtures.js';
-import { conversationEntry, LIST_HASH, settingsEntry } from '../../shell/route.js';
+import { conversationEntry, LIST_HASH, viewEntry } from '../../shell/route.js';
 import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
@@ -470,10 +470,10 @@ describe('Settings in app panes', () => {
       expect(root.classList.contains('listing')).toBe(false);
       expect(conversationEntry(history.state)).toBe(true);
 
-      // Direct close with Escape from an open conversation pops SETTINGS_ENTRY so one history.back() reaches the list.
+      // Direct close with Escape from an open conversation pops Settings' entry so one history.back() reaches the list.
       await click('[data-action="bottom-bar-settings"]');
       await flush();
-      expect(settingsEntry(history.state)).toBe(true);
+      expect(viewEntry(history.state)).toBe('settings');
       await escape();
       await vi.waitFor(() => expect(conversationEntry(history.state)).toBe(true));
       expect(root.classList.contains('settings-open')).toBe(false);

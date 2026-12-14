@@ -674,7 +674,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     expect(root.classList.contains('listing')).toBe(false);
     act(() => root.querySelector<HTMLElement>('[data-action="bottom-bar-task-manager"]')!.click());
     await flush();
-    expect(history.state).toEqual({ volantTaskManager: true });
+    expect(history.state).toEqual({ volantView: 'task-manager' });
     deleted(3);
     await flush();
     expect(root.querySelector('.task-manager')).not.toBeNull();

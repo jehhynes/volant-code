@@ -14,7 +14,7 @@ import type { RowControlSlice } from '../list/rowControl.js';
 import type { Links } from '../tabs/linksFeature.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, taskManagerEntry, workHash, worktreesEntry } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, viewEntry, workHash, worktreesEntry } from './route.js';
 import { itemRowKey } from '../list/listState.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
@@ -141,7 +141,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
       // Behind the phone's list the address stays the list's (keepRoute). If Task Manager was open over the list, or the worktree browser over
       // the list or a conversation, replace its entry.
-      if (!stay && ((listing && taskManagerEntry(history.state)) || worktreesEntry(history.state) !== null)) {
+      if (!stay && ((listing && viewEntry(history.state) === 'task-manager') || worktreesEntry(history.state) !== null)) {
         history.replaceState({ [CONVERSATION_ENTRY]: true }, '', hash);
       } else if (!stay && listing && !conversationEntry(history.state)) {
         history.replaceState(history.state, '', LIST_HASH);

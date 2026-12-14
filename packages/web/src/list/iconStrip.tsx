@@ -1,4 +1,4 @@
-// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles, and Worktrees / Task Manager / Settings pinned to the bottom.
+// The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles, and the main views' buttons pinned to the bottom.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { VNode } from 'preact';
 import { useRef } from 'preact/hooks';
@@ -7,6 +7,7 @@ import { WorkTile } from './workIcon.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { rowKey } from './listState.js';
 import type { RowIcons } from './list.js';
+import type { MainView } from '../shell/mainView.js';
 
 /** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
 export const STRIP_GROUPS = [
@@ -170,28 +171,31 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
   return entries.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
+/** The main views' buttons, at the strip's bottom and after Work items on the phone's bottom bar, with their codicons. */
+const VIEW_BUTTONS: ReadonlyArray<{ readonly view: MainView; readonly title: string; readonly icon: string }> = [
+  { view: 'worktrees', title: 'Worktrees', icon: 'repo' },
+  { view: 'task-manager', title: 'Task Manager', icon: 'pulse' },
+  { view: 'settings', title: 'Settings', icon: 'settings-gear' },
+];
+
 export interface StatusIconStripProps {
   groups: readonly PageGroup[];
   /** The source kinds' logos (`sourceIcons`), which a pinned work item without an icon shows. */
   icons?: RowIcons | undefined;
-  /** The open work item, whose pinned icon is marked. */
   /** The key of the open work item's row (`rowKey`), whose pinned icon is active; null with none. */
   openWorkItem?: string | null | undefined;
   onOpenPinned?: ((key: string) => void) | undefined;
   onCustomize?: ((key: string) => void) | undefined;
   /** A status group's button: shows the group in the list, scrolled to or in the drawer. */
   onOpen(key: string): void;
-  taskManagerOpen?: boolean | undefined;
-  onToggleTaskManager?: (() => void) | undefined;
-  /** Whether the worktree browser is open, and opening or closing it. */
-  worktreesOpen?: boolean | undefined;
-  onToggleWorktrees?: (() => void) | undefined;
-  settingsOpen?: boolean | undefined;
-  onToggleSettings?: (() => void) | undefined;
+  /** The main view shown, whose button is pressed; null for the work items. */
+  shown?: MainView | null | undefined;
+  /** A main view's button: shows the view, or closes it while it shows; without it the strip has no bottom group. */
+  onToggle?: ((view: MainView) => void) | undefined;
 }
 
-export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, taskManagerOpen = false, onToggleTaskManager, worktreesOpen = false, onToggleWorktrees, settingsOpen = false, onToggleSettings }: StatusIconStripProps): VNode {
-  const workItemsActive = !taskManagerOpen && !settingsOpen && !worktreesOpen;
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle }: StatusIconStripProps): VNode {
+  const workItemsActive = shown === null;
   const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
 
   return (
@@ -242,115 +246,48 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
           </button>
         );
       })}
-      {onToggleTaskManager === undefined && onToggleSettings === undefined ? null : (
+      {onToggle === undefined ? null : (
         <div class="icon-strip-bottom">
-          {onToggleWorktrees === undefined ? null : (
+          {VIEW_BUTTONS.map(({ view, title, icon }) => (
             <button
               type="button"
-              class={`icon-strip-button icon-strip-worktrees${worktreesOpen ? ' active' : ''}`}
-              data-action="icon-strip-worktrees"
-              aria-label="Worktrees"
-              title="Worktrees"
-              aria-pressed={worktreesOpen}
-              onClick={onToggleWorktrees}
+              key={view}
+              class={`icon-strip-button icon-strip-${view}${shown === view ? ' active' : ''}`}
+              data-action={`icon-strip-${view}`}
+              aria-label={title}
+              title={title}
+              aria-pressed={shown === view}
+              onClick={() => onToggle(view)}
             >
-              <span class="codicon codicon-repo" aria-hidden="true"></span>
+              <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
             </button>
-          )}
-          {onToggleTaskManager === undefined ? null : (
-            <button
-              type="button"
-              class={`icon-strip-button icon-strip-task-manager${taskManagerOpen ? ' active' : ''}`}
-              data-action="icon-strip-task-manager"
-              aria-label="Task Manager"
-              title="Task Manager"
-              aria-pressed={taskManagerOpen}
-              onClick={onToggleTaskManager}
-            >
-              <span class="codicon codicon-pulse" aria-hidden="true"></span>
-            </button>
-          )}
-          {onToggleSettings === undefined ? null : (
-            <button
-              type="button"
-              class={`icon-strip-button icon-strip-settings${settingsOpen ? ' active' : ''}`}
-              data-action="icon-strip-settings"
-              aria-label="Settings"
-              title="Settings"
-              aria-pressed={settingsOpen}
-              onClick={onToggleSettings}
-            >
-              <span class="codicon codicon-settings-gear" aria-hidden="true"></span>
-            </button>
-          )}
+          ))}
         </div>
       )}
     </>
   );
 }
 
-export type PhoneNavTab = 'work' | 'worktrees' | 'task-manager' | 'settings';
-
 export interface PhoneNavBarProps {
-  active: PhoneNavTab;
+  /** The main view shown, or `work` for the work items. */
+  active: MainView | 'work';
   onWorkItems(): void;
-  onWorktrees(): void;
-  onTaskManager(): void;
-  onSettings(): void;
+  onShow(view: MainView): void;
 }
 
-/** The sticky bottom navigation bar in the phone layout: Work items, Worktrees, Task Manager, and Settings. */
-export function PhoneNavBar({ active, onWorkItems, onWorktrees, onTaskManager, onSettings }: PhoneNavBarProps): VNode {
+/** The sticky bottom navigation bar in the phone layout: Work items, then the main views. */
+export function PhoneNavBar({ active, onWorkItems, onShow }: PhoneNavBarProps): VNode {
+  const button = (view: MainView | 'work', title: string, icon: VNode, onClick: () => void): VNode => (
+    <button type="button" key={view} class={`bottom-bar-button${active === view ? ' active' : ''}`} data-action={`bottom-bar-${view}`} aria-label={title} title={title} aria-current={active === view ? 'page' : undefined} onClick={onClick}>
+      {icon}
+      <span class="bottom-bar-label">{title}</span>
+    </button>
+  );
+
   return (
     <>
-      <button
-        type="button"
-        class={`bottom-bar-button${active === 'work' ? ' active' : ''}`}
-        data-action="bottom-bar-work"
-        aria-label="Work items"
-        title="Work items"
-        aria-current={active === 'work' ? 'page' : undefined}
-        onClick={onWorkItems}
-      >
-        <WorkItemIcon />
-        <span class="bottom-bar-label">Work items</span>
-      </button>
-      <button
-        type="button"
-        class={`bottom-bar-button${active === 'worktrees' ? ' active' : ''}`}
-        data-action="bottom-bar-worktrees"
-        aria-label="Worktrees"
-        title="Worktrees"
-        aria-current={active === 'worktrees' ? 'page' : undefined}
-        onClick={onWorktrees}
-      >
-        <span class="codicon codicon-repo" aria-hidden="true"></span>
-        <span class="bottom-bar-label">Worktrees</span>
-      </button>
-      <button
-        type="button"
-        class={`bottom-bar-button${active === 'task-manager' ? ' active' : ''}`}
-        data-action="bottom-bar-task-manager"
-        aria-label="Task Manager"
-        title="Task Manager"
-        aria-current={active === 'task-manager' ? 'page' : undefined}
-        onClick={onTaskManager}
-      >
-        <span class="codicon codicon-pulse" aria-hidden="true"></span>
-        <span class="bottom-bar-label">Task Manager</span>
-      </button>
-      <button
-        type="button"
-        class={`bottom-bar-button${active === 'settings' ? ' active' : ''}`}
-        data-action="bottom-bar-settings"
-        aria-label="Settings"
-        title="Settings"
-        aria-current={active === 'settings' ? 'page' : undefined}
-        onClick={onSettings}
-      >
-        <span class="codicon codicon-settings-gear" aria-hidden="true"></span>
-        <span class="bottom-bar-label">Settings</span>
-      </button>
+      {button('work', 'Work items', <WorkItemIcon />, onWorkItems)}
+      {VIEW_BUTTONS.map(({ view, title, icon }) => button(view, title, <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>, () => onShow(view)))}
     </>
   );
 }

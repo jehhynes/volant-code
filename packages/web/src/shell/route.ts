@@ -1,6 +1,8 @@
 // Where the page is: the open work item, its tab and what the tab shows, in the
 // address's hash and in local storage, so a reload, and an installed app the system ended and started again at its start URL with no hash,
 // comes back to it.
+import { MAIN_VIEWS } from './mainView.js';
+import type { MainView } from './mainView.js';
 import type { Store } from './store.js';
 
 /**
@@ -49,42 +51,39 @@ export type RoutingSlice = ReturnType<typeof routing>;
 export const LIST_HASH = '#list';
 /** The mark on the history entry a phone's conversation adds over the list, so the browser's back returns to the list. */
 export const CONVERSATION_ENTRY = 'volantConversation';
-/** The mark on the history entry a phone's Task Manager adds over the list or conversation, so the browser's back closes Task Manager. */
-export const TASK_MANAGER_ENTRY = 'volantTaskManager';
-/** The mark on the history entry a phone's Settings adds over the list or conversation, so the browser's back drills up or closes Settings. */
-export const SETTINGS_ENTRY = 'volantSettings';
-
 /** The worktree browser's address; `&p=` adds the worktree it shows. */
 export const WORKTREES_HASH = '#worktrees';
 /**
- * The mark on the history entries a phone's worktree browser adds, one for its list and one over it for the worktree it shows, so the browser's
- * back steps out of the worktree, then closes the browser. Its value is `{ path }`, null on the list's entry.
+ * The mark on the history entry a phone's main view (mainView.ts) adds over the list or conversation, its value the view, so the browser's back
+ * closes it. The worktree browser adds one for its list and one over it for the worktree it shows, with `path`, null on the list's, and the
+ * environment it shows, so the browser's back steps out of the worktree, then closes the browser.
  */
-export const WORKTREES_ENTRY = 'volantWorktrees';
+export const VIEW_ENTRY = 'volantView';
 
-/** The worktree browser's entry a history entry's state carries (`WORKTREES_ENTRY`); null for any other. */
+/** The main view whose mark a history entry's state carries (`VIEW_ENTRY`); null for any other. */
+export function viewEntry(state: unknown): MainView | null {
+  const view = typeof state === 'object' && state !== null ? (state as Record<string, unknown>)[VIEW_ENTRY] : undefined;
+
+  return MAIN_VIEWS.find((one) => one === view) ?? null;
+}
+
+/** A history entry's state for `view`; the worktree browser's names the worktree and environment it shows. */
+export function viewState(view: MainView, worktree?: { readonly path: string | null; readonly environment: string | null }): Record<string, unknown> {
+  return { [VIEW_ENTRY]: view, ...(worktree === undefined ? {} : { path: worktree.path, ...(worktree.environment === null ? {} : { environment: worktree.environment }) }) };
+}
+
+/** The worktree browser's entry a history entry's state carries; null for any other. */
 export function worktreesEntry(state: unknown): { readonly path: string | null; readonly environment?: string } | null {
-  const mark = typeof state === 'object' && state !== null ? (state as Record<string, unknown>)[WORKTREES_ENTRY] : undefined;
-  const path = typeof mark === 'object' && mark !== null ? (mark as Record<string, unknown>)['path'] : undefined;
-  const environment = typeof mark === 'object' && mark !== null ? (mark as Record<string, unknown>)['environment'] : undefined;
+  if (viewEntry(state) !== 'worktrees') return null;
 
-  // An entry of an earlier build names no environment: the page's own.
+  const { path, environment } = state as Record<string, unknown>;
+
   return typeof path === 'string' || path === null ? { path, ...(typeof environment === 'string' ? { environment } : {}) } : null;
 }
 
 /** Whether a history entry's state carries the conversation's mark (`CONVERSATION_ENTRY`). */
 export function conversationEntry(state: unknown): boolean {
   return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
-}
-
-/** Whether a history entry's state carries Task Manager's mark (`TASK_MANAGER_ENTRY`). */
-export function taskManagerEntry(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[TASK_MANAGER_ENTRY] === true;
-}
-
-/** Whether a history entry's state carries Settings' mark (`SETTINGS_ENTRY`). */
-export function settingsEntry(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[SETTINGS_ENTRY] === true;
 }
 
 /** Where this device keeps the route for a start with no hash. */

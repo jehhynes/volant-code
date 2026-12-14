@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, parseScrolls, routeHash, routeWith, SCROLLS_KEPT, startRoute, whole, withScroll, workHash, worktreesEntry } from '../route.js';
+import { parseRoute, parseScrolls, routeHash, routeWith, SCROLLS_KEPT, startRoute, whole, viewEntry, withScroll, workHash, worktreesEntry } from '../route.js';
 
 describe('the route', () => {
   it("names another environment's work item by that environment's ID, and the page's own by its ID alone", () => {
@@ -74,7 +74,8 @@ describe('the route', () => {
     expect(parseRoute('#worktreesx').worktrees).toBeUndefined();
     expect(parseRoute('#w=3&worktrees').worktrees).toBeUndefined();
     // A history entry's mark: the list's, a worktree's, or none.
-    expect([worktreesEntry({ volantWorktrees: { path: null } }), worktreesEntry({ volantWorktrees: { path: 'D:/w' } }), worktreesEntry({ volantWorktrees: true }), worktreesEntry(null)]).toEqual([{ path: null }, { path: 'D:/w' }, null, null]);
+    expect([worktreesEntry({ volantView: 'worktrees', path: null }), worktreesEntry({ volantView: 'worktrees', path: 'D:/w', environment: 'e1' }), worktreesEntry({ volantView: 'worktrees' }), worktreesEntry({ volantView: 'settings', path: null }), worktreesEntry(null)]).toEqual([{ path: null }, { path: 'D:/w', environment: 'e1' }, null, null, null]);
+    expect([viewEntry({ volantView: 'settings' }), viewEntry({ volantView: 'task-manager' }), viewEntry({ volantView: 'other' }), viewEntry(null)]).toEqual(['settings', 'task-manager', null, null]);
   });
 
   it('gives what a tab shows as text, without the values it lacks, and reads a whole number', () => {

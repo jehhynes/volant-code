@@ -1,0 +1,63 @@
+import { describe, expect, it, vi } from 'vitest';
+import { mainViews } from '../mainView.js';
+
+/** Three features whose open flags the test sets; Settings' close waits while it has unsaved changes. */
+function features(dirty = false) {
+  const open = { settings: false, held: false, worktrees: false };
+  let pending: (() => void) | null = null;
+  const settings = {
+    isOpen: () => open.settings,
+    open: vi.fn(() => void (open.settings = true)),
+    requestClose: vi.fn((after?: () => void) => {
+      const close = () => {
+        open.settings = false;
+        after?.();
+      };
+
+      if (dirty) pending = close;
+      else close();
+      return !dirty;
+    }),
+  };
+  const held = { isOpen: () => open.held, open: vi.fn(() => void (open.held = true)), close: vi.fn(() => void (open.held = false)) };
+  const worktrees = { isOpen: () => open.worktrees, open: vi.fn(() => void (open.worktrees = true)), close: vi.fn(() => void (open.worktrees = false)) };
+
+  return { open, settings, held, worktrees, discard: () => pending?.() };
+}
+
+describe('the main view', () => {
+  it('shows one view at a time, closing the one before', () => {
+    const one = features();
+    const views = mainViews(one);
+
+    views.show('worktrees');
+    views.show('task-manager');
+    expect([views.shown(), one.open]).toEqual(['task-manager', { settings: false, held: true, worktrees: false }]);
+    views.toggle('task-manager');
+    expect([views.shown(), one.held.close.mock.lastCall]).toEqual([null, [true]]);
+  });
+
+  it('leaves what lies under a view shown again', () => {
+    const one = features();
+    const views = mainViews(one);
+    const then = vi.fn();
+
+    // The worktree browser under Settings, as after Add repository….
+    one.open.worktrees = true;
+    one.open.settings = true;
+    views.show('settings', then);
+    expect([one.open, one.settings.open.mock.calls.length, then.mock.calls.length]).toEqual([{ settings: true, held: false, worktrees: true }, 0, 1]);
+  });
+
+  it('leaves Settings only once its unsaved changes are answered, then shows the view asked for', () => {
+    const one = features(true);
+    const views = mainViews(one);
+    const then = vi.fn();
+
+    one.open.settings = true;
+    views.show('task-manager', then);
+    expect([views.shown(), then.mock.calls.length]).toEqual(['settings', 0]);
+    one.discard();
+    expect([views.shown(), then.mock.calls.length]).toEqual(['task-manager', 1]);
+  });
+});

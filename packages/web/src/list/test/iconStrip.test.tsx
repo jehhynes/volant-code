@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { mount, unmount } from '../../shell/island.js';
 import { listGroup, listRow, ROCKET } from '../../test/pageFixtures.js';
+import type { MainView } from '../../shell/mainView.js';
 import { PhoneNavBar, StatusIconStrip, STRIP_GROUPS } from '../iconStrip.js';
 
 describe('the status icon strip', () => {
@@ -9,28 +10,11 @@ describe('the status icon strip', () => {
 
   afterEach(() => hosts.splice(0).forEach(unmount));
 
-  const draw = (
-    groups: Parameters<typeof StatusIconStrip>[0]['groups'],
-    onOpen = vi.fn(),
-    taskManagerOpen?: boolean,
-    onToggleTaskManager?: () => void,
-    settingsOpen?: boolean,
-    onToggleSettings?: () => void,
-  ) => {
+  const draw = (groups: Parameters<typeof StatusIconStrip>[0]['groups'], onOpen = vi.fn(), shown: MainView | null = null, onToggle?: (view: MainView) => void) => {
     const host = document.createElement('div');
 
     hosts.push(host);
-    mount(
-      host,
-      <StatusIconStrip
-        groups={groups}
-        onOpen={onOpen}
-        taskManagerOpen={taskManagerOpen}
-        onToggleTaskManager={onToggleTaskManager}
-        settingsOpen={settingsOpen}
-        onToggleSettings={onToggleSettings}
-      />,
-    );
+    mount(host, <StatusIconStrip groups={groups} onOpen={onOpen} shown={shown} onToggle={onToggle} />);
     return { host, onOpen };
   };
 
@@ -62,7 +46,7 @@ describe('the status icon strip', () => {
   it('shows the status groups, with no Work items button', () => {
     {
       const onOpen = vi.fn();
-      const { host } = draw([listGroup('review', [listRow(1)])], onOpen, false, vi.fn(), false, vi.fn());
+      const { host } = draw([listGroup('review', [listRow(1)])], onOpen, null, vi.fn());
 
       expect([...host.querySelectorAll<HTMLElement>('[data-group]')].map((one) => one.dataset['group'])).toEqual(['review', 'blocked', 'progress', 'unstarted', 'snoozed']);
       expect(host.querySelector('[data-group="review"] .icon-strip-badge')?.textContent).toBe('1');
@@ -126,63 +110,35 @@ describe('the status icon strip', () => {
     expect(onOpen).toHaveBeenCalledWith('snoozed');
   });
 
-  it('renders Task Manager pinned to the bottom with active state and calls onToggleTaskManager', () => {
+  it('draws the main views at the bottom, the one shown pressed, and toggles each', () => {
     const onToggle = vi.fn();
-    const closed = draw([], vi.fn(), false, onToggle);
-    const closedButton = closed.host.querySelector<HTMLButtonElement>('.icon-strip-bottom [data-action="icon-strip-task-manager"]')!;
+    const none = draw([], vi.fn());
 
-    expect(closedButton).not.toBeNull();
-    expect(closedButton.getAttribute('aria-label')).toBe('Task Manager');
-    expect(closedButton.title).toBe('Task Manager');
-    expect(closedButton.getAttribute('aria-pressed')).toBe('false');
-    expect(closedButton.classList.contains('active')).toBe(false);
-    closedButton.click();
-    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(none.host.querySelector('.icon-strip-bottom')).toBeNull();
 
-    const open = draw([], vi.fn(), true, onToggle);
-    const openButton = open.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-task-manager"]')!;
+    const closed = draw([], vi.fn(), null, onToggle);
+    const buttons = [...closed.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')];
 
-    expect(openButton.getAttribute('aria-pressed')).toBe('true');
-    expect(openButton.classList.contains('active')).toBe(true);
+    expect(buttons.map((button) => [button.dataset['action'], button.title, button.getAttribute('aria-label'), button.getAttribute('aria-pressed'), button.querySelector('.codicon')!.className])).toEqual([
+      ['icon-strip-worktrees', 'Worktrees', 'Worktrees', 'false', 'codicon codicon-repo'],
+      ['icon-strip-task-manager', 'Task Manager', 'Task Manager', 'false', 'codicon codicon-pulse'],
+      ['icon-strip-settings', 'Settings', 'Settings', 'false', 'codicon codicon-settings-gear'],
+    ]);
+    buttons.forEach((button) => button.click());
+    expect(onToggle.mock.calls).toEqual([['worktrees'], ['task-manager'], ['settings']]);
+
+    const open = draw([], vi.fn(), 'settings', onToggle);
+
+    expect([...open.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')].map((button) => [button.getAttribute('aria-pressed'), button.classList.contains('active')])).toEqual([['false', false], ['false', false], ['true', true]]);
   });
 
-  it('renders Settings gear below Task Manager in the bottom group with active state and hides it when omitted', () => {
-    const onTask = vi.fn();
-    const onSettings = vi.fn();
-    const withoutSettings = draw([], vi.fn(), false, onTask);
-
-    expect(withoutSettings.host.querySelector('[data-action="icon-strip-settings"]')).toBeNull();
-
-    const closed = draw([], vi.fn(), false, onTask, false, onSettings);
-    const bottomButtons = [...closed.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')];
-
-    expect(bottomButtons.map((button) => button.dataset['action'])).toEqual(['icon-strip-task-manager', 'icon-strip-settings']);
-
-    const gear = bottomButtons[1]!;
-
-    expect(gear.getAttribute('aria-label')).toBe('Settings');
-    expect(gear.title).toBe('Settings');
-    expect(gear.getAttribute('aria-pressed')).toBe('false');
-    expect(gear.classList.contains('active')).toBe(false);
-    expect(gear.querySelector('.codicon-settings-gear')).not.toBeNull();
-    gear.click();
-    expect(onSettings).toHaveBeenCalledTimes(1);
-
-    const open = draw([], vi.fn(), false, onTask, true, onSettings);
-    const openGear = open.host.querySelector<HTMLButtonElement>('[data-action="icon-strip-settings"]')!;
-
-    expect(openGear.getAttribute('aria-pressed')).toBe('true');
-    expect(openGear.classList.contains('active')).toBe(true);
-  });
-
-  it('renders PhoneNavBar with Work items, Task Manager, and Settings with active state', () => {
+  it('renders PhoneNavBar with Work items and the main views, the one shown active', () => {
     const onWork = vi.fn();
-    const onTask = vi.fn();
-    const onSettings = vi.fn();
+    const onShow = vi.fn();
     const workHost = document.createElement('div');
 
     hosts.push(workHost);
-    mount(workHost, <PhoneNavBar active="work" onWorkItems={onWork} onWorktrees={vi.fn()} onTaskManager={onTask} onSettings={onSettings} />);
+    mount(workHost, <PhoneNavBar active="work" onWorkItems={onWork} onShow={onShow} />);
     expect([...workHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
@@ -192,16 +148,14 @@ describe('the status icon strip', () => {
     const settingsHost = document.createElement('div');
 
     hosts.push(settingsHost);
-    mount(settingsHost, <PhoneNavBar active="settings" onWorkItems={onWork} onWorktrees={vi.fn()} onTaskManager={onTask} onSettings={onSettings} />);
-    expect([...settingsHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    mount(settingsHost, <PhoneNavBar active="settings" onWorkItems={onWork} onShow={onShow} />);
     expect(settingsHost.querySelector('[data-action="bottom-bar-settings"]')?.classList.contains('active')).toBe(true);
     expect(settingsHost.querySelector('[data-action="bottom-bar-settings"]')?.getAttribute('aria-current')).toBe('page');
+    expect(settingsHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBeNull();
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-work"]')!.click();
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-task-manager"]')!.click();
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-settings"]')!.click();
-    expect(onWork).toHaveBeenCalledTimes(1);
-    expect(onTask).toHaveBeenCalledTimes(1);
-    expect(onSettings).toHaveBeenCalledTimes(1);
+    expect([onWork.mock.calls.length, onShow.mock.calls]).toEqual([1, [['task-manager'], ['settings']]]);
   });
 
   it("draws the pinned work items between the brand and the group icons in the order pinned, each with its tile and needs-you dot", () => {

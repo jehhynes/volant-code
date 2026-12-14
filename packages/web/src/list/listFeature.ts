@@ -1,5 +1,6 @@
 // The list: its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
+import { mainViews } from '../shell/mainView.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ListRow } from './listState.js';
 import { ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
@@ -85,12 +86,10 @@ export interface ListOwners {
   cards: Pick<CardLinks, 'forRow'>;
   /** Shows why a control failed. */
   toast: Pick<Toast, 'show' | 'clear'>;
-  /** Settings, which F8 leaves alone and the icon strip toggles or leaves. */
+  /** Settings, Task Manager and the worktree browser, the main views (mainView.ts) the icon strip shows and leaves; F8 leaves Settings alone. */
   settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
-  /** Task Manager, which the left icon strip toggles and opening a pool ticket closes. */
-  held: Pick<HeldSessions, 'isOpen' | 'open' | 'toggle' | 'close'>;
-  /** The worktree browser, which the strip's Worktrees button opens and its group buttons close. */
-  worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'toggle' | 'close' | 'get'>;
+  held: Pick<HeldSessions, 'isOpen' | 'open' | 'close'>;
+  worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get'>;
   /**
    * The drafts in the conversation's place: the list header's New session draft, its row, which shows it, and a pool ticket's start draft, by its
    * row's key, which Start with options… on a pool row opens; a pool ticket shown ends either.
@@ -108,6 +107,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const projectBadges = store.own<'showProjectBadges', boolean>('showProjectBadges', device.read(PROJECT_BADGES_KEY) !== '0');
   const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
+  const views = mainViews({ settings, held, worktrees });
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
   /** A row by its key: the list's, else a Done row a search found further back, which names its environment too. */
@@ -596,72 +596,25 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       groups: listed.get().groups,
       icons: listed.iconsOf,
       openWorkItem: openRowKey(),
-      // A pinned icon opens its work item, leaving Settings, Task Manager and the worktree browser, and its menu opens Customize.
-      onOpenPinned: (key) => {
-        const open = (): void => {
-          held.close();
-          worktrees.close();
+      // A pinned icon opens its work item, leaving the main view, and its menu opens Customize.
+      onOpenPinned: (key) =>
+        views.show(null, () => {
           drawer.close();
           listActions.open(key, rowOf(key)?.workItemId ?? -1);
-        };
-
-        if (settings.isOpen()) {
-          settings.requestClose(open);
-          return;
-        }
-
-        open();
-      },
+        }),
       onCustomize: (key) => rowMenuActions.act(key, 'customize'),
       // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings and the worktree browser, which take
-      // the list's column, close first.
+      // the list's column, close first, and Task Manager stays.
       onOpen: (key) => {
-        if (settings.isOpen()) {
-          settings.requestClose(() => openGroup(key, true));
-          return;
-        }
+        const away = views.shown();
 
-        const browsing = worktrees.isOpen();
-
-        worktrees.close();
-        openGroup(key, browsing);
+        if (away === 'task-manager') openGroup(key);
+        else views.show(null, () => openGroup(key, away !== null));
       },
-      worktreesOpen: worktrees.isOpen() && !held.isOpen() && !settings.isOpen(),
-      onToggleWorktrees: () => {
-        if (settings.isOpen()) {
-          settings.requestClose(() => worktrees.open());
-          return;
-        }
-
+      shown: views.shown(),
+      onToggle: (view) => {
         drawer.close();
-        held.close();
-        worktrees.toggle();
-      },
-      taskManagerOpen: held.isOpen(),
-      onToggleTaskManager: () => {
-        if (settings.isOpen()) {
-          settings.requestClose(() => {
-            drawer.close();
-            held.open();
-          });
-          return;
-        }
-
-        drawer.close();
-        worktrees.close();
-        held.toggle();
-      },
-      settingsOpen: settings.isOpen(),
-      onToggleSettings: () => {
-        if (settings.isOpen()) {
-          settings.requestClose();
-          return;
-        }
-
-        drawer.close();
-        held.close();
-        worktrees.close();
-        settings.open();
+        views.toggle(view);
       },
     });
   };
@@ -674,6 +627,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
 
   return {
     drawer,
+    views,
     rowControls,
     Fit,
     Rows,

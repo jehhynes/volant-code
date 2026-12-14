@@ -94,7 +94,7 @@ export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
   readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf'>;
-  readonly list: Pick<List, 'drawer' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
+  readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
   readonly selecting: { select(workItemId: number, sessionId?: string | null, behind?: boolean, environment?: string | null): Promise<void>; openSession(workItemId: number, sessionId: string | null): Promise<void> };
@@ -285,11 +285,9 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     h(DiagramsContext.Provider, { value: owners.diagrams }, h(MarkdownLinksContext.Provider, { value: owners.markdownLinks }, h(Panes, { hosts: [[hosts.panel, main], [hosts.detailBody, side]], scope: scrollScope(link) })));
   /** A kind's pane for the work item shown, as a pane host shows it. */
   const kindShown = (kind: TabKind, workItemId: number | null): PaneShown => ({ id: `${kind.id} ${workItemId ?? ''}`, classes: kind.pane.classes?.() ?? [], content: h(kind.pane.Pane, { workItemId }) });
-  /** What the page shows: Settings, Task Manager, the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
+  /** What the page shows: the main view, the pool ticket over the work item, the work item opening, whether the column has its own place, and the scope. */
   const shownNow = () => {
-    const settingsOpen = header.settings.isOpen();
-    const taskManager = !settingsOpen && header.held.isOpen();
-    const worktrees = !settingsOpen && !taskManager && header.worktrees.isOpen();
+    const view = list.views.shown();
     const scope = session.scope();
     // A pool ticket shown has its Browser pane alone, with no column beside it.
     const poolRow = pool.row();
@@ -301,22 +299,22 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     // A draft in the conversation's place has no column beside it either.
     const covering = owners.cover.shown() && poolRow === null;
 
-    return { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, covering, side: !settingsOpen && !taskManager && !worktrees && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
+    return { view, scope, pool: poolRow, pending, covering, side: view === null && wide() && poolRow === null && !covering && (scope !== null || pending !== null) };
   };
   /** What the page draws into its hosts for the state. Preact changes only what differs, so the focus, a selection, the scroll position and open menus stay. */
   const regions = (): ComponentChild[] => {
-    const { settingsOpen, taskManager, worktrees, scope, pool: poolRow, pending, covering, side } = shownNow();
+    const { view, scope, pool: poolRow, pending, covering, side } = shownNow();
     const dot = link.dot();
     /** The regions with this head, column head and panes; the note goes before the panes, so the conversation is scrolled against its final height. */
     const tree = (headTree: ComponentChild, sideHead: ComponentChild, main: PaneShown | null, sidePane: PaneShown | null): ComponentChild[] => [
       ...listHeaderTree(),
       createPortal(headTree, hosts.head),
       createPortal(side ? sideHead : null, hosts.detailHead),
-      taskManager ? createPortal(null, hosts.note) : noteTree(),
+      view === 'task-manager' ? createPortal(null, hosts.note) : noteTree(),
       panesTree(main, sidePane),
     ];
 
-    if (settingsOpen) {
+    if (view === 'settings') {
       return [
         createPortal(barFrame(header.settings.SideHead()), hosts.sideHead),
         createPortal(headerDialogs(), hosts.listDialog),
@@ -327,7 +325,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ];
     }
 
-    if (worktrees) {
+    if (view === 'worktrees') {
       // The browser's list in the list's column, the worktree chosen in the conversation's place; on a phone each is a view of its own.
       return [
         createPortal(barFrame(h(header.worktrees.SideHead, null) as VNode), hosts.sideHead),
@@ -339,7 +337,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ];
     }
 
-    if (taskManager) {
+    if (view === 'task-manager') {
       return tree(
         barFrame(renderTaskManagerHeader(header.held, switcher())),
         null,
@@ -417,18 +415,18 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * a work item open, with neither Settings nor Task Manager over it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
-    const { settingsOpen, taskManager, worktrees, pending, side } = shownNow();
-    const listing = settingsOpen ? header.settings.drill() === 'nav' : worktrees ? header.worktrees.get().selected === null : !layout.workItemOpen() && !taskManager;
+    const { view, pending, side } = shownNow();
+    const listing = view === 'settings' ? header.settings.drill() === 'nav' : view === 'worktrees' ? header.worktrees.get().selected === null : !layout.workItemOpen() && view === null;
     const classes: ReadonlyArray<[string, boolean]> = [
       ['listing', listing],
-      ['settings-open', settingsOpen],
+      ['settings-open', view === 'settings'],
       ['wide', side],
       ['item-opening', pending !== null],
       ['dictating', composer.dictating()],
-      ['worktrees-open', worktrees],
-      ['off-conversation', settingsOpen || taskManager || worktrees || composer.hidden()],
+      ['worktrees-open', view === 'worktrees'],
+      ['off-conversation', view !== null || composer.hidden()],
       ['hold-talk-on', owners.holdTalk.present()],
-      ['work-item-open', !settingsOpen && !taskManager && !worktrees && layout.workItemOpen()],
+      ['work-item-open', view === null && layout.workItemOpen()],
     ];
 
     useLayoutEffect(() => {
@@ -440,60 +438,17 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   const holdCovered = (): string | null => (owners.opening() !== null ? HOLD_WHY.opening : null);
   /** The mobile sticky bottom navigation bar, drawn into its host by the page's tree. */
   const PhoneBar = (): ComponentChild => {
-    const settingsOpen = header.settings.isOpen();
-    const taskManagerOpen = !settingsOpen && header.held.isOpen();
-    const worktreesOpen = !settingsOpen && !taskManagerOpen && header.worktrees.isOpen();
-    const active = settingsOpen ? 'settings' : taskManagerOpen ? 'task-manager' : worktreesOpen ? 'worktrees' : 'work';
+    const { views } = list;
 
     return h(PhoneNavBar, {
-      active,
+      active: views.shown() ?? 'work',
       onWorkItems: () => {
-        if (header.settings.isOpen()) {
-          header.settings.requestClose(() => {
-            browsing.showList();
-          });
-          return;
-        }
+        const away = views.shown();
 
-        header.worktrees.close();
-
-        if (header.held.isOpen() || !layout.listing()) {
-          browsing.showList();
-        }
+        views.show(null, () => (away === 'settings' || away === 'task-manager' || !layout.listing()) && browsing.showList());
       },
-      onWorktrees: () => {
-        if (header.settings.isOpen()) {
-          header.settings.requestClose(() => header.worktrees.open());
-          return;
-        }
-
-        header.held.close();
-        // Worktrees again from a worktree goes back to the list.
-        header.worktrees.isOpen() ? header.worktrees.back() : header.worktrees.open();
-      },
-      onTaskManager: () => {
-        if (header.settings.isOpen()) {
-          header.settings.requestClose(() => {
-            header.held.open();
-          });
-          return;
-        }
-
-        header.worktrees.close();
-
-        if (!header.held.isOpen()) {
-          header.held.open();
-        }
-      },
-      onSettings: () => {
-        if (header.settings.isOpen()) {
-          return;
-        }
-
-        header.held.close();
-        header.worktrees.close();
-        header.settings.open();
-      },
+      // Worktrees again from a worktree goes back to the list.
+      onShow: (view) => (view === 'worktrees' && views.shown() === 'worktrees' ? header.worktrees.back() : views.show(view)),
     });
   };
   /**
@@ -507,10 +462,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** The page's tree: each region drawn into its host, drawn again after each change of the state it draws. */
   const Page = (): ComponentChild => {
     useSlice(pageDraws);
-    const settingsOpen = header.settings.isOpen();
+    const { view } = shownNow();
+
     return [
       h(RootClasses, null),
-      createPortal(settingsOpen ? header.settings.SideNav() : shownNow().worktrees ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
+      createPortal(view === 'settings' ? header.settings.SideNav() : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
       createPortal(h(list.IconStrip, {}), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),

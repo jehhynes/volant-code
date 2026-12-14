@@ -11,7 +11,8 @@ import { device } from './deviceStorage.js';
 import { isPhone } from './layout.js';
 import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, SETTINGS_ENTRY, settingsEntry, startRoute, TASK_MANAGER_ENTRY, taskManagerEntry, WORKTREES_ENTRY, worktreesEntry } from './route.js';
+import type { MainView } from './mainView.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, startRoute, viewEntry, viewState, worktreesEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
@@ -88,11 +89,11 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       const environment = firstRoute.worktrees.environment;
 
       history.replaceState(null, '', LIST_HASH);
-      history.pushState({ [WORKTREES_ENTRY]: { path: null, ...(environment == null ? {} : { environment }) } }, '', routeHash({ w: null, t: null, worktrees: { path: null, environment: environment ?? null } }));
+      history.pushState(viewState('worktrees', { path: null, environment: environment ?? null }), '', routeHash({ w: null, t: null, worktrees: { path: null, environment: environment ?? null } }));
     }
   } else {
     // Outside the phone's layout the mark means nothing, and Back would take an entry from before the page.
-    if (!isPhone() && (conversationEntry(history.state) || taskManagerEntry(history.state) || settingsEntry(history.state) || worktreesEntry(history.state) !== null)) {
+    if (!isPhone() && (conversationEntry(history.state) || viewEntry(history.state) !== null)) {
       history.replaceState(null, '');
     }
 
@@ -112,7 +113,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   const routeNow = (): string | null => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, New session's draft, Task Manager, or Settings shown has no route, so
     // the address stays its work item's.
-    if (backPending || tmBackPending || settingsBackPending || worktreesBackPending || pool.shown() !== null || owners.cover?.shown() === true || held.isOpen() || settings.isOpen()) {
+    if (backPending || viewBackPending || worktreesBackPending || pool.shown() !== null || owners.cover?.shown() === true || held.isOpen() || settings.isOpen()) {
       return null;
     }
 
@@ -176,8 +177,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
-      if (settings.requestClose() && settingsEntry(history.state) && !settingsBackPending) {
-        settingsBackPending = true;
+      if (settings.requestClose() && viewEntry(history.state) === 'settings' && !viewBackPending) {
+        viewBackPending = true;
         history.back();
       }
 
@@ -198,8 +199,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     if (held.isOpen()) {
       held.close(true);
 
-      if (taskManagerEntry(history.state) && !tmBackPending) {
-        tmBackPending = true;
+      if (viewEntry(history.state) === 'task-manager' && !viewBackPending) {
+        viewBackPending = true;
         history.back();
       }
 
@@ -216,7 +217,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     }
   };
   const showList = (): void => {
-    const wasOverlay = settingsEntry(history.state) || taskManagerEntry(history.state) || worktreesEntry(history.state) !== null;
+    const wasOverlay = viewEntry(history.state) !== null;
     const wasConversation = conversationEntry(history.state);
 
     if (held.isOpen()) {
@@ -229,7 +230,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     if (wasOverlay && !backPending) {
       backPending = true;
       toListPending = true;
-      settingsBackPending = true;
+      viewBackPending = true;
       history.back();
     } else if (wasConversation && !backPending) {
       backPending = true;
@@ -277,10 +278,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let backPending = false;
   /** Whether `showList()` is popping an overlay entry and should also pop a conversation entry beneath it. */
   let toListPending = false;
-  /** Whether Task Manager's `history.back()` has not landed yet. */
-  let tmBackPending = false;
-  /** Whether Settings' `history.back()` has not landed yet. */
-  let settingsBackPending = false;
+  /** Whether Task Manager's or Settings' `history.back()` has not landed yet. */
+  let viewBackPending = false;
   /** The address of Task Manager's or Settings' entry: the one under it, the work item's or the list's in the worktree browser's place. */
   const overlayHash = (): string =>
     parseRoute(location.hash).worktrees === undefined ? location.hash || LIST_HASH : wanted() !== null && layout.workItemOpen() ? workHash(wanted()!, wantedId()) : LIST_HASH;
@@ -292,18 +291,18 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
    * worktree from the page steps back over its entry. Its entries left under another view's are stepped over on the way back (popstate).
    */
   const syncWorktrees = (): void => {
-    if (!isPhone() || !worktrees.isOpen() || backPending || tmBackPending || settingsBackPending || worktreesBackPending) {
+    if (!isPhone() || !worktrees.isOpen() || backPending || viewBackPending || worktreesBackPending) {
       return;
     }
 
     const { selected, environment } = worktrees.get();
     // Each entry names the environment the browser shows, so back, forward and a reload show the same computer's worktrees.
-    const entryOf = (path: string | null) => ({ [WORKTREES_ENTRY]: { path, ...(environment === null ? {} : { environment }) } });
+    const entryOf = (path: string | null) => viewState('worktrees', { path, environment });
     const hashOf = (path: string | null): string => routeHash({ w: null, t: null, worktrees: { path, environment } });
     let top = worktreesEntry(history.state);
 
     if (top === null) {
-      if (taskManagerEntry(history.state) || settingsEntry(history.state)) {
+      if (viewEntry(history.state) !== null) {
         history.replaceState(entryOf(null), '', hashOf(null));
       } else {
         history.pushState(entryOf(null), '', hashOf(null));
@@ -341,7 +340,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       } else if (before.open && isPhone()) {
         // Closed from the page, as by Work items: its entries go once any view it closed for has added its own.
         soon(() => {
-          if (!signal.aborted && !worktrees.isOpen() && isPhone() && worktreesEntry(history.state) !== null && !backPending && !tmBackPending && !settingsBackPending && !worktreesBackPending) {
+          if (!signal.aborted && !worktrees.isOpen() && isPhone() && worktreesEntry(history.state) !== null && !backPending && !viewBackPending && !worktreesBackPending) {
             worktreesBackPending = true;
             history.back();
           }
@@ -349,34 +348,31 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       }
     }),
   );
-  // On a phone, opening Task Manager pushes a history entry (or replaces Settings') so browser/Android Back closes Task Manager instead of leaving the page.
-  signal.addEventListener(
-    'abort',
-    held.subscribe((next, before) => {
-      if (next.open && !before.open && isPhone() && !taskManagerEntry(history.state)) {
-        if (settingsEntry(history.state) || worktreesEntry(history.state) !== null) {
-          history.replaceState({ [TASK_MANAGER_ENTRY]: true }, '', overlayHash());
-        } else {
-          history.pushState({ [TASK_MANAGER_ENTRY]: true }, '', location.hash || LIST_HASH);
-        }
-      }
-    }),
-  );
-  // On a phone, opening Settings pushes a history entry (or replaces Task Manager's) so browser/Android Back drills up or closes Settings,
-  // and closing Settings directly (X, Escape, Save, Discard) pops that entry once any synchronous tab-switch handler has run.
+  /** On a phone, a view opening pushes its history entry, or replaces another view's, so the browser's back closes it. */
+  const enterView = (view: MainView): void => {
+    if (!isPhone() || viewEntry(history.state) === view) {
+      return;
+    }
+
+    if (viewEntry(history.state) === null) {
+      history.pushState(viewState(view), '', location.hash || LIST_HASH);
+    } else {
+      history.replaceState(viewState(view), '', overlayHash());
+    }
+  };
+
+  signal.addEventListener('abort', held.subscribe((next, before) => next.open && !before.open && enterView('task-manager')));
+  // Settings also drills up on the browser's back, and closing it directly (X, Escape, Save, Discard) pops its entry once any synchronous
+  // tab-switch handler has run.
   signal.addEventListener(
     'abort',
     settings.subscribe((next, before) => {
-      if (next.open && !before.open && isPhone() && !settingsEntry(history.state)) {
-        if (taskManagerEntry(history.state) || worktreesEntry(history.state) !== null) {
-          history.replaceState({ [SETTINGS_ENTRY]: true }, '', overlayHash());
-        } else {
-          history.pushState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
-        }
-      } else if (!next.open && before.open && isPhone() && settingsEntry(history.state)) {
+      if (next.open && !before.open) {
+        enterView('settings');
+      } else if (!next.open && before.open && isPhone() && viewEntry(history.state) === 'settings') {
         soon(() => {
-          if (!signal.aborted && !settings.isOpen() && isPhone() && settingsEntry(history.state) && !settingsBackPending && !backPending) {
-            settingsBackPending = true;
+          if (!signal.aborted && !settings.isOpen() && isPhone() && viewEntry(history.state) === 'settings' && !viewBackPending && !backPending) {
+            viewBackPending = true;
             history.back();
           }
         });
@@ -436,14 +432,12 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
       const left = backPending;
       const leftToList = toListPending;
-      const leftTaskManager = tmBackPending;
-      const leftSettings = settingsBackPending;
+      const leftView = viewBackPending;
       const leftWorktrees = worktreesBackPending;
 
       backPending = false;
       toListPending = false;
-      tmBackPending = false;
-      settingsBackPending = false;
+      viewBackPending = false;
       worktreesBackPending = false;
 
       if (!isPhone()) {
@@ -460,8 +454,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       if (browsed !== null && !worktrees.isOpen() && (leftToList || leftWorktrees)) {
         backPending = left;
         toListPending = leftToList;
-        tmBackPending = leftTaskManager;
-        settingsBackPending = leftSettings;
+        viewBackPending = leftView;
         worktreesBackPending = leftWorktrees;
         history.back();
         return;
@@ -489,7 +482,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       if (browsed !== null && !worktrees.isOpen()) {
         if (settings.isOpen()) {
           if (!settings.requestClose(() => worktrees.show(browsed.path, browsed.environment ?? null))) {
-            history.pushState({ [SETTINGS_ENTRY]: true }, '', overlayHash());
+            history.pushState(viewState('settings'), '', overlayHash());
           }
         } else {
           worktrees.show(browsed.path, browsed.environment ?? null);
@@ -498,7 +491,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
-      if (leftTaskManager || leftSettings) {
+      if (leftView) {
         afterOverlay(event.state);
         return;
       }
@@ -510,15 +503,15 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
-      if (settings.isOpen() && !settingsEntry(event.state)) {
+      if (settings.isOpen() && viewEntry(event.state) !== 'settings') {
         if (settings.canBack()) {
-          history.pushState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
+          history.pushState(viewState('settings'), '', location.hash || LIST_HASH);
           settings.back();
           return;
         }
 
         if (!settings.requestClose()) {
-          history.pushState({ [SETTINGS_ENTRY]: true }, '', location.hash || LIST_HASH);
+          history.pushState(viewState('settings'), '', location.hash || LIST_HASH);
         } else {
           afterOverlay(event.state);
         }
@@ -526,7 +519,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
-      if (held.isOpen() && !taskManagerEntry(event.state)) {
+      if (held.isOpen() && viewEntry(event.state) !== 'task-manager') {
         held.close(true);
         afterOverlay(event.state);
         return;

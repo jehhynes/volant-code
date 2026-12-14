@@ -602,7 +602,7 @@ describe('the worktree browser', () => {
       await rendered();
       act(() => fixture.root.querySelector<HTMLElement>('[data-action="bottom-bar-task-manager"]')!.click());
       await rendered();
-      expect((history.state as Record<string, unknown>)['volantTaskManager']).toBe(true);
+      expect((history.state as Record<string, unknown>)['volantView']).toBe('task-manager');
       expect(location.hash).not.toContain('worktrees');
 
       await back();
@@ -614,7 +614,7 @@ describe('the worktree browser', () => {
     it("opens the conversation under the browser with a phone's Back after a reload on the browser's entry", async () => {
       history.replaceState(null, '', '#list');
       history.pushState({ volantConversation: true }, '', '#w=1');
-      history.pushState({ volantWorktrees: { path: null } }, '', '#worktrees');
+      history.pushState({ volantView: 'worktrees', path: null }, '', '#worktrees');
       await reload('#worktrees', 390);
       await vi.waitFor(() => expect(items()).toHaveLength(4));
 
