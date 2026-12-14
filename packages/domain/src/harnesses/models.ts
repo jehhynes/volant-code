@@ -106,14 +106,8 @@ export function shownSwitches(values: Readonly<Record<string, unknown>>): ShownS
   return { models: pick(values['models']), providers: pick(values['providers']) };
 }
 
-/**
- * Which of a harness's models the selectors offer, and the rule that decides each, in order: an alias is never listed; a model not for coding or
- * that the harness hides never shows; then the operator's switch on the model, then on its model provider; then a model another company makes
- * served through a configured endpoint is hidden; then `generations`: each family's newest, or every one. `ownProvider` is the model provider
- * the harness's own sign-in serves.
- */
-export function modelsShown(models: readonly HarnessModel[], switches: ShownSwitches, generations: Generations, ownProvider: string | undefined): ShownModel[] {
-  // Each family's newest that can show at all, decided before any switch, so a switch on one generation never makes another the newest.
+/** The ID of each family's newest model that can show at all, decided before any switch, so a switch on one generation never makes another the newest. */
+export function familyNewest(models: readonly HarnessModel[]): Set<string> {
   const newest = new Set<string>();
   const families = new Set<string>();
 
@@ -122,6 +116,18 @@ export function modelsShown(models: readonly HarnessModel[], switches: ShownSwit
     families.add(model.family);
     newest.add(model.id);
   }
+
+  return newest;
+}
+
+/**
+ * Which of a harness's models the selectors offer, and the rule that decides each, in order: an alias is never listed; a model not for coding or
+ * that the harness hides never shows; then the operator's switch on the model, then on its model provider; then a model another company makes
+ * served through a configured endpoint is hidden; then `generations`: each family's newest, or every one. `ownProvider` is the model provider
+ * the harness's own sign-in serves.
+ */
+export function modelsShown(models: readonly HarnessModel[], switches: ShownSwitches, generations: Generations, ownProvider: string | undefined): ShownModel[] {
+  const newest = familyNewest(models);
 
   return models.map((model) => {
     const decided = (shown: boolean, rule: ShownRule): ShownModel => ({ ...model, shown, rule });

@@ -56,6 +56,7 @@ describe('Settings on the web page', () => {
     // A desktop's width, whose navigation opens a group under its entry; the phone's drill-down has tests of its own.
     window.innerWidth = 1280;
     vi.useFakeTimers();
+    localStorage.clear();
     posts = [];
     answers = { 'page-settings-read': { status: 200, body: config({ sessions: { nodePath: 'node' } }) }, 'page-settings-check': { status: 200, body: { issues: [] } }, 'page-devices': { status: 200, body: { devices: [] } } };
     host = document.createElement('div');
@@ -1326,7 +1327,7 @@ describe('Settings on the web page', () => {
       const toggle = (id: string, model: string) => card(id).querySelector<HTMLElement>(`[data-model="${model}"] .settings-switch-track`)!.click();
       const save = () => host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
 
-      it('lists the models ungrouped with one provider, noting older generations and the endpoint, and never a default', async () => {
+      it('lists the models ungrouped with one provider, leaving out older generations but one switched on while Hide older generations is on, and never a default', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
           model('gpt', { alias: true, family: 'gpt' }),
@@ -1339,15 +1340,31 @@ describe('Settings on the web page', () => {
         await opened();
         await go('harnesses');
 
+        // Hide older generations, on by default, leaves out an older one but one whose own switch is on, which keeps its tag.
         expect(models('codex')).toEqual([['', [
           // The model Codex marks only fills in Settings' model once, so its row says nothing of it.
+          ['GPT 6.2', '', true],
+          ['GPT 5.0', 'older generation', true],
+        ]]]);
+        // A model not for coding, or that the harness hides, never shows, so it has no row.
+        expect(card('codex').querySelector('[data-model="cyber"]')).toBeNull();
+        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 2 shown');
+
+        // Off, every row lists; the choice is this device's, kept per harness, and never a setting.
+        const hide = card('codex').querySelector<HTMLInputElement>('.settings-models-head input[aria-label="Hide older generations"]')!;
+        expect(hide.checked).toBe(true);
+        const checks = named('page-settings-check').length;
+        hide.click();
+        await settle(CHECK_DELAY_MS);
+        expect(models('codex')).toEqual([['', [
           ['GPT 6.2', '', true],
           ['GPT 6.1', 'older generation', false],
           ['GPT 5.0', '', true],
         ]]]);
-        // A model not for coding, or that the harness hides, never shows, so it has no row.
-        expect(card('codex').querySelector('[data-model="cyber"]')).toBeNull();
-        expect(card('codex').querySelector('.settings-models-head')!.textContent).toBe('Models2 of 3 shown');
+        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 3 shown');
+        expect(localStorage.getItem('volant.showOlderModels.codex')).toBe('1');
+        expect(named('page-settings-check')).toHaveLength(checks);
+        expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).toBeNull();
 
         // Every generation shows from the draft before Save.
         const generations = field<HTMLSelectElement>('models.generations');
@@ -1356,6 +1373,37 @@ describe('Settings on the web page', () => {
         generations.dispatchEvent(new Event('change', { bubbles: true }));
         await settle();
         expect(models('codex')[0]![1]).toContainEqual(['GPT 6.1', '', true]);
+      });
+
+      it('leaves out an older generation shown by Every generation, keeps its provider switch on, and drops a kept one switched off', async () => {
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, models: { generations: 'every' }, harnesses: { codex: { models: { 'gpt-6.2': 'hidden', 'gemini-3': 'shown' } } } }) };
+        answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
+          model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai' }),
+          model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' }),
+          model('gemini-4', { label: 'Gemini 4', family: 'gemini', provider: 'google' }),
+          model('gemini-3', { label: 'Gemini 3', family: 'gemini', provider: 'google' }),
+        ], [openai, google]))] } };
+        localStorage.setItem('volant.showOlderModels.codex', '1');
+        await opened();
+        await go('harnesses');
+
+        // Turning the view back on forgets the device's choice; GPT 6.1 still shows in the pickers, so OpenAI's switch stays on.
+        card('codex').querySelector<HTMLInputElement>('.settings-models-head input[aria-label="Hide older generations"]')!.click();
+        await settle();
+        expect(localStorage.getItem('volant.showOlderModels.codex')).toBeNull();
+        expect(models('codex')).toEqual([
+          ['openai', [['GPT 6.2', '', false]]],
+          ['google', [['Gemini 4', '', true], ['Gemini 3', 'older generation', true]]],
+        ]);
+        expect(card('codex').querySelector<HTMLInputElement>('[data-provider="openai"] .settings-model-provider input')!.checked).toBe(true);
+        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 3 shown');
+
+        // Switched off, the older generation Every generation still shows keeps a hidden switch, and its row stays out.
+        toggle('codex', 'gemini-3');
+        await settle(CHECK_DELAY_MS);
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.models')).toEqual({ 'gpt-6.2': 'hidden', 'gemini-3': 'hidden' });
+        expect(models('codex')[1]).toEqual(['google', [['Gemini 4', '', true]]]);
+        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models1 of 2 shown');
       });
 
       it('groups by provider when the list has two, and hides another company’s models through your endpoint', async () => {
@@ -1396,6 +1444,7 @@ describe('Settings on the web page', () => {
 
       it('writes the whole models map for a dotted ID, removes a switch set back to its rule, and a save of switches alone leaves the card Ready', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-5.0': 'hidden' } } } }) };
+        localStorage.setItem('volant.showOlderModels.codex', '1');
         answers['page-settings-save'] = (body) => {
           answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
           return { status: 200, body: { saved: true, version: 'v2' } };
