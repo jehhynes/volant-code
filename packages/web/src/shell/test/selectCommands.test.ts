@@ -85,7 +85,7 @@ describe('the selection commands', () => {
     expect([other.selection.wanted(), other.selection.placeholder(), other.sent]).toEqual([2, { workItemId: 2, error: null }, [{ workItemId: 2, sessionId: null }]]);
     expect(other.done.at(-1)).toBe('cancelDialog');
     // The row takes the focus, the pool ticket and the drawer give way, the composer leaves its draft and a refusal shown goes.
-    expect(other.done).toEqual(expect.arrayContaining(['focusRow item:2', 'endPool', 'closeDrawer', 'leave', 'clear warning']));
+    expect(other.done).toEqual(expect.arrayContaining(['focusRow item:2', 'endPool', 'closeDrawer', 'leave', 'clear danger']));
     expect(other.layout.listChosen()).toBe(false);
     expect(other.entries).toEqual([{ how: 'replace', state: null, url: '#w=2' }]);
   });
@@ -170,6 +170,6 @@ describe('the selection commands', () => {
 
     await commands.openSession(1, 's0');
     expect([selection.wanted(), selection.pending(), selection.placeholder(), sent]).toEqual([1, 1, null, [{ workItemId: 1, sessionId: 's0' }]]);
-    expect(done).toEqual(expect.arrayContaining(['endPool', 'leave', 'clear warning']));
+    expect(done).toEqual(expect.arrayContaining(['endPool', 'leave', 'clear danger']));
   });
 });

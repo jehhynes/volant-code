@@ -425,7 +425,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       const root = folder !== '' && path.replace(/\/$/, '').toLowerCase() === folder.toLowerCase();
 
       if (!root && relative === path) {
-        showToast('Outside this worktree.');
+        showToast('Outside this worktree.', 'default');
         return;
       }
 

@@ -40,7 +40,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
   const slice = store.own<'rowAction', RowAction>('rowAction', { dialog: null, acting: false });
   /** The commands of the environment that holds a row: a row menu's control goes there, the selected work item's once it shows. */
   const clientOf = (row: ListRow): Pick<RowActionPorts, 'callRoute' | 'newOp'> => ports.clientOf?.(row.environment ?? null) ?? ports;
-  const showError = (text: string | null): void => (text === null ? toast.clear('warning') : toast.show(text, 'warning'));
+  const showError = (text: string | null): void => (text === null ? toast.clear('danger') : toast.show(text));
   /** Sets the dialog's entries, while it is open. */
   const entered = (change: (dialog: FormDialog) => FormDialog): void => {
     const { dialog } = slice.get();

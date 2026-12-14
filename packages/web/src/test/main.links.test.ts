@@ -125,7 +125,7 @@ describe('the page in use', () => {
     // By default: the toast and the chime, and no notification, though the browser would allow one.
     FakeNotice.permission = 'granted';
     await needs(2, 'Volant Code: Side — Review, then approve');
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Side — Review, then approve');
+    expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).toBe('Side — Review, then approve');
     expect(oscillators.mock.calls).toEqual([[880], [1320]]);
     expect(notices).toEqual([]);
 
@@ -159,7 +159,7 @@ describe('the page in use', () => {
     oscillators.mockClear();
     await needs(1, 'Volant Code: Fix it — Answer a question');
     expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Fix it — Answer a question', tag: 'volant-needs-1', silent: true }]]);
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).not.toBe('Fix it — Answer a question');
+    expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).not.toBe('Fix it — Answer a question');
     expect(oscillators).not.toHaveBeenCalled();
     notices[0]!.onclick!();
     expect(focus).toHaveBeenCalled();
@@ -222,7 +222,7 @@ describe('the page in use', () => {
     await click('.actions-menu [data-link="0"]');
     await flush();
     await flush();
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The work item no longer links to this.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('The work item no longer links to this.');
 
     // A link the page opens in its normal form still goes to the server as the row gives it.
     answers['/row-open'] = { status: 200, body: { opened: true } };
@@ -784,7 +784,7 @@ describe('the page in use', () => {
     expect(posts[0]!.body).toMatchObject({ workItemId: 2, url: 'https://desk.zoho.com/agent/ticket/2' });
     expect(sent).not.toHaveBeenCalled();
     expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('The work item no longer links to this.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('The work item no longer links to this.');
     page.close();
   });
 

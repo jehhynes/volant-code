@@ -119,7 +119,7 @@ describe('the connection slice', () => {
     expect([link.state(), link.connected()]).toEqual(['reconnecting', true]);
     advance(GRACE_MS);
     expect([link.state(), link.connected(), link.key()?.value]).toEqual(['offline', false, 'k1']);
-    expect(link.view()).toMatchObject({ state: 'offline', lastLiveAt: 0, update: false });
+    expect(link.view()).toMatchObject({ state: 'offline', lastLiveAt: 0, update: null });
 
     link.close();
   });

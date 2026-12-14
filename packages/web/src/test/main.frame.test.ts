@@ -148,19 +148,8 @@ describe('the page in use', () => {
     await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [], dim: 0, modal: false });
 
-    // Update ready over the frame is cut out of it, so an embedded site never hides it.
-    const update = document.createElement('div');
-    update.className = 'conn-update';
-    boxes['conn-update'] = { left: 1200, top: 800, right: 1600, bottom: 860 };
-    root.querySelector('#connection')!.append(update);
-    await flush();
-    expect(last()).toMatchObject({ left: 1000, holes: [{ left: 1200, top: 800, width: 400, height: 60 }], modal: false });
-    update.remove();
-    await flush();
-    expect(last()).toMatchObject({ left: 1000, holes: [] });
-
     // A toast replaced in place by a longer text that reaches over the frame is cut out of it, which only its size says.
-    showToast('Short.', 'info');
+    showToast('Short.', 'default');
     await flush();
     expect(last()).toMatchObject({ left: 1000, holes: [] });
     boxes['toast'] = { left: 900, top: 100, right: 1500, bottom: 200 };

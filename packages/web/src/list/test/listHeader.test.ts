@@ -204,7 +204,7 @@ describe('the list header', () => {
     await flush();
     await flush();
     expect(posts.at(-1)?.body).toMatchObject({ enabled: true });
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('sessions.concurrency must be a whole number from 1 to 10.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('sessions.concurrency must be a whole number from 1 to 10.');
     // A refusal slides it back to the server's value.
     await rendered();
     expect(toggle().getAttribute('aria-checked')).toBe('false');
@@ -241,7 +241,7 @@ describe('the list header', () => {
     await click('.source-menu [data-source="help"]');
     await flush();
     await flush();
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No source is named help.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('No source is named help.');
     await click('[data-action="toast-dismiss"]');
     expect(root.querySelector('.toast')).toBeNull();
 
@@ -504,7 +504,7 @@ describe('the list header', () => {
     await flush();
     expect(posts.at(-1)?.url).toBe('/v1/conversation/page-poll');
     expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Every source is off.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Every source is off.');
 
     page.close();
   });
@@ -796,7 +796,7 @@ describe('the list header', () => {
     await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(2)])] });
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }, { workItemId: 2, message: 'gh 2 asks for permission.' }] });
     await rendered();
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('gh 2 asks for permission.');
+    expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).toBe('gh 2 asks for permission.');
     expect(root.querySelector('.toast')?.getAttribute('role')).toBe('status');
     // The pointer on it keeps it; off it, 10 s hide it.
     root.querySelector('.toast-text')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
@@ -943,7 +943,7 @@ describe('the list header', () => {
     await hello(source);
     source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Open sessions restarted and 2 sessions resumed.', at: 5 } });
     await rendered();
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Open sessions restarted and 2 sessions resumed.');
+    expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).toBe('Open sessions restarted and 2 sessions resumed.');
     expect(root.querySelector('.notice-bell .unread-dot')).toBeNull();
     page.close();
   });

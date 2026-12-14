@@ -188,9 +188,9 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
     calls,
     pending,
     /** The refusal the toast shows, or null. */
-    error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
+    error: (): string | null => (toastBox.current()?.tone === 'danger' ? toastBox.current()!.text : null),
     /** What the toast says that is no refusal, or null. */
-    said: (): string | null => (toastBox.current()?.tone === 'info' ? toastBox.current()!.text : null),
+    said: (): string | null => (toastBox.current()?.tone === 'default' ? toastBox.current()!.text : null),
     box,
     type,
     /** Types `text` into the box as the operator does, the caret at its end. */

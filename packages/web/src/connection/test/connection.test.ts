@@ -163,7 +163,7 @@ describe('the page connection', () => {
     expect(streams).toHaveLength(3);
     last().emit('hello');
     expect(connection.state).toBe('live');
-    expect(connection.update).toBe(false);
+    expect(connection.update).toBeNull();
   });
 
   it('changes nothing the operator sees within the grace period, and is offline after it until a hello', async () => {
@@ -247,23 +247,27 @@ describe('the page connection', () => {
     expect(streams).toHaveLength(2);
   });
 
-  it("offers a reload for another build, never one for the same build or one it never knew, and stops for a gone sign-in", async () => {
-    const other = rig([{ build: 'b2', signedIn: true }]);
+  it("offers a reload for another build, and again for a newer one, never one for the same build or one it never knew, and stops for a gone sign-in", async () => {
+    const other = rig([{ build: 'b2', signedIn: true }, { build: 'b3', signedIn: true }]);
 
     other.connection.start();
     other.last().emit('error');
     await other.advance(BACKOFF_MS[0]!);
-    expect(other.connection.update).toBe(true);
+    expect(other.connection.update).toBe('b2');
     // It goes on with its own build meanwhile.
     other.last().emit('hello');
     expect(other.connection.state).toBe('live');
+    // A newer build after that is the update offered.
+    other.last().emit('error');
+    await other.advance(BACKOFF_MS[0]!);
+    expect(other.connection.update).toBe('b3');
 
     const unknown = rig([{ build: 'b2', signedIn: true }], null);
 
     unknown.connection.start();
     unknown.last().emit('error');
     await unknown.advance(BACKOFF_MS[0]!);
-    expect(unknown.connection.update).toBe(false);
+    expect(unknown.connection.update).toBeNull();
 
     const out = rig([{ build: 'b1', signedIn: false }]);
 
@@ -319,7 +323,7 @@ describe('the page connection', () => {
     last().emit('error');
     await advance(BACKOFF_MS[0]!);
 
-    expect(connection.update).toBe(false);
+    expect(connection.update).toBeNull();
     expect(streams).toHaveLength(1);
     await advance(BACKOFF_MS[1]!);
     expect(streams).toHaveLength(2);

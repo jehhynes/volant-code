@@ -34,7 +34,7 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
   const slice = store.own<'remoteStarts', readonly RemoteStart[]>('remoteStarts', []);
   const done = (opId: string): void => slice.set(slice.get().filter((one) => one.input.opId !== opId));
   const lostText = (start: RemoteStart): string => `${start.machine} did not answer; its list shows whether the work started.`;
-  const lost = (start: RemoteStart): void => deps.toast.show(lostText(start), 'warning');
+  const lost = (start: RemoteStart): void => deps.toast.show(lostText(start), 'danger');
 
   return {
     // ---- Selectors ----
@@ -59,7 +59,7 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
       if (asked === null) {
         const why = `${start.machine} is not connected, so ${start.ref} did not start.`;
 
-        deps.toast.show(why, 'warning');
+        deps.toast.show(why, 'danger');
         return { refused: why };
       }
 
@@ -78,7 +78,7 @@ export function remoteStarts(store: Store, deps: RemoteStartsDeps) {
         if (refused(answer.failed.status)) {
           const why = `${start.machine} did not start ${start.ref}: ${String(answer.failed.body['error'] ?? `status ${answer.failed.status}`)}`;
 
-          deps.toast.show(why, 'warning');
+          deps.toast.show(why, 'danger');
           return { refused: why };
         }
       } catch {

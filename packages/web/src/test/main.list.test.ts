@@ -116,7 +116,7 @@ describe('the page in use', () => {
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'delete', workItemId: 1 });
     // A refusal shows in the toast, in the warning colours, rather than over the composer.
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('This work item can no longer do that.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('This work item can no longer do that.');
     expect(root.querySelector('.toast')!.getAttribute('role')).toBe('alert');
     expect(root.querySelector('#composer .toast, #composer [role="alert"]')).toBeNull();
     expect(root.querySelector('.dialog')).toBeNull();
@@ -274,7 +274,7 @@ describe('the page in use', () => {
     await flush();
     await rendered();
     expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 2, id: 'pin' });
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Up to 5 work items can be pinned. Unpin one first.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Up to 5 work items can be pinned. Unpin one first.');
 
     page.close();
   });

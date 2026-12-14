@@ -83,7 +83,7 @@ describe('the theme copy', () => {
 
   it('derives the accent family from --vc-accent, at the cobalt colours it had as literals', () => {
     const { dark, light } = blocks();
-    const family = ['--vc-button', '--vc-button-emphasis-border', '--vc-badge', '--vc-button-hover', '--vc-link', '--vc-link-hover', '--vc-focus', '--vc-tab-accent', '--vc-progress', '--vc-menu-selection', '--vc-message-blue', '--vc-selected', '--vc-highlight', '--vc-notify', '--vc-active'];
+    const family = ['--vc-button', '--vc-button-emphasis-border', '--vc-badge', '--vc-button-hover', '--vc-link', '--vc-link-hover', '--vc-focus', '--vc-tab-accent', '--vc-progress', '--vc-menu-selection', '--vc-message-blue', '--vc-selected', '--vc-highlight', '--vc-active'];
 
     expect(Object.fromEntries(family.map((name) => [name, [light.get(name), dark.get(name)]]))).toEqual({
       '--vc-button': ['#2F5EEA', '#2F5EEA'],
@@ -99,7 +99,6 @@ describe('the theme copy', () => {
       '--vc-message-blue': ['#2F5EEA', '#3B6CF6'],
       '--vc-selected': ['#2F5EEA', '#7AA2FFB3'],
       '--vc-highlight': ['#2F5EEA', '#7AA2FFB3'],
-      '--vc-notify': ['#2F5EEA', '#7AA2FFB3'],
       '--vc-active': ['#2F5EEA', '#7AA2FFB3'],
     });
     // One colour changes the family: a green accent leaves no cobalt.

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearToast, showToast, toast, TOAST_INFO_MS, TOAST_WARNING_MS } from '../toast.js';
+import { clearToast, showToast, toast, TOAST_LONG_MS, TOAST_MS } from '../toast.js';
 
 describe("the page's toast (toast.tsx)", () => {
   let host: HTMLElement;
@@ -24,23 +24,23 @@ describe("the page's toast (toast.tsx)", () => {
     target.dispatchEvent(event);
   };
 
-  it('shows a refusal and anything else by their icons alone, up to three cards, the newest last', () => {
+  it('shows a failure as danger by default and anything else as default, up to three cards, the newest last', () => {
     const box = toast(host);
 
     box.show('This work item can no longer do that.');
-    expect([card().className, card().getAttribute('role')]).toEqual(['toast warning', 'alert']);
+    expect([card().className, card().getAttribute('role')]).toEqual(['toast toast-danger', 'alert']);
     expect(card().querySelector('.codicon')!.className).toBe('codicon codicon-warning toast-icon');
     expect(card().querySelector('.codicon')!.getAttribute('aria-hidden')).toBe('true');
-    box.show('Sent.', 'info');
-    expect([card(1).className, card(1).getAttribute('role'), card(1).querySelector('.codicon')!.className]).toEqual(['toast info', 'status', 'codicon codicon-info toast-icon']);
+    box.show('Sent.', 'default');
+    expect([card(1).className, card(1).getAttribute('role'), card(1).querySelector('.codicon')!.className]).toEqual(['toast toast-default', 'status', 'codicon codicon-info toast-icon']);
     // The same text again adds no card; a fourth drops the oldest.
-    box.show('Sent.', 'info');
+    box.show('Sent.', 'default');
     box.show('Not sent.');
-    box.show('Dictation resumed.', 'info');
+    box.show('Dictation resumed.', 'default');
     expect(texts()).toEqual(['Sent.', 'Not sent.', 'Dictation resumed.']);
-    expect(box.current()).toEqual({ text: 'Dictation resumed.', tone: 'info', action: null });
+    expect(box.current()).toEqual({ text: 'Dictation resumed.', tone: 'default', action: null, icon: 'info', sticky: false });
     // Clearing the refusals leaves the rest; clearing all closes them.
-    box.clear('warning');
+    box.clear('danger');
     expect(texts()).toEqual(['Sent.', 'Dictation resumed.']);
     box.clear();
     expect(host.querySelector('.toast')).toBeNull();
@@ -52,18 +52,18 @@ describe("the page's toast (toast.tsx)", () => {
     const box = toast(host);
 
     box.show('Not sent.');
-    box.show('Sent.', 'info');
-    vi.advanceTimersByTime(TOAST_INFO_MS);
+    box.show('Sent.', 'default');
+    vi.advanceTimersByTime(TOAST_MS);
     expect(texts()).toEqual(['Not sent.']);
     box.show('Not sent.');
-    vi.advanceTimersByTime(TOAST_WARNING_MS - 1_000);
+    vi.advanceTimersByTime(TOAST_LONG_MS - 1_000);
     expect(texts()).toEqual(['Not sent.']);
     // The pointer on it holds it.
     host.querySelector('.toast-text')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
     vi.advanceTimersByTime(30_000);
     expect(texts()).toEqual(['Not sent.']);
     host.dispatchEvent(new Event('pointerleave'));
-    vi.advanceTimersByTime(TOAST_WARNING_MS - 1_000);
+    vi.advanceTimersByTime(TOAST_LONG_MS - 1_000);
     expect(texts()).toEqual(['Not sent.']);
     vi.advanceTimersByTime(1_000);
     expect(host.querySelector('.toast')).toBeNull();
@@ -79,24 +79,24 @@ describe("the page's toast (toast.tsx)", () => {
     vi.advanceTimersByTime(60_000);
     expect(texts()).toEqual(['Not sent.']);
     host.querySelector<HTMLElement>('[data-action="toast-dismiss"]')!.blur();
-    vi.advanceTimersByTime(TOAST_WARNING_MS);
+    vi.advanceTimersByTime(TOAST_LONG_MS);
     expect(host.querySelector('.toast')).toBeNull();
     hidden.mockRestore();
 
     // A card shown between two counts still gets its whole time.
     vi.advanceTimersByTime(500);
-    box.show('First.', 'info');
-    vi.advanceTimersByTime(TOAST_INFO_MS - 1);
+    box.show('First.', 'default');
+    vi.advanceTimersByTime(TOAST_MS - 1);
     expect(texts()).toEqual(['First.']);
     vi.advanceTimersByTime(1);
     expect(host.querySelector('.toast')).toBeNull();
 
     // A touch does not hold it, since a finger may never send the leave.
-    box.show('Touched.', 'info');
+    box.show('Touched.', 'default');
     const touch = new Event('pointerover', { bubbles: true });
     Object.defineProperty(touch, 'pointerType', { value: 'touch' });
     host.querySelector('.toast-text')!.dispatchEvent(touch);
-    vi.advanceTimersByTime(TOAST_INFO_MS);
+    vi.advanceTimersByTime(TOAST_MS);
     expect(host.querySelector('.toast')).toBeNull();
     box.close();
   });
@@ -113,16 +113,62 @@ describe("the page's toast (toast.tsx)", () => {
     card().querySelector('.toast-text')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(host.querySelector('.toast')).toBeNull();
 
-    // A card whose action opens a work item takes the work item's briefcase, and counts 10 s.
-    box.show('gh 7 asks for permission.', 'info', { label: 'Open', run });
+    // A card with an action counts 10 s; its icon is the one it names, and its action a default button.
+    box.show('gh 7 asks for permission.', 'default', { action: { label: 'Open', run }, icon: 'briefcase' });
     expect(card().querySelector('.codicon')!.className).toBe('codicon codicon-briefcase toast-icon');
-    vi.advanceTimersByTime(TOAST_INFO_MS);
+    expect(card().querySelector('[data-action="toast-action"]')!.className).toBe('dialog-button toast-action');
+    vi.advanceTimersByTime(TOAST_MS);
     expect(texts()).toEqual(['gh 7 asks for permission.']);
     card().querySelector<HTMLElement>('.toast-text')!.click();
     expect(run).not.toHaveBeenCalled();
     expect(card().querySelector('[data-action="toast-action"]')!.textContent).toBe('Open');
     card().querySelector<HTMLElement>('[data-action="toast-action"]')!.click();
     expect(run).toHaveBeenCalledOnce();
+    expect(host.querySelector('.toast')).toBeNull();
+    box.close();
+  });
+
+  it('keeps a sticky card until it is dismissed, drops older timed cards before it, and drops it only when every other card is sticky', () => {
+    const run = vi.fn();
+    const box = toast(host);
+
+    box.show('Update ready', 'primary', { action: { label: 'Reload', run }, icon: 'sync', sticky: true });
+    expect([card().className, card().getAttribute('role'), card().querySelector('.codicon')!.className]).toEqual(['toast toast-primary', 'status', 'codicon codicon-sync toast-icon']);
+    expect(card().querySelector('[data-action="toast-action"]')!.className).toBe('dialog-button toast-action primary');
+    vi.advanceTimersByTime(10 * TOAST_LONG_MS);
+    expect(texts()).toEqual(['Update ready']);
+
+    // Newer cards past three drop the oldest timed one, not the older sticky one.
+    box.show('One.', 'default');
+    box.show('Two.');
+    box.show('Three.', 'default');
+    expect(texts()).toEqual(['Update ready', 'Two.', 'Three.']);
+    vi.advanceTimersByTime(TOAST_LONG_MS);
+    expect(texts()).toEqual(['Update ready']);
+
+    // Three sticky cards: a fourth card drops the oldest of them.
+    box.show('Second sticky.', 'default', { sticky: true });
+    box.show('Third sticky.', 'default', { sticky: true });
+    box.show('Four.', 'default');
+    expect(texts()).toEqual(['Second sticky.', 'Third sticky.', 'Four.']);
+
+    // Its × closes it; a danger card's action is a default button.
+    card().querySelector<HTMLElement>('[data-action="toast-dismiss"]')!.click();
+    expect(texts()).toEqual(['Third sticky.', 'Four.']);
+    box.show('Not sent.', 'danger', { action: { label: 'Retry', run } });
+    expect(card(2).querySelector('[data-action="toast-action"]')!.className).toBe('dialog-button toast-action');
+    box.close();
+  });
+
+  it('re-shows a card with its new options: at the bottom, with its new tone, icon, action and time', () => {
+    const box = toast(host);
+
+    box.show('Update ready', 'primary', { action: { label: 'Reload', run: vi.fn() }, icon: 'sync', sticky: true });
+    box.show('Other.', 'default');
+    box.show('Update ready', 'default');
+    expect(texts()).toEqual(['Other.', 'Update ready']);
+    expect([card(1).className, card(1).querySelector('.codicon')!.className, card(1).querySelector('[data-action="toast-action"]')]).toEqual(['toast toast-default', 'codicon codicon-info toast-icon', null]);
+    vi.advanceTimersByTime(TOAST_MS);
     expect(host.querySelector('.toast')).toBeNull();
     box.close();
   });
@@ -191,11 +237,11 @@ describe("the page's toast (toast.tsx)", () => {
     const box = toast(host);
 
     box.refuse('The source was not changed.');
-    expect(card().className).toBe('toast warning');
+    expect(card().className).toBe('toast toast-danger');
     expect(texts()).toEqual(['The source was not changed.']);
     box.refuse(null);
     expect(host.querySelector('.toast')).toBeNull();
-    box.show('Sent.', 'info');
+    box.show('Sent.', 'default');
     box.refuse(null);
     expect(texts()).toEqual(['Sent.']);
     box.close();
@@ -208,9 +254,9 @@ describe("the page's toast (toast.tsx)", () => {
     const box = toast(host);
 
     showToast('The server is not reachable. Try again.');
-    expect(box.current()).toEqual({ text: 'The server is not reachable. Try again.', tone: 'warning', action: null });
-    showToast('Sent.', 'info');
-    clearToast('warning');
+    expect(box.current()).toMatchObject({ text: 'The server is not reachable. Try again.', tone: 'danger', action: null });
+    showToast('Sent.', 'default');
+    clearToast('danger');
     expect(texts()).toEqual(['Sent.']);
     clearToast();
     expect(host.querySelector('.toast')).toBeNull();

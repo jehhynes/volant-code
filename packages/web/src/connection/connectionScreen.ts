@@ -1,44 +1,21 @@
-// The connection as the page draws it: the banners, the screen in the page's place and the Update ready
-// card, each in its own host, the room that card takes at the panes' ends, and the root's `stale` and `unreachable` classes.
+// The connection as the page draws it: the banners and the screen in the page's place, each in its own host, Update ready in the toast, and
+// the root's `stale` and `unreachable` classes.
 import { createPortal } from 'preact';
 import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { Frame } from '../shell/shell.js';
+import type { Toast } from '../shell/toast.js';
 import type { ConnectionSlice } from './connectionSlice.js';
-import { renderBanner, renderScreen, renderUpdate } from './connectionView.js';
+import { renderBanner, renderScreen } from './connectionView.js';
 
 export interface ConnectionScreen {
-  /** In the page's tree: the banners, the screen and the Update ready card; what the page shows dims while it is stale. */
+  /** In the page's tree: the banners and the screen; what the page shows dims while it is stale. */
   Screen(): ComponentChild;
 }
 
-export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners' | 'connection' | 'panel' | 'composer'>, link: Pick<ConnectionSlice, 'view' | 'local' | 'reload' | 'retryNow'>, now: () => number): ConnectionScreen {
+export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners' | 'connection'>, link: Pick<ConnectionSlice, 'view' | 'local' | 'reload' | 'retryNow'>, toast: Pick<Toast, 'show' | 'clear'>, now: () => number): ConnectionScreen {
   /** Retry and Try now: the connection tries at once. */
   const retryNow = (): void => link.retryNow();
-  /**
-   * Room at the panes' ends for the Update ready card (--vc-update-space): how far it reaches above the conversation pane's bottom, plus a gap;
-   * and how far its top lies above the screen's bottom (--vc-update-top), which the toast keeps above.
-   */
-  const fitUpdateSpace = (): void => {
-    const { panel } = hosts;
-    const card = hosts.connection.querySelector<HTMLElement>('.conn-update');
-    const top = card === null ? null : card.getBoundingClientRect().top;
-    const covered = top === null ? 0 : panel.getBoundingClientRect().bottom - top;
-    const space = `${covered <= 0 ? 0 : Math.ceil(covered) + 8}px`;
-    const above = top === null ? '' : `${Math.max(0, Math.ceil(document.documentElement.clientHeight - top))}px`;
-
-    if (root.style.getPropertyValue('--vc-update-top') !== above) {
-      if (above === '') root.style.removeProperty('--vc-update-top');
-      else root.style.setProperty('--vc-update-top', above);
-    }
-
-    if (root.style.getPropertyValue('--vc-update-space') === space) return;
-    // A pane read at its end stays there, so the card's room shows its last item clear of it.
-    const atEnd = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 2;
-
-    root.style.setProperty('--vc-update-space', space);
-    if (atEnd) panel.scrollTop = panel.scrollHeight;
-  };
 
   return {
     Screen: () => {
@@ -47,6 +24,7 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
       const screen = renderScreen(shown, link.local(), at, retryNow, () => link.reload());
       const offline = shown.state === 'offline';
       const stale = offline && shown.lastLiveAt !== null;
+      const signedOut = shown.state === 'signedOut';
       const [, tick] = useState(0);
 
       // The countdown to the next attempt is drawn again each second while offline.
@@ -57,29 +35,17 @@ export function connectionScreen(root: HTMLElement, hosts: Pick<Frame, 'banners'
 
         return () => clearInterval(timer);
       }, [offline]);
-      useLayoutEffect(fitUpdateSpace);
-      // The card's room follows the window and the pane's and the composer's heights; the card itself moves with what is at the screen's
-      // bottom, whose heights the page sets on the root and the console's keys on the document (connection.css).
+      // The server runs another build: the page reloads only when asked, so nothing typed, picked or playing is lost by surprise. The card
+      // stays until dismissed, and comes again only for a newer build; signed out, the screen in the page's place says what to do instead.
       useLayoutEffect(() => {
-        const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(fitUpdateSpace) : null;
-        const styled = typeof MutationObserver === 'function' ? new MutationObserver(fitUpdateSpace) : null;
-
-        sized?.observe(hosts.composer);
-        sized?.observe(hosts.panel);
-        styled?.observe(root, { attributes: true, attributeFilter: ['style'] });
-        styled?.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
-        window.addEventListener('resize', fitUpdateSpace);
-        return () => {
-          sized?.disconnect();
-          styled?.disconnect();
-          window.removeEventListener('resize', fitUpdateSpace);
-        };
-      }, []);
+        if (signedOut) toast.clear('primary');
+        else if (shown.update !== null) toast.show('Update ready', 'primary', { action: { label: 'Reload', run: () => link.reload() }, icon: 'sync', sticky: true });
+      }, [shown.update, signedOut]);
       useLayoutEffect(() => {
         root.classList.toggle('stale', stale);
         root.classList.toggle('unreachable', screen !== null);
       }, [stale, screen !== null]);
-      return [...hosts.banners.map((host) => createPortal(renderBanner(shown, at, retryNow), host)), createPortal([screen, renderUpdate(shown, link.reload)], hosts.connection)];
+      return [...hosts.banners.map((host) => createPortal(renderBanner(shown, at, retryNow), host)), createPortal(screen, hosts.connection)];
     },
   };
 }

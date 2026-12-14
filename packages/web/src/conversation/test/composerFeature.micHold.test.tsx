@@ -113,7 +113,7 @@ function start() {
     },
     show: (change: Partial<Shown>): void => shown.set({ ...shown.get(), ...change }),
     cover: (owner: string | null): void => covered.set(owner),
-    error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
+    error: (): string | null => (toastBox.current()?.tone === 'danger' ? toastBox.current()!.text : null),
     close: () => {
       closing.abort();
       toastBox.close();

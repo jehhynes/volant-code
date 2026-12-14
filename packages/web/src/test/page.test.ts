@@ -976,8 +976,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.header > .back-toggle' || selector === '.side-sash')).toEqual([]);
   });
 
-  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, the hold-to-talk button over the sashes and under a bar\'s open menu, that menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, Update ready and the toast over every sheet and dialog, and the tooltip over the toast', () => {
-    const order = ['bar', 'invite', 'sash', 'hold-talk', 'bar-menu', 'maximized', 'hold-talk-maximized', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'update', 'toast', 'tip', 'top-line', 'top-band'];
+  it('stacks the page\'s layers by one scale: the install invitation over the top bars and under the sashes, the sashes over the top bars, the hold-to-talk button over the sashes and under a bar\'s open menu, that menu over the sashes, the maximized column over them, the hold-to-talk button over the maximized column, the drawer and its backdrop over all of them, the icon strip over the drawer, the toast over every sheet and dialog, and the tooltip over the toast', () => {
+    const order = ['bar', 'invite', 'sash', 'hold-talk', 'bar-menu', 'maximized', 'hold-talk-maximized', 'drawer-backdrop', 'drawer', 'icon-strip', 'dialog', 'settings', 'settings-dialog', 'toast', 'tip', 'top-line', 'top-band'];
     const parts = ['popover', 'menu', 'changes-file', 'changes-tree', 'changes-menu', 'terminal-ring', 'terminal-card'];
     const layers: Record<string, number> = Object.fromEntries([...css.matchAll(/--vc-z-([a-z-]+): (\d+);/g)].map(([, name, value]) => [name!, Number(value)]));
     const scale = Object.fromEntries(Object.entries(layers).filter(([name]) => !parts.includes(name)));
@@ -993,10 +993,8 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '#install-invite')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-invite)'));
     expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--vc-z-drawer-backdrop)')]);
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-open:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
-    // Update ready stays clickable while Settings or a dialog is open, as #connection stays live over them (layers.ts).
-    expect(declarationsOf((selector) => selector === '.conn-update')).toEqual([expect.stringContaining('z-index: var(--vc-z-update)')]);
     // No page-level layer keeps a number of its own outside the scale.
-    expect(css).not.toMatch(/\.(sash|icon-strip|dialog-backdrop|composer-menu|conn-update)\b[^{]*\{[^}]*z-index: \d/);
+    expect(css).not.toMatch(/\.(sash|icon-strip|dialog-backdrop|composer-menu)\b[^{]*\{[^}]*z-index: \d/);
     // A part's layers above its own 1 to 3 are named too.
     expect(css.match(/z-index: \d+/g)!.filter((value) => !/^z-index: [1-3]$/.test(value))).toEqual([]);
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));

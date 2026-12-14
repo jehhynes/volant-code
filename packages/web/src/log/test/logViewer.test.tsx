@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { render } from 'preact';
 import { earlierLines, LogViewer, LOG_POLL_MS, mergeTail, parseRows, splitLines } from '../logViewer.js';
-import { COPIED_MS } from '../../shell/clipboard.js';
+import { toast } from '../../shell/toast.js';
+import type { Toast } from '../../shell/toast.js';
 
 let host: HTMLElement;
+/** The page's toast, which says a copy. */
+let cards: Toast;
 const flush = async () => { await act(async () => { await Promise.resolve(); }); };
 /** The file only grows unless a test says otherwise. */
 let size = 0;
@@ -37,9 +40,11 @@ beforeEach(() => {
   vi.useFakeTimers();
   host = document.createElement('div');
   document.body.replaceChildren(host);
+  cards = toast(document.body.appendChild(document.createElement('div')));
 });
 afterEach(() => {
   act(() => render(null, host));
+  cards.close();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -133,7 +138,7 @@ describe('the server log sheet', () => {
     expect(writeText).toHaveBeenCalledWith('2026-11-25T10:00:01.000Z debug voice: now for session s1\n2026-11-26T10:00:04.000Z voice: an old line with no level\n');
   });
 
-  it('reads 500 lines, shows text as text, filters with a match count, wraps, and copies the shown lines', async () => {
+  it('reads 500 lines, shows text as text, filters with a match count, wraps, and copies the shown lines, saying so in the toast', async () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-22T12:01:00Z ready\r\n2026-11-22T12:02:00Z ERROR <img src=x>\r\n', true));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -154,23 +159,12 @@ describe('the server log sheet', () => {
     await click('Copy shown lines');
     await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-22T12:02:00Z ERROR <img src=x>\n');
-    expect(status()).toContain('Copied');
-    // A poll that brings new text leaves the note for its moment.
-    read.mockResolvedValue(reply('2026-11-22T12:01:00Z ready\n2026-11-22T12:02:00Z ERROR <img src=x>\n2026-11-22T12:03:00Z error again\n', true));
-    await tick(COPIED_MS - 1);
-    expect(status()).toContain('Copied');
-    await tick(1);
-    expect(status()).not.toContain('Copied');
-    // A refused copy says so until the next copy.
+    // The toast says it, and a refused copy says why.
+    expect(cards.current()).toMatchObject({ text: 'Copied.', tone: 'default' });
     writeText.mockRejectedValueOnce(new Error('denied'));
     await choose('Log options', 'Copy shown lines');
     await flush();
-    expect(status()).toContain('Copy failed. Select the log text to copy it.');
-    await tick(COPIED_MS * 2);
-    expect(status()).toContain('Copy failed. Select the log text to copy it.');
-    await choose('Log options', 'Copy shown lines');
-    await flush();
-    expect(status()).toContain('Copied');
+    expect(cards.current()).toMatchObject({ text: 'Copy failed. Select the log text to copy it.', tone: 'danger' });
     await act(() => { filter.value = 'absent'; filter.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(status()).toContain('No lines match in the loaded lines.');
     await openMenu('Log options');
@@ -489,7 +483,7 @@ describe('the server log on a phone', () => {
     expect(filters().getAttribute('aria-label')).toBe('Filters, 2 changed');
     expect(filters().querySelector('.bar-dropdown-count')!.textContent).toBe('2');
 
-    // Wrap is a choice row; Copy shown lines says it copied in the sheet.
+    // Wrap is a choice row; Copy shown lines says it copied in the toast.
     const wrap = sheet()!.querySelector<HTMLLabelElement>('.dialog-card > label.dialog-choice')!;
     expect(wrap.textContent).toBe('Wrap long lines');
     await act(() => wrap.querySelector('input')!.click());
@@ -497,7 +491,7 @@ describe('the server log on a phone', () => {
     await click('Copy shown lines');
     await flush();
     expect(writeText).toHaveBeenCalledWith('2026-11-26T10:00:03.000Z error server: unexpected error: boom\n2026-11-26T10:00:04.000Z info  server: listening\n');
-    expect(sheet()!.querySelector('.dialog-note')!.textContent).toBe('Copied');
+    expect(cards.current()?.text).toBe('Copied.');
 
     // Reset restores the log, the levels and the area, and leaves Wrap.
     await act(() => foot('Reset').click());

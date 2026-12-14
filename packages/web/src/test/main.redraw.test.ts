@@ -201,7 +201,7 @@ describe('the page', () => {
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('history');
     // The folded tabs hide the composer off the Agent tab, so the toast says it went.
     expect(root.classList.contains('off-conversation')).toBe(true);
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Sent.');
+    expect(root.querySelector('.toast.toast-default .toast-text')?.textContent).toBe('Sent.');
 
     // Files dropped on another tab show the Agent tab, where the composer shows their chips.
     const dropped = new Event('drop', { bubbles: true, cancelable: true });

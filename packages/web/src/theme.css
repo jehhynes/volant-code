@@ -34,14 +34,12 @@
  * the focus ring or the others.
  * - selected: a chosen chip, toggle, option or checkbox, its border and its tint.
  * - highlight: what is current or was jumped to: History's now card and dots, the list's group heads, a linked message.
- * - notify: a toast's and Update ready's border and icon.
  * - active: a control at work: a sash while hovered or dragged, the mic while listening, a drop target.
  * tint: the strength of a colour's fill over a surface (a status's background, a selected chip's); every tint is a ratio of it.
  */
 :root {
   --vc-selected: var(--vc-accent-line);
   --vc-highlight: var(--vc-accent-line);
-  --vc-notify: var(--vc-accent-line);
   --vc-active: var(--vc-accent-line);
   --vc-tint: 14%;
   --vc-selected-background: color-mix(in srgb, var(--vc-selected) calc(var(--vc-tint) * 18 / 14), transparent);
@@ -171,7 +169,7 @@
  * Shadows, lowest first: whole box-shadow values in the widget shadow's colour. A higher one stacks more layers, so it is wider and darker at its
  * edge, which a shadow cast on a backdrop needs.
  * - popover: menus, the @ and / lists, the folder list, the context and notice panels, the Answer pill, hold-to-talk and its line.
- * - notice: a toast, Update ready, the install invitation, the ended console's card.
+ * - notice: a toast, the install invitation, the ended console's card.
  * - flyout: a full-height panel over the page: the list's drawer, Changes' tree flyout and the page swiped back; centred, so it falls on
  *   whichever edge is open.
  * - dialog: a dialog and Settings.

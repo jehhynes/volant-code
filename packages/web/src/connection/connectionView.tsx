@@ -1,5 +1,5 @@
-// What the page shows of its connection: a dot in the heads, a banner once offline, a screen in the
-// page's place when it never connected or is signed out, and the Update ready card. Nothing changes during the grace period.
+// What the page shows of its connection: a dot in the heads, a banner once offline, and a screen in the page's place when it never connected
+// or is signed out. Nothing changes during the grace period.
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';
 import { DEVICE_OFF } from '@volant/shared/routes/deviceRoutes';
@@ -14,7 +14,8 @@ export interface ConnectionView {
   readonly since: number;
   readonly lastLiveAt: number | null;
   readonly nextAt: number | null;
-  readonly update: boolean;
+  /** The server's build, once it runs another than the page's. */
+  readonly update: string | null;
   /** For an incompatible environment, which computer to update. */
   readonly outdated: Outdated | null;
   /** Whether the server said the page is on its computer; null before it answered. */
@@ -130,21 +131,6 @@ export function renderScreen(view: ConnectionView, local: boolean, now: number, 
           </p>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-/** The server runs another build: the page reloads only when asked (`reload`), so nothing typed, picked or playing is lost by surprise. */
-export function renderUpdate(view: ConnectionView, reload: () => void): VNode | null {
-  return !view.update || view.state === 'signedOut' ? null : (
-    <div class="conn-update" role="status">
-      <span class="codicon codicon-sync conn-update-icon" aria-hidden="true"></span>
-      <span class="conn-update-text">
-        <strong>Update ready</strong>
-      </span>
-      <button type="button" class="conn-reload" data-action="conn-reload" onClick={reload}>
-        Reload
-      </button>
     </div>
   );
 }

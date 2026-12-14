@@ -194,7 +194,7 @@ it('keeps the drawer open and shows a row-menu refusal in the toast', async () =
   await rendered();
   await flush();
   await flush();
-  expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No longer available.');
+  expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('No longer available.');
   expect(root.querySelector('#panel .opening-why')).toBeNull();
   expect(root.classList.contains('drawer-open')).toBe(true);
   expect(posts.filter((post) => post.url.endsWith('/row-action'))).toHaveLength(1);
@@ -577,7 +577,7 @@ it('keeps a phone list and its menu shown without opening a conversation, and re
   await flush();
   await flush();
   // The refused select behind the list shows in the toast, and the list stays, with no control run.
-  expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No longer available.');
+  expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('No longer available.');
   expect(root.classList.contains('listing')).toBe(true);
   expect(root.querySelector('#panel .opening-why')).toBeNull();
   expect(location.hash).toBe('#list');
@@ -913,7 +913,7 @@ it("closes a row's menu opened again while its select waits once the server refu
   release();
   await flush();
   await flush();
-  expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No longer available.');
+  expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('No longer available.');
   expect(root.querySelector('.row-menu')).toBeNull();
 });
 

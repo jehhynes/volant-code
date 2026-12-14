@@ -330,7 +330,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       // Dimmed, a press says why rather than listening.
       if (why !== null) {
         event.preventDefault();
-        showToast(why);
+        showToast(why, 'default');
         return false;
       }
 
@@ -392,7 +392,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
       const why = reason();
 
-      if (why !== null) showToast(why);
+      if (why !== null) showToast(why, 'default');
       return false;
     },
   };
@@ -420,7 +420,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
       // Another work item opening hides the composer's work item without hiding the composer, whose box is not the one opening.
       if (cover !== null) {
         event.preventDefault();
-        showToast(cover);
+        showToast(cover, 'default');
         return null;
       }
 
@@ -432,7 +432,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
       if (why !== null) {
         event.preventDefault();
-        showToast(why);
+        showToast(why, 'default');
         return null;
       }
 

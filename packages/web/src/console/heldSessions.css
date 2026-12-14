@@ -6,7 +6,7 @@
   &:disabled { opacity: 0.5; background: transparent; cursor: default; }
 }
 
-#panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end) + var(--vc-update-space, 0px)); }
+#panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end)); }
 .task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0;
   &.log-active { flex: 1; min-height: 0; }
 }
@@ -17,7 +17,6 @@
 }
 .task-manager-panel { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); min-width: 0; }
 .task-manager-log-panel { flex: 1; min-height: 0; }
-.task-manager-result { margin: 0; color: var(--vc-foreground); }
 .task-manager-empty { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 
 .held-confirm { min-width: 0; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);

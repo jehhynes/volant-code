@@ -25,6 +25,7 @@ import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
 import { soon } from './soon.js';
+import { WORK_ITEM_ICON } from './workItemIcon.js';
 import { itemRowKey } from '../list/listState.js';
 import { itemPlace, workHash } from './route.js';
 
@@ -100,7 +101,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
     if (alerts.inApp && last !== undefined) {
-      toast.show(needsText(last.message), 'info', { label: 'Open', run: () => open(last.workItemId) });
+      toast.show(needsText(last.message), 'default', { action: { label: 'Open', run: () => open(last.workItemId) }, icon: WORK_ITEM_ICON });
     }
 
     if (notify) {
@@ -173,7 +174,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
     // A one-time notice, such as a holder restart that went well: a toast, kept nowhere.
     if (data.type === 'notice') {
-      toast.show(data.notice.text, 'info');
+      toast.show(data.notice.text, 'default');
     }
 
     // Another environment's stream changes nothing of the work item shown: its `hello` brings its page key, and a message

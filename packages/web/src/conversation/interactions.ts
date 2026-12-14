@@ -416,7 +416,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
         const value = values.get(`${request.id}:${question.id}`)?.trim() ?? '';
 
         if (value === '') {
-          showToast(`Answer "${question.question}" first.`);
+          showToast(`Answer "${question.question}" first.`, 'default');
           return;
         }
 
@@ -515,7 +515,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     const stillShown = shownOwner() === shown.owner;
 
     if (stillShown && 'value' in answer) {
-      clearToast('warning');
+      clearToast('danger');
     } else if (stillShown && 'failed' in answer) {
       showToast(String(answer.failed.body['error'] ?? `The key was not sent to the session (status ${answer.failed.status}).`));
     }

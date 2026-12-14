@@ -1,8 +1,9 @@
 import { createPortal } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { COPIED_MS, copyText } from '../shell/clipboard.js';
+import { copyText } from '../shell/clipboard.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
+import { showToast } from '../shell/toast.js';
 
 export const LOG_POLL_MS = 2_000;
 /** Lines each poll reads; new lines beyond it in one poll leave a gap the view says. */
@@ -139,7 +140,6 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   const [scrolledUp, setScrolledUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState('');
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const output = useRef<HTMLDivElement>(null);
@@ -288,14 +288,10 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     return () => clearInterval(timer);
   }, []);
 
-  // Copied goes after `COPIED_MS`; a failure stays until the next copy.
-  useEffect(() => {
-    if (copied !== 'Copied') return;
-    const timer = setTimeout(() => setCopied(''), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  const copy = async (): Promise<void> => setCopied((await copyText(shown.map((line) => `${line}\n`).join(''))) ? 'Copied' : 'Copy failed. Select the log text to copy it.');
+  const copy = async (): Promise<void> => {
+    if (await copyText(shown.map((line) => `${line}\n`).join(''))) showToast('Copied.', 'default');
+    else showToast('Copy failed. Select the log text to copy it.');
+  };
 
   const canLoadEarlier = m.loaded && !m.missing && !m.atStart && !m.limited && m.latest.length < LOG_MAX_LINES;
   const time = lastTime(m.drawn);
@@ -366,7 +362,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       <PopupButton {...filtersLook('server-log-filters', changed, 'changed')} popup="dialog" open={sheetShown} onClick={() => setSheetOpen(true)} />
       {pause}
     </div>
-    <p class="server-log-note server-log-status" role="status">{phoneLive}{' · '}{phoneMatches}{copied === '' ? '' : ` · ${copied}`}</p>
+    <p class="server-log-note server-log-status" role="status">{phoneLive}{' · '}{phoneMatches}</p>
   </>;
   // Outside the phone: the log, the filter, Filters (the levels and the area), Pause, and Log options (Wrap long lines, Copy shown lines) on
   // one row, the status with the errors under it.
@@ -427,7 +423,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
         ]}
       </MenuButton>
     </div>
-    <p class="server-log-note server-log-live" role="status">{live}{' · '}{matches}{further}{errorsButton === null ? null : <>{' · '}{errorsButton}</>}{copied === '' ? '' : ` · ${copied}`}</p>
+    <p class="server-log-note server-log-live" role="status">{live}{' · '}{matches}{further}{errorsButton === null ? null : <>{' · '}{errorsButton}</>}</p>
   </>;
   const closeSheet = (): void => setSheetOpen(false);
   const sheet = !sheetShown ? null : (
@@ -465,7 +461,6 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       <div class="dialog-buttons server-log-sheet-actions">
         <button type="button" class="dialog-button" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
       </div>
-      {copied === '' ? null : <p class="dialog-note" role="status">{copied}</p>}
     </ModalFrame>
   );
 

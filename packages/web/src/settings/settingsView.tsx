@@ -135,7 +135,7 @@ export interface Handlers {
 
 const EMPTY_CONFIG = { settings: { path: '', version: null, value: {}, error: null }, harnesses: [], harnessLabels: {}, harnessSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' };
 
-/** The bar's height on its page, for its scroll padding, and on the document, for Update ready, which keeps above it (connection.css). */
+/** The bar's height on its page, for its scroll padding, and on the document, for the toast, which keeps above it (toast.css). */
 function syncSettingsBarHeight(barElement: HTMLElement | null): void {
   if (barElement === null) return;
 
@@ -163,7 +163,7 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
     const page = el?.closest<HTMLElement>('.settings-page') ?? null;
     const root = el?.ownerDocument.documentElement ?? null;
 
-    // The bar on a page pads its scroll; there and on the phone's navigation, its height on the document lifts Update ready (connection.css).
+    // The bar on a page pads its scroll; there and on the phone's navigation, its height on the document lifts the toast (toast.css).
     if (el === null) return;
 
     const sync = (): void => syncSettingsBarHeight(el);

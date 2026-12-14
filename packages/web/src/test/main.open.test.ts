@@ -464,7 +464,7 @@ describe('the page in use', () => {
     expect(FakeSource.last).not.toBe(source);
     await hello(FakeSource.last!, { key: 'pk2' });
     expect(root.querySelector('.conn-dot.live')).not.toBeNull();
-    expect(root.querySelector('.conn-update')).not.toBeNull();
+    expect(root.querySelector('#toast .toast-primary')?.textContent).toContain('Update ready');
     await act(() => click('[data-action="icon-strip-settings"]'));
     await vi.advanceTimersByTimeAsync(0);
     await rendered();

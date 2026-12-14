@@ -241,12 +241,12 @@ describe('the page in use', () => {
       await flush();
       await flush();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(2);
-      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
+      expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
 
       // So does a read answered in a form the page does not read, here one that says whether there is more in words: the reply it holds is not taken.
       await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
-      root.querySelector('.toast.warning')?.remove();
+      root.querySelector('.toast.toast-danger')?.remove();
       answers['/history'] = { status: 200, body: { items: [reply('r1', 2, { opening: asked })], more: 'no' } };
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       await click('[data-work-item="1"] .questions');
@@ -256,7 +256,7 @@ describe('the page in use', () => {
       expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/history answered in another form: more: Expected true or false.']]);
       warn.mockRestore();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(3);
-      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
+      expect(root.querySelector('.toast.toast-danger .toast-text')?.textContent).toBe('Volant Code could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;

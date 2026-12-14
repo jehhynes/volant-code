@@ -227,7 +227,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       box.dispatchEvent(new Event('input'));
     },
     mic: () => composerHost.querySelector<HTMLButtonElement>('button.mic')!,
-    error: (): string | null => (toastBox.current()?.tone === 'warning' ? toastBox.current()!.text : null),
+    error: (): string | null => toastBox.current()?.text ?? null,
     close: () => {
       closing.abort();
       toastBox.close();
@@ -276,7 +276,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it('stays in its corner, dimmed, with why, while it cannot take a hold, and a press says why instead of listening; goes while another work item opens', async () => {
-    const { button, pointer, show, cover, mic, error, sends, close } = start();
+    const { button, pointer, show, cover, mic, error, sends, toastBox, close } = start();
 
     // Another work item opening shows the composer over the one shown, so the button goes, not dimmed.
     cover(HOLD_WHY.opening);
@@ -306,7 +306,8 @@ describe('the hold-to-talk button', () => {
       pointer('pointerup');
       await flush();
       expect(FakeRecognition.made, why).toHaveLength(made);
-      expect(error(), why).toBe(why);
+      // A reason only says "not now": a default card, not a failure's.
+      expect([error(), toastBox.current()?.tone], why).toEqual([why, 'default']);
       back();
       await flush();
       expect(button()!.className, why).toBe('hold-talk idle off');
@@ -521,7 +522,7 @@ describe('the hold-to-talk button', () => {
   });
 
   it('sends nothing for a hold that heard nothing, or one the browser took for a gesture, whose words go below the draft with why', async () => {
-    const { pointer, sends, box, error, close } = start();
+    const { pointer, sends, box, error, toastBox, close } = start();
 
     pointer('pointerdown');
     FakeRecognition.last!.listen();
@@ -543,7 +544,7 @@ describe('the hold-to-talk button', () => {
     pointer('pointerdown');
     pointer('pointercancel');
     await flush();
-    expect(error()).toBe('Dictation stopped: the browser took the touch.');
+    expect([error(), toastBox.current()?.tone]).toEqual(['Dictation stopped: the browser took the touch.', 'danger']);
     close();
   });
 
@@ -1175,7 +1176,7 @@ describe('the hold-to-talk key', () => {
     expect(key('keydown', CTRL_SPACE)).toBe(false);
     key('keyup', CTRL_SPACE);
     await flush();
-    expect([FakeRecognition.made.length, toastBox.current()?.text]).toEqual([0, HOLD_WHY.opening]);
+    expect([FakeRecognition.made.length, toastBox.current()?.text, toastBox.current()?.tone]).toEqual([0, HOLD_WHY.opening, 'default']);
     close();
   });
 

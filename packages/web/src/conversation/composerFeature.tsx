@@ -164,7 +164,7 @@ export function composerFeature(
     return errors;
   };
   /** Shows why something was refused or failed in the toast, or with null hides a refusal shown there. */
-  const showError = (error: string | null): void => (error === null ? clearToast('warning') : showToast(error));
+  const showError = (error: string | null): void => (error === null ? clearToast('danger') : showToast(error));
 
   /** Says why a work item's message or file was refused: above its box now, or when it shows again. */
   const refuse = (workItemId: string | null, error: string): void => {
@@ -560,7 +560,7 @@ export function composerFeature(
     // Where the composer hides, off the Agent tab where the tabs fold into the conversation's or under the maximized column, the toast says it.
     if (hidden()) {
       set({ sent: false });
-      showToast(SENT, 'info');
+      showToast(SENT, 'default');
       return;
     }
 

@@ -353,7 +353,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         // A work item of the frame's own environment.
         openWorkItem: (workItemId) => list.views.show(null, () => void selecting.select(workItemId, null, false, client.environment.own ? null : client.environment.address)),
         openSettings: () => header.settings.open(`plugin:${appOf(view)}`),
-        copy: (text) => void copyText(text).then((ok) => (ok ? owners.toast.show('Copied.', 'info') : owners.toast.show('The text was not copied: the browser refused.'))),
+        copy: (text) => void copyText(text).then((ok) => (ok ? owners.toast.show('Copied.', 'default') : owners.toast.show('The text was not copied: the browser refused.'))),
       };
 
       return [
@@ -439,7 +439,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
    * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab while dictation is off, and
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
-   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, Update ready keeps clear of it (`hold-talk-on`). On a phone,
+   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, the toast keeps clear of it (`hold-talk-on`). On a phone,
    * a work item open, with neither Settings nor Server over it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
@@ -542,7 +542,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   };
 
   // How far the composer and the note over it, such as a start draft's Prompt strip, reach up from the page's bottom, 0 while the composer is
-  // hidden: the maximized column ends there while the mic is on (shell.css), and the toast and Update ready stay above it.
+  // hidden: the maximized column ends there while the mic is on (shell.css), and the toast stays above it.
   const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
     const top = (hosts.note.offsetHeight > 0 ? hosts.note : hosts.composer).getBoundingClientRect().top;
 

@@ -133,7 +133,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       selection.choose({ workItemId, sessionId, ...(at === null ? {} : { environment: at }) }, placeholder);
       // The maximized column restores for the placeholder, so the opening, or why it failed, shows.
       if (placeholder) layout.maximize(false);
-      toast.clear('warning');
+      toast.clear('danger');
 
       layout.chooseList(stay);
       composer.leave();
@@ -182,7 +182,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       links.pool.end();
       cover?.end();
       composer.leave();
-      toast.clear('warning');
+      toast.clear('danger');
       const environment = selection.wantedEnvironment();
 
       selection.chooseSession({ workItemId, sessionId, ...(environment === null ? {} : { environment }) });

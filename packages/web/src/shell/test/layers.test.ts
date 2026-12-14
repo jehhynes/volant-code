@@ -209,11 +209,10 @@ describe("the page's floating layers", () => {
     layers.close();
   });
 
-  it("lists each menu, popover, dialog, the toast and Update ready, then the list's drawer while it shows, and the modal backdrops", () => {
+  it("lists each menu, popover, dialog, the toast, then the list's drawer while it shows, and the modal backdrops", () => {
     host('main').innerHTML = '<ul role="menu" id="menu"></ul><div class="glass" id="popover"></div><div class="glass" hidden></div>';
     host('toast').innerHTML = '<div class="toast" id="message"></div>';
-    host('connection').innerHTML = '<div class="conn-update" id="update"></div>';
-    expect(layers.floating().map((one) => one.id)).toEqual(['menu', 'popover', 'update', 'message']);
+    expect(layers.floating().map((one) => one.id)).toEqual(['menu', 'popover', 'message']);
     expect(layers.modal()).toBe(false);
 
     drawerShown = true;

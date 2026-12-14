@@ -119,7 +119,7 @@ describe('heldSessions (Server)', () => {
     await click('[data-action="list-held-confirm"]');
     await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
-    expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped open session orphan.');
+    expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Stopped open session orphan.');
     await click('[data-action="bottom-bar-work"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     await review();
@@ -281,7 +281,7 @@ describe('heldSessions (Server)', () => {
     await click('[data-action="list-held-confirm"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped open session s.');
+    expect(root.querySelector('#toast .toast-default')?.textContent).toContain('Stopped open session s.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"]')!.disabled).toBe(false);
     answers['/held-list'] = { status: 200, body: { held: [] } };
     release();

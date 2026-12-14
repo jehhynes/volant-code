@@ -58,10 +58,10 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
  *   bar, sash and menu of the page and the maximized column; its own sash and menus stack inside it.
  * - icon-strip: the left icon strip, over the drawer so the drawer slides out from under it.
  * - dialog, settings, settings-dialog: the dialogs over the dimmed page, each over the ones it can open from.
- * - update, toast: Update ready and the toast, over every dialog, so their buttons still take a press while one is open.
+ * - toast: the toast, over every dialog, so its buttons still take a press while one is open.
  * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
  */
-:root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-hold-talk: 17; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk-maximized: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-update: 72; --vc-z-toast: 75; --vc-z-tip: 80; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
+:root { --vc-z-bar: 10; --vc-z-invite: 12; --vc-z-sash: 15; --vc-z-hold-talk: 17; --vc-z-bar-menu: 20; --vc-z-maximized: 30; --vc-z-hold-talk-maximized: 32; --vc-z-drawer-backdrop: 35; --vc-z-drawer: 40; --vc-z-icon-strip: 42; --vc-z-dialog: 50; --vc-z-settings: 60; --vc-z-settings-dialog: 70; --vc-z-toast: 75; --vc-z-tip: 80; --vc-z-top-line: 1000; --vc-z-top-band: 1001; }
 /* Layers inside a part's own stacking context, over the part's other boxes, which take 1 to 3:
  * - popover: a part's own menu or pill over its other boxes: a row's menu in the list, a question card's menu, the Answer pill over the
  *   composer, the folder list in New session.
@@ -99,7 +99,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    is the bottom (its footer's buttons move in from the rounded corners instead, below). */
 :root { --vc-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --vc-end: 0px; }
-/* What lies across the screen's bottom, which the toast and Update ready keep above (--vc-bottom-bars): the phone's bottom bar (measured by
+/* What lies across the screen's bottom, which the toast keeps above (--vc-bottom-bars): the phone's bottom bar (measured by
    pageTree.tsx, 0 while hidden), the console's keys (console.ts), the hold-to-talk zone (composer.css), Settings' Save bar (connection.css)
    and the home indicator. --vc-bottom-room adds the composer and the note over it (pageTree.tsx, 0 while hidden), which a wide page shows
    in the conversation's column only. */
@@ -193,9 +193,8 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
    embedded website frames. */
 .glass, .question-waiting, .qc-menu, .folder-menu { --glass-fill: var(--vc-raised); background: color-mix(in srgb, var(--glass-fill) 88%, transparent); color: var(--vc-foreground); -webkit-backdrop-filter: blur(8px) saturate(1.2); backdrop-filter: blur(8px) saturate(1.2); border: 1px solid var(--vc-menu-border); box-shadow: var(--vc-shadow-popover); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .question-waiting, .qc-menu, .folder-menu { background: var(--glass-fill); } }
-/* --vc-update-space: room for the Update ready card (connectionDraw.ts), so it covers nothing at a pane's end. */
 /* --vc-scroll-pad: the scroller's side padding, which question cards reach across where the composer is as wide as the screen. */
-.scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end) + var(--vc-update-space, 0px));
+.scroll { --vc-scroll-pad: var(--vc-pane-padding); flex: 1; min-height: 0; padding: var(--vc-pane-padding) var(--vc-scroll-pad) calc(var(--vc-space) * 4 + var(--vc-end));
   /* Chrome and Edge move a touch that starts near a box with a :hover or :active style, such as a tab strip, onto that box (touch adjustment),
      so a drag starting just under a tab strip panned the strip, which does not scroll, rather than the pane under the finger. A :hover rule on
      everything in a scrolling pane makes each of its boxes such a box too, and the touch stays on the one under it. It sets nothing visible, so
@@ -204,7 +203,7 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
   & :hover { --vc-touch-target: 1; }
   @media (max-width: 600px) {
     /* A narrow screen gives the conversation its width: less padding round the panes' content. */
-    --vc-scroll-pad: var(--vc-pane-padding-narrow); padding: var(--vc-pane-padding-narrow) var(--vc-scroll-pad) calc(var(--vc-space) * 3 + var(--vc-end) + var(--vc-update-space, 0px));
+    --vc-scroll-pad: var(--vc-pane-padding-narrow); padding: var(--vc-pane-padding-narrow) var(--vc-scroll-pad) calc(var(--vc-space) * 3 + var(--vc-end));
   }
 }
 /* What a pane host shows, in a box of its own that moves with it between hosts (panes.tsx); the box itself takes no part in the layout. */

@@ -77,9 +77,9 @@ describe('the page', () => {
     await rendered();
     // No reload for the new build: the page offers one.
     expect(reload).not.toHaveBeenCalled();
-    expect(root.querySelector('.conn-update')?.textContent).toBe('Update readyReload');
-    expect(root.querySelector('.conn-update .codicon-sync')?.getAttribute('aria-hidden')).toBe('true');
-    root.querySelector<HTMLElement>('[data-action="conn-reload"]')!.click();
+    expect(root.querySelector('#toast .toast-primary .toast-body')?.textContent).toBe('Update readyReload');
+    expect(root.querySelector('#toast .toast-primary .codicon-sync')?.getAttribute('aria-hidden')).toBe('true');
+    root.querySelector<HTMLElement>('#toast [data-action="toast-action"]')!.click();
     await rendered();
     expect(reload).toHaveBeenCalledTimes(1);
     window.innerWidth = width;

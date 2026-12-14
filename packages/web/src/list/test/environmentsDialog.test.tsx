@@ -13,7 +13,7 @@ import { headerDialog } from '../headerDialog.js';
 import { EnvironmentNotices, environmentsDialog, EnvironmentsDialogView, environmentState, NOT_PAIRING } from '../environmentsDialog.js';
 import type { Camera } from '../qrScan.js';
 
-const view = (patch: Partial<ConnectionView>): ConnectionView => ({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: false, outdated: null, local: null, ...patch });
+const view = (patch: Partial<ConnectionView>): ConnectionView => ({ state: 'live', since: 0, lastLiveAt: 0, nextAt: null, update: null, outdated: null, local: null, ...patch });
 
 /** One environment's connection as the dialog reads it, which a test changes. */
 interface FakeLink {

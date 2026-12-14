@@ -73,8 +73,8 @@ export class Connection {
   lastEventAt: number | null = null;
   /** When the connection was last live: the time it was lost while it is not. */
   lastLiveAt: number | null = null;
-  /** The server runs another build than the page's: the page offers a reload and never reloads by itself. */
-  update = false;
+  /** The server's build, once it runs another than the page's: the page offers a reload and never reloads by itself. */
+  update: string | null = null;
   /** When the next attempt runs, or null while none waits. */
   nextAt: number | null = null;
   /** For an incompatible environment, which computer to update. */
@@ -345,8 +345,8 @@ export class Connection {
         return;
       }
 
-      if (answer.build !== '' && this.deps.build !== null && answer.build !== this.deps.build && !this.update) {
-        this.update = true;
+      if (answer.build !== '' && this.deps.build !== null && answer.build !== this.deps.build && answer.build !== this.update) {
+        this.update = answer.build;
         this.deps.changed();
       }
 

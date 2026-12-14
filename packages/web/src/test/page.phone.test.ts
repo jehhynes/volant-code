@@ -72,8 +72,8 @@ describe('the page on a phone', () => {
     expect(css).not.toMatch(/\.side, \.main, \.detail \{ padding-bottom/);
     expect(css).toContain(':root { --vc-end: env(safe-area-inset-bottom); }\n.main:has(#composer:not([hidden])) { --vc-end: 0px; }');
     expect(css).toMatch(/#list \{[^}]*padding-bottom: calc\(12px \+ var\(--vc-end\)\);/);
-    expect(css).toMatch(/(^|\n)\.scroll \{ --vc-scroll-pad: 20px;[^}]*padding: 20px var\(--vc-scroll-pad\) calc\(16px \+ var\(--vc-end\) \+ var\(--vc-update-space, 0px\)\);/);
-    expect(phone).toContain('.scroll { --vc-scroll-pad: 12px; padding: 12px var(--vc-scroll-pad) calc(12px + var(--vc-end) + var(--vc-update-space, 0px)); }');
+    expect(css).toMatch(/(^|\n)\.scroll \{ --vc-scroll-pad: 20px;[^}]*padding: 20px var\(--vc-scroll-pad\) calc\(16px \+ var\(--vc-end\)\);/);
+    expect(phone).toContain('.scroll { --vc-scroll-pad: 12px; padding: 12px var(--vc-scroll-pad) calc(12px + var(--vc-end)); }');
     expect(css).toMatch(/\.artifact-doc \{[^}]*padding: 8px max\(20px, calc\(\(100% - var\(--vc-doc-width\)\) \/ 2 \+ 20px\)\) calc\(48px \+ var\(--vc-end\)\);/);
     expect(css).toMatch(/\.hist-body \{[^}]*padding: 24px 24px calc\(48px \+ var\(--vc-end\)\);/);
     expect(css).toMatch(/\.hist-body \{[^}]*padding: 16px 14px calc\(48px \+ var\(--vc-end\)\);/);

@@ -45,7 +45,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
     page.moments.event,
   );
   // The connection as the page draws it (connectionScreen.ts), and the page's tree (pageTree.tsx).
-  const connection = connectionScreen(root, shell, page.ownLink, () => deps.now());
+  const connection = connectionScreen(root, shell, page.ownLink, toast, () => deps.now());
   const tree = pageTree(
     root,
     shell,

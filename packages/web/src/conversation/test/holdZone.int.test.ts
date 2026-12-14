@@ -142,17 +142,19 @@ describe('the hold-to-talk zone in a real browser', () => {
     ["a Surface's portrait", 912, 1368, false, false],
     ['a phone', 390, 844, false, true],
   ] as const) {
-    it(`keeps Update ready above the zone, so a press in the zone never lands on it, on ${name}'s screen`, async () => {
+    it(`keeps the toast above the zone, so a press in the zone never lands on it, on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);
 
       await hideComposer(page, wide);
-      // Update ready as connection.css places it, as wide as the screen allows.
-      const update = await page.evaluate(() => {
+      // A long card as toast.css places it.
+      const card = await page.evaluate(() => {
         const notice = document.createElement('div');
 
-        notice.className = 'conn-update';
+        notice.className = 'toast toast-primary';
         notice.textContent = 'Update ready. '.repeat(20);
-        document.getElementById('connection')!.append(notice);
+        document.getElementById('toast')!.append(notice);
+        // Where it comes to rest, past its slide in.
+        for (const animation of notice.getAnimations()) animation.finish();
 
         const rect = notice.getBoundingClientRect();
 
@@ -160,7 +162,7 @@ describe('the hold-to-talk zone in a real browser', () => {
       });
       const { zone } = await measure(page);
 
-      expect(overlaps(zone!, update)).toBe(false);
+      expect(overlaps(zone!, card)).toBe(false);
       await page.context().close();
     });
 

@@ -92,7 +92,7 @@ describe('the page against late answers', () => {
     pending.shift()!.resolve({ status: 200, body: sendAnswer('m1') });
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('first words');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('The holder did not answer.');
     page.close();
   });
 
@@ -361,7 +361,7 @@ describe('the page against late answers', () => {
     root.querySelector<HTMLElement>('.question-submit')!.click();
     await rendered();
     await flush();
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Answer "Key?" first.');
+    expect(root.querySelector('.toast.toast-default .toast-text')!.textContent).toBe('Answer "Key?" first.');
 
     const secret = root.querySelector<HTMLInputElement>('.request-field[data-field="q1:key"]')!;
 
@@ -472,13 +472,13 @@ describe('the page against late answers', () => {
     mic().click();
     await rendered();
     FakeRecognition.last!.fail('not-allowed');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     mic().click();
     await rendered();
-    expect(root.querySelector('.toast.warning')).toBeNull();
+    expect(root.querySelector('.toast.toast-danger')).toBeNull();
     FakeRecognition.last!.fail('no-speech');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Dictation stopped: the browser heard no speech.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Dictation stopped: the browser heard no speech.');
     expect(mic().getAttribute('aria-pressed')).toBe('false');
     page.close();
   });

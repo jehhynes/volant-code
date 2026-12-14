@@ -1,7 +1,7 @@
 // The page's layers: each open dialog (`aria-modal`) is a modal layer over the page. The top layer makes
 // the rest of the page inert, takes the focus when it opens, takes every Escape, and gives the focus back to the control that opened it when it
 // closes. The toast, the connection screen and the live region stay live over it. The page's floating layers, the dialogs, menus, popovers,
-// the toast, the tooltip, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does.
+// the toast, the tooltip and the list's drawer, are followed for what lies under them, as the extension host's website frame does.
 import { useLayoutEffect } from 'preact/hooks';
 import type { ListDrawer } from '../list/drawer.js';
 import { soon } from './soon.js';
@@ -10,8 +10,8 @@ import { soon } from './soon.js';
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 /** A control that can open a layer, as a click, a key or the focus finds it; a row of the list has a tab stop of -1 while another row holds it. */
 const CONTROL = 'button, a[href], input, select, textarea, [tabindex], [role="tab"]';
-/** The page's floating layers but the list's drawer: popovers, menus, dialogs, the toast, Update ready and the tooltip. */
-const FLOATING = '.glass:not([hidden]), [role="menu"], [role="dialog"], [role="alertdialog"], #toast .toast, #connection .conn-update, #tip:not([hidden])';
+/** The page's floating layers but the list's drawer: popovers, menus, dialogs, the toast and the tooltip. */
+const FLOATING = '.glass:not([hidden]), [role="menu"], [role="dialog"], [role="alertdialog"], #toast .toast, #tip:not([hidden])';
 const BACKDROPS = '.drawer-backdrop, .dialog-backdrop, .settings-backdrop';
 const MODAL = '[aria-modal="true"], [role="alertdialog"]';
 /** A layer that slides or fades: the list's drawer, a popover, a menu, a dialog or the toast. */
@@ -140,7 +140,7 @@ export interface LayerOwners {
 
 /** The page's layers: its modal layers, and its floating layers and their changes. */
 export interface PageLayers extends Layers {
-  /** The floating layers drawn now: each popover, menu and dialog, the toast, Update ready, then the list's drawer while it shows. */
+  /** The floating layers drawn now: each popover, menu and dialog, the toast, then the list's drawer while it shows. */
   floating(): Element[];
   /** The modal backdrops drawn now. */
   backdrops(): Element[];

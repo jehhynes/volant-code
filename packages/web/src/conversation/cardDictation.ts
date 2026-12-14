@@ -118,7 +118,7 @@ export function cardDictation({ store, Recognition, signal }: CardDictationPorts
 
     composer.voice.mics.claim(finishMine);
     finish('restart');
-    clearToast('warning');
+    clearToast('danger');
     target = { sessionId: shown.id, card, slug };
     set({ card, slug });
     dictation.start();

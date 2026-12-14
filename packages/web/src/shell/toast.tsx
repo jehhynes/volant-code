@@ -1,12 +1,14 @@
 // The page's toast: up to three cards at the page's bottom right, or across a touch screen above its bottom bars (toast.css), the newest at the
-// bottom. A card says a refusal or failure (`warning`) or anything else (`info`) by its icon alone, and goes with its ×, Escape, a swipe or a
-// mouse drag sideways, or once its time is up.
+// bottom. A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape, a swipe or a mouse drag sideways,
+// or once its time is up; a sticky card has no time.
 import type { VNode } from 'preact';
 import { mount, unmount } from './island.js';
-import { WorkItemIcon } from './workItemIcon.js';
 
-/** `warning` for a refusal or failure, `info` for a message that reports no problem. */
-export type ToastTone = 'warning' | 'info';
+/**
+ * The card's kind, after the button kind it follows: `danger` for a failure, `primary` for the one card the operator should act on, such as
+ * Update ready, `default` for anything else, a refusal that only says "not now" included.
+ */
+export type ToastTone = 'default' | 'primary' | 'danger';
 
 /** A card's one button, under its message: pressing it runs it and closes the card. */
 export interface ToastAction {
@@ -14,15 +16,25 @@ export interface ToastAction {
   run(): void;
 }
 
+export interface ToastOptions {
+  action?: ToastAction | null;
+  /** The codicon in place of the tone's: `info`, or `warning` for `danger`. */
+  icon?: string;
+  /** No time: the card stays until it is dismissed, and a newer card never drops it while another can go. */
+  sticky?: boolean;
+}
+
 export interface ToastMessage {
   text: string;
   tone: ToastTone;
   action: ToastAction | null;
+  icon: string;
+  sticky: boolean;
 }
 
-/** How long a card shows on a visible page with the pointer and the focus off the toast: info, and a warning or a card with an action. */
-export const TOAST_INFO_MS = 6_000;
-export const TOAST_WARNING_MS = 10_000;
+/** How long a card shows on a visible page with the pointer and the focus off the toast: a default one, and a danger one or one with an action. */
+export const TOAST_MS = 6_000;
+export const TOAST_LONG_MS = 10_000;
 /** How often the page counts that time. */
 const TOAST_TICK_MS = 1_000;
 /** The most cards shown; a new one drops the oldest. */
@@ -43,17 +55,18 @@ interface Card extends ToastMessage {
   leaving: boolean;
 }
 
-/** A card: the tone's icon, or the work item's for a card whose action opens one (needs-you), the message, its action and its ×. */
+/** A card: its icon, the message, its action, a `primary` button on a `primary` card and a default one otherwise, and its ×. */
 function ToastCard({ card, leave }: { card: Card; leave: (id: number) => void }): VNode {
   return (
-    <div class={`toast ${card.tone}${card.leaving ? ' leaving' : ''}`} role={card.tone === 'warning' ? 'alert' : 'status'} data-toast={card.id}>
-      {card.action === null ? <span class={`codicon codicon-${card.tone === 'warning' ? 'warning' : 'info'} toast-icon`} aria-hidden="true"></span> : <WorkItemIcon class="toast-icon" />}
+    // `toast-primary`, not `primary`, which would restyle the card's buttons (shell.css).
+    <div class={`toast toast-${card.tone}${card.leaving ? ' leaving' : ''}`} role={card.tone === 'danger' ? 'alert' : 'status'} data-toast={card.id}>
+      <span class={`codicon codicon-${card.icon} toast-icon`} aria-hidden="true"></span>
       <div class="toast-body">
         <span class="toast-text">{card.text}</span>
         {card.action === null ? null : (
           <button
             type="button"
-            class="dialog-button toast-action"
+            class={`dialog-button toast-action${card.tone === 'primary' ? ' primary' : ''}`}
             data-action="toast-action"
             onClick={() => {
               leave(card.id);
@@ -72,8 +85,8 @@ function ToastCard({ card, leave }: { card: Card; leave: (id: number) => void })
 }
 
 export interface Toast {
-  /** Shows a card, with its action; the same text again moves that card to the bottom and starts its time again. */
-  show(text: string, tone?: ToastTone, action?: ToastAction | null): void;
+  /** Shows a card, `danger` unless told; the same text again moves that card to the bottom and starts its time again. */
+  show(text: string, tone?: ToastTone, options?: ToastOptions): void;
   /** Closes every card, or every card of `tone`. */
   clear(tone?: ToastTone): void;
   /** Shows why something was refused or failed, or with null closes the refusals shown. */
@@ -86,10 +99,10 @@ export interface Toast {
 let active: Toast | null = null;
 
 /**
- * Shows a message in the page's toast: a refusal or failure as `warning`, the default, any other as `info`. For modules that do not hold the
- * page's toast, such as its requests; does nothing before the page starts or after it closes.
+ * Shows a message in the page's toast: a failure as `danger`, the default, any other as `default`. For modules that do not hold the page's
+ * toast, such as its requests; does nothing before the page starts or after it closes.
  */
-export function showToast(text: string, tone: ToastTone = 'warning'): void {
+export function showToast(text: string, tone: ToastTone = 'danger'): void {
   active?.show(text, tone);
 }
 
@@ -143,8 +156,9 @@ export function toast(host: HTMLElement): Toast {
     }
 
     for (const card of shownCards()) {
+      if (card.sticky) continue;
       card.shown += TOAST_TICK_MS;
-      if (card.shown >= (card.tone === 'warning' || card.action !== null ? TOAST_WARNING_MS : TOAST_INFO_MS)) leave(card.id);
+      if (card.shown >= (card.tone === 'danger' || card.action !== null ? TOAST_LONG_MS : TOAST_MS)) leave(card.id);
     }
   };
   /** Starts the count again from now, so a card shown, or the pointer leaving, between two counts still gets its whole time. */
@@ -233,16 +247,21 @@ export function toast(host: HTMLElement): Toast {
   });
 
   const box: Toast = {
-    show: (text, tone = 'warning', action = null) => {
+    show: (text, tone = 'danger', { action = null, icon = tone === 'danger' ? 'warning' : 'info', sticky = false } = {}) => {
       const same = shownCards().find((card) => card.text === text);
+      const message = { text, tone, action, icon, sticky };
 
       if (same !== undefined) {
         // It moves to the bottom, as the newest.
-        Object.assign(same, { tone, action, shown: 0 });
+        Object.assign(same, message, { shown: 0 });
         cards = [...cards.filter((card) => card !== same), same];
       } else {
-        cards.push({ id: next++, text, tone, action, shown: 0, leaving: false });
-        for (const old of shownCards().slice(0, -TOAST_MOST)) leave(old.id);
+        cards.push({ ...message, id: next++, shown: 0, leaving: false });
+
+        // Past the most, the oldest cards but the new one go, sticky ones last.
+        const older = shownCards().slice(0, -1);
+
+        for (const old of [...older.filter((card) => !card.sticky), ...older.filter((card) => card.sticky)].slice(0, older.length + 1 - TOAST_MOST)) leave(old.id);
       }
       restart();
       draw();
@@ -250,11 +269,11 @@ export function toast(host: HTMLElement): Toast {
     clear: (tone) => {
       for (const card of shownCards()) if (tone === undefined || card.tone === tone) leave(card.id);
     },
-    refuse: (text) => (text === null ? box.clear('warning') : box.show(text, 'warning')),
+    refuse: (text) => (text === null ? box.clear('danger') : box.show(text, 'danger')),
     current: () => {
       const card = shownCards().at(-1);
 
-      return card === undefined ? null : { text: card.text, tone: card.tone, action: card.action };
+      return card === undefined ? null : { text: card.text, tone: card.tone, action: card.action, icon: card.icon, sticky: card.sticky };
     },
     close: () => {
       if (timer !== null) clearInterval(timer);

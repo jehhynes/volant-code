@@ -310,7 +310,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
   /** Opens a row's link in this computer's default browser, or shows why not. */
   const openOnComputer = (row: ListRow, url: string): void =>
-    void (ports.clientOf?.(row.environment ?? null) ?? ports).callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`), 'warning'));
+    void (ports.clientOf?.(row.environment ?? null) ?? ports).callRoute(ROW_OPEN, { opId: ports.newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || toast.show(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
   /**
    * Shows a pool ticket in the work item's place (`pool.show`), at `url` for one of its links: the list's focus moves to its row, and the
    * drawer closes. False where it does not show. The link tabs' change draws the page.

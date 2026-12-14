@@ -97,7 +97,7 @@ describe('the page in use', () => {
     source.emit('message', { message: message('m8', 8, { delivery: 'not-sent', error: 'x', text: 'not mine' }) });
     await rendered();
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('lost words');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('The holder did not answer.');
     // The composer's one voice control is the mic, off, before Send.
     expect([root.querySelectorAll('.composer button.mic').length, root.querySelectorAll('.composer .composer-mic > *').length]).toEqual([1, 1]);
     expect(root.querySelector('.composer-footer > .composer-end > .composer-mic ~ .send')).not.toBeNull();
@@ -134,7 +134,7 @@ describe('the page in use', () => {
     await click('li[data-id="m7"] .resend');
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('.composer textarea')!.value).toBe('lost words');
-    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Check the terminal first: the session may already have this message.');
+    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Check the terminal first: the session may already have this message.');
     expect(posts.some((post) => post.url.endsWith('/send'))).toBe(false);
     page.close();
   });

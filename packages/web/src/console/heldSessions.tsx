@@ -9,6 +9,7 @@ import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
+import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
 /** A row of Server's Sessions table, as the server lists it. */
@@ -17,7 +18,7 @@ export type HeldRow = Readonly<HeldView>;
 /** The views inside Server: live held sessions or the server log. */
 export type TaskManagerTab = 'sessions' | 'log';
 
-/** What Server holds: whether it is open, its active tab, the rows (null while they load), the Stop awaiting confirmation, and the outcome of the last read and Stop. */
+/** What Server holds: whether it is open, its active tab, the rows (null while they load), the Stop awaiting confirmation, and the failure of the last read and Stop; a Stop that worked says so in the toast. */
 interface Held {
   readonly open: boolean;
   readonly tab: TaskManagerTab;
@@ -25,11 +26,10 @@ interface Held {
   readonly busy: boolean;
   readonly listError: string | null;
   readonly error: string | null;
-  readonly result: string | null;
   readonly stopping: HeldRow | null;
 }
 
-const CLOSED: Held = { open: false, tab: 'sessions', rows: null, busy: false, listError: null, error: null, result: null, stopping: null };
+const CLOSED: Held = { open: false, tab: 'sessions', rows: null, busy: false, listError: null, error: null, stopping: null };
 const LOADING: Held = { ...CLOSED, open: true };
 
 /** How long after a read Server reads the list again while no Stop waits to be confirmed. */
@@ -234,7 +234,7 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
       sheet++;
       refreshing = null;
       stopTimer();
-      update({ rows: null, busy: false, listError: null, error: null, result: null, stopping: null });
+      update({ rows: null, busy: false, listError: null, error: null, stopping: null });
       void refresh();
     },
     /** Stop confirmed: the server ends the session's process; the outcome shows, then the list is read again. */
@@ -245,13 +245,14 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
       if (busy || stopping === null || !live(opened)) return;
 
       read++;
-      update({ busy: true, error: null, result: null });
+      update({ busy: true, error: null });
 
       const answer = await call(post, HELD_STOP, { id: stopping.session });
 
       if (!live(opened)) return;
 
-      update({ busy: false, stopping: null, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? 'The server did not answer.') } : { result: `Stopped open session ${stopping.session}.` }) });
+      update({ busy: false, stopping: null, error: 'failed' in answer ? String(answer.failed.body['error'] ?? 'The server did not answer.') : null });
+      if ('value' in answer) showToast(`Stopped open session ${stopping.session}.`, 'default');
       await refresh();
     },
   };
@@ -368,11 +369,6 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
           {state.listError === null ? null : (
             <p class="dialog-error" role="alert">
               {state.listError}
-            </p>
-          )}
-          {state.result === null ? null : (
-            <p class="task-manager-result" role="status">
-              {state.result}
             </p>
           )}
           {stopping === null ? null : (
