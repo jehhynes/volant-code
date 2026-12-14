@@ -4,7 +4,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import { FileIcon } from './fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { Menu } from '../shell/menu.js';
-import { markScroll, menuPlace } from '../shell/menuPlace.js';
+import { menuPlace } from '../shell/menuPlace.js';
 import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
 import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
 import { RepositoriesSection, useWorktreeChoice } from './worktreeRow.js';
@@ -258,7 +258,6 @@ function placeTreeMenu(anchor: HTMLElement): void {
   treeMenu.classList.toggle('flip-y', place.flipY);
   treeMenu.style.maxHeight = `${place.maxHeight}px`;
   treeMenu.style.maxWidth = `${Math.max(0, Math.floor(treeMenu.parentElement.getBoundingClientRect().right - box.left - 8))}px`;
-  markScroll(treeMenu);
 }
 
 function SearchResults({ state, selectedFile }: { state: TreeState; selectedFile: SelectedFile | null }): VNode {

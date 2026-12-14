@@ -3,7 +3,7 @@
 // loses the focus; Up and Down move between its rows that show.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { markScroll, MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
+import { MENU_MAX_WIDTH, placeMenus } from './menuPlace.js';
 
 /** A menu's rows. */
 const ROWS = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
@@ -24,21 +24,15 @@ export function placeInView(anchor: HTMLElement): void {
 
 /**
  * In the page's tree, after all it draws: opens each open menu under `root` down and to the right of its button, or the other way where the page
- * has no room (`placeMenus`), after each draw, a resize and a scroll, which moves a menu's anchor; a
- * menu's own scrolling does not, but changes which of its edges have rows past them.
+ * has no room (`placeMenus`), after each draw, a resize and a scroll, which moves a menu's anchor.
  */
 export function PlaceMenus({ root }: { root: HTMLElement }): null {
   useLayoutEffect(() => placeInView(root));
   useLayoutEffect(() => {
     const resized = (): void => placeInView(root);
+    // A menu's own scrolling moves no anchor.
     const scrolled = (event: Event): void => {
-      const menu = event.target instanceof Element ? event.target.closest<HTMLElement>('.menu') : null;
-
-      if (menu === null) {
-        placeInView(root);
-      } else if (menu === event.target) {
-        markScroll(menu);
-      }
+      if (!(event.target instanceof Element && event.target.closest('.menu') !== null)) placeInView(root);
     };
 
     window.addEventListener('resize', resized);
@@ -136,6 +130,10 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       if (event.target === document.body || event.target === document.documentElement) keyDown(event);
     };
 
+    // Rows its own state adds, as a question at its foot, place it again, so it grows to them before it scrolls.
+    const grown = new MutationObserver(() => anchor.current !== null && place(anchor.current));
+
+    if (anchor.current !== null) grown.observe(anchor.current, { childList: true, subtree: true, characterData: true });
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', fallen);
     document.addEventListener('scroll', replace, { capture: true });
@@ -143,6 +141,7 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
     window.addEventListener('blur', blur);
 
     return () => {
+      grown.disconnect();
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', fallen);
       document.removeEventListener('scroll', replace, { capture: true });

@@ -705,7 +705,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('sizes a menu to the room below its button, marks the edges it has rows past as it scrolls, and keeps its scroll over a redraw', async () => {
+  it('sizes a menu to the room below its button, and keeps its scroll over a redraw', async () => {
     const { page, source } = start();
     const actions = [{ id: 'snooze' as const, label: 'Snooze…', icon: 'clockface', group: 'state' as const, form: snoozeForm('Fix it') }];
     const rect = (top: number, height: number) => ({ left: 300, right: 340, top, bottom: top + height, width: 40, height, x: 300, y: top, toJSON: () => ({}) }) as DOMRect;
@@ -718,35 +718,24 @@ describe('the page in use', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return this.classList.contains('actions-anchor') ? rect(8, 44) : isMenu(this) ? rect(54, 600) : rect(0, 0);
     });
-    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get(this: HTMLElement) { return isMenu(this) ? 600 : 0; } });
-    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get(this: HTMLElement) { return isMenu(this) ? Math.min(600, parseFloat(this.style.maxHeight) || 600) : 0; } });
     onTestFinished(() => {
-      delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
-      delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
       delete (document.documentElement as { clientWidth?: number }).clientWidth;
       delete (document.documentElement as { clientHeight?: number }).clientHeight;
     });
 
     await click('button.actions');
     const menu = root.querySelector<HTMLElement>('.actions-menu')!;
-    const edges = () => ['more-above', 'more-below'].filter((name) => menu.classList.contains(name));
 
-    // All 331 px below the button, less the 8 px margin, not a share of the height: the rows past its bottom show it scrolls.
+    // All 331 px below the button, less the 8 px margin, not a share of the height.
     expect(menu.style.maxHeight).toBe('331px');
-    expect(edges()).toEqual(['more-below']);
     menu.scrollTop = 100;
     menu.dispatchEvent(new Event('scroll'));
     await rendered();
-    expect(edges()).toEqual(['more-above', 'more-below']);
     // A redraw for the stream keeps where it was scrolled to.
     source.emit('session', { session: session() });
     await rendered();
     expect(root.querySelector('.actions-menu')).toBe(menu);
     expect(menu.scrollTop).toBe(100);
-    menu.scrollTop = 269;
-    menu.dispatchEvent(new Event('scroll'));
-    await rendered();
-    expect(edges()).toEqual(['more-above']);
     page.close();
   });
 

@@ -1,5 +1,5 @@
 /* New session's draft (newSession.ts): the Folder chip's menu with its path box, the draft's row and pane, and the folder browser. */
-.folder-menu { min-width: 320px; max-width: min(480px, 90vw); max-height: min(420px, 60vh);
+.folder-menu { min-width: 320px; max-width: min(480px, 90vw);
   & .folder-path { display: block; box-sizing: border-box; width: calc(100% - var(--vc-space) * 3); margin: var(--vc-space) calc(var(--vc-space) * 1.5); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); }
   & .menu-row .title { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* A repository's folder gives way to its name, ending in its last parts. */

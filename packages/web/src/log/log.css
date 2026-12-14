@@ -31,7 +31,6 @@
   }
 }
 .server-log-anchor { position: relative; display: inline-flex; }
-.server-log-bar .server-log-filters-menu, .server-log-bar .server-log-options-menu { max-height: min(70vh, 480px); }
 .server-log-status { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-log-sheet {
   & .server-log-levels { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }

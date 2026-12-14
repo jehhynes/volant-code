@@ -14,9 +14,9 @@ const covered = (edge: 'before' | 'after', side: 'bottom' | 'top'): string[] => 
 };
 /*
  * Boxes stuck to an edge with nothing scrolling past it, left out: the top bars, each alone in a box as tall as itself in a page that does not
- * scroll (shell.css), and a menu's scroll arrows, a fade drawn as a pseudo-element.
+ * scroll (shell.css).
  */
-const UNSCROLLED = ['.header, .list-header, .settings-head, .wt-list-head, .wt-tabs', '.menu.more-above::before', '.menu.more-below::after'];
+const UNSCROLLED = ['.header, .list-header, .settings-head, .wt-list-head, .wt-tabs'];
 
 describe('a box stuck to a scroller\'s edge', () => {
   it('paints its fill a hairline past the edge, so no device pixel of the content shows at a fractional scale', () => {

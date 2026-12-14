@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markScroll, menuPlace, placeMenus } from '../menuPlace.js';
+import { menuPlace, placeMenus } from '../menuPlace.js';
 import type { Box, MenuElement } from '../menuPlace.js';
 
 const VIEW = { width: 800, height: 600 };
@@ -82,15 +82,6 @@ class FakeMenu implements MenuElement {
     own.forEach((name) => this.classes.add(name));
   }
 
-  get scrollHeight(): number {
-    return this.size.height;
-  }
-
-  /** Its rows' height, or less where its `max-height` cuts it. */
-  get clientHeight(): number {
-    return this.style.maxHeight === '' ? this.size.height : Math.min(this.size.height, parseFloat(this.style.maxHeight));
-  }
-
   getBoundingClientRect(): Box & { width: number; height: number } {
     // Measured from its default place: no flip and no size of its own left from the last draw.
     this.measures.push([...this.classes].join(' ') + (this.style.maxWidth === '' && this.style.maxHeight === '' ? '' : ' sized'));
@@ -149,18 +140,25 @@ describe('placing the open menus', () => {
     expect(up.style).toMatchObject({ maxWidth: '480px', maxHeight: '540px' });
   });
 
-  it('keeps the top edge it first opened at while it stays open, growing downward and scrolling past the bottom', () => {
+  it('keeps the top edge it first opened at while its rows fit below, then moves up rather than scroll, and scrolls only past the view', () => {
     const size = { width: 420, height: 200 };
     const up = new FakeMenu({ getBoundingClientRect: () => box(500, 550, 100, 24) }, size, ['opens-up']);
 
     placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
     expect(up.dataset.top).toBe('-202');
-    // A question appears at its foot: its top stays at 348, and it may reach the view's bottom margin.
+    // A small growth fits under the kept top: nothing above moves.
+    size.height = 230;
+    placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
+    expect(up.style).toMatchObject({ maxHeight: '244px', top: '-202px', bottom: 'auto' });
+    // A question taller than the room below moves its top up to keep it whole, its bottom at the view's margin.
     size.height = 266;
     placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
-    expect([...up.classes]).toEqual(['menu', 'opens-up', 'flip-x', 'more-below']);
-    expect(up.style).toEqual({ maxWidth: '480px', maxHeight: '244px', top: '-202px', bottom: 'auto' });
-    expect(up.getBoundingClientRect().top).toBe(348);
+    expect([...up.classes]).toEqual(['menu', 'opens-up', 'flip-x']);
+    expect(up.style).toEqual({ maxWidth: '480px', maxHeight: '266px', top: '-224px', bottom: 'auto' });
+    // Taller than the view: its top at the view's margin, and it scrolls.
+    size.height = 900;
+    placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
+    expect(up.style).toMatchObject({ maxHeight: '584px', top: '-542px' });
   });
 
   it("takes a menu's own widest in place of the default, still within the room", () => {
@@ -195,48 +193,17 @@ describe('placing the open menus', () => {
     expect(menu.style).toMatchObject({ maxWidth: '200px', maxHeight: '100px' });
   });
 
-  it('marks a menu taller than its room as scrolling, and keeps where it was scrolled to', () => {
+  it('gives a menu taller than its room all of it, and keeps where it was scrolled to', () => {
     // 900 px of rows under a button at the top of a 600 px view: 560 px of room.
     const long = new FakeMenu({ getBoundingClientRect: () => box(10, 10, 30, 20) }, { width: 200, height: 900 });
     const fits = new FakeMenu({ getBoundingClientRect: () => box(300, 10, 30, 20) }, { width: 200, height: 300 });
 
     placeMenus({ querySelectorAll: () => [long, fits] }, VIEW);
     expect(long.style.maxHeight).toBe('560px');
-    expect([...long.classes]).toEqual(['menu', 'more-below']);
-    expect([...fits.classes]).toEqual(['menu']);
 
     // Scrolled part way, a redraw measures it unsized, which clamps its scroll, and puts the scroll back.
     long.scrollTop = 200;
     placeMenus({ querySelectorAll: () => [long, fits] }, VIEW);
     expect(long.scrollTop).toBe(200);
-    expect([...long.classes].sort()).toEqual(['menu', 'more-above', 'more-below']);
-  });
-});
-
-describe('marking where a menu scrolls', () => {
-  const menu = (scrollTop: number, scrollHeight: number, clientHeight: number) => {
-    const classes = new Set<string>();
-
-    return { classes, scrollTop, scrollHeight, clientHeight, classList: { remove: () => undefined, toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name), on) } };
-  };
-
-  it('marks each edge with rows past it, and neither on a menu that fits', () => {
-    const top = menu(0, 500, 300);
-    const middle = menu(100, 500, 300);
-    const end = menu(200, 500, 300);
-    const fits = menu(0, 300, 300);
-
-    [top, middle, end, fits].forEach(markScroll);
-    expect([...top.classes]).toEqual(['more-below']);
-    expect([...middle.classes]).toEqual(['more-above', 'more-below']);
-    expect([...end.classes]).toEqual(['more-above']);
-    expect([...fits.classes]).toEqual([]);
-  });
-
-  it('takes a scroll a pixel short of an edge, as a zoomed page rounds it, for that edge', () => {
-    const end = menu(199.5, 500, 300);
-
-    markScroll(end);
-    expect([...end.classes]).toEqual(['more-above']);
   });
 });
