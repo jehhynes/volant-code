@@ -43,6 +43,24 @@ describe('TranscriptContext', () => {
     // A boundary without the size after it leaves the size unknown until the next request.
     appendFileSync(path, JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: { trigger: 'manual' } }) + '\n');
     expect(reader.read(fileOf(path))).toBeNull();
+    // The model it ran on stays known through the compaction.
+    expect(reader.ran).toEqual({ model: 'claude-opus-5-5', effort: null });
+  });
+
+  it("reads the model and effort the latest request ran on as the details do, a request with no effort clearing the one before", () => {
+    const fixture = fileURLToPath(new URL('../../test/fixtures/transcripts/context-details.jsonl', import.meta.url));
+    const reader = new TranscriptContext();
+
+    reader.read(fileOf(fixture));
+    const { model, effort } = transcriptDetails(fileOf(fixture));
+
+    expect(reader.ran).toEqual({ model, effort });
+
+    const path = join(dir, 'a.jsonl');
+
+    writeFileSync(path, assistant(1_000, { effort: 'high' }) + '\n');
+    reader.read(fileOf(path));
+    expect(reader.ran).toEqual({ model: 'claude-opus-5-5', effort: 'high' });
   });
 
   it('starts unknown on a new transcript file, and reads a long one from its end', () => {

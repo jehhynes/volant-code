@@ -116,6 +116,17 @@ describe("a running session's model chip", () => {
     expect(none.chip.chip()).toBeNull();
   });
 
+  it('says a session whose harness has not reported its model has not, never asking to choose one', async () => {
+    const unknown = start({ ...running, model: null, requested: null });
+
+    unknown.chip.follow();
+    await flush();
+    expect(unknown.chip.chip()).toMatchObject({ unresolved: 'Model not reported yet' });
+    unknown.page.state = { ...unknown.page.state, scope: { ...scope, earlier: true } };
+    expect(unknown.chip.chip()).toMatchObject({ readOnly: 'A reply resumes this session.' });
+    expect(start(running).chip.chip()!.unresolved).toBeUndefined();
+  });
+
   it("asks before handing off to another harness, the reply's text going as its note, disables the models the conversation does not fit, then shows the new session", async () => {
     const { chip, sentTo, reply, followed } = start(running, [{ value: { workItemId: 1, sessionId: 's9' } }], {}, 'Finish the tests.');
 

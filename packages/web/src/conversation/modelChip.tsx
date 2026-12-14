@@ -45,6 +45,9 @@ interface Listed {
 
 type Shown = NonNullable<ReturnType<SessionSlice['session']>>;
 
+/** The chip's text for a session whose model its harness has not reported. */
+const NOT_REPORTED = 'Model not reported yet';
+
 const EMPTY: ModelChipState = { lists: null, busy: null, refused: null, preview: null };
 
 const sameRef = (a: ModelRef | undefined, b: ModelRef | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -231,7 +234,9 @@ export function modelChip(
       ];
       const value = chipValue(view, own);
       const nameOf = (choice: ModelPreference): string => choiceText(choice, harnesses).model;
-      const running = nameOf(chipValue({ ...view, pending: null }, own));
+      const runs = chipValue({ ...view, pending: null }, own);
+      // A session whose harness has not reported its model yet, as an older build's before its first turn here, has no pick to ask for.
+      const running = runs.model === undefined ? null : nameOf(runs);
       const refused = last !== null && last.sessionId === shown.id && last.launch === shown.launch ? last : null;
       const waiting = view.pending === null ? null : choiceText(value, harnesses);
       const { words, ...consent } = consentOf(shown);
@@ -288,8 +293,9 @@ export function modelChip(
         variant: 'chip',
         disabled: !connection.connected(),
         // An earlier session takes no switch: the route switches the work item's current session only, and a reply resumes it on its model.
-        ...(session.scope()?.earlier === true ? { readOnly: `A reply resumes this session on ${running}.` } : view.readOnly === null ? {} : { readOnly: view.readOnly }),
-        ...(view.pending === null ? {} : { before: running }),
+        ...(session.scope()?.earlier === true ? { readOnly: running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.` } : view.readOnly === null ? {} : { readOnly: view.readOnly }),
+        ...(view.pending === null || running === null ? {} : { before: running }),
+        ...(running === null ? { unresolved: NOT_REPORTED } : {}),
         ...(refused === null ? {} : { warning: refused.error }),
         note,
         confirm,

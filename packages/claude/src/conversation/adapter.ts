@@ -250,9 +250,17 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    */
   readonly models: ModelSwitching = {
     switches: (session) => (isStructured(session) ? { model: true, effort: true, speed: false } : { model: true, effort: true, speed: false, restarts: true }),
-    // A transcript shows a switch only after the next turn, so the record holds where it names a model; a terminal session an older build
-    // started on Claude's own model reads the model from its transcript.
-    running: (session) => (isStructured(session) || session.launched != null ? null : { model: this.context(session)?.model ?? null, effort: null, speed: null }),
+    // A transcript shows a switch only after the next turn, so the record holds where it names a model. A session an older build started on
+    // Claude's own model, in either mode, records none: it runs the model and effort its transcript's turns show, or an effort switched since.
+    running: (session) => {
+      if (session.launched != null) return null;
+
+      this.context(session);
+
+      const ran = this.#contexts.get(session.id)?.ran ?? { model: null, effort: null };
+
+      return { model: ran.model, effort: session.effort ?? ran.effort, speed: null };
+    },
     switch: async (session, to, guard) => {
       if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Only a structured session switches its model in place.');
       await this.deps.structured.input.switchModel(session, to, guard, (applied, resolved) => this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, resolved));

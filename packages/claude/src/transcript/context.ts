@@ -148,6 +148,12 @@ export class TranscriptContext {
   #cursor: TranscriptCursor | null = null;
   #used: number | null = null;
   #model: string | null = null;
+  #effort: string | null = null;
+
+  /** The model and effort the latest main-chain request ran on, as read so far, kept across a compaction; null where none is known. */
+  get ran(): { model: string | null; effort: string | null } {
+    return { model: this.#model, effort: this.#effort };
+  }
 
   /** The context as read so far, after one more bounded batch of the transcript. */
   read(file: TranscriptFile | null): ContextView | null {
@@ -170,12 +176,14 @@ export class TranscriptContext {
     this.#file = null;
     this.#used = null;
     this.#model = null;
+    this.#effort = null;
   }
 
   #read(lines: readonly TranscriptLine[], restarted: boolean): void {
     if (restarted) {
       this.#used = null;
       this.#model = null;
+      this.#effort = null;
     }
 
     for (const line of lines) {
@@ -184,6 +192,7 @@ export class TranscriptContext {
       if (found !== null) {
         this.#used = found.used;
         this.#model = found.model ?? this.#model;
+        if (found.parts !== undefined) this.#effort = found.effort ?? null;
       }
     }
   }

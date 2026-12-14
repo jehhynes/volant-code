@@ -480,6 +480,21 @@ describe('switching and interrupting from the page', () => {
     expect(after.launchId).not.toBe(before);
   });
 
+  it("writes the effort an older build's session runs at with a model switch, since its record names none", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2'), listed('m-1')];
+
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => ({ model: 'm-1', effort: 'high', speed: null }), switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+
+    app.store.sessions.updateSession(sessionId, { requested: null, launched: null, effort: null });
+    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch: app.store.sessions.session(sessionId)!.launchId ?? null, to: { model: { id: 'm-2' } } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(app.store.sessions.session(sessionId)).toMatchObject({ launched: 'm-2', effort: 'high' });
+  });
+
   it("takes a New session mode only for a harness that switches, keeping it for that session's start", async () => {
     const calls: Calls = { closed: [], answers: [], prepared: [] };
     const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };

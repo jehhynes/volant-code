@@ -18,6 +18,8 @@ export class ClaudeRunner implements SessionRunner {
     private readonly recover: (sessions: readonly Session[]) => Promise<void> = async () => {},
     /** Whether a switch of this server runs for the session. */
     private readonly switching: (sessionId: string) => boolean = () => false,
+    /** The model and effort the session's transcript shows its latest turn ran on. */
+    private readonly ran: (cwd: string, nativeSessionId: string) => { model: string | null; effort: string | null } = () => ({ model: null, effort: null }),
   ) {}
 
   start(action: StartAction): Promise<StartResult> {
@@ -64,12 +66,17 @@ export class ClaudeRunner implements SessionRunner {
   }
 
   resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
+    recorded: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,
     fresh?: { contract: string; name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
+    // A session an older build started on Claude's own model records none: it resumes on the model and effort its transcript shows it ran,
+    // an effort switched since kept, since a resume with no flags starts on whatever Claude's settings name now.
+    const ran = recorded.launched == null && recorded.nativeSessionId !== null ? this.ran(recorded.cwd, recorded.nativeSessionId) : null;
+    const session = ran === null ? recorded : { ...recorded, launched: ran.model, effort: recorded.effort ?? ran.effort };
+
     if (isStructured(session)) {
       return this.structured.runner.resumeHeld(session, permissionMode, label, launch ?? this.newLaunchId(), fresh);
     }

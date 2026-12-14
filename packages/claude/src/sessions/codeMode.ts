@@ -151,7 +151,8 @@ export function effortArgs(effort: string | null | undefined): string[] {
 
 /**
  * The model a resume passes: the one the session recorded, at its start or by its latest switch, since Claude starts a resumed process on its
- * flags and a switch does not survive `--resume` (claude-code.md M192); none for a session an older build started on Claude's own model.
+ * flags and a switch does not survive `--resume` (claude-code.md M192). For a session an older build started on Claude's own model, `ClaudeRunner`
+ * fills in the model its transcript shows; none where that names none either.
  */
 export function resumeModel(session: Pick<Session, 'launched'>): string | null {
   return session.launched ?? null;

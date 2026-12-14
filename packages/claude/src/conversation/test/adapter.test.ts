@@ -147,3 +147,23 @@ it('stores nothing after it is closed while a poll waits for the screen', async 
   expect(texts()).toEqual([]);
   expect(conversations.checkpoint('s1')).toBeNull();
 });
+
+it("reads the model and effort an older build's session runs on from its transcript in either mode, and the record's once it names a model", () => {
+  const turn = (model: string, effort: string, ms: number): string =>
+    JSON.stringify({ type: 'assistant', timestamp: at(ms), effort, message: { model, content: [{ type: 'text', text: 'Done.' }], usage: { input_tokens: 10, output_tokens: 5 } } }) + '\n';
+
+  writeFileSync(join(folder, 'native-1.jsonl'), user('u1', 'Hello.', 0) + turn('claude-opus-5-1', 'low', 1) + turn('claude-sonnet-5', 'high', 2));
+  const reading = adapter(64 * 1024);
+
+  for (const mode of ['terminal', 'structured'] as const) {
+    update({ harnessRecord: heldRecord(true, mode), launched: null, effort: null });
+    expect(reading.models.running(session())).toEqual({ model: 'claude-sonnet-5', effort: 'high', speed: null });
+  }
+
+  // An effort switched since its last turn holds over the transcript's.
+  update({ effort: 'low' });
+  expect(reading.models.running(session())).toEqual({ model: 'claude-sonnet-5', effort: 'low', speed: null });
+  update({ launched: 'claude-opus-5-5', effort: 'medium' });
+  expect(reading.models.running(session())).toBeNull();
+  reading.close();
+});

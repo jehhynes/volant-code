@@ -27,6 +27,7 @@ import { readRoster } from './sessions/roster.js';
 import { claudeSettingsPath, installHooks, removeHooks } from './hooks/install.js';
 import type { HolderLookup } from '@volant/holder';
 import { ClaudeTitles } from './conversation/titles.js';
+import { transcriptDetails } from './transcript/context.js';
 import { ClaudeTranscripts } from './transcript/file.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
@@ -177,7 +178,7 @@ export function claudeHarness(deps: {
   const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, log: hooksLog });
   const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
   const structuredRunner = new StructuredRunner({ held: codeMode, sessions: streams, holder: holder.holder, roster, transcriptExists, transcriptHas, newId: () => randomUUID(), log });
-  const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId));
+  const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId), (cwd, nativeSessionId) => transcriptDetails(transcripts.file(cwd, nativeSessionId)));
   const held = new HeldResume({ ...deps.held, runner });
 
   const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });

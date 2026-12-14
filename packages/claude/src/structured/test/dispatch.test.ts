@@ -11,7 +11,7 @@ const structuredSession = session();
 const ACTION = { sessionId: 's1', workItemId: 1, harness: 'claude', cwd: 'C:/work/repo', prompt: 'hi', contract: 'Report.', name: 'Task 1', permissionMode: 'auto', model: null, effort: null, speed: null, mode: 'structured' } satisfies StartAction;
 
 /** A dispatcher over a terminal runner and a structured one that each answer with their own name, and the sessions `stored` holds. */
-function dispatcher(terminal: Partial<SessionRunner> = {}, stored: Session[] = [structuredSession, terminalSession]) {
+function dispatcher(terminal: Partial<SessionRunner> = {}, stored: Session[] = [structuredSession, terminalSession], ran?: ConstructorParameters<typeof ClaudeRunner>[5]) {
   const structured = {
     start: vi.fn(async () => ({ shortId: 'structured', nativeSessionId: 'native-1' })),
     resumeHeld: vi.fn(async (..._args: unknown[]) => ({ launchId: 'structured' })),
@@ -28,7 +28,7 @@ function dispatcher(terminal: Partial<SessionRunner> = {}, stored: Session[] = [
     ...terminal,
   } as SessionRunner;
   const sessions = new StructuredSessions({ holder: async () => ({ gone: true }), session: () => null, send: () => {}, ending: () => false, transcriptLimit: () => null, now: () => 0, log: () => {} });
-  const claude = new ClaudeRunner(runner, { runner: structured as never, sessions, input: input as never }, (id) => stored.find((one) => one.id === id) ?? null);
+  const claude = new ClaudeRunner(runner, { runner: structured as never, sessions, input: input as never }, (id) => stored.find((one) => one.id === id) ?? null, undefined, undefined, ran);
 
   return { claude, runner, structured, input };
 }
@@ -66,6 +66,22 @@ describe("Claude's runner for both modes", () => {
 
     await random.claude.resumeHeld(structuredSession, 'auto', 'Task 1');
     expect(random.structured.resumeHeld.mock.calls[0]![3]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("resumes an older build's session, which recorded no model, on the model and effort its transcript shows, an effort switched since kept", async () => {
+    const read: string[] = [];
+    const terminal = { resumeHeld: vi.fn(async (..._args: unknown[]) => ({ launchId: 'L2' })) };
+    const { claude, structured } = dispatcher(terminal, undefined, (cwd, nativeSessionId) => (read.push(`${cwd} ${nativeSessionId}`), { model: 'claude-sonnet-5', effort: 'high' }));
+
+    await claude.resumeHeld({ ...structuredSession, launched: null, effort: null }, 'auto', 'Task 1', 'L2');
+    expect(structured.resumeHeld.mock.calls[0]![0]).toMatchObject({ launched: 'claude-sonnet-5', effort: 'high' });
+    await claude.resumeHeld({ ...terminalSession, launched: null, effort: 'low' }, 'auto', 'Task 1', 'L2');
+    expect(terminal.resumeHeld.mock.calls[0]![0]).toMatchObject({ launched: 'claude-sonnet-5', effort: 'low' });
+    expect(read).toEqual([`${structuredSession.cwd} native-1`, `${terminalSession.cwd} native-2`]);
+    // A session that recorded its model resumes on its record alone.
+    await claude.resumeHeld({ ...terminalSession, launched: 'claude-opus-5-5', effort: null }, 'auto', 'Task 1', 'L2');
+    expect(terminal.resumeHeld.mock.calls[1]![0]).toMatchObject({ launched: 'claude-opus-5-5', effort: null });
+    expect(read).toHaveLength(2);
   });
 
   it('answers for a terminal runner that cannot resume, read activity or check leftovers', async () => {

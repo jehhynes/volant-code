@@ -622,9 +622,12 @@ export class ConversationService {
     // A pick after a switch the harness keeps is checked against that switch, as it will run.
     const running = { model: pending?.model !== undefined ? pending.model.id : view.model, effort: pending?.effort !== undefined ? pending.effort : view.effort, speed: pending?.speed !== undefined ? pending.speed : view.speed };
     const harness = this.deps.models?.(session.harness) ?? { label: session.harness, list: null };
-    const target = switchTarget(to, running, fields, harness.list, harness.label);
+    const checked = switchTarget(to, running, fields, harness.list, harness.label);
 
-    if ('error' in target) return target;
+    if ('error' in checked) return checked;
+
+    // An older build's session records no effort: a model switch writes the one it runs at, which its record would otherwise lose.
+    const target = checked.model !== undefined && checked.effort === undefined && fields.effort && session.effort == null && running.effort !== null ? { ...checked, effort: running.effort } : checked;
 
     if (fields.restarts === true) {
       const refused = this.deps.restart === undefined ? { error: 'This session switches no model here.' } : await this.deps.restart(sessionId, launch, target, consent, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
