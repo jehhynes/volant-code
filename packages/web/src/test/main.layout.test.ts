@@ -823,6 +823,40 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('measures the composer from the top of the note over it, as a start draft\'s Prompt strip, so the toast and Update ready stay above both', async () => {
+    const observed: Array<(entries: unknown[]) => void> = [];
+
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: (entries: unknown[]) => void) {
+        observed.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    });
+    const { page } = start();
+    const box = (selector: string, top: number, bottom: number) => {
+      const element = root.querySelector<HTMLElement>(selector)!;
+
+      vi.spyOn(element, 'offsetHeight', 'get').mockReturnValue(bottom - top);
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top, x: 0, y: top, toJSON: () => ({}) });
+    };
+    const height = () => {
+      for (const callback of observed) callback([]);
+      return root.style.getPropertyValue('--vc-composer-height');
+    };
+
+    box('#composer', 700, 900);
+    box('#note', 0, 0);
+    expect(height()).toBe('200px');
+    // The note's own bottom margin lies between the two, and counts.
+    box('#note', 620, 692);
+    expect(height()).toBe('280px');
+    box('#composer', 0, 0);
+    expect(height()).toBe('0px');
+    page.close();
+    vi.unstubAllGlobals();
+  });
+
   it('has no maximize button on a phone, which shows one tab at a time', async () => {
     window.innerWidth = 700;
 
