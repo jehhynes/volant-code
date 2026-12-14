@@ -241,11 +241,10 @@ export function RepositoryPane(props: RepositoryPaneProps): VNode {
     commands.flyout(false);
     redraw(undefined);
   };
-  /** The bar's chip unpins a pinned tree, else opens the flyout at its top, REPOSITORIES, or closes it. */
+  /** The bar's chip scrolls a pinned tree to its top, REPOSITORIES, leaving it pinned (the pin and Ctrl+B unpin it), else opens the flyout there or closes it. */
   const chipClick = (): void => {
     if (pinnedIn(pane)) {
-      device.write(TREE_PIN_KEY, '0');
-      commands.flyout(false);
+      scrollTreeTop.current = true;
     } else {
       const open = !commands.view().flyout;
 

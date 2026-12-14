@@ -365,7 +365,7 @@ describe("a work item's worktrees", () => {
     expect(chip.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('unpins a pinned tree from the chip, and starts the Files tree with REPOSITORIES, whose rows choose a worktree', async () => {
+  it('keeps a pinned tree pinned from the chip, scrolled to its top, and starts the Files tree with REPOSITORIES, whose rows choose a worktree', async () => {
     const { source } = await start();
     const view = () => fixture.root.querySelector<HTMLElement>('.diff-view')!;
     const chip = () => fixture.root.querySelector<HTMLElement>('.changes-bar .worktree-chip')!;
@@ -373,7 +373,15 @@ describe("a work item's worktrees", () => {
     expect(view().classList.contains('tree-pinned')).toBe(true);
     expect(chip().getAttribute('aria-pressed')).toBe('true');
     expect(chip().dataset['tip']).toBe('/wt/web\nweb\nShow or hide the tree (Ctrl+B pins it)');
+    const scroller = () => view().querySelector<HTMLElement>('.changes-tree .tree-scroll')!;
+
+    scroller().scrollTop = 40;
     act(() => chip().click());
+    await rendered();
+    // The chip leaves the tree pinned and scrolls it to REPOSITORIES; the pin unpins it.
+    expect(view().classList.contains('tree-pinned')).toBe(true);
+    expect(scroller().scrollTop).toBe(0);
+    act(() => view().querySelector<HTMLElement>('[data-action="tree-pin"]')!.click());
     await rendered();
     expect(localStorage.getItem('volant.changesTreePinned')).toBe('0');
     expect(view().classList.contains('tree-pinned')).toBe(false);
