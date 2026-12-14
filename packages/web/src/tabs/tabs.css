@@ -91,8 +91,9 @@
 .tab.panel-max { flex: none; min-width: var(--vc-target, 0); max-width: none; justify-content: center; margin-left: auto; padding: 0 var(--vc-button-padding-x-compact); border-right: none; cursor: pointer; }
 /* More and the maximize button are no tabs but icon buttons in a tab's cell: the cell keeps the strip's colour whether focused, pressed or open,
    so it never looks chosen, and the icon takes an icon button's rounded fill inset in the cell while hovered, pressed or open (operator report
-   2026-12-13), 24 px with a mouse and 34 px on touch, as a bar's controls are drawn. */
-.tab:is(.tab-more-button, .panel-max) { isolation: isolate;
+   2026-12-13), 24 px with a mouse and 34 px on touch, as a bar's controls are drawn; a touch's tap highlight, which would fill the whole cell, is
+   off. */
+.tab:is(.tab-more-button, .panel-max) { isolation: isolate; -webkit-tap-highlight-color: transparent;
   &, &:is(:focus, :active) { background: transparent; }
   @media (hover: hover) { &:hover { background: transparent; } }
   &::before { content: ''; position: absolute; z-index: -1; top: 50%; left: 50%; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border-radius: var(--vc-radius-control); transform: translate(-50%, -50%);

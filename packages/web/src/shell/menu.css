@@ -41,6 +41,9 @@
    what it opens shows, whether an icon or text, so the control that owns an open menu always reads as selected; a menu's own submenu row keeps
    the menu's highlight, and a tab strip's More its cell's colour, with the fill around its icon (tabs.css). */
 :is(button, [role="button"])[aria-haspopup][aria-expanded]:is(:active, [aria-expanded="true"]):not(:disabled, .primary, .menu-row, .tab) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
+/* A touch draws no tap highlight on it: the browser paints that over the whole box, a tab strip More's whole cell, where the press's fill above
+   (or tabs.css's, inset in the cell) has the open fill's shape. */
+:is(button, [role="button"])[aria-haspopup] { -webkit-tap-highlight-color: transparent; }
 /* Its chevron, which points down, points up while what it opens shows: the glyph of codicon-chevron-up, so the chevron keeps its box. */
 :is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "\eab7"; }
 @media (hover: hover) { .quiet-chip:hover { background: var(--vc-toolbar-hover); } }
