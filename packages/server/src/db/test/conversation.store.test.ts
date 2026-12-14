@@ -312,18 +312,18 @@ describe('conversation store', () => {
     const typed = { sessionId: 's1', workItemId: 1, origin: 'typed' as const, transcriptUuid: null, error: null, pastedAt: 1, provisional: true, withdrawn: false };
 
     store.conversations.addMessage({ ...typed, id: 'm1', at: 1, text: 'one', delivery: 'open', opId: 'op1', launch: 'launch-1' });
-    store.conversations.addMessage({ ...typed, id: 'm2', at: 2, text: 'two', delivery: 'not-sent', opId: 'op2', error: 'The session has ended.' });
+    store.conversations.addMessage({ ...typed, id: 'm2', at: 2, text: 'two', delivery: 'not-sent', opId: 'op2', error: 'Session ended.' });
     store.conversations.addMessage({ ...typed, id: 'm3', at: 3, text: 'three', delivery: 'sent', opId: 'op3' });
     store.conversations.addMessage({ ...typed, id: 'm4', at: 4, text: 'four', delivery: 'sent', opId: 'op4', transcriptUuid: 'u4' });
     store.conversations.addMessage({ ...typed, id: 'm5', at: 5, text: 'five', delivery: 'open', opId: 'op5', sessionId: 's2' });
     store.conversations.addMessage({ ...typed, id: 'm6', at: 6, text: 'six', delivery: 'open', opId: 'op6', pastedAt: null });
 
-    expect(store.conversations.messageByOpId('s1', 'op2')).toMatchObject({ id: 'm2', delivery: 'not-sent', error: 'The session has ended.' });
+    expect(store.conversations.messageByOpId('s1', 'op2')).toMatchObject({ id: 'm2', delivery: 'not-sent', error: 'Session ended.' });
     expect(store.conversations.messageByOpId('s1', 'nope')).toBeNull();
     // A message that was not sent can be removed.
     store.conversations.deleteMessage('m2');
     expect(store.conversations.message('m2')).toBeNull();
-    store.conversations.addMessage({ ...typed, id: 'm2', at: 2, text: 'two', delivery: 'not-sent', opId: 'op2', error: 'The session has ended.' });
+    store.conversations.addMessage({ ...typed, id: 'm2', at: 2, text: 'two', delivery: 'not-sent', opId: 'op2', error: 'Session ended.' });
     // An opId is looked up within its session.
     expect(store.conversations.messageByOpId('s1', 'op5')).toBeNull();
     expect(store.conversations.messageByOpId('s2', 'op5')).toMatchObject({ id: 'm5' });

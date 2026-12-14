@@ -496,12 +496,12 @@ describe('the console', () => {
 
   it('says why a key was not typed, and clears it once one is', async () => {
     let refuse = true;
-    const { host, term } = mounted(async () => (refuse ? 'The session has ended.' : null));
+    const { host, term } = mounted(async () => (refuse ? 'Session ended.' : null));
 
     term.textarea!.dispatchEvent(new Event('focus'));
     await rendered();
     await tick();
-    expect(host.querySelector('.console-note')!.textContent).toBe('Not typed: The session has ended.');
+    expect(host.querySelector('.console-note')!.textContent).toBe('Not typed: Session ended.');
     refuse = false;
     term.press('a');
     await tick();
@@ -510,7 +510,7 @@ describe('the console', () => {
 
   it('sends a long paste in order in pieces the server takes, and drops what follows a refused piece, saying how much', async () => {
     let calls = 0;
-    const { host, term, typed } = mounted(async (data) => (data !== '' && ++calls === 2 ? 'The session has ended.' : null));
+    const { host, term, typed } = mounted(async (data) => (data !== '' && ++calls === 2 ? 'Session ended.' : null));
     const paste = 'a'.repeat(CONSOLE_INPUT_CHARS) + '\u{1F600}' + 'b'.repeat(CONSOLE_INPUT_CHARS);
 
     term.textarea!.dispatchEvent(new Event('focus'));
@@ -524,7 +524,7 @@ describe('the console', () => {
     expect(sent[0]).toBe('a'.repeat(CONSOLE_INPUT_CHARS));
     expect(sent.every((data) => data.length <= CONSOLE_INPUT_CHARS)).toBe(true);
     expect(sent).toHaveLength(2);
-    expect(host.querySelector('.console-note')!.textContent).toBe(`Not typed: The session has ended. ${paste.length - CONSOLE_INPUT_CHARS} characters were not typed.`);
+    expect(host.querySelector('.console-note')!.textContent).toBe(`Not typed: Session ended. ${paste.length - CONSOLE_INPUT_CHARS} characters were not typed.`);
   });
 
   it("turns the program's mouse and focus reports off and keeps its other modes", () => {

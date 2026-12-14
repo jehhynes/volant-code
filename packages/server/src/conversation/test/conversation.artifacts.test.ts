@@ -486,7 +486,7 @@ describe('the web page in the window scope rule', () => {
     expect(shown).toMatchObject({ workItemId: 3, sessionId: 's3', earlier: true, cwd: 'D:/w3' });
     expect(hello.scope).toMatchObject({ sessionId: 's3', earlier: true });
     // A setup session stays read-only, and takes no reply.
-    expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: null, earlier: 'read-only' }]);
+    expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: 'A setup session takes no reply.', earlier: 'read-only' }]);
     // An earlier task session that still holds its process, between turns, takes a reply, which makes it the work item's session; the page's scopes here take no reply
     // in an earlier session (`repliable`), so the router refuses it.
     expect(select(scopes, service, page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);

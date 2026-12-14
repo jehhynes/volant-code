@@ -15,7 +15,7 @@ import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import { handle } from './flow.js';
 import { recordRefusal } from './eventLog.js';
-import { harnessValues, SESSION_ENDED, sessionViewOf } from '@volant/domain/harnesses/harness';
+import { CANNOT_RESUME, harnessValues, sessionViewOf } from '@volant/domain/harnesses/harness';
 import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Activity, Track } from '../activity.js';
 import { questionIndex } from '../conversation/questions.js';
@@ -386,7 +386,7 @@ export class FlowRunner {
         refusesMessages: (session) => {
           const view = sessionViewOf(harnesses.all(), session);
 
-          return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? SESSION_ENDED : null);
+          return view.noMessages ?? (session.state === 'ended' && !view.messageResumes ? CANNOT_RESUME : null);
         },
         harnessSettings: (harness) => harnesses.get(harness)?.settings,
         modelList: (harness) => this.deps.detection.modelList(harness),

@@ -177,7 +177,7 @@ describe('held sessions', () => {
     if (!('refused' in reservation)) reservation.release();
 
     h.deps.holds = () => false;
-    expect(await h.held.reserve('s1', 'launch-1', 'answer')).toEqual({ refused: 'The session has ended.' });
+    expect(await h.held.reserve('s1', 'launch-1', 'answer')).toEqual({ refused: 'Session ended.' });
   });
 
   it("lists the holder's sessions joined with the store, orphans first, and logs each orphan once", async () => {
@@ -743,8 +743,8 @@ describe('a Console terminal through its harness', () => {
   it('refuses the view with why when the Console terminal does not start', async () => {
     const h = rig([session({ state: 'idle' })]);
 
-    h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: () => Promise.reject(new Error('The session has ended. Resume it to send a message.')), close: async () => {} }) });
-    await expect(h.held.view('s1', { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined })).rejects.toThrow('The session has ended. Resume it to send a message.');
+    h.ops.set('s1', { terminal: () => ({ kind: 'client', id: consoleOf('s1'), open: () => Promise.reject(new Error('Session ended.')), close: async () => {} }) });
+    await expect(h.held.view('s1', { onSize: () => undefined, onData: () => undefined, onReplayed: () => undefined, onExit: () => undefined, onClose: () => undefined })).rejects.toThrow('Session ended.');
   });
 
   it('stops a Console terminal in a holder restart without resuming it, and resumes the sessions whose own process the holder held', async () => {

@@ -519,7 +519,7 @@ describe("Codex's conversation adapter", () => {
     expect(c.appServer.request).toHaveBeenLastCalledWith('thread/compact/start', { threadId: 'thread-1' }, expect.any(Function));
     expect(c.messages.get('m3')?.provisional).toBe(false);
     expect(await c.send(thread(), c.message('m4'), '/nope', { command: true })).toEqual({ delivery: 'not-sent', error: 'Codex does not offer /nope here.' });
-    expect(await c.send(thread(), c.message('m5'), 'hi', { check: () => 'The session has ended.' })).toEqual({ delivery: 'not-sent', error: 'The session has ended.' });
+    expect(await c.send(thread(), c.message('m5'), 'hi', { check: () => 'Session ended.' })).toEqual({ delivery: 'not-sent', error: 'Session ended.' });
     c.stored.set('s1', thread({ releasing: true }));
     expect(await c.send(thread(), c.message('m6'), 'hi')).toEqual({ delivery: 'not-sent', error: 'This session is being released. Open it again before sending.' });
     expect(c.runner.send).toHaveBeenCalledTimes(2);

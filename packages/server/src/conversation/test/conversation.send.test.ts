@@ -301,8 +301,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // The continue text never resumes an ended session, though a message does.
     store.sessions.updateSession('s2', { state: 'ended' });
-    expect(service.continueAfterLimit('s2', 'Continue.')).toBe('The session has ended.');
-    expect(service.continueAfterLimit('nope', 'Continue.')).toBe('The session has ended.');
+    expect(service.continueAfterLimit('s2', 'Continue.')).toBe('Session ended.');
+    expect(service.continueAfterLimit('nope', 'Continue.')).toBe('Session ended.');
     expect(held.writes).toHaveLength(2);
   });
 
@@ -585,21 +585,21 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-1')).toBeNull());
 
     // It leaves the conversation; its last event tells the window why, with its text, so the composer can take it back.
-    expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-1', text: 'Fix the build', delivery: 'not-sent', error: 'The session has ended.' } });
+    expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-1', text: 'Fix the build', delivery: 'not-sent', error: 'Session ended.' } });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
     // The same command again is refused with why, and types nothing.
     store.sessions.updateSession('s2', { state: 'idle' });
-    expect(await sendVia(service, body(key))).toEqual({ status: 409, body: { error: 'The session has ended.' } });
+    expect(await sendVia(service, body(key))).toEqual({ status: 409, body: { error: 'Session ended.' } });
     expect(held.writes).toEqual([]);
     expect(held.reservations).toEqual([]);
-    expect(logs).toContain('session s2: message m-1 not-sent: The session has ended.');
+    expect(logs).toContain('session s2: message m-1 not-sent: Session ended.');
   });
 
   it('types nothing into a session a newer one replaced, or one the reservation refuses', async () => {
     const { service, held, open, body, view, store, logs, scopes } = setupSend();
     const { key, frames } = open(2);
 
-    held.refuse = 'The session has ended. Open it in the terminal to resume it.';
+    held.refuse = 'Session ended. Open it in the terminal to resume it.';
     await sendVia(service, body(key));
     await settled(() => expect(store.conversations.message('m-1')).toBeNull());
     held.refuse = null;

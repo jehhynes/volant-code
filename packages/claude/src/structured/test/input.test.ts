@@ -49,12 +49,12 @@ describe('a message to a structured leg (§6)', () => {
     const sent = (gate: SendGuard, stored = one.stored()) => one.input.send(stored, message('m-1'), 'hi', (outcome) => outcomes.push(outcome), gate);
 
     await sent(guard(null, 'Another message is being sent.'));
-    await sent(guard('The session has ended.'));
+    await sent(guard('Session ended.'));
     one.setStored({ launchId: 'L2' });
     await sent(guard());
     expect(outcomes).toEqual([
       { delivery: 'not-sent', error: 'Another message is being sent.' },
-      { delivery: 'not-sent', error: 'The session has ended.' },
+      { delivery: 'not-sent', error: 'Session ended.' },
       { delivery: 'not-sent', error: 'Volant Code is not following this session yet; send it again in a moment.' },
     ]);
     expect(one.holder.writes.filter((line) => line['type'] === 'user')).toEqual([]);
@@ -122,7 +122,7 @@ describe('an interrupt of a structured turn (§6, D3)', () => {
     const one = await followed('interrupt', (line) => (line['request'] as Record<string, unknown> | undefined)?.['subtype'] === 'interrupt');
 
     expect(await one.input.interrupt(one.stored(), guard(null, 'A message is being sent.'))).toBe('A message is being sent.');
-    expect(await one.input.interrupt(one.stored(), guard('The session has ended.'))).toBe('The session has ended.');
+    expect(await one.input.interrupt(one.stored(), guard('Session ended.'))).toBe('Session ended.');
     one.setStored({ launchId: 'L2' });
     expect(await one.input.interrupt(one.stored(), guard())).toBe('Volant Code is not following this session yet; send it again in a moment.');
     one.setStored({ launchId: 'L1' });
@@ -263,7 +263,7 @@ describe('a switch of a structured leg’s model and effort (M192)', () => {
     const to = { effort: 'high' };
 
     await expect(one.input.switchModel(one.stored(), to, guard(null, 'A message is being sent.'), () => {})).rejects.toThrow('A message is being sent.');
-    await expect(one.input.switchModel(one.stored(), to, guard('The session has ended.'), () => {})).rejects.toThrow('The session has ended.');
+    await expect(one.input.switchModel(one.stored(), to, guard('Session ended.'), () => {})).rejects.toThrow('Session ended.');
     one.setStored({ launchId: 'L2' });
     await expect(one.input.switchModel(one.stored(), to, guard(), () => {})).rejects.toThrow('Volant Code is not following this session yet');
     expect(asked).toEqual([]);

@@ -212,10 +212,10 @@ describe('the page', () => {
     expect(root.querySelector('.tab.selected')?.getAttribute('data-tab')).toBe('conversation');
     expect(root.classList.contains('off-conversation')).toBe(false);
 
-    source.emit('session', { session: session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Open it in the terminal to resume it.' }) });
+    source.emit('session', { session: session({ state: 'ended', conversation: 'full' }) });
     await rendered();
-    expect(root.querySelector('#note .session-note-text')?.textContent).toBe('The session has ended. Resume it to send a message.');
-    expect(input.placeholder).toBe('Resume the session to send a message.');
+    expect(root.querySelector('#note .session-note-text')?.textContent).toBe('Session ended.');
+    expect(input.placeholder).toBe('Message…');
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
     await rendered();
     expect(root.querySelector('#panel .notice')).toBeNull();

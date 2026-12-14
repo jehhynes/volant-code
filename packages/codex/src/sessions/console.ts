@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
+import { SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { cliEnvironment, executableDirOnPath, executableFile } from '@volant/core/exec';
 import { HolderError } from '@volant/holder';
 import type { HolderLookup } from '@volant/holder';
@@ -51,7 +52,7 @@ export function noCodexTerminal(session: Session): string | null {
     return 'This session has no Codex thread.';
   }
 
-  return session.state === 'ended' || session.released || session.releasing ? 'The session has ended. Resume it to send a message.' : null;
+  return session.state === 'ended' || session.released || session.releasing ? SESSION_ENDED : null;
 }
 
 /**

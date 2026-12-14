@@ -169,8 +169,8 @@ describe('the upload command', () => {
     expect(await upload(page, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
 
     // A session that takes no message takes no file, with the conversation's reason.
-    refuses = 'The session has ended.';
-    expect(await upload(page, 1, 'b.txt', Buffer.from('b'))).toEqual({ status: 409, body: { error: 'The session has ended.' } });
+    refuses = 'Session ended.';
+    expect(await upload(page, 1, 'b.txt', Buffer.from('b'))).toEqual({ status: 409, body: { error: 'Session ended.' } });
 
     // An earlier session the page shows read-only takes none.
     refuses = null;

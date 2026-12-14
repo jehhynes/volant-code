@@ -21,12 +21,8 @@ const rule = (sheet: string, selector: string): string => {
   return start === -1 ? '' : sheet.slice(sheet.indexOf('{', start) + 1, sheet.indexOf('}', start));
 };
 describe('a session that takes no answers', () => {
-  it('says an earlier session\'s card is read-only', () => {
-    expect(cardNote({ ...showing('e1'), session: session({ state: 'ended', conversation: 'read-only' }) })).toBe('Earlier session, read-only.');
-  });
-
-  it('points to Resume on a card for an ended session the page resumes', () => {
-    expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }) })).toBe('Resume the session to answer.');
+  it("says why an earlier session's card takes no answer", () => {
+    expect(cardNote({ ...showing('e1'), session: session({ state: 'ended', conversation: 'read-only', earlier: 'read-only', reason: "Session ended; it can't be resumed." }) })).toBe("Session ended; it can't be resumed.");
   });
 
   it('adds no card note for an ended Codex thread that takes answers', () => {
@@ -38,8 +34,7 @@ describe('a session that takes no answers', () => {
     const reason = 'This session runs in your own Claude window; talk to it there.';
 
     expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'none', reason }) })).toBe(reason);
-    expect(cardNote({ ...showing(null), session: session({ conversation: 'read-only', reason: 'Volant Code cannot track this session while Install hooks is off.' }) })).toBe('Volant Code cannot track this session while Install hooks is off.');
-    expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'none' }) })).toBe('The session has ended.');
+    expect(cardNote({ ...showing(null), session: session({ state: 'ended', conversation: 'none' }) })).toBe('Session ended.');
   });
 });
 
@@ -80,20 +75,16 @@ describe('the marks and buttons that compete', () => {
 });
 
 describe('the conversation status row and question card', () => {
-  it('says send or resume in the ended note for a session that takes messages', () => {
+  it('says Session ended beside Resume for an ended session that takes messages, and its reason alone for one that does not', () => {
     const note = document.createElement('div');
 
     note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
-    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session has ended. Send a message or press Resume to continue it.');
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('Session ended.');
     expect(note.querySelector('[data-action="resume"]')!.textContent).toBe('Resume');
-  });
 
-  it('says resume to send in the ended note for a read-only session', () => {
-    const note = document.createElement('div');
-
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
-    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session has ended. Resume it to send a message.');
-    expect(note.querySelector('[data-action="resume"]')).not.toBeNull();
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'none', reason: 'The session never started.' }), false, { resume: () => {}, showCurrent: () => {}, stop: () => {} }));
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('The session never started.');
+    expect(note.querySelector('[data-action="resume"]')).toBeNull();
   });
 
   it('combines a work item issue with Resume into one calm note with its severity icon, and yields to an earlier session note', () => {
@@ -101,7 +92,7 @@ describe('the conversation status row and question card', () => {
     const note = document.createElement('div');
 
     // Attention issue on an ended resumable session: one .session-note with warning icon, full message and Resume.
-    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only' }), false, actions, null, { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' }));
+    note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'full' }), false, actions, null, { tone: 'attention', text: 'The session reported done, but the ticket is still assigned to you.' }));
     expect(note.querySelectorAll('.session-note')).toHaveLength(1);
     expect(note.querySelector('.state-icon')!.className).toBe('codicon codicon-warning state-icon tone-attention');
     expect(note.querySelector('.session-note-text')!.textContent).toBe('The session reported done, but the ticket is still assigned to you.');
@@ -124,9 +115,9 @@ describe('the conversation status row and question card', () => {
     expect(note.querySelector('.session-note-text')!.textContent).toBe('Setup ended without a worktree.');
     expect(note.querySelector('[data-action="resume"]')).toBeNull();
 
-    // An earlier read-only session still shows its own read-only note rather than the work item's issue.
+    // An earlier read-only session still shows its own note rather than the work item's issue.
     note.innerHTML = html(renderEndedNote(session({ state: 'ended', conversation: 'read-only' }), false, actions, 7, { tone: 'error', text: 'Setup ended without a worktree.' }));
-    expect(note.querySelector('.session-note-text')!.textContent).toBe('Earlier session, read-only.');
+    expect(note.querySelector('.session-note-text')!.textContent).toBe('Earlier session.');
     expect(note.querySelector('[data-action="select"]')).not.toBeNull();
   });
 

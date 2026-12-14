@@ -157,9 +157,9 @@ describe('Codex terminals in the holder', () => {
     t.sessions.set('s1', codex({ harnessRecord: null }));
     await expect(t.terminals.ensure('s1')).rejects.toThrow('This session has no Codex thread.');
     t.sessions.set('s1', codex({ state: 'ended' }));
-    await expect(t.terminals.ensure('s1')).rejects.toThrow('The session has ended. Resume it to send a message.');
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('Session ended.');
     t.sessions.set('s1', codex({ releasing: true }));
-    await expect(t.terminals.ensure('s1')).rejects.toThrow('The session has ended.');
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('Session ended.');
     await expect(t.terminals.ensure('s2')).rejects.toThrow('The session is gone.');
     expect(t.calls).toEqual([]);
 
@@ -353,7 +353,7 @@ describe('Codex terminals in the holder', () => {
     expect(t.calls).toEqual([]);
     t.sessions.set('s1', codex({ state: 'ended', released: true }));
     finish();
-    await expect(ensured).rejects.toThrow('The session has ended.');
+    await expect(ensured).rejects.toThrow('Session ended.');
     expect(t.spawns).toEqual([]);
   });
 

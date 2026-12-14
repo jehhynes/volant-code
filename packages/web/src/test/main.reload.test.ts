@@ -803,12 +803,12 @@ describe('the page in use', () => {
 
     source.emit('scope', { scope: shown });
     await rendered();
-    await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'read-only', reason: 'The session has ended.', earlier: 'read-only' })], items: [reply('old', 1)] });
-    expect(root.querySelector('.session-note-text')!.textContent).toBe('Earlier session, read-only. The session has ended.');
+    await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', conversation: 'none', reason: "Session ended; it can't be resumed.", earlier: 'read-only' })], items: [reply('old', 1)] });
+    expect(root.querySelector('.session-note-text')!.textContent).toBe('Earlier session.');
     expect(root.querySelector('.session-note .state-icon')!.classList.contains('tone-muted')).toBe(true);
     expect(root.querySelector('[data-action="resume"]')).toBeNull();
     expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.disabled).toBe(true);
-    expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.placeholder).toBe('Switch to the current session to send a message.');
+    expect(root.querySelector<HTMLTextAreaElement>('#composer textarea, textarea')!.placeholder).toBe("Session ended; it can't be resumed.");
     // The button shows the work item's title over the earlier session's name, with its harness's mark, both in its tooltip.
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('Task session s1');
@@ -855,16 +855,18 @@ describe('the page in use', () => {
     const tone = () => [...root.querySelector('.session-note .state-icon')!.classList].find((one) => one.startsWith('tone-'));
 
     await hello(source, { scope: shown, sessions: [session({ id: 's1', title: 'Task session s1', state: 'ended', earlier: 'resumes' })], items: [reply('old', 1)] });
-    expect([note(), tone()]).toEqual(["Earlier session. Replying resumes it and makes it the work item's session.", 'tone-attention']);
+    expect([note(), tone()]).toEqual(['Earlier session.', 'tone-attention']);
+    // What a reply does is the box's placeholder, which a phone shows too.
     expect(box().disabled).toBe(false);
-    expect(box().placeholder).toBe('Reply in this earlier session…');
+    expect(box().placeholder).toBe("Reply to make it the current session…");
     expect(root.querySelector('.session-note [data-action="stop-earlier"]')).toBeNull();
     expect(root.querySelector('.session-note [data-action="select"]')!.textContent!.trim()).toBe('Show current session');
 
     // The current session still in its turn in the same folder: the note says the reply runs beside it.
     source.emit('session', { session: session({ id: 's1', title: 'Task session s1', state: 'ended', earlier: 'beside' }) });
     await rendered();
-    expect(note()).toBe('Earlier session. Replying resumes it beside the current session, which is still running in the same folder.');
+    expect(note()).toBe('Earlier session. The current one still runs in this folder.');
+    expect(box().placeholder).toBe("Reply to make it current beside the other…");
 
     // The reply goes to the earlier session the page shows; the server makes it the work item's session.
     box().value = 'Carry on here';
@@ -878,16 +880,18 @@ describe('the page in use', () => {
     // Still running, as when it was replaced in its turn: Stop session stops this session, by its ID.
     source.emit('session', { session: session({ id: 's1', title: 'Task session s1', state: 'running', earlier: 'running' }) });
     await rendered();
-    expect(note()).toBe("Earlier session, still running. Replying makes it the work item's session again.");
+    expect(note()).toBe('Earlier session, still running.');
+    expect(box().placeholder).toBe("Reply to make it current again…");
     await click('.session-note [data-action="stop-earlier"]');
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/session-stop')).map((post) => [post.body['sessionId'], post.body['scopeGen']])).toEqual([['s1', 4]]);
 
-    // A setup session stays read-only: no reason after the note, the composer off.
-    source.emit('session', { session: session({ id: 's1', title: 'Worktree setup session', state: 'ended', conversation: 'read-only', reason: null, earlier: 'read-only' }) });
+    // A setup session stays read-only: the box, off, says why.
+    source.emit('session', { session: session({ id: 's1', title: 'Worktree setup session', state: 'ended', conversation: 'read-only', reason: 'A setup session takes no reply.', earlier: 'read-only' }) });
     await rendered();
-    expect([note(), tone()]).toEqual(['Earlier session, read-only.', 'tone-muted']);
+    expect([note(), tone()]).toEqual(['Earlier session.', 'tone-muted']);
     expect(box().disabled).toBe(true);
+    expect(box().placeholder).toBe('A setup session takes no reply.');
     page.close();
   });
 

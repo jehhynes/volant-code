@@ -378,8 +378,8 @@ describe('the page console keys', () => {
     t.sessions.set('s1', held({ harness: 'codex', harnessRecord: threadRecord(null), nativeSessionId: null }));
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'e' })).status).toBe(409);
     t.sessions.set('s1', held());
-    t.refuseReserve('The session has ended.');
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'f' })).toEqual({ status: 409, body: { error: 'The session has ended.' } });
+    t.refuseReserve('Session ended.');
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'f' })).toEqual({ status: 409, body: { error: 'Session ended.' } });
     expect(t.calls).toEqual([]);
   });
 

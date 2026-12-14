@@ -249,11 +249,12 @@ export interface EndedNoteActions {
   stop(sessionId: string): void;
 }
 
-/** The earlier session's note, by what a reply in it does (`SessionView.earlier`). */
-const EARLIER_NOTES: Record<Exclude<EarlierReply, 'read-only'>, string> = {
-  resumes: "Earlier session. Replying resumes it and makes it the work item's session.",
-  beside: 'Earlier session. Replying resumes it beside the current session, which is still running in the same folder.',
-  running: "Earlier session, still running. Replying makes it the work item's session again.",
+/** The earlier session's note, by what a reply in it does (`SessionView.earlier`), and the box's placeholder, which says what a reply does. */
+export const EARLIER_NOTES: Record<EarlierReply, [string, string?]> = {
+  resumes: ['Earlier session.', "Reply to make it the current session…"],
+  beside: ['Earlier session. The current one still runs in this folder.', "Reply to make it current beside the other…"],
+  running: ['Earlier session, still running.', "Reply to make it current again…"],
+  'read-only': ['Earlier session.'],
 };
 
 const ISSUE_ICONS: Record<IconTone, string> = {
@@ -268,10 +269,10 @@ const ISSUE_ICONS: Record<IconTone, string> = {
  */
 export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
   // An earlier session of work item `earlierOf` offers no Resume, ended or not: a reply resumes it. It warns what a reply does, offers a way back
-  // to the current session, and Stop session while it still runs; one that takes no reply is read-only, with why.
+  // to the current session, and Stop session while it still runs; why one takes no reply is the box's placeholder.
   if (earlierOf !== null && session !== null) {
     const reply = session.earlier ?? 'read-only';
-    const text = reply === 'read-only' ? ['Earlier session, read-only.', session.reason].filter((one) => one !== null).join(' ') : EARLIER_NOTES[reply];
+    const [text] = EARLIER_NOTES[reply];
 
     return (
       <div class={`session-note${reply === 'read-only' ? '' : ' earlier-warning'}`} role="status">
@@ -298,14 +299,7 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
   const resumable = ended && session.conversation !== 'none';
   const icon = issue !== null ? ISSUE_ICONS[issue.tone] : 'stop-circle';
   const tone = issue !== null ? issue.tone : 'muted';
-  const text =
-    issue !== null
-      ? issue.text
-      : session!.conversation === 'full'
-        ? 'The session has ended. Send a message or press Resume to continue it.'
-        : resumable
-          ? 'The session has ended. Resume it to send a message.'
-          : (session!.reason ?? 'The session has ended.');
+  const text = issue !== null ? issue.text : resumable ? 'Session ended.' : (session!.reason ?? "Session ended; it can't be resumed.");
 
   return (
     <div class="session-note" role="status">

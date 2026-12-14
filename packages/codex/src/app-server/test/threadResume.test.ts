@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import { CANNOT_RESUME, NOT_LATEST } from '@volant/domain/harnesses/harness';
 import type { HarnessEvent } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { ThreadResume } from '../threadResume.js';
@@ -90,7 +90,7 @@ describe('ThreadResume', () => {
 
   it('refuses a missing session, a session with no thread and one a newer session replaced, without joining a thread', async () => {
     expect(await new ThreadResume(ports(null).ports).resume('s1')).toBe('No session s1.');
-    expect(await new ThreadResume(ports(session({ nativeSessionId: null })).ports).resume('s1')).toBe(SESSION_ENDED);
+    expect(await new ThreadResume(ports(session({ nativeSessionId: null })).ports).resume('s1')).toBe(CANNOT_RESUME);
 
     const older = ports(session(), { latest: () => false });
 

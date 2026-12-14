@@ -812,9 +812,9 @@ describe('SessionInput', () => {
     expect(reservations.taken).toBe(0);
 
     // A session that can no longer take it refuses it before the screen is read.
-    why = 'The session has ended. Open it in the terminal to resume it.';
+    why = 'Session ended. Open it in the terminal to resume it.';
     await input.send('Hello', (outcome) => outcomes.push(outcome));
-    expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: 'The session has ended. Open it in the terminal to resume it.' });
+    expect(outcomes.at(-1)).toEqual({ delivery: 'not-sent', error: 'Session ended. Open it in the terminal to resume it.' });
 
     const drafted = new FakeSession();
     const draftOutcomes: InputOutcome[] = [];
@@ -864,11 +864,11 @@ describe('SessionInput', () => {
 
   it('types nothing when the reservation is refused, and releases a reservation whose screen changed meanwhile', async () => {
     const session = new FakeSession();
-    const refused = session.deps({ reserve: async () => ({ refused: 'The session has ended. Open it in the terminal to resume it.' }) });
+    const refused = session.deps({ reserve: async () => ({ refused: 'Session ended. Open it in the terminal to resume it.' }) });
     const outcomes: InputOutcome[] = [];
 
     await new SessionInput('s1', refused.deps).send('Hello', (outcome) => outcomes.push(outcome));
-    expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'The session has ended. Open it in the terminal to resume it.' }]);
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: 'Session ended. Open it in the terminal to resume it.' }]);
     expect(session.writes).toEqual([]);
 
     // A key typed while the reservation waited sends the message back to waiting, with the reservation released.

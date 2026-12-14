@@ -1490,7 +1490,7 @@ describe('attaching files from the composer', () => {
     expect(uploads.map((call) => call.url)).toEqual(['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=image.png', '/v1/conversation/upload?pageKey=pk&scopeGen=3&name=report.pdf']);
 
     // A session the page cannot talk to takes no file, and a drop still does not open the file in the tab.
-    page.show({ session: session({ conversation: 'read-only', reason: 'The session is unobserved: sessions.installHooks is off.' }) });
+    page.show({ session: session({ state: 'ended', conversation: 'none', reason: 'The session never started.' }) });
     expect(composer.querySelector<HTMLButtonElement>('button.attach')!.disabled).toBe(true);
 
     const refused = carrying('drop', 'dataTransfer', [file]);

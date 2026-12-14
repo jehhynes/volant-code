@@ -22,7 +22,7 @@ import type { TabCommands } from '../tabs/tabCommands.js';
 import { attachments, previewed } from './attachments.js';
 import type { Attached } from './attachments.js';
 import type { CardLinks } from './cardLinks.js';
-import { Composer } from './composer.js';
+import { Composer, EARLIER_NOTES } from './composer.js';
 import type { ComposerActions } from './composer.js';
 import { composerInput, mentionOf } from './composerInput.js';
 import { composerList } from './composerList.js';
@@ -425,14 +425,13 @@ export function composerFeature(
       ? other()!.placeholder(kinds.get()!)
       : full
         ? session.scope()?.earlier === true
-          ? 'Reply in this earlier session…'
+          ? (EARLIER_NOTES[shownSession?.earlier ?? 'resumes'][1] ?? 'Message…')
           : 'Message…'
-        : session.scope()?.earlier === true
-          ? 'Switch to the current session to send a message.'
-          : shownSession?.state === 'ended' && shownSession.conversation !== 'none'
-            ? 'Resume the session to send a message.'
-            : (shownSession?.reason ??
-              (connection.connected() ? 'No session has started yet.' : connection.state() === 'offline' ? 'Messages cannot be sent while offline.' : connection.state() === 'signedOut' ? 'Signed out.' : 'Connecting to the server…'));
+        : // The ended note above says why a current session takes no message.
+          shownSession?.state === 'ended' && session.scope()?.earlier !== true
+          ? ''
+          : (shownSession?.reason ??
+          (connection.connected() ? 'No session has started yet.' : connection.state() === 'offline' ? 'Messages cannot be sent while offline.' : connection.state() === 'signedOut' ? 'Signed out.' : 'Connecting to the server…'));
   };
   /** Whether dictation is on or its last words are still to come. */
   const dictationGoing = (): boolean => slice.get().dictation !== 'off' || slice.get().live !== '';

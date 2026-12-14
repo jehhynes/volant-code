@@ -7,7 +7,7 @@ import type { Store } from '../db/store.js';
 import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
-import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import { activeModes, CANNOT_RESUME, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
@@ -125,12 +125,9 @@ function sessionType(kind: Session['kind'], interactive: boolean): string {
 export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
-  // A message to an ended session resumes it first when its harness can (`messageResumes`).
-  const resumable = shown.messageResumes;
-  // An ended session its start never gave an ID has nothing to resume, so the page offers no Resume.
-  const noMessages = shown.noMessages ?? (session.state === 'ended' && session.nativeSessionId === null ? NEVER_STARTED : null);
-  const conversation = noMessages !== null ? 'none' : session.state === 'ended' && !resumable ? 'read-only' : 'full';
-  const reason = noMessages ?? (conversation === 'read-only' ? SESSION_ENDED : null);
+  // A message to an ended session resumes it first, unless its start never gave it an ID or its harness cannot resume it (`messageResumes`).
+  const reason = shown.noMessages ?? (session.state !== 'ended' ? null : session.nativeSessionId === null ? NEVER_STARTED : shown.messageResumes ? null : CANNOT_RESUME);
+  const conversation = reason === null ? 'full' : 'none';
 
   return {
     harness: session.harness,
@@ -664,7 +661,7 @@ export class ConversationService {
   refusesMessages(session: Session): string | null {
     const view = this.#view(session);
 
-    return view.conversation === 'full' ? null : (view.reason ?? SESSION_ENDED);
+    return view.conversation === 'full' ? null : (view.reason ?? CANNOT_RESUME);
   }
 
   /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
@@ -1196,7 +1193,9 @@ export class ConversationService {
     }
 
     if (session.kind === 'setup' || view.conversation !== 'full') {
-      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason: session.kind === 'setup' ? null : view.reason, interactions: [], permissions: [], earlier: 'read-only' };
+      const reason = session.kind === 'setup' ? 'A setup session takes no reply.' : view.reason;
+
+      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], earlier: 'read-only' };
     }
 
     const current = this.deps.sessions.sessionsFor(session.workItemId).at(-1);
@@ -1403,11 +1402,11 @@ export class ConversationService {
             } else {
               // An ended session resumes under a new launch, which the message is then sent to; its harness waits until the resumed session
               // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
-              void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
+              void (this.deps.resume?.(sessionId) ?? Promise.resolve(CANNOT_RESUME)).then((refused) => {
                 const resumed = this.deps.sessions.session(sessionId);
 
                 if (refused !== null || resumed === null || resumed.state === 'ended') {
-                  this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
+                  this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? CANNOT_RESUME });
                   return;
                 }
 

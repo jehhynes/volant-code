@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { NOT_LATEST, SESSION_ENDED } from '@volant/domain/harnesses/harness';
+import { CANNOT_RESUME, NOT_LATEST } from '@volant/domain/harnesses/harness';
 import type { HarnessEvent, SessionRunner, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { isThread } from '../view.js';
@@ -92,7 +92,7 @@ export class ThreadResume {
     }
 
     if (!isThread(session) || session.nativeSessionId === null) {
-      return SESSION_ENDED;
+      return CANNOT_RESUME;
     }
 
     if (session.state !== 'ended') {

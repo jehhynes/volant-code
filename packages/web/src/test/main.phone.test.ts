@@ -979,16 +979,17 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     page.close();
   });
 
-  it('disables the composer with the reason for a session it cannot talk to', async () => {
+  it('disables the composer for a session it cannot talk to, the note above saying why once', async () => {
     const { page, source } = start();
 
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session({ conversation: 'read-only', state: 'idle', reason: 'The session is unobserved: sessions.installHooks is off.' })], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session({ conversation: 'none', state: 'ended', reason: 'The session never started.' })], items: [], more: false, state: null, artifacts: [] });
     await rendered();
 
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     expect(input.disabled).toBe(true);
-    expect(input.placeholder).toBe('The session is unobserved: sessions.installHooks is off.');
+    expect(root.querySelector('.session-note-text')!.textContent).toBe('The session never started.');
+    expect(input.placeholder).toBe('');
     page.close();
   });
 });
