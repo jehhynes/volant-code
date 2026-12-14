@@ -44,9 +44,6 @@
 .history-view .hist-filters-menu { left: auto; right: 0; }
 .hist-filters-sheet {
   & .hist-sheet-chips { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }
-  & .hist-chip { box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); font: inherit; background: transparent; color: var(--vc-muted); cursor: pointer;
-    &.on { border-color: var(--vc-selected); color: var(--vc-foreground); background: var(--vc-selected-background); }
-  }
   & .hist-sheet-all { justify-content: flex-start;
     & > .dialog-button { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); }
   }

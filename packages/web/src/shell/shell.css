@@ -174,8 +174,11 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
    own border where it has one all round, so no toggle changes size. The first rule weighs as its heaviest selector, above each control's own
    hover, focus and press rules, so an on toggle keeps its look while hovered or pressed; the Changes bar's hover and focus rules, as heavy,
    skip an on toggle. */
-:is(:is(.server-log-chip, .harness-option, .console-key, .file-toggle button, .tree-pin, .diff-wrap, .changes-bar button.icon, .file-tools button.icon, button.search-toggle)[aria-pressed="true"], .tree-options-button.active) { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: var(--toggle-ring, inset 0 0 0 1px var(--vc-selected)); }
-:is(:is(.server-log-chip, .console-key)[aria-pressed="true"], .tree-options-button.active) { --toggle-ring: none; border-color: var(--vc-selected); }
+:is(:is(.harness-option, .console-key, .file-toggle button, .tree-pin, .diff-wrap, .changes-bar button.icon, .file-tools button.icon, button.search-toggle)[aria-pressed="true"], .tree-options-button.active) { color: var(--vc-foreground); background: var(--vc-selected-background); box-shadow: var(--toggle-ring, inset 0 0 0 1px var(--vc-selected)); }
+:is(.console-key[aria-pressed="true"], .tree-options-button.active) { --toggle-ring: none; border-color: var(--vc-selected); }
+/* A chip, a filter's toggle in a sheet (History's types, the server log's levels): a capsule, muted until pressed, then in the selected colours. */
+.chip { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-muted); cursor: pointer;
+  &[aria-pressed="true"] { border-color: var(--vc-selected); color: var(--vc-foreground); background: var(--vc-selected-background); } }
 /* Floating layers that overlap content (menus, the @ and / lists, the folder list, the New messages pill) share one glass, as VS Code's own context menu: the
    menu colour mostly opaque over a blur of what is behind, a hairline border and a soft shadow; fully opaque where backdrop-filter is missing. */
 /* The questions-waiting chip, a question card's menu and the folder list share the glass without its class, since an open .glass layer hides

@@ -526,7 +526,7 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
             const on = !ui.hidden.includes(category);
 
             return (
-              <button type="button" class={`hist-chip${on ? ' on' : ''}`} data-action="history-chip" data-category={category} aria-pressed={on} onClick={() => actions.chip(category)}>
+              <button type="button" class="chip hist-chip" data-action="history-chip" data-category={category} aria-pressed={on} onClick={() => actions.chip(category)}>
                 <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
                 <span>{label}</span>
               </button>

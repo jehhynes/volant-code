@@ -331,7 +331,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
   };
   const sourceLabel = LOG_SOURCES.find((one) => one.value === source)!.label;
   const sourceOptions = LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>);
-  const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>);
+  const levelChips = LEVELS.map(({ level, label }) => <button type="button" class={`chip server-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>);
   const areaOptions = [<option value="">All areas</option>, ...areas.map((one) => <option value={one}>{one}</option>)];
   // Pressed, it shows only the errors; pressed again, the default levels.
   const errorsOnly = levels.size === 1 && levels.has('error');
