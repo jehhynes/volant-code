@@ -1354,8 +1354,12 @@ describe('Settings on the web page', () => {
         const hide = card('codex').querySelector<HTMLInputElement>('.settings-models-head input[aria-label="Hide older generations"]')!;
         expect(hide.checked).toBe(true);
         const checks = named('page-settings-check').length;
+        // Each model keeps its own row and switch as rows come and go, so no switch slides as if its choice changed.
+        const switchOf = (model: string) => card('codex').querySelector(`[data-model="${model}"] input`);
+        const kept = switchOf('gpt-5.0');
         hide.click();
         await settle(CHECK_DELAY_MS);
+        expect(switchOf('gpt-5.0')).toBe(kept);
         expect(models('codex')).toEqual([['', [
           ['GPT 6.2', '', true],
           ['GPT 6.1', 'older generation', false],

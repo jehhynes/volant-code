@@ -195,7 +195,7 @@ export function DevicesBlock({ remote, relays = false, on }: { remote: RemoteVie
       ) : (
         <ul class="device-list">
           {remote.devices.map((one) => (
-            <li class={`device${one.enabled ? '' : ' off'}${remote.highlight === one.id ? ' paired' : ''}`} data-key={`device-${one.id}`}>
+            <li key={one.id} class={`device${one.enabled ? '' : ' off'}${remote.highlight === one.id ? ' paired' : ''}`} data-key={`device-${one.id}`}>
               <span class="device-text">
                 {remote.naming?.id === one.id ? (
                   <DeviceNameField device={one} text={remote.naming.text} on={on} />

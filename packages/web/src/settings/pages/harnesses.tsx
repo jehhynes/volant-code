@@ -458,7 +458,9 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
     ];
 
     return (
-      <div class={`settings-model${model.shown ? '' : ' hidden'}`} data-model={model.id}>
+      // Keyed by model, so a row the view hides takes its switch with it instead of another model's row taking it over, which slid that switch
+      // as if its choice changed.
+      <div key={model.id} class={`settings-model${model.shown ? '' : ' hidden'}`} data-model={model.id}>
         <span class="settings-model-text">
           <span class="settings-model-name">{model.label}</span>
           {notes.length === 0 ? null : <span class="settings-help settings-model-note">{notes.join(' · ')}</span>}
@@ -505,7 +507,7 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
         const set = provider === undefined ? undefined : switches.providers[provider];
 
         return (
-          <div class="settings-models-group" data-provider={provider ?? ''}>
+          <div key={provider ?? ''} class="settings-models-group" data-provider={provider ?? ''}>
             {group.label === '' ? null : (
               <div class="settings-model settings-model-provider">
                 <span class="settings-model-text">
