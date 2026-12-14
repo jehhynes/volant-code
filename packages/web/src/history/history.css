@@ -41,7 +41,6 @@
   & > .filters-button, & > .hist-filters-anchor { flex: none; }
 }
 .hist-filters-anchor { position: relative; display: inline-flex; }
-.history-view .hist-filters-menu { left: auto; right: 0; }
 .hist-filters-sheet {
   & .hist-sheet-chips { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); }
   & .hist-sheet-all { justify-content: flex-start;

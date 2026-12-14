@@ -1,9 +1,10 @@
 /**
  * Where a menu opens, for the web page: under the element that holds it, their left
  * edges lined up, so it extends right and down as a desktop menu does; lined up with that element's right edge instead only when it would pass
- * the viewport's right edge and has more room that way, and above it only when it would pass the bottom and has more room above. A menu that
- * opens up (`opens-up`, as the composer's model chip's) is the other way round: above its element, right edges lined up, unless it would pass
- * the viewport's top or left edge and has more room the other way.
+ * the viewport's right edge and has more room that way, and above it only when it would pass the bottom and has more room above. A menu whose
+ * button's text changes width while it stays open (`aligns-right`, as the Harness and model field's) lines up right edges unless it would pass the
+ * viewport's left edge and has more room the other way, so it stays put beside a right-aligned button. A menu that opens up (`opens-up`, as the
+ * composer's model chip's) also lines up right edges, and opens above its element unless it would pass the viewport's top and has more room below.
  */
 
 /** The least room a menu leaves to the viewport's edge, and its narrowest and widest unless it sets its own. */
@@ -32,16 +33,16 @@ export interface MenuPlace {
 /**
  * Where a menu opens from `anchor` in a viewport of `view`, given `menu` as drawn in its default place: its offset from the anchor's left edge
  * and from its bottom (the gap, or a menu's own inset) is kept on the side it flips to. `widest` is the most it may take, as its CSS allows;
- * `up` makes above and to the left the sides it opens to while they have the room.
+ * `up` makes above the side it opens to, and `end` the left, while they have the room.
  */
-export function menuPlace(anchor: Box, menu: Box & { width: number; height: number }, view: { width: number; height: number }, widest = MENU_MAX_WIDTH, up = false): MenuPlace {
+export function menuPlace(anchor: Box, menu: Box & { width: number; height: number }, view: { width: number; height: number }, widest = MENU_MAX_WIDTH, up = false, end = up): MenuPlace {
   const inset = menu.left - anchor.left;
   const gap = menu.top - anchor.bottom;
   const right = view.width - menu.left - MARGIN;
   const left = anchor.right - inset - MARGIN;
   const below = view.height - menu.top - MARGIN;
   const above = anchor.top - gap - MARGIN;
-  const flipX = up ? !(menu.width > left && right > left) : menu.width > right && left > right;
+  const flipX = end ? !(menu.width > left && right > left) : menu.width > right && left > right;
   const flipY = up ? !(menu.height > above && below > above) : menu.height > below && above > below;
 
   return {
@@ -91,7 +92,7 @@ export function placeMenus(root: { querySelectorAll(selector: string): Iterable<
     const anchor = (menu.parentElement ?? menu).getBoundingClientRect();
     const up = menu.classList.contains('opens-up');
     const measured = menu.getBoundingClientRect();
-    const place = menuPlace(anchor, measured, view, widest(menu), up);
+    const place = menuPlace(anchor, measured, view, widest(menu), up, up || menu.classList.contains('aligns-right'));
     const kept = up ? menu.dataset.top : undefined;
 
     menu.classList.toggle('flip-x', place.flipX);

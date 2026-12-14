@@ -147,8 +147,9 @@ export function ModelPicker(props: ModelPickerProps) {
         inSheet ? (
           <PickerBody props={props} asking={setAsking} />
         ) : (
-          // The composer's chip opens its list above it, right edges lined up, so the list stays over the conversation (`opens-up`).
-          <div class={`menu glass mp-menu${variant === 'chip' ? ' opens-up' : ''}`} role="menu" aria-label={label}>
+          // Its right edge lines up with the field's, so it stays put while a pick changes the field's width; the composer's chip opens its
+          // list above it, so the list stays over the conversation (`opens-up`).
+          <div class={`menu glass mp-menu ${variant === 'chip' ? 'opens-up' : 'aligns-right'}`} role="menu" aria-label={label}>
             <PickerBody props={props} />
           </div>
         )

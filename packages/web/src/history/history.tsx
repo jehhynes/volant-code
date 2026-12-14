@@ -845,7 +845,7 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
   };
 
   return (
-    <div class="menu glass hist-filters-menu" role="menu" aria-label="Timeline filters">
+    <div class="menu glass hist-filters-menu aligns-right" role="menu" aria-label="Timeline filters">
       <p class="menu-head">SHOW</p>
       {categories.map(({ key: category, label, icon }) => (
         <MenuRow check="box" checked={!ui.hidden.includes(category)} action="history-chip" data={{ 'data-category': category }} lead={<span class={`codicon codicon-${icon}`} aria-hidden="true"></span>} label={label} onClick={() => actions.chip(category)} />

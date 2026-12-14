@@ -140,6 +140,17 @@ describe('placing the open menus', () => {
     expect(up.style).toMatchObject({ maxWidth: '480px', maxHeight: '540px' });
   });
 
+  it('opens a menu marked aligns-right under its button, lined up with its right edge, unless the left lacks the room', () => {
+    // A field at the right of a Settings row, with room to the right as well, so a left-aligned list would move as the field's width changes.
+    const field = new FakeMenu({ getBoundingClientRect: () => box(300, 100, 200, 24) }, { width: 420, height: 200 }, ['aligns-right']);
+    const nearLeft = new FakeMenu({ getBoundingClientRect: () => box(20, 100, 200, 24) }, { width: 420, height: 200 }, ['aligns-right']);
+
+    placeMenus({ querySelectorAll: () => [field, nearLeft] }, VIEW, () => 420);
+    expect([...field.classes]).toEqual(['menu', 'aligns-right', 'flip-x']);
+    expect(field.style).toMatchObject({ maxWidth: '420px', maxHeight: '466px' });
+    expect([...nearLeft.classes]).toEqual(['menu', 'aligns-right']);
+  });
+
   it('keeps the top edge it first opened at while its rows fit below, then moves up rather than scroll, and scrolls only past the view', () => {
     const size = { width: 420, height: 200 };
     const up = new FakeMenu({ getBoundingClientRect: () => box(500, 550, 100, 24) }, size, ['opens-up']);
