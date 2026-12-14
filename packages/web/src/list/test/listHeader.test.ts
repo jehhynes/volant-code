@@ -4,6 +4,7 @@ import { act } from 'preact/test-utils';
 import { startPage } from '../../main.js';
 import { bareKey, filterGroups, isKey, rangeSince, SEARCH_DELAY_MS } from '../search.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@volant/shared/routes/listHeaderRoutes';
+import { flatten } from '../../test/css.js';
 import { rendered } from '../../test/rendered.js';
 import { GITHUB_ICON, HARNESSES, serverAnswer, ZOHO_ICON } from '../../test/pageFixtures.js';
 
@@ -618,7 +619,8 @@ describe('the list header', () => {
   it("moves Up and Down past More's source rows on a page wider than a phone's, whose stylesheet hides them there", async () => {
     const style = document.createElement('style');
 
-    style.textContent = PAGE_ASSETS['page.css']!.body;
+    // Its nested rules written flat: jsdom's parser drops, with a warning, a nested rule whose selector does not start with &.
+    style.textContent = flatten(PAGE_ASSETS['page.css']!.body);
     document.head.append(style);
     onTestFinished(() => style.remove());
     window.innerWidth = 1440;

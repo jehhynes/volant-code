@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { PAGE_ASSETS } from '@volant/web';
+import { flatten } from '../../test/css.js';
 import { rendered } from '../../test/rendered.js';
 import { FIT_SLACK, FITS, fitHeader } from '../headerFit.js';
 import { click, header, hello, root, start, zoho } from './listHeaderFixtures.js';
@@ -64,7 +65,8 @@ describe("the list header's fit", () => {
     // The page's stylesheet, which hides the title outside the phone's layout and More's source rows unless the header folded them.
     const style = document.createElement('style');
 
-    style.textContent = PAGE_ASSETS['page.css']!.body;
+    // Its nested rules written flat: jsdom's parser drops, with a warning, a nested rule whose selector does not start with &.
+    style.textContent = flatten(PAGE_ASSETS['page.css']!.body);
     document.head.append(style);
     onTestFinished(() => style.remove());
     // A window wider than a phone's, which the page draws in the tablet and desktop layout.

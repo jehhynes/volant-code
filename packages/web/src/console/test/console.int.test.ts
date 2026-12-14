@@ -641,7 +641,8 @@ let pageStyle: HTMLStyleElement | null = null;
 function laidOut(box: { width: number; height: number }) {
   if (pageStyle === null) {
     pageStyle = document.createElement('style');
-    pageStyle.textContent = PAGE_ASSETS['page.css']!.body;
+    // Its nested rules written flat: jsdom's parser drops, with a warning, a nested rule whose selector does not start with &.
+    pageStyle.textContent = flatten(PAGE_ASSETS['page.css']!.body);
   }
 
   // Panes laid out one after another in a test keep the sheet parsed, and only the styles an earlier pane added go.
