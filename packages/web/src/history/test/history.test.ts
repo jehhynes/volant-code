@@ -114,8 +114,8 @@ describe("the page's History", () => {
     expect(root.querySelector('.hist-empty')).toBeNull();
     root = draw(null, null);
     expect(root.querySelector('.history-view')?.getAttribute('aria-label')).toBe('gh 77 History');
-    expect(root.querySelector('.hist-now.empty')?.textContent).toBe('No state yet. It appears here when the session sets one.');
-    expect(root.querySelector('.hist-empty')?.textContent).toBe('No History for this work item. It shows for a work item with a ticket.');
+    expect(root.querySelector('.hist-now.empty')?.textContent).toBe('No state yet.');
+    expect(root.querySelector('.hist-empty')?.textContent).toBe('No History: this work item has no ticket.');
     root = draw(open(), null, { workItemId: null });
     expect(root.querySelector('.hist-now')).toBeNull();
     expect(root.querySelector('h1')?.textContent).toBe('Inbox <badge>');
@@ -242,7 +242,7 @@ describe("the page's History", () => {
     root = draw(open({ ui: { ...EMPTY_HISTORY_UI, query: 'nothing like this' } }), pinned());
     expect(root.querySelectorAll('.hist-entry')).toHaveLength(0);
     expect(root.querySelector('.hist-now-headline')?.textContent).toBe('2/5 fixing tests');
-    expect(root.querySelector('[data-section="w1"] .hist-empty')?.textContent).toBe('No entries match the filter. Clear it to see every entry.');
+    expect(root.querySelector('[data-section="w1"] .hist-empty')?.textContent).toBe('No entries match. Reset filters');
     expect(entryShown(entry('x', T0, { body: 'The **retry** loop' }), { ...EMPTY_HISTORY_UI, query: 'retry' })).toBe(true);
     expect(entryShown(entry('x', T0, { links: [{ label: 'PR #9', icon: 'git-pull-request', title: '', open: { type: 'openUrl', url: 'https://x' } }] }), { ...EMPTY_HISTORY_UI, query: 'pr #9' })).toBe(true);
     expect(entryShown(entry('x', T0, { category: 'state' }), { ...EMPTY_HISTORY_UI, hidden: ['state'] })).toBe(false);
@@ -974,7 +974,7 @@ describe("the page's History tab in use", () => {
     await openItem(source, 3);
     await openTab();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Item 3');
-    expect(root.querySelector('.history-view .hist-empty')?.textContent).toBe('No History for this work item. It shows for a work item with a ticket.');
+    expect(root.querySelector('.history-view .hist-empty')?.textContent).toBe('No History: this work item has no ticket.');
     expect(root.querySelector('.history-view .hist-toolbar')).toBeNull();
 
     // A pool ticket's menu has no History, since it has no work item whose tab would show it.
@@ -1228,7 +1228,7 @@ describe("History's States (operator decision 2026-11-27)", () => {
     expect(disabled(root)).toEqual([['Older state', false], ['Newer state', false]]);
     expect(root.querySelector('[data-action="history-state-latest"]')?.textContent).toBe('Back to latest');
     expect(root.querySelector('.hist-state-meta .hist-tag')?.textContent).toBe('stage report');
-    expect(root.querySelector('.hist-state-none')?.textContent).toBe('No detail: a stage report sets a headline alone.');
+    expect(root.querySelector('.hist-state-none')?.textContent).toBe('No detail.');
     // A reply state with no body says only that.
     expect(drawDialog(open({ view: withStates([stateEntry('h', -9, { body: null }), stateEntry('i', -8)]), ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'h', opener: '.hist-now-earlier' } } }), pinned(), T0).querySelector('.hist-state-none')?.textContent).toBe('No detail.');
     root = dialog('a');

@@ -34,7 +34,6 @@
 /* The timeline's bar sticks over the whole timeline, above the pinned state, so nothing comes between that state and the entries before it. */
 .hist-toolbar { position: sticky; top: -22px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3.5); padding: calc(var(--vc-space) * 2.5) 0; background: var(--hist-bg); border-bottom: 1px solid var(--vc-border, transparent); }
 .hist-tl-title { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 2); margin: 0; font-size: var(--vc-text-heading); font-weight: var(--vc-weight-strong); white-space: nowrap; }
-.hist-order { font-size: var(--vc-text-secondary); font-weight: 400; color: var(--vc-muted); }
 /* The filter and Filters, a bar dropdown (menu.css), on one row at every width (the operator's decision, 2026-12-12). Filters opens a menu under
    it, and on a phone the filter sheet; each holds the types of entry, Expand all and Collapse all. */
 .hist-filter-row { flex: 1 1 100%; display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0;

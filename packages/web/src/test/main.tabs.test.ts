@@ -1159,7 +1159,7 @@ describe('the page in use', () => {
     expect(pdf.hasAttribute('sandbox')).toBe(false);
 
     await click('#head .artifact-tab[data-path="chat/blob.bin"]');
-    expect(root.querySelector('.artifact-view .empty')!.textContent).toBe('This kind of file cannot be shown here. Open it in a new window.');
+    expect(root.querySelector('.artifact-view .empty')!.textContent).toBe('Cannot be shown here. Open in new window');
     expect(root.querySelector('.artifact-view a[download]')).toBeNull();
     page.close();
   });

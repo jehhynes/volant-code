@@ -167,7 +167,7 @@ describe('the Environments dialog', () => {
       host.querySelector('.dialog-detail')?.textContent,
       host.querySelector('[data-field="environment-address"]'),
       host.querySelector('[data-action="environment-add"]'),
-    ]).toEqual([`This page, at ${OWN.address}, reaches only this computer's environment. To add another, open this computer's page at its tailnet name, as other devices do, and add it there.`, null, null]);
+    ]).toEqual([`At ${OWN.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.`, null, null]);
     render(null, host);
     host.remove();
   });
@@ -198,15 +198,14 @@ describe('the Environments dialog', () => {
       return { ...built, host, draw, press, buttons: () => [...host.querySelectorAll('.dialog-foot button')].map((one) => one.textContent) };
     }
 
-    it('shows only where the page finds a camera, under the help line', async () => {
+    it("shows only where the page finds a camera, the Address field's help saying how to add one either way", async () => {
       const { host } = await shown({ status: 200, body: {} }, fakeCamera(false));
 
-      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.dialog-detail')?.textContent]).toEqual([null, "To add an environment, take a code from Pair a device on that computer's own page, then give its address and the code here."]);
+      expect([host.querySelector('[data-action="environment-scan"]'), host.querySelector('.settings-help-popover')?.textContent]).toEqual([null, "Take a code from Pair a device on that computer's own page, then give its address and the code here."]);
 
       const found = await shown({ status: 200, body: {} }, fakeCamera(true));
-      const scan = found.host.querySelector('[data-action="environment-scan"]')!;
 
-      expect([scan.textContent, scan.previousElementSibling?.textContent]).toEqual(['Scan QR code…', "To add an environment, open Pair a device on that computer's own page, then scan its QR code, or give its address and code here."]);
+      expect([found.host.querySelector('[data-action="environment-scan"]')!.textContent, found.host.querySelector('.settings-help-popover')?.textContent]).toEqual(['Scan QR code…', "Open Pair a device on that computer's own page, then scan its QR code, or give its address and code here."]);
     });
 
     it('shows the camera in place of the form until Cancel, Escape or the backdrop, each of which stops it', async () => {
@@ -215,7 +214,7 @@ describe('the Environments dialog', () => {
 
       await press('[data-action="environment-scan"]');
       expect(camera.start).toHaveBeenCalledWith(host.querySelector('.scan-view video'), expect.any(Function));
-      expect([host.querySelector('.scan-help')?.textContent, host.querySelector('[data-field="environment-address"]'), buttons()]).toEqual(['Point the camera at the QR code in Pair a device on the other computer.', null, ['Cancel']]);
+      expect([host.querySelector('.scan-help')?.textContent, host.querySelector('[data-field="environment-address"]'), buttons()]).toEqual(['Scan the code from Pair a device.', null, ['Cancel']]);
       await press('[data-action="environment-scan-cancel"]');
       expect([camera.stop.mock.calls.length, host.querySelector('.scan-view'), buttons()]).toEqual([1, null, ['Close', 'Add']]);
 

@@ -194,7 +194,7 @@ describe('the server log sheet', () => {
     const read = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
     await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
-    expect(status()).toContain('No log yet. It appears when the server writes its first line.');
+    expect(status()).toContain('No log yet.');
     read.mockResolvedValueOnce(reply('kept\n'));
     await tick();
     read.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'Access to the server log ended.' }) });
@@ -206,7 +206,7 @@ describe('the server log sheet', () => {
     await tick();
     expect(status()).not.toContain('Not updating');
     expect(lines()).toEqual(['kept', 'new']);
-    expect(host.textContent).toContain('Only the last 4 MiB is shown');
+    expect(host.querySelector<HTMLElement>('.server-log-earlier .dialog-detail')?.textContent).toBe('Last 4 MiB only');
     expect(button('Load earlier lines')).toBeUndefined();
   });
 
@@ -387,7 +387,7 @@ describe('the server log sheet', () => {
     read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
     await choose('Log', 'Server');
     await flush();
-    expect(status()).toContain('No log yet. It appears when the server writes its first line.');
+    expect(status()).toContain('No log yet.');
   });
 
   it('retries an interrupted Load earlier lines after returning', async () => {

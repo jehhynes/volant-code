@@ -341,7 +341,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     if (taskManager) {
       return tree(
-        barFrame(renderTaskManagerHeader(isPhone() ? header.held : null, switcher())),
+        barFrame(renderTaskManagerHeader(header.held, switcher())),
         null,
         {
           id: 'task-manager',

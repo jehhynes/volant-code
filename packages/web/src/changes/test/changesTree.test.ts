@@ -431,7 +431,7 @@ describe('the Changes tree', () => {
     await fixture.flush();
     await fixture.flush();
     expect(fixture.gets).toContain('/v1/conversation/stack?pageKey=pk&refresh=1');
-    expect(fixture.tree().textContent).toContain('The stack is incomplete');
+    expect(fixture.tree().textContent).toContain('Stack incomplete');
     expect(fixture.tree().textContent).toContain('Acme evidence is unavailable.');
     expect(fixture.tree().querySelector('[title="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
   });
@@ -990,7 +990,7 @@ describe('the Changes tree', () => {
     expect(labels()).toContain('query the match pool by exact distance');
   });
 
-  it('puts every commit of a branch never pushed in Not pushed and says so, ending at the base, and lists a gone or detached branch flat', async () => {
+  it('puts every commit of a branch never pushed in Not pushed, ending at the base, and lists a gone or detached branch flat', async () => {
     fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'none', ahead: 2, behind: null, unpushed: [C3, C2], fetchedAt: null } }];
     await fixture.start();
     await fixture.openTab();
@@ -1001,7 +1001,7 @@ describe('the Changes tree', () => {
       ['drop HNSW rebuild job', '4 h ago'],
       ['main', 'behind 15 · last fetch here 2 h ago'],
     ]);
-    expect(fixture.tree().querySelector('.outgoing-note')!.textContent).toBe('Not pushed yet: every commit since main is outgoing.');
+    expect(fixture.tree().querySelector('.outgoing-note')).toBeNull();
   });
 
   it('lists a branch whose upstream is gone flat, saying so', async () => {
@@ -1010,7 +1010,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
 
     expect(fixture.rows().slice(4).map(([label]) => label)).toEqual(['query the match pool by exact distance', 'drop HNSW rebuild job']);
-    expect(fixture.tree().textContent).toContain('origin/201-exact-scan is gone: it was deleted from the remote, as of the last fetch.');
+    expect(fixture.tree().textContent).toContain('origin/201-exact-scan is gone');
   });
 
   it('shows the own commits ungrouped beside the upstream when git could not tell which are pushed', async () => {
@@ -1111,7 +1111,7 @@ describe('the Changes tree', () => {
       ['All changes', 'since main · 3 commits', 'true'],
       ['Outgoing', 'since origin/201-exact-scan · 1 commit', 'false'],
       ['Uncommitted', `${UNCOMMITTED.total} ${UNCOMMITTED.total === 1 ? 'file' : 'files'}`, 'false'],
-      ['Compare…', 'two commits or branches', null],
+      ['Compare…', '', null],
       ['main origin', 'repository default', null],
       ['Change base for this view…', '', null],
     ]);

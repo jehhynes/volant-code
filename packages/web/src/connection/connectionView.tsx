@@ -141,7 +141,6 @@ export function renderUpdate(view: ConnectionView, reload: () => void): VNode | 
       <span class="codicon codicon-sync conn-update-icon" aria-hidden="true"></span>
       <span class="conn-update-text">
         <strong>Update ready</strong>
-        <span>Reload to use the new version of Volant Code.</span>
       </span>
       <button type="button" class="conn-reload" data-action="conn-reload" onClick={reload}>
         Reload

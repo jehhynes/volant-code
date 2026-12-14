@@ -237,6 +237,21 @@ describe('the History feature (historyFeature.ts)', () => {
 
   });
 
+  it('offers Reset filters in a group whose entries the filter hides, which clears the filter', async () => {
+    window.innerWidth = 1024;
+    const { follow, pane } = build(() => ({ status: 200, body: { view: runView, categories: [{ key: 'session', label: 'Sessions', icon: 'terminal' }] }, failure: null }));
+    const box = () => pane.querySelector<HTMLInputElement>('input.hist-filter')!;
+
+    follow('history');
+    await vi.waitFor(() => expect(pane.querySelector('details[data-run]')).not.toBeNull());
+    box().value = 'nothing like this';
+    box().dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(pane.querySelector('.hist-empty')?.textContent).toBe('No entries match. Reset filters'));
+    pane.querySelector<HTMLElement>('[data-action="history-reset-all"]')!.click();
+    await vi.waitFor(() => expect(pane.querySelector('details[data-run]')).not.toBeNull());
+    expect(box().value).toBe('');
+  });
+
   it("puts the chips and Expand all and Collapse all in a filter sheet on a phone, with Filters counting the types hidden", async () => {
     const categories = [{ key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'you', label: 'You', icon: 'account' }];
     const { follow, pane, statesHost } = build(() => ({ status: 200, body: { view: runView, categories }, failure: null }));

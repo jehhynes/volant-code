@@ -264,14 +264,12 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
             <PushGroups stack={stack} own={own} depth={ownDepth} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           )}
           {stack?.upstream?.state === 'gone' ? (
-            <p class="tree-note" style={`--depth: ${ownDepth}`}>
-              {stack.upstream.ref} is gone: it was deleted from the remote, as of the last fetch.
-            </p>
+            <p class="tree-note" style={`--depth: ${ownDepth}`} title="It was deleted from the remote, as of the last fetch.">{stack.upstream.ref} is gone</p>
           ) : null}
           {below.map((link) => (
             <LinkRows link={link} state={state} now={now} shown={shown} selectedPath={selectedPath} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
-          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note">The stack is incomplete: a base could not be found or measured, so it ends at the default branch.</p> : null}
+          {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note" title="A base could not be found or measured, so the stack ends at the default branch.">Stack incomplete</p> : null}
           {stack?.notice != null ? (
             <p style="--depth: 1" class="tree-note" title={stack.notice.title}>
               {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}.`}
@@ -322,13 +320,7 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
       {grouped ? null : own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)}
       {grouped ? group('push:out', 'Not pushed', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined) : null}
       {grouped ? group('push:in', 'Pushed', pushed, 'cloud', undefined) : null}
-      {never ? (
-        <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>
-          {own.length === 0 ? `Nothing to push: no commits since ${base}.` : `Not pushed yet: every commit since ${base} is outgoing.`}
-        </p>
-      ) : (
-        <UpstreamRow upstream={upstream} depth={depth} now={now} />
-      )}
+      {!never ? <UpstreamRow upstream={upstream} depth={depth} now={now} /> : own.length === 0 ? <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>Nothing to push: no commits since {base}.</p> : null}
     </>
   );
 }

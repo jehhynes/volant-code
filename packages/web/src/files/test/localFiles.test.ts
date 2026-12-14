@@ -560,7 +560,7 @@ describe('local file tabs', () => {
     await flush();
 
     expect(tabs()).toEqual([]);
-    expect(root.querySelector('.toast-text')!.textContent).toBe('Only folders in this worktree open in the explorer');
+    expect(root.querySelector('.toast-text')!.textContent).toBe('Outside this worktree.');
     expect(root.querySelector('#detail [data-side="files"]')!.getAttribute('aria-selected')).not.toBe('true');
   });
 

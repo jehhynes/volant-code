@@ -238,7 +238,8 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
             type="text"
             class="dialog-input tile-letter-input"
             aria-label="Letter"
-            aria-describedby="tile-letter-hint"
+            placeholder="Aa"
+            title="One or two characters: a letter, digits or an emoji. Empty shows the source logo."
             autocomplete="off"
             autocapitalize="characters"
             spellcheck={false}
@@ -254,7 +255,6 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
               }
             }}
           />
-          <span class="dialog-hint" id="tile-letter-hint">One or two characters: a letter, digits or an emoji. Empty shows the source logo.</span>
         </div>
       ) : failed ? (
         <p class="dialog-error">The icons did not load.</p>

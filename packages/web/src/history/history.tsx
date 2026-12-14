@@ -471,7 +471,7 @@ function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string;
         {state.body !== null ? (
           <Markdown class="hist-state-body" text={state.body} />
         ) : (
-          <p class="hist-state-none">{state.stage ? 'No detail: a stage report sets a headline alone.' : 'No detail.'}</p>
+          <p class="hist-state-none">No detail.</p>
         )}
       </article>
     </ModalFrame>
@@ -691,7 +691,7 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
             <span class="hist-dot">
               <span class="codicon codicon-pulse" aria-hidden="true"></span>
             </span>
-            <p class="hist-now-none">No state yet. It appears here when the session sets one.</p>
+            <p class="hist-now-none">No state yet.</p>
           </div>
         </div>
       </li>
@@ -832,7 +832,7 @@ function Toolbar({ ui, categories, phone }: { ui: HistoryUi; categories: readonl
   return (
     <div class="hist-toolbar">
       <h2 class="hist-tl-title">
-        Timeline <span class="hist-order">Newest first</span>
+        Timeline
       </h2>
       <div class="hist-filter-row">
         <FilterBox ui={ui} />
@@ -894,6 +894,13 @@ function FiltersMenu({ ui, categories, close }: { ui: HistoryUi; categories: rea
       </button>
     </div>
   );
+}
+
+/** What an open group with no entry shown says; Reset filters clears the filter and the chips that hide its entries. */
+function GroupEmpty({ total }: { total: number }): VNode {
+  const actions = HistoryActionsContext.use();
+
+  return <p class="hist-empty">{total === 0 ? 'Nothing recorded yet.' : <>No entries match. <button type="button" class="dialog-button" data-action="history-reset-all" onClick={() => (actions.filter(''), actions.resetChips())}>Reset filters</button></>}</p>;
 }
 
 /**
@@ -966,7 +973,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
         <>
           {pinned === null ? null : <ol class="hist-timeline hist-pinned">{pinned}</ol>}
           {open === null ? (
-            <p class="hist-empty">No History for this work item. It shows for a work item with a ticket.</p>
+            <p class="hist-empty">No History: this work item has no ticket.</p>
           ) : open.error === null ? (
             <p class="hist-empty">Loading…</p>
           ) : null}
@@ -990,13 +997,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
                   {group.open ? <Items items={group.items} ui={ui} pinned={pinnedId} local={local} section={group.section.key} /> : null}
                 </ol>
               ) : null}
-              {group.open && group.shown === 0 ? (
-                <p class="hist-empty">
-                  {group.total === 0
-                    ? 'Nothing recorded yet. Entries appear here as the work runs.'
-                    : 'No entries match the filter. Clear it to see every entry.'}
-                </p>
-              ) : null}
+              {group.open && group.shown === 0 ? <GroupEmpty total={group.total} /> : null}
             </section>
           ))}
         </>

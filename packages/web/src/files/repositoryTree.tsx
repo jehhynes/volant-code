@@ -274,7 +274,7 @@ function SearchResults({ state, selectedFile }: { state: TreeState; selectedFile
   }
 
   if (search.files.length === 0) {
-    return <p class="tree-note">No matches. Try other words, or turn off Match case or Whole word.</p>;
+    return <p class="tree-note">No matches.</p>;
   }
 
   return (
@@ -292,7 +292,7 @@ function SearchResults({ state, selectedFile }: { state: TreeState; selectedFile
           </>
         );
       })}
-      {search.more ? <p class="tree-note">Only the first matches are shown. Narrow the search to see the rest.</p> : null}
+      {search.more ? <p class="tree-note">First matches only.</p> : null}
     </div>
   );
 }

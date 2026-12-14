@@ -77,7 +77,7 @@ describe('the page', () => {
     await rendered();
     // No reload for the new build: the page offers one.
     expect(reload).not.toHaveBeenCalled();
-    expect(root.querySelector('.conn-update')?.textContent).toBe('Update readyReload to use the new version of Volant Code.Reload');
+    expect(root.querySelector('.conn-update')?.textContent).toBe('Update readyReload');
     expect(root.querySelector('.conn-update .codicon-sync')?.getAttribute('aria-hidden')).toBe('true');
     root.querySelector<HTMLElement>('[data-action="conn-reload"]')!.click();
     await rendered();

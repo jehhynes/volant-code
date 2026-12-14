@@ -437,13 +437,13 @@ describe('the repository tree', () => {
     expect(view().classList.contains('tree-open')).toBe(true);
     // The bar does not repeat the pane's note.
     expect([...view().querySelector('.changes-bar')!.childNodes].filter((one) => !(one instanceof Element && one.matches('.worktree-chip'))).map((one) => one.textContent).join('')).toBe('');
-    expect(view().querySelector('.diff-host')!.textContent).toBe('Choose a file in the tree to show it here.');
+    expect(view().querySelector('.diff-host')!.textContent).toBe('No file open.');
 
     // Closed by hand, the flyout leaves the pane's note; the tab shown again with no file opens it again.
     view().querySelector<HTMLElement>('[data-action="tree-flyout"]')!.click();
     await rendered();
     expect(view().classList.contains('tree-open')).toBe(false);
-    expect(view().querySelector('.diff-host')!.textContent).toBe('Choose a file in the tree to show it here.');
+    expect(view().querySelector('.diff-host')!.textContent).toBe('No file open.');
     await fixture.openTab();
     await fixture.openFilesTab();
     expect(view().classList.contains('tree-open')).toBe(true);
@@ -606,7 +606,7 @@ describe('the repository tree', () => {
     await rendered();
     vi.advanceTimersByTime(1000);
     vi.useRealTimers();
-    await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('Only the first matches are shown. Narrow the search to see the rest.'));
+    await vi.waitFor(() => expect(fixture.tree().querySelector('.tree-scroll')!.textContent).toContain('First matches only.'));
   });
 
   it("runs a text search again in the linked worktree when the session links one, so no result from the session's folder stays", async () => {

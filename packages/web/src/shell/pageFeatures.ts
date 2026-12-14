@@ -773,6 +773,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
     key: () => dialogs.client().link.key(),
     local: () => dialogs.client().link.local(),
+    addRepository: () => settingsPane.open('repos'),
     post: dialogPost,
     switcher: () => h(EnvironmentPicker, { choice: dialogs }),
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),

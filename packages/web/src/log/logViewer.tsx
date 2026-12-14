@@ -16,7 +16,7 @@ const COPIED_MS = 3_000;
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number };
 
 /** The logs the view can show, each read through the same route. */
-export const LOG_SOURCES = [{ value: 'server', label: 'Server', writer: 'the server' }, { value: 'holder', label: 'Terminal host', writer: 'the terminal host' }] as const;
+export const LOG_SOURCES = [{ value: 'server', label: 'Server' }, { value: 'holder', label: 'Terminal host' }] as const;
 type Source = (typeof LOG_SOURCES)[number]['value'];
 
 /** A read's lines without their line endings, and whether the last one has no newline yet. */
@@ -312,8 +312,7 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
       : m.waiting > 0
         ? <span>Paused — {m.gap ? 'new lines, some skipped' : `${m.waiting.toLocaleString()} new line${m.waiting === 1 ? '' : 's'}`}</span>
         : <span>Paused — no new lines</span>;
-  const writer = LOG_SOURCES.find((one) => one.value === source)!.writer;
-  const empty = !m.loaded ? 'Loading…' : m.missing ? `No log yet. It appears when ${writer} writes its first line.` : m.drawn.length === 0 ? m.limited ? 'No complete lines fit in the last 4 MiB.' : `The log is empty. Lines appear here as ${writer} writes them.` : null;
+  const empty = !m.loaded ? 'Loading…' : m.missing ? 'No log yet.' : m.drawn.length === 0 ? m.limited ? 'No complete lines fit in the last 4 MiB.' : 'The log is empty.' : null;
   const matches = empty !== null ? empty : !selecting ? `${m.drawn.length.toLocaleString()} lines` : shown.length === 0 ? 'No lines match in the loaded lines.' : `${shown.length.toLocaleString()} of ${m.drawn.length.toLocaleString()} lines match`;
   const further = selecting && canLoadEarlier ? ' · Load earlier lines to search further' : '';
   // From the latest set, so clicks between renders all count.
@@ -497,7 +496,6 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
     <div class="server-log">
       {phone ? phoneBar : bar}
       {m.note === null ? null : <p class="dialog-detail">{m.note}</p>}
-      {m.limited ? <p class="dialog-detail">Only the last 4 MiB is shown; earlier and very long lines are left out.</p> : null}
       <div class={`server-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Server log text" onScroll={(event) => {
         const node = event.currentTarget;
         const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
@@ -507,11 +505,13 @@ export function LogViewer({ fetch: read, phone = false, sheet: sheetHost }: LogV
           if (!paused && model.current.latest !== model.current.drawn) toLatest();
         } else if (!atEnd && !scrolledUp) setScrolledUp(true);
       }}>
-        {canLoadEarlier || (m.latest.length >= LOG_MAX_LINES && !m.atStart)
+        {canLoadEarlier || m.limited || (m.latest.length >= LOG_MAX_LINES && !m.atStart)
           ? <div class="server-log-earlier">
             {m.latest.length >= LOG_MAX_LINES
               ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
-              : <button type="button" class="dialog-button" disabled={busy && wantEarlier.current} onClick={() => {
+              : m.limited
+                ? <span class="dialog-detail" title="Earlier and very long lines are left out.">Last 4 MiB only</span>
+                : <button type="button" class="dialog-button" disabled={busy && wantEarlier.current} onClick={() => {
                 wantEarlier.current = true;
                 kick.current();
               }}>Load earlier lines</button>}

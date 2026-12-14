@@ -172,7 +172,7 @@ export function ScanView({ camera, read, failed }: { camera: Camera; read: (text
 
   return (
     <div class="scan">
-      <p class="scan-help">Point the camera at the QR code in Pair a device on the other computer.</p>
+      <p class="scan-help">Scan the code from Pair a device.</p>
       <div class="scan-view">
         <video ref={video} autoplay muted playsInline aria-label="Camera picture" />
         <div class="scan-frame" aria-hidden="true">

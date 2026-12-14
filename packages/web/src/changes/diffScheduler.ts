@@ -29,7 +29,7 @@ export function diffNote(entry: DiffEntry | undefined, local = true): string | n
   }
 
   if (entry.data.same === true) {
-    return 'No differences ignoring whitespace. Turn off Ignore whitespace in ⋯ to see them.';
+    return 'Only whitespace changes.';
   }
 
   return entry.data.tooLarge === 'patch' || entry.data.patch === null ? `This change is too large to show here.${local ? ' Open it in VS Code.' : ''}` : null;

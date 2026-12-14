@@ -117,7 +117,7 @@ describe('heldSessions (Task Manager)', () => {
     answers['/held-stop'] = { status: 200, body: { stopped: 'orphan' } };
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await click('[data-action="list-held-confirm"]');
-    await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions. They appear here while they run.'));
+    await vi.waitFor(() => expect(root.querySelector('.task-manager')?.textContent).toContain('No open sessions.'));
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
     expect(root.querySelector('.task-manager')?.textContent).toContain('Stopped open session orphan.');
     await click('[data-action="bottom-bar-work"]');
@@ -343,9 +343,8 @@ describe('heldSessions (Task Manager)', () => {
     await hello(source);
     await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
-    // Outside a phone Refresh stays above the table, not in the header.
-    expect(root.querySelector('.task-manager-header [data-action="list-held-refresh"]')).toBeNull();
-    expect(document.activeElement).toBe(root.querySelector('#tm-panel-sessions .task-manager-toolbar [data-action="list-held-refresh"]'));
+    // Refresh is at the header's end on every layout.
+    expect(document.activeElement).toBe(root.querySelector('.task-manager-header [data-action="list-held-refresh"]'));
     // An icon button with its name, as the phone header's is.
     expect(document.activeElement?.classList.contains('icon')).toBe(true);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Refresh');

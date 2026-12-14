@@ -467,7 +467,7 @@ describe('the Changes list', () => {
     (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
-    expect(root.querySelector('.changes-empty')!.textContent).toBe('This commit changes no files. Choose another range in the tree.');
+    expect(root.querySelector('.changes-empty')!.textContent).toBe('This commit changes no files.');
   });
 
   it('falls back to every change since the base when a picked commit is gone after a rebase', async () => {
@@ -507,7 +507,7 @@ describe('the Changes list', () => {
     (await viewOption(root, 'changes-refresh')).click();
     await rendered();
     await flush();
-    expect(root.querySelector('.changes-empty')!.textContent).toBe('No changes since the merge base. They appear here when the session edits a file.');
+    expect(root.querySelector('.changes-empty')!.textContent).toBe('No changes since the merge base.');
   });
 
   it("drops the list when the page moves to another conversation, and an answer read for the one it left", async () => {
@@ -880,9 +880,9 @@ describe('the Changes list text', () => {
     expect(listBase({ ...LIST, from: BASE, to: FIRST })).toBe('Commit 1111111: First change');
     expect(listBase({ ...LIST, from: 'base', to: HEAD })).toBe('From Base to fedcba9');
     expect(emptyNote({ ...LIST, from: 'HEAD' })).toBe('No uncommitted changes.');
-    expect(emptyNote({ ...LIST, from: BASE, to: HEAD })).toBe('No changes between these points. Choose another range in the tree.');
-    expect(emptyNote({ ...LIST, base: null })).toBe('No uncommitted changes, and no merge base was found. Changes appear here when the session edits a file.');
-    expect(emptyNote(LIST)).toBe('No changes since the merge base. They appear here when the session edits a file.');
+    expect(emptyNote({ ...LIST, from: BASE, to: HEAD })).toBe('No changes between these points.');
+    expect(emptyNote({ ...LIST, base: null })).toBe('No uncommitted changes; no merge base.');
+    expect(emptyNote(LIST)).toBe('No changes since the merge base.');
     // A cached diff against HEAD is read again after a commit.
     expect(listRef(LIST)).toBe(LIST.base);
     expect(listRef({ ...LIST, base: null })).toBe(`HEAD ${LIST.head}`);

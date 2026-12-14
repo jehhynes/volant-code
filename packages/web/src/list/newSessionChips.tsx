@@ -281,7 +281,7 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
     );
   }
 
-  if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention">{draft.error ?? 'It was sent with no answer, so it may have been made.'}</NoteLine>;
+  if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention">{draft.error ?? 'No answer: it may have been made.'}</NoteLine>;
 
   const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? (session.problem(form) || null);
   const reading = chosen && form.schedule === '' && form.listed === null && form.failed === null;

@@ -15,6 +15,7 @@ import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
 import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import { cameraError, ScanIcon, ScanView } from './qrScan.js';
+import { HelpTip } from '../settings/helpTip.js';
 import type { Camera } from './qrScan.js';
 
 interface EnvironmentsForm {
@@ -383,12 +384,9 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
             })}
           </ul>
           {loopback ? (
-            <p class="dialog-detail">This page, at {environments.own.environment.address}, reaches only this computer's environment. To add another, open this computer's page at its tailnet name, as other devices do, and add it there.</p>
+            <p class="dialog-detail">At {environments.own.environment.address}, this page reaches only this computer. To add another environment, open this computer's page at its tailnet name.</p>
           ) : (
             <>
-              <p class="dialog-detail">
-                {camera ? "To add an environment, open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "To add an environment, take a code from Pair a device on that computer's own page, then give its address and the code here."}
-              </p>
               {camera ? (
                 <button type="button" class="dialog-button emphasis scan-button" data-action="environment-scan" disabled={busy} onClick={dialog.scan}>
                   <ScanIcon />
@@ -396,7 +394,7 @@ export function EnvironmentsDialogView({ dialog, environments }: { dialog: Envir
                 </button>
               ) : null}
               <label class="dialog-field">
-                <span class="dialog-label">Address</span>
+                <span class="dialog-label">Address <HelpTip id="environment-address-help" label="Address">{camera ? "Open Pair a device on that computer's own page, then scan its QR code, or give its address and code here." : "Take a code from Pair a device on that computer's own page, then give its address and the code here."}</HelpTip></span>
                 <input class="dialog-select" data-field="environment-address" type="url" placeholder="https://laptop.example.ts.net" value={address} disabled={busy} onInput={(event) => dialog.type('address', event.currentTarget.value)} />
               </label>
               <label class="dialog-field">

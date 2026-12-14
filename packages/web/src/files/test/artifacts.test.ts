@@ -35,7 +35,7 @@ describe('artifacts', () => {
     expect(drawArtifact(pageArtifact('chat/v.mp4', 'video', 'mp4'))).toContain('<video');
     // Only a file of another kind is a download, in place of a preview.
     expect(drawArtifact(pageArtifact('chat/d.pdf', 'file', 'pdf'))).not.toContain('download');
-    expect(drawArtifact(pageArtifact('chat/d.bin', 'file', 'bin'))).toContain('This kind of file cannot be shown here.');
+    expect(drawArtifact(pageArtifact('chat/d.bin', 'file', 'bin'))).toContain('Cannot be shown here.');
     expect(drawArtifact(pageArtifact('chat/d.bin', 'file', 'bin'))).not.toContain('download');
 
     // The head: the type's icon, named, the title, when it changed and Open in new window, no kind and no Download; each version's file loads afresh.

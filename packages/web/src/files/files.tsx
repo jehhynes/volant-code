@@ -5,7 +5,7 @@ import type { VNode } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { RepositoryTree, ExplorerHandlersContext } from './repositoryTree.js';
 import { DiffButton, RepositoryFileHead } from './repositoryFileView.js';
-import { phone, RepositoryPane } from './repositoryPane.js';
+import { RepositoryPane } from './repositoryPane.js';
 import type { PanePorts } from './repositoryPane.js';
 import { newTabView, tabCommands } from './repositoryTab.js';
 import type { TabDeps, TabView } from './repositoryTab.js';
@@ -283,7 +283,7 @@ export function FilesPane({ files, ports }: { files: FilesTab; ports: PanePorts 
       drawn={reveal}
       host={() => (
         <div class="diff-host">
-          <p class="empty">{phone() ? 'No file open.' : 'Choose a file in the tree to show it here.'}</p>
+          <p class="empty">No file open.</p>
         </div>
       )}
     />

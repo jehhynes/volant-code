@@ -1,7 +1,6 @@
 /* Task Manager pane and sortable table (heldSessions.tsx). */
 .task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); background: var(--vc-chrome); }
 .task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-manager-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 3); }
 .task-manager-refresh { flex: none; }
 .task-manager-refresh.icon { min-width: var(--vc-target, var(--vc-control-height-compact)); min-height: var(--vc-target, var(--vc-control-height-compact)); justify-content: center;
   &:disabled { opacity: 0.5; background: transparent; cursor: default; }
@@ -18,7 +17,6 @@
 }
 .task-manager-panel { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); min-width: 0; }
 .task-manager-log-panel { flex: 1; min-height: 0; }
-.task-manager-subtitle { flex: 1 1 240px; min-width: 0; margin: 0; color: var(--vc-muted); }
 .task-manager-result { margin: 0; color: var(--vc-foreground); }
 .task-manager-empty { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 

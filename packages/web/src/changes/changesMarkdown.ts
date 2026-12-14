@@ -33,7 +33,7 @@ export function worktreeTarget(file: string, href: string): { path: string; line
 }
 
 /** Why a Markdown link in the Changes tab's file view does not open. */
-export const LINK_REFUSED = 'Only files of this worktree open from the Changes tab.';
+export const LINK_REFUSED = 'Outside this worktree.';
 
 /**
  * A worktree file's Markdown as HTML: a link to a file of the worktree opens it in the file view (`data-action="changes-file"`), at the line it

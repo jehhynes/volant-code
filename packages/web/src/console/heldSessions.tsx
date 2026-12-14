@@ -272,7 +272,7 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
 
 /**
  * The Task Manager header bar in the main column. It has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
- * On a phone (`held` given) Sessions' Refresh is an icon button at its end, as Worktrees' is; elsewhere Refresh stays above the table.
+ * Sessions' Refresh is an icon button at its end, as Worktrees' is.
  */
 export function renderTaskManagerHeader(held: HeldSessions | null = null, switcher: ComponentChild = null): VNode {
   const state = held?.get() ?? null;
@@ -290,18 +290,17 @@ export function renderTaskManagerHeader(held: HeldSessions | null = null, switch
   );
 }
 
-/** The Task Manager pane: a 2-tab view with held sessions (sortable table and Stop confirmation) and the server log; on a phone (`phone`) Refresh is in the header (`renderTaskManagerHeader`). */
+/** The Task Manager pane: a 2-tab view with held sessions (sortable table and Stop confirmation) and the server log; Refresh is in the header (`renderTaskManagerHeader`). */
 export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const stopping = state.stopping;
-  const refresh = useRef<HTMLButtonElement>(null);
   const logTab = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
 
-  // Task Manager takes focus as it opens: Refresh on Sessions, the header's on a phone, or the Server log tab when opened directly there.
+  // Task Manager takes focus as it opens: the header's Refresh on Sessions, or the Server log tab when opened directly there.
   useLayoutEffect(() => {
-    const own = refresh.current ?? (phone && held.get().tab === 'sessions' ? document.querySelector<HTMLButtonElement>('.task-manager-header [data-action="list-held-refresh"]') : null);
+    const own = held.get().tab === 'sessions' ? document.querySelector<HTMLButtonElement>('.task-manager-header [data-action="list-held-refresh"]') : null;
 
     (own ?? logTab.current)?.focus();
   }, []);
@@ -361,14 +360,6 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
         </div>
       ) : (
         <div id="tm-panel-sessions" class="task-manager-panel" role="tabpanel" aria-labelledby="tm-tab-sessions">
-          <div class="task-manager-toolbar">
-            <p class="task-manager-subtitle">Sessions Volant Code keeps running in the background. Stop ends a session's process.</p>
-            {phone ? null : (
-              <button ref={refresh} type="button" class="icon task-manager-refresh" data-action="list-held-refresh" title="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
-                <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
-              </button>
-            )}
-          </div>
           {state.error === null ? null : (
             <p class="dialog-error" role="alert">
               {state.error}
@@ -405,7 +396,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
               </p>
             ) : null
           ) : rows.length === 0 ? (
-            <p class="task-manager-empty">No open sessions. They appear here while they run.</p>
+            <p class="task-manager-empty">No open sessions.</p>
           ) : (
             <div class="tm-table-wrap">
               <table class="tm-table" aria-label="Task Manager">

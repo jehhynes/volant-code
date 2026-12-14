@@ -92,6 +92,15 @@ describe('the worktree browser', () => {
     expect(fixture.root.querySelector('[data-action="icon-strip-worktrees"]')!.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('says there are no repositories, with Add repository… opening Settings › Repositories', async () => {
+    fixture.browseRepos = { repos: [], errors: [] };
+    await fixture.start(1440);
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="icon-strip-worktrees"]')!.click());
+    await vi.waitFor(() => expect(fixture.root.querySelector('.wt-scroll .wt-note')?.textContent).toBe('No repositories. Add repository…'));
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="worktrees-add-repository"]')!.click());
+    await vi.waitFor(() => expect(fixture.root.querySelector('.settings-main-head .settings-title')?.textContent).toBe('Repositories'));
+  });
+
   it('filters the list as typed', async () => {
     await open();
     await typeFilter('spike');

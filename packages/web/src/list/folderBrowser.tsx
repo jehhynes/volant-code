@@ -78,13 +78,13 @@ export function FolderBrowser({ browser, places, local, session, dismiss }: { br
               ) : null,
             ]}
       </ul>
-      {browser.more ? <p class="dialog-detail">Only the first folders are listed. Type the path to reach the others.</p> : null}
+      {browser.more ? <p class="dialog-detail">First folders only; type a path for others.</p> : null}
+      {local ? null : <p class="dialog-detail">A paired device lists only recent folders, repositories and worktrees.</p>}
       {browser.error === null ? null : (
         <p class="dialog-error" role="alert">
           {browser.error}
         </p>
       )}
-      {local ? null : <p class="dialog-detail">On a paired device only recent folders, repositories and worktrees are shown.</p>}
     </Frame>
   );
 }

@@ -62,6 +62,8 @@ export interface WorktreeBrowserPorts {
   /** A worktree was chosen from the list: a drawer showing the list closes. */
   chose(): void;
   showToast(text: string): void;
+  /** Opens Settings › Repositories, which this computer's page offers for its own environment. */
+  addRepository(): void;
   /** How often the Files tab's file on disk is read again while it shows. */
   pollMs: number;
   /** The switcher of the environment the browser shows (dialogEnvironment.tsx), drawn in its head. */
@@ -407,7 +409,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         <div class="wt-scroll">
           {view.error !== null ? <p class="wt-note error">{view.error}</p> : null}
           {view.repos === null && view.error === null ? <p class="wt-note">Reading the repositories…</p> : null}
-          {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">Add repositories in Settings › Repositories to browse their worktrees.</p> : null}
+          {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">No repositories. {ports.environment() === null && ports.local() ? <button type="button" class="dialog-button primary" data-action="worktrees-add-repository" onClick={ports.addRepository}>Add repository…</button> : null}</p> : null}
           {(view.repos ?? []).map((repo) => {
             const shown = repo.worktrees.filter((one) => shownBy(view.filter, one));
             const open = filtering || !view.collapsed.has(repo.root);
@@ -537,7 +539,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
       ) : null;
 
     if (shown === null) {
-      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">Choose a worktree to see its changes and files.</p>}</div>;
+      const empty = <div class="wt-view empty">{view.error !== null ? <p class="wt-note error">{view.error}</p> : view.repos === null ? null : <p class="wt-note">No worktree open.</p>}</div>;
 
       // A worktree asked for but not listed, as one a refresh no longer lists or a failed read of its address, hides the list too: the strip keeps Back.
       return view.selected === null || back === null ? (

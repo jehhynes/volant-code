@@ -179,12 +179,12 @@ export function emptyNote(list: ChangesList): string {
   return kind === 'uncommitted'
     ? 'No uncommitted changes.'
     : kind === 'commit'
-      ? 'This commit changes no files. Choose another range in the tree.'
+      ? 'This commit changes no files.'
       : kind === 'compare'
-        ? 'No changes between these points. Choose another range in the tree.'
+        ? 'No changes between these points.'
         : list.base === null
-          ? 'No uncommitted changes, and no merge base was found. Changes appear here when the session edits a file.'
-          : 'No changes since the merge base. They appear here when the session edits a file.';
+          ? 'No uncommitted changes; no merge base.'
+          : 'No changes since the merge base.';
 }
 
 /** The Go to menu's rows, or why there are none. */
@@ -307,7 +307,6 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
             <button type="button" class="menu-option" role="menuitem" data-action="range-base-typed" onClick={then(() => handlers.setBase(typed))}>
               <span class="codicon codicon-git-branch" aria-hidden="true"></span>
               <span class="menu-option-text">Use {typed}</span>
-              <span class="compare-sub">as typed</span>
             </button>
           ) : null}
           {shown.length === 0 && !typedNew ? <p class="changes-empty">Nothing matches.</p> : null}
@@ -353,7 +352,6 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
       <button type="button" class="menu-option" role="menuitem" data-action="range-compare" onClick={then(handlers.compareFromHead)}>
         <span class="codicon codicon-git-compare" aria-hidden="true"></span>
         <span class="menu-option-text">Compare…</span>
-        <span class="compare-sub">two commits or branches</span>
       </button>
       <div class="menu-label">Base</div>
       <div class="menu-option base-row" title={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>

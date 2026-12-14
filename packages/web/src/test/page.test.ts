@@ -126,7 +126,7 @@ describe('question cards in replies', () => {
     expect(drawn(null)).toEqual({ label: 'Now', dim: false });
     expect(drawn('session')).toEqual({ label: 'Last state', dim: true });
     host.innerHTML = html(renderState(null, 2));
-    expect(host.querySelector('.hist-now.empty')?.textContent).toBe('No state yet. It appears here when the session sets one.');
+    expect(host.querySelector('.hist-now.empty')?.textContent).toBe('No state yet.');
   });
 
   it("draws a tab's unread dot as a badge on its icon's top-right corner, ringed in the tab's fill, and the dropdown's dot alike, so the dot leaves the tab's width as it was", () => {

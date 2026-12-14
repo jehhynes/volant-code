@@ -157,7 +157,7 @@ export function CodeView({ input, wrapper, load }: { input: CodeInput; wrapper: 
  * sandboxed to scripts, a recording or a video; a kind whose renderer draws no body says it cannot be shown.
  */
 export function FileBody({ kind, ...input }: BodyInput & { kind: ViewKind }): VNode {
-  return rendererOf(kind).body?.(input) ?? <p class="empty">This kind of file cannot be shown here. Open it in a new window.</p>;
+  return rendererOf(kind).body?.(input) ?? <p class="empty">Cannot be shown here. {input.rawUrl === undefined ? null : <a href={input.rawUrl} target="_blank" rel="noopener noreferrer">Open in new window</a>}</p>;
 }
 
 /** Where Open in new window goes: a file's own address in a browser tab, or a window of the Markdown document as drawn (`openMarkdownWindow`). */
