@@ -51,6 +51,15 @@ describe('ConfigService.open', () => {
     expect(logs).toContain(`settings: settings.json: repos[0].folder: ${app} is not a git checkout's top folder.`);
   });
 
+  it('loads the rest of the file at startup when a plugin folder is missing, warning of it', async () => {
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: ['~/missing/index.mjs'], sessions: { concurrency: 3 }, projects: { app: { name: 'App' } }, sources: { board: { projectKey: 'app' } } }));
+    const config = (await open()).current();
+
+    expect(config).toMatchObject({ settingsError: null, settings: { sessions: { concurrency: 3 }, sources: { board: { kind: 'board' } } } });
+    expect(config.settingsWarnings).toEqual([expect.stringMatching(/^plugins: ~\/missing\/index\.mjs: it could not be loaded: /)]);
+    expect(logs).toContain(`settings: settings.json: ${config.settingsWarnings[0]}`);
+  });
+
   it('loads the text the file holds once its plugins are imported', async () => {
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ sessions: { concurrency: 2 } }));
     const plugins = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);

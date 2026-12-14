@@ -2,7 +2,7 @@ import { BUILT_IN_PLUGINS, TEST_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceIssues } from '../config.js';
+import { checkIssues, checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceIssues } from '../config.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import type { SourcePlugin } from '@volant/domain/contract/source';
@@ -125,12 +125,12 @@ describe('checkSettings', () => {
     ]);
   });
 
-  it('reports each plugin that failed to load, and with it the kind it would have given', () => {
+  it('warns of each plugin that failed to load, and disables a source of the kind it would have given', () => {
     const plugins = pluginSet([['D:/plugins/broken.js', { error: 'it could not be loaded: Cannot find module.' }], ['D:/plugins/forum2.js', { plugin: FORUM }]], BUILT_IN_PLUGINS);
 
-    expect(checkSettings(inProject({ sources: { jira: {} } }), BUILT_IN_HARNESSES, new Set(['jira']), {}, plugins)).toEqual([
-      'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
-      'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
+    expect(checkIssues(inProject({ sources: { jira: {} } }), BUILT_IN_HARNESSES, new Set(['jira']), {}, plugins)).toEqual([
+      { path: 'sources.jira', message: 'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'source' },
+      { path: 'plugins', message: 'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'warning' },
     ]);
   });
 
@@ -246,22 +246,27 @@ describe('readSettingsFile', () => {
 });
 
 describe('loadConfig', () => {
-  it('rejects unused failed or duplicate plugin modules at startup and preserves the active configuration on reload', () => {
-    write(settingsFile(), JSON.stringify(inProject({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } })));
-    const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
+  it('keeps every other setting when a plugin fails to load, at startup and on reload, warning of it and leaving out only its kind\'s sources', () => {
+    const settings = inProject({ plugins: ['D:/plugins/board.js'], sessions: { concurrency: 4 }, sources: { work: { kind: 'github', ...GITHUB }, board: {} } });
     const cases = [
-      pluginSet([['D:/plugins/missing.js', { error: 'missing module' }]], BUILT_IN_PLUGINS),
+      pluginSet([['D:/plugins/board.js', { error: 'it could not be loaded: Cannot find module' }]], BUILT_IN_PLUGINS),
+      pluginSet([['D:/plugins/board.js', { error: 'its default export is not a source plugin.' }]], BUILT_IN_PLUGINS),
       pluginSet([['D:/plugins/one.js', { plugin: FORUM }], ['D:/plugins/two.js', { plugin: FORUM }]], BUILT_IN_PLUGINS),
     ];
+    write(settingsFile(), JSON.stringify(settings));
+    const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
+
     for (const plugins of cases) {
-      write(settingsFile(), JSON.stringify({ plugins: ['D:/plugins/unavailable.js'], sessions: { concurrency: 4 } }));
-      const initial = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, {}, plugins);
-      expect(initial.settingsError).toBe(plugins.errors.join(' '));
-      expect(initial.settings.sessions.concurrency).toBe(2);
-      const reloaded = loadConfig(configDir(), BUILT_IN_HARNESSES, valid, {}, plugins);
-      expect(reloaded.settingsError).toBe(plugins.errors.join(' '));
-      expect(reloaded.settings).toBe(valid.settings);
-      expect(reloaded.playbooks).toBe(valid.playbooks);
+      for (const previous of [undefined, valid]) {
+        const config = loadConfig(configDir(), BUILT_IN_HARNESSES, previous, {}, plugins);
+
+        expect(config.settingsError).toBeNull();
+        expect(config.settingsWarnings).toEqual(plugins.errors);
+        expect(config.settings.sessions.concurrency).toBe(4);
+        expect(Object.keys(config.settings.sources)).toEqual(['work', 'board']);
+      }
+
+      expect(checkSettings(settings, BUILT_IN_HARNESSES, new Set(['work', 'board']), {}, plugins)).toEqual([`sources.board: ${['Volant Code has no source kind board.', ...plugins.errors].join(' ')}`]);
     }
   });
 

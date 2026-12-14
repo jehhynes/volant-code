@@ -3353,9 +3353,30 @@
           "timeoutSeconds": 180
         },
         "repos": [],
-        "sources": {},
+        "sources": {
+          "forum": {
+            "kind": "forum",
+            "pollIntervalSeconds": 300,
+            "repository": "",
+            "triagePlaybook": "",
+            "setupPrompt": "",
+            "namespace": "",
+            "options": {},
+            "identity": {
+              "defaultRepository": null,
+              "labels": [],
+              "claims": []
+            },
+            "project": "p"
+          }
+        },
         "schedules": {},
-        "projects": {},
+        "projects": {
+          "p": {
+            "name": "Project",
+            "managedBy": null
+          }
+        },
         "alerts": {
           "surface": "auto",
           "needsYouSound": true
@@ -3386,24 +3407,28 @@
           }
         }
       },
-      "settingsError": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-      "settingsWarnings": [],
+      "settingsError": null,
+      "settingsWarnings": [
+        "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module."
+      ],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      {
-        "path": "plugins",
-        "message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "scope": "file"
-      },
       {
         "path": "sources.forum",
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
         "scope": "source"
       }
     ],
-    "disabled": []
+    "disabled": [
+      {
+        "name": "forum",
+        "path": "sources.forum",
+        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "scope": "source"
+      }
+    ]
   },
   {
     "name": "source named for another kind",

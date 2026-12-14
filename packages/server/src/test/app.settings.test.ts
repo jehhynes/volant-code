@@ -81,12 +81,12 @@ describe('createServerApp', () => {
     const kinds = async (app: Awaited<ReturnType<typeof createServerApp>>) => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds;
     const settingsError = (app: Awaited<ReturnType<typeof createServerApp>>) => (app.services.snapshot() as { errors: { settings: string | null } }).errors.settings;
 
-    it('accepts settings after a plugin missing at startup has been built', async () => {
+    it('loads settings while a plugin is missing at startup, and puts it in force once it has been built', async () => {
       const value = inProject({ plugins: ['~/plugins/later.mjs'], sessions: { installHooks: false }, sources: { later: { userId: '1' } } });
       writeSettings(value);
       const app = await start();
 
-      expect(settingsError(app)).toContain('it could not be loaded');
+      expect(settingsError(app)).toBeNull();
       expect(await kinds(app)).toEqual(['github', 'zoho']);
       writePlugin('later', 'later');
       // Vitest caches missing dynamic imports; Node retries them.

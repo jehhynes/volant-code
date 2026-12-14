@@ -434,7 +434,7 @@
     "name": "plugin load failure",
     "value": {"sources": {"forum": {}}},
     "issues": [
-      {"path": "plugins", "message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "scope": "file"},
+      {"path": "plugins", "message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "scope": "warning"},
       {
         "path": "sources.forum",
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
@@ -442,7 +442,6 @@
       }
     ],
     "placed": [
-      {"message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "field": null, "page": null},
       {
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
         "field": "sources.forum.repository",

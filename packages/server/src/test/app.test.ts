@@ -698,8 +698,8 @@ describe('createServerApp', () => {
     // A plugin that answers with a message alone gives no key, so the issue is at the declared field the message names.
     expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject({ plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } }) })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
     expect(await check({ plugins: ['~/plugins/gone.mjs'], sources: { forum: {} } })).toEqual([
-      expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
       expect.stringMatching(/^sources\.forum: Volant Code has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
+      expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
     ]);
     // The draft's plugins are not put in force by a check.
     expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);

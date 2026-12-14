@@ -223,8 +223,8 @@ function listedRepos(value: unknown, harnesses: HarnessDeclarations): RepoEntry[
   return 'errors' in parsed ? [] : parsed.settings.repos;
 }
 
-/** Why each plugin the settings name failed to load, which rejects the file. */
-const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'file' }));
+/** Why each plugin the settings name failed to load: a warning, because the rest of the file loads and only that plugin's sources stay off ({@link sourceIssues}). */
+const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'warning' }));
 
 /**
  * Every error the server would report for these settings, with the settings `harnesses` declare: the file's own, which reject it whole, then the keys of each source
@@ -240,7 +240,7 @@ export function checkIssues(value: unknown, harnesses: HarnessDeclarations, enab
   }
 
   const folders = saved === undefined ? [] : repoFolderIssues(parsed.settings.repos, listedRepos(saved, harnesses));
-  const errors = [...pluginIssues(plugins), ...checkSources(parsed.settings, recorded, plugins).errors, ...folders];
+  const errors = [...checkSources(parsed.settings, recorded, plugins).errors, ...folders];
 
   const sourcesIn = (value as { sources?: Record<string, { setupPrompt?: string }> }).sources ?? {};
 
@@ -278,7 +278,7 @@ export function checkIssues(value: unknown, harnesses: HarnessDeclarations, enab
     }
   }
 
-  return [...errors, ...parsed.warnings, ...warnings];
+  return [...errors, ...pluginIssues(plugins), ...parsed.warnings, ...warnings];
 }
 
 /** A playbook entry's parse error and its unknown template variable, so the operator sees both at once, each at the key it names where it names one. */
@@ -443,13 +443,12 @@ export function configOf(
   }
 
   const sources = checkSources(parsed.settings, recorded, plugins);
-  const errors = [...pluginIssues(plugins), ...sources.errors];
 
-  if (errors.length > 0) {
-    return rejected(errors);
+  if (sources.errors.length > 0) {
+    return rejected(sources.errors);
   }
 
   const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, harnesses, parsed.settings.models.default.harness);
 
-  return { settings: sources.settings, settingsError: null, settingsWarnings: [...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
+  return { settings: sources.settings, settingsError: null, settingsWarnings: [...pluginIssues(plugins), ...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
 }
