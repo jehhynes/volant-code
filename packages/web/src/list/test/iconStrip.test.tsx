@@ -132,6 +132,21 @@ describe('the status icon strip', () => {
     expect([...open.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')].map((button) => [button.getAttribute('aria-pressed'), button.classList.contains('active')])).toEqual([['false', false], ['false', false], ['true', true]]);
   });
 
+  it("draws each plugin's app after a rule below the status groups, pressed while shown, and toggles it", () => {
+    const onToggle = vi.fn();
+    const host = document.createElement('div');
+    const apps = [{ id: 'week-log', name: 'Week log', icon: { codicon: 'calendar' } }, { id: 'radar', name: 'Radar', icon: { viewBox: '0 0 16 16', path: 'M0 0H16V16H0Z' } }];
+
+    hosts.push(host);
+    mount(host, <StatusIconStrip groups={[]} onOpen={vi.fn()} shown="app:radar" onToggle={onToggle} apps={apps} />);
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('[data-action="icon-strip-app"]')];
+
+    expect(buttons.map((one) => [one.dataset['app'], one.title, one.getAttribute('aria-pressed'), one.querySelector('.codicon-calendar, svg.app-icon') !== null])).toEqual([['week-log', 'Week log', 'false', true], ['radar', 'Radar', 'true', true]]);
+    expect(buttons[0]!.previousElementSibling?.className).toBe('icon-strip-rule');
+    buttons[0]!.click();
+    expect(onToggle.mock.calls).toEqual([['app:week-log']]);
+  });
+
   it('renders PhoneNavBar with Work items and the main views, the one shown active', () => {
     const onWork = vi.fn();
     const onShow = vi.fn();
@@ -156,6 +171,16 @@ describe('the status icon strip', () => {
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-task-manager"]')!.click();
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-settings"]')!.click();
     expect([onWork.mock.calls.length, onShow.mock.calls]).toEqual([1, [['task-manager'], ['settings']]]);
+
+    // One plugin's app follows Work items.
+    const appHost = document.createElement('div');
+
+    hosts.push(appHost);
+    mount(appHost, <PhoneNavBar active="app:week-log" onWorkItems={onWork} onShow={onShow} app={{ id: 'week-log', name: 'Week log', icon: { codicon: 'calendar' } }} />);
+    expect([...appHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-app', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    expect(appHost.querySelector('[data-action="bottom-bar-app"]')?.getAttribute('aria-current')).toBe('page');
+    appHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-app"]')!.click();
+    expect(onShow).toHaveBeenLastCalledWith('app:week-log');
   });
 
   it("draws the pinned work items between the brand and the group icons in the order pinned, each with its tile and needs-you dot", () => {

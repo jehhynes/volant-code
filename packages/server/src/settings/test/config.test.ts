@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkIssues, checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceIssues } from '../config.js';
 import { pluginSet } from '../../sources/plugins.js';
+import { loadedPlugin } from '../../test/sourcePlugins.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import { tempHome } from '../../test/helpers.js';
@@ -39,7 +40,7 @@ const FORUM: SourcePlugin = {
   },
 };
 
-const FORUM_PLUGINS = pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]], BUILT_IN_PLUGINS);
+const FORUM_PLUGINS = pluginSet([loadedPlugin('forum', [FORUM])], BUILT_IN_PLUGINS);
 
 const GITHUB = { repo: 'o/r', logins: ['me'], project: { owner: 'o', number: 3 }, assignedStatuses: ['Dev'] };
 
@@ -126,11 +127,11 @@ describe('checkSettings', () => {
   });
 
   it('warns of each plugin that failed to load, and of a source of the kind it would have given, which stays off', () => {
-    const plugins = pluginSet([['D:/plugins/broken.js', { error: 'it could not be loaded: Cannot find module.' }], ['D:/plugins/forum2.js', { plugin: FORUM }]], BUILT_IN_PLUGINS);
+    const plugins = pluginSet([loadedPlugin('broken', 'it could not be loaded: Cannot find module.'), loadedPlugin('forum2', [FORUM])], BUILT_IN_PLUGINS);
 
     expect(checkIssues(inProject({ sources: { jira: {} } }), BUILT_IN_HARNESSES, new Set(['jira']), {}, plugins)).toEqual([
-      { path: 'sources.jira', message: 'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'warning' },
-      { path: 'plugins', message: 'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'warning' },
+      { path: 'sources.jira', message: 'sources.jira: Volant Code has no source kind jira. plugins.broken: it could not be loaded: Cannot find module.', scope: 'warning' },
+      { path: 'plugins.broken', message: 'plugins.broken: it could not be loaded: Cannot find module.', scope: 'warning' },
     ]);
   });
 
@@ -192,7 +193,7 @@ describe('sourceIssues', () => {
   });
 
   it('gives every issue a parse gives', () => {
-    const two = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => ({ value: null, issues: [{ path: 'board', text: 'must be set.' }, { path: 'limit.max', text: 'must be a number.' }] }) } } }]], BUILT_IN_PLUGINS);
+    const two = pluginSet([loadedPlugin('forum', [{ ...FORUM, settings: { fields: [], parse: () => ({ value: null, issues: [{ path: 'board', text: 'must be set.' }, { path: 'limit.max', text: 'must be a number.' }] }) } }])], BUILT_IN_PLUGINS);
 
     expect(sourceIssues('help', 'forum', {}, two)).toEqual([
       { message: 'sources.help.board must be set.', path: 'sources.help.board', scope: 'source' },
@@ -216,7 +217,7 @@ describe('sourceIssues', () => {
     ['a missing issue', { value: null, issues: new Array(1) }],
     ['no answer', undefined],
   ])("refuses a plugin's parse that gives %s", (_name, answer) => {
-    const odd = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => answer as never } } }]], BUILT_IN_PLUGINS);
+    const odd = pluginSet([loadedPlugin('forum', [{ ...FORUM, settings: { fields: [], parse: () => answer as never } }])], BUILT_IN_PLUGINS);
 
     expect(sourceIssues('forum', 'forum', {}, odd)).toEqual([
       { message: "sources.forum: the forum plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a text.", path: 'sources.forum', scope: 'source' },
@@ -224,7 +225,7 @@ describe('sourceIssues', () => {
   });
 
   it("gives a plugin's parse that throws as an issue on the source", () => {
-    const throwing = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, settings: { fields: [], parse: () => { throw new Error('no board'); } } } }]], BUILT_IN_PLUGINS);
+    const throwing = pluginSet([loadedPlugin('forum', [{ ...FORUM, settings: { fields: [], parse: () => { throw new Error('no board'); } } }])], BUILT_IN_PLUGINS);
 
     expect(sourceIssues('forum', 'forum', {}, throwing)).toEqual([{ message: "sources.forum: the forum plugin's settings.parse failed: no board", path: 'sources.forum', scope: 'source' }]);
   });
@@ -247,11 +248,11 @@ describe('readSettingsFile', () => {
 
 describe('loadConfig', () => {
   it('keeps every other setting when a plugin fails to load, at startup and on reload, warning of it and leaving out only its kind\'s sources', () => {
-    const settings = inProject({ plugins: ['D:/plugins/board.js'], sessions: { concurrency: 4 }, sources: { work: { kind: 'github', ...GITHUB }, board: {} } });
+    const settings = inProject({ plugins: { board: { path: '~/plugins/board' } }, sessions: { concurrency: 4 }, sources: { work: { kind: 'github', ...GITHUB }, board: {} } });
     const cases = [
-      pluginSet([['D:/plugins/board.js', { error: 'it could not be loaded: Cannot find module' }]], BUILT_IN_PLUGINS),
-      pluginSet([['D:/plugins/board.js', { error: 'its default export is not a source plugin.' }]], BUILT_IN_PLUGINS),
-      pluginSet([['D:/plugins/one.js', { plugin: FORUM }], ['D:/plugins/two.js', { plugin: FORUM }]], BUILT_IN_PLUGINS),
+      pluginSet([loadedPlugin('board', 'it could not be loaded: Cannot find module')], BUILT_IN_PLUGINS),
+      pluginSet([loadedPlugin('board', 'its default export is not a source plugin.')], BUILT_IN_PLUGINS),
+      pluginSet([loadedPlugin('one', [FORUM]), loadedPlugin('two', [FORUM])], BUILT_IN_PLUGINS),
     ];
     write(settingsFile(), JSON.stringify(settings));
     const valid = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
@@ -261,13 +262,13 @@ describe('loadConfig', () => {
         const config = loadConfig(configDir(), BUILT_IN_HARNESSES, previous, {}, plugins);
 
         expect(config.settingsError).toBeNull();
-        expect(config.settingsWarnings).toEqual(plugins.errors);
+        expect(config.settingsWarnings).toEqual(plugins.errors.map((issue) => issue.message));
         expect(config.settings.sessions.concurrency).toBe(4);
         expect(Object.keys(config.settings.sources)).toEqual(['work', 'board']);
       }
 
       expect(checkSettings(settings, BUILT_IN_HARNESSES, new Set(['work', 'board']), {}, plugins)).toEqual([]);
-      expect(sourceIssues('board', 'board', {}, plugins)).toEqual([{ path: 'sources.board', message: `sources.board: ${['Volant Code has no source kind board.', ...plugins.errors].join(' ')}`, scope: 'warning' }]);
+      expect(sourceIssues('board', 'board', {}, plugins)).toEqual([{ path: 'sources.board', message: `sources.board: ${['Volant Code has no source kind board.', ...plugins.errors.map((issue) => issue.message)].join(' ')}`, scope: 'warning' }]);
     }
 
     // So a save goes through on a computer that cannot load the plugin.
@@ -343,8 +344,8 @@ describe('labels and default repositories between sources', () => {
 
 describe("a plugin's describe", () => {
   it('accepts a plugin that describes no default repository, and rejects one that names its default repository home', () => {
-    const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ defaultRepository: null, labels: [], claims: [] }) } }]], BUILT_IN_PLUGINS);
-    const named = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => ({ home: { repository: 'acme/app', setting: 'userId' }, labels: [], claims: [] }) as never } }]], BUILT_IN_PLUGINS);
+    const plugins = pluginSet([loadedPlugin('forum', [{ ...FORUM, describe: () => ({ defaultRepository: null, labels: [], claims: [] }) }])], BUILT_IN_PLUGINS);
+    const named = pluginSet([loadedPlugin('forum', [{ ...FORUM, describe: () => ({ home: { repository: 'acme/app', setting: 'userId' }, labels: [], claims: [] }) as never }])], BUILT_IN_PLUGINS);
     const value = inProject({ sources: { forum: { userId: '1' } } });
 
     expect(checkSettings(value, BUILT_IN_HARNESSES, new Set(), {}, plugins)).toEqual([]);
@@ -357,7 +358,7 @@ describe("a plugin's describe", () => {
   });
 
   it('rejects the file when describe throws or gives a malformed identity, and loads the identity of one that answers', () => {
-    const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]], BUILT_IN_PLUGINS);
+    const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([loadedPlugin('forum', [{ ...FORUM, describe }])], BUILT_IN_PLUGINS);
     const value = inProject({ sources: { forum: { userId: '1' } } });
 
     expect(checkSettings(value, BUILT_IN_HARNESSES, new Set(), {}, withDescribe(() => { throw new Error('no default repository'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no default repository"]);
@@ -376,7 +377,7 @@ describe("a plugin's describe", () => {
       { defaultRepository: { repository: 'acme/other', setting: 'userId' }, labels: [], claims: [] },
     ];
     let calls = 0;
-    const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => answers[Math.min(calls++, 1)] as never } }]], BUILT_IN_PLUGINS);
+    const plugins = pluginSet([loadedPlugin('forum', [{ ...FORUM, describe: () => answers[Math.min(calls++, 1)] as never }])], BUILT_IN_PLUGINS);
 
     write(settingsFile(), JSON.stringify(inProject({ sources: { forum: { userId: '1' } } })));
 

@@ -8,8 +8,9 @@ Use automated checks for behavior and integration, and visual inspection for lay
 |---|---|
 | Executable code, while working | Pre-commit hook (`npm run verify:staged`) |
 | Executable code, before merging to `main` | `npm run verify` |
-| Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension check on Linux ([tests.yml](../.github/workflows/tests.yml)) |
+| Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin frame checks on Linux ([tests.yml](../.github/workflows/tests.yml)) |
 | Browser extension messaging, embedded tabs, GitHub boards/layout, or manifests | Build, then `npm run check:extension --workspace @volant/web` |
+| Plugin frames, `ui.js`, the plugin CSP or `plugin-call` | Build, then `npm run check:plugins --workspace @volant/web` (the built server runs the Week log fixture plugin in an isolated home; headless Chromium opens its app) |
 | Claude transcript batching (`packages/claude/src/transcript/file.ts`) | `npm run check:transcript-load --workspace @volant/server` (fails if any read blocks the event loop >= 500 ms) |
 | Runner, source fetch, or report path | [Live acceptance](#live-acceptance) |
 | Markdown only | Check accuracy and links |

@@ -34,7 +34,7 @@ export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => na
 /** One environment's connection, as the events of its stream change it. */
 export interface StreamEnvironment {
   readonly environment: Environment;
-  readonly link: Pick<ConnectionSlice, 'hello' | 'key' | 'state' | 'id'>;
+  readonly link: Pick<ConnectionSlice, 'hello' | 'pluginsChanged' | 'key' | 'state' | 'id'>;
 }
 
 /** The owners each event is applied to, in this order, and the commands it calls. */
@@ -136,7 +136,8 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const link = own.link;
     const keyBefore = link.key();
 
-    if (data.type === 'hello') link.hello(data.key, data.environment, data.icon);
+    if (data.type === 'hello') link.hello(data.key, data.environment, data.icon, data.plugins);
+    if (data.type === 'plugins') link.pluginsChanged(data.plugins);
     list.apply(environment, data);
 
     // The page's look and its Settings are its own environment's.

@@ -1,18 +1,24 @@
 // The main view: what takes the page beside the icon strip in place of the work items, one at a time, which the icon strip, the phone's
 // bottom bar, the page's regions and the history entries read as one value.
 import type { HeldSessions } from '../console/heldSessions.js';
+import type { PluginApps } from '../plugins/pluginApps.js';
 import type { Settings } from '../settings/settings.js';
 import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 
 export const MAIN_VIEWS = ['settings', 'task-manager', 'worktrees'] as const;
 
-export type MainView = (typeof MAIN_VIEWS)[number];
+/** A built-in view, or a plugin's app by its plugin's ID. */
+export type MainView = (typeof MAIN_VIEWS)[number] | `app:${string}`;
+
+/** The plugin ID of an app's view; null for any other view. */
+export const appOf = (view: MainView | null): string | null => (view?.startsWith('app:') === true ? view.slice('app:'.length) : null);
 
 /** The views' own features, each of which loads and closes its view. */
 export interface MainViewOwners {
   readonly settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   readonly held: Pick<HeldSessions, 'isOpen' | 'open' | 'close'>;
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close'>;
+  readonly apps: Pick<PluginApps, 'shown' | 'open' | 'close'>;
 }
 
 export interface MainViews {
@@ -24,8 +30,8 @@ export interface MainViews {
   toggle(view: MainView): void;
 }
 
-export function mainViews({ settings, held, worktrees }: MainViewOwners): MainViews {
-  const shown = (): MainView | null => (settings.isOpen() ? 'settings' : held.isOpen() ? 'task-manager' : worktrees.isOpen() ? 'worktrees' : null);
+export function mainViews({ settings, held, worktrees, apps }: MainViewOwners): MainViews {
+  const shown = (): MainView | null => (settings.isOpen() ? 'settings' : held.isOpen() ? 'task-manager' : worktrees.isOpen() ? 'worktrees' : apps.shown() !== null ? `app:${apps.shown()}` : null);
   const show = (view: MainView | null, then?: () => void): void => {
     // A view shown again leaves what lies under it, as the worktree browser under Settings' Add repository….
     if (view !== null && shown() === view) {
@@ -40,7 +46,9 @@ export function mainViews({ settings, held, worktrees }: MainViewOwners): MainVi
 
     if (view !== 'task-manager') held.close();
     if (view !== 'worktrees') worktrees.close();
-    if (view !== null) ({ settings, 'task-manager': held, worktrees })[view].open();
+    if (appOf(view) === null) apps.close();
+    if (appOf(view) !== null) apps.open(appOf(view)!);
+    else if (view !== null) ({ settings, 'task-manager': held, worktrees })[view as (typeof MAIN_VIEWS)[number]].open();
     then?.();
   };
 
@@ -51,7 +59,8 @@ export function mainViews({ settings, held, worktrees }: MainViewOwners): MainVi
       if (shown() !== view) show(view);
       else if (view === 'settings') settings.requestClose();
       else if (view === 'task-manager') held.close(true);
-      else worktrees.close();
+      else if (view === 'worktrees') worktrees.close();
+      else apps.close();
     },
   };
 }

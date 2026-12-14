@@ -22,6 +22,8 @@ export interface Route {
    * route ID, absent or null for the page's own; it names no work item.
    */
   readonly worktrees?: { readonly path: string | null; readonly environment?: string | null };
+  /** A plugin's app (`#app=<id>`), by its plugin's ID, and the environment it shows by its route ID (`e`), absent or null for the first that runs it. */
+  readonly app?: { readonly id: string; readonly environment?: string | null };
 }
 
 /** The routing slice: the route whose tab shows once its work item has come with its kept tabs (`applyRoute` in browserHistory.ts). Only this module writes it. */
@@ -53,6 +55,8 @@ export const LIST_HASH = '#list';
 export const CONVERSATION_ENTRY = 'volantConversation';
 /** The worktree browser's address; `&p=` adds the worktree it shows. */
 export const WORKTREES_HASH = '#worktrees';
+/** A plugin app's address's start; its plugin's ID follows, and `&e=` adds the environment it shows. */
+export const APP_HASH = '#app=';
 /**
  * The mark on the history entry a phone's main view (mainView.ts) adds over the list or conversation, its value the view, so the browser's back
  * closes it. The worktree browser adds one for its list and one over it for the worktree it shows, with `path`, null on the list's, and the
@@ -60,11 +64,14 @@ export const WORKTREES_HASH = '#worktrees';
  */
 export const VIEW_ENTRY = 'volantView';
 
+/** An app's view, by its plugin's ID. */
+const APP_VIEW = /^app:[a-z0-9][a-z0-9-]*$/;
+
 /** The main view whose mark a history entry's state carries (`VIEW_ENTRY`); null for any other. */
 export function viewEntry(state: unknown): MainView | null {
   const view = typeof state === 'object' && state !== null ? (state as Record<string, unknown>)[VIEW_ENTRY] : undefined;
 
-  return MAIN_VIEWS.find((one) => one === view) ?? null;
+  return typeof view === 'string' && ((MAIN_VIEWS as readonly string[]).includes(view) || APP_VIEW.test(view)) ? (view as MainView) : null;
 }
 
 /** A history entry's state for `view`; the worktree browser's names the worktree and environment it shows. */
@@ -109,6 +116,14 @@ export function parseRoute(hash: string): Route {
     return { w: null, t: null, with: {}, list: true };
   }
 
+  if (hash.startsWith(APP_HASH)) {
+    const params = new URLSearchParams(hash.slice(1));
+    const id = params.get('app') ?? '';
+    const environment = params.get('e') || null;
+
+    return APP_VIEW.test(`app:${id}`) ? { w: null, t: null, with: {}, app: { id, ...(environment === null ? {} : { environment }) } } : { w: null, t: null, with: {} };
+  }
+
   if (hash === WORKTREES_HASH || hash.startsWith(`${WORKTREES_HASH}&`)) {
     const params = new URLSearchParams(hash.slice(WORKTREES_HASH.length + 1));
 
@@ -141,6 +156,10 @@ export function routeWith(values: Readonly<Record<string, string | number | null
 export function routeHash(route: Route): string {
   if (route.list === true) {
     return LIST_HASH;
+  }
+
+  if (route.app !== undefined) {
+    return `${APP_HASH}${encodeURIComponent(route.app.id)}${route.app.environment == null ? '' : `&e=${encodeURIComponent(route.app.environment)}`}`;
   }
 
   if (route.worktrees !== undefined) {
@@ -176,11 +195,11 @@ export function workHash(workItemId: number, environmentId: string | null): stri
   return routeHash({ w: workItemId, e: environmentId, t: null });
 }
 
-/** The route to start on: the address's, the list for `#list`, the worktree browser for `#worktrees`, or with none there, the one this device kept. */
+/** The route to start on: the address's, the list for `#list`, the worktree browser for `#worktrees`, an app for `#app=`, or with none there, the one this device kept. */
 export function startRoute(hash: string, kept: string | null): Route {
   const own = parseRoute(hash);
 
-  return own.w !== null || own.list === true || own.worktrees !== undefined || kept === null ? own : parseRoute(kept);
+  return own.w !== null || own.list === true || own.worktrees !== undefined || own.app !== undefined || kept === null ? own : parseRoute(kept);
 }
 
 /**

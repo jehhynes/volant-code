@@ -1,6 +1,8 @@
 // The events of the page's conversation stream (`/v1/conversation/events`), each declared once with its payload: the server emits through the
 // declaration and the web page decodes each frame by it. A field the page defaults when it is left out is optional.
 // Each payload's view is declared with its feature's routes.
+import { pluginSlotsSchema } from './pluginRoutes.js';
+import type { PluginSlots } from './pluginRoutes.js';
 import { decodeEvent } from './event.js';
 import type { Decoded, StreamEvent } from './event.js';
 import type { StreamRoute } from './route.js';
@@ -94,6 +96,8 @@ export interface Hello {
   questions?: QuestionsView | null;
   settings?: PageSettings;
   tabs?: PageTabs | null;
+  /** The plugins this environment loaded, as the page draws their slots; absent from an older server. */
+  plugins?: PluginSlots[];
 }
 
 export const HELLO: StreamEvent<'hello', Hello> = {
@@ -118,6 +122,7 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     questions: absentOr(nullOr(questionsSchema)),
     settings: absentOr(settings),
     tabs: absentOr(nullOr(pageTabsSchema)),
+    plugins: absentOr(arrayOf(pluginSlotsSchema)),
   }),
 };
 
@@ -183,6 +188,9 @@ export const DEVICE_PAIRED: StreamEvent<'device-paired', { id: string }> = { nam
 /** settings.json changed on disk. */
 export const SETTINGS_RELOADED: StreamEvent<'settings-reloaded', Record<string, never>> = { name: 'settings-reloaded', payload: objectOf({}) };
 
+/** The environment's plugins after a reload of settings.json, as `hello` lists them. */
+export const PLUGINS: StreamEvent<'plugins', { plugins: PluginSlots[] }> = { name: 'plugins', payload: objectOf<{ plugins: PluginSlots[] }>({ plugins: arrayOf(pluginSlotsSchema) }) };
+
 /**
  * Another device ticked a changed file viewed at its content hash, or cleared its tick, in one of the work item's worktrees (its path, `''` for
  * the session's folder) and a Changes range (`''` for uncommitted).
@@ -224,7 +232,7 @@ export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opI
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, DEVICE_PAIRED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, DEVICE_PAIRED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:

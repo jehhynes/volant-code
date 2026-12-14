@@ -1,3 +1,4 @@
+import type { PluginEntry } from '@volant/domain/settings/settings';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,7 +28,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify(onDisk, null, 2));
 
     const resolved = pluginSet();
-    const resolve = vi.fn(async (_paths: readonly string[]) => resolved);
+    const resolve = vi.fn(async (_entries: readonly PluginEntry[]) => resolved);
     const setIcon = vi.fn();
     const routes = settingsRoutes({
       configDir,
@@ -66,13 +67,13 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
   it('never calls plugins.resolve on remote-supplied plugin paths and resolves only locally stored plugins', async () => {
     const { resolve, read, check, save } = setup({
-      plugins: ['/local/approved-plugin.mjs'],
+      plugins: { approved: { path: '~/approved' } },
       sessions: { nodePath: 'node', concurrency: 2 },
       web: { port: 47616, tailscale: false, iframeBrowser: false },
     });
 
     // Remote check with a remote-supplied plugin path is refused before plugins.resolve is called.
-    expect(await check.answer({ settings: { plugins: ['/tmp/remote-evil.mjs'] } }, { key: 'p2', remote: true })).toEqual({
+    expect(await check.answer({ settings: { plugins: { evil: { path: '~/evil' } } } }, { key: 'p2', remote: true })).toEqual({
       status: 403,
       body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
     });
@@ -82,7 +83,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const r = await read.answer({}, { key: 'p2', remote: true });
     const version = (r.body as { settings: { version: string } }).settings.version;
 
-    expect(await save.answer({ value: { plugins: ['/tmp/remote-evil.mjs'] }, version }, { key: 'p2', remote: true })).toEqual({
+    expect(await save.answer({ value: { plugins: { evil: { path: '~/evil' } } }, version }, { key: 'p2', remote: true })).toEqual({
       status: 403,
       body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
     });
@@ -91,7 +92,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     // Remote check on an allowlisted draft resolves only the on-disk locally stored plugins.
     await check.answer({ settings: { sessions: { concurrency: 3 } } }, { key: 'p2', remote: true });
     expect(resolve).toHaveBeenCalledTimes(1);
-    expect(resolve).toHaveBeenCalledWith(['/local/approved-plugin.mjs']);
+    expect(resolve).toHaveBeenCalledWith([{ id: 'approved', path: '~/approved', options: {} }]);
 
     // Remote save of `{}` preserves on-disk plugins and local-only settings, resolving only on-disk plugins.
     resolve.mockClear();
@@ -99,7 +100,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });
     expect(resolve).toHaveBeenCalledTimes(1);
-    expect(resolve).toHaveBeenCalledWith(['/local/approved-plugin.mjs']);
+    expect(resolve).toHaveBeenCalledWith([{ id: 'approved', path: '~/approved', options: {} }]);
   });
 
   it("gives this environment and the projects to this computer's page alone, and saves a project from it", async () => {
@@ -148,7 +149,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
   it('preserves local-only keys on remote save while filtering them from remote read', async () => {
     const { configDir, read, save } = setup({
-      plugins: ['/local/approved-plugin.mjs'],
+      plugins: { approved: { path: '~/approved' } },
       sessions: { nodePath: '/opt/node', concurrency: 2 },
       web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: false, appearance: { scheme: 'dark' }, background: { dark: { dim: 70 } } },
     });
@@ -166,7 +167,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({
-      plugins: ['/local/approved-plugin.mjs'],
+      plugins: { approved: { path: '~/approved' } },
       sessions: { nodePath: '/opt/node', concurrency: 5 },
       web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: true, appearance: { scheme: 'light' }, background: { light: { dim: 80 }, dark: { dim: 40, blur: 12 } } },
     });

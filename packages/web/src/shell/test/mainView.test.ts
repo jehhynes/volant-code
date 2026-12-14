@@ -3,7 +3,7 @@ import { mainViews } from '../mainView.js';
 
 /** Three features whose open flags the test sets; Settings' close waits while it has unsaved changes. */
 function features(dirty = false) {
-  const open = { settings: false, held: false, worktrees: false };
+  const open = { settings: false, held: false, worktrees: false, app: null as string | null };
   let pending: (() => void) | null = null;
   const settings = {
     isOpen: () => open.settings,
@@ -22,7 +22,9 @@ function features(dirty = false) {
   const held = { isOpen: () => open.held, open: vi.fn(() => void (open.held = true)), close: vi.fn(() => void (open.held = false)) };
   const worktrees = { isOpen: () => open.worktrees, open: vi.fn(() => void (open.worktrees = true)), close: vi.fn(() => void (open.worktrees = false)) };
 
-  return { open, settings, held, worktrees, discard: () => pending?.() };
+  const apps = { shown: () => open.app, open: vi.fn((id: string) => void (open.app = id)), close: vi.fn(() => void (open.app = null)) };
+
+  return { open, settings, held, worktrees, apps, discard: () => pending?.() };
 }
 
 describe('the main view', () => {
@@ -32,7 +34,7 @@ describe('the main view', () => {
 
     views.show('worktrees');
     views.show('task-manager');
-    expect([views.shown(), one.open]).toEqual(['task-manager', { settings: false, held: true, worktrees: false }]);
+    expect([views.shown(), one.open]).toEqual(['task-manager', { settings: false, held: true, worktrees: false, app: null }]);
     views.toggle('task-manager');
     expect([views.shown(), one.held.close.mock.lastCall]).toEqual([null, [true]]);
   });
@@ -46,7 +48,7 @@ describe('the main view', () => {
     one.open.worktrees = true;
     one.open.settings = true;
     views.show('settings', then);
-    expect([one.open, one.settings.open.mock.calls.length, then.mock.calls.length]).toEqual([{ settings: true, held: false, worktrees: true }, 0, 1]);
+    expect([one.open, one.settings.open.mock.calls.length, then.mock.calls.length]).toEqual([{ settings: true, held: false, worktrees: true, app: null }, 0, 1]);
   });
 
   it('leaves Settings only once its unsaved changes are answered, then shows the view asked for', () => {
@@ -59,5 +61,19 @@ describe('the main view', () => {
     expect([views.shown(), then.mock.calls.length]).toEqual(['settings', 0]);
     one.discard();
     expect([views.shown(), then.mock.calls.length]).toEqual(['task-manager', 1]);
+  });
+
+  it("shows a plugin's app as one more view, and leaves it for another", () => {
+    const one = features();
+    const views = mainViews(one);
+
+    views.show('task-manager');
+    views.toggle('app:week-log');
+    expect([views.shown(), one.open]).toEqual(['app:week-log', { settings: false, held: false, worktrees: false, app: 'week-log' }]);
+    views.show('settings');
+    expect([views.shown(), one.open.app]).toEqual(['settings', null]);
+    views.show('app:week-log');
+    views.toggle('app:week-log');
+    expect(views.shown()).toBeNull();
   });
 });

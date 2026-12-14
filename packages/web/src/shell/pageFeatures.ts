@@ -58,6 +58,7 @@ import type { MarkdownLinks } from '../markdown/markdownLinks.js';
 import { fontReloader } from '../pwa/fonts.js';
 import { installInvite } from '../pwa/installInvite.js';
 import type { InviteBrowser } from '../pwa/installInvite.js';
+import { pluginApps } from '../plugins/pluginApps.js';
 import { settings } from '../settings/settings.js';
 import { webSettings } from '../settings/webSettings.js';
 import { backgroundAddress, backgroundValues } from '../settings/pages/background.js';
@@ -412,8 +413,10 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       },
     },
   );
-  /** Whether Settings, Task Manager or the worktree browser takes the work item's place, on every layout. */
-  const away = (): boolean => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen();
+  // The plugins' apps the reached environments list, and the one shown (pluginApps.tsx).
+  const apps = pluginApps(store, environments);
+  /** Whether a main view (mainView.ts) takes the work item's place, on every layout. */
+  const away = (): boolean => settingsPane.isOpen() || held.isOpen() || worktreeView.isOpen() || apps.shown() !== null;
   // The Changes and Files tabs (repositoryFeature.tsx).
   const repository = repositoryFeature(
     {
@@ -872,7 +875,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       },
       session,
       connection: own.link,
-      selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView,
+      selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView, apps,
       newSession: { isNew: cover.isNew, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()), mayLeave: (go) => composer.mayLeave(go) } },
   );
 
@@ -997,7 +1000,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     settings: settingsPane,
     header: {
       toggleProject: (key: string): void => showProjects(() => listed.toggle(key)),
-      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView },
+      search, dialogs: headerDialogs, environmentsDialog: environmentsView, environments, newSession: sessionForm, held, restart: holderRestart, postOf, headerLink: () => headerClient().link, dialogEnvironment: dialogs, toast: toastBox, settings: settingsPane, worktrees: worktreeView, apps },
     documents,
     list: listView,
     interactions: asked,

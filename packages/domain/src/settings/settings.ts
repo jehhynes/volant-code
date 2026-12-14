@@ -191,9 +191,16 @@ export function absolutePath(path: string): boolean {
   return /^([A-Za-z]:[\\/]|[\\/])/.test(path);
 }
 
+/** A plugin settings.json names under `plugins`: its ID, its folder, starting with `~`, and its own keys. */
+export interface PluginEntry {
+  id: string;
+  path: string;
+  options: Record<string, unknown>;
+}
+
 export interface Settings {
-  /** Source plugin modules the server loads, each an absolute path or one starting with `~`. */
-  plugins: string[];
+  /** The plugins the server loads, in the order settings.json names them. */
+  plugins: PluginEntry[];
   sessions: SessionSettings;
   models: ModelSettings;
   /** Each registered harness's settings, by its ID, as its declaration's fields read them. */
@@ -993,18 +1000,47 @@ function parseExplorerFolders(read: Reader, value: unknown, path: string): strin
   return [...new Set(folders)];
 }
 
-/** `plugins`: distinct module paths, each absolute or starting with `~`. */
-function parsePlugins(read: Reader, value: unknown): string[] {
+/** A plugin's ID: lowercase letters, digits and hyphens. */
+export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
+
+/**
+ * `plugins`: a map of plugin IDs to `{ path, ...its own keys }`, `path` a folder starting with `~`, since several computers share the file. A
+ * plugin's problem warns on that plugin and leaves it out, never rejecting the file; so does the list of module paths of earlier builds.
+ */
+function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
   if (value === undefined) {
     return [];
   }
 
-  if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string' && /^(~[\\/]|[\\/]|[A-Za-z]:[\\/])/.test(entry))) {
-    read.fail('plugins', 'plugins must list module paths, each absolute or starting with ~.');
+  if (Array.isArray(value)) {
+    read.warn('plugins', 'plugins now maps each plugin\'s ID to its folder; replace the list with "plugins": { "<id>": { "path": "<folder>" } }.');
     return [];
   }
 
-  return [...new Set(value as string[])];
+  if (!isObject(value)) {
+    read.warn('plugins', 'plugins must map each plugin\'s ID to its folder, as "plugins": { "<id>": { "path": "~/<folder>" } }.');
+    return [];
+  }
+
+  return Object.entries(value).flatMap(([id, entry]): PluginEntry[] => {
+    const path = `plugins.${id}`;
+
+    if (!PLUGIN_ID.test(id)) {
+      read.warn(path, `${path}: a plugin's ID must be lowercase letters, digits and hyphens.`);
+      return [];
+    }
+
+    const folder = isObject(entry) ? entry['path'] : undefined;
+
+    if (typeof folder !== 'string' || !/^~([\\/]|$)/.test(folder)) {
+      read.warn(`${path}.path`, `${path}.path must be the plugin's folder under your home folder, starting with ~, as "~/volant-plugins/${id}".`);
+      return [];
+    }
+
+    const { path: _path, ...options } = entry as Json;
+
+    return [{ id, path: folder, options }];
+  });
 }
 
 /** A schedule's `day` in the form its period reads: a weekday's choice or a day of the month. */

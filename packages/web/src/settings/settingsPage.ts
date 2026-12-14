@@ -381,6 +381,8 @@ export function settingsPage(state: EditorState, title: string, sections: readon
   const pages = errorPages(state);
   // Errors on no page show on every page; one that names no field but belongs to this page shows here.
   const errors = state.settingsErrors;
+  // A plugin's key is checked as a warning, so the rest of the file loads; it shows on its field.
+  const fieldIssues = [...errors, ...state.issues.filter((issue) => issue.scope === 'warning' && issue.path.startsWith('plugins.') && paths.includes(issue.path))];
   // An error that names no field on any page can be fixed only in the file, so it says where that is.
   const loose = errors
     .filter((issue) => {
@@ -397,7 +399,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     ...(section.scheme === undefined ? {} : { scheme: section.scheme }),
     ...(section.project === undefined ? {} : { project: section.project }),
     ...(section.harness === undefined ? {} : { harness: section.harness }),
-    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map(fieldMessage))),
+    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), fieldIssues.filter((issue) => errorField(issue, paths) === field.path).map(fieldMessage))),
   }));
 
   return { title, lede, buttons, notes, errors: loose, message: null, sections: views };

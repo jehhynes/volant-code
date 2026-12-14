@@ -185,15 +185,15 @@
   },
   {
     "name": "invalid plugins",
-    "value": {"plugins": ["relative.js"]},
-    "issues": [{"path": "plugins", "message": "plugins must list module paths, each absolute or starting with ~.", "scope": "file"}],
-    "placed": [{"message": "plugins must list module paths, each absolute or starting with ~.", "field": null, "page": null}]
+    "value": {"plugins": {"Week Log": {"path": "~/week-log"}, "notes": {"path": "D:/plugins/notes"}}},
+    "issues": [{"path": "plugins.Week Log", "message": "plugins.Week Log: a plugin's ID must be lowercase letters, digits and hyphens.", "scope": "warning"}, {"path": "plugins.notes.path", "message": "plugins.notes.path must be the plugin's folder under your home folder, starting with ~, as \"~/volant-plugins/notes\".", "scope": "warning"}],
+    "placed": []
   },
   {
-    "name": "plugins not a list",
-    "value": {"plugins": "x"},
-    "issues": [{"path": "plugins", "message": "plugins must list module paths, each absolute or starting with ~.", "scope": "file"}],
-    "placed": [{"message": "plugins must list module paths, each absolute or starting with ~.", "field": null, "page": null}]
+    "name": "plugins in the old list",
+    "value": {"plugins": ["~/plugins/forum.mjs"]},
+    "issues": [{"path": "plugins", "message": "plugins now maps each plugin's ID to its folder; replace the list with \"plugins\": { \"<id>\": { \"path\": \"<folder>\" } }.", "scope": "warning"}],
+    "placed": []
   },
   {
     "name": "source names",
@@ -416,10 +416,10 @@
     "name": "plugin load failure",
     "value": {"sources": {"forum": {}}},
     "issues": [
-      {"path": "plugins", "message": "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.", "scope": "warning"},
+      {"path": "plugins.forum", "message": "plugins.forum: it could not be loaded: Cannot find module.", "scope": "warning"},
       {
         "path": "sources.forum",
-        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "message": "sources.forum: Volant Code has no source kind forum. plugins.forum: it could not be loaded: Cannot find module.",
         "scope": "warning"
       }
     ],

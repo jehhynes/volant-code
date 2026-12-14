@@ -11,10 +11,10 @@ import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { Playbook, PlaybookError } from '@volant/domain/settings/playbook';
 import type { Harness } from '@volant/domain/model';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
-import type { RepoEntry, Settings, SourceSettings } from '@volant/domain/settings/settings';
+import type { PluginEntry, RepoEntry, Settings, SourceSettings } from '@volant/domain/settings/settings';
 import type { SourceIdentity } from '@volant/domain/contract/source';
 import type { Result } from '@volant/shared/routes/schema';
-import { noKind, parseOptions, pluginSet } from '../sources/plugins.js';
+import { noKind, pluginSet, sourceOptions } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 import { hasCheckout } from '../sessions/sessionStarts.js';
 
@@ -42,7 +42,7 @@ export function sourceIssues(name: string, kind: string, options: Record<string,
     return [{ path: `sources.${name}`, message: `sources.${name}: ${noKind(kind, plugins)}`, scope: plugins.errors.length > 0 ? 'warning' : 'source' }];
   }
 
-  const parsed = parseOptions(plugin, name, options);
+  const parsed = sourceOptions(plugin, name, options);
 
   return 'issues' in parsed ? parsed.issues : [];
 }
@@ -223,8 +223,8 @@ function listedRepos(value: unknown, harnesses: HarnessDeclarations): RepoEntry[
   return 'errors' in parsed ? [] : parsed.settings.repos;
 }
 
-/** Why each plugin the settings name failed to load: a warning, because the rest of the file loads and only that plugin's sources stay off ({@link sourceIssues}). */
-const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors.map((message) => ({ path: 'plugins', message, scope: 'warning' }));
+/** Why each plugin the settings name failed to load, and its keys' issues: warnings on that plugin, because the rest of the file loads and only that plugin's sources stay off ({@link sourceIssues}). */
+const pluginIssues = (plugins: PluginSet): Issue[] => plugins.errors;
 
 /**
  * Every error the server would report for these settings, with the settings `harnesses` declare: the file's own, which reject it whole, then the keys of each source
@@ -326,8 +326,8 @@ export function readSettingsFile(configDir: string): SettingsFile {
   }
 }
 
-/** The plugin paths a settings value names, or null when it is not valid settings. */
-export function pluginPaths(value: unknown, harnesses: HarnessDeclarations): string[] | null {
+/** The plugins a settings value names, or null when it is not valid settings. */
+export function pluginEntries(value: unknown, harnesses: HarnessDeclarations): PluginEntry[] | null {
   const parsed = parseSettings(JSON.stringify(value), harnesses);
 
   return 'errors' in parsed ? null : parsed.settings.plugins;
@@ -344,8 +344,8 @@ export function readSettingsText(configDir: string): SettingsText {
   }
 }
 
-/** The plugin paths settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. */
-export function filePluginPaths(read: SettingsText, harnesses: HarnessDeclarations): string[] | null {
+/** The plugins settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. */
+export function filePluginEntries(read: SettingsText, harnesses: HarnessDeclarations): PluginEntry[] | null {
   if ('error' in read) {
     return null;
   }
@@ -355,7 +355,7 @@ export function filePluginPaths(read: SettingsText, harnesses: HarnessDeclaratio
   }
 
   try {
-    return pluginPaths(JSON.parse(read.text), harnesses);
+    return pluginEntries(JSON.parse(read.text), harnesses);
   } catch {
     return null;
   }

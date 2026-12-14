@@ -8,6 +8,7 @@ import type { ConnectionView, DotView } from './connectionView.js';
 import type { Environment, PageKey } from './environment.js';
 import { environmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
+import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
 import type { Store } from '../shell/store.js';
 
 interface PageConnection {
@@ -23,6 +24,8 @@ interface PageConnection {
   readonly capabilities: readonly string[];
   /** Its icon, from its last ping or `hello`; the default before either. */
   readonly icon: EnvironmentIcon;
+  /** The plugins its last `hello` listed; none before one. */
+  readonly plugins: readonly PluginSlots[];
 }
 
 export interface ConnectionSliceDeps extends Omit<ConnectionDeps, 'changed' | 'environment' | 'open' | 'event'> {
@@ -70,7 +73,7 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
     let last: PageConnection | undefined;
     const own = (): PageConnection => (last = slice.get().get(environment.address) ?? last)!;
 
-    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id, capabilities: [], icon: connection.icon }));
+    slice.set(new Map(slice.get()).set(environment.address, { view: viewOf(connection), connected: false, key: null, id: environment.id, capabilities: [], icon: connection.icon, plugins: [] }));
 
     // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the
     // watchdog: in a task of its own, so the commands the page's other listeners send for the same event go first, with the page key of the
@@ -106,6 +109,8 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
       capabilities: (): readonly string[] => own().capabilities,
       /** The icon the environment shows for itself, beside its name. */
       icon: (): EnvironmentIcon => own().icon,
+      /** The plugins the environment loaded, as its last `hello` listed them. */
+      plugins: (): readonly PluginSlots[] => own().plugins,
       /** Whether the page is the environment's own page on its computer, which may pair devices and open VS Code: as its server last said, else by the page's address. */
       local: (): boolean => own().view.local ?? environment.local,
       /** Runs `listener` after each change of this connection, its page key or whether commands can go. */
@@ -116,16 +121,18 @@ export function connectionSlices(store: Store, deps: ConnectionSliceDeps) {
 
       // ---- Operations ----
       /** The stream's `hello` came: its page key, the environment's ID and its icon, when it names them, and commands can go. */
-      hello: (key: string | undefined, id?: string, icon?: string): void => {
+      hello: (key: string | undefined, id?: string, icon?: string, plugins?: readonly PluginSlots[]): void => {
         // A later ping keeps the icon `hello` gave.
         connection.icon = icon === undefined ? connection.icon : environmentIcon(icon);
-        update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, id: id ?? before.id, icon: connection.icon, connected: true }));
+        update((before) => ({ ...before, key: key === undefined || key === before.key?.value ? before.key : { environment, value: key }, id: id ?? before.id, icon: connection.icon, connected: true, plugins: plugins ?? before.plugins }));
       },
       /** Shows the icon this page just chose for the environment, before its next ping or `hello` names it. */
       iconChosen: (icon: EnvironmentIcon): void => {
         connection.icon = icon;
         update((before) => ({ ...before, icon }));
       },
+      /** The environment's plugins after a reload of its settings.json. */
+      pluginsChanged: (plugins: readonly PluginSlots[]): void => update((before) => ({ ...before, plugins })),
       /** A command answered 401: the sign-in may have gone with the stream still open, so the connection asks the server. */
       check: (): void => connection.check(),
       start: (): void => connection.start(),

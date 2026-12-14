@@ -1,6 +1,7 @@
 // The list: its groups and rows, the list's focus and Tab stop, each row's menu, its controls and their forms, and the
 // drawer it is outside the phone's layout. The page reaches it through what `listFeature` returns.
 import { mainViews } from '../shell/mainView.js';
+import type { PluginApps } from '../plugins/pluginApps.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { ListRow } from './listState.js';
 import { ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
@@ -90,6 +91,8 @@ export interface ListOwners {
   settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'close'>;
   worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get'>;
+  /** The plugins' apps, whose buttons the strip draws after the status groups. */
+  apps: Pick<PluginApps, 'apps' | 'shown' | 'open' | 'close'>;
   /**
    * The drafts in the conversation's place: the list header's New session draft, its row, which shows it, and a pool ticket's start draft, by its
    * row's key, which Start with options… on a pool row opens; a pool ticket shown ends either.
@@ -100,14 +103,14 @@ export interface ListOwners {
 /** The list as the page composes it, with what the page runs of it. */
 export function listFeature(ports: ListPorts, owners: ListOwners) {
   const { store, root, list, signal, now } = ports;
-  const { list: listed, starting, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees, newSession } = owners;
+  const { list: listed, starting, session, connection, selection, rowControl, search, layout, links, selecting, documents, opened, history, cards, toast, settings, held, worktrees, apps, newSession } = owners;
   const pool = links.pool;
   const groups = listGroups(store);
   const itemNumbers = store.own<'showItemNumbers', boolean>('showItemNumbers', device.read(ITEM_NUMBERS_KEY) === '1');
   const projectBadges = store.own<'showProjectBadges', boolean>('showProjectBadges', device.read(PROJECT_BADGES_KEY) !== '0');
   const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
-  const views = mainViews({ settings, held, worktrees });
+  const views = mainViews({ settings, held, worktrees, apps });
   const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
   /** A row by its key: the list's, else a Done row a search found further back, which names its environment too. */
@@ -612,6 +615,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         else views.show(null, () => openGroup(key, away !== null));
       },
       shown: views.shown(),
+      apps: apps.apps(),
       onToggle: (view) => {
         drawer.close();
         views.toggle(view);

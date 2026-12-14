@@ -3,7 +3,7 @@ import type { FSWatcher } from 'node:fs';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
-import { configOf, filePluginPaths, readSettingsText, repoFolderIssues } from './config.js';
+import { configOf, filePluginEntries, readSettingsText, repoFolderIssues } from './config.js';
 import type { Config, SettingsText } from './config.js';
 import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 
@@ -43,7 +43,7 @@ export class ConfigService {
     // Read until the file is the same after its plugins import, so the plugins and settings agree; the watcher starts later, so it would not
     // tell of a change made meanwhile.
     for (;;) {
-      await deps.plugins.use(filePluginPaths(read, deps.harnesses) ?? []);
+      await deps.plugins.use(filePluginEntries(read, deps.harnesses) ?? []);
 
       const again = readSettingsText(deps.configDir);
 
@@ -128,7 +128,7 @@ export class ConfigService {
     this.pending = setTimeout(async () => {
       // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
       const read = readSettingsText(this.deps.configDir);
-      const paths = filePluginPaths(read, this.deps.harnesses);
+      const paths = filePluginEntries(read, this.deps.harnesses);
       const resolved = paths === null ? this.deps.plugins.current : await this.deps.plugins.resolve(paths);
 
       // The file changed while the plugins were imported; the change's own reload applies the newer file.

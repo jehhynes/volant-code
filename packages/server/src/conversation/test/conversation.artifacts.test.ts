@@ -164,7 +164,7 @@ describe('ConversationService artifacts', () => {
     const served = (name: string) => {
       const file = onWorkItem(scopes, mine.key, (scope) => service.artifactFile(scope, name));
 
-      if (file?.fd !== undefined) {
+      if (file !== null && 'fd' in file) {
         closeSync(file.fd);
       }
 
@@ -538,7 +538,7 @@ describe('the web page in the window scope rule', () => {
     const served = (name: string) => {
       const file = onWorkItem(scopes, page.key, (scope) => service.artifactFile(scope, name));
 
-      if (file?.fd !== undefined) {
+      if (file !== null && 'fd' in file) {
         closeSync(file.fd);
       }
 

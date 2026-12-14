@@ -8,6 +8,8 @@ import { WorkItemIcon } from '../shell/workItemIcon.js';
 import { rowKey } from './listState.js';
 import type { RowIcons } from './list.js';
 import type { MainView } from '../shell/mainView.js';
+import { AppIcon } from '../plugins/pluginApps.js';
+import type { PluginApp } from '../plugins/pluginApps.js';
 
 /** The status groups shown in the icon strip, in sidebar fallback order, with fallback titles and codicon glyphs. */
 export const STRIP_GROUPS = [
@@ -192,9 +194,11 @@ export interface StatusIconStripProps {
   shown?: MainView | null | undefined;
   /** A main view's button: shows the view, or closes it while it shows; without it the strip has no bottom group. */
   onToggle?: ((view: MainView) => void) | undefined;
+  /** The plugins' apps, each a button after the status groups. */
+  apps?: readonly PluginApp[] | undefined;
 }
 
-export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle, apps = [] }: StatusIconStripProps): VNode {
   const workItemsActive = shown === null;
   const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
 
@@ -246,6 +250,15 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
           </button>
         );
       })}
+      {/* The plugins' apps, after a rule, so they do not read as status groups. */}
+      {onToggle === undefined || apps.length === 0 ? null : <div class="icon-strip-rule" aria-hidden="true"></div>}
+      {onToggle === undefined
+        ? null
+        : apps.map(({ id, name, icon }) => (
+            <button type="button" key={`app:${id}`} class={`icon-strip-button icon-strip-app${shown === `app:${id}` ? ' active' : ''}`} data-action="icon-strip-app" data-app={id} aria-label={name} title={name} aria-pressed={shown === `app:${id}`} onClick={() => onToggle(`app:${id}`)}>
+              <AppIcon icon={icon} />
+            </button>
+          ))}
       {onToggle === undefined ? null : (
         <div class="icon-strip-bottom">
           {VIEW_BUTTONS.map(({ view, title, icon }) => (
@@ -273,12 +286,14 @@ export interface PhoneNavBarProps {
   active: MainView | 'work';
   onWorkItems(): void;
   onShow(view: MainView): void;
+  /** One plugin's app, whose button follows Work items. */
+  app?: PluginApp | null | undefined;
 }
 
-/** The sticky bottom navigation bar in the phone layout: Work items, then the main views. */
-export function PhoneNavBar({ active, onWorkItems, onShow }: PhoneNavBarProps): VNode {
+/** The sticky bottom navigation bar in the phone layout: Work items, one plugin's app, then the main views. */
+export function PhoneNavBar({ active, onWorkItems, onShow, app = null }: PhoneNavBarProps): VNode {
   const button = (view: MainView | 'work', title: string, icon: VNode, onClick: () => void): VNode => (
-    <button type="button" key={view} class={`bottom-bar-button${active === view ? ' active' : ''}`} data-action={`bottom-bar-${view}`} aria-label={title} title={title} aria-current={active === view ? 'page' : undefined} onClick={onClick}>
+    <button type="button" key={view} class={`bottom-bar-button${view.startsWith('app:') ? ' bottom-bar-app' : ''}${active === view ? ' active' : ''}`} data-action={`bottom-bar-${view.startsWith('app:') ? 'app' : view}`} aria-label={title} title={title} aria-current={active === view ? 'page' : undefined} onClick={onClick}>
       {icon}
       <span class="bottom-bar-label">{title}</span>
     </button>
@@ -287,6 +302,7 @@ export function PhoneNavBar({ active, onWorkItems, onShow }: PhoneNavBarProps): 
   return (
     <>
       {button('work', 'Work items', <WorkItemIcon />, onWorkItems)}
+      {app === null ? null : button(`app:${app.id}`, app.name, <AppIcon icon={app.icon} />, () => onShow(`app:${app.id}`))}
       {VIEW_BUTTONS.map(({ view, title, icon }) => button(view, title, <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>, () => onShow(view)))}
     </>
   );

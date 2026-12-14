@@ -35,15 +35,16 @@ async function open(plugins = new PluginRegistry(temp.home, undefined, BUILT_IN_
 
 describe('ConfigService.open', () => {
   it('imports the plugins the file names, then loads its settings with them, warning of a listed folder without a checkout', async () => {
-    mkdirSync(join(temp.home, 'plugins'));
+    mkdirSync(join(temp.home, 'plugins', 'board'), { recursive: true });
+    writeFileSync(join(temp.home, 'plugins', 'board', 'volant-plugin.json'), JSON.stringify({ id: 'board', name: 'Board', version: '1.0.0', protocol: 1, server: 'server.mjs' }));
     writeFileSync(
-      join(temp.home, 'plugins', 'board.mjs'),
-      `export default { kind: 'board', label: 'Board', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, ` +
-        `describe: () => ({ defaultRepository: null, labels: [], claims: [] }), create: (name) => ({ name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) };`,
+      join(temp.home, 'plugins', 'board', 'server.mjs'),
+      `export default { sources: [{ kind: 'board', label: 'Board', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, ` +
+        `describe: () => ({ defaultRepository: null, labels: [], claims: [] }), create: (name) => ({ name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) }] };`,
     );
     const app = join(temp.home, 'no-checkout').replaceAll('\\', '/');
 
-    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: ['~/plugins/board.mjs'], projects: { app: { name: 'App' } }, sources: { board: { projectKey: 'app' } }, repos: [{ name: 'app', folder: app, projectKey: 'app' }] }));
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: { board: { path: '~/plugins/board' } }, projects: { app: { name: 'App' } }, sources: { board: { projectKey: 'app' } }, repos: [{ name: 'app', folder: app, projectKey: 'app' }] }));
     const config = (await open()).current();
 
     expect(config).toMatchObject({ settingsError: null, settings: { sources: { board: { kind: 'board' } } } });
@@ -52,11 +53,11 @@ describe('ConfigService.open', () => {
   });
 
   it('loads the rest of the file at startup when a plugin folder is missing, warning of it', async () => {
-    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: ['~/missing/index.mjs'], sessions: { concurrency: 3 }, projects: { app: { name: 'App' } }, sources: { board: { projectKey: 'app' } } }));
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: { board: { path: '~/missing' } }, sessions: { concurrency: 3 }, projects: { app: { name: 'App' } }, sources: { board: { projectKey: 'app' } } }));
     const config = (await open()).current();
 
     expect(config).toMatchObject({ settingsError: null, settings: { sessions: { concurrency: 3 }, sources: { board: { kind: 'board' } } } });
-    expect(config.settingsWarnings).toEqual([expect.stringMatching(/^plugins: ~\/missing\/index\.mjs: it could not be loaded: /)]);
+    expect(config.settingsWarnings).toEqual(['plugins.board: no volant-plugin.json at ~/missing.']);
     expect(logs).toContain(`settings: settings.json: ${config.settingsWarnings[0]}`);
   });
 

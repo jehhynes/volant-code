@@ -50,6 +50,19 @@ export interface EditorConfig {
   namesRepository?: Readonly<Record<string, boolean>>;
   /** This environment, for the page on the server's computer only, which alone edits the projects. */
   environment?: EnvironmentInfo;
+  /** The plugins settings.json names, which Settings › Plugins lists. */
+  plugins?: readonly PluginInfo[];
+}
+
+/** A plugin as Settings › Plugins shows it: its manifest's name and version, what it adds, its problem, and its fields. */
+export interface PluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  /** What it adds, in words, such as `Source kind Forum`, `App`, `Routes`. */
+  adds: readonly string[];
+  problem: string | null;
+  fields: readonly Field[];
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -146,6 +159,13 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
       : [],
     repoBranches: record(body['repoBranches'], strings),
     namesRepository: record(body['namesRepository'], (entry) => entry === true),
+    plugins: Array.isArray(body['plugins'])
+      ? body['plugins'].flatMap((entry) =>
+          isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
+            ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']) }]
+            : [],
+        )
+      : [],
     ...(environmentInfo(body['environment']) ?? {}),
   };
 }

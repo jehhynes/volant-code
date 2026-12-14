@@ -26,6 +26,11 @@ import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { HeaderDialog } from '../list/headerDialog.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
+import { AppHead, AppPane } from '../plugins/pluginApps.js';
+import type { PluginApps } from '../plugins/pluginApps.js';
+import type { FrameActions } from '../plugins/pluginFrame.js';
+import { appOf } from './mainView.js';
+import type { Toast } from './toast.js';
 import { PhoneNavBar } from '../list/iconStrip.js';
 import { ListHeader } from '../list/listHeader.js';
 import type { ListHeaderProps } from '../list/listHeader.js';
@@ -87,6 +92,8 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   readonly settings: Pick<Settings, 'open' | 'requestClose' | 'isOpen' | 'drill' | 'SideHead' | 'SideNav' | 'MainHead' | 'MainBody'>;
   /** The worktree browser, in the list's column and the conversation's place while open. */
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get' | 'back' | 'SideHead' | 'List' | 'MainBody'>;
+  /** The plugins' apps, whose view takes the page beside the icon strip. */
+  readonly apps: PluginApps;
 };
 
 /** The owners whose selectors the tree draws and whose commands its controls and its effects call. */
@@ -125,6 +132,8 @@ export interface PageTreeOwners {
   /** Mermaid's diagrams in Markdown output, none without Mermaid, and what a link in Markdown output opens. */
   readonly diagrams: Diagrams | null;
   readonly markdownLinks: MarkdownLinks;
+  /** Says a plugin frame's text was copied, or why not. */
+  readonly toast: Pick<Toast, 'show'>;
 }
 
 /** What the tree reads of the page's environment. */
@@ -337,6 +346,24 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ];
     }
 
+    if (appOf(view) !== null) {
+      const client = header.apps.client();
+      const actions: FrameActions = {
+        // A work item of the frame's own environment.
+        openWorkItem: (workItemId) => list.views.show(null, () => void selecting.select(workItemId, null, false, client.environment.own ? null : client.environment.address)),
+        openSettings: () => header.settings.open(`plugin:${appOf(view)}`),
+        copy: (text) => void navigator.clipboard?.writeText(text).then(() => owners.toast.show('Copied.', 'info'), () => owners.toast.show('The text was not copied: the browser refused.')),
+      };
+
+      return [
+        ...listHeaderTree(),
+        createPortal(barFrame(h(AppHead, { apps: header.apps }) as VNode), hosts.head),
+        createPortal(null, hosts.detailHead),
+        createPortal(null, hosts.note),
+        panesTree({ id: `app ${appOf(view)}`, classes: ['plugin-app-pane'], content: h(AppPane, { apps: header.apps, projects: listed.checked(), actions }) }, null),
+      ];
+    }
+
     if (view === 'task-manager') {
       return tree(
         barFrame(renderTaskManagerHeader(header.held, switcher())),
@@ -424,6 +451,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['item-opening', pending !== null],
       ['dictating', composer.dictating()],
       ['worktrees-open', view === 'worktrees'],
+      ['app-open', appOf(view) !== null],
       ['off-conversation', view !== null || composer.hidden()],
       ['hold-talk-on', owners.holdTalk.present()],
       ['work-item-open', view === null && layout.workItemOpen()],
@@ -442,10 +470,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return h(PhoneNavBar, {
       active: views.shown() ?? 'work',
+      app: header.apps.apps()[0] ?? null,
       onWorkItems: () => {
         const away = views.shown();
 
-        views.show(null, () => (away === 'settings' || away === 'task-manager' || !layout.listing()) && browsing.showList());
+        views.show(null, () => ((away !== null && away !== 'worktrees') || !layout.listing()) && browsing.showList());
       },
       // Worktrees again from a worktree goes back to the list.
       onShow: (view) => (view === 'worktrees' && views.shown() === 'worktrees' ? header.worktrees.back() : views.show(view)),

@@ -1,5 +1,5 @@
 import { BUILT_IN_HARNESSES } from './harnesses.js';
-import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
+import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, writeSourcePlugin } from './sourcePlugins.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Store } from '../db/store.js';
@@ -225,8 +225,8 @@ describe('stopping the server', () => {
 
     shared.acmeGate = gate.promise;
     mkdirSync(join(temp.home, 'plugins'), { recursive: true });
-    writeFileSync(join(temp.home, 'plugins', 'slow.mjs'), 'globalThis.acmeImporting = true; await globalThis.acmeGate; export default {};');
-    writeSettings({ plugins: ['~/plugins/slow.mjs'] });
+    writeSourcePlugin(join(temp.home, 'plugins', 'slow'), 'globalThis.acmeImporting = true; await globalThis.acmeGate; export default {};');
+    writeSettings({ plugins: { slow: { path: '~/plugins/slow' } } });
 
     try {
       await until(() => (shared.acmeImporting === true ? true : null));

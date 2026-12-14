@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import { checkErrors, loadConfig } from '../config.js';
-import { PluginRegistry } from '../../sources/plugins.js';
+import { MANIFEST, PluginRegistry } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { tempHome } from '../../test/helpers.js';
@@ -54,9 +54,9 @@ const CASES: Record<string, Record<string, unknown>> = {
   'schedule missing playbook': { repos: REPOS, schedules: { daily: without(SCHEDULE, 'playbook') }, playbooks: { 'ops:report': REPORT } },
   'schedule at not text': { repos: REPOS, schedules: { daily: { ...SCHEDULE, at: 9 } }, playbooks: { 'ops:report': REPORT } },
   'schedule unknown key': { repos: REPOS, schedules: { daily: { ...SCHEDULE, hour: 9 } }, playbooks: { 'ops:report': REPORT } },
-  'message-alone plugin valid': { plugins: ['D:/plugins/forum.js'], sources: { forum: FORUM_OPTIONS } },
-  'message-alone plugin missing userId': { plugins: ['D:/plugins/forum.js'], sources: { forum: without(FORUM_OPTIONS, 'userId') } },
-  'message-alone plugin limit not a number': { plugins: ['D:/plugins/forum.js'], sources: { forum: { ...FORUM_OPTIONS, limit: 'many' } } },
+  'message-alone plugin valid': { plugins: { forum: { path: '~/plugins/forum' } }, sources: { forum: FORUM_OPTIONS } },
+  'message-alone plugin missing userId': { plugins: { forum: { path: '~/plugins/forum' } }, sources: { forum: without(FORUM_OPTIONS, 'userId') } },
+  'message-alone plugin limit not a number': { plugins: { forum: { path: '~/plugins/forum' } }, sources: { forum: { ...FORUM_OPTIONS, limit: 'many' } } },
 };
 
 /** A plugin module's source kind whose check gave a message alone, which Settings placed at the declared field the message named. */
@@ -96,8 +96,11 @@ describe('source kinds’ own keys', () => {
   it.each(Object.keys(CASES))('%s: loads the recorded values and gives the recorded issues at the recorded paths', async (name) => {
     const value = inProject(CASES[name]!);
     const dir = join(temp.home, '.volant');
-    const registry = new PluginRegistry(temp.home, async () => ({ default: FORUM }), BUILT_IN_PLUGINS);
-    const plugins = await registry.use((value['plugins'] as string[] | undefined) ?? []);
+    const registry = new PluginRegistry(temp.home, async () => ({ default: { sources: [FORUM] } }), BUILT_IN_PLUGINS);
+
+    mkdirSync(join(temp.home, 'plugins', 'forum'), { recursive: true });
+    writeFileSync(join(temp.home, 'plugins', 'forum', MANIFEST), JSON.stringify({ id: 'forum', name: 'Forum', version: '1.0.0', protocol: 1, server: 'server.js' }));
+    const plugins = await registry.use(value['plugins'] === undefined ? [] : [{ id: 'forum', path: '~/plugins/forum', options: {} }]);
 
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(value));

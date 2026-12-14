@@ -75,6 +75,28 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(other.find((field) => field.path === 'model')?.kind).toBe('model');
   });
 
+  it("lists the plugins under All projects, each page with its problem and its own fields, a key's warning on its field and not in the bar", () => {
+    const plugins = [
+      { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['App'], problem: null, fields: [{ key: 'days', label: 'Days to show', type: 'integer', default: 7 }, { key: 'token', label: 'Token', type: 'text', advanced: true }] },
+      { id: 'notes', name: 'notes', version: '', adds: [], problem: 'no volant-plugin.json at ~/notes.', fields: [] },
+    ];
+    const state = new EditorState(parseConfig(config({ plugins: { 'week-log': { path: '~/week-log', days: 0 }, notes: { path: '~/notes' } } }, { plugins })));
+    const warning = (path: string, message: string): Issue => ({ path, message, scope: 'warning' });
+
+    state.issues = [warning('plugins.week-log.days', 'plugins.week-log.days must be a whole number in its range.'), warning('plugins.notes', 'plugins.notes: no volant-plugin.json at ~/notes.'), warning('plugins', 'plugins now maps each plugin\'s ID to its folder.')];
+    const plugin = nav(state).find((category) => category.label === 'All projects')!.entries.find((entry) => entry.key === 'plugins')!;
+
+    expect([plugin.page, plugin.children!.map((entry) => [entry.page, entry.label, entry.note ?? null])]).toEqual(['plugins', [['plugin:week-log', 'Week log', null], ['plugin:notes', 'notes', 'Problem']]]);
+    state.page = 'plugin:week-log';
+    const weekLog = pageView(state);
+
+    expect(weekLog.sections.map((section) => [section.heading, section.fields.map((one) => [one.field.path, one.errors])])).toEqual([['', [['plugins.week-log.days', ['Use a whole number in its range.']]]], ['Advanced', [['plugins.week-log.token', []]]]]);
+    state.page = 'plugin:notes';
+    expect([pageView(state).notes, pageView(state).sections, pageView(state).message]).toEqual([['No volant-plugin.json at ~/notes.'], [], null]);
+    // A plugin's issues show on its page; the old list's, which no page shows, stays in the bar.
+    expect(state.warnings).toEqual(["plugins now maps each plugin's ID to its folder."]);
+  });
+
   it('places an issue at its path, or for a source or schedule at the first field under it, and none for a key no field edits', () => {
     const state = new EditorState(parseConfig(config({ sources: { github: {} } })));
     const paths = sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.path));

@@ -16,6 +16,7 @@ import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { LinksBlock, type LinkState } from './pages/links.js';
 import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
+import { PluginsBlock } from './pages/plugins.js';
 import { EnvironmentBlock } from './pages/environmentRow.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
@@ -657,6 +658,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
+          {section.block === 'plugins' ? <PluginsBlock state={state} on={on} /> : null}
           {section.block === 'background' && section.scheme !== undefined ? <BackgroundBlock state={state} scheme={section.scheme} background={view.background[section.scheme]} fields={section.fields} on={on} /> : null}
         </div>
       </section>

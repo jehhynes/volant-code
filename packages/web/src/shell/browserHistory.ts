@@ -11,6 +11,7 @@ import { device } from './deviceStorage.js';
 import { isPhone } from './layout.js';
 import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
+import type { PluginApps } from '../plugins/pluginApps.js';
 import type { MainView } from './mainView.js';
 import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, startRoute, viewEntry, viewState, worktreesEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
@@ -39,6 +40,8 @@ export interface BrowserHistoryOwners {
   readonly settings: Pick<Settings, 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
   readonly choice: Pick<TabChoice, 'main' | 'side'>;
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'get' | 'subscribe' | 'show' | 'close' | 'back'>;
+  /** The plugins' apps, whose view has an address and, on a phone, a history entry of its own. */
+  readonly apps: Pick<PluginApps, 'shown' | 'open' | 'close' | 'client' | 'subscribe'>;
   /** The opening the page draws; null with none. */
   opening(): Opening | null;
   /** Shows the tab the route waiting names for the work item shown (workItemTabs.ts). */
@@ -65,7 +68,7 @@ export interface BrowserHistory {
  * the browser's history until `signal` aborts; `hosts` are where a swipe right goes back.
  */
 export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'main' | 'side'>, owners: BrowserHistoryOwners, signal: AbortSignal): BrowserHistory {
-  const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice, worktrees } = owners;
+  const { layout, selection, session, opened, routing, selecting, pool, held, settings, choice, worktrees, apps } = owners;
   const wanted = (): number | null => selection.wanted();
   /** The ID a route names the shown environment by, null for the page's own. */
   const wantedId = (): string | null => owners.environments.routeId(selection.wantedEnvironment());
@@ -121,6 +124,12 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       return routeHash({ w: null, t: null, worktrees: { path: worktrees.get().selected, environment: worktrees.get().environment } });
     }
 
+    if (apps.shown() !== null) {
+      const client = apps.client();
+
+      return routeHash({ w: null, t: null, app: { id: apps.shown()!, environment: client.environment.own ? null : owners.environments.routeId(client.environment.address) } });
+    }
+
     if (layout.listing()) {
       return LIST_HASH;
     }
@@ -147,8 +156,8 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
     keptRoute = hash;
 
-    // The worktree browser's address is the address's alone; the device keeps the work item it showed, for an installed app.
-    if (parseRoute(hash).worktrees !== undefined) {
+    // The worktree browser's and an app's address is the address's alone; the device keeps the work item it showed, for an installed app.
+    if (parseRoute(hash).worktrees !== undefined || parseRoute(hash).app !== undefined) {
       if (location.hash !== hash) {
         history.replaceState(history.state, '', hash);
       }
@@ -196,10 +205,13 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       return;
     }
 
-    if (held.isOpen()) {
-      held.close(true);
+    if (held.isOpen() || apps.shown() !== null) {
+      const view = viewEntry(history.state);
 
-      if (viewEntry(history.state) === 'task-manager' && !viewBackPending) {
+      if (held.isOpen()) held.close(true);
+      else apps.close();
+
+      if (view !== null && view !== 'settings' && !viewBackPending) {
         viewBackPending = true;
         history.back();
       }
@@ -224,6 +236,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       held.close(false);
     }
 
+    apps.close();
     layout.chooseList(true);
     owners.focusAfterDraw(() => hosts.list.querySelector<HTMLElement>('.row.selected'));
 
@@ -362,6 +375,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   };
 
   signal.addEventListener('abort', held.subscribe((next, before) => next.open && !before.open && enterView('task-manager')));
+  signal.addEventListener('abort', apps.subscribe((next, before) => next !== null && next.id !== before?.id && enterView(`app:${next.id}`)));
   // Settings also drills up on the browser's back, and closing it directly (X, Escape, Save, Discard) pops its entry once any synchronous
   // tab-switch handler has run.
   signal.addEventListener(
@@ -385,7 +399,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
    * not open yet, so the work item opens once it is.
    */
   const applyRoute = (route: Route, cause: 'start' | 'popstate'): void => {
-    const named = route.worktrees !== undefined ? (route.worktrees.environment ?? null) : (route.e ?? null);
+    const named = route.worktrees !== undefined ? (route.worktrees.environment ?? null) : route.app !== undefined ? (route.app.environment ?? null) : (route.e ?? null);
 
     // An environment the page's own environment lists is reached only after its first `hello`, which applies the first route then (`listed`).
     unreached = cause === 'start' && named !== null && owners.environments.byId(named) === null ? route : null;
@@ -395,11 +409,21 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     }
 
     if (route.worktrees !== undefined) {
+      apps.close();
       worktrees.show(route.worktrees.path, route.worktrees.environment ?? null);
       return;
     }
 
     worktrees.close();
+
+    if (route.app !== undefined) {
+      const environment = route.app.environment == null ? null : owners.environments.byId(route.app.environment);
+
+      apps.open(route.app.id, environment === null || environment.environment.own ? null : environment.environment.address);
+      return;
+    }
+
+    apps.close();
 
     // Another environment's work item opens only in an environment this page reaches.
     const environment = route.e == null ? null : owners.environments.byId(route.e);
@@ -525,6 +549,18 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
+      if (apps.shown() !== null && viewEntry(event.state) !== `app:${apps.shown()}`) {
+        apps.close();
+        afterOverlay(event.state);
+        return;
+      }
+
+      // Forward to an app's entry opens it again, in the environment its address names.
+      if (viewEntry(event.state)?.startsWith('app:') === true && apps.shown() === null) {
+        applyRoute(parseRoute(location.hash), 'popstate');
+        return;
+      }
+
       // Back out of a worktree shows the browser's list, and Back from it closes the browser; forward selects the worktree again.
       if (worktrees.isOpen()) {
         if (browsed !== null) {
@@ -584,7 +620,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       root,
       host: hosts.main,
       under: hosts.side,
-      enabled: () => isPhone() && !settings.isOpen() && (!layout.listing() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null)) && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
+      enabled: () => isPhone() && !settings.isOpen() && (!layout.listing() || held.isOpen() || apps.shown() !== null || (worktrees.isOpen() && worktrees.get().selected !== null)) && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
       back,
       reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),

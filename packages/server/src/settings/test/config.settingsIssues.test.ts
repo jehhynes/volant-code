@@ -7,6 +7,7 @@ import type { SourcePlugin } from '@volant/domain/contract/source';
 import { checkErrors, loadConfig, sourceIssues } from '../config.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { pluginSet } from '../../sources/plugins.js';
+import { loadedPlugin } from '../../test/sourcePlugins.js';
 import { tempHome } from '../../test/helpers.js';
 
 /**
@@ -47,8 +48,8 @@ const FORUM: SourcePlugin = {
 };
 
 const PLUGINS = {
-  forum: () => pluginSet([['D:/plugins/forum.js', { plugin: FORUM }]], BUILT_IN_PLUGINS),
-  broken: () => pluginSet([['D:/plugins/forum.js', { error: 'it could not be loaded: Cannot find module.' }]], BUILT_IN_PLUGINS),
+  forum: () => pluginSet([loadedPlugin('forum', [FORUM])], BUILT_IN_PLUGINS),
+  broken: () => pluginSet([loadedPlugin('forum', 'it could not be loaded: Cannot find module.')], BUILT_IN_PLUGINS),
 };
 
 let temp: ReturnType<typeof tempHome>;

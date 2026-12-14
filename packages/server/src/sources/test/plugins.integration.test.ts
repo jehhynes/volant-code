@@ -23,9 +23,10 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     { key: 'payload', label: 'Ticket file', type: 'path' },
   ];
   // The module's file reader is a test-owned transport stub; all server consumers remain real.
-  writeFileSync(join(dir, 'acme.mjs'), `
+  writeFileSync(join(dir, 'volant-plugin.json'), JSON.stringify({ id: 'acme', name: 'Acme', version: '1.0.0', protocol: 1, server: 'server.mjs' }));
+  writeFileSync(join(dir, 'server.mjs'), `
     import { readFileSync } from 'node:fs';
-    export default {
+    export default { sources: [{
       kind: 'acme', label: 'Acme requests',
       settings: {
         fields: ${JSON.stringify(fields)},
@@ -37,13 +38,13 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
         poll: async () => JSON.parse(readFileSync(options.payload, 'utf8')),
         context: async (ticket) => ({ context: 'Acme request ' + ticket.sourceKey })
       })
-    };
+    }] };
   `);
   const assigned: PolledTicket = { sourceKey: 'a', ref: 'A-a', repo: '', sourceId: null, title: 'Assigned request', url: 'https://acme.example/requests/a', assigned: true, pool: false, sortAt: null, enteredAt: null };
   const pooled: PolledTicket = { ...assigned, sourceKey: 'b', ref: 'A-b', title: 'Pool request', url: 'https://acme.example/requests/b', assigned: false, pool: true };
   writeFileSync(payload, JSON.stringify({ tickets: [assigned, pooled] }));
   const settings = {
-    plugins: ['~/plugins/acme.mjs'],
+    plugins: { acme: { path: '~/plugins' } },
     projects: { acme: { name: 'Acme' } },
     sources: { requests: { projectKey: 'acme', kind: 'acme', queue: 'inbox', payload, triagePlaybook: 'triage:requests' } },
     playbooks: {

@@ -1,5 +1,5 @@
 import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
-import type { EnvironmentInfo, Json } from '@volant/shared/routes/settingsRoutes';
+import type { EnvironmentInfo, Json, PluginInfo } from '@volant/shared/routes/settingsRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
@@ -9,8 +9,8 @@ import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
-import type { PluginRegistry } from '../sources/plugins.js';
-import { checkIssues, pluginPaths, readSettingsFile, saveSettings } from './config.js';
+import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
+import { checkIssues, pluginEntries, readSettingsFile, saveSettings } from './config.js';
 import { repoBaseIssues, repoBranches } from './repoBases.js';
 import type { Git } from '../git/command.js';
 import type { Config } from './config.js';
@@ -36,6 +36,8 @@ export interface SettingsRoutesDeps {
   git?: Git;
   /** The store Rename key writes the tickets' project in, and how it puts the renamed settings in force. */
   rename: Pick<ProjectRenameDeps, 'store' | 'loadNow' | 'environment'>;
+  /** What Settings › Plugins lists of the plugins in force; none when left out. */
+  pluginInfos?: () => PluginInfo[];
 }
 
 /** A page of an earlier build reads and writes settings.json in its earlier shape, so its Settings editor is refused until it reloads. */
@@ -47,8 +49,9 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename }: SettingsRoutesDeps): RouteHandler[] {
-  const remoteAllow = buildRemoteAllowTree(harnesses);
+export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos }: SettingsRoutesDeps): RouteHandler[] {
+  // A plugin's fields come with the plugins in force, so the tree is built for each request.
+  const remoteAllow = () => buildRemoteAllowTree(harnesses, plugins.current);
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
@@ -61,7 +64,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
       }
 
       const file = readSettingsFile(configDir);
-      const settings = context.remote && isPlainObject(file.value) ? { ...file, value: projectRemote(file.value, remoteAllow) } : file;
+      const settings = context.remote && isPlainObject(file.value) ? { ...file, value: projectRemote(file.value, remoteAllow()) } : file;
 
       return {
         status: 200,
@@ -75,6 +78,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           sourceKinds: plugins.current.all().map((plugin) => plugin.kind),
           sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
           sourceFields: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.settings.fields])),
+          plugins: pluginInfos?.() ?? [],
           inUse: openPlaybooks(snapshot()),
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
           repos: listedRepos(file.value),
@@ -90,19 +94,19 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
       }
 
       if (context.remote) {
-        if (hasDisallowedKeys(settings, remoteAllow)) {
+        if (hasDisallowedKeys(settings, remoteAllow())) {
           return LOCAL_ONLY_REPLY;
         }
 
         const onDisk = readSettingsFile(configDir).value;
-        const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow) : settings;
+        const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow()) : settings;
         // Remote checks never load plugin modules from the submitted draft; only already-stored local plugins resolve.
-        const draft = await plugins.resolve(pluginPaths(onDisk, harnesses) ?? []);
+        const draft = await plugins.resolve(pluginEntries(onDisk, harnesses) ?? []);
 
         return { status: 200, body: { issues: checkIssues(merged, harnesses, enabled(), recorded(), draft, onDisk ?? null) } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(settings, harnesses) ?? []);
+      const draft = await plugins.resolve(pluginEntries(settings, harnesses) ?? []);
       const bases = await repoBaseIssues(settings, harnesses, git);
 
       return { status: 200, body: { issues: [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases] } };
@@ -119,13 +123,13 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
       }
 
       if (context.remote) {
-        if (hasDisallowedKeys(value, remoteAllow)) {
+        if (hasDisallowedKeys(value, remoteAllow())) {
           return LOCAL_ONLY_REPLY;
         }
 
         const onDisk = readSettingsFile(configDir).value;
-        const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow) : value;
-        const draft = await plugins.resolve(pluginPaths(onDisk, harnesses) ?? []);
+        const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow()) : value;
+        const draft = await plugins.resolve(pluginEntries(onDisk, harnesses) ?? []);
         const result = saveSettings(configDir, merged, version, harnesses, enabled(), recorded(), draft);
 
         if (result.version === null) {
@@ -135,7 +139,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return { status: 200, body: { saved: true, version: result.version } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(value, harnesses) ?? []);
+      const draft = await plugins.resolve(pluginEntries(value, harnesses) ?? []);
       const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
 
       if (result.version === null) {
@@ -155,7 +159,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return { status: 409, body: { errors: [moved] } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(readSettingsFile(configDir).value, harnesses) ?? []);
+      const draft = await plugins.resolve(pluginEntries(readSettingsFile(configDir).value, harnesses) ?? []);
       const result = renameProject({ configDir, harnesses, enabled, recorded, ...rename }, draft, from, to, version);
 
       return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
@@ -171,7 +175,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return { status: 409, body: { errors: [moved] } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(readSettingsFile(configDir).value, harnesses) ?? []);
+      const draft = await plugins.resolve(pluginEntries(readSettingsFile(configDir).value, harnesses) ?? []);
       const result = removeProject({ configDir, harnesses, enabled, recorded, store: rename.store, loadNow: rename.loadNow }, draft, key, version);
 
       return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
@@ -218,7 +222,7 @@ export function autoStartSetter({ configDir, harnesses, plugins, enabled, record
       return `projects.${key!} must be an object in settings.json.`;
     }
 
-    const draft = await plugins.resolve(pluginPaths(value, harnesses) ?? []);
+    const draft = await plugins.resolve(pluginEntries(value, harnesses) ?? []);
     const result = saveSettings(configDir, next, file.version, harnesses, enabled(), recorded(), draft);
 
     return result.version === null ? result.errors.join(' ') : null;
@@ -233,18 +237,21 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Builds the allowlist matching all Settings pages visible on linked devices (everything except Devices and Advanced). */
-function buildRemoteAllowTree(harnesses: HarnessDeclarations): { [key: string]: AllowTree } {
+function buildRemoteAllowTree(harnesses: HarnessDeclarations, plugins: PluginSet): { [key: string]: AllowTree } {
   const sessions: { [key: string]: AllowTree } = {
     concurrency: true,
     autoStart: true,
   };
   // A harness's advanced fields, such as its program's path, stay local.
   const own = Object.fromEntries(harnesses.map(([id, decl]) => [id, Object.fromEntries(decl.settings.fields.filter((field) => field.advanced !== true).map((field): [string, AllowTree] => [field.key, true]))]));
+  // A plugin's own fields, never its folder, which chooses the code the server runs.
+  const pluginFields = Object.fromEntries(plugins.plugins.map((plugin) => [plugin.id, Object.fromEntries((plugin.manifest?.fields ?? []).map((field): [string, AllowTree] => [field.key, true]))]));
 
   return {
     sessions,
     models: { default: { harness: true }, generations: true },
     harnesses: own,
+    plugins: pluginFields,
     triage: true,
     sources: true,
     playbooks: true,
@@ -330,6 +337,9 @@ function mergeRemote(current: Record<string, unknown>, draft: Record<string, unk
       if (Object.hasOwn(draft, key)) {
         out[key] = clone(draft[key] as Json);
       }
+    } else if (current[key] !== undefined && !isPlainObject(current[key])) {
+      // A section the device may edit only in part, in a shape it cannot read, such as `plugins` as the list of an earlier build, stays.
+      out[key] = clone(current[key] as Json);
     } else {
       const curSub = isPlainObject(current[key]) ? current[key] : {};
       const draftSub = isPlainObject(draft[key]) ? draft[key] : {};

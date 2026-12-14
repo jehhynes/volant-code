@@ -20,13 +20,8 @@ export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handl
  * An artifact's file, or a file an artifact uses, as the server found it: its real path, its media type, whether it goes out under the sandbox,
  * and `fd`, the file opened and checked as the one found, to be read no further than its checked `size`; the router's stream closes it.
  */
-export interface ArtifactFile {
-  path: string;
-  mime: string;
-  sandboxed: boolean;
-  fd: number;
-  size: number;
-}
+/** An artifact's or a plugin frame's file: opened, read from its handle no further than its checked size, or bytes the server holds. */
+export type ArtifactFile = { path: string; mime: string; sandboxed: boolean } & ({ fd: number; size: number } | { bytes: Buffer });
 
 /**
  * A file route's answer, under its media type, inline, and under the artifacts' sandbox when its route sandboxes every file or it
@@ -98,6 +93,11 @@ export function sendArtifact(response: ServerResponse, file: ArtifactFile | null
     ...(file.sandboxed ? { 'Content-Security-Policy': `${ARTIFACT_CSP}; connect-src ${asked.files}` } : {}),
     ...(asked.origin === 'null' ? { 'Access-Control-Allow-Origin': 'null' } : {}),
   });
+
+  if ('bytes' in file) {
+    response.end(file.bytes);
+    return;
+  }
 
   if (!(file.size > 0)) {
     closeSync(file.fd);

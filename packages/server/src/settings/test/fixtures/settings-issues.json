@@ -1382,8 +1382,109 @@
   {
     "name": "invalid plugins",
     "value": {
+      "plugins": {
+        "Week Log": {
+          "path": "~/week-log"
+        },
+        "notes": {
+          "path": "D:/plugins/notes"
+        },
+        "todo": "~/todo"
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "concurrency": 2,
+          "nodePath": "node",
+          "artifactsFolder": "",
+          "autoStart": true
+        },
+        "models": {
+          "default": {
+            "harness": "claude"
+          },
+          "generations": "newest"
+        },
+        "harnesses": {
+          "claude": {
+            "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
+            "permissionMode": "auto",
+            "mode": "terminal",
+            "enabled": true,
+            "path": "",
+            "codeMode": false
+          },
+          "codex": {
+            "enabled": true,
+            "path": "",
+            "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
+            "permissionMode": "auto"
+          }
+        },
+        "triage": {
+          "harness": "",
+          "model": "",
+          "effort": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "repos": [],
+        "sources": {},
+        "schedules": {},
+        "projects": {},
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "allowedHosts": [],
+          "allowedLogins": [],
+          "tailscale": false,
+          "autoPair": false,
+          "messageTimes": false,
+          "foldReplyDetails": false,
+          "holdToTalk": false,
+          "holdToTalkKey": "Ctrl+Space",
+          "appearance": {
+            "scheme": "system"
+          },
+          "background": {
+            "light": {
+              "dim": 60,
+              "blur": 24
+            },
+            "dark": {
+              "dim": 60,
+              "blur": 24
+            }
+          }
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [
+        "plugins.Week Log: a plugin's ID must be lowercase letters, digits and hyphens.",
+        "plugins.notes.path must be the plugin's folder under your home folder, starting with ~, as \"~/volant-plugins/notes\".",
+        "plugins.todo.path must be the plugin's folder under your home folder, starting with ~, as \"~/volant-plugins/todo\"."
+      ],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [],
+    "disabled": []
+  },
+  {
+    "name": "plugins in the old list",
+    "value": {
       "plugins": [
-        "relative.js"
+        "~/plugins/forum.mjs"
       ]
     },
     "load": {
@@ -1404,25 +1505,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -1462,113 +1563,14 @@
           }
         }
       },
-      "settingsError": "plugins must list module paths, each absolute or starting with ~.",
-      "settingsWarnings": [],
+      "settingsError": null,
+      "settingsWarnings": [
+        "plugins now maps each plugin's ID to its folder; replace the list with \"plugins\": { \"<id>\": { \"path\": \"<folder>\" } }."
+      ],
       "playbooks": [],
       "playbookErrors": []
     },
-    "check": [
-      {
-        "path": "plugins",
-        "message": "plugins must list module paths, each absolute or starting with ~.",
-        "scope": "file"
-      }
-    ],
-    "disabled": []
-  },
-  {
-    "name": "plugins not a list",
-    "value": {
-      "plugins": "x"
-    },
-    "load": {
-      "settings": {
-        "plugins": [],
-        "sessions": {
-          "concurrency": 2,
-          "nodePath": "node",
-          "artifactsFolder": "",
-          "autoStart": true
-        },
-        "models": {
-          "default": {
-            "harness": "claude"
-          },
-          "generations": "newest"
-        },
-        "harnesses": {
-          "claude": {
-            "model": "",
-            "permissionMode": "auto",
-            "mode": "terminal",
-            "enabled": true,
-            "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
-          },
-          "codex": {
-            "enabled": true,
-            "path": "",
-            "model": "",
-            "permissionMode": "auto",
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
-          }
-        },
-        "triage": {
-          "harness": "",
-          "model": "",
-          "effort": "",
-          "concurrency": 2,
-          "timeoutSeconds": 180
-        },
-        "repos": [],
-        "sources": {},
-        "schedules": {},
-        "projects": {},
-        "web": {
-          "port": 47616,
-          "iframeBrowser": false,
-          "allowedHosts": [],
-          "allowedLogins": [],
-          "tailscale": false,
-          "autoPair": false,
-          "messageTimes": false,
-          "foldReplyDetails": false,
-          "holdToTalk": false,
-          "holdToTalkKey": "Ctrl+Space",
-          "appearance": {
-            "scheme": "system"
-          },
-          "background": {
-            "light": {
-              "dim": 60,
-              "blur": 24
-            },
-            "dark": {
-              "dim": 60,
-              "blur": 24
-            }
-          }
-        }
-      },
-      "settingsError": "plugins must list module paths, each absolute or starting with ~.",
-      "settingsWarnings": [],
-      "playbooks": [],
-      "playbookErrors": []
-    },
-    "check": [
-      {
-        "path": "plugins",
-        "message": "plugins must list module paths, each absolute or starting with ~.",
-        "scope": "file"
-      }
-    ],
+    "check": [],
     "disabled": []
   },
   {
@@ -3252,7 +3254,7 @@
       },
       "settingsError": null,
       "settingsWarnings": [
-        "plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module."
+        "plugins.forum: it could not be loaded: Cannot find module."
       ],
       "playbooks": [],
       "playbookErrors": []
@@ -3262,7 +3264,7 @@
       {
         "name": "forum",
         "path": "sources.forum",
-        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
+        "message": "sources.forum: Volant Code has no source kind forum. plugins.forum: it could not be loaded: Cannot find module.",
         "scope": "warning"
       }
     ]
@@ -4489,9 +4491,11 @@
           "name": "Project"
         }
       },
-      "plugins": [
-        "D:/plugins/forum.js"
-      ],
+      "plugins": {
+        "forum": {
+          "path": "~/plugins/forum"
+        }
+      },
       "sessions": {
         "concurrency": 3,
         "installHooks": false
@@ -4627,7 +4631,11 @@
     "load": {
       "settings": {
         "plugins": [
-          "D:/plugins/forum.js"
+          {
+            "id": "forum",
+            "path": "~/plugins/forum",
+            "options": {}
+          }
         ],
         "sessions": {
           "concurrency": 3,

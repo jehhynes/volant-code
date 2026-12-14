@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week log</title>
+<link rel="stylesheet" href="_volant/base.css">
+<style>
+  header { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); margin-bottom: calc(var(--vc-space) * 3); flex-wrap: wrap; }
+  header p { margin: 0; flex: 1; min-width: 12em; }
+  section { margin-bottom: calc(var(--vc-space) * 4); }
+  h2 { margin: 0 0 calc(var(--vc-space) * 1.5); font-size: var(--vc-text-body); color: var(--vc-muted); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: calc(var(--vc-space) * 2); align-items: baseline; padding: calc(var(--vc-space) * 1) 0; border-top: 1px solid var(--vc-border); }
+  li .ref { color: var(--vc-muted); flex: none; font-variant-numeric: tabular-nums; }
+  li button { all: unset; cursor: pointer; overflow-wrap: anywhere; }
+  li button:hover { text-decoration: underline; }
+  li button:focus-visible { outline: 1px solid var(--vc-focus); }
+</style>
+</head>
+<body>
+<header>
+  <p class="secondary" id="lede">Reading…</p>
+  <button type="button" id="copy" disabled>Copy standup</button>
+</header>
+<main id="days"></main>
+<script src="_volant/ui.js"></script>
+<script>
+  const days = document.getElementById('days');
+  const lede = document.getElementById('lede');
+  const copy = document.getElementById('copy');
+  let standup = '';
+  const dayOf = (time) => new Date(time).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const show = ({ days: span, items }) => {
+    const byDay = new Map();
+    for (const item of [...items].sort((a, b) => b.doneAt - a.doneAt)) {
+      const day = dayOf(item.doneAt);
+      byDay.set(day, [...(byDay.get(day) ?? []), item]);
+    }
+    days.replaceChildren(...[...byDay].map(([day, done]) => {
+      const section = document.createElement('section');
+      const heading = document.createElement('h2');
+      const list = document.createElement('ul');
+      heading.textContent = `${day} · ${done.length}`;
+      for (const item of done) {
+        const row = document.createElement('li');
+        const ref = document.createElement('span');
+        const title = document.createElement('button');
+        ref.className = 'ref';
+        ref.textContent = item.ref ?? `w${item.id}`;
+        title.type = 'button';
+        title.textContent = item.title;
+        title.addEventListener('click', () => volant.open({ workItem: item.id }));
+        row.append(ref, title);
+        list.append(row);
+      }
+      section.append(heading, list);
+      return section;
+    }));
+    lede.textContent = items.length === 0 ? `Nothing done in the last ${span} days.` : `${items.length} done in the last ${span} days.`;
+    standup = [...byDay].map(([day, done]) => `${day}\n${done.map((item) => `- ${item.title}${item.ref === null ? '' : ` (${item.ref})`}`).join('\n')}`).join('\n\n');
+    copy.disabled = items.length === 0;
+  };
+  const read = () => volant.call('summary', {}).then(show, (error) => {
+    lede.textContent = error.message;
+    lede.className = 'error';
+  });
+  copy.addEventListener('click', () => volant.copy(standup));
+  volant.ready(read);
+  volant.on('context', read);
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { zohoPlugin } from '@volant/zoho';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
-import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
+import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, writeSourcePlugin } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@volant/claude';
@@ -64,25 +64,23 @@ describe('createServerApp', () => {
     });
 
     /** A plugin module of `kind`, whose import waits at a gate() of its name and records its stage. */
-    function writePlugin(name: string, kind: string): string {
-      const dir = join(temp.home, 'plugins');
+    function writePlugin(name: string, kind: string): Record<string, { path: string }> {
       const stages = `(globalThis.pluginStages ??= {})[${JSON.stringify(name)}]`;
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        join(dir, `${name}.mjs`),
+      writeSourcePlugin(
+        join(temp.home, 'plugins', name),
         `${stages} = 'importing';\nawait globalThis.pluginGates?.[${JSON.stringify(name)}];\n${stages} = 'imported';\n` +
           `export default { kind: '${kind}', label: '${kind}', settings: { fields: [], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', text: 'must be set.' }] }) }, ` +
           `create: (name) => ({ name, keyOfBranch: () => null, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) }) };`,
       );
 
-      return `~/plugins/${name}.mjs`;
+      return { [name]: { path: `~/plugins/${name}` } };
     }
 
     const kinds = async (app: Awaited<ReturnType<typeof createServerApp>>) => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds;
     const settingsError = (app: Awaited<ReturnType<typeof createServerApp>>) => (app.services.snapshot() as { errors: { settings: string | null } }).errors.settings;
 
     it('loads settings while a plugin is missing at startup, and puts it in force once it has been built', async () => {
-      const value = inProject({ plugins: ['~/plugins/later.mjs'], sources: { later: { userId: '1' } } });
+      const value = inProject({ plugins: { later: { path: '~/plugins/later' } }, sources: { later: { userId: '1' } } });
       writeSettings(value);
       const app = await start();
 
@@ -100,11 +98,11 @@ describe('createServerApp', () => {
 
     it('keeps the plugins in force when the reloaded file is rejected', async () => {
       const forum = writePlugin('forum', 'forum');
-      writeSettings({ plugins: [forum], sources: { forum: { userId: '1' } } });
+      writeSettings({ plugins: forum, sources: { forum: { userId: '1' } } });
       const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
-      writeSettings({ plugins: [], sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
+      writeSettings({ plugins: {}, sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
       await until(() => settingsError(app));
 
       expect(settingsError(app)).toContain('sources.zoho: zoho is a source kind');
@@ -119,9 +117,9 @@ describe('createServerApp', () => {
       const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
-      writeSettings({ plugins: [slow], sources: { slow: { userId: '1' } } });
+      writeSettings({ plugins: slow, sources: { slow: { userId: '1' } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
-      writeSettings({ plugins: [fast], sources: { fast: { userId: '1' } } });
+      writeSettings({ plugins: fast, sources: { fast: { userId: '1' } } });
       await until(async () => ((await kinds(app)).includes('fast') ? true : null));
       release();
       await until(() => (stage('slow') === 'imported' ? true : null));
@@ -144,7 +142,7 @@ describe('createServerApp', () => {
       const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
       app.conversation!(app.page!.opened(), (frame) => frames.push(frame));
-      writeSettings({ plugins: [slow], sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+      writeSettings({ plugins: slow, sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
       // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one's import ends before it.
       writeSettings({ playbooks: { 'dev:triage': triage } });
@@ -168,7 +166,7 @@ describe('createServerApp', () => {
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
 
-      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: inProject({ plugins: [slow], sources: { zoho: { orgId: '1' } } }), version });
+      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: inProject({ plugins: slow, sources: { zoho: { orgId: '1' } } }), version });
       await until(() => (stage('slow') === 'importing' ? true : null));
       expect(await toggleSource(app, { name: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
       release();
@@ -488,7 +486,7 @@ describe('createServerApp', () => {
 
     // 2. Remote SETTINGS_CHECK refuses any non-allowlisted key (including plugins, hooks, remote, web.bind, web.port, web.tailscale, sessions.nodePath, unknown keys, or non-object scoped sections) with 403 local-only.
     const disallowedDrafts: unknown[] = [
-      { plugins: ['/tmp/evil-plugin.mjs'] },
+      { plugins: { evil: { path: '~/evil' } } },
       { hooks: { preStart: 'pwn' } },
       { remote: { secret: 'x' } },
       { unknownKey: true },

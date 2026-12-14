@@ -13,6 +13,7 @@ import { REPOS } from './pages/repos.js';
 import { SCHEDULES } from './pages/schedules.js';
 import { SESSIONS } from './pages/sessions.js';
 import { SOURCES } from './pages/sources.js';
+import { PLUGINS } from './pages/plugins.js';
 import { TRIAGE } from './pages/triage.js';
 import { type Category, elsewhereErrors, type NamePart, type NavCategory, type PageView, type SettingsPage, named, pageOf } from './settingsPage.js';
 import type { ProjectLook } from '../list/listState.js';
@@ -27,6 +28,7 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   SESSIONS,
   HARNESSES,
   TRIAGE,
+  PLUGINS,
   DISPLAY,
   APPEARANCE,
   EMBEDDED_BROWSER,
@@ -241,9 +243,9 @@ export class EditorState {
     return this.issues.filter((issue) => issue.scope !== 'warning' && !this.waits(issue.path));
   }
 
-  /** The last check's warnings, which the bar lists; a repository's base warning shows under its row instead. */
+  /** The last check's warnings, which the bar lists; a repository's base warning shows under its row, and a plugin's on its page, instead. */
   get warnings(): string[] {
-    return this.issues.filter((issue) => issue.scope === 'warning' && !/^repos\[\d+\]\.base$/.test(issue.path)).map((issue) => issue.message);
+    return this.issues.filter((issue) => issue.scope === 'warning' && !/^repos\[\d+\]\.base$/.test(issue.path) && !issue.path.startsWith('plugins.')).map((issue) => issue.message);
   }
 
   /** The check errors that belong to no playbook in the draft, which the settings pages place. */

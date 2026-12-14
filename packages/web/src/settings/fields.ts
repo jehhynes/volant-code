@@ -43,7 +43,7 @@ export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
-  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head';
+  block?: 'devices' | 'links' | 'project-identity' | 'join' | 'environment' | 'file' | 'browser' | 'repos' | 'background' | 'harness' | 'harness-head' | 'plugins';
   scheme?: BackgroundScheme;
   /** A `harness` block's harness. */
   harness?: string;

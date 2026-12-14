@@ -2,7 +2,9 @@ import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PluginRegistry, sourcePlugin } from '../plugins.js';
+import { pathToFileURL } from 'node:url';
+import type { PluginEntry } from '@volant/domain/settings/settings';
+import { MANIFEST, parseManifest, PluginRegistry, sourcePlugin } from '../plugins.js';
 import { tempHome } from '../../test/helpers.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
@@ -16,18 +18,22 @@ afterEach(() => {
   temp.remove();
 });
 
-/** Writes a plugin module whose default export has `kind`, and returns its absolute path. */
-function writePlugin(name: string, body: string): string {
-  const dir = join(temp.home, 'plugins');
+/** Writes plugin `id`'s folder under `~/plugins`: its manifest, with `extra`, and with `server` its server module; returns its entry. */
+function writePlugin(id: string, server: string | null, extra: Record<string, unknown> = {}, options: Record<string, unknown> = {}): PluginEntry {
+  const dir = join(temp.home, 'plugins', id);
   mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${name}.mjs`);
-  writeFileSync(path, body);
+  writeFileSync(join(dir, MANIFEST), JSON.stringify({ id, name: `Plugin ${id}`, version: '1.0.0', protocol: 1, ...(server === null ? {} : { server: 'server.mjs' }), ...extra }));
+  if (server !== null) writeFileSync(join(dir, 'server.mjs'), server);
 
-  return path;
+  return { id, path: `~/plugins/${id}`, options };
 }
 
-const plugin = (kind: string, extra = '') =>
-  `export default { kind: '${kind}', label: 'Forum', ${extra} settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, create: (name) => ({ name, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }), keyOfBranch: () => null }) };`;
+const source = (kind: string, extra = '') =>
+  `{ kind: '${kind}', label: 'Forum', ${extra} settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, create: (name) => ({ name, poll: async () => ({ tickets: [] }), context: async () => ({ context: '' }), keyOfBranch: () => null }) }`;
+const sources = (...kinds: string[]) => `export default { sources: [${kinds.join(', ')}] };`;
+const SOURCE = { project: 'p', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} };
+/** The messages of a set's problems, each at its plugin's path. */
+const problems = (set: { errors: Array<{ path: string; message: string }> }) => set.errors.map((issue) => [issue.path, issue.message]);
 
 describe('PluginRegistry', () => {
   it('has the built-in plugins with no plugins setting', async () => {
@@ -41,28 +47,27 @@ describe('PluginRegistry', () => {
     ]);
   });
 
-  it('loads a module by absolute path and by ~, and builds a source with it', async () => {
-    const path = writePlugin('forum', plugin('forum'));
-    writePlugin('desk', plugin('desk'));
+  it("loads each plugin's folder under ~, the source kinds its module adds, and builds a source with one", async () => {
     const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);
-    const set = await registry.use([path, '~/plugins/desk.mjs']);
+    const set = await registry.use([writePlugin('forum', sources(source('forum'), source('desk'))), writePlugin('notes', null, { ui: 'ui' })]);
 
     expect(set.errors).toEqual([]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum', 'desk']);
-    expect(registry.makeSource('support', { project: 'p', kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
+    expect(set.plugins.map((one) => [one.id, one.manifest?.name, one.error])).toEqual([['forum', 'Plugin forum', null], ['notes', 'Plugin notes', null]]);
+    expect(registry.makeSource('support', { ...SOURCE, kind: 'forum' }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
   });
 
   it('gives each source the bash it was made with, and bash on PATH without one', async () => {
     const ports: unknown[] = [];
-    const importModule = async () => ({ default: { kind: 'forum', label: 'Forum', settings: { fields: [], parse: (options: unknown) => ({ value: options, issues: [] }) }, create: (name: string, _options: unknown, given: { bash: string }) => (ports.push(given.bash), { name }) } });
-    const settings = { project: 'p', kind: 'forum', pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} };
+    const importModule = async () => ({ default: { sources: [{ kind: 'forum', label: 'Forum', settings: { fields: [], parse: (options: unknown) => ({ value: options, issues: [] }) }, create: (name: string, _options: unknown, given: { bash: string }) => (ports.push(given.bash), { name }) }] } });
     const found = new PluginRegistry(temp.home, importModule, [], 'C:\\Git\\bin\\bash.exe');
     const plain = new PluginRegistry(temp.home, importModule, []);
+    const entry = writePlugin('forum', '');
 
-    await found.use([join(temp.home, 'forum.mjs')]);
-    await plain.use([join(temp.home, 'forum.mjs')]);
-    found.makeSource('support', settings, LINK_KINDS);
-    plain.makeSource('support', settings, LINK_KINDS);
+    await found.use([entry]);
+    await plain.use([entry]);
+    found.makeSource('support', { ...SOURCE, kind: 'forum' }, LINK_KINDS);
+    plain.makeSource('support', { ...SOURCE, kind: 'forum' }, LINK_KINDS);
 
     expect(ports).toEqual(['C:\\Git\\bin\\bash.exe', 'bash']);
   });
@@ -73,72 +78,135 @@ describe('PluginRegistry', () => {
       novalue: { issues: [] },
       throws: { value: {}, issues: [] },
     };
-    const registry = new PluginRegistry(temp.home, async (url) => {
-      const kind = url.slice(url.lastIndexOf('/') + 1, -'.mjs'.length);
-
-      return { default: { kind, label: kind, settings: { fields: [], parse: () => answers[kind] }, create: () => { throw new Error('no connection'); } } };
-    }, BUILT_IN_PLUGINS);
-    await registry.use(['D:/plugins/issues.mjs', 'D:/plugins/novalue.mjs', 'D:/plugins/throws.mjs'].map((path) => (process.platform === 'win32' ? path : path.slice(2))));
-    const make = (kind: string) => registry.makeSource('help', { project: 'p', kind, pollIntervalSeconds: 300, repository: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, LINK_KINDS);
+    const registry = new PluginRegistry(temp.home, async () => ({
+      default: { sources: Object.keys(answers).map((kind) => ({ kind, label: kind, settings: { fields: [], parse: () => answers[kind] }, create: () => { throw new Error('no connection'); } })) },
+    }), BUILT_IN_PLUGINS);
+    await registry.use([writePlugin('kinds', '')]);
+    const make = (kind: string) => registry.makeSource('help', { ...SOURCE, kind }, LINK_KINDS);
 
     expect(make('issues')).toEqual({ error: 'sources.help.board must be set. sources.help.limit must be a number.' });
     expect(make('novalue')).toEqual({ error: "sources.help: the novalue plugin's settings.parse must give a value and no issues, or null and issues that each give a path and a text." });
     expect(make('throws')).toEqual({ error: "sources.help: the throws plugin's create failed: no connection" });
   });
 
-  it('reports a missing module, a bad export and a kind already taken, and leaves those kinds out', async () => {
-    const missing = join(temp.home, 'plugins', 'missing.mjs');
-    const bad = writePlugin('bad', 'export default { kind: "Bad Kind", label: "x", settings: { fields: [], parse() {} }, create() {} };');
-    const github = writePlugin('github', plugin('github'));
-    const first = writePlugin('forum', plugin('forum'));
-    const second = writePlugin('forum2', plugin('forum'));
-    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([missing, bad, github, first, second]);
+  it('gives each plugin its own problem at its own path, and leaves only its kinds out', async () => {
+    const dir = join(temp.home, 'plugins');
+    const entries = [
+      { id: 'missing', path: '~/plugins/missing', options: {} },
+      writePlugin('broken', 'export default {', {}),
+      writePlugin('odd', 'export default 7;'),
+      writePlugin('badkind', sources('{ kind: "Bad Kind", label: "x", settings: { fields: [], parse() {} }, create() {} }')),
+      writePlugin('renamed', null, { id: 'other' }),
+      writePlugin('future', null, { protocol: 2 }),
+      writePlugin('github', sources(source('github'))),
+      writePlugin('forum', sources(source('forum'))),
+      writePlugin('forum2', sources(source('forum'))),
+    ];
 
-    expect(set.errors).toEqual([
-      expect.stringMatching(new RegExp(`^plugins: ${missing.replaceAll('\\', '\\\\')}: it could not be loaded: `)),
-      `plugins: ${bad}: its kind must be lowercase letters, digits and hyphens.`,
-      `plugins: ${github}: another plugin has kind github.`,
-      `plugins: ${second}: another plugin has kind forum.`,
+    mkdirSync(join(dir, 'json'), { recursive: true });
+    writeFileSync(join(dir, 'json', MANIFEST), '{ nope');
+    entries.push({ id: 'json', path: '~/plugins/json', options: {} });
+
+    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use(entries);
+
+    expect(problems(set)).toEqual([
+      ['plugins.missing', `plugins.missing: no ${MANIFEST} at ~/plugins/missing.`],
+      ['plugins.broken', expect.stringMatching(/^plugins\.broken: its server module could not be loaded: /)],
+      ['plugins.odd', 'plugins.odd: its server module must export default { sources?, create?, parse? }.'],
+      ['plugins.badkind', 'plugins.badkind: a source kind it adds is refused: its kind must be lowercase letters, digits and hyphens.'],
+      ['plugins.renamed', 'plugins.renamed: the plugin at ~/plugins/renamed has the id other; name it other under plugins.'],
+      ['plugins.future', 'plugins.future: it is written for plugin protocol 2, and this Volant Code runs protocol 1; update Volant Code.'],
+      ['plugins.github', 'plugins.github: another plugin has kind github.'],
+      ['plugins.forum2', 'plugins.forum2: another plugin has kind forum.'],
+      ['plugins.json', expect.stringMatching(/^plugins\.json: volant-plugin\.json is not valid JSON: /)],
     ]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum']);
     expect(set.get('github')!.label).toBe('GitHub');
+    // A plugin whose module failed still has its manifest, so Settings lists it by name.
+    expect(set.plugins.find((one) => one.id === 'odd')?.manifest?.name).toBe('Plugin odd');
   });
 
   it("refuses a kind whose keys would start as another kind's do: by its key label or its name", async () => {
-    const label = writePlugin('forum', plugin('forum', "keyLabel: 'gh',"));
-    const named = writePlugin('gh', plugin('gh'));
-    const tracker = writePlugin('tracker', plugin('tracker', "keyLabel: 'tk',"));
-    const again = writePlugin('board', plugin('board', "keyLabel: 'tk',"));
-    const kind = writePlugin('tk', plugin('tk'));
-    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([label, named, tracker, again, kind]);
+    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([
+      writePlugin('label', sources(source('forum', "keyLabel: 'gh',"))),
+      writePlugin('named', sources(source('gh'))),
+      writePlugin('tracker', sources(source('tracker', "keyLabel: 'tk',"))),
+      writePlugin('again', sources(source('board', "keyLabel: 'tk',"))),
+      writePlugin('kind', sources(source('tk'))),
+    ]);
 
-    expect(set.errors).toEqual([
-      `plugins: ${label}: another plugin's keys start with gh.`,
-      `plugins: ${named}: another plugin's keys start with gh.`,
-      `plugins: ${again}: another plugin's keys start with tk.`,
-      `plugins: ${kind}: another plugin's keys start with tk.`,
+    expect(problems(set).map(([, message]) => message)).toEqual([
+      "plugins.label: another plugin's keys start with gh.",
+      "plugins.named: another plugin's keys start with gh.",
+      "plugins.again: another plugin's keys start with tk.",
+      "plugins.kind: another plugin's keys start with tk.",
     ]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'tracker']);
   });
 
-  it('imports a path once, and resolving a draft leaves the set in force alone', async () => {
+  it('checks a plugin\'s own keys by its fields, then its module\'s parse, each issue at its key', async () => {
+    const fields = [{ key: 'days', label: 'Days', type: 'integer', min: 1, max: 30 }, { key: 'mode', label: 'Mode', type: 'select', options: ['short', 'long'] }];
+    const parse = "parse: (options) => options.days === 13 ? { value: null, issues: [{ path: 'days', text: 'must not be 13.' }] } : { value: { ...options, parsed: true }, issues: [] },";
+    const registry = new PluginRegistry(temp.home, undefined, []);
+    const write = (id: string, options: Record<string, unknown>) => writePlugin(id, `export default { ${parse} create: () => ({}) };`, { fields }, options);
+    const set = await registry.use([write('good', { days: 7, mode: 'long' }), write('typed', { days: 0, mode: 'other', colour: 'red' }), write('parsed', { days: 13 })]);
+
+    expect(set.plugins.map((one) => [one.id, one.settings])).toEqual([['good', { days: 7, mode: 'long', parsed: true }], ['typed', null], ['parsed', null]]);
+    expect(problems(set)).toEqual([
+      ['plugins.typed.days', 'plugins.typed.days must be a whole number in its range.'],
+      ['plugins.typed.mode', 'plugins.typed.mode must be one of short, long.'],
+      ['plugins.typed.colour', 'plugins.typed.colour is not a setting of Plugin typed.'],
+      ['plugins.parsed.days', 'plugins.parsed.days must not be 13.'],
+    ]);
+  });
+
+  it('imports a server module once, and resolving a draft leaves the set in force alone', async () => {
     const imported: string[] = [];
     const registry = new PluginRegistry(temp.home, async (url) => {
       imported.push(url);
-      return { default: { kind: 'forum', label: 'Forum', settings: { fields: [], parse: () => ({ value: null, issues: [] }) }, create: () => null } };
+      return { default: { sources: [{ kind: 'forum', label: 'Forum', settings: { fields: [], parse: () => ({ value: null, issues: [] }) }, create: () => null }] } };
     }, BUILT_IN_PLUGINS);
-
-    // An absolute path on this platform, and its file URL.
-    const [plugin, url] = process.platform === 'win32' ? ['D:/plugins/forum.mjs', 'file:///D:/plugins/forum.mjs'] : ['/plugins/forum.mjs', 'file:///plugins/forum.mjs'];
+    const entry = writePlugin('forum', '');
 
     await registry.use([]);
-    const draft = await registry.resolve([plugin]);
+    const draft = await registry.resolve([entry]);
 
     expect(draft.get('forum')?.label).toBe('Forum');
     expect(registry.current.get('forum')).toBeUndefined();
-    await registry.use([plugin]);
+    await registry.use([entry]);
     expect(registry.current.get('forum')?.label).toBe('Forum');
-    expect(imported).toEqual([url]);
+    expect(imported).toEqual([pathToFileURL(join(temp.home, 'plugins', 'forum', 'server.mjs')).href]);
+  });
+});
+
+describe('parseManifest', () => {
+  const folder = process.platform === 'win32' ? 'D:\\plugins\\week-log' : '/plugins/week-log';
+  const manifest = { id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, ui: 'ui', app: { icon: { codicon: 'calendar' }, entry: 'ui/app.html' }, routes: { summary: { scope: 'page' } } };
+  const error = (change: Record<string, unknown>) => {
+    const parsed = parseManifest({ ...manifest, ...change }, folder);
+
+    return 'error' in parsed ? parsed.error : null;
+  };
+
+  it('takes an app whose entry is inside its ui folder, and refuses one outside it or a server outside the folder', () => {
+    expect(error({})).toBeNull();
+    expect(error({ app: { icon: { viewBox: '0 0 16 16', path: 'M0 0H16V16H0Z' }, entry: 'ui/sub/app.html' } })).toBeNull();
+    for (const change of [{ app: { ...manifest.app, entry: 'app.html' } }, { app: { ...manifest.app, entry: 'ui/../app.html' } }, { ui: undefined }, { app: { ...manifest.app, icon: { codicon: 'Bad icon' } } }]) {
+      expect(error(change)).toMatch(/app needs an icon/);
+    }
+    expect(error({ server: '../server.js' })).toMatch(/must name a file and a folder inside/);
+    expect(error({ ui: '..' })).toMatch(/must name a file and a folder inside/);
+  });
+
+  it('refuses a malformed id, a missing name, unknown route scopes and a field keyed path', () => {
+    expect(error({ id: 'Week Log' })).toMatch(/needs an id/);
+    expect(error({ name: ' ' })).toMatch(/needs a name, a version and a protocol/);
+    expect(error({ protocol: 0 })).toBe('it is written for plugin protocol 0, and this Volant Code runs protocol 1; update the plugin.');
+    expect(error({ routes: { summary: { scope: 'work-item' } } })).toMatch(/routes must map/);
+    expect(error({ routes: { constructor: { scope: 'page' }, 'Bad Name': { scope: 'page' } } })).toMatch(/routes must map/);
+    for (const key of ['path', 'api.token']) {
+      expect(error({ fields: [{ key, label: 'Key', type: 'text' }] })).toMatch(/each keyed by one plain key other than path/);
+    }
   });
 });
 
@@ -174,7 +242,7 @@ describe('sourcePlugin', () => {
   });
 
   it('names what a default export lacks', () => {
-    expect(pluginError(undefined)).toBe('its default export is not a source plugin.');
+    expect(pluginError(undefined)).toBe('it is not a source plugin.');
     for (const lacking of [{ label: '' }, { create: undefined }, { settings: undefined }, { settings: { fields: [] } }, { settings: { fields: [], parse: {} } }]) {
       expect(pluginError({ kind: 'forum', label: 'Forum', settings: SETTINGS, create: () => null, ...lacking })).toBe('it needs a label, settings with a parse, and create.');
     }

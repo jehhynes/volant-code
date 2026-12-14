@@ -119,12 +119,14 @@ import { ConfigService } from './settings/configService.js';
 import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
 import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
+import { PluginHost } from './plugins/pluginHost.js';
+import { pluginInfos, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
 import { findBash } from './sources/bash.js';
 import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
-import { NOTICE, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
+import { NOTICE, PLUGINS, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
@@ -755,6 +757,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each stream's `hello` names this environment, so a page keeps its work items under its ID, gives its icon, and lists the environments it
   // holds a pairing with, which its own page also reaches.
   pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: one.address })) }) });
+  // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
+  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects) });
+
+  // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
+  config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
+  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost) }) });
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
@@ -770,6 +778,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   flow.setConversationReader({ read: (sessionIds) => conversation.readNow(sessionIds), catchUp: (sessionId) => conversation.catchUp(sessionId), continueAfterLimit: (sessionId, text, guard) => conversation.continueAfterLimit(sessionId, text, guard) });
 
   config.start();
+  await pluginHost.sync(plugins.current);
   await services.startup();
   services.start();
   linkStates.start();
@@ -804,7 +813,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
+      pluginInfos: () => pluginInfos(plugins.current, pluginHost),
     }),
+    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
@@ -948,6 +959,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
           return conversation.stop();
         }),
         release: async () => {
+          await pluginHost.stop();
           pageConsole.close();
           services.close();
           await builder.close();

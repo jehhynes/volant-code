@@ -1,5 +1,5 @@
 import { zohoPlugin } from '@volant/zoho';
-import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS } from './sourcePlugins.js';
+import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, TEST_PLUGINS, writeSourcePlugin } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Exec } from '@volant/claude';
@@ -666,9 +666,9 @@ describe('createServerApp', () => {
       `settings: { fields: [{ key: 'userId', label: 'User ID', type: 'text' }], parse: (options) => (typeof options.userId === 'string' ? { value: options, issues: [] } : { value: null, issues: [{ path: 'userId', text: 'must be set.' }] }) }, ` +
       `create: (name) => ({ name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
       `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }) };`;
-    writeFileSync(join(plugins, 'forum.mjs'), module('forum'));
-    writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
-    writeSettings({ plugins: ['~/plugins/forum.mjs'], sources: { forum: { userId: '1' } } });
+    writeSourcePlugin(join(plugins, 'forum'), module('forum'));
+    writeSourcePlugin(join(plugins, 'desk'), module('desk'));
+    writeSettings({ plugins: { forum: { path: '~/plugins/forum' } }, sources: { forum: { userId: '1' } } });
     const app = await start();
     const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; harnessSettings: unknown };
 
@@ -693,13 +693,13 @@ describe('createServerApp', () => {
 
     const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
-    expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: { userId: '1' }, desk: {} } })).toEqual([]);
-    expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: {} } })).toEqual(['sources.forum.userId must be set.']);
+    expect(await check({ plugins: { forum: { path: '~/plugins/forum' }, desk: { path: '~/plugins/desk' } }, sources: { forum: { userId: '1' }, desk: {} } })).toEqual([]);
+    expect(await check({ plugins: { forum: { path: '~/plugins/forum' }, desk: { path: '~/plugins/desk' } }, sources: { forum: {} } })).toEqual(['sources.forum.userId must be set.']);
     // A plugin that answers with a message alone gives no key, so the issue is at the declared field the message names.
-    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject({ plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } }) })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
-    expect(await check({ plugins: ['~/plugins/gone.mjs'], sources: { forum: {} } })).toEqual([
-      expect.stringMatching(/^sources\.forum: Volant Code has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
-      expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
+    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject({ plugins: { forum: { path: '~/plugins/forum' } }, sources: { forum: {} } }) })).body).toEqual({ issues: [{ path: 'sources.forum.userId', message: 'sources.forum.userId must be set.', scope: 'source' }] });
+    expect(await check({ plugins: { gone: { path: '~/plugins/gone' } }, sources: { forum: {} } })).toEqual([
+      'sources.forum: Volant Code has no source kind forum. plugins.gone: no volant-plugin.json at ~/plugins/gone.',
+      'plugins.gone: no volant-plugin.json at ~/plugins/gone.',
     ]);
     // The draft's plugins are not put in force by a check.
     expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
@@ -708,8 +708,7 @@ describe('createServerApp', () => {
   it("refuses two sources of a plugin that claim one board at check and save, and gives shared code the plugin's default repository and labels", async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
-    writeFileSync(
-      join(plugins, 'board.mjs'),
+    writeSourcePlugin(join(plugins, 'board'),
       `export default { kind: 'board', label: 'Board', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, ` +
         `describe: (options) => ({ defaultRepository: typeof options.defaultRepository === 'string' ? { repository: options.defaultRepository, setting: 'defaultRepository' } : null, ` +
         `labels: Object.entries(options.short ?? {}).map(([repository, label]) => ({ repository, label, setting: 'short.' + repository })), ` +
@@ -718,7 +717,7 @@ describe('createServerApp', () => {
     );
     const folder = join(temp.home, 'app').replaceAll('\\', '/');
     mkdirSync(join(folder, '.git'), { recursive: true });
-    const value = inProject({ plugins: ['~/plugins/board.mjs'], repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
+    const value = inProject({ plugins: { board: { path: '~/plugins/board' } }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
     writeSettings(value);
     const app = await start();
     const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
@@ -744,14 +743,13 @@ describe('createServerApp', () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });
     // The ticket's title carries what the finder found in a text naming an issue twice, a pull request and a help page.
-    writeFileSync(
-      join(plugins, 'forum.mjs'),
+    writeSourcePlugin(join(plugins, 'forum'),
       `export default { kind: 'forum', label: 'Forum', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, create: (name, options, ports) => { ` +
         `const found = ports.findLinks(['https://github.com/Acme/App/issues/3 https://example.com/help', '<a href="https://github.com/acme/app/pull/4">https://github.com/acme/app/issues/3</a>']); ` +
         `return { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
         `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }; } };`,
     );
-    writeSettings({ plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } });
+    writeSettings({ plugins: { forum: { path: '~/plugins/forum' } }, sources: { forum: {} } });
     const app = await start();
 
     expect(await toggleSource(app, { name: 'forum', enabled: true })).toEqual({ status: 200, body: { done: true } });

@@ -111,4 +111,11 @@ describe('the route', () => {
     expect(Object.keys(places).at(-1)).toBe('10 status');
     expect(Object.keys(places)[0]).toBe('5 status');
   });
+
+  it("names a plugin's app and the environment it shows, and starts on it", () => {
+    expect([routeHash({ w: null, t: null, app: { id: 'week-log' } }), routeHash({ w: null, t: null, app: { id: 'week-log', environment: 'env-2' } })]).toEqual(['#app=week-log', '#app=week-log&e=env-2']);
+    expect([parseRoute('#app=week-log').app, parseRoute('#app=week-log&e=env-2').app, parseRoute('#app=Bad%20Id').app]).toEqual([{ id: 'week-log' }, { id: 'week-log', environment: 'env-2' }, undefined]);
+    expect(startRoute('#app=week-log', '#w=3').app).toEqual({ id: 'week-log' });
+    expect([viewEntry({ volantView: 'app:week-log' }), viewEntry({ volantView: 'app:' })]).toEqual(['app:week-log', null]);
+  });
 });

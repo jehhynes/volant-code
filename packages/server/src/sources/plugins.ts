@@ -1,26 +1,29 @@
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { registry } from '@volant/shared/registry';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { Result, Schema } from '@volant/shared/routes/schema';
 import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@volant/domain/contract/source';
-import type { SourceSettings } from '@volant/domain/settings/settings';
+import { PLUGIN_ID } from '@volant/domain/settings/settings';
+import type { PluginEntry, SourceSettings } from '@volant/domain/settings/settings';
+import { PLUGIN_PROTOCOL } from '@volant/domain/contract/plugin';
+import type { PluginManifest, PluginModule } from '@volant/domain/contract/plugin';
+import type { Field } from '@volant/shared/settings/field';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { linksIn } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
 
-export type Loaded = { plugin: SourcePlugin } | { error: string };
-
-/** A module's default export as a source plugin. */
+/** A source kind a plugin's module adds. */
 export const sourcePlugin: Schema<SourcePlugin> = { parse: parsePlugin };
 
 function parsePlugin(value: unknown): Result<SourcePlugin> {
   const plugin = value as Partial<SourcePlugin> | null;
 
   if (typeof plugin !== 'object' || plugin === null) {
-    return { error: 'its default export is not a source plugin.' };
+    return { error: 'it is not a source plugin.' };
   }
 
   if (typeof plugin.kind !== 'string' || !KIND.test(plugin.kind)) {
@@ -120,42 +123,178 @@ function keyClash(plugin: SourcePlugin, others: readonly SourcePlugin[]): boolea
   return others.some((other) => starts(other).some((start) => own.includes(start)));
 }
 
-/** The plugins one settings file names: the built-in ones, then those of `plugins`, and why each that failed did. */
+/** A plugin settings.json names, as its folder holds it. */
+export interface LoadedPlugin {
+  readonly id: string;
+  /** Its folder, the home folder in place of `~`. */
+  readonly folder: string;
+  /** Its manifest; null where its folder holds none that reads. */
+  readonly manifest: PluginManifest | null;
+  /** Its server module; null without one, or where it failed to load. */
+  readonly module: PluginModule | null;
+  /** Its own keys, checked by its fields' types and its module's parse, which `create` gets; null where they have issues. */
+  readonly settings: Record<string, unknown> | null;
+  /** Why it does not run, or null. */
+  readonly error: string | null;
+}
+
+/** The plugins one settings file names, the source kinds the built-ins and they add, and each plugin's problems, at its own path. */
 export interface PluginSet {
   get(kind: string): SourcePlugin | undefined;
   all(): SourcePlugin[];
-  errors: string[];
+  plugins: readonly LoadedPlugin[];
+  errors: Issue[];
 }
 
-export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial: readonly SourcePlugin[] = []): PluginSet {
-  const plugins = registry<SourcePlugin>();
-  const errors: string[] = [];
+export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonly SourcePlugin[] = [], issues: readonly Issue[] = []): PluginSet {
+  const kinds = registry<SourcePlugin>();
+  const errors: Issue[] = [...issues];
+  const warn = (id: string, message: string): void => void errors.push({ path: `plugins.${id}`, message: `plugins.${id}: ${message}`, scope: 'warning' });
   for (const plugin of initial) {
-    plugins.add(plugin.kind, plugin);
+    kinds.add(plugin.kind, plugin);
   }
 
-  for (const [path, entry] of loaded) {
-    if ('error' in entry) {
-      errors.push(`plugins: ${path}: ${entry.error}`);
-    } else if (plugins.get(entry.plugin.kind) !== undefined) {
-      errors.push(`plugins: ${path}: another plugin has kind ${entry.plugin.kind}.`);
-    } else if (keyClash(entry.plugin, plugins.all().map(([, plugin]) => plugin))) {
-      // Keys start with the kind's key label, else its name, and name workspace files, so two kinds never start keys alike.
-      errors.push(`plugins: ${path}: another plugin's keys start with ${entry.plugin.keyLabel ?? entry.plugin.kind}.`);
-    } else {
-      plugins.add(entry.plugin.kind, entry.plugin);
+  for (const entry of loaded) {
+    if (entry.error !== null) {
+      warn(entry.id, entry.error);
+    }
+
+    for (const plugin of entry.module?.sources ?? []) {
+      if (kinds.get(plugin.kind) !== undefined) {
+        warn(entry.id, `another plugin has kind ${plugin.kind}.`);
+      } else if (keyClash(plugin, kinds.all().map(([, one]) => one))) {
+        // Keys start with the kind's key label, else its name, and name workspace files, so two kinds never start keys alike.
+        warn(entry.id, `another plugin's keys start with ${plugin.keyLabel ?? plugin.kind}.`);
+      } else {
+        kinds.add(plugin.kind, plugin);
+      }
     }
   }
 
-  return { get: (kind) => plugins.get(kind), all: () => plugins.all().map(([, plugin]) => plugin), errors };
+  return { get: (kind) => kinds.get(kind), all: () => kinds.all().map(([, plugin]) => plugin), plugins: loaded, errors };
+}
+
+/** The manifest's file in a plugin's folder. */
+export const MANIFEST = 'volant-plugin.json';
+
+/** Whether `path`, relative to a plugin's folder, stays inside `folder`, also relative to it. */
+const inside = (folder: string, path: string): boolean => {
+  const within = relative(folder, path);
+
+  return within !== '' && !within.startsWith('..') && !isAbsolute(within);
+};
+
+/** A plugin's manifest, or why it is refused. `folder` is the plugin's, whose `ui` folder holds every entry. */
+export function parseManifest(value: unknown, folder: string): Result<PluginManifest> {
+  const manifest = value as Partial<PluginManifest> | null;
+
+  if (typeof manifest !== 'object' || manifest === null || typeof manifest.id !== 'string' || !PLUGIN_ID.test(manifest.id)) {
+    return { error: `${MANIFEST} needs an id of lowercase letters, digits and hyphens.` };
+  }
+
+  if (typeof manifest.name !== 'string' || manifest.name.trim() === '' || typeof manifest.version !== 'string' || typeof manifest.protocol !== 'number') {
+    return { error: `${MANIFEST} needs a name, a version and a protocol.` };
+  }
+
+  if (manifest.protocol !== PLUGIN_PROTOCOL) {
+    return { error: `it is written for plugin protocol ${manifest.protocol}, and this Volant Code runs protocol ${PLUGIN_PROTOCOL}; update ${manifest.protocol > PLUGIN_PROTOCOL ? 'Volant Code' : 'the plugin'}.` };
+  }
+
+  const at = (path: unknown): string | null => (typeof path === 'string' && path !== '' ? resolve(folder, path) : null);
+  const ui = at(manifest.ui);
+
+  if ((manifest.server !== undefined && (at(manifest.server) === null || !inside(folder, at(manifest.server)!))) || (manifest.ui !== undefined && (ui === null || !inside(folder, ui)))) {
+    return { error: `${MANIFEST}'s server and ui must name a file and a folder inside the plugin's folder.` };
+  }
+
+  if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every(isField) || manifest.fields.some((field) => field.key === 'path' || field.key.includes('.')))) {
+    return { error: `${MANIFEST}'s fields must list fields as a source kind's do, each keyed by one plain key other than path.` };
+  }
+
+  const routes = manifest.routes;
+
+  if (routes !== undefined && (typeof routes !== 'object' || routes === null || !Object.entries(routes).every(([name, route]) => /^[a-z0-9][a-z0-9-]*$/.test(name) && (route as { scope?: unknown } | null)?.scope === 'page'))) {
+    return { error: `${MANIFEST}'s routes must map names of lowercase letters, digits and hyphens to { "scope": "page" }.` };
+  }
+
+  const app = manifest.app;
+
+  if (app !== undefined && (typeof app !== 'object' || app === null || !isPluginIcon(app.icon) || ui === null || at(app.entry) === null || !inside(ui, at(app.entry)!))) {
+    return { error: `${MANIFEST}'s app needs an icon, a codicon's name or SVG data, and an entry file inside its ui folder.` };
+  }
+
+  return { value: manifest as PluginManifest };
+}
+
+const isPluginIcon = (icon: unknown): boolean => (typeof icon === 'object' && icon !== null && 'codicon' in icon ? typeof icon.codicon === 'string' && /^[a-z0-9-]+$/.test(icon.codicon) : isIcon(icon));
+
+/** A server module's default export, or why it is refused. */
+function parseModule(value: unknown): Result<PluginModule> {
+  const module = value as Partial<PluginModule> | null;
+
+  if (typeof module !== 'object' || module === null || (module.sources !== undefined && !Array.isArray(module.sources)) || (module.create !== undefined && typeof module.create !== 'function') || (module.parse !== undefined && typeof module.parse !== 'function')) {
+    return { error: 'its server module must export default { sources?, create?, parse? }.' };
+  }
+
+  for (const source of module.sources ?? []) {
+    const parsed = parsePlugin(source);
+
+    if ('error' in parsed) {
+      return { error: `a source kind it adds is refused: ${parsed.error}` };
+    }
+  }
+
+  return { value: module as PluginModule };
+}
+
+/** What a field's type takes, in words. */
+const TYPE_WORDS: Readonly<Record<string, string>> = { integer: 'a whole number in its range', boolean: 'true or false', list: 'a list of text', map: 'a map of text' };
+
+/** Whether `value` is of a field's type, as settings.json holds it. */
+function ofType(field: Field, value: unknown): boolean {
+  switch (field.type) {
+    case 'integer':
+      return Number.isInteger(value) && (field.min === undefined || (value as number) >= field.min) && (field.max === undefined || (value as number) <= field.max);
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'list':
+      return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+    case 'map':
+      return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((entry) => typeof entry === 'string');
+    case 'select':
+      return typeof value === 'string' && (field.options ?? []).includes(value);
+    default:
+      return typeof value === 'string';
+  }
+}
+
+/** A plugin's own keys checked: each by its field's type, then across them by its module's parse; the value, or each issue at its key. */
+function pluginSettings(entry: PluginEntry, manifest: PluginManifest, module: PluginModule | null): { value: Record<string, unknown> } | { issues: Issue[] } {
+  const path = `plugins.${entry.id}`;
+  const fields = manifest.fields ?? [];
+  const issues: Issue[] = Object.entries(entry.options).flatMap(([key, value]): Issue[] => {
+    const field = fields.find((one) => one.key === key);
+
+    if (field === undefined) return [{ path: `${path}.${key}`, message: `${path}.${key} is not a setting of ${manifest.name}.`, scope: 'warning' }];
+
+    return ofType(field, value) ? [] : [{ path: `${path}.${key}`, message: `${path}.${key} must be ${field.type === 'select' ? `one of ${(field.options ?? []).join(', ')}` : (TYPE_WORDS[field.type] ?? 'text')}.`, scope: 'warning' }];
+  });
+
+  if (issues.length > 0 || module?.parse === undefined) {
+    return issues.length > 0 ? { issues } : { value: entry.options };
+  }
+
+  const parsed = parseOptions(module.parse, path, manifest.name, entry.options, 'warning');
+
+  return 'issues' in parsed ? parsed : { value: parsed.value as Record<string, unknown> };
 }
 
 /**
- * Imports the modules the `plugins` setting names. A module is imported once per path, so a changed build loads when the server
- * restarts. `current` is the set of the settings in force.
+ * Loads the plugins the `plugins` setting names, each from its folder: its manifest, read at each load, and its server module, imported once per
+ * file, so a changed build loads when the server restarts. `current` is the set of the settings in force.
  */
 export class PluginRegistry {
-  private readonly modules = new Map<string, Loaded>();
+  private readonly modules = new Map<string, Result<PluginModule>>();
   current: PluginSet;
 
   constructor(
@@ -176,7 +315,7 @@ export class PluginRegistry {
       return { error: noKind(settings.kind, this.current) };
     }
 
-    const parsed = parseOptions(plugin, name, settings.options);
+    const parsed = sourceOptions(plugin, name, settings.options);
 
     if ('issues' in parsed) {
       return { error: parsed.issues.map((issue) => issue.message).join(' ') };
@@ -195,53 +334,103 @@ export class PluginRegistry {
     return plugin === undefined ? undefined : { label: plugin.label, ...(plugin.icon === undefined ? {} : { icon: plugin.icon }) };
   }
 
-  /** The set `paths` names, importing each path not imported yet. */
-  async resolve(paths: readonly string[]): Promise<PluginSet> {
-    const loaded: Array<[string, Loaded]> = [];
-    for (const path of paths) {
-      const entry = this.modules.get(path) ?? await this.importPlugin(path);
-      if ('plugin' in entry) {
-        this.modules.set(path, entry);
+  /** The set `entries` names, importing each server module not imported yet. */
+  async resolve(entries: readonly PluginEntry[]): Promise<PluginSet> {
+    const loaded: LoadedPlugin[] = [];
+    const issues: Issue[] = [];
+
+    for (const entry of entries) {
+      const plugin = await this.load(entry);
+
+      if (plugin.manifest !== null && plugin.error === null) {
+        const settings = pluginSettings(entry, plugin.manifest, plugin.module);
+
+        if ('issues' in settings) issues.push(...settings.issues);
+        loaded.push({ ...plugin, settings: 'value' in settings ? settings.value : null });
+      } else {
+        loaded.push(plugin);
       }
-      loaded.push([path, entry]);
     }
 
-    return pluginSet(loaded, this.initial);
+    return pluginSet(loaded, this.initial, issues);
   }
 
-  /** Resolves `paths` and puts that set in force. */
-  async use(paths: readonly string[]): Promise<PluginSet> {
-    this.current = await this.resolve(paths);
+  /** Resolves `entries` and puts that set in force. */
+  async use(entries: readonly PluginEntry[]): Promise<PluginSet> {
+    this.current = await this.resolve(entries);
 
     return this.current;
   }
 
-  private async importPlugin(path: string): Promise<Loaded> {
-    const file = path.startsWith('~') ? join(this.home, path.slice(2)) : path;
+  private async load(entry: PluginEntry): Promise<LoadedPlugin> {
+    const folder = join(this.home, entry.path.slice(1));
+    const failed = (error: string, manifest: PluginManifest | null = null): LoadedPlugin => ({ id: entry.id, folder, manifest, module: null, settings: null, error });
+    let text: string;
 
     try {
-      const module = (await this.importModule(pathToFileURL(file).href)) as { default?: unknown };
-      const parsed = sourcePlugin.parse(module.default);
+      text = readFileSync(join(folder, MANIFEST), 'utf8');
+    } catch {
+      return failed(`no ${MANIFEST} at ${entry.path}.`);
+    }
 
-      return 'error' in parsed ? parsed : { plugin: parsed.value };
+    let parsed: Result<PluginManifest>;
+
+    try {
+      parsed = parseManifest(JSON.parse(text), folder);
     } catch (error) {
-      return { error: `it could not be loaded: ${(error as Error).message}` };
+      parsed = { error: `${MANIFEST} is not valid JSON: ${(error as Error).message}` };
+    }
+
+    if ('error' in parsed) {
+      return failed(parsed.error);
+    }
+
+    const manifest = parsed.value;
+
+    if (manifest.id !== entry.id) {
+      return failed(`the plugin at ${entry.path} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
+    }
+
+    if (manifest.server === undefined) {
+      return { id: entry.id, folder, manifest, module: null, settings: null, error: null };
+    }
+
+    const file = resolve(folder, manifest.server);
+    const module = this.modules.get(file) ?? (await this.importServer(file));
+
+    if ('value' in module) {
+      this.modules.set(file, module);
+    }
+
+    return 'error' in module ? failed(module.error, manifest) : { id: entry.id, folder, manifest, module: module.value, settings: null, error: null };
+  }
+
+  private async importServer(file: string): Promise<Result<PluginModule>> {
+    try {
+      return parseModule(((await this.importModule(pathToFileURL(file).href)) as { default?: unknown }).default);
+    } catch (error) {
+      // Node names the importing file, the server's own bundle, which says nothing of the plugin.
+      return { error: `its server module could not be loaded: ${(error as Error).message.replace(/ imported from .*$/s, '')}` };
     }
   }
 }
 
+/** A source's own keys as its kind's parse reads them ({@link parseOptions}). */
+export function sourceOptions(plugin: SourcePlugin, name: string, options: Record<string, unknown>): { value: unknown } | { issues: Issue[] } {
+  return parseOptions((value) => plugin.settings.parse(value), `sources.${name}`, `the ${plugin.kind} plugin's settings.parse`, options, 'source');
+}
+
 /**
- * A source's own keys as its kind's parse reads them: the value, or each issue at its settings path, with the message
- * `sources.<name>.<path> <text>`. A plugin module is outside code, so a parse that throws, or an answer that is not a value with no issues or
- * null with issues that each give a path and a text, is an issue on the source.
+ * Keys as a plugin's parse reads them: the value, or each issue at its settings path under `path`, with the message `<path>.<key> <text>`. A
+ * plugin module is outside code, so a parse that throws, or an answer that is not a value with no issues or null with issues that each give a
+ * path and a text, is an issue at `path`, naming `owner`.
  */
-export function parseOptions(plugin: SourcePlugin, name: string, options: Record<string, unknown>): { value: unknown } | { issues: Issue[] } {
-  const path = `sources.${name}`;
-  const refused = (why: string): { issues: Issue[] } => ({ issues: [{ path, message: `${path}: the ${plugin.kind} plugin's settings.parse ${why}`, scope: 'source' }] });
+export function parseOptions(parse: (options: Record<string, unknown>) => unknown, path: string, owner: string, options: Record<string, unknown>, scope: Issue['scope']): { value: unknown } | { issues: Issue[] } {
+  const refused = (why: string): { issues: Issue[] } => ({ issues: [{ path, message: `${path}: ${owner} ${why}`, scope }] });
   let parsed: Partial<SourceOptionsParse<unknown>> | null;
 
   try {
-    parsed = plugin.settings.parse(options) as Partial<SourceOptionsParse<unknown>> | null;
+    parsed = parse(options) as Partial<SourceOptionsParse<unknown>> | null;
   } catch (error) {
     return refused(`failed: ${(error as Error).message}`);
   }
@@ -253,10 +442,10 @@ export function parseOptions(plugin: SourcePlugin, name: string, options: Record
     return refused('must give a value and no issues, or null and issues that each give a path and a text.');
   }
 
-  return issues.length === 0 ? { value: parsed!.value } : { issues: issues.map((issue) => ({ path: `${path}.${issue.path}`, message: `${path}.${issue.path} ${issue.text}`, scope: 'source' })) };
+  return issues.length === 0 ? { value: parsed!.value } : { issues: issues.map((issue) => ({ path: `${path}.${issue.path}`, message: `${path}.${issue.path} ${issue.text}`, scope })) };
 }
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */
 export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
-  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors].join(' ');
+  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors.map((issue) => issue.message)].join(' ');
 }

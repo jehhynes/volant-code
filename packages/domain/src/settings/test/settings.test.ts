@@ -101,16 +101,26 @@ describe('parseSettings', () => {
     expect(parseSettings(JSON.stringify({ ...PROJECTS, sources: { all: { projectKey: 'p', kind: 'zoho' } } }), HARNESSES)).toMatchObject({ settings: { sources: { all: { project: 'p', kind: 'zoho' } } } });
   });
 
-  it('refuses plugins that are not a list of absolute or ~ paths', () => {
-    for (const plugins of ['D:/plugins/forum.js', [1], ['plugins/forum.js'], ['']]) {
-      expect(parseSettings(JSON.stringify({ plugins }), HARNESSES)).toEqual({ errors: ['plugins must list module paths, each absolute or starting with ~.'] });
-    }
+  it("warns of each plugin entry it cannot read, and of the earlier list with the map to paste, leaving out only those plugins", () => {
+    const parsed = (plugins: unknown) => {
+      const result = parseSettings(JSON.stringify({ plugins }), HARNESSES);
+
+      return 'settings' in result ? { plugins: result.settings.plugins, warnings: result.warnings.map((issue) => [issue.path, issue.message]) } : result;
+    };
+    const folderWarning = (id: string) => [`plugins.${id}.path`, `plugins.${id}.path must be the plugin's folder under your home folder, starting with ~, as "~/volant-plugins/${id}".`];
+
+    expect(parsed(['~/plugins/forum.mjs'])).toEqual({ plugins: [], warnings: [['plugins', 'plugins now maps each plugin\'s ID to its folder; replace the list with "plugins": { "<id>": { "path": "<folder>" } }.']] });
+    expect(parsed('~/plugins')).toEqual({ plugins: [], warnings: [['plugins', 'plugins must map each plugin\'s ID to its folder, as "plugins": { "<id>": { "path": "~/<folder>" } }.']] });
+    expect(parsed({ 'Week Log': { path: '~/week-log' }, abs: { path: 'D:/plugins/abs' }, bare: '~/bare', none: {}, 'week-log': { path: '~/volant-plugins/week-log', days: 3 } })).toEqual({
+      plugins: [{ id: 'week-log', path: '~/volant-plugins/week-log', options: { days: 3 } }],
+      warnings: [['plugins.Week Log', "plugins.Week Log: a plugin's ID must be lowercase letters, digits and hyphens."], folderWarning('abs'), folderWarning('bare'), folderWarning('none')],
+    });
   });
 
   it('reads every value and passes source-specific keys through', () => {
     const result = parseSettings(
       JSON.stringify({
-        plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
+        plugins: { forum: { path: '~/plugins/forum' }, desk: { path: '~\\plugins\\desk', board: 7 } },
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
@@ -126,7 +136,7 @@ describe('parseSettings', () => {
 
     expect(result).toEqual({
       settings: {
-        plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
+        plugins: [{ id: 'forum', path: '~/plugins/forum', options: {} }, { id: 'desk', path: '~\\plugins\\desk', options: { board: 7 } }],
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
