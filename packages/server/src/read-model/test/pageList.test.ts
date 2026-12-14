@@ -35,7 +35,7 @@ describe('pageList', () => {
     expect(list.map((group) => group.glyph)).toEqual(projection.groups.map((group) => group.glyph));
     const shown = list.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
-    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ref: '#101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
+    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', label: 'Started working', at: NOW }, ticket: 'gh 101', ref: '#101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, main: null, opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
     expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     // Each work item's row carries its waiting questions as counted.
     const counted = pageList(projection, view, (one) => (one.id === 4 ? { count: 3, session: 'background' } : { count: 0, session: null })).flatMap((group) => group.rows);
@@ -45,6 +45,13 @@ describe('pageList', () => {
       [4, 3, 'background'],
       [5, 0, undefined],
     ]);
+    // The first waiting question's text goes with it, cut on a word boundary at 200 characters.
+    const long = `${'Should the refund round half-even '.repeat(7)}or keep half-up?`;
+    const asked = pageList(projection, view, (one) => (one.id === 4 ? { count: 1, session: null, text: long } : { count: 0, session: null })).flatMap((group) => group.rows);
+    const question = asked.find((row) => row.workItemId === 4)!.question!;
+
+    expect([question.length <= 201, question.endsWith('…'), long.startsWith(question.slice(0, -1))]).toEqual([true, true, true]);
+    expect(asked.find((row) => row.workItemId === 1)).not.toHaveProperty('question');
     expect(shown).not.toHaveProperty('voice');
     // Its actions see the listed work item with its key; a work item no group lists has no row to act on.
     expect(actionRowOf(projection, view, { workItemId: 1 })).toEqual({ item: own, ticket: 'gh 101', labels: BUILT_IN_KEY_LABELS });

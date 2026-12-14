@@ -1,0 +1,60 @@
+/* The list row's card (rowCard.tsx): the row's work item whole on the menus' glass, fixed beside the list over the page, its notch at the row's
+   middle (--rc-notch); it never takes the pointer, and every part reads from the left. Its parts are capped so it never scrolls. */
+#row-card { position: fixed; z-index: var(--vc-z-tip); box-sizing: border-box; width: 360px; max-width: calc(100vw - 16px); padding: calc(var(--vc-space) * 3) calc(var(--vc-space) * 3.5); border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); font-weight: normal; line-height: 1.4; text-align: start; overflow-wrap: anywhere; pointer-events: none; animation: vc-tip-in 0.1s ease-out;
+  &[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+  &::before { content: ''; position: absolute; left: -6px; top: calc(var(--rc-notch, 24px) - 5px); width: 10px; height: 10px; transform: rotate(45deg); background: var(--vc-raised); border-left: 1px solid var(--vc-menu-border); border-bottom: 1px solid var(--vc-menu-border); }
+  /* Its content stops at the window, inside the padding, whatever the parts' caps leave. */
+  & .rc-body { max-height: calc(100vh - 16px - var(--vc-space) * 6); overflow: hidden; }
+  & .rc-muted { color: var(--vc-muted); }
+  & .rc-head { display: flex; gap: calc(var(--vc-space) * 2); align-items: flex-start; }
+  & .rc-logo { flex: none; display: inline-flex; align-items: center; height: calc(var(--vc-text-heading) * 1.35); }
+  & .rc-title { font-size: var(--vc-text-heading); font-weight: var(--vc-weight-strong); line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  & .rc-sub { margin-top: calc(var(--vc-space) * 0.5); color: var(--vc-muted); font-size: var(--vc-text-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  & .rc-status { display: flex; gap: calc(var(--vc-space) * 2); align-items: flex-start; margin-top: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border-radius: var(--vc-radius-container); background: color-mix(in srgb, var(--vc-foreground) 5%, transparent);
+    & > .codicon { flex: none; font-size: var(--vc-icon); line-height: 1.4; }
+    &.attention > .codicon { color: var(--vc-warning); }
+    &.error > .codicon { color: var(--vc-failed); }
+    &.muted > .codicon { color: var(--vc-muted); }
+  }
+  & .rc-status-text { min-width: 0; }
+  & .rc-when { color: var(--vc-muted); }
+  & .rc-line { margin-top: calc(var(--vc-space) * 0.5); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+    &.warning { color: var(--vc-warning); }
+    &.error { color: var(--vc-failed); }
+    &.dim { color: var(--vc-muted); }
+  }
+  & .rc-question { display: flex; gap: calc(var(--vc-space) * 2); align-items: flex-start; margin-top: calc(var(--vc-space) * 2);
+    & blockquote { margin: calc(var(--vc-space) * 0.5) 0 0; padding-left: calc(var(--vc-space) * 2); border-left: 2px solid var(--vc-attention-badge); font-style: italic; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  }
+  & .rc-ask { flex: none; display: inline-flex; align-items: center; justify-content: center; width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); margin-top: calc(var(--vc-space) * 0.25); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); }
+  & .rc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 3); margin: calc(var(--vc-space) * 2.5) 0 0; font-size: var(--vc-text-secondary);
+    & dt { color: var(--vc-muted); }
+    /* A value's icons and texts in one line, each part wrapping whole. */
+    & dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--vc-gap-icon); margin: 0; min-width: 0; }
+    & dd .codicon, & dd .harness, & dd .machine-icon { font-size: var(--vc-icon); }
+    & dd .source-logo { width: var(--vc-icon); height: var(--vc-icon); }
+  }
+  & .rc-url { flex-basis: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .rc-section { margin-top: calc(var(--vc-space) * 2.5); padding-top: calc(var(--vc-space) * 2); border-top: 1px solid var(--vc-menu-separator); font-size: var(--vc-text-secondary); }
+  & .rc-section-title { margin-bottom: calc(var(--vc-space) * 0.75); color: var(--vc-muted); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.04em; text-transform: uppercase; }
+  & .rc-link { display: flex; gap: calc(var(--vc-space) * 1.5); align-items: center; min-width: 0; line-height: calc(var(--vc-space) * 5); white-space: nowrap;
+    &.link-color:not(.mentioned) > .rc-link-icon { color: var(--link-color); }
+    &.mentioned > .rc-link-icon { color: var(--vc-muted); }
+    & > .rc-muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  }
+  & .rc-link-icon { flex: none; display: inline-flex; width: var(--vc-icon); font-size: var(--vc-icon);
+    & .source-logo { width: var(--vc-icon); height: var(--vc-icon); }
+  }
+  & .rc-link-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .rc-state { flex: none; padding: 0 calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-caption); line-height: calc(var(--vc-space) * 4); color: var(--link-color, var(--vc-muted)); background: color-mix(in srgb, var(--link-color, var(--vc-muted)) 14%, transparent); }
+  & .rc-note { display: flex; gap: calc(var(--vc-space) * 1.5); align-items: flex-start; margin-top: calc(var(--vc-space) * 0.75);
+    & > .codicon { flex: none; font-size: var(--vc-icon); line-height: 1.4; color: var(--vc-muted); }
+  }
+  & .rc-comment { white-space: pre-line; }
+  & .rc-note > div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  & .rc-note > .rc-comment { -webkit-line-clamp: 6; }
+  & .rc-prompt { white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  /* The part of the row under the pointer. */
+  & .rc-hl { border-radius: var(--vc-radius-small); background: color-mix(in srgb, var(--vc-accent) 16%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--vc-accent) 16%, transparent); }
+}

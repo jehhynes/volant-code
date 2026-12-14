@@ -151,9 +151,9 @@ export function readModel(snapshot: Snapshot, now: number, windows: string, link
 
 /**
  * The page's list: the read model's groups, each work item's row with its waiting questions as `questions` counts them (`Questions.waiting`),
- * and the background session they wait in, which the row's questions open.
+ * the background session they wait in, which the row's questions open, and the first one's text, cut to `CAPS.question` characters.
  */
-export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems'>, questions: (item: WorkItemView) => { count: number; session: string | null } = () => ({ count: 0, session: null })): PageListGroup[] {
+export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapshot, 'workItems'>, questions: (item: WorkItemView) => { count: number; session: string | null; text?: string | null } = () => ({ count: 0, session: null })): PageListGroup[] {
   const items = new Map(snapshot.workItems.map((item) => [item.id, item]));
 
   return model.groups.map((group) => ({
@@ -165,7 +165,7 @@ export function pageList(model: Pick<ReadModel, 'groups'>, snapshot: Pick<Snapsh
 
       const waiting = questions(items.get(row.workItemId)!);
 
-      return { ...row, questions: waiting.count, ...(waiting.session === null ? {} : { questionSession: waiting.session }) };
+      return { ...row, questions: waiting.count, ...(waiting.session === null ? {} : { questionSession: waiting.session }), ...(waiting.text == null ? {} : { question: clip(waiting.text, CAPS.question).text }) };
     }),
   }));
 }
@@ -309,6 +309,24 @@ export function pageRow(snapshot: Snapshot, entry: WorkItemView | PoolView, grou
     ...('status' in entry && entry.workedIn !== undefined ? { workedIn: entry.workedIn } : {}),
     ...('status' in entry && entry.status === 'unstarted' && ownPrompt(entry) !== null ? { adhocPrompt: ownPrompt(entry)! } : {}),
     ...(!('status' in entry) && entry.playbookChoices.length > 0 ? { playbooks: entry.playbookChoices } : {}),
+    ...('status' in entry ? itemFacts(entry) : {}),
+  };
+}
+
+/** What a work item's row card adds: its newest worktree's branch, its latest session's model and effort, and when it started and was made. */
+function itemFacts(item: WorkItemView): Pick<PageRow, 'branch' | 'model' | 'effort' | 'startedAt' | 'createdAt'> {
+  const branch = item.worktrees[0]?.branch ?? null;
+  const latest = item.sessions.at(-1);
+  const requested = latest?.requested;
+  const model = latest?.launched ?? (typeof requested === 'object' && requested !== null && 'id' in requested ? requested.id : null);
+  const effort = latest?.effort ?? null;
+
+  return {
+    ...(branch === null ? {} : { branch }),
+    ...(model == null ? {} : { model }),
+    ...(effort === null ? {} : { effort }),
+    ...(item.runStartedAt === null ? {} : { startedAt: item.runStartedAt }),
+    createdAt: item.createdAt,
   };
 }
 

@@ -31,14 +31,18 @@ export interface PageRow {
   tile?: { icon: IconShapes | null; letter: string | null; color: TileColor };
   /** When the work item was pinned to the side bar, which orders the pinned ones; left out while not pinned. */
   pinnedAt?: number;
-  /** Line 1: the priority dot's tooltip, or null, and the time at its end. */
+  /** Line 1: the priority in words, which its dot stands for, or null, and the time at its end. */
   priority: string | null;
-  time: { text: string; title: string } | null;
+  /**
+   * The time at line 1's end: its text, what it counts (`label`, such as `Waiting since`) from when (`at`), and to when on a done row
+   * that counts its time in queue (`until`); `label` and `at` are absent from an older server.
+   */
+  time: { text: string; label?: string; at?: number; until?: number } | null;
   ticket: string;
   sourceKind: string;
-  /** The ticket's URL, for its pill's tooltip; empty for an ad-hoc ticket. */
+  /** The ticket's URL; empty for an ad-hoc ticket. */
   url: string;
-  /** Line 2's repository: its shown name, and its whole name or folder for the tooltip; absent when not known. */
+  /** Line 2's repository: its shown name, and its whole name or folder; absent when not known. */
   repo?: { text: string; title: string };
   /** Line 2's reference to the ticket in its source, such as `#18941`, which opens the ticket; absent where it has none. */
   ref?: string;
@@ -52,6 +56,7 @@ export interface PageRow {
    */
   links: Array<{ label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; icon?: SourceIcon; color: { dark: string; light: string } | null; state?: LinkState; mentioned: boolean }>;
   returned: number;
+  /** The operator's comments, each under its time, oldest first, which line 2's comment icon marks and the row's card shows; null with none. */
   comment: { glyph: string; title: string } | null;
   /** Line 3: the mark, then the details, each coloured by its tone. */
   mark: { kind: Mark; glyph: string; title: string; icon?: string; tone?: IconTone } | null;
@@ -103,6 +108,16 @@ export interface PageRow {
   adhocPrompt?: string;
   /** A pool ticket's playbooks its start draft may choose, triage's among them; absent on a work item's row or with no other to choose. */
   playbooks?: string[];
+  /** The text of the first question `questions` counts, cut to 200 characters, or the prompt it waits on; absent with none. */
+  question?: string;
+  /** The branch of the work item's newest worktree; absent with none. */
+  branch?: string;
+  /** The latest session's model ID, as launched or else as asked for, and its effort; each absent where it named none. */
+  model?: string;
+  effort?: string;
+  /** When the work item last started working (`runStartedAt`) and when it was made; absent on a pool ticket's row, and before it started. */
+  startedAt?: number;
+  createdAt?: number;
 }
 
 /**

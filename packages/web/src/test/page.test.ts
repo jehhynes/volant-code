@@ -555,13 +555,15 @@ describe('drawing', () => {
     // The primary ticket's source logo sits in .row-head right before .row-title; default hides ticket numbers on line 2.
     expect(first.querySelector('.row-head > .row-source')?.nextElementSibling?.className).toBe('row-title');
     expect(first.querySelector('.row-head > .row-source svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
-    expect(first.querySelector('.row-head > .row-source')!.getAttribute('data-tip')).toBe('gh 1');
+    expect(first.querySelector('.row-head > .row-source')!.getAttribute('data-part')).toBe('ticket');
     expect(first.querySelector('.row-link.ticket')).toBeNull();
-    // The mark by the shared icon name; playbook hides its namespace prefix while keeping it in title.
+    // The mark by the shared icon name; playbook hides its namespace prefix, which the row's card shows.
     expect(first.querySelector('.mark')!.className).toBe('codicon codicon-eye mark');
     expect(first.querySelector('.mark')!.getAttribute('aria-label')).toBe('Review, then approve');
     expect(first.querySelector('.playbook')!.textContent).toBe('build');
-    expect(first.querySelector('.playbook')!.getAttribute('data-tip')).toBe('dev:build');
+    expect(first.querySelector('.playbook')!.getAttribute('data-part')).toBe('playbook');
+    // The row has no tooltips: its card names each part in full.
+    expect(root.querySelectorAll('.row[data-tip], .row [data-tip]')).toHaveLength(0);
     expect(root.querySelector('[data-work-item="2"]')!.className).toBe('row stripe-warning dim');
     expect(root.querySelectorAll('.voice-mark')).toHaveLength(0);
     expect(root.querySelector('[data-work-item="2"] .row-head .row-source .source-logo path')!.getAttribute('d')).toBe(ZOHO_ICON.path);
@@ -570,9 +572,9 @@ describe('drawing', () => {
     expect(root.querySelector('[data-work-item="3"] .mark')!.className).toBe('codicon codicon-loading mark codicon-modifier-spin');
     expect(root.querySelector('[data-work-item="4"] .mark')!.className).toBe('codicon codicon-error mark failed');
     expect(root.querySelector('[data-work-item="5"] .mark')!.className).toBe('codicon codicon-warning mark attention');
-    expect(root.querySelector('[data-work-item="5"] .mark')!.getAttribute('data-tip')).toBe('Still assigned.');
+    expect(root.querySelector('[data-work-item="5"] .mark')!.getAttribute('aria-label')).toBe('Still assigned.');
     expect(root.querySelector('[data-work-item="6"] .mark')!.className).toBe('codicon codicon-debug-pause mark muted');
-    expect(root.querySelector('[data-work-item="6"] .mark')!.getAttribute('data-tip')).toBe('Stopped by you.');
+    expect(root.querySelector('[data-work-item="6"] .mark')!.getAttribute('aria-label')).toBe('Stopped by you.');
     // An overridden warning icon on a running mark does not spin.
     expect(root.querySelector('[data-work-item="7"] .mark')!.className).toBe('codicon codicon-warning mark attention');
     expect(root.querySelector('[data-work-item="3"]')!.className).toBe('row selected');
@@ -597,7 +599,7 @@ describe('drawing', () => {
       { text: 'Setup <failed>', title: null, tone: 'error' },
       { text: 'Post the reply', title: null, tone: null },
     ];
-    const full = listRow(1, { priority: 'Priority: P1', time: { text: '2h', title: 'In queue since 11:40' }, url: 'https://github.com/o/r/issues/1', links, returned: 2, comment: { glyph: '\u{ea6b}', title: 'Nov 20\nWaits on Sam' }, mark: { kind: 'limited', glyph: '\u{eba2}', title: 'Usage limit' }, details });
+    const full = listRow(1, { priority: 'Priority: P1', time: { text: '2h', label: 'In your queue since', at: 0 }, url: 'https://github.com/o/r/issues/1', links, returned: 2, comment: { glyph: '\u{ea6b}', title: 'Nov 20\nWaits on Sam' }, mark: { kind: 'limited', glyph: '\u{eba2}', title: 'Usage limit' }, details });
     const returnedOnce = listRow(3, { returned: 1 });
 
     // Default: showItemNumbers = false.
@@ -608,31 +610,29 @@ describe('drawing', () => {
 
     expect(row.children).toHaveLength(3);
     // Priority dot sits inside .row-source (on the primary ticket icon), right before .row-title.
-    expect(head!.querySelector('.row-source > .priority')!.getAttribute('data-tip')).toBe('Priority: P1');
-    expect(head!.querySelector('.row-source')!.getAttribute('data-tip')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
+    expect(head!.querySelector('.row-source > .priority')!.getAttribute('aria-label')).toBe('Priority: P1');
     expect(head!.querySelector('.row-source')!.getAttribute('aria-label')).toBe('gh 1');
     expect(head!.querySelector('.row-source')!.getAttribute('data-link')).toBe('ticket');
     expect(head!.querySelector('.row-title')!.textContent).toBe('Item 1');
     expect(head!.querySelector('.row-time')!.textContent).toBe('2h');
-    expect(head!.querySelector('.row-time')!.getAttribute('data-tip')).toBe('In queue since 11:40');
+    expect(head!.querySelector('.row-time')!.getAttribute('data-part')).toBe('time');
     // Line 2 in order: secondary links, then at its end the playbook, the comment and Returned; this row has no reference, so line 1's logo links the ticket.
     expect([...line2!.children].map((child) => child.className)).toEqual(['row-links', 'playbook', 'row-line-end']);
     expect([...line2!.querySelector('.row-line-end')!.children].map((child) => child.className)).toEqual(['codicon comment', 'returned']);
     expect([...line2!.querySelectorAll('.row-links > .row-link')].map((child) => child.className)).toEqual(['row-link link pr link-color', 'row-link link issue mentioned']);
-    // Secondary links are icon-only when showItemNumbers is OFF, keeping aria-label and full title; GitHub issue uses the solid SVG icon, not the outline glyph.
-    expect([...line2!.querySelectorAll('.row-links > .row-link')].map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('data-tip')])).toEqual([
-      ['\u{ea64}', 'PR #19002', 'PR #19002\nhttps://github.com/o/r/pull/19002'],
-      ['', 'gh 18800', 'gh 18800, named in the ticket\nhttps://github.com/o/r/issues/18800'],
+    // Secondary links are icon-only when showItemNumbers is OFF, keeping aria-label, each named to the card by its place; GitHub issue uses the solid SVG icon, not the outline glyph.
+    expect([...line2!.querySelectorAll('.row-links > .row-link')].map((link) => [link.textContent, link.getAttribute('aria-label'), link.getAttribute('data-part')])).toEqual([
+      ['\u{ea64}', 'PR #19002', 'link:0'],
+      ['', 'gh 18800', 'link:1'],
     ]);
     expect(line2!.querySelector('.row-links .issue svg.source-logo path')!.getAttribute('d')).toBe(GITHUB_ICON.path);
     expect(line2!.querySelector('.row-links .issue .codicon')).toBeNull();
-    // Returned shows count when > 1, and omits count when === 1 while keeping tooltip and aria-label.
+    // Returned shows count when > 1, and omits count when === 1 while keeping its aria-label.
     expect(line2!.querySelector('.returned .returned-count')!.textContent).toBe('2');
     expect(line2!.querySelector('.returned')!.getAttribute('aria-label')).toBe('Rework: 2 earlier work items');
     const once = root.querySelector<HTMLElement>('[data-work-item="3"] .returned')!;
     expect(once.querySelector('.returned-count')).toBeNull();
     expect(once.getAttribute('aria-label')).toBe('Rework: 1 earlier work item');
-    expect(once.getAttribute('data-tip')).toContain('Rework: 1 earlier work item for this ticket');
 
     // With showItemNumbers = true: link numbers appear on line 2.
     root.innerHTML = html(renderList([listGroup('progress', [full])], null, new Set(), false, undefined, new Map(), true, { github: GITHUB_ICON }, undefined, true));
@@ -656,10 +656,10 @@ describe('drawing', () => {
     // Line 3: the mark, then each detail in its tone with a muted separator between them, never before the first.
     expect(line3!.className).toBe('row-line row-details');
     expect(line3!.firstElementChild!.className).toBe('codicon codicon-vc-hourglass mark');
-    expect([...line3!.querySelectorAll('.row-detail')].map((one) => [one.className, one.textContent, one.getAttribute('data-tip')])).toEqual([
-      ['row-detail warning', 'Usage limit · resumes 1:20 PM', 'Resets at 1:20 PM'],
-      ['row-detail error', 'Setup <failed>', null],
-      ['row-detail', 'Post the reply', null],
+    expect([...line3!.querySelectorAll('.row-detail')].map((one) => [one.className, one.textContent, one.getAttribute('data-part')])).toEqual([
+      ['row-detail warning', 'Usage limit · resumes 1:20 PM', 'detail:0'],
+      ['row-detail error', 'Setup <failed>', 'detail:1'],
+      ['row-detail', 'Post the reply', 'detail:2'],
     ]);
     expect(line3!.querySelectorAll('.row-detail-separator')).toHaveLength(2);
     expect(line3!.querySelector('.row-detail-list')!.children[0]!.className).toBe('row-detail warning');
@@ -668,7 +668,6 @@ describe('drawing', () => {
     const bare = root.querySelector<HTMLElement>('[data-work-item="2"]')!;
     expect(bare.children).toHaveLength(2);
     expect(bare.querySelector('.priority, .row-time, .comment, .row-links, .returned, .row-details')).toBeNull();
-    expect(bare.querySelector('.row-source')!.getAttribute('data-tip')).toBe('gh 2');
   });
 
   it("ends line 3 with the latest session's harness's mark, muted once its session ends, which alone draws the line", () => {
@@ -682,7 +681,7 @@ describe('drawing', () => {
     expect(line3(1).querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');
     expect(line3(1).querySelector('.row-harness path')!.getAttribute('d')).toBe(HARNESSES[1]!.icon);
     // Muted once the session has ended or failed.
-    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('data-tip')])).toEqual([['harness row-harness idle', 'Claude']]);
+    expect([...line3(2).children].map((child) => [child.className, child.getAttribute('aria-label'), child.getAttribute('data-tip')])).toEqual([['harness row-harness idle', 'Claude', null]]);
     // A harness without a descriptor shows its ID.
     expect(line3(3).querySelector('.row-harness')!.textContent).toBe('other');
   });
@@ -703,7 +702,7 @@ describe('drawing', () => {
     expect(at('item:1').innerHTML).not.toContain('#123456');
   });
 
-  it("shows each source logo on line 1, and hides the playbook namespace while preserving it in title, and a stand-in playbook", () => {
+  it("shows each source logo on line 1, and hides the playbook namespace, which the row's card shows, and a stand-in playbook", () => {
     const root = document.createElement('div');
     const icons = { github: GITHUB_ICON, zoho: ZOHO_ICON, wiki: { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' } };
     const rows = [
@@ -717,11 +716,8 @@ describe('drawing', () => {
     const logos = [icons.github.path, icons.zoho.path, icons.wiki.path];
 
     expect([...root.querySelectorAll('.row-head > .row-source')].map((source) => source.querySelector('path')?.getAttribute('d'))).toEqual(logos);
-    // Playbook hides its namespace prefix in visible text while preserving the full name in its tooltip; a stand-in is left off.
-    expect([...root.querySelectorAll('.row-line .playbook')].map((name) => [name.textContent, name.getAttribute('data-tip')])).toEqual([
-      ['review-with-a-long-name', 'dev:review-with-a-long-name'],
-      ['build', 'dev:build'],
-    ]);
+    // Playbook hides its namespace prefix in visible text; a stand-in is left off.
+    expect([...root.querySelectorAll('.row-line .playbook')].map((name) => name.textContent)).toEqual(['review-with-a-long-name', 'build']);
   });
 
   it("draws line 2 as the repository, the reference and the links, then the real playbook, the comment and Returned at its end, and leaves out an empty line 2", () => {
@@ -740,7 +736,7 @@ describe('drawing', () => {
     const line2 = (id: number) => root.querySelector(`[data-work-item="${id}"] .row-line:not(.row-details)`);
 
     expect([...line2(1)!.children].map((child) => child.className)).toEqual(['row-repo', 'row-link ticket ref', 'row-links numbered', 'playbook', 'row-line-end']);
-    expect(line2(1)!.querySelector('.row-repo')!.getAttribute('data-tip')).toBe('fabrikam/fleet-telemetry-api');
+    expect(line2(1)!.querySelector('.row-repo')!.getAttribute('data-part')).toBe('repo');
     expect([...line2(1)!.querySelector('.row-repo')!.children].map((child) => [child.className, child.textContent])).toEqual([
       ['codicon codicon-repo', ''],
       ['row-repo-name', 'fleet-telemetry-api'],
@@ -783,13 +779,13 @@ describe('drawing', () => {
   it('puts the waiting questions after the title on line 1 as a "?" in the needs-you badge, a button that never gives their count, on any row that has them', () => {
     const root = document.createElement('div');
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', title: 'In queue' }, questions: 2 }), listRow(2, { questions: 1 }), listRow(3, { questions: 0 }), listRow(4)])], null, new Set()));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', label: 'In your queue since', at: 0 }, questions: 2 }), listRow(2, { questions: 1 }), listRow(3, { questions: 0 }), listRow(4)])], null, new Set()));
     expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'questions needs-you', 'row-time']);
 
     const badge = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
 
-    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('data-tip'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', 'Questions waiting', 'Questions waiting\nOpens the work item at its questions', 'goto-questions', '1', -1]);
-    // What matters is that questions wait, not how many (the operator's decision, 2026-12-11): no count in its text, name or tooltip.
+    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('aria-description'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', 'Questions waiting', 'Opens the work item at its questions', 'goto-questions', '1', -1]);
+    // What matters is that questions wait, not how many (the operator's decision, 2026-12-11): no count in its text or name; the row's card counts them.
     expect([...badge.children].map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([['?', 'true']]);
     expect(badge.textContent).toBe('?');
     expect(root.querySelector('[data-work-item="2"] .questions')!.getAttribute('aria-label')).toBe('Questions waiting');

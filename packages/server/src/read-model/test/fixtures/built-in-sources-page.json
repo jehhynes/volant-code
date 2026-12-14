@@ -21,7 +21,8 @@
           "priority": null,
           "time": {
             "text": "1d",
-            "title": "Started working 2026-10-07 13:06 UTC"
+            "label": "Started working",
+            "at": 1791378360000
           },
           "ticket": "gh 77",
           "sourceKind": "github",
@@ -204,7 +205,9 @@
           },
           "order": [
             1791378360000
-          ]
+          ],
+          "startedAt": 1791378360000,
+          "createdAt": 1791378360000
         },
         {
           "workItemId": 5,
@@ -214,7 +217,8 @@
           "priority": null,
           "time": {
             "text": "7m",
-            "title": "Started working 2026-10-08 16:02 UTC"
+            "label": "Started working",
+            "at": 1791475320000
           },
           "ticket": "schedule cleanup",
           "sourceKind": "schedule",
@@ -396,7 +400,9 @@
           },
           "order": [
             1791475320000
-          ]
+          ],
+          "startedAt": 1791475320000,
+          "createdAt": 1791475320000
         },
         {
           "workItemId": 7,
@@ -406,7 +412,8 @@
           "priority": null,
           "time": {
             "text": "4m",
-            "title": "Started working 2026-10-08 16:05 UTC"
+            "label": "Started working",
+            "at": 1791475500000
           },
           "ticket": "scratch 3",
           "sourceKind": "adhoc",
@@ -589,7 +596,9 @@
           },
           "order": [
             1791475500000
-          ]
+          ],
+          "startedAt": 1791475500000,
+          "createdAt": 1791475500000
         }
       ]
     },
@@ -607,7 +616,8 @@
           "priority": null,
           "time": {
             "text": "1d",
-            "title": "In your queue since 2026-10-07 13:04 UTC"
+            "label": "In your queue since",
+            "at": 1791378240000
           },
           "ticket": "app 1",
           "sourceKind": "adhoc",
@@ -765,7 +775,8 @@
             2,
             1791378240000
           ],
-          "adhocPrompt": "Fix the flaky test\nIn store.test.ts"
+          "adhocPrompt": "Fix the flaky test\nIn store.test.ts",
+          "createdAt": 1791378240000
         },
         {
           "workItemId": 6,
@@ -775,7 +786,8 @@
           "priority": null,
           "time": {
             "text": "5m",
-            "title": "In your queue since 2026-10-08 16:04 UTC"
+            "label": "In your queue since",
+            "at": 1791475440000
           },
           "ticket": "schedule review",
           "sourceKind": "schedule",
@@ -941,7 +953,9 @@
           "order": [
             2,
             1791475440000
-          ]
+          ],
+          "startedAt": 1791475440000,
+          "createdAt": 1791475440000
         },
         {
           "workItemId": 8,
@@ -951,7 +965,8 @@
           "priority": null,
           "time": {
             "text": "3m",
-            "title": "In your queue since 2026-10-08 16:06 UTC"
+            "label": "In your queue since",
+            "at": 1791475560000
           },
           "ticket": "scratch 4",
           "sourceKind": "adhoc",
@@ -1109,7 +1124,8 @@
             2,
             1791475560000
           ],
-          "adhocPrompt": "Tidy the docs"
+          "adhocPrompt": "Tidy the docs",
+          "createdAt": 1791475560000
         },
         {
           "workItemId": 9,
@@ -1119,7 +1135,8 @@
           "priority": null,
           "time": {
             "text": "2m",
-            "title": "In your queue since 2026-10-08 16:07 UTC"
+            "label": "In your queue since",
+            "at": 1791475620000
           },
           "ticket": "app 5",
           "sourceKind": "adhoc",
@@ -1286,7 +1303,9 @@
           "order": [
             2,
             1791475620000
-          ]
+          ],
+          "startedAt": 1791475620000,
+          "createdAt": 1791475620000
         }
       ]
     },
@@ -1304,7 +1323,9 @@
           "priority": null,
           "time": {
             "text": "12:01",
-            "title": "Done 2026-10-08 16:01 UTC; in your queue from 2026-10-07 16:00 UTC"
+            "label": "In your queue from",
+            "at": 1791388800000,
+            "until": 1791475260000
           },
           "ticket": "schedule cleanup",
           "sourceKind": "schedule",
@@ -1458,7 +1479,9 @@
           },
           "order": [
             -1791475260000
-          ]
+          ],
+          "startedAt": 1791388800000,
+          "createdAt": 1791388800000
         }
       ]
     }

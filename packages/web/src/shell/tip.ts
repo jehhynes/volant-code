@@ -16,6 +16,32 @@ const CLICK_MS = 400;
 /** How long a tip shown by a long press stays once the finger lifts. */
 export const TIP_LINGER_MS = 1_500;
 
+/**
+ * When a popup that follows the pointer's rest shows, as the page's tip and the list's row card do: after `TIP_DELAY_MS`, or at once while one
+ * shows or within `TIP_WARM_MS` after one hid, so a pass along a toolbar or down the list reads each in turn.
+ */
+export function restDelay() {
+  let hiddenAt = -Infinity;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+
+  return {
+    /** Runs `show` once the pointer has rested, or at once while one shows (`showing`) or one hid a moment ago. */
+    wait(showing: boolean, show: () => void): void {
+      clearTimeout(waiting);
+      if (showing || performance.now() - hiddenAt < TIP_WARM_MS) show();
+      else waiting = setTimeout(show, TIP_DELAY_MS);
+    },
+    /** Drops the wait, if any. */
+    cancel(): void {
+      clearTimeout(waiting);
+    },
+    /** A popup hid now, which starts the warm period. */
+    hid(): void {
+      hiddenAt = performance.now();
+    },
+  };
+}
+
 const words = (text: string | null): string => (text ?? '').replace(/\s+/g, ' ').trim();
 /** Whether `element`'s text, or a part of it, is cut off. */
 const cut = (element: Element): boolean => [element, ...element.querySelectorAll('*')].some((one) => one.scrollWidth > one.clientWidth);
@@ -49,7 +75,8 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
   // The control whose tip waits for the mouse to rest, and the one last pressed, which shows none until the mouse leaves it.
   let pending: HTMLElement | null = null;
   let quiet: HTMLElement | null = null;
-  let hiddenAt = -Infinity;
+  const rest = restDelay();
+  // A touch's hold, which shows the tip after `TIP_HOLD_MS`.
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let lingering: ReturnType<typeof setTimeout> | undefined;
   let hold: { control: HTMLElement; x: number; y: number; held: boolean } | null = null;
@@ -74,6 +101,7 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     else control.setAttribute('aria-describedby', next.join(' '));
   };
   const hide = (): void => {
+    rest.cancel();
     clearTimeout(waiting);
     clearTimeout(lingering);
     pending = null;
@@ -81,7 +109,7 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     if (shown === null) return;
     describe(shown, false);
     shown = null;
-    hiddenAt = performance.now();
+    rest.hid();
     tip.hidden = true;
     watch.disconnect();
   };
@@ -105,15 +133,8 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     const control = controlOf(event.target);
 
     if (event.pointerType === 'touch' || control === null || control === shown || control === pending || control === quiet) return;
-    clearTimeout(waiting);
-    pending = null;
-
-    if (shown !== null || performance.now() - hiddenAt < TIP_WARM_MS) {
-      show(control);
-    } else {
-      pending = control;
-      waiting = setTimeout(() => show(control), TIP_DELAY_MS);
-    }
+    pending = control;
+    rest.wait(shown !== null, () => show(control));
   });
   on('pointerout', (event) => {
     const from = controlOf(event.target);
@@ -121,7 +142,7 @@ export function tips(tip: HTMLElement, signal: AbortSignal): void {
     if (event.pointerType === 'touch' || from === null || (event.relatedTarget instanceof Node && from.contains(event.relatedTarget))) return;
     if (from === quiet) quiet = null;
     if (from === pending) {
-      clearTimeout(waiting);
+      rest.cancel();
       pending = null;
     }
     if (from === shown) hide();

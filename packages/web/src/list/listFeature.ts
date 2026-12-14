@@ -40,6 +40,7 @@ import type { ListSearch } from './search.js';
 import { SearchEnd } from './searchEnd.js';
 import { ITEM_NUMBERS_KEY, ListShownContext, PROJECT_BADGES_KEY, rowKey, rowLink } from './listState.js';
 import { rowActions } from './rowActions.js';
+import { rowCards } from './rowCard.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { RowActionPorts } from './rowActions.js';
 import type { RowControlSlice } from './rowControl.js';
@@ -53,6 +54,8 @@ export interface ListPorts extends DrawerHosts, RowActionPorts {
   /** Whether the page runs as the installed app. */
   standalone(): boolean;
   openNewTab(url: string): void;
+  /** The card of the row under the pointer or the keyboard's focus (rowCard.tsx). */
+  rowCard: HTMLElement;
 }
 
 /** The owners whose selectors the list reads and whose commands it calls, each passed whole. */
@@ -125,6 +128,16 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   /** A row's menu closes when its `closeOn` changes (menu.tsx): `all` counts what closed every row's menu, `rows` what closed one row's. */
   const menuCloses = store.own<'rowMenuCloses', { readonly all: number; readonly rows: ReadonlyMap<string, number> }>('rowMenuCloses', { all: 0, rows: new Map() });
   const menuCloseOn = (key: string): string => `${menuCloses.get().all}:${menuCloses.get().rows.get(key) ?? 0}`;
+  // Each row's card, from the row as the list holds it and the header of the environment that supplied it.
+  const card = rowCards({
+    card: ports.rowCard,
+    list,
+    side: ports.drawer,
+    rowOf: (key) => rowOf(key),
+    context: (row) => ({ icons: listed.iconsOf(row), harnesses: listed.harnessesOf(row), repos: listed.reposOf(row), now: now() }),
+    phone: isPhone,
+    signal,
+  });
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
   /**
    * Links clipped onto line 2's hidden wrap are not keyboard stops, nor are links outside the list's Tab stop row (setListTabStop). Of the
@@ -573,6 +586,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       }
       setListTabStop();
       placeRowMenus();
+      card.refresh();
       // After the rows gave the focus back to a row they moved, so a drawer that goes hands it on to Back.
       drawer.draw();
     });

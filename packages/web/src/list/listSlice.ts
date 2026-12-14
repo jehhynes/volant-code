@@ -466,6 +466,8 @@ export function listSlice(
     iconsOf: (row: PageRow): Readonly<Record<string, SourceIcon>> => sourceIcons(headerOfRow(row)),
     /** The harnesses whose mark a row shows, registered in the environment that supplied it. */
     harnessesOf: (row: PageRow): readonly HarnessDescriptor[] => headerOfRow(row)?.harnesses ?? NO_HARNESSES,
+    /** The repositories in the settings of the environment that supplied a row, which name their folders. */
+    reposOf: (row: PageRow): PageHeader['repos'] => headerOfRow(row)?.repos ?? [],
     /** The header of the environment the page shows a work item of, else the page's own: its harnesses name that work item's sessions. */
     shownHeader: (): PageHeader | null => headerAt(shownAddress()),
     /** The page's title, naming the environment whose page it is, so the window says which server it shows. */

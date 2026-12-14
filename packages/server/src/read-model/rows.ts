@@ -12,7 +12,7 @@ import { timeAt } from '@volant/shared/time';
 import { midnight, weekStart } from '@volant/shared/list/doneBands';
 import type { Group } from '@volant/shared/list/marks';
 import type { Notice } from './notices.js';
-import type { NoticeAction } from '@volant/shared/routes/listHeaderRoutes';
+import type { NoticeAction, PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import type { PoolView, Snapshot, WorkItemView } from './snapshot.js';
 
 // Imports only types and browser-safe core modules, so a browser bundle can import it through `@volant/server/rows`.
@@ -105,8 +105,8 @@ export function waitsInTerminal(session: ShownSession | null): boolean {
   return session?.view.waitsOn === 'start-prompt' || session?.view.waitsOn === 'permission' || (session?.view.held === true && session.state === 'waiting');
 }
 
-/** Character caps for the texts sessions report; the contract asks for less, and a longer text is cut here with its whole in the tooltip. */
-export const CAPS = { state: 40, approval: 60, note: 80 } as const;
+/** Character caps for the texts sessions report; the contract asks for less, and a longer text is cut here with its whole in the row's card. A waiting question is cut for the card. */
+export const CAPS = { state: 40, approval: 60, note: 80, question: 200 } as const;
 
 /** The text cut at `max` characters on a word boundary with an ellipsis, and the whole text for the tooltip when it was cut. */
 export function clip(text: string, max: number): { text: string; full: string | null } {
@@ -145,7 +145,7 @@ export function queueTime(since: number, now: number): string {
 
 export interface Clock {
   since: number;
-  /** What the time counts, for the tooltip. */
+  /** What the time counts, such as `Waiting since`. */
   label: string;
 }
 
@@ -186,19 +186,16 @@ export function clockOf(item: WorkItemView): Clock {
   return { since: item.runStartedAt ?? item.statusAt, label: 'Started working' };
 }
 
-export function utcText(time: number): string {
-  return `${new Date(time).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-}
+/** A row's time: its text, and what it counts from when (`at`), to `until` on a done row; the row's card names them in the device's time. */
+export type RowTime = NonNullable<PageRow['time']>;
 
-/** The time in queue and its tooltip; a done row stops at `until`. Null for a pool ticket that has no scope entry. */
-export function queuedTime(clock: Clock | null, until: number | null, now: number): { text: string; title: string } | null {
+/** The time in queue; a done row stops at `until`. Null for a pool ticket that has no scope entry. */
+export function queuedTime(clock: Clock | null, until: number | null, now: number): RowTime | null {
   if (clock === null) {
     return null;
   }
 
-  const title = until === null ? `${clock.label} ${utcText(clock.since)}` : `${clock.label} ${utcText(clock.since)} to ${utcText(until)}`;
-
-  return { text: queueTime(clock.since, until ?? now), title };
+  return { text: queueTime(clock.since, until ?? now), label: clock.label, at: clock.since, ...(until === null ? {} : { until }) };
 }
 
 export { doneBand, doneSince } from '@volant/shared/list/doneBands';
@@ -211,16 +208,16 @@ export function doneStamp(doneAt: number, now: number): string {
   return doneAt >= midnight(now) ? `${pad(date.getHours())}:${pad(date.getMinutes())}` : `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
-/** A Done row's done time, with the done time and scope entry in the tooltip. */
-export function doneTime(item: WorkItemView, now: number): { text: string; title: string } {
+/** A Done row's done time, counting its time in queue from its entry to it. */
+export function doneTime(item: WorkItemView, now: number): RowTime {
   const doneAt = item.doneAt ?? item.createdAt;
   const clock = clockOf(item);
 
-  return { text: doneStamp(doneAt, now), title: `Done ${utcText(doneAt)}; ${clock.label.toLowerCase()} ${utcText(clock.since)}` };
+  return { text: doneStamp(doneAt, now), label: clock.label, at: clock.since, until: doneAt };
 }
 
 /** A work item row's time: the done time on an unsnoozed Done row, else the time in queue. */
-export function rowTime(item: WorkItemView, now: number): { text: string; title: string } {
+export function rowTime(item: WorkItemView, now: number): RowTime {
   return groupOf(item) === 'done' && !item.ticket.snoozed ? doneTime(item, now) : queuedTime(clockOf(item), item.doneAt, now)!;
 }
 

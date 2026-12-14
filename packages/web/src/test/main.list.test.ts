@@ -151,13 +151,12 @@ describe('the page in use', () => {
     expect(root.querySelector('.actions-menu')).toBeNull();
     page.close();
   });
-  it("customizes a work item from the header's Actions menu and the row's menu, shows the ticket's title in both tooltips while named, and resets it", async () => {
+  it("customizes a work item from the header's Actions menu and the row's menu, shows the ticket's title in the header's tooltip while named, and resets it", async () => {
     const { page, source } = start();
     const named = listRow(1, { title: 'Badge', sourceTitle: 'Fix it', actions: [customizeAction(customizeForm('Badge', { ticketTitle: 'Fix it' }))] });
 
     await hello(source, { groups: [listGroup('progress', [named])], scope: { ...scope, title: 'Badge', workItem: { ...scope.workItem, title: 'Badge' } } });
     expect(root.querySelector('#list .row .row-title')!.textContent).toBe('Badge');
-    expect(root.querySelector('#list .row')!.getAttribute('data-tip')).toBe('Badge\nTicket title: Fix it');
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Badge');
     expect(root.querySelector('button.picker')!.getAttribute('data-tip')).toBe('Badge\nTicket title: Fix it');
 
@@ -191,7 +190,7 @@ describe('the page in use', () => {
     // Once reset, the row has the ticket's title alone.
     source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
     await rendered();
-    expect(root.querySelector('#list .row')!.getAttribute('data-tip')).toBe('Fix it');
+    expect(root.querySelector('#list .row .row-title')!.textContent).toBe('Fix it');
     page.close();
   });
   it("draws a work item's icon tile before its title in its row and the header, and on a phone the Pinned group atop the list with the pins' needs-you dots, each pinned row there alone", async () => {
@@ -234,10 +233,10 @@ describe('the page in use', () => {
     ]);
     expect(pinned!.querySelector('.needs-you-dot')?.className).toBe('needs-you needs-you-dot');
     expect(pinned!.querySelector('.needs-you-dot')?.textContent).toBe('');
-    // The question mark: "?" in the needs-you badge, never a count, in its text, name or tooltip.
+    // The question mark: "?" in the needs-you badge, never a count, in its text or name.
     const mark = pinned!.querySelector<HTMLElement>('.row[data-row="item:3"] .questions')!;
 
-    expect([mark.className, mark.textContent, mark.getAttribute('aria-label'), mark.dataset['tip']]).toEqual(['questions needs-you', '?', 'Questions waiting', 'Questions waiting\nOpens the work item at its questions']);
+    expect([mark.className, mark.textContent, mark.getAttribute('aria-label'), mark.getAttribute('aria-description')]).toEqual(['questions needs-you', '?', 'Questions waiting', 'Opens the work item at its questions']);
     expect(root.querySelector('#list .row-badge, #list .icon-strip-badge')).toBeNull();
     // The tile takes the source logo's place in the row, and sits before the title in the header.
     const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
@@ -562,8 +561,8 @@ describe('the page in use', () => {
     posts = [];
     await click('#list [data-work-item="2"] [data-link="ticket"]');
     await click('#list [data-work-item="2"] .row-link.link.pr');
-    await click('#list [data-work-item="2"] .row-link.link[data-tip^="Notes"]');
-    await click('#list [data-work-item="2"] .row-link.link[data-tip^="Bad"]');
+    await click('#list [data-work-item="2"] .row-link.link[aria-label^="Notes"]');
+    await click('#list [data-work-item="2"] .row-link.link[aria-label^="Bad"]');
     await flush();
     expect(opened).toEqual(['https://github.com/o/r/issues/2', 'https://github.com/o/r/pull/5', 'https://example.test/a?b=1#top']);
     // The link's click is not the row's: nothing is selected.

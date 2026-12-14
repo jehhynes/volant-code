@@ -485,12 +485,16 @@ describe('waitTexts', () => {
 });
 
 describe('rowTime', () => {
-  it('shows the time in queue, or the done time on an unsnoozed Done row', () => {
-    expect(rowTime(item(1, { status: 'blocked', statusAt: NOW - 3 * 3_600_000 }), NOW)).toEqual({ text: '3h', title: 'Blocked since 2026-10-03 09:00 UTC' });
+  it('shows the time in queue, or the done time on an unsnoozed Done row, with what it counts from when', () => {
+    expect(rowTime(item(1, { status: 'blocked', statusAt: NOW - 3 * 3_600_000 }), NOW)).toEqual({ text: '3h', label: 'Blocked since', at: NOW - 3 * 3_600_000 });
     expect(rowTime(item(1, { status: 'done', doneAt: NOW - 2 * 86_400_000, arrivedAt: NOW - 5 * 86_400_000 }), NOW)).toEqual({
       text: `${new Date(NOW - 2 * 86_400_000).getMonth() + 1}/${new Date(NOW - 2 * 86_400_000).getDate()}`,
-      title: 'Done 2026-10-01 12:00 UTC; in your queue from 2026-09-28 12:00 UTC',
+      label: 'In your queue from',
+      at: NOW - 5 * 86_400_000,
+      until: NOW - 2 * 86_400_000,
     });
+    // A snoozed Done row counts its time in queue up to its done time.
+    expect(rowTime(item(1, { status: 'done', doneAt: NOW - 2 * 86_400_000, arrivedAt: NOW - 5 * 86_400_000, ticket: { ...item(1).ticket, snoozed: true } }), NOW)).toEqual({ text: '3d', label: 'In your queue from', at: NOW - 5 * 86_400_000, until: NOW - 2 * 86_400_000 });
   });
 });
 

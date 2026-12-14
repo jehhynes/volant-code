@@ -138,7 +138,7 @@ describe('readModel', () => {
       workItemId: 7,
       title: 'Issue <7>',
       priority: 'Urgency: URGENT   Severity: HIGH',
-      time: { text: '25m', title: 'Waiting since 2026-10-03 11:35 UTC' },
+      time: { text: '25m', label: 'Waiting since', at: NOW - 25 * 60_000 },
       playbook: 'dev:develop',
       ticket: 'gh 107',
       sourceKind: 'github',
@@ -355,6 +355,21 @@ describe('readModel', () => {
 
     expect(row(item(7, { comments })).comment).toEqual({ glyph: '\u{ea6b}', title: `${wakeText(NOW - 3_600_000)}\nWaiting on Dana.\n\n${wakeText(NOW)}\nDana replied.\nRetry Monday.` });
     expect(row(item(7)).comment).toBeNull();
+  });
+
+  it("gives a work item row its card's facts: the newest worktree's branch, the latest session's model and effort, and when it started and was made", () => {
+    const worktrees = [
+      { id: 2, ticketId: 7, path: 'D:/w/new', branch: 'fix/coupon-rounding', linkedBy: 'report' as const, linkedAt: NOW },
+      { id: 1, ticketId: 7, path: 'D:/w/old', branch: 'old-try', linkedBy: 'report' as const, linkedAt: NOW - 60_000 },
+    ];
+    const sessions = [session({ id: 's1', launched: 'claude-sonnet-5-5', effort: 'low' }), session({ id: 's2', requested: { id: 'claude-opus-5-5' }, launched: 'claude-opus-5-5-20261101', effort: 'high' })];
+
+    expect(row(item(7, { worktrees, sessions, runStartedAt: NOW - 600_000, createdAt: NOW - 86_400_000 }))).toMatchObject({ branch: 'fix/coupon-rounding', model: 'claude-opus-5-5-20261101', effort: 'high', startedAt: NOW - 600_000, createdAt: NOW - 86_400_000 });
+    // A session launched on its harness's default names the model it asked for; one that asked for none, and a work item not started, name none.
+    expect(row(item(7, { sessions: [session({ requested: { id: 'gpt-6.2-sol' }, launched: null, effort: null })] }))).toMatchObject({ model: 'gpt-6.2-sol' });
+    const plain = row(item(7, { sessions: [session({ requested: 'default', launched: null, effort: null })], runStartedAt: null, worktrees: [{ ...worktrees[0]!, branch: null }] }));
+
+    expect(['branch', 'model', 'effort', 'startedAt'].filter((key) => key in plain)).toEqual([]);
   });
 
   it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe', () => {

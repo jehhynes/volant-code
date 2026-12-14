@@ -29,6 +29,7 @@ describe('the shell', () => {
       'div.live',
       'div#toast',
       'div#settings',
+      'div#row-card.glass',
       'div#tip.tip',
     ]);
     expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'install-invite', 'sash drawer-sash']);

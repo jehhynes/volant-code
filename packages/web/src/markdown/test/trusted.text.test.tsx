@@ -10,6 +10,7 @@ import { localMarkdown } from '../../files/localLinks.js';
 import { cardHandlers, listRow, NOTHING, timelineOf, timelineUi } from '../../test/pageFixtures.js';
 import { inertControls } from '../../test/html.js';
 import { renderList } from '../../list/list.js';
+import { RowCard } from '../../list/rowCard.js';
 import { CardActionsContext, QuestionCard } from '../../conversation/questionCard.js';
 import { questionLedger } from '@volant/shared/conversation/questions';
 import { renderMarkdown } from '../markdown.js';
@@ -45,13 +46,14 @@ describe('text with markup characters', () => {
     expect(host.textContent).toContain(tricky('ticket'));
   });
 
-  it("stays text in a list row's ticket title and its comment", () => {
-    const row = listRow(1, { title: tricky('ticket'), comment: { glyph: '\ueb51', title: tricky('comment') } });
+  it("stays text in a list row's ticket title, and in its card's title, comment and question", () => {
+    const row = listRow(1, { title: tricky('ticket'), comment: { glyph: '\ueb51', title: tricky('comment') }, questions: 1, question: tricky('question') });
     const host = drawn(renderList([{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], null, new Set()));
+    const card = drawn(<RowCard row={row} part={null} context={{ icons: {}, harnesses: [], repos: [], now: AT }} />);
 
-    expect(host.querySelector('img')).toBeNull();
+    expect([host.querySelector('img'), card.querySelector('img')]).toEqual([null, null]);
     expect(host.querySelector('.row-title')!.textContent).toBe(tricky('ticket'));
-    expect(host.querySelector('.comment')!.getAttribute('data-tip')).toBe(tricky('comment'));
+    expect([card.querySelector('.rc-title')!.textContent, card.querySelector('.rc-comment')!.textContent, card.querySelector('blockquote')!.textContent]).toEqual([tricky('ticket'), tricky('comment'), tricky('question')]);
   });
 
   it("stays the value of a question card's comment", () => {

@@ -14,7 +14,8 @@
           "priority": null,
           "time": {
             "text": "3h",
-            "title": "Ready since 2026-11-19 14:00 UTC"
+            "label": "Ready since",
+            "at": 1795096800000
           },
           "ticket": "gh 108",
           "sourceKind": "github",
@@ -173,7 +174,9 @@
           },
           "order": [
             1795096800000
-          ]
+          ],
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         },
         {
           "workItemId": 9,
@@ -183,7 +186,8 @@
           "priority": null,
           "time": {
             "text": "2h",
-            "title": "Ready since 2026-11-19 15:00 UTC"
+            "label": "Ready since",
+            "at": 1795100400000
           },
           "ticket": "gh 107",
           "sourceKind": "github",
@@ -342,7 +346,9 @@
           },
           "order": [
             1795100400000
-          ]
+          ],
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         }
       ]
     },
@@ -360,7 +366,8 @@
           "priority": null,
           "time": {
             "text": "2h",
-            "title": "Blocked since 2026-11-19 15:00 UTC"
+            "label": "Blocked since",
+            "at": 1795100400000
           },
           "ticket": "gh 104",
           "sourceKind": "github",
@@ -525,7 +532,9 @@
           },
           "order": [
             1795100400000
-          ]
+          ],
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         },
         {
           "workItemId": 3,
@@ -535,7 +544,8 @@
           "priority": null,
           "time": {
             "text": "10m",
-            "title": "Waiting since 2026-11-19 16:50 UTC"
+            "label": "Waiting since",
+            "at": 1795107000000
           },
           "ticket": "gh 105",
           "sourceKind": "github",
@@ -718,7 +728,9 @@
           },
           "order": [
             1795107000000
-          ]
+          ],
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         }
       ]
     },
@@ -736,7 +748,8 @@
           "priority": "Urgency: BLOCKING   Severity: HIGH",
           "time": {
             "text": "1h",
-            "title": "Started working 2026-11-19 16:00 UTC"
+            "label": "Started working",
+            "at": 1795104000000
           },
           "ticket": "gh 101",
           "sourceKind": "github",
@@ -941,7 +954,10 @@
           },
           "order": [
             1795104000000
-          ]
+          ],
+          "branch": "101-badge",
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         },
         {
           "workItemId": 8,
@@ -951,7 +967,8 @@
           "priority": null,
           "time": {
             "text": "1h",
-            "title": "Started working 2026-11-19 16:00 UTC"
+            "label": "Started working",
+            "at": 1795104000000
           },
           "ticket": "gh 103",
           "sourceKind": "github",
@@ -1131,7 +1148,9 @@
           },
           "order": [
             1795104000000
-          ]
+          ],
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         }
       ]
     },
@@ -1149,7 +1168,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In the pool since 2026-11-17 17:00 UTC"
+            "label": "In the pool since",
+            "at": 1794934800000
           },
           "ticket": "gh 121",
           "sourceKind": "github",
@@ -1223,7 +1243,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In your queue since 2026-11-17 17:00 UTC"
+            "label": "In your queue since",
+            "at": 1794934800000
           },
           "ticket": "scratch 1",
           "sourceKind": "adhoc",
@@ -1381,7 +1402,8 @@
             2,
             1795021200000
           ],
-          "adhocPrompt": "Tidy the docs"
+          "adhocPrompt": "Tidy the docs",
+          "createdAt": 1795021200000
         },
         {
           "workItemId": 12,
@@ -1391,7 +1413,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In your queue since 2026-11-17 17:00 UTC"
+            "label": "In your queue since",
+            "at": 1794934800000
           },
           "ticket": "gh 110",
           "sourceKind": "github",
@@ -1562,7 +1585,8 @@
           "order": [
             2,
             1795021200000
-          ]
+          ],
+          "createdAt": 1795021200000
         },
         {
           "workItemId": 4,
@@ -1572,7 +1596,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In your queue since 2026-11-17 17:00 UTC"
+            "label": "In your queue since",
+            "at": 1794934800000
           },
           "ticket": "gh 106",
           "sourceKind": "github",
@@ -1739,7 +1764,8 @@
           "order": [
             2,
             1795021200000
-          ]
+          ],
+          "createdAt": 1795021200000
         },
         {
           "workItemId": 7,
@@ -1749,7 +1775,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In your queue since 2026-11-17 17:00 UTC"
+            "label": "In your queue since",
+            "at": 1794934800000
           },
           "ticket": "gh 102",
           "sourceKind": "github",
@@ -1906,7 +1933,8 @@
           "order": [
             2,
             1795104000000
-          ]
+          ],
+          "createdAt": 1795104000000
         },
         {
           "workItemId": null,
@@ -1916,7 +1944,8 @@
           "priority": null,
           "time": {
             "text": "3d",
-            "title": "In the pool since 2026-11-16 17:00 UTC"
+            "label": "In the pool since",
+            "at": 1794848400000
           },
           "ticket": "gh 120",
           "sourceKind": "github",
@@ -2009,7 +2038,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In your queue since 2026-11-17 17:00 UTC"
+            "label": "In your queue since",
+            "at": 1794934800000
           },
           "ticket": "gh 109",
           "sourceKind": "github",
@@ -2173,7 +2203,9 @@
             "ticketId": 9,
             "key": "gh 109"
           },
-          "order": []
+          "order": [],
+          "startedAt": 1795104000000,
+          "createdAt": 1795021200000
         },
         {
           "workItemId": null,
@@ -2183,7 +2215,8 @@
           "priority": null,
           "time": {
             "text": "2d",
-            "title": "In the pool since 2026-11-17 17:00 UTC"
+            "label": "In the pool since",
+            "at": 1794934800000
           },
           "ticket": "gh 122",
           "sourceKind": "github",
@@ -2264,7 +2297,9 @@
           "priority": null,
           "time": {
             "text": "10:00",
-            "title": "Done 2026-11-19 15:00 UTC; in your queue from 2026-11-18 17:00 UTC"
+            "label": "In your queue from",
+            "at": 1795021200000,
+            "until": 1795100400000
           },
           "ticket": "gh 102",
           "sourceKind": "github",
@@ -2404,7 +2439,9 @@
           },
           "order": [
             -1795100400000
-          ]
+          ],
+          "startedAt": 1795104000000,
+          "createdAt": 1794848400000
         }
       ]
     }
@@ -2667,7 +2704,9 @@
         "priority": null,
         "time": {
           "text": "10/30",
-          "title": "Done 2026-10-30 17:00 UTC; in your queue from 2026-11-18 17:00 UTC"
+          "label": "In your queue from",
+          "at": 1795021200000,
+          "until": 1793379600000
         },
         "ticket": "gh 102",
         "sourceKind": "github",
@@ -2807,7 +2846,9 @@
         },
         "order": [
           -1793379600000
-        ]
+        ],
+        "startedAt": 1795104000000,
+        "createdAt": 1793293200000
       },
       {
         "workItemId": 14,
@@ -2817,7 +2858,9 @@
         "priority": null,
         "time": {
           "text": "10/10",
-          "title": "Done 2026-10-10 17:00 UTC; in your queue from 2026-11-18 17:00 UTC"
+          "label": "In your queue from",
+          "at": 1795021200000,
+          "until": 1791651600000
         },
         "ticket": "gh 130",
         "sourceKind": "github",
@@ -2964,7 +3007,10 @@
         },
         "order": [
           -1791651600000
-        ]
+        ],
+        "branch": "130-badge",
+        "startedAt": 1795104000000,
+        "createdAt": 1791565200000
       }
     ],
     "more": false

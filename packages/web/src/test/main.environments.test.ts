@@ -684,7 +684,7 @@ describe('a page that reaches two environments', () => {
     expect(filter().getAttribute('aria-pressed')).toBe('false');
     expect(selector()).toBeNull();
     expect(rows()).toEqual(['item:env-b/1', 'item:1']);
-    expect([...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => tile.getAttribute('data-tip'))).toEqual(['Home lab', 'ACME']);
+    expect([...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => tile.getAttribute('aria-label'))).toEqual(['Home lab', 'ACME']);
     await click('[data-action="list-search"]');
     expect(selector()?.getAttribute('aria-label')).toBe('Projects: All projects');
     await click('.search-row [data-action="project-select"]');
@@ -739,7 +739,7 @@ describe('a page that reaches two environments', () => {
     act(() => laptop.emit('hello', { key: 'k', environment: 'env-b', groups: [listGroup('progress', [listRow(1, { title: 'Laptop work', project: 'home', order: [3] })])], header: header('home'), projects: catalog('home'), scope: null }));
     await rendered();
 
-    const tiles = () => [...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => [tile.getAttribute('data-tip'), tile.textContent, tile.classList.contains('tile-pink')]);
+    const tiles = () => [...root.querySelectorAll('#list .row .project-tile-row')].map((tile) => [tile.getAttribute('aria-label'), tile.textContent, tile.classList.contains('tile-pink')]);
     const badges = () => document.querySelector<HTMLButtonElement>('.project-menu [data-action="project-badges"]');
 
     expect(tiles()).toEqual([

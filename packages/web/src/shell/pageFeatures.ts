@@ -154,7 +154,7 @@ export interface FeatureBase {
 }
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
-export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'tip' | 'settings' | 'pageBackground'>;
+export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'tip' | 'rowCard' | 'settings' | 'pageBackground'>;
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, browseStore, focus, signal }: FeatureBase, hooks: FeatureHooks) {
@@ -848,6 +848,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       list,
       drawer: shell.side,
       backdrop: shell.backdrop,
+      rowCard: shell.rowCard,
       head,
       dialogHost,
       listDialog,

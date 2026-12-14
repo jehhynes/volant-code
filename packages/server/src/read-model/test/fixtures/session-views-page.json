@@ -9,7 +9,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -192,7 +193,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -221,7 +223,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -404,7 +407,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -433,7 +437,8 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Waiting since 2026-11-19 12:00 UTC"
+          "label": "Waiting since",
+          "at": 1795089600000
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -616,7 +621,8 @@
         },
         "order": [
           1795089600000
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -645,7 +651,8 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Waiting since 2026-11-19 12:00 UTC"
+          "label": "Waiting since",
+          "at": 1795089600000
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -828,7 +835,8 @@
         },
         "order": [
           1795089600000
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -857,7 +865,8 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Waiting since 2026-11-19 12:00 UTC"
+          "label": "Waiting since",
+          "at": 1795089600000
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -1040,7 +1049,8 @@
         },
         "order": [
           1795089600000
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -1069,7 +1079,8 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Waiting since 2026-11-19 12:00 UTC"
+          "label": "Waiting since",
+          "at": 1795089600000
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -1252,7 +1263,8 @@
         },
         "order": [
           1795089600000
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -1281,7 +1293,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -1464,7 +1477,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -1493,7 +1507,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -1676,7 +1691,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -1705,7 +1721,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Blocked since 1970-01-01 00:00 UTC"
+          "label": "Blocked since",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -1874,7 +1891,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -1903,7 +1921,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -2086,7 +2105,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -2115,7 +2135,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Blocked since 1970-01-01 00:00 UTC"
+          "label": "Blocked since",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -2284,7 +2305,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -2313,7 +2335,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Blocked since 1970-01-01 00:00 UTC"
+          "label": "Blocked since",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -2482,7 +2505,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -2511,7 +2535,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -2694,7 +2719,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -2723,7 +2749,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -2906,7 +2933,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -2935,7 +2963,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -3118,7 +3147,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -3147,7 +3177,8 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Waiting since 2026-11-19 12:00 UTC"
+          "label": "Waiting since",
+          "at": 1795089600000
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -3330,7 +3361,8 @@
         },
         "order": [
           1795089600000
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -3359,7 +3391,8 @@
         "priority": null,
         "time": {
           "text": "0m",
-          "title": "Waiting since 2026-11-19 12:00 UTC"
+          "label": "Waiting since",
+          "at": 1795089600000
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -3542,7 +3575,8 @@
         },
         "order": [
           1795089600000
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -3571,7 +3605,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -3754,7 +3789,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -3783,7 +3819,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -3966,7 +4003,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -3995,7 +4033,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Blocked since 1970-01-01 00:00 UTC"
+          "label": "Blocked since",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -4164,7 +4203,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -4193,7 +4233,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Blocked since 1970-01-01 00:00 UTC"
+          "label": "Blocked since",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -4362,7 +4403,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -4391,7 +4433,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Started working 1970-01-01 00:00 UTC"
+          "label": "Started working",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -4574,7 +4617,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [
@@ -4603,7 +4647,8 @@
         "priority": null,
         "time": {
           "text": "2968w",
-          "title": "Blocked since 1970-01-01 00:00 UTC"
+          "label": "Blocked since",
+          "at": 0
         },
         "ticket": "gh 7",
         "sourceKind": "github",
@@ -4772,7 +4817,8 @@
         },
         "order": [
           0
-        ]
+        ],
+        "createdAt": 1795089600000
       }
     ],
     "held": [

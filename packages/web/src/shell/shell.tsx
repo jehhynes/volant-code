@@ -50,6 +50,8 @@ export interface Frame {
   readonly toast: HTMLElement;
   /** The page's one tooltip (tip.ts). */
   readonly tip: HTMLElement;
+  /** The card of the list row under the pointer or the keyboard's focus (rowCard.tsx). */
+  readonly rowCard: HTMLElement;
   readonly settings: HTMLElement;
   /** The hold-to-talk button's place, the screen's bottom right corner in every layout; on a phone just above the bottom navigation bar. */
   readonly holdTalk: HTMLElement;
@@ -102,7 +104,8 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       <div id="toast"></div>
       {/* Settings over the whole page (settings.tsx). */}
       <div id="settings"></div>
-      {/* The tooltip over everything (tip.ts). */}
+      {/* The list row's card beside the list (rowCard.tsx), and the tooltip over everything (tip.ts). */}
+      <div id="row-card" class="glass" role="tooltip" hidden></div>
       <div id="tip" class="tip" role="tooltip" hidden></div>
     </>
   );
@@ -145,6 +148,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     connection: host('#connection'),
     toast: host('#toast'),
     tip: host('#tip'),
+    rowCard: host('#row-card'),
     settings: host('#settings'),
     holdTalk: host('#hold-talk'),
     pageBackground: host('#page-background'),
