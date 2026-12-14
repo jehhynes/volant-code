@@ -125,7 +125,7 @@ function RowDetail({ one }: { one: LedgerQuestion }) {
       );
     }
     case 'dismissed':
-      return <>{one.answer === null ? 'You skipped it; the session is told with your next answers.' : 'You skipped it; the session was told.'}</>;
+      return <span title={one.answer === null ? 'The session is told with your next answers.' : 'The session was told.'}>Skipped.</span>;
     default:
       return null;
   }

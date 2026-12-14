@@ -61,7 +61,7 @@ describe('the permission card', () => {
       ['Allow npm test * in this project', ['emphasis']],
     ]);
     expect(host.querySelector<HTMLInputElement>('.permission-deny input')?.value).toBe('Use pnpm');
-    expect(host.querySelector('.permission-more')?.textContent).toBe('More choices in the ConsoleOpen console');
+    expect(host.querySelector('.permission-more')?.textContent).toBe('More choices…');
   });
 
   it('sends Allow once and a Deny at once, and Allow always only on its second press, which a press elsewhere or a changed card disarms', async () => {

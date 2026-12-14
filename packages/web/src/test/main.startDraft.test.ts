@@ -99,13 +99,13 @@ describe("a not-started work item's start draft", () => {
     await flush();
   };
 
-  it('holds the guidance under the Prompt strip, names what Start runs, and starts on Enter, an empty box with no guidance', async () => {
+  it('holds the guidance under the Prompt strip, says it has not started, and starts on Enter, an empty box with no guidance', async () => {
     const { page, source } = start();
 
     await open(source);
     expect([box().placeholder, button().textContent, button().disabled]).toEqual(['Guidance for the session (optional)', 'Start', false]);
     expect(root.querySelector('#composer .attach')!.hasAttribute('disabled')).toBe(true);
-    expect(root.querySelector('.timeline .start-summary, .start-summary')?.textContent).toBe('Not started. Start runs dev:build with Opus 9 · High in Claude. Add guidance below, or press Start.');
+    expect(root.querySelector('.timeline .start-summary, .start-summary')?.textContent).toBe('Not started.');
     expect(root.querySelector('#note .start-strip')?.textContent).toContain('Promptdev:buildBuild #1.');
     // No note above the composer while nothing is wrong.
     expect(root.querySelector('#note .start-note')).toBeNull();

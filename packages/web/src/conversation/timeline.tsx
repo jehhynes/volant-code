@@ -281,10 +281,9 @@ export function stillOpenCards(state: Pick<TimelineData, 'items' | 'questions'>,
 function StillOpen({ keys, questions, data, canAnswer }: { keys: string[]; questions: PageQuestions; data: TimelineData; canAnswer: boolean }) {
   return (
     <section class="still-open" aria-labelledby="still-open-title" data-key="still-open">
-      <h2 class="still-open-title" id="still-open-title">
+      <h2 class="still-open-title" id="still-open-title" title="Asked in a reply that is no longer shown.">
         Still open
       </h2>
-      <p class="still-open-note">Asked in a reply that is no longer shown.</p>
       {keys.map((key) => (
         <div class="still-open-card" data-key={`still-open:${key}`} key={key}>
           {cardOf(key, questions, data, canAnswer)}
@@ -402,11 +401,11 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
   // New session in this work item…'s draft is empty until its first message starts its session.
   if (drafting) {
-    return <p class="empty new-draft">A new session in this work item. It starts when you send its first message; earlier sessions stay in the menu above.</p>;
+    return <></>;
   }
 
   if (state.session === null) {
-    return state.start == null ? <p class="empty">No session yet. Messages appear here once the work item's session starts.</p> : <p class="empty start-summary">{state.start}</p>;
+    return <p class={state.start == null ? 'empty' : 'empty start-summary'}>{state.start ?? 'No session yet.'}</p>;
   }
 
   const entries = timeline(state.items, state.artifacts, shownSpans(state));
@@ -469,7 +468,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
         </button>
       ) : null}
       {rows.length === 0 && spinner === null ? (
-        <p class="empty">No messages yet. They appear here when you or the session write one.</p>
+        <p class="empty">No messages yet.</p>
       ) : (
         <ol class="timeline" aria-label="Conversation">
           {rows}
@@ -563,10 +562,23 @@ export function backgroundRow(session: SessionView | null): VNode | null {
   );
 }
 
+/** Open console, for a prompt the page cannot answer; while the session has no Console tab, that its terminal answers it. */
+function ConsoleLink(): VNode {
+  const { openConsole } = TimelineActionsContext.use();
+
+  return openConsole === null ? (
+    <span class="prompt-note">Answer it in the terminal.</span>
+  ) : (
+    <button type="button" class="prompt-option secondary" data-action="open-console" onClick={openConsole}>
+      Open console
+    </button>
+  );
+}
+
 /**
  * A permission prompt, question form or start prompt a session waits on in its terminal, as its screen shows it,
  * under its harness's `title`: the prompt's lines, a button per numbered option, which presses its digit, Next (→) on a question form, and
- * Cancel (Esc). Typed answers stay in the terminal, so the note says to answer there only when no option shows.
+ * Cancel (Esc). Typed answers stay in the terminal, so with no option shown it offers Open console.
  */
 export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenPrompt; title: string; waitingFor: string | null; sending: boolean }): VNode {
   const actions = TimelineActionsContext.use();
@@ -593,7 +605,7 @@ export function Prompt({ prompt, title, waitingFor, sending }: { prompt: ScreenP
         <button type="button" class="prompt-option secondary" data-prompt-key="escape" disabled={sending} onClick={() => actions.promptKey('escape')}>
           Cancel (Esc)
         </button>
-        <span class="prompt-note">{prompt.options.length === 0 ? 'Answer it in the terminal.' : 'Answer here or in the terminal.'}</span>
+        {prompt.options.length > 0 ? null : <ConsoleLink />}
       </div>
     </div>
   );
@@ -628,7 +640,7 @@ function Request({ request, values, session }: { request: NativeRequest; values:
     return (
       <div class="request uncertain" data-key={key} key={key}>
         {head}
-        <p class="empty">{request.uncertain} Interrupt ends the turn; Stop session ends the session.</p>
+        <p class="empty">{request.uncertain}</p>
         {session === null ? null : (
           <div class="request-actions">
             <InterruptButton session={session} />
@@ -642,7 +654,7 @@ function Request({ request, values, session }: { request: NativeRequest; values:
     return (
       <div class="request" data-key={key} key={key}>
         {head}
-        <p class="empty">Answer it in the terminal.</p>
+        {actions.openConsole === null ? null : <ConsoleLink />}
       </div>
     );
   }

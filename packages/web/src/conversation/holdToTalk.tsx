@@ -11,7 +11,7 @@ import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
 import type { ComposerFeature } from './composerFeature.js';
-import { Dictation, restartsFor, RESUMED } from './dictation.js';
+import { Dictation, restartsFor } from './dictation.js';
 import type { RecognitionClass } from './dictation.js';
 import type { PressEnd } from './pageVoice.js';
 import { HOLD_LOST, holdLost, KEY_CANCEL_HINT, keyFree, keyHold, keyLostWhy, pressHold } from './pressHold.js';
@@ -218,10 +218,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
         showToast(why);
       }
     },
-    continued: (end) => {
-      voice.report('hold', end);
-      if (end.resumed) showToast(RESUMED, 'info');
-    },
+    continued: (end) => voice.report('hold', end),
     restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
     microphone: voice.microphone,
   });

@@ -31,7 +31,7 @@ export function tokens(count: number): string {
 /** The meter's details, one line each: the size against the window; for a size or window it cannot read, why. */
 export function contextLines(view: ContextView | null | undefined): string[] {
   if (view == null) {
-    return ['Context size unknown: it shows after the session\'s next reply.'];
+    return ['Context size unknown.'];
   }
 
   if (view.window === null) {
@@ -191,7 +191,7 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
           more === null ? null : <div class="context-actions">{more}</div>
         ) : menu === 'confirm' ? (
           <>
-            <div class="context-confirm">Compact now? The session summarizes the conversation so far and keeps only the summary.</div>
+            <div class="context-confirm">Compact now? Only a summary of the conversation stays.</div>
             <div class="context-actions">
               <button class="context-action primary" type="button" data-context="compact-confirm" onClick={actions.confirm}>
                 Compact

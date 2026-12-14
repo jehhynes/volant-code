@@ -201,7 +201,7 @@ describe('the page', () => {
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab')).toBe('history');
     // The folded tabs hide the composer off the Agent tab, so the toast says it went.
     expect(root.classList.contains('off-conversation')).toBe(true);
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Sent. Its reply shows on the Agent tab.');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Sent.');
 
     // Files dropped on another tab show the Agent tab, where the composer shows their chips.
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
@@ -596,7 +596,7 @@ describe('the page', () => {
     await rendered();
     expect(root.classList.contains('listing')).toBe(true);
     // With no work item open, the pane says so in words that hold on a phone, where the list is its own view.
-    expect(root.querySelector('#panel .empty')?.textContent).toBe('No work item open. Choose one in the list to see its conversation.');
+    expect(root.querySelector('#panel .empty')?.textContent).toBe('No work item open.');
     // Nothing waits on you, so it offers no work item.
     expect(root.querySelector('#panel .empty-pane-next')).toBeNull();
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();

@@ -796,7 +796,7 @@ describe("the composer's sends", () => {
     expect(sends().map((one) => one['text'])).toEqual(['From the status']);
     // The folded tabs hide the composer off the Agent tab, so the toast says it went, not the composer's own line.
     expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
-    expect(said()).toBe('Sent. Its reply shows on the Agent tab.');
+    expect(said()).toBe('Sent.');
     expect(SENT_NOTE_MS).toBe(4_000);
 
     // Files dropped on another tab show the Agent tab, where the composer shows their chips.
@@ -821,7 +821,7 @@ describe("the composer's sends", () => {
     await flush();
     expect(sends().map((one) => one['text'])).toEqual(['Over the diff']);
     expect(host.querySelector<HTMLElement>('.composer-sent')!.hidden).toBe(true);
-    expect(said()).toBe('Sent. Its reply shows on the Agent tab.');
+    expect(said()).toBe('Sent.');
 
     const dropped = new Event('drop', { bubbles: true, cancelable: true });
 

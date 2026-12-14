@@ -425,7 +425,7 @@ describe('the page in use', () => {
     await flush();
     expect([root.querySelector('.new-session-head .title')?.textContent, root.querySelector('#panel .new-session-pane')?.textContent, root.querySelector('#list .row.selected')?.getAttribute('data-row')]).toEqual([
       'Pool ticket',
-      'Not picked yet. Start picks it with what this draft holds.',
+      'Not picked yet.',
       'ticket:9',
     ]);
     await click('#composer [data-action="start-playbook"]');

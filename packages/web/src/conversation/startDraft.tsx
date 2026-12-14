@@ -714,7 +714,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           ? 'Saving…'
           : 'Starting…'
         : shown.phase === 'unknown'
-          ? (shown.error ?? (changes ? 'The change was sent with no answer, so it may have been made.' : 'The start was sent with no answer, so it may have started.'))
+          ? (shown.error ?? (changes ? 'No answer: it may have been made.' : 'No answer: it may have started.'))
           : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null)) : (problem(item, null) ?? harnessNote(item, row)?.text ?? null)));
     const listing = row !== null && takesModel(item, row) && listedFor(item, row) === null;
     const failed = listing ? listError(item, row) : null;
@@ -790,7 +790,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       return (
         <div class="start-strip" data-strip="elsewhere">
           <span class="codicon codicon-info" aria-hidden="true"></span>
-          <span class="start-strip-text">{name === null ? `Triage in ${machine} picks the playbook; its prompt shows here once chosen.` : `${machine} fills ${name}'s prompt when it starts the ticket.`}</span>
+          <span class="start-strip-text">{name === null ? `Triage in ${machine} picks the playbook.` : `${machine} fills the prompt at start.`}</span>
         </div>
       );
     }
@@ -809,9 +809,10 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         </button>
         {state.open && prompt !== null ? (
           <>
-            <pre class="start-strip-body">{prompt}</pre>
+            <pre class="start-strip-body" title="What Start sends, your guidance after it.">
+              {prompt}
+            </pre>
             <div class="start-strip-foot">
-              <span class="start-strip-hint">What Start sends, your guidance after it.</span>
               <button
                 type="button"
                 class="mp-link"
@@ -864,26 +865,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
       return started.has(item) || (shown !== null && shown.target.kind === 'start' && shown.target.item === item && shown.phase !== 'editing') || keptDraft({ item, kind: 'start' })?.sent === true;
     },
-    /** The Agent tab's line for the shown work item before its start: what Start runs, and how to add guidance. */
+    /** The Agent tab's line for the shown work item before its start; the chips, Start and the box show the rest. */
     summary(item: string): string | null {
       const row = rowOf(item);
 
-      if (row === null || !offersStart(row)) return null;
-
-      const machine = elsewhere(item, row);
-      const name = playbookOf(item, row);
-
-      if (machine !== null) {
-        return `Not started. Start runs ${name === null ? `it in ${machine}, whose triage chooses the playbook` : `${name} in ${machine}`}. Add guidance below, or press Start.`;
-      }
-
-      const lists = listedFor(item, row);
-      const inherited = inheritedOf(item, row, lists);
-      const harnesses = pickerHarnesses(lists);
-      const runs = inherited === null ? null : choiceText(effective(choicesOf(item).model, inherited, undefined, lists?.defaults ?? {}), harnesses);
-      const model = runs === null ? '' : ` with ${runsText(runs)}`;
-
-      return adhoc(row) ? `Not started. Start runs its prompt${model}. Review it below, or press Start.` : `Not started. Start runs ${name ?? 'its playbook'}${model}. Add guidance below, or press Start.`;
+      return row === null || !offersStart(row) ? null : 'Not started.';
     },
     /** The machine a start of a work item goes to when that is not its row's own environment, for Start's label; null for the row's own. */
     machine: (item: string, row: ListRow): string | null => elsewhere(item, row),

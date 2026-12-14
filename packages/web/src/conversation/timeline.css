@@ -82,7 +82,6 @@
 /* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them. */
 .still-open { box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--vc-gap-section); padding: 0 0 var(--vc-gap-section) var(--vc-indent); border-bottom: 1px solid var(--vc-raised-border); }
 .still-open-title { margin: 0; font-size: var(--vc-em-secondary); font-weight: var(--vc-weight-strong); }
-.still-open-note { margin: calc(var(--vc-space) * 0.5) 0 0; color: var(--vc-muted); font-size: var(--vc-em-meta); }
 .working { display: flex; align-items: center; gap: var(--vc-gap-inline); flex-wrap: wrap;
   &.waiting .codicon { color: var(--vc-warning); }
   &.waiting .working-label { font-weight: var(--vc-weight-medium); }

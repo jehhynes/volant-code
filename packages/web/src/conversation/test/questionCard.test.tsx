@@ -202,7 +202,7 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-collapsed')).toBeNull();
     expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('title'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-row-main')?.textContent])).toEqual([
       ['Answered', 'codicon codicon-check', 'Port: 8765; the default port; Comment: and log it'],
-      ['Skipped', 'codicon codicon-dash', 'Keep the old route for now?You skipped it; the session was told.'],
+      ['Skipped', 'codicon codicon-dash', 'Keep the old route for now?Skipped.'],
     ]);
     expect(view.textContent).not.toMatch(/port-choice|keep-route|A\)|recommended/);
   });
@@ -212,7 +212,7 @@ describe('the question card (design § 6)', () => {
     const view = drawCard(dismissed.cards.get('reply:r1')!, undefined, { canAnswer: true });
 
     expect(view.querySelector('.qc-done')?.textContent).toBe('All 3 questions closed');
-    expect(view.querySelector('.qc-row-detail')?.textContent).toBe('You skipped it; the session is told with your next answers.');
+    expect(view.querySelector('.qc-row-detail')?.textContent).toBe('Skipped.');
   });
 
   it('says how many more questions wait after the first four', () => {

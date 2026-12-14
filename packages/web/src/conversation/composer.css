@@ -290,8 +290,8 @@ body:has([data-menu][data-open], .changes-menu, .tree-menu) #root > #hold-talk {
 .start-strip-playbook { flex: none; color: var(--vc-muted); }
 .start-strip-first { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: var(--vc-code-font); color: var(--vc-muted); }
 .start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
-.start-strip-foot { display: flex; flex: 1 1 100%; align-items: center; gap: var(--vc-gap-inline); }
-.start-strip-hint { flex: 1; min-width: 0; color: var(--vc-muted); }
+.start-strip-foot { display: flex; flex: 1 1 100%; align-items: center; justify-content: flex-end; gap: var(--vc-gap-inline); }
+:where(html.phone) .start-strip { margin-inline: calc(var(--vc-space) * 2); }
 /* On a phone the footer stays on one row for every kind of draft, its chips being in their own row above the composer: the model chip's text
    is cut short with an ellipsis before the mic and Send, or a draft's Start, give way. */
 :where(html.phone) .composer {

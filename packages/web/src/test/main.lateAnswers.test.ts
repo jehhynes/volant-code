@@ -348,7 +348,7 @@ describe('the page against late answers', () => {
 
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', harness: 'codex', state: 'waiting', waitingFor: 'question', interactions })], items: [], more: false, state: null, artifacts: [] });
     await rendered();
-    expect(root.querySelector('#panel')!.textContent).toContain('Answer it in the terminal.');
+    expect(root.querySelector('[data-key="request-u1"] [data-action="open-console"]')!.textContent).toBe('Open console');
     expect([...root.querySelectorAll('.request-button')].map((button) => button.textContent)).toEqual(['Run it this once', 'Refuse']);
     expect(root.querySelector<HTMLInputElement>('.request-field[data-field="q1:key"]')!.type).toBe('password');
     root.querySelector<HTMLElement>('.request-button[data-decision="accept"]')!.click();

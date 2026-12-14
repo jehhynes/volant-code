@@ -736,7 +736,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     deleted();
     await flush();
     await rendered();
-    expect(root.querySelector('#panel .empty')?.textContent).toBe('No work item open. Choose one in the list to see its conversation.');
+    expect(root.querySelector('#panel .empty')?.textContent).toBe('No work item open.');
     expect(root.querySelector('#list .row.selected')).toBeNull();
     expect(location.hash).toBe('');
     page.close();

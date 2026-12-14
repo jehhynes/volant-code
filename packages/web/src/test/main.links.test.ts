@@ -463,7 +463,6 @@ describe('the page in use', () => {
 
     // An empty draft in the same work item, its composer focused; nothing is made.
     expect(root.querySelector('.conversation-menu')).toBeNull();
-    expect(root.querySelector('#panel .new-draft')!.textContent).toContain('It starts when you send its first message');
     expect(root.querySelector('button.picker .title')!.textContent).toBe('Fix it');
     expect(root.querySelector('button.picker .picker-session')!.textContent).toBe('New session');
     expect(root.querySelector('button.picker')!.getAttribute('title')).toBe('New session · Fix it');

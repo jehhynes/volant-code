@@ -80,6 +80,8 @@ export interface ComposerActions {
   pick(picker: HTMLInputElement): void;
   attach(files: readonly File[]): void;
   remove(id: number): void;
+  /** The Sent line's Show: the Agent tab, where the reply shows. */
+  showAgent(): void;
 }
 
 const ComposerActionsContext = handlersContext<ComposerActions>('A composer control');
@@ -177,7 +179,10 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
       <QuestionsChip {...view.chip} />
       <div class="composer-sent" role="status" hidden={!view.sent}>
         <span class="codicon codicon-check" aria-hidden="true"></span>
-        <span>Sent. Its reply shows on the Agent tab.</span>
+        <span>Sent.</span>
+        <button type="button" class="mp-link" data-action="sent-show" onClick={actions.showAgent}>
+          Show
+        </button>
       </div>
       {view.chips === null && view.cancel === null ? null : (
         <div class="draft-choices">
@@ -321,7 +326,7 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
 export function DraftNote({ draft, phase, harness }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string }) {
   const listed = draft.listed;
   const problem = listed?.error ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
-  const text = phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'The server did not answer, so the session may have started. Cancel drops this draft.' : problem;
+  const text = phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'No answer: the session may have started.' : problem;
 
   if (text === null) {
     return null;

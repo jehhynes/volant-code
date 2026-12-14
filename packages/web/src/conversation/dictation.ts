@@ -136,9 +136,6 @@ export const ROLLOVER_MS = 25_000;
  */
 export const MAX_RESUMES = 2;
 
-/** Said, without stopping, when dictation goes on in a new recognition after the speech service dropped the last one. */
-export const RESUMED = 'Dictation reconnected after the speech service dropped.';
-
 /**
  * Where the page starts a new recognition for a dictation that goes on: `rollover` at a pause after {@link ROLLOVER_MS}, `resume` after a
  * dropped service (a `network` error, or an end the browser chose mid-speech), and `relisten` after any end the browser chose, or a

@@ -30,7 +30,7 @@ import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
-import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, RESUMED, SESSION_STOP } from './dictation.js';
+import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
 import type { DraftControls, DraftKindSpec, OtherKind } from './kindDrafts.js';
@@ -55,7 +55,7 @@ import type { MicHold, MicState } from './voiceControls.js';
 export const HOLD_OFFLINE = 'Hold to talk sent nothing: the page is offline. What you said stays in the box.';
 /** How long the composer says a message sent from the History or Artifacts tab went. */
 export const SENT_NOTE_MS = 4_000;
-const SENT = 'Sent. Its reply shows on the Agent tab.';
+const SENT = 'Sent.';
 
 /** A message's text given back while a send was on its way, put back once it answered. */
 interface Held {
@@ -323,10 +323,7 @@ export function composerFeature(
       voice.report(hold === null ? 'composer' : 'hold', end, hold?.press);
       hold?.ended(end.cause);
     },
-    continued: (end) => {
-      voice.report(holding === null ? 'composer' : 'hold', end);
-      if (end.resumed) showToast(RESUMED, 'info');
-    },
+    continued: (end) => voice.report(holding === null ? 'composer' : 'hold', end),
     restarts: restartsFor(navigator.userAgent, typeof window.matchMedia !== 'function' || window.matchMedia('(any-pointer: fine)').matches),
     microphone: voice.microphone,
   });
@@ -1032,6 +1029,7 @@ export function composerFeature(
       draw();
       box.current?.focus();
     },
+    showAgent: () => tabs.showHome(),
   };
 
   /** The composer follows the work item shown: its own draft, enabled only for a session it can talk to. */

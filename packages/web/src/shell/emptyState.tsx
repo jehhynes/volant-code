@@ -8,7 +8,7 @@ import { WorkItemIcon } from './workItemIcon.js';
 export function renderNoWorkItem(connected: boolean, next: { workItemId: number; title: string } | null, open: (workItemId: number) => void): VNode {
   return (
     <div class="empty-pane">
-      <p class="empty">{connected ? 'No work item open. Choose one in the list to see its conversation.' : 'Connecting to the server…'}</p>
+      <p class="empty">{connected ? 'No work item open.' : 'Connecting to the server…'}</p>
       {connected && next !== null ? (
         <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} title={next.title} onClick={() => open(next.workItemId)}>
           <WorkItemIcon />
@@ -24,7 +24,7 @@ export function renderPoolStartPane(): VNode {
   return (
     <div class="empty-pane new-session-pane">
       <p class="empty">
-        <b>Not picked yet.</b> Start picks it with what this draft holds.
+        <b>Not picked yet.</b>
       </p>
     </div>
   );
@@ -35,7 +35,7 @@ export function renderNewSessionPane(): VNode {
   return (
     <div class="empty-pane new-session-pane">
       <p class="empty">
-        <b>New session.</b> Choose where it runs, then write its first message. With a message, Run as can queue it or keep it for you to start.
+        <b>New session.</b>
       </p>
     </div>
   );

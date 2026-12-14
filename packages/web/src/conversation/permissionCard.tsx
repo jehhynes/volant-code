@@ -119,10 +119,11 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
     );
   };
   const interrupt = session !== null && session.modes.active.includes('structured') && (session.state === 'running' || session.state === 'waiting');
+  const more = card.more && card.notNow === null;
   const links = [
     actions.openConsole === null ? null : (
       <button type="button" class="link" data-action="open-console" onClick={actions.openConsole}>
-        Open console
+        {more ? 'More choices…' : 'Open console'}
       </button>
     ),
     interrupt ? (
@@ -132,7 +133,6 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
     ) : null,
   ].filter((one) => one !== null);
   const key = `permission-${card.id}`;
-  const more = card.more && card.notNow === null;
 
   return (
     <div class={`request permission${card.notNow === null ? '' : ' not-now'}`} data-key={key} key={key} aria-busy={sending}>
@@ -204,12 +204,7 @@ export function PermissionCardView({ card, session, who, values, actions, now }:
           {refused.why}
         </p>
       )}
-      {more || links.length > 0 ? (
-        <p class="permission-more">
-          {more ? <span>More choices in the Console</span> : null}
-          {links}
-        </p>
-      ) : null}
+      {links.length > 0 ? <p class="permission-more">{links}</p> : null}
     </div>
   );
 }

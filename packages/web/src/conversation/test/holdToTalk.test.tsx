@@ -10,7 +10,7 @@ import { FakeRecognition } from '../../test/fakeRecognition.js';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js';
 import { composerFeature } from '../composerFeature.js';
-import { MicGroup, RESUMED, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
+import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
@@ -594,7 +594,7 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('goes on listening while held after the speech service dropped, in Edge, says it reconnected, logs the drop and sends every word once', async () => {
+  it('goes on listening while held after the speech service dropped, in Edge, says nothing, logs the drop and sends every word once', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0');
     const { pointer, toastBox, sends, reports, error, close } = start();
 
@@ -603,7 +603,7 @@ describe('the hold-to-talk button', () => {
     FakeRecognition.last!.fail('network');
     await flush();
     expect(FakeRecognition.made).toHaveLength(2);
-    expect(toastBox.current()).toMatchObject({ text: RESUMED, tone: 'info' });
+    expect(toastBox.current()).toBeNull();
     expect(error()).toBeNull();
     expect(reports).toEqual([{ mic: 'hold', cause: 'error:network', press: undefined }]);
     FakeRecognition.last!.hear(['now', true]);

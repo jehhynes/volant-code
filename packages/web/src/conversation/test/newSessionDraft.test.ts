@@ -198,7 +198,7 @@ describe('New session in this work item…', () => {
     const controls = { cancel, focus: () => {}, text: () => '', setText: () => {} };
 
     mount(note, again.drafts.spec()!.note(again.drafts.get()!, controls));
-    expect(note.textContent).toContain('The server did not answer, so the session may have started.');
+    expect(note.textContent).toContain('No answer: the session may have started.');
     const button = again.drafts.spec()!.cancel(again.drafts.get()!, controls)!;
 
     expect(button.disabled).toBe(false);
