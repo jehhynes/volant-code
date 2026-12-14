@@ -180,7 +180,7 @@ describe('the page on a phone', () => {
   it("makes every icon button in the bars 44 px with its glyph at 20 px, centred, on a touch screen, without showing a button the layout hides", () => {
     // Each bar's stylesheet has the rule, after that bar's own sizes.
     for (const bar of ['.header', '.list-header', '.settings-head', '.wt-list-head', '.changes-bar']) {
-      const icon = `${bar} :is(button.icon, a.icon, button.actions)`;
+      const icon = `${bar} :is(button.icon, a.icon)`;
       const touch = new RegExp(`@media \\(hover: none\\), \\(pointer: coarse\\) \\{\\s+${icon.replace(/[.()]/g, '\\$&')} \\{([^}]*)\\}\\s+${icon.replace(/[.()]/g, '\\$&')} > \\.codicon \\{([^}]*)\\}`).exec(css);
 
       expect(touch?.[1], bar).toContain('align-items: center; justify-content: center;');
@@ -193,7 +193,7 @@ describe('the page on a phone', () => {
     const desktop = css.indexOf('.header button.icon { justify-content: center; min-width: 24px; height: 24px; }');
 
     expect(desktop).toBeGreaterThanOrEqual(0);
-    expect(desktop).toBeLessThan(css.indexOf('  .header :is(button.icon, a.icon, button.actions) {'));
+    expect(desktop).toBeLessThan(css.indexOf('  .header :is(button.icon, a.icon) {'));
     expect(css).not.toContain('.header > button.icon,');
   });
 

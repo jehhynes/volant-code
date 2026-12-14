@@ -526,7 +526,7 @@ describe("Settings › a project's General page", () => {
     expect(host.querySelector('#settings-title')?.textContent).toBe('Settings · laptop');
   });
 
-  it('saves unsaved changes before Remove project…, and removes nothing when the dialog is cancelled while the save runs', async () => {
+  it('saves unsaved changes before Remove project…, its Cancel, Escape and backdrop doing nothing while it runs', async () => {
     await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso' } } });
     await projectPage('contoso');
 
@@ -545,11 +545,18 @@ describe("Settings › a project's General page", () => {
     links['settings-project-remove'] = { status: 200, body: { saved: true, version: 'v3' } };
     document.querySelector<HTMLButtonElement>('[data-action="remove-project-confirm"]')!.click();
     await vi.advanceTimersByTimeAsync(0);
-    press('Cancel');
+
+    const cancel = document.querySelector<HTMLButtonElement>('.settings-ask [data-dismiss]')!;
+
+    expect([cancel.textContent, cancel.disabled]).toEqual(['Cancel', true]);
+    cancel.click();
+    document.querySelector('.settings-ask')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.querySelector<HTMLElement>('.settings-ask')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('.settings-ask')).not.toBeNull();
     release({ status: 200, body: { saved: true, version: 'v2' } });
     await vi.advanceTimersByTimeAsync(0);
-    expect(posts.map((one) => one.name)).toContain('page-settings-save');
-    expect(posts.map((one) => one.name)).not.toContain('settings-project-remove');
+    expect(posts.map((one) => one.name)).toEqual(expect.arrayContaining(['page-settings-save', 'settings-project-remove']));
   });
 
   describe("Settings' project picker", () => {

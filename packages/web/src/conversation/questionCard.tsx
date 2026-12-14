@@ -304,7 +304,7 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
     );
   });
   const menu = render.canAnswer ? (
-    <MenuButton as="span" anchor="qc-menu-anchor" place={placeCardMenu} class="qc-menu-button" data={{ 'data-card': key }} name="More actions" title="More actions" icon="ellipsis">
+    <MenuButton as="span" anchor="qc-menu-anchor" place={placeCardMenu} look="icon" class="qc-menu-button" data={{ 'data-card': key }} name="More actions" title="More actions" icon="ellipsis">
       {(close) => (
         <span class="qc-menu" role="menu">
           <MenuRow

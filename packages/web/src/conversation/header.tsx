@@ -209,7 +209,7 @@ function Actions({ row, dot, closeOn }: { row: PageRow | null; dot: DotView | nu
           <span class="row-main-label">{label}</span>
         </button>
       )}
-      <MenuButton anchor="menu-anchor actions-anchor" closeOn={closeOn} class="actions" action="actions" name="Work item actions" title="Work item actions" icon="ellipsis">
+      <MenuButton anchor="menu-anchor actions-anchor" closeOn={closeOn} look="icon" class="actions" action="actions" name="Work item actions" title="Work item actions" icon="ellipsis">
         {(close) =>
           row === null ? null : <RowMenu row={row} menuState={menuState} close={close} class="glass menu actions-menu" label="Work item actions" />
         }

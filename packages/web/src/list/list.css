@@ -398,11 +398,11 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 /* On a touch screen every icon button in the list's header, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. A transparent hairline border keeps a pressed
    button's tint and ring 1 px inside its edge, so the installed app's top line (shell.css) does not cover the ring's top. */
 @media (hover: none), (pointer: coarse) {
-  .list-header :is(button.icon, a.icon, button.actions) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
+  .list-header :is(button.icon, a.icon) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
     & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
   }
   /* A row too narrow for its buttons even with the source icons folded (headerFit.ts) narrows them to a mouse's width, keeping their height. */
-  :where(html:not(.phone)) .list-header.narrowed :is(button.icon, a.icon, button.actions) { min-width: var(--vc-control-height); }
+  :where(html:not(.phone)) .list-header.narrowed :is(button.icon, a.icon) { min-width: var(--vc-control-height); }
 }
 
 /* A work item's tile (workIcon.tsx): its white icon or letter on its colour, before the title in its row and the conversation's header. Each

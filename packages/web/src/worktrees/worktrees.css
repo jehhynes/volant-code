@@ -5,7 +5,7 @@
   & h2 { flex: 1; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); }
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen Refresh is 44 px square with its glyph at 20 px, as in the other top bars. */
-    & :is(button.icon, a.icon, button.actions) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
+    & :is(button.icon, a.icon) { min-width: var(--vc-target); min-height: var(--vc-target); align-items: center; justify-content: center;
       & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
     }
   }

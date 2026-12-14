@@ -773,7 +773,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    // Cancel while the save ran removes nothing.
+    // A dialog gone while the save ran removes nothing.
     if (view.ask?.kind !== 'remove-project') return;
 
     // The next project's General page shows once it is removed, else the one before it's, else New project.

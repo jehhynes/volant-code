@@ -4,7 +4,7 @@
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; container: conversation / inline-size; background: var(--vc-chat-background); }
 .header { display: flex; align-items: center; gap: var(--vc-gap-icon); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-bar-background); user-select: none;
   & > button.icon { flex: none; }
-  /* Every icon button in the header, inside a menu's anchor or not, is 24 px square with a mouse, as Actions and the Changes bar's are. */
+  /* Every icon button in the header, Actions too, inside a menu's anchor or not, is 24 px square with a mouse, as the Changes bar's are. */
   & button.icon { justify-content: center; min-width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
   /* The selected work item's row actions: the row's main control as a small button and the rest under an ellipsis. */
   & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
@@ -27,9 +27,6 @@
   }
 }
 .actions-anchor { flex: none; }
-button.actions { display: flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); border: none; background: transparent; color: var(--vc-muted); padding: 0; border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
-}
 /* Session state icons: one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
    muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/shared/src/list/marks.ts). */
 .codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-icon-large); height: var(--vc-icon-large); font-size: var(--vc-icon-inline); line-height: 1; color: var(--vc-muted);
@@ -51,7 +48,7 @@ button.actions { display: flex; align-items: center; justify-content: center; wi
 /* On a touch screen the header's buttons, inside a menu's anchor or not, and Actions' rows are at least 44 px, its icons' glyphs 20 px, centred. A transparent hairline border keeps a pressed
    button's tint and ring 1 px inside its edge, so the installed app's top line (shell.css) does not cover the ring's top. */
 @media (hover: none), (pointer: coarse) {
-  .header :is(button.icon, a.icon, button.actions) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
+  .header :is(button.icon, a.icon) { box-sizing: border-box; min-width: var(--vc-target); min-height: var(--vc-target); border: var(--vc-hairline) solid transparent; background-clip: padding-box; align-items: center; justify-content: center;
     & > .codicon { font-size: var(--vc-icon-bar); line-height: 1; }
   }
   .actions-menu .menu-row { min-height: var(--vc-target); height: auto; }

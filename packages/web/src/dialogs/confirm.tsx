@@ -1,4 +1,5 @@
-// A question before an action: a dialog whose focus starts on Keep, which Escape and the backdrop also run, with the go button after it.
+// A question before an action: a dialog whose focus starts on Keep, which Escape and the backdrop also run, with the go button after it; while
+// the action runs, both buttons wait and nothing closes it.
 import type { ComponentChildren, VNode } from 'preact';
 import { ModalFrame } from './modalFrame.js';
 
@@ -10,7 +11,7 @@ export interface ConfirmProps {
   action?: string | undefined;
   /** Whether going removes, discards or stops (product.md's Design rules): the go button is `primary danger`, else `primary`. */
   danger?: boolean | undefined;
-  /** While the action runs: the go button waits. */
+  /** While the action runs: Keep and the go button wait, and Escape and the backdrop do nothing. */
   busy?: boolean | undefined;
   /** Why the action failed, under the body. */
   error?: string | null | undefined;
@@ -25,18 +26,20 @@ export interface ConfirmProps {
 }
 
 export function Confirm({ title, titleId, go, action, danger = false, busy = false, error = null, keep = 'Cancel', keepAction, backdrop, onGo, onKeep, children }: ConfirmProps): VNode {
+  const dismiss = busy ? () => {} : onKeep;
+
   return (
     <ModalFrame
       title={title}
       titleId={titleId}
-      dismiss={onKeep}
-      escape={onKeep}
+      dismiss={dismiss}
+      escape={dismiss}
       backdrop={backdrop}
       role="alertdialog"
       focus=".dialog-foot [data-dismiss]"
       buttons={
         <>
-          <button type="button" class="dialog-button" data-action={keepAction} data-dismiss onClick={onKeep}>
+          <button type="button" class="dialog-button" data-action={keepAction} data-dismiss disabled={busy} onClick={onKeep}>
             {keep}
           </button>
           <button type="button" class={`dialog-button primary${danger ? ' danger' : ''}`} data-action={action} disabled={busy} onClick={onGo}>
