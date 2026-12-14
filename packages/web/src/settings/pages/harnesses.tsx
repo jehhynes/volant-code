@@ -384,22 +384,12 @@ function HarnessSwitch({ shown, name, on }: { shown: FieldView; name: string; on
   );
 }
 
-/** A model or provider switch: a label, so a press on the drawn switch or its `children` flips it, with a touch target as the card head's On switch has. */
-function ShownSwitch({ checked, label, onChange, children }: { checked: boolean; label: string; onChange: (checked: boolean) => void; children?: ComponentChildren }) {
-  const control = (
-    <>
+/** A model or provider switch: a label, so a press on the drawn switch flips it, with a touch target as the card head's On switch has. */
+function ShownSwitch({ checked, label, onChange }: { checked: boolean; label: string; onChange: (checked: boolean) => void }) {
+  return (
+    <label class="settings-switch settings-harness-switch">
       <input type="checkbox" role="switch" checked={checked} aria-label={label} onChange={(event) => onChange((event.currentTarget as HTMLInputElement).checked)} />
       <span class="settings-switch-track" aria-hidden="true"></span>
-    </>
-  );
-
-  // With text, the text is part of the label, and the switch keeps its own touch target, so its track lines up with the rows' switches.
-  return children === undefined ? (
-    <label class="settings-switch settings-harness-switch">{control}</label>
-  ) : (
-    <label class="settings-models-hide">
-      {children}
-      <span class="settings-switch settings-harness-switch">{control}</span>
     </label>
   );
 }
@@ -428,7 +418,7 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
   const newest = familyNewest(list.models);
   const older = (model: ShownModel): boolean => model.family !== undefined && !newest.has(model.id);
   const listed = modelsShown(list.models, switches, found.ownProvider).filter((model) => model.rule !== 'alias' && model.rule !== 'not-coding' && model.rule !== 'harness-hidden');
-  // Hide older generations leaves out each older one but one whose own switch is on, so a model turned on never disappears from the list.
+  // Hidden older generations leave out each older one but one whose own switch is on, so a model turned on never disappears from the list.
   const rows = listed.filter((model) => !(hideOlder && older(model) && switches.models[model.id] !== 'shown'));
   // What each model shows without its own switch; a model's switch stores only a value that differs, so switching it back removes it.
   const inherited = new Map(modelsShown(list.models, { models: {}, providers: switches.providers }, found.ownProvider).map((model) => [model.id, model.shown]));
@@ -475,17 +465,19 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
             {rows.filter((model) => model.shown).length} of {rows.length} shown
           </span>
         </span>
-        <ShownSwitch
-          checked={hideOlder}
-          label="Hide older generations"
-          onChange={(checked) => {
-            if (checked) device.remove(`${SHOW_OLDER_KEY}${id}`);
-            else device.write(`${SHOW_OLDER_KEY}${id}`, '1');
-            setHideOlder(checked);
-          }}
-        >
-          <span class="settings-help">Hide older generations</span>
-        </ShownSwitch>
+        <span class="settings-help">
+          <button
+            type="button"
+            class="settings-link"
+            onClick={() => {
+              if (hideOlder) device.write(`${SHOW_OLDER_KEY}${id}`, '1');
+              else device.remove(`${SHOW_OLDER_KEY}${id}`);
+              setHideOlder(!hideOlder);
+            }}
+          >
+            {hideOlder ? 'Show older generations' : 'Hide older generations'}
+          </button>
+        </span>
       </div>
       {list.error === undefined ? null : (
         <p class="settings-models-error">

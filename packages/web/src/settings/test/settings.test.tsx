@@ -1327,7 +1327,7 @@ describe('Settings on the web page', () => {
       const toggle = (id: string, model: string) => card(id).querySelector<HTMLElement>(`[data-model="${model}"] .settings-switch-track`)!.click();
       const save = () => host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
 
-      it('lists the models ungrouped with one provider, leaving out older generations but one switched on while Hide older generations is on, and never a default', async () => {
+      it('lists the models ungrouped with one provider, leaving out older generations but one switched on while they are hidden, and never a default', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
           model('gpt', { alias: true, family: 'gpt' }),
@@ -1340,7 +1340,7 @@ describe('Settings on the web page', () => {
         await opened();
         await go('harnesses');
 
-        // Hide older generations, on by default, leaves out an older one but one whose own switch is on, which keeps its tag.
+        // Older generations, hidden by default, leave out an older one but one whose own switch is on, which keeps its tag.
         expect(models('codex')).toEqual([['', [
           // The model Codex marks only fills in Settings' model once, so its row says nothing of it.
           ['GPT 6.2', '', true],
@@ -1350,15 +1350,16 @@ describe('Settings on the web page', () => {
         expect(card('codex').querySelector('[data-model="cyber"]')).toBeNull();
         expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 2 shown');
 
-        // Off, every row lists; the choice is this device's, kept per harness, and never a setting.
-        const hide = card('codex').querySelector<HTMLInputElement>('.settings-models-head input[aria-label="Hide older generations"]')!;
-        expect(hide.checked).toBe(true);
+        // Shown, every row lists; the choice is this device's, kept per harness, and never a setting.
+        const link = () => card('codex').querySelector<HTMLButtonElement>('.settings-models-head .settings-link')!;
+        expect(link().textContent).toBe('Show older generations');
         const checks = named('page-settings-check').length;
         // Each model keeps its own row and switch as rows come and go, so no switch slides as if its choice changed.
         const switchOf = (model: string) => card('codex').querySelector(`[data-model="${model}"] input`);
         const kept = switchOf('gpt-5.0');
-        hide.click();
+        link().click();
         await settle(CHECK_DELAY_MS);
+        expect(link().textContent).toBe('Hide older generations');
         expect(switchOf('gpt-5.0')).toBe(kept);
         expect(models('codex')).toEqual([['', [
           ['GPT 6.2', '', true],
@@ -1371,7 +1372,7 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).toBeNull();
       });
 
-      it('leaves out an older generation when Hide older generations turns back on, and drops a kept one switched off', async () => {
+      it('leaves out an older generation when Hide older generations hides them again, and drops a kept one switched off', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-6.2': 'hidden', 'gemini-3': 'shown' } } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
           model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai' }),
@@ -1383,9 +1384,12 @@ describe('Settings on the web page', () => {
         await opened();
         await go('harnesses');
 
-        // Turning the view back on forgets the device's choice.
-        card('codex').querySelector<HTMLInputElement>('.settings-models-head input[aria-label="Hide older generations"]')!.click();
+        // Hiding them again forgets the device's choice.
+        const link = card('codex').querySelector<HTMLButtonElement>('.settings-models-head .settings-link')!;
+        expect(link.textContent).toBe('Hide older generations');
+        link.click();
         await settle();
+        expect(link.textContent).toBe('Show older generations');
         expect(localStorage.getItem('volant.showOlderModels.codex')).toBeNull();
         expect(models('codex')).toEqual([
           ['openai', [['GPT 6.2', '', false]]],

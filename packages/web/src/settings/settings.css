@@ -410,7 +410,6 @@ button.settings-harness-head { width: 100%; min-height: 44px; border: 0; border-
 /* A card's Models section: a row per model, its name and note beside its switch, under a head per model provider when it has several. */
 .settings-models { padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
 .settings-models-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--vc-space) calc(var(--vc-space) * 2); padding-bottom: var(--vc-space); }
-.settings-models-hide { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); cursor: pointer; }
 .settings-models-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vc-space) calc(var(--vc-space) * 2); }
 .settings-models-heading { font-weight: var(--vc-weight-strong); }
 .settings-models-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2); margin: 0 0 var(--vc-space); }
