@@ -30,6 +30,23 @@ declare namespace chrome.tabs {
   const onRemoved: { addListener(listener: (tabId: number) => void): void };
   const onUpdated: { addListener(listener: (tabId: number, change: { groupId?: number; url?: string }) => void): void };
   function get(tabId: number): Promise<Tab>;
+  /** The tab this extension page shows in, undefined outside one. */
+  function getCurrent(): Promise<Tab | undefined>;
+}
+
+declare namespace chrome.webNavigation {
+  interface Details {
+    tabId: number;
+    frameId: number;
+    url: string;
+  }
+
+  interface Event<T> { addListener(listener: (details: T) => void): void }
+  const onBeforeNavigate: Event<Details & { parentFrameId: number }>;
+  const onCommitted: Event<Details>;
+  const onHistoryStateUpdated: Event<Details>;
+  const onReferenceFragmentUpdated: Event<Details>;
+  const onErrorOccurred: Event<Details & { error: string }>;
 }
 
 declare namespace chrome.storage {

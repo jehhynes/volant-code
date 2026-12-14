@@ -27,7 +27,22 @@ const controller = new IframeHostController({
   },
   show: (view) => frames.show(view),
   reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
+  linkOf: (frameId) => frames.linkOf(frameId),
+  go: (url, to) => frames.go(url, to),
 });
+// Where each link tab's frame is now, for the page's address bar: the browser reports every tab's navigations, of which this tab's are taken.
+const tab = chrome.tabs.getCurrent();
+const located = (details: chrome.webNavigation.Details, error?: string): void => void tab.then((current) => {
+  const message = current?.id === details.tabId ? controller.located(details.frameId, details.url, error) : null;
+  if (message !== null) post(message);
+});
+chrome.webNavigation.onBeforeNavigate.addListener((details) => void tab.then((current) => {
+  if (current?.id === details.tabId && details.parentFrameId === 0) frames.starting(details.frameId, details.url);
+}));
+chrome.webNavigation.onCommitted.addListener((details) => located(details));
+chrome.webNavigation.onHistoryStateUpdated.addListener((details) => located(details));
+chrome.webNavigation.onReferenceFragmentUpdated.addListener((details) => located(details));
+chrome.webNavigation.onErrorOccurred.addListener((details) => located(details, details.error));
 let appLoaded = false;
 function selectFromHash(): void {
   if (origin === null || !appLoaded) return;

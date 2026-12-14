@@ -199,6 +199,10 @@ export class IframeBrowser {
     this.#sync();
     return true;
   }
+  /** Loads `to` in link tab `url`'s frame in place of its page, as the address bar's Reload and Back to the link do. */
+  go(url: string, to: string): void {
+    if (this.#hosted) postToHost({ type: 'volant-iframe-go', url, to });
+  }
   /** The slot the Browser pane gives the website frame while it shows one (`BrowserPane`), or null once it shows none. */
   slot(element: HTMLElement | null): void {
     this.#slot = element;

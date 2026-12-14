@@ -4,6 +4,21 @@
   & .iframe-slot { flex: 1; min-height: 0; width: 100%; }
 }
 .scroll:has(> .pane-box > .iframe-browser.hosted) { padding: 0; overflow: hidden; }
+/* The address bar over a link tab's website (browserPane.tsx), in the head bar files and artifacts have: the host in the text colour, the
+   rest of the address muted and cut at its end, selected whole by a click. */
+.address-bar { container-type: inline-size;
+  & > .codicon { flex: none; font-size: var(--vc-icon); }
+  & .address { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); user-select: all; cursor: text; }
+  & .address-host { color: var(--vc-foreground); }
+  & .address-warning { color: var(--vc-warning); }
+  & .address-note { flex: none; color: var(--vc-muted); white-space: nowrap; }
+  /* Open in browser for a refused page: a labelled button the bar's height, its class's outline (`emphasis`). */
+  & .address-open { flex: none; min-height: var(--vc-target, var(--vc-control-height-compact)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); white-space: nowrap; cursor: pointer;
+    @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
+  }
+}
+/* On a narrow column the note goes; the warning mark and Open in browser say it. */
+@container (max-width: 479px) { .address-note { display: none; } }
 .iframe-actions { display: flex; flex-wrap: wrap; gap: var(--vc-gap-inline);
   & button { min-height: var(--vc-control-height-large); }
 }

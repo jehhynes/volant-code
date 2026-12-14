@@ -2,8 +2,8 @@
 // posts to the other, which URLs a website frame may load, and the limits on what the page reports. Each side validates what it receives.
 import { EXTENSION_PORT } from '../folders/serverRecord.js';
 
-/** The longest URL a website frame loads. */
-export const FRAME_URL_MAX = 2048;
+/** The longest URL a website frame loads or reports it is on, which a sign-in redirect's address can make long. */
+export const FRAME_URL_MAX = 8192;
 /** The most page layers the host cuts out of the website frame. */
 export const FRAME_HOLES_MAX = 16;
 /** The longest page title the host takes for its tab. */
@@ -74,14 +74,21 @@ export type FrameReport = {
   scheme?: 'light' | 'dark';
 } & ({ url?: undefined } | FramePlacement);
 
-/** What the page posts to its host: its tabs, or that embedded link tabs are off, so the host leaves. */
-export type PageMessage = FrameReport | { type: 'volant-iframe-disabled' };
+/**
+ * What the page posts to its host: its tabs; that embedded link tabs are off, so the host leaves; or `to` to load in place of the page of
+ * the link tab `url`'s frame, as Reload and Back to the link do.
+ */
+export type PageMessage = FrameReport | { type: 'volant-iframe-disabled' } | { type: 'volant-iframe-go'; url: string; to: string };
 
-/** What the host posts to the page: it came back to the foreground, its focus, or a work item and link the operator opened through it. */
+/**
+ * What the host posts to the page: it came back to the foreground, its focus, a work item and link the operator opened through it, or where
+ * the link tab `url`'s frame is now: `at`, the page it shows, or with `refused` the page it could not show, as when its site refuses framing.
+ */
 export type HostMessage =
   | { type: 'volant-iframe-resume' }
   | { type: 'volant-iframe-focus'; focused: boolean }
-  | { type: 'volant-iframe-select'; workItemId: number; url: string };
+  | { type: 'volant-iframe-select'; workItemId: number; url: string }
+  | { type: 'volant-iframe-location'; url: string; at: string; refused: boolean };
 
 function frameHoles(value: unknown, width: number, height: number): FrameHole[] | null {
   if (!Array.isArray(value) || value.length > FRAME_HOLES_MAX) return null;
@@ -118,7 +125,7 @@ export function framePlacement(value: unknown, width: number, height: number, se
   return { url: data['url'], left: left as number, top: top as number, width: w as number, height: h as number, holes, dim, modal };
 }
 
-/** A message from the host, or null for one the page does not take; a selected link must be one a frame may load beside `server`. */
+/** A message from the host, or null for one the page does not take; a selected or located link must be one a frame may load beside `server`. */
 export function hostMessage(value: unknown, server: string): HostMessage | null {
   if (typeof value !== 'object' || value === null) return null;
   const data = value as Record<string, unknown>;
@@ -131,6 +138,11 @@ export function hostMessage(value: unknown, server: string): HostMessage | null 
       const { workItemId, url } = data;
       if (!Number.isSafeInteger(workItemId) || (workItemId as number) <= 0 || !frameUrl(url, server)) return null;
       return { type: data['type'], workItemId: workItemId as number, url };
+    }
+    case 'volant-iframe-location': {
+      const { url, at, refused } = data;
+      if (!frameUrl(url, server) || !frameUrl(at, server) || typeof refused !== 'boolean') return null;
+      return { type: data['type'], url, at, refused };
     }
     default:
       return null;

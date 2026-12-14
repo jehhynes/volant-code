@@ -65,13 +65,38 @@ export class IframeFrames {
   #workItemId: number | null = null;
   #urls = new Set<string>();
   readonly frames = new Map<string, HTMLIFrameElement>();
+  /** Each frame's ID in the browser's navigation events (`chrome.webNavigation`), once its first navigation named it. */
+  readonly #ids = new Map<HTMLIFrameElement, number>();
   constructor(private readonly host: HTMLElement) {}
+  /**
+   * A navigation starts in a frame of the host's own (`webNavigation.onBeforeNavigate` with parent frame 0). A new link tab's frame first
+   * requests its link, which names its ID; Chrome has no `runtime.getFrameId` to ask for it.
+   */
+  starting(frameId: number, url: string): void {
+    // The browser gives the URL in its parsed form.
+    const frame = [...this.frames].find(([link]) => new URL(link).href === url)?.[1];
+    if (frame !== undefined && !this.#ids.has(frame) && ![...this.#ids.values()].includes(frameId)) this.#ids.set(frame, frameId);
+  }
+  /** The link tab whose frame has the navigation events' `frameId`, or null for another frame, such as the page's or one nested in a website. */
+  linkOf(frameId: number): string | null {
+    for (const [url, frame] of this.frames) if (this.#ids.get(frame) === frameId) return url;
+    return null;
+  }
+  /** Loads `to` in place of the page in link tab `url`'s frame, with no new history entry; false with no such frame. */
+  go(url: string, to: string): boolean {
+    const frame = this.frames.get(url)?.contentWindow;
+    if (frame === null || frame === undefined) return false;
+    // Cross-origin, a parent may still replace its child's location.
+    frame.location.replace(to);
+    return true;
+  }
   reconcile(workItemId: number | null, urls: string[]): void {
     this.#urls = new Set(urls);
     for (const [url, frame] of this.frames) {
       if (workItemId !== this.#workItemId || !this.#urls.has(url)) {
         frame.remove();
         this.frames.delete(url);
+        this.#ids.delete(frame);
       }
     }
     this.#workItemId = workItemId;

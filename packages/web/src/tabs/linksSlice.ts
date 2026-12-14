@@ -17,6 +17,13 @@ export interface HostSelection {
   readonly url: string;
 }
 
+/** Where a link tab's frame is now, as the extension's host last said (`volant-iframe-location`). */
+export interface FrameLocation {
+  /** The page the frame shows, or with `refused` the page it could not show. */
+  readonly at: string;
+  readonly refused: boolean;
+}
+
 /** The followed row's link tabs. */
 interface Followed {
   /** Whose tabs they are (`frameItem`); null for none. */
@@ -27,6 +34,8 @@ interface Followed {
   readonly selected: string;
   /** A link opened for a work item, which its pane selects when it draws for that work item (`IframeBrowser.draw`). */
   readonly opened: { readonly item: number | null; readonly url: string } | null;
+  /** Where each open tab's frame is now, by its link; none before the host says, as an older extension never does. */
+  readonly locations: ReadonlyMap<string, FrameLocation>;
 }
 
 /** What the browser extension answered for the website frame. */
@@ -65,7 +74,7 @@ interface Links {
   readonly host: HostSelection | null;
 }
 
-const NONE: Followed = { item: null, links: [], closed: new Set(), selected: '', opened: null };
+const NONE: Followed = { item: null, links: [], closed: new Set(), selected: '', opened: null, locations: new Map() };
 
 /** The open tabs of `followed`. */
 const openTabs = (followed: Followed): readonly FrameLink[] => followed.links.filter((link) => !followed.closed.has(link.url));
@@ -139,6 +148,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     tabs: (): readonly FrameLink[] => openTabs(followed()),
     /** The link tab selected; empty for none. */
     selected: (): string => followed().selected,
+    /** Where link tab `url`'s frame is now; null before the extension's host says. */
+    location: (url: string): FrameLocation | null => followed().locations.get(url) ?? null,
     /** The link tabs of `item` as they are, or as left when it is not the one followed; null for one never followed. */
     kept: (item: number): LinkSet | null => (item === followed().item ? keptSet(followed()) : (slice.get().kept.get(item) ?? null)),
     /** Whether the extension embeds the link tabs' sites now. */
@@ -198,7 +209,8 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
 
       const kept = now.item === null ? slice.get().kept : keep(slice.get().kept, now.item, keptSet(now));
       const selected = (review ? row?.links.find((link) => link.kind === 'pr' && frameUrl(link.url))?.url : undefined) ?? fresh[0]?.url ?? '';
-      const next: Followed = { item, links: fresh, closed: new Set(), selected, opened: now.opened };
+      // The frames of the row before are discarded, and with them where they were.
+      const next: Followed = { item, links: fresh, closed: new Set(), selected, opened: now.opened, locations: new Map() };
       const set = item === null ? undefined : kept.get(item);
 
       update({ kept, followed: set === undefined ? next : apply(next, set) });
@@ -208,7 +220,7 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     leave: (): void => {
       const now = followed();
 
-      update({ kept: now.item === null ? slice.get().kept : keep(slice.get().kept, now.item, keptSet(now)), followed: { ...now, item: null, selected: '' } });
+      update({ kept: now.item === null ? slice.get().kept : keep(slice.get().kept, now.item, keptSet(now)), followed: { ...now, item: null, selected: '', locations: new Map() } });
     },
     /** Selects a link tab of the followed row's, opening it again if closed; false for a link it has no tab for. */
     select: (url: string): boolean => {
@@ -237,7 +249,11 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
     close: (url: string): void => {
       const now = followed();
       const closed = new Set(now.closed).add(url);
-      const next = { ...now, closed };
+      const locations = new Map(now.locations);
+
+      // The host discards a closed tab's frame.
+      locations.delete(url);
+      const next = { ...now, closed, locations };
 
       update({ followed: url === now.selected ? { ...next, selected: openTabs(next)[0]?.url ?? '' } : next });
     },
@@ -248,6 +264,14 @@ export function linksSlice(store: Store, linkKinds: LinkKinds) {
 
       closed.delete(url);
       update({ followed: { ...now, links: withLink(now.links, frameLink(linkKinds, url, name)), closed, selected: url, opened: { item, url } } });
+    },
+    /** The extension's host said where link tab `url`'s frame is now; a link the followed row has no open tab for is not kept. */
+    located: (url: string, at: string, refused: boolean): void => {
+      const now = followed();
+
+      if (!openTabs(now).some((link) => link.url === url)) return;
+
+      update({ followed: { ...now, locations: new Map(now.locations).set(url, { at, refused }) } });
     },
     /** The followed row's pane draws: a link opened for its row is selected, and waits no more. */
     drawn: (): void => {

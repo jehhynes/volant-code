@@ -1,5 +1,5 @@
 import { FRAME_EPOCH_MAX, FRAME_TITLE_MAX, framePlacement, frameUrl } from '@volant/shared/routes/embedding';
-import type { FramePlacement, PageMessage } from '@volant/shared/routes/embedding';
+import type { FramePlacement, HostMessage, PageMessage } from '@volant/shared/routes/embedding';
 
 export interface HostControllerDeps {
   origin: string;
@@ -12,6 +12,10 @@ export interface HostControllerDeps {
   viewport(): { width: number; height: number };
   /** The colour scheme the page shows, which the host's frames take; null for a page that names none. */
   scheme?(value: 'light' | 'dark' | null): void;
+  /** The link tab whose frame has a navigation event's frame ID, or null (`IframeFrames.linkOf`). */
+  linkOf(frameId: number): string | null;
+  /** Loads `to` in link tab `url`'s frame in place of its page; false with no such frame (`IframeFrames.go`). */
+  go(url: string, to: string): boolean;
 }
 /** Only the authenticated Volant Code child can control the sibling frame. */
 export class IframeHostController {
@@ -47,6 +51,7 @@ export class IframeHostController {
       this.deps.leave();
       return true;
     }
+    if (is('volant-iframe-go')) return frameUrl(data['url'], this.deps.origin) && frameUrl(data['to'], this.deps.origin) && this.deps.go(data['url'], data['to']);
     if (!is('volant-iframe')) return false;
     const seq = data['seq'], epoch = data['epoch'];
     if (typeof epoch !== 'string' || epoch.length < 1 || epoch.length > FRAME_EPOCH_MAX || this.#oldEpochs.has(epoch) || !Number.isSafeInteger(seq) || (epoch === this.#epoch && (seq as number) <= this.#seq)) return false;
@@ -66,6 +71,16 @@ export class IframeHostController {
     this.deps.scheme?.(data['scheme'] === 'light' || data['scheme'] === 'dark' ? data['scheme'] : null);
     this.deps.show(placement);
     return true;
+  }
+  /**
+   * A navigation in the host's tab (`chrome.webNavigation`): for a link tab's frame, where it is now, for the page, also while the host is
+   * blocked, so the page knows once the frame shows again; null for another frame or an address a frame may not load. With `error` the frame shows the browser's error page for `url`, as when its site
+   * refuses framing; a cancelled load (`net::ERR_ABORTED`), as when a newer one replaced it, changes nothing.
+   */
+  located(frameId: number, url: string, error?: string): HostMessage | null {
+    if (error === 'net::ERR_ABORTED') return null;
+    const link = this.deps.linkOf(frameId);
+    return link === null || !frameUrl(url, this.deps.origin) ? null : { type: 'volant-iframe-location', url: link, at: url, refused: error !== undefined };
   }
   tick(): void {
     if (this.#allowed && this.deps.now() - this.#reported > 15_000) this.deps.show(null);

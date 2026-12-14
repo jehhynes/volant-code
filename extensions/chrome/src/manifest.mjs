@@ -17,7 +17,7 @@ export const chromeManifest = {
   ],
   web_accessible_resources: [{ resources: ['codicon.ttf', 'volant-icons.ttf'], matches: ['https://github.com/*'] }],
   externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*'] },
-  permissions: ['downloads', 'storage', 'tabs', 'tabGroups', 'alarms', 'declarativeNetRequestWithHostAccess'],
+  permissions: ['downloads', 'storage', 'tabs', 'tabGroups', 'alarms', 'declarativeNetRequestWithHostAccess', 'webNavigation'],
   host_permissions: ['http://*/*', 'https://*/*'],
 };
 

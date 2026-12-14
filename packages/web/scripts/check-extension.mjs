@@ -8,6 +8,8 @@ import { waitForExtension, withExtensionBrowser } from './extension-browser.mjs'
 const dist = resolve(import.meta.dirname, '../../../extensions/chrome/dist');
 const origin = 'http://127.0.0.1:32101';
 const website = 'http://localhost:32102/article';
+// A host with no header rule, as a sign-in redirect's: it refuses framing.
+const refusing = 'http://login.contoso.example/authorize?client_id=4f1c';
 const bridge = 'http://127.0.0.1:' + EXTENSION_PORT;
 let enabled = false;
 let verifiedOrigins = [origin];
@@ -21,6 +23,10 @@ function respond(request, response) {
   } else if (url === origin + '/page/') {
     response.setHeader('Content-Type', 'text/html');
     response.end('<title>Test page</title><p>Volant Code child</p>');
+  } else if (url === refusing) {
+    response.setHeader('Content-Type', 'text/html');
+    response.setHeader('X-Frame-Options', 'DENY');
+    response.end('<p>Sign in</p>');
   } else if (url === website) {
     response.setHeader('Content-Type', 'text/html');
     response.setHeader('X-Frame-Options', 'DENY');
@@ -48,6 +54,12 @@ async function check(context) {
   const app = host.frameLocator('#app');
   await app.getByText('Volant Code child').waitFor();
   const child = host.frame({ url: origin + '/page/' });
+  await child.evaluate(() => {
+    window.locations = [];
+    window.addEventListener('message', (event) => { if (event.data?.type === 'volant-iframe-location') window.locations.push(event.data); });
+  });
+  const located = (at, refused) => waitForExtension(`The location ${at}${refused ? ', refused' : ''}`, async () =>
+    (await child.evaluate(() => window.locations)).some((one) => one.url === website && one.at === at && one.refused === refused));
   assert.deepEqual(await message(child, { type: 'iframe-enable', urls: [website] }), { ok: true });
   const report = (seq, visible) => child.evaluate((data) => parent.postMessage(data, '*'), {
     type: 'volant-iframe', item: 1, tabs: [website], epoch: 'check', seq,
@@ -101,6 +113,19 @@ async function check(context) {
   assert.equal(context.pages().filter((one) => one.url().startsWith(host.url().split('?')[0])).length, 1);
   assert.equal(await draft.inputValue(), 'unsaved text');
   console.log('A launch with no link reuses the open host as it is.');
+
+  // The host tells the page where the frame is now: its first load, a pushState, and a page of another host that refuses framing.
+  await located(website, false);
+  const site = host.frame({ url: website });
+  await site.evaluate(() => history.pushState(null, '', '/article?page=2'));
+  await located(website + '?page=2', false);
+  await site.evaluate((url) => { location.href = url; }, refusing);
+  await located(refusing, true);
+  // Back to the link: the page asks the host to load the link in place of the refused page.
+  await child.evaluate((data) => parent.postMessage(data, '*'), { type: 'volant-iframe-go', url: website, to: website });
+  await waitForExtension('The link loaded again', async () => (await child.evaluate(() => window.locations)).at(-1)?.at === website);
+  await draft.waitFor();
+  console.log('The host reports the frame\'s location and refusal, and loads the link again for the page.');
 
   // An unleased rule marks the end of the live sweep, even when all the leased rules survive.
   const { active, marker } = await host.evaluate(async () => {

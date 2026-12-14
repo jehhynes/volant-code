@@ -3,7 +3,7 @@ import { IframeBrowser, canInstallExtension, colorAlpha, frameCover } from '../i
 import { frameLink, frameUrl, frameLinks } from '../linkTab.js';
 import { linksSlice } from '../linksSlice.js';
 import { Store } from '../../shell/store.js';
-import { FRAME_HOLES_MAX } from '@volant/shared/routes/embedding';
+import { FRAME_HOLES_MAX, FRAME_URL_MAX } from '@volant/shared/routes/embedding';
 import type { PageRow } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 import { h } from 'preact';
@@ -23,16 +23,16 @@ async function rig(answer: unknown = { ok: true }) {
   const tree = document.createElement('div');
   /** Shows the Browser pane for a row in the host, as the page does. */
   const draw = (shown: PageRow | null, review: boolean): void =>
-    showPane(tree, host, h(BrowserPane, { iframe: browser, links: tabs, row: shown, review, external, getExtension: () => extension('extension') }));
+    showPane(tree, host, h(BrowserPane, { iframe: browser, links: tabs, row: shown, review, external, getExtension: () => extension('extension'), icons: () => ({}) }));
   document.body.append(host);
   browser.configure(true);
   await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
-  return { browser, host, send, external, extension, draw };
+  return { browser, tabs, host, send, external, extension, draw };
 }
 describe('embedded browser tabs', () => {
   it('rejects unsafe sites and deduplicates row links', () => {
     for (const url of ['https://github.com/o/r', 'https://desk.zoho.com/agent/ticket/1', 'https://forum.example.com/t/2', 'http://localhost:5000/']) expect(frameUrl(url)).toBe(true);
-    for (const url of ['bad', 'javascript:alert(1)', 'https://u:p@github.com/', 'file:///secret', 'data:text/html,no', 'http://localhost:47615/', 'http://127.0.0.1:47615/', `${location.origin}/page/`, `https://github.com/${'x'.repeat(2048)}`]) expect(frameUrl(url)).toBe(false);
+    for (const url of ['bad', 'javascript:alert(1)', 'https://u:p@github.com/', 'file:///secret', 'data:text/html,no', 'http://localhost:47615/', 'http://127.0.0.1:47615/', `${location.origin}/page/`, `https://github.com/${'x'.repeat(FRAME_URL_MAX)}`]) expect(frameUrl(url)).toBe(false);
     expect(frameLinks(LINK_KINDS, null)).toEqual([]);
     expect(frameLinks(LINK_KINDS, row()).map((link) => [link.label, link.name, link.icon])).toEqual([['#1', 'gh 1', { source: 'github' }], ['#3', 'PR', { glyph: '\u{eafe}', color: { dark: '#a371f7', light: '#8250df' } }], ['Other', 'Other', null]]);
   });
@@ -150,7 +150,8 @@ describe('embedded browser tabs', () => {
       const r = await rig(); r.browser.follow(row()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.draw(row(), false);
       expect(r.host.querySelector('.iframe-toolbar')).toBeNull();
       expect(r.host.querySelector('.iframe-warning')).toBeNull();
-      expect(r.host.querySelector('.iframe-browser.hosted')?.children).toHaveLength(1);
+      // The address bar and the website's slot.
+      expect(r.host.querySelector('.iframe-browser.hosted')?.children).toHaveLength(2);
       const slot = r.host.querySelector<HTMLElement>('.iframe-slot')!;
       vi.spyOn(slot, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 80, width: 600, height: 400 } as DOMRect);
       r.browser.place(NO_COVER);
@@ -190,6 +191,115 @@ describe('embedded browser tabs', () => {
   });
 });
 
+describe('the address bar', () => {
+  const link = 'https://git.acme.example/acme/rocket/issues/18';
+  const acme = (id = 18): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://git.acme.example/acme/rocket/issues/${id}`, links: [{ label: 'Docs', url: 'https://docs.contoso.example/launch' }] }) as PageRow;
+  const bar = (host: HTMLElement) => {
+    const head = host.querySelector<HTMLElement>('.iframe-browser.hosted > .address-bar');
+    const button = (label: string) => head?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`) ?? null;
+    return {
+      head,
+      address: head?.querySelector<HTMLElement>('.address') ?? null,
+      tools: [...(head?.querySelectorAll<HTMLElement>('.file-tools > button') ?? [])].map((one) => one.getAttribute('aria-label')),
+      button,
+      labelled: [...(head?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? [])].map((one) => one.textContent),
+    };
+  };
+  async function hosted() {
+    const postMessage = vi.fn();
+    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
+    const r = await rig();
+    r.browser.follow(acme()); await r.browser.renew(); await Promise.resolve(); await Promise.resolve(); r.draw(acme(), false);
+    const sent = () => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'volant-iframe-go');
+    return { ...r, sent, done: () => { r.browser.dispose(); r.host.remove(); parent.mockRestore(); } };
+  }
+  it('shows the link with Copy and Open in browser until the host says where the frame is, as an older extension never does', async () => {
+    const r = await hosted();
+    try {
+      const shown = bar(r.host);
+      expect(shown.address?.textContent).toBe('git.acme.example/acme/rocket/issues/18');
+      expect(shown.address?.querySelector('.address-host')?.textContent).toBe('git.acme.example');
+      expect(shown.address?.getAttribute('data-tip')).toBe(link);
+      expect(shown.tools).toEqual(['Copy link', 'Open in browser']);
+      expect(shown.labelled).toEqual([]);
+      shown.button('Open in browser')!.click();
+      expect(r.external.mock.calls).toEqual([[link]]);
+    } finally { r.done(); }
+  });
+  it('on the link offers Reload, and after the frame left it the page it shows now with Back to the link', async () => {
+    const r = await hosted();
+    try {
+      const tab = r.browser.tabs[0];
+      r.tabs.located(link, link, false); r.draw(acme(), false);
+      expect(bar(r.host).tools).toEqual(['Reload', 'Copy link', 'Open in browser']);
+      bar(r.host).button('Reload')!.click();
+      expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: link }]);
+      // A host's case or a default port is no move off the link.
+      r.tabs.located(link, 'https://GIT.acme.example:443/acme/rocket/issues/18', false); r.draw(acme(), false);
+      expect(bar(r.host).tools).toEqual(['Reload', 'Copy link', 'Open in browser']);
+      const moved = 'https://git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1#issuecomment-4';
+      r.tabs.located(link, moved, false); r.draw(acme(), false);
+      const shown = bar(r.host);
+      expect(shown.address?.textContent).toBe('git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1#issuecomment-4');
+      expect(shown.address?.getAttribute('data-tip')).toBe(moved);
+      expect(shown.tools).toEqual(['Back to the link', 'Reload', 'Copy link', 'Open in browser']);
+      shown.button('Reload')!.click(); shown.button('Back to the link')!.click(); shown.button('Open in browser')!.click();
+      // Going to the same address with its fragment would only scroll, so Reload loads it without the fragment.
+      expect(r.sent()).toEqual([{ type: 'volant-iframe-go', url: link, to: link }, { type: 'volant-iframe-go', url: link, to: 'https://git.acme.example/acme/rocket/issues/27?notification_referrer_id=NT_1' }, { type: 'volant-iframe-go', url: link, to: link }]);
+      expect(r.external.mock.calls).toEqual([[moved]]);
+      // The tab keeps the link's name; its tooltip still names the link.
+      expect(r.browser.tabs[0]).toEqual(tab);
+    } finally { r.done(); }
+  });
+  it('copies the page the frame shows now', async () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const r = await hosted();
+    try {
+      const moved = 'https://git.acme.example/acme/rocket/issues/27';
+      r.tabs.located(link, moved, false); r.draw(acme(), false);
+      bar(r.host).button('Copy link')!.click();
+      await vi.waitFor(() => expect(r.host.querySelector('.address-bar .codicon-check')).not.toBeNull());
+      expect(writeText.mock.calls).toEqual([[moved]]);
+    } finally { r.done(); }
+  });
+  it('marks a page another host refused to show, with a labelled Open in browser for that page and Back to the link, and no Reload', async () => {
+    const r = await hosted();
+    try {
+      const refused = 'https://login.contoso.example/oauth2/v2.0/authorize?client_id=4f1c2a90';
+      r.tabs.located(link, refused, true); r.draw(acme(), false);
+      const shown = bar(r.host);
+      expect(shown.head?.querySelector('.address-warning')?.getAttribute('aria-label')).toBe('Refused to show here');
+      expect(shown.head?.querySelector('.address-note')?.textContent).toBe('Refused here');
+      expect(shown.address?.querySelector('.address-host')?.textContent).toBe('login.contoso.example');
+      expect(shown.labelled).toEqual(['Open in browser']);
+      expect(shown.tools).toEqual(['Back to the link', 'Copy link']);
+      shown.head!.querySelector<HTMLButtonElement>(':scope > button')!.click();
+      expect(r.external.mock.calls).toEqual([[refused]]);
+      // Once it loads again the mark goes.
+      r.tabs.located(link, link, false); r.draw(acme(), false);
+      expect(bar(r.host).head?.querySelector('.address-warning')).toBeNull();
+      expect(bar(r.host).labelled).toEqual([]);
+    } finally { r.done(); }
+  });
+  it('forgets where a frame was once its tab closes or another work item shows, and takes no location for a link with no open tab', async () => {
+    const r = await hosted();
+    try {
+      const docs = 'https://docs.contoso.example/launch';
+      r.tabs.located(link, `${link}/files`, false); r.tabs.located(docs, `${docs}#stage-2`, false);
+      r.tabs.located('https://other.acme.example/', 'https://other.acme.example/b', false);
+      expect(r.tabs.location('https://other.acme.example/')).toBeNull();
+      r.browser.close(docs);
+      expect(r.tabs.location(docs)).toBeNull();
+      r.tabs.located(docs, docs, false);
+      expect(r.tabs.location(docs)).toBeNull();
+      expect(r.tabs.location(link)).toEqual({ at: `${link}/files`, refused: false });
+      r.browser.follow(acme(27));
+      r.browser.follow(acme());
+      expect(r.tabs.location(link)).toBeNull();
+    } finally { r.done(); }
+  });
+});
 describe('frame cover', () => {
   const box = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
   const layer = (rect: DOMRect, style = '') => {

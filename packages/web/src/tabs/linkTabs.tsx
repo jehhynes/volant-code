@@ -12,7 +12,7 @@ import type { StripKind, TabKind, TabPane, TabView } from './tabs.js';
 import { routeWith } from '../shell/route.js';
 
 /** A link tab's icon: its link kind's SVG or glyph in its colour, the ticket's source kind's declared logo where it has one (`icons`), else the globe. */
-function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<string, SourceIcon>> }) {
+export function LinkIcon({ link, icons }: { link: FrameLink; icons: Readonly<Record<string, SourceIcon>> }) {
   const { icon } = link;
 
   if (icon !== null && 'svg' in icon) {

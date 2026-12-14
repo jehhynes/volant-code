@@ -342,20 +342,21 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
   };
   /** Offers the extension's download in Settings, as the Browser pane does without the extension. */
   const getExtension = (): void => owners.openExtension();
+  /** The logos of the environment that holds the work item. */
+  const rowIcons = () => {
+    const row = owners.list.row();
+
+    return row === null ? owners.list.icons() : owners.list.iconsOf(row);
+  };
   const kind: TabKind = linksKind({
     open: showTab,
     close: closeTab,
     links: () => (browserTab() ? iframe.tabs : undefined),
     link: () => iframe.selected,
     browser: () => showBrowser(),
-    // The logos of the environment that holds the work item.
-    icons: () => {
-      const row = owners.list.row();
-
-      return row === null ? owners.list.icons() : owners.list.iconsOf(row);
-    },
+    icons: rowIcons,
     iframe: () => iframe,
-    Pane: () => h(BrowserPane, { iframe, links: tabs, row: owners.list.row(), review: owners.list.review(), external, getExtension }),
+    Pane: () => h(BrowserPane, { iframe, links: tabs, row: owners.list.row(), review: owners.list.review(), external, getExtension, icons: rowIcons }),
     openLink: (url) => openLink(url, '', false),
     choose: () => owners.tabs.choose(kind),
     useful: () => browserUseful(),
@@ -409,6 +410,7 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     const message = hostMessage(event.data, location.href);
     if (message?.type === 'volant-iframe-resume') resumeIframe();
     if (message?.type === 'volant-iframe-focus') owners.seen.hostFocus(message.focused);
+    if (message?.type === 'volant-iframe-location') tabs.located(message.url, message.at, message.refused);
     if (message?.type === 'volant-iframe-select') {
       tabs.wait(message.workItemId, message.url);
       // The extension asks the page's own environment's server.
@@ -474,17 +476,19 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
     browserResize?.disconnect();
   });
 
+  /** The logos of the environment that holds the pool ticket. */
+  const poolIcons = () => {
+    const row = poolRow();
+
+    return row === null ? owners.list.icons() : owners.list.iconsOf(row);
+  };
   const pool: Pool = {
     shown: () => tabs.pool()?.key ?? null,
     row: poolRow,
     show: showPool,
     end: () => tabs.endPool(),
-    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: () => {
-      const row = poolRow();
-
-      return row === null ? owners.list.icons() : owners.list.iconsOf(row);
-    }, open: showTab, close: closeTab }),
-    Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension }),
+    strip: linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true, icons: poolIcons, open: showTab, close: closeTab }),
+    Pane: ({ row }) => h(BrowserPane, { iframe, links: tabs, row, review: false, external, getExtension, icons: poolIcons }),
   };
 
   // The tabs follow the pool ticket shown, else the work item shown, none while another opens. They follow each slice as it changes, also in

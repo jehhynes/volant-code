@@ -108,7 +108,7 @@
    mark at a tab icon's size. */
 .link-icon[data-glyph]::before { content: attr(data-glyph); }
 .link-icon.link-color { color: var(--link-color); }
-:is(.tab, .tab-menu) .source-logo.link-icon { flex: none; width: var(--vc-icon); height: var(--vc-icon); }
+:is(.tab, .tab-menu, .address-bar) .source-logo.link-icon { flex: none; width: var(--vc-icon); height: var(--vc-icon); }
 /* More's Archived row: muted, with the archived rows' count in a capsule after its label. */
 .tab-menu .archived-toggle { color: var(--vc-muted);
   & .count { padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-caption); background: color-mix(in srgb, var(--vc-foreground) 10%, transparent); color: var(--vc-foreground); }

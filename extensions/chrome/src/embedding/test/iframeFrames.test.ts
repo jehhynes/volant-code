@@ -54,6 +54,33 @@ describe('iframe document lifecycle', () => {
     pool.reconcile(null, []); host.remove();
   });
 });
+describe("a link tab's frame location", () => {
+  it("names a link tab's frame by the ID its first navigation, to its link, had, and loads a page in place of its frame's", () => {
+    const host = document.createElement('div'); document.body.append(host);
+    const pool = new IframeFrames(host);
+    const a = 'https://git.acme.example/o/r/issues/18', b = 'https://Docs.contoso.example:443/start';
+    const view = (url: string) => ({ url, left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
+    pool.reconcile(1, [a, b]); pool.show(view(a));
+    // The page's own frame, and a navigation to a link whose frame is not made yet, name nothing.
+    pool.starting(6, 'http://localhost:4000/page/'); pool.starting(9, 'https://docs.contoso.example/start');
+    pool.starting(7, a);
+    pool.show(view(b));
+    // A frame keeps its first ID through its later navigations, and the browser gives the URL in its parsed form.
+    pool.starting(7, 'https://docs.contoso.example/start'); pool.starting(8, 'https://docs.contoso.example/start'); pool.starting(10, 'https://docs.contoso.example/start');
+    expect([pool.linkOf(7), pool.linkOf(8), pool.linkOf(6), pool.linkOf(9), pool.linkOf(10)]).toEqual([a, b, null, null, null]);
+    const replace = vi.fn();
+    Object.defineProperty(pool.frames.get(a)!, 'contentWindow', { value: { location: { replace } } });
+    expect(pool.go(a, 'https://git.acme.example/o/r/issues/27')).toBe(true);
+    expect(replace.mock.calls).toEqual([['https://git.acme.example/o/r/issues/27']]);
+    // A closed tab's frame is gone, and so are its events; opened again, its new frame takes the ID of its own first navigation.
+    pool.reconcile(1, [b]);
+    expect(pool.linkOf(7)).toBeNull();
+    expect(pool.go(a, a)).toBe(false);
+    pool.reconcile(1, [a, b]); pool.show(view(a)); pool.starting(11, a);
+    expect(pool.linkOf(11)).toBe(a);
+    pool.reconcile(null, []); host.remove();
+  });
+});
 describe('frame holes', () => {
   const hole = (left: number, top: number, width: number, height: number, radius = 0) => ({ left, top, width, height, radius });
   it('cuts nothing without a hole over the frame', () => {
