@@ -112,7 +112,7 @@ export interface PageTreeOwners {
   readonly tabFit: Pick<FittingSlice, 'fit' | 'measure'>;
   readonly tabs: Pick<TabCommands, 'pickNamed'>;
   readonly composer: Pick<ComposerFeature, 'Shows' | 'LeaveAsk' | 'newSession' | 'draftNote' | 'drafts' | 'keyOf' | 'dictating' | 'hidden' | 'subscribe'>;
-  readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'subscribe'>;
+  readonly holdTalk: Pick<HoldToTalk, 'Button' | 'present' | 'boxed' | 'subscribe'>;
   readonly resuming: Pick<Resume, 'resume' | 'resuming' | 'stop'>;
   readonly pool: Pick<Pool, 'row' | 'shown' | 'strip' | 'Pane'>;
   /** The draft in the conversation's place (newSession.ts): the list header's New session, or a pool ticket's start, by its row's key. */
@@ -439,8 +439,9 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * in that layout: on a narrow screen the list and the conversation are each a full-width view (shell.css), the list showing until a work item
    * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab while dictation is off, and
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
-   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, the toast keeps clear of it (`hold-talk-on`). On a phone,
-   * a work item open, with neither Settings nor Server over it, takes the bottom bar's place (`work-item-open`).
+   * either (`hidden`). While the hold-to-talk button shows in the screen's corner, the toast keeps clear of it (`hold-talk-on`); while it holds
+   * the composer's mic, it keeps clear of the composer (`hold-talk-box`). On a phone, a work item open, with neither Settings nor Server over
+   * it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
     const { view, pending, side } = shownNow();
@@ -455,6 +456,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['app-open', appOf(view) !== null],
       ['off-conversation', view !== null || composer.hidden()],
       ['hold-talk-on', owners.holdTalk.present()],
+      ['hold-talk-box', owners.holdTalk.boxed()],
       ['work-item-open', view === null && layout.workItemOpen()],
     ];
 

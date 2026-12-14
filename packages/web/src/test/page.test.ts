@@ -1002,12 +1002,18 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.menu')).toContainEqual(expect.stringContaining('z-index: var(--vc-z-menu)'));
   });
 
-  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, above the console's keys", () => {
+  it("keeps the hold-to-talk button in the screen's bottom right corner in every layout, above the console's keys, and above a composer under the corner", () => {
     // The host is fixed to the screen, clear of the safe areas, and starts right of the icon strip outside the phone's layout.
     // In every layout, above the console's keys bar while it shows (console.ts).
     expect(declarationsOf((selector) => selector === '#hold-talk')).toEqual([
-      'position: fixed; right: env(safe-area-inset-right); bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none;',
+      'position: fixed; right: env(safe-area-inset-right); bottom: var(--hold-talk-bottom); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none;',
     ]);
+    expect(css).toContain('#root { --hold-talk-bottom: var(--vc-console-keys-top, env(safe-area-inset-bottom)); }');
+    // Holding the composer's mic, above the composer where it spans the corner: tabs folded, or the maximized column ending above it.
+    expect(css).toContain(
+      ':where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-height, 0px)); }',
+    );
+    expect(css).toContain('#root.hold-talk-on { --vc-hold-talk-top: calc(var(--hold-talk-bottom) + var(--hold-talk-zone)); }');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #hold-talk')).toEqual(['left: calc(48px + env(safe-area-inset-left));']);
     // On a phone as in every layout: it shows only inside a work item, where the bottom bar hides.
     expect(declarationsOf((selector) => selector === ':where(html.phone) #hold-talk')).toEqual([]);
@@ -1026,7 +1032,7 @@ describe("the list's CSS", () => {
     expect(css).toContain('--hold-talk-size: 56px; --hold-talk-gap: 16px; --hold-talk-zone: calc(var(--hold-talk-size) * 2);');
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*:root \{ --hold-talk-size: 72px; \}/);
     expect(declarationsOf((selector) => selector === '.hold-talk-line')).toContainEqual(expect.stringContaining('max-width: calc(100% - var(--hold-talk-gap) * 2.5 - var(--hold-talk-size));'));
-    // The button shows only while the composer is hidden, so no rule fits the zone or the composer around the other.
+    // The zone keeps clear of the composer by the composer's measured height, so no rule fits it by the composer's own box.
     expect(declarationsOf((selector) => /hold-talk/.test(selector) && /#composer/.test(selector))).toEqual([]);
   });
 

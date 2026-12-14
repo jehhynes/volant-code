@@ -1,5 +1,5 @@
 // The experimental hold-to-talk button (`web.holdToTalk`) and key (`web.holdToTalkKey`): held, they dictate (dictation.ts); released, the words
-// go through the composer's Send path. A hold keeps the work item and session it started in, so its words never go to one opened meanwhile.
+// go through the composer's Send path. While the composer shows outside the phone's layout, the button holds the composer's mic instead. A hold keeps the work item and session it started in, so its words never go to one opened meanwhile.
 // Only this module writes the `holdToTalk` slice; one dictation runs at a time across the page's mics. See docs/product.md for the gestures.
 import { parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
@@ -21,6 +21,8 @@ import type { MicState } from './voiceControls.js';
 
 /** The button's accessible name and tooltip. */
 export const HOLD_NAME = 'Hold to talk. Release to send what you said; slide away to cancel.';
+/** The button's accessible name and tooltip while it holds the composer's mic. */
+export const HOLD_BOX_NAME = 'Hold to talk into the box. Release to send the box; slide away to keep it unsent.';
 /** The line while the finger is slid away from the button. */
 export const HOLD_CANCEL = 'Release to cancel';
 /** The line while held before any word is heard. */
@@ -59,6 +61,8 @@ export interface HoldState {
   readonly outside: boolean;
   /** Whether the hold-to-talk key holds it, rather than the button. */
   readonly key: boolean;
+  /** Whether the button holds the composer's mic, which dictates into the box. */
+  readonly boxHeld: boolean;
 }
 
 export interface HoldPorts {
@@ -74,10 +78,10 @@ export interface HoldPorts {
 export interface HoldOwners {
   readonly settings: Pick<WebSettingsSlice, 'holdToTalk' | 'holdToTalkKey'>;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
-  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'dictate'> & {
+  readonly composer: Pick<ComposerFeature, 'talks' | 'dictating' | 'micHeld' | 'get' | 'hidden' | 'sendWords' | 'giveBack' | 'keyOf' | 'voice' | 'micKey' | 'micHandlers' | 'micShown' | 'dictate'> & {
     readonly start: Pick<ComposerFeature['start'], 'holds' | 'words'>;
   };
-  readonly layout: Pick<PageLayoutSlice, 'listing'>;
+  readonly layout: Pick<PageLayoutSlice, 'listing' | 'phone'>;
   readonly connection: { connected(): boolean };
   /** Brings the conversation to its end for a send, as the composer's Send does. */
   readonly conversation: { toEnd(): void };
@@ -89,7 +93,7 @@ const IDLE = { phase: 'idle', words: '', live: '', outside: false, key: false } 
 
 /** Adds the `holdToTalk` slice and gives the button the page's tree draws, with why a view covers the work item, if one does. */
 export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation, away }: HoldOwners) {
-  const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, mic: 'off', ...IDLE });
+  const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, mic: 'off', boxHeld: false, ...IDLE });
   const voice = composer.voice;
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
   /**
@@ -230,14 +234,21 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
     return shown == null || composer.keyOf(shown) !== to.workItemId || (session.session()?.id ?? '') !== to.sessionId;
   };
-  /** Whether the composer shows, on any layout, whose own mic then takes the button's place. */
+  /** Whether the composer shows, on any layout, whose own mic then takes the hold: the button's press, outside the phone's layout, is the mic's. */
   const composerShows = (): boolean => !layout.listing() && !composer.hidden();
   /** Whether a work item is in view: not the phone's list, nor Settings, Server or a pool ticket in its place. */
   const viewing = (): boolean => !layout.listing() && session.scope()?.workItemId != null && !away();
   /** Whether a hold can go to a work item: speech recognition, a work item in view, and the composer hidden. */
   const holdable = (): boolean => dictation.supported && viewing() && !composerShows();
-  /** Whether the button shows: the setting on and a touch screen, where a hold can go to a work item. */
-  const present = (): boolean => settings.holdToTalk() && slice.get().touch && holdable();
+  /** Whether the button shows for a hold of its own: the setting on and a touch screen, where a hold can go to a work item. */
+  const alone = (): boolean => settings.holdToTalk() && slice.get().touch && holdable();
+  /**
+   * Whether the button shows to hold the composer's mic: the setting on, a touch screen outside the phone's layout, whose thumb is far from the
+   * composer's mic, and a work item in view whose composer shows its mic.
+   */
+  const boxed = (): boolean => settings.holdToTalk() && slice.get().touch && !layout.phone() && viewing() && composerShows() && composer.micShown();
+  /** Whether the button shows, for a hold of its own or of the composer's mic. */
+  const present = (): boolean => alone() || boxed();
   /**
    * Why the button cannot take a hold now, or null when it can: it needs a work item shown with no view over it, whose current session takes
    * a message, while the composer's mic is off and its last words are in; a hold also needs its own work item and session still shown.
@@ -273,7 +284,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
                     : null;
   };
   /** Whether the hold, the key's or the button's, can go on: the button shows, or the key holds, and the work item can take it. */
-  const available = (): boolean => (slice.get().key ? holdable() : present()) && reason() === null;
+  const available = (): boolean => (slice.get().key ? holdable() : alone()) && reason() === null;
 
   const begin = (key = false): void => {
     const scope = session.scope();
@@ -353,6 +364,37 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     // words go below the draft.
     lost: (end, cause) => endPress(end, () => lose(cause, (heard) => holdLost(HOLD_LOST.touch, heard))),
   });
+
+  /**
+   * The button's press while the composer shows: the composer's mic's own press, a tap turning dictation on or off and a hold sending the box;
+   * it looks held while the press it took lasts.
+   */
+  const boxHandlers = {
+    ...composer.micHandlers,
+    onPointerDown: (event: PointerEvent): void => {
+      if (cover !== null) {
+        event.preventDefault();
+        showToast(cover, 'default');
+        return;
+      }
+
+      composer.micHandlers.onPointerDown(event);
+      // The press took the pointer.
+      if (event.defaultPrevented) set({ boxHeld: true });
+    },
+    onPointerUp: (event: PointerEvent): void => {
+      set({ boxHeld: false });
+      composer.micHandlers.onPointerUp(event);
+    },
+    onPointerCancel: (event: PointerEvent): void => {
+      set({ boxHeld: false });
+      composer.micHandlers.onPointerCancel(event);
+    },
+    onLostPointerCapture: (event: PointerEvent): void => {
+      set({ boxHeld: false });
+      composer.micHandlers.onLostPointerCapture(event);
+    },
+  };
 
   /** Whether a press of the hold-to-talk key is still a tap, shorter than `HOLD_PRESS_MS`. */
   let keyTap = false;
@@ -451,7 +493,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     const state = useSlice(slice);
 
     cover = covered;
-    const shown = present();
+    const shown = alone();
     /** A hold of the key, which shows its line with the button absent too. */
     const keyed = state.key && state.phase !== 'idle';
     const why = shown || keyed ? reason() : null;
@@ -478,7 +520,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     });
 
     if (!shown && !keyed) {
-      return null;
+      return boxed() ? <BoxButton held={state.boxHeld} why={covered} /> : null;
     }
 
     const heard = state.words !== '' || state.live !== '';
@@ -536,12 +578,45 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     );
   };
 
+  /** The button while it holds the composer's mic, its look and mic state the composer's; the composer's box and mic show the words. */
+  const BoxButton = ({ held, why }: { held: boolean; why: string | null }): VNode => {
+    const { micHold, dictation: mic } = composer.get();
+    const look = micHold === 'away' ? 'cancel' : held ? 'held' : why === null ? 'idle' : 'unavailable';
+
+    // Gone under a press, it gets no release, so it does not come back looking held.
+    useLayoutEffect(() => () => slice.get().boxHeld && set({ boxHeld: false }), []);
+
+    return (
+      <button
+        type="button"
+        class={`hold-talk ${look} ${mic}`}
+        data-tip={why ?? HOLD_BOX_NAME}
+        data-hold=""
+        aria-label={HOLD_BOX_NAME}
+        aria-disabled={why === null ? undefined : 'true'}
+        aria-description={why ?? undefined}
+        aria-pressed={held ? 'true' : 'false'}
+        tabIndex={-1}
+        {...boxHandlers}
+      >
+        <span class="hold-talk-disc">
+          <span class="mic-glyph">
+            <span class={`codicon codicon-${look === 'cancel' ? 'close' : held ? 'mic-filled' : 'mic'}`} aria-hidden="true"></span>
+            {mic === 'starting' && look !== 'cancel' ? <span class="mic-ring" aria-hidden="true"></span> : null}
+          </span>
+        </span>
+      </button>
+    );
+  };
+
   return {
     // ---- Selectors ----
     get: slice.get,
     subscribe: slice.subscribe,
     /** Whether the button shows, dimmed or not: the page leaves room for it in the corner. */
     present,
+    /** Whether the button shows to hold the composer's mic, so the page places it clear of the composer. */
+    boxed,
     Button,
   };
 }

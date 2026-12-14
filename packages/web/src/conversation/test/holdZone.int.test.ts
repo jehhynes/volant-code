@@ -80,7 +80,8 @@ async function hideComposer(page: Page, wide: boolean): Promise<void> {
       throw new Error(`The page did not lay out ${wide ? 'with' : 'without'} the column beside the conversation.`);
     });
   await (wide ? page.getByRole('button', { name: 'Maximize panel' }) : page.getByRole('tab', { name: 'Changes' })).click();
-  await page.waitForSelector('#hold-talk .hold-talk');
+  // Outside the phone's layout the button shows with the composer too, holding its mic, so the hidden composer is awaited.
+  await page.waitForFunction(() => document.querySelector('#hold-talk .hold-talk') !== null && !document.getElementById('root')!.classList.contains('hold-talk-box'), null, { timeout: 15_000 });
 }
 
 /** The boxes the test compares: the zone, the round button and the composer's box, each null while not drawn. */
@@ -98,8 +99,26 @@ const measure = (page: Page) =>
       zone: box(document.querySelector('#hold-talk .hold-talk')),
       disc: box(document.querySelector('#hold-talk .hold-talk-disc')),
       composer: box(document.querySelector('#composer .composer')),
+      // The composer's host with the note over it, and its Send.
+      room: box(document.querySelector('#composer')),
+      send: box(document.querySelector('#composer .send')),
       wide: document.getElementById('root')!.classList.contains('wide'),
     };
+  });
+
+/** A long toast card as toast.css places it, where it comes to rest past its slide in. */
+const toastCard = (page: Page): Promise<Box> =>
+  page.evaluate(() => {
+    const notice = document.createElement('div');
+
+    notice.className = 'toast toast-primary';
+    notice.textContent = 'Update ready. '.repeat(20);
+    document.getElementById('toast')!.append(notice);
+    for (const animation of notice.getAnimations()) animation.finish();
+
+    const rect = notice.getBoundingClientRect();
+
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
   });
 
 /** Whether a touch at (x, y) lands on the zone. */
@@ -114,12 +133,21 @@ describe('the hold-to-talk zone in a real browser', () => {
     ['a small tablet', 800, 1100, false, false],
     ['a phone', 390, 844, false, true],
   ] as const) {
-    it(`does not show while the composer shows, and once it is hidden takes a press in a corner square around the 72 px button, on ${name}'s screen`, async () => {
+    it(`${mobile ? 'does not show while the composer shows' : 'shows clear of the composer while it shows'}, and once it is hidden takes a press in a corner square around the 72 px button, on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);
 
       // The composer is in the page before it is laid out, and the root gets its `wide` class later still: over a second later on a busy
       // Windows runner, past expect.poll's default timeout.
-      await expect.poll(() => measure(page), { timeout: 15_000 }).toMatchObject({ zone: null, composer: expect.anything(), wide });
+      await expect.poll(() => measure(page), { timeout: 15_000 }).toMatchObject({ zone: mobile ? null : expect.anything(), composer: expect.anything(), wide });
+
+      if (!mobile) {
+        const shown = await measure(page);
+
+        // Beside the History and Artifacts column, the corner is the column's; otherwise the zone sits on the composer's top.
+        expect(shown.zone, 'zone').toEqual(wide ? { left: width - 144, top: height - 144, right: width, bottom: height } : { left: width - 144, top: shown.room!.top - 144, right: width, bottom: shown.room!.top });
+        expect([overlaps(shown.zone!, shown.room!), overlaps(shown.zone!, shown.send!)]).toEqual([false, false]);
+      }
+
       await hideComposer(page, wide);
 
       const { zone, disc, composer } = await measure(page);
@@ -146,25 +174,24 @@ describe('the hold-to-talk zone in a real browser', () => {
       const page = await open(width, height, mobile);
 
       await hideComposer(page, wide);
-      // A long card as toast.css places it.
-      const card = await page.evaluate(() => {
-        const notice = document.createElement('div');
-
-        notice.className = 'toast toast-primary';
-        notice.textContent = 'Update ready. '.repeat(20);
-        document.getElementById('toast')!.append(notice);
-        // Where it comes to rest, past its slide in.
-        for (const animation of notice.getAnimations()) animation.finish();
-
-        const rect = notice.getBoundingClientRect();
-
-        return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
-      });
       const { zone } = await measure(page);
 
-      expect(overlaps(zone!, card)).toBe(false);
+      expect(overlaps(zone!, await toastCard(page))).toBe(false);
       await page.context().close();
     });
+
+    if (!mobile) {
+      it(`keeps the toast above the zone while the zone holds the composer's mic, on ${name}'s screen`, async () => {
+        const page = await open(width, height, mobile);
+
+        await page.waitForFunction(() => document.getElementById('root')!.classList.contains('hold-talk-box'), null, { timeout: 15_000 });
+        const card = await toastCard(page);
+        const { zone } = await measure(page);
+
+        expect(overlaps(zone!, card)).toBe(false);
+        await page.context().close();
+      });
+    }
 
     it(`stays above the console's keys bar on ${name}'s screen`, async () => {
       const page = await open(width, height, mobile);

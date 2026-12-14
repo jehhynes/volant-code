@@ -315,7 +315,7 @@ describe('Settings in app panes', () => {
     }
   });
 
-  it('shows hold-to-talk only while a work item is in view and the composer is hidden, and ends a hold when Settings, Server or the worktree browser takes its place', async () => {
+  it("shows hold-to-talk only while a work item is in view, holding the composer's mic while the composer shows, and ends a hold when Settings, Server or the worktree browser takes its place", async () => {
     window.innerWidth = 1600;
     withSettings();
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
@@ -337,12 +337,13 @@ describe('Settings in app panes', () => {
       // No work item shown.
       expect(shown()).toEqual([false, false]);
       await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], settings: { holdToTalk: true } });
-      // The composer shows beside the column, with its own mic.
-      expect(shown()).toEqual([false, false]);
+      // The composer shows beside the column, so the button holds the composer's mic.
+      expect(shown()).toEqual([true, true]);
+      expect(root.classList.contains('hold-talk-box')).toBe(true);
       // Maximized, the column covers the composer.
       await click('#detail .detail-head .panel-max');
       await flush();
-      expect(shown()).toEqual([true, true]);
+      expect([...shown(), root.classList.contains('hold-talk-box')]).toEqual([true, true, false]);
 
       for (const [view, open] of [
         ['Settings', '[data-action="icon-strip-settings"]'],

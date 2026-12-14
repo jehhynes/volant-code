@@ -12,7 +12,7 @@ import { listRow, scope, sendAnswer, session } from '../../test/pageFixtures.js'
 import { composerFeature } from '../composerFeature.js';
 import { MicGroup, speechRecognition, STOP_WAIT_MS } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
-import { HOLD_BELOW, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
+import { HOLD_BELOW, HOLD_BOX_NAME, HOLD_CANCEL, HOLD_KEPT, HOLD_LISTENING, HOLD_NAME, HOLD_WHY, holdToTalk } from '../holdToTalk.js';
 import { HOLD_CANCEL_PX, HOLD_LOST, HOLD_PRESS_MS, holdLost, KEY_CANCEL_HINT } from '../pressHold.js';
 import { MIC_KEY_SEND } from '../voiceControls.js';
 import type { PressEnd } from '../pageVoice.js';
@@ -896,22 +896,129 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('does not show while the composer shows, on a phone or a tablet, and shows on another tab or under the maximized column', async () => {
+  it("does not show while the composer shows on a phone, shows to hold the composer's mic outside it, and shows for its own hold on another tab or under the maximized column", async () => {
     for (const phone of [true, false]) {
-      const { button, present, chatTab, maximize, composer, close } = start({}, { composerShown: true, phone });
+      const { button, present, hold, chatTab, maximize, composer, close } = start({}, { composerShown: true, phone });
+      const withComposer = phone ? [null, false, false] : [HOLD_BOX_NAME, true, true];
 
-      expect([button(), present(), composer.hidden()], `phone ${phone}`).toEqual([null, false, false]);
+      expect([button()?.getAttribute('aria-label') ?? null, present(), hold.boxed()], `phone ${phone}`).toEqual(withComposer);
       chatTab(false);
-      expect([button()?.className, present(), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', true, true]);
+      expect([button()?.className, button()?.getAttribute('aria-label'), present(), hold.boxed(), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', HOLD_NAME, true, false, true]);
       chatTab(true);
-      expect(button(), `phone ${phone}`).toBeNull();
+      expect([button()?.getAttribute('aria-label') ?? null, present(), hold.boxed()], `phone ${phone}`).toEqual(withComposer);
       // Maximized, the History and Artifacts column covers the composer.
       maximize(true);
-      expect([button()?.className, composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', true]);
+      expect([button()?.className, button()?.getAttribute('aria-label'), composer.hidden()], `phone ${phone}`).toEqual(['hold-talk idle off', HOLD_NAME, true]);
       maximize(false);
-      expect(button(), `phone ${phone}`).toBeNull();
+      expect(button()?.getAttribute('aria-label') ?? null, `phone ${phone}`).toBe(withComposer[0]);
       close();
     }
+  });
+
+  it("shows to hold the composer's mic only on a touch screen with the setting on, and not while no session takes a message", async () => {
+    const { button, turn, touch, show, close } = start({}, { composerShown: true, phone: false });
+
+    expect(button()!.getAttribute('aria-label')).toBe(HOLD_BOX_NAME);
+    turn(false);
+    await flush();
+    expect(button()).toBeNull();
+    turn(true);
+    touch(false);
+    await flush();
+    expect(button()).toBeNull();
+    touch(true);
+    await flush();
+    expect(button()!.getAttribute('aria-label')).toBe(HOLD_BOX_NAME);
+    // The composer shows no mic for a session that takes no message.
+    show({ session: session({ conversation: 'read-only' }) });
+    await flush();
+    expect(button()).toBeNull();
+    close();
+  });
+
+  it("holds the composer's mic while the composer shows outside the phone's layout: the words go into the box, its mic shows it listens, and the release sends the whole box", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { pointer, type, box, sends, mic, line, button, close } = start({}, { composerShown: true, phone: false });
+
+    type('draft');
+    expect(pointer('pointerdown')).toBe(false);
+    // Held from the press's first frame, though the press is still a tap.
+    await flush();
+    expect(button()!.className).toBe('hold-talk held starting');
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['fix the login', true]);
+    await flush();
+    expect([box.value, mic().className, button()!.className, button()!.getAttribute('aria-pressed'), line()]).toEqual(['draft fix the login', 'mic listening held', 'hold-talk held listening', 'true', null]);
+    pointer('pointerup');
+    await flush();
+    expect([sends.map((one) => one['text']), box.value, button()!.className]).toEqual([['draft fix the login'], '', 'hold-talk idle off']);
+    expect(FakeRecognition.made).toHaveLength(1);
+    close();
+  });
+
+  it("ignores a second finger on the composer's mic while the button holds it, so only the first finger's release sends the box", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { pointer, type, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
+    const second = (type: string): void => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
+
+      Object.defineProperties(event, { pointerId: { value: 2 }, isPrimary: { value: false } });
+      mic().dispatchEvent(event);
+    };
+
+    type('draft');
+    pointer('pointerdown');
+    vi.advanceTimersByTime(200);
+    second('pointerdown');
+    vi.advanceTimersByTime(100);
+    second('pointerup');
+    FakeRecognition.last!.hear(['more', true]);
+    await flush();
+    expect([sends, button()!.className]).toEqual([[], 'hold-talk held listening']);
+    pointer('pointerup');
+    await flush();
+    expect(sends.map((one) => one['text'])).toEqual(['draft more']);
+    close();
+  });
+
+  it('does not come back looking held when it went away under a press', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { pointer, show, button, composer, close } = start({}, { composerShown: true, phone: false });
+
+    pointer('pointerdown');
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    await flush();
+    expect(button()!.getAttribute('aria-pressed')).toBe('true');
+    // The composer's mic goes, and the button with it, before the release.
+    show({ session: session({ conversation: 'read-only' }) });
+    FakeRecognition.last!.end();
+    await flush();
+    expect(button()).toBeNull();
+    show({ session: session() });
+    await flush();
+    expect([button()!.className, button()!.getAttribute('aria-pressed'), composer.dictating()]).toEqual(['hold-talk idle off', 'false', false]);
+    close();
+  });
+
+  it("keeps the box unsent when a hold of the composer's mic is released clearly away, showing the cancel look", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { pointer, placeDisc, type, box, sends, mic, button, close } = start({}, { composerShown: true, phone: false });
+
+    type('draft');
+    placeDisc(0, 0, 72);
+    pointer('pointerdown');
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['not this', true]);
+    pointer('pointermove', 0, -(HOLD_CANCEL_PX + 40));
+    await flush();
+    expect([button()!.className, mic().className]).toEqual(['hold-talk cancel listening', 'mic listening cancel']);
+    pointer('pointerup', 0, -(HOLD_CANCEL_PX + 40));
+    FakeRecognition.last!.end();
+    await flush();
+    expect([sends, box.value, button()!.className]).toEqual([[], 'draft not this', 'hold-talk idle off']);
+    close();
   });
 
   it('ends a hold when the composer comes to show, as on switching to the Agent tab or restoring the maximized column, its words below the draft', async () => {
@@ -929,7 +1036,8 @@ describe('the hold-to-talk button', () => {
         FakeRecognition.last!.hear(['open the', true], ['logs', false]);
         reveal(one);
         await flush();
-        expect([one.button(), FakeRecognition.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([null, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
+        // Outside the phone's layout, the button then holds the composer's mic.
+        expect([one.button()?.getAttribute('aria-label') ?? null, FakeRecognition.last!.aborted, one.box.value, one.error(), one.sends], why).toEqual([phone ? null : HOLD_BOX_NAME, true, 'draft\n\nopen the logs', HOLD_KEPT, []]);
         expect(one.composer.dictating(), why).toBe(false);
         one.close();
         localStorage.clear();

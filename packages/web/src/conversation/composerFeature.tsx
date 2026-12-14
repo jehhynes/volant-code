@@ -918,8 +918,9 @@ export function composerFeature(
    * was already on sends the box on its release too; slid away, dictation stays on, as it was before the press.
    */
   const micPress = pressHold({
-    disc: (zone) => zone,
-    down: () => micDown(false),
+    // The hold-to-talk button makes the same press, measured from its round part.
+    disc: (zone) => zone.querySelector('.hold-talk-disc') ?? zone,
+    down: () => micShown() && micDown(false),
     held: (away) => micHeld(away, false),
     slid: (away) => {
       if (ours(false) && micPressed?.phase === 'hold' && slice.get().micHold !== (away ? 'away' : 'held')) {
@@ -1255,6 +1256,12 @@ export function composerFeature(
     voice,
     /** The mic's press made with the hold-to-talk key while the composer shows. */
     micKey,
+    /**
+     * The mic's pointer handlers, which the hold-to-talk button shares while the composer shows outside the phone's layout, so one finger at a
+     * time holds either.
+     */
+    micHandlers: micPress.handlers,
+    micShown,
     /** Starts dictation into the box, as a tap of the mic does. */
     dictate: (): void => startDictation(),
     /** Whether the session shown takes a reply: Send's condition for a reply, which the hold-to-talk button shares. */
