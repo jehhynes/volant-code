@@ -3,10 +3,9 @@
 import { Component } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { useState } from 'preact/hooks';
-import { fullTime } from '../shell/formatTime.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyButton } from '../shell/copyButton.js';
-import { deliveryMark, MetaLine, stamped, voiceMark } from './messageMeta.js';
+import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark } from './messageMeta.js';
 import { Going, PermissionCardView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
@@ -68,7 +67,7 @@ export const TimelineActionsContext = handlersContext<TimelineActions>('A timeli
 
 /**
  * One of our messages: its bubble over its meta line. A failed delivery always shows; with
- * message details on, a dictated message's mark too. A message with no meta line has its time as the bubble's tooltip.
+ * message details on, a dictated message's mark too. A message whose time is not shown has it left of the bubble while hovered.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
   const actions = TimelineActionsContext.use();
@@ -76,11 +75,10 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
   const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
-  const meta = marks.some((mark) => mark !== null) || shown;
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
-      <div class="bubble" data-tip={meta ? undefined : fullTime(item.at)}>
+      <div class="bubble">
         {bubble || answered.length === 0 ? null : <AnswerReference card={answered[0]!.card} lines={answered} />}
         {bubble ? (
           <div class="box answers">
@@ -90,6 +88,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
           <div class={`box${/^\/[\w:.-]+(\s|$)/.test(item.text) ? ' command' : ''}`}>{item.text}</div>
         )}
         <MetaLine marks={marks} at={item.at} shown={shown} />
+        {shown ? null : <HoverTime at={item.at} />}
       </div>
     </li>
   );
@@ -208,7 +207,11 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
           </div>
         )}
       </MarkdownBody>
-      <MetaLine marks={[item.provisional ? null : <CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]} at={item.at} shown={shown} />
+      <MetaLine
+        marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />, shown ? null : <HoverTime at={item.at} />]}
+        at={item.at}
+        shown={shown}
+      />
       {card}
     </li>
   );

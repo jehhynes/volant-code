@@ -19,6 +19,10 @@
     & .codicon { font-size: var(--vc-icon); }
   }
 }
+/* An item's time when it is not shown (HoverTime): it keeps its place, after a reply's copy button and left of a message's bubble, and
+   shows while the item is hovered or holds the focus. */
+.hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
+@media (hover: hover) { :is(.reply, .message):is(:hover, :focus-within) .hover-time { visibility: visible; } }
 .meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
 /* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
@@ -32,8 +36,9 @@
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
 .message { display: flex; flex-direction: column; align-items: flex-end;
-  & .bubble { display: flex; flex-direction: column; align-items: flex-end; max-width: 85%;
+  & .bubble { position: relative; display: flex; flex-direction: column; align-items: flex-end; max-width: 85%;
     & > .meta { align-self: stretch; }
+    & > .hover-time { position: absolute; right: 100%; bottom: 0; margin-right: calc(var(--vc-space) * 2); color: var(--vc-muted); font-size: var(--vc-em-meta); line-height: calc(var(--vc-font-size) * 16 / 13); }
   }
   & .meta-marks { justify-content: flex-end; }
   & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) var(--vc-roundness) var(--vc-radius-bubble); background: var(--vc-message-bubble); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); white-space: pre-wrap; overflow-wrap: anywhere;
@@ -164,6 +169,8 @@
 @media (hover: none), (pointer: coarse) {
   /* A reply's copy button on the metadata line is left out, since the reply's text is selected and copied as the system does. */
   .meta .copy { display: none; }
+  /* With no hover, an item's time shows only where it is shown. */
+  .hover-time { display: none; }
 }
 
 

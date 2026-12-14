@@ -244,19 +244,24 @@ describe('drawing', () => {
 
     host.innerHTML = html(timelineOf(pageState(items), timelineUi(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:-', 'm2:-', 'm3:-']);
-    // Off: no Dictated, but the copy button and the error mark stay, and the time is the line's or the bubble's tooltip.
+    // Off: no Dictated, but the copy button and the error mark stay, and each other item has its time to show while hovered, with no tooltip.
     expect(host.querySelector('.voice-mark')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .copy')).not.toBeNull();
     expect(host.querySelector('li[data-id="m2"] .delivery.uncertain')).not.toBeNull();
-    expect(host.querySelector('li[data-id="r1"] .meta')!.getAttribute('data-tip')).toMatch(/^2026-11-20 09:05:00 /);
+    const hover = (id: string): string => [...host.querySelectorAll(`li[data-id="${id}"] .hover-time`)].map((time) => `${time.parentElement!.className}:${time.textContent}`).join();
+    expect(hover('m1')).toBe('');
+    expect(hover('r1')).toBe('meta-marks:9:05 AM');
+    expect(host.querySelector('li[data-id="r1"] .hover-time')!.previousElementSibling!.className).toBe('copy');
+    expect(hover('m2')).toBe('bubble:10:00 AM');
+    expect(hover('m3')).toBe('bubble:11:00 AM');
     expect(host.querySelector('li[data-id="m3"] .meta')).toBeNull();
-    expect(host.querySelector('li[data-id="m3"] .bubble')!.getAttribute('data-tip')).toMatch(/^2026-11-20 11:00:00 /);
+    expect(host.querySelectorAll('.timeline [data-tip^="2026-"]:not(.stamp)')).toHaveLength(0);
 
     host.innerHTML = html(timelineOf({ ...pageState(items), messageTimes: true }, timelineUi(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:9:05 AM', 'm2:10:00 AM', 'm3:11:00 AM']);
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.textContent).toBe('dictated');
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('data-tip')).toBe('Dictated');
-    expect(host.querySelector('li[data-id="r1"] .meta')!.hasAttribute('data-tip')).toBe(false);
+    expect(host.querySelector('.hover-time')).toBeNull();
   });
 
   it("puts a message's and a reply's metadata on one line under it, the reply's copy button first and the time at the right", () => {

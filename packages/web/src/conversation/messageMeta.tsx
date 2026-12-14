@@ -1,7 +1,7 @@
 /**
  * The line under a message or a reply, drawn by the web page for every message and reply: its marks on the left and its time at the right. The copy button and error marks always show; the
  * optional marks (a dictated message's) and every item's time show only with Show message details on; without it only the
- * first item after a day's divider shows its time, and the others have it as their tooltip.
+ * first item after a day's divider shows its time, and the others show theirs only while hovered (HoverTime).
  */
 import type { VNode } from 'preact';
 import { timeAt } from '@volant/shared/time';
@@ -17,17 +17,29 @@ export function StampTime({ at }: { at: number }) {
   );
 }
 
+/**
+ * The time of an item whose time is not shown, as a shown one reads (its day is the divider's), visible only while the item is hovered or
+ * holds the focus, and never on a touch screen. The full time would not fit left of a wide message bubble.
+ */
+export function HoverTime({ at }: { at: number }) {
+  return (
+    <time class="hover-time" dateTime={new Date(at).toISOString()}>
+      {timeAt(at, at, 'time')}
+    </time>
+  );
+}
+
 /** Whether an item shows its time: with message details on every timed item does, otherwise only the first after a day's divider. */
 export function stamped(timed: boolean, details: boolean, divider: boolean): boolean {
   return timed && (details || divider);
 }
 
-/** The line: its marks on the left and, when `shown`, its time at the right; otherwise the time is the line's tooltip. Nothing with neither. */
+/** The line: its marks on the left and, when `shown`, its time at the right. Nothing with neither. */
 export function MetaLine({ marks, at, shown }: { marks: readonly (VNode | null)[]; at: number; shown: boolean }) {
   const left = marks.filter((mark) => mark !== null);
 
   return left.length === 0 && !shown ? null : (
-    <div class="meta" data-tip={shown ? undefined : fullTime(at)}>
+    <div class="meta">
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}
       {shown ? <StampTime at={at} /> : null}
     </div>

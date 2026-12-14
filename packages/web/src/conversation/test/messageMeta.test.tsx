@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deliveryMark, MetaLine, stamped, voiceMark } from '../messageMeta.js';
+import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark } from '../messageMeta.js';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { html } from '../../test/html.js';
 
@@ -15,10 +15,14 @@ describe('the message meta line the web page draws', () => {
     expect([stamped(true, true, false), stamped(true, false, true), stamped(true, false, false), stamped(false, true, true)]).toEqual([true, true, false, false]);
   });
 
-  it('puts the marks left and the time right, or the time as the tooltip, and nothing with neither', () => {
+  it('puts the marks left and the time right, and nothing with neither', () => {
     expect(html(<MetaLine marks={[<b>x</b>, null]} at={at} shown />)).toMatch(/^<div class="meta"><span class="meta-marks"><b>x<\/b><\/span><time class="stamp" datetime="[^"]+" data-tip="2026-11-20 09:05:07 [^"]+">9:05 AM<\/time><\/div>$/);
-    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toMatch(/^<div class="meta" data-tip="2026-11-20 09:05:07 [^"]+"><span class="meta-marks"><b>x<\/b><\/span><\/div>$/);
+    expect(html(<MetaLine marks={[<b>x</b>]} at={at} shown={false} />)).toBe('<div class="meta"><span class="meta-marks"><b>x</b></span></div>');
     expect(html(<MetaLine marks={[null]} at={at} shown={false} />)).toBe('');
+  });
+
+  it('writes the time an item shows while hovered as a shown time reads, with no tooltip', () => {
+    expect(html(<HoverTime at={at} />)).toMatch(/^<time class="hover-time" datetime="[^"]+">9:05 AM<\/time>$/);
   });
 
   it('marks a dictated message only with message details on', () => {
