@@ -38,6 +38,7 @@ import { keptDraft, poolRowOf } from './drafts.js';
 import type { KeptDraft } from './drafts.js';
 import type { DraftControls, DraftKindSpec, DraftOutcome, KindDrafts, ShownDraft } from './kindDrafts.js';
 import type { SessionSlice } from './sessionSlice.js';
+import { Note } from './note.js';
 
 /**
  * A work item's chips as the operator set them: the environment (null for Start's default), the playbook (null for triage's), the model choice
@@ -710,9 +711,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     return (
       <>
         {note === null ? null : (
-          <div class="session-note start-note" role="status">
-            <span class={`codicon codicon-${spins ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${spins ? 'muted' : 'attention'}`} aria-hidden="true"></span>
-            <span class="session-note-text">{note}</span>
+          <Note class="start-note" icon={spins ? 'loading' : 'warning'} spin={spins} tone={spins ? 'muted' : 'attention'} text={note}>
             {shown.phase === 'editing' && row !== null && gone(item, row) !== null ? (
               <button type="button" class="session-resume" data-action="start-environment-reset" onClick={() => {
                 choose(item, { environment: null });
@@ -731,7 +730,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
                 Reset
               </button>
             ) : null}
-          </div>
+          </Note>
         )}
         {row === null || adhoc(row) || shown.target.kind !== 'start' ? null : <PromptStrip item={item} row={row} state={state} shown={shown} controls={controls} />}
       </>

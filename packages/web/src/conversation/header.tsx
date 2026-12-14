@@ -17,6 +17,7 @@ import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import { handlersContext } from '../shell/handlersContext.js';
 import { WorkTile } from '../list/workIcon.js';
+import { Note } from './note.js';
 
 /** The most links the menu lists by themselves; more go in its Open link submenu. */
 const MENU_LINKS = 2;
@@ -237,11 +238,7 @@ export function ApprovalNote({ row, dot }: { row: PageRow; dot: DotView | null }
   const summary = row.details.at(-1) ?? null;
 
   return (
-    <div class="session-note approval-note" role="status">
-      <span class="codicon codicon-check state-icon tone-attention" aria-hidden="true"></span>
-      <span class="session-note-text" title={summary?.title ?? undefined}>
-        {summary?.text ?? row.mark?.title ?? 'Waiting for your approval.'}
-      </span>
+    <Note class="approval-note" icon="check" tone="attention" title={summary?.title ?? undefined} text={summary?.text ?? row.mark?.title ?? 'Waiting for your approval.'}>
       {report === undefined ? null : (
         <button type="button" class="session-resume" data-action="row-report" disabled={waiting(menuState)} title={offlineTitle(menuState)} onClick={() => rowActions.report(key, report.artifact !== undefined ? { artifact: report.artifact, ...(report.file === undefined ? {} : { file: report.file }) } : { file: report.file! })}>
           {report.label}
@@ -250,7 +247,7 @@ export function ApprovalNote({ row, dot }: { row: PageRow; dot: DotView | null }
       <button type="button" class="approval-approve" data-action="row-action" data-row={key} data-id={approve.id} disabled={waiting(menuState)} title={offlineTitle(menuState)} onClick={() => rowActions.act(key, approve.id)}>
         {approve.label}
       </button>
-    </div>
+    </Note>
   );
 }
 

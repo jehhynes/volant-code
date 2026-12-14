@@ -5,6 +5,7 @@ import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { ChoiceChip } from '../conversation/choiceChip.js';
+import { Note } from '../conversation/note.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
 import type { ShownDraft } from '../conversation/kindDrafts.js';
 import type { ModelPicker } from '../models/modelPicker.js';
@@ -191,17 +192,6 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
   };
 }
 
-/** One line of the note, with its icon and any buttons. */
-function NoteLine({ icon, spin = false, tone = 'muted', children, buttons = null }: { icon: string; spin?: boolean; tone?: string; children: ComponentChildren; buttons?: ComponentChildren }) {
-  return (
-    <div class="session-note new-session-note" role="status">
-      <span class={`codicon codicon-${icon}${spin ? ' codicon-modifier-spin' : ''} state-icon tone-${tone}`} aria-hidden="true"></span>
-      <span class="session-note-text">{children}</span>
-      {buttons}
-    </div>
-  );
-}
-
 /**
  * The note above the composer, only with something to say: how its send is going, the harnesses and
  * folders being read, or what stops the draft or warns.
@@ -210,8 +200,8 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
   const address = session.addressOf(form);
   const chosen = session.projectOf(form) !== null;
 
-  if (draft.phase === 'sending') return <NoteLine icon="loading" spin>{form.schedule === '' ? 'Starting…' : 'Running…'}</NoteLine>;
-  if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention">{draft.error ?? 'No answer: it may have been made.'}</NoteLine>;
+  if (draft.phase === 'sending') return <Note class="new-session-note" icon="loading" spin text={form.schedule === '' ? 'Starting…' : 'Running…'} />;
+  if (draft.phase === 'unknown') return <Note class="new-session-note" icon="warning" tone="attention" text={draft.error ?? 'No answer: it may have been made.'} />;
 
   const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? (session.problem(form) || null);
   const reading = chosen && form.schedule === '' && form.listed === null && form.failed === null;
@@ -220,21 +210,15 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
 
   return (
     <>
-      {reading ? <NoteLine icon="loading" spin>{`Reading ${session.nameOf(address)}'s harnesses and folders…`}</NoteLine> : null}
+      {reading ? <Note class="new-session-note" icon="loading" spin text={`Reading ${session.nameOf(address)}'s harnesses and folders…`} /> : null}
       {(problem ?? warning) === null ? null : (
-        <NoteLine
-          icon="warning"
-          tone="attention"
-          buttons={
-            form.failed !== null && form.schedule === '' && draft.error === null ? (
-              <button type="button" class="session-resume" data-action="new-retry" onClick={() => session.retry()}>
-                Retry
-              </button>
-            ) : null
-          }
-        >
-          {problem ?? warning}
-        </NoteLine>
+        <Note class="new-session-note" icon="warning" tone="attention" text={problem ?? warning}>
+          {form.failed !== null && form.schedule === '' && draft.error === null ? (
+            <button type="button" class="session-resume" data-action="new-retry" onClick={() => session.retry()}>
+              Retry
+            </button>
+          ) : null}
+        </Note>
       )}
     </>
   );

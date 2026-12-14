@@ -17,6 +17,7 @@ import type { DraftKind } from './drafts.js';
 import type { DraftCancel } from './kindDrafts.js';
 import type { NewDraft } from './newDraft.js';
 import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
+import { Note } from './note.js';
 
 const COMPOSER_MAX_PX = 200;
 
@@ -307,15 +308,13 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
   const text = issue !== null ? issue.text : resumable ? 'Session ended.' : (session!.reason ?? "Session ended; it can't be resumed.");
 
   return (
-    <div class="session-note" role="status">
-      <span class={`codicon codicon-${icon} state-icon tone-${tone}`} aria-hidden="true"></span>
-      <span class="session-note-text">{text}</span>
+    <Note icon={icon} tone={tone} text={text}>
       {resumable ? (
         <button type="button" class="session-resume emphasis" data-action="resume" disabled={resuming} onClick={actions.resume}>
           {resuming ? 'Resuming…' : 'Resume'}
         </button>
       ) : null}
-    </div>
+    </Note>
   );
 }
 
@@ -333,9 +332,6 @@ export function DraftNote({ draft, phase, harness }: { draft: NewDraft; phase: '
   }
 
   return (
-    <div class="session-note" role="status">
-      <span class={`codicon codicon-${phase === 'sending' ? 'loading codicon-modifier-spin' : 'warning'} state-icon tone-${phase === 'sending' ? 'muted' : 'attention'}`} aria-hidden="true"></span>
-      <span class="session-note-text">{text}</span>
-    </div>
+    <Note icon={phase === 'sending' ? 'loading' : 'warning'} spin={phase === 'sending'} tone={phase === 'sending' ? 'muted' : 'attention'} text={text} />
   );
 }
