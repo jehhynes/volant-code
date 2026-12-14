@@ -156,14 +156,14 @@ describe('a page that reaches two environments', () => {
     expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:1']);
     act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Home work needs you' }] }));
     await rendered();
-    expect(root.querySelector('.toast.info .toast-open')).toBeNull();
+    expect(root.querySelector('.toast.info .toast-action')).toBeNull();
 
     await hellos(own, laptop);
     act(() => laptop.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Laptop work needs you' }] }));
     await rendered();
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Laptop work needs you');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Laptop work needs you');
 
-    await click('.toast.info .toast-open');
+    await click('.toast.info [data-action="toast-action"]');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
     page.close();
   });
@@ -270,7 +270,7 @@ describe('a page that reaches two environments', () => {
       await vi.waitFor(() => expect(starts()).toHaveLength(2));
       expect(starts()[1]!.body['opId']).not.toBe(sent.body['opId']);
       answers[1]!(new Error('offline'));
-      await vi.waitFor(() => expect(root.querySelector('.toast .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
+      await vi.waitFor(() => expect(root.querySelector('.toast:last-child .toast-text')?.textContent).toBe('laptop did not answer; its list shows whether the work started.'));
       expect([root.querySelector('.row-main'), root.querySelector('#note .start-note')?.textContent, starts()]).toEqual([null, expect.stringContaining('laptop did not answer'), [expect.anything(), expect.anything()]]);
       await click('#composer .draft-choices [data-action="draft-cancel"]');
       expect([root.querySelector('.row-main')?.textContent, starts().length]).toEqual(['Start in laptop', 2]);
@@ -990,7 +990,7 @@ describe('a page that reaches two environments', () => {
     expect(location.hash).toBe('');
     expect([...root.querySelectorAll('#list .row')].map((row) => row.getAttribute('data-row'))).toEqual(['item:1']);
 
-    await click('.toast.info .toast-open');
+    await click('.toast.info [data-action="toast-action"]');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`]);
     page.close();
   });

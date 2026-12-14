@@ -1,26 +1,25 @@
-/* The toast (toast.tsx): one message at a time, near the page's bottom above the composer, the phone's bottom bar and Update ready, or on a touch screen under the top
-   bars, clear of the first messages and the tabs; in neutral colours, or in the warning colours for a refusal or failure; above every dialog
-   and Settings, so a failure shows whatever is open. Its icon, size, coloured left edge and shadow make it stand out on a wide desktop page;
-   it fades in without moving, since the website frame's holes follow its box. */
-#toast { position: fixed; bottom: max(calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), env(safe-area-inset-bottom)) + 12px), calc(var(--vc-update-top, 0px) + 8px)); left: 50%; z-index: var(--vc-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%);
+/* The toast (toast.tsx): up to three cards at the page's bottom right, newest at the bottom, above the composer and the note over it, Update
+   ready and the phone's bottom bar; on a touch screen across the page. Above every dialog and Settings, so a failure shows whatever is open.
+   The menus' raised surface: the tone shows only in the icon. A card slides in from the right (from below on a touch screen), follows a
+   swipe, and leaves the way it is swiped or fades; with reduced motion it only fades. The website frame's holes follow it (layers.ts). */
+#toast { position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: max(calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), env(safe-area-inset-bottom)) + 12px), calc(var(--vc-update-top, 0px) + 8px)); z-index: var(--vc-z-toast); display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); width: min(360px, calc(100vw - 32px));
+  /* The host passes the pointer to the page; only its cards take it. */
+  pointer-events: none;
   &:empty { display: none; }
-  @media (hover: none), (pointer: coarse) {
-    /* A touch screen's bars are 44 px tall. Without bottom: auto the box would stretch down to the composer, an invisible layer over the
-       page that takes every tap. */
-    top: calc(var(--vc-top) + 96px); bottom: auto;
-  }
+  @media (hover: none), (pointer: coarse) { right: 8px; left: 8px; width: auto; }
 }
-.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); min-width: min(300px, calc(100vw - 24px)); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-notify); border-left-width: 4px; border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-notice); line-height: 1.45; box-shadow: var(--vc-shadow-notice); animation: vc-toast-in 0.15s ease-out;
-  &.warning { border-color: var(--vc-warning); background: color-mix(in srgb, var(--vc-warning) var(--vc-tint), var(--vc-raised));
-    & .codicon.toast-icon { color: var(--vc-warning); }
-  }
-  & .codicon.toast-icon { flex: none; align-self: center; font-size: var(--vc-icon-bar); color: var(--vc-notify); }
+.toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.45; box-shadow: var(--vc-shadow-notice); pointer-events: auto; touch-action: pan-y; transition: transform 0.2s ease-out, opacity 0.2s ease-out; animation: vc-toast-in 0.2s ease-out;
+  &.dragging { transition: none; user-select: none; -webkit-user-select: none; }
+  &.leaving { opacity: 0; pointer-events: none; }
+  & .codicon.toast-icon { flex: none; padding: var(--vc-space) 0; font-size: var(--vc-icon-bar); color: var(--vc-muted); }
+  &.warning .codicon.toast-icon { color: var(--vc-warning); }
   /* Width and height, not their least values, so the least values, --vc-target's 44 px, win on a touch screen. */
-  & .dismiss { flex: none; align-self: center; justify-content: center; width: var(--vc-control-height-large); height: var(--vc-control-height-large); color: inherit; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
-  @media (prefers-reduced-motion: reduce) { animation: none; }
+  & .dismiss { flex: none; justify-content: center; width: var(--vc-control-height-large); height: var(--vc-control-height-large); margin-left: auto; color: inherit; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
+  @media (hover: none), (pointer: coarse) { animation-name: vc-toast-up; }
+  @media (prefers-reduced-motion: reduce) { transition: opacity 0.2s ease-out; animation-name: vc-toast-fade; }
 }
-.toast-text { flex: 1; min-width: 0; align-self: center; padding: var(--vc-space) 0; overflow-wrap: anywhere; }
-button.toast-open { border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover { color: var(--vc-link-hover); text-decoration: underline; } }
-}
-@keyframes vc-toast-in { from { opacity: 0; } }
+.toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 2); padding: var(--vc-space) 0; }
+.toast-text { overflow-wrap: anywhere; }
+@keyframes vc-toast-in { from { opacity: 0; transform: translateX(24px); } }
+@keyframes vc-toast-up { from { opacity: 0; transform: translateY(16px); } }
+@keyframes vc-toast-fade { from { opacity: 0; } }

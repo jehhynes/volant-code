@@ -762,10 +762,10 @@ describe('the list header', () => {
     await hello(source, { groups: [listGroup('blocked', [listRow(1), listRow(2)])] });
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }, { workItemId: 2, message: 'gh 2 asks for permission.' }] });
     await rendered();
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('gh 2 asks for permission.');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('gh 2 asks for permission.');
     expect(root.querySelector('.toast')?.getAttribute('role')).toBe('status');
     // The pointer on it keeps it; off it, 10 s hide it.
-    root.querySelector('.toast-open')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    root.querySelector('.toast-text')!.dispatchEvent(new Event('pointerover', { bubbles: true }));
     await rendered();
     vi.advanceTimersByTime(15_000);
     await rendered();
@@ -779,10 +779,10 @@ describe('the list header', () => {
     await rendered();
     expect(root.querySelector('.toast')).toBeNull();
 
-    // A click on the message opens its work item and clears it; Dismiss only clears.
+    // Open opens its work item and clears it; Dismiss only clears.
     source.emit('needs', { items: [{ workItemId: 1, message: 'gh 1 is waiting for your answer.' }] });
     await rendered();
-    await click('.toast-open');
+    await click('[data-action="toast-action"]');
     expect(root.querySelector('.toast')).toBeNull();
     expect(location.hash).toBe('#w=1');
     await vi.advanceTimersByTimeAsync(0);

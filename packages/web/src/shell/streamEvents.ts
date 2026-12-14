@@ -100,7 +100,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
     if (alerts.inApp && last !== undefined) {
-      toast.show(needsText(last.message), 'info', () => open(last.workItemId));
+      toast.show(needsText(last.message), 'info', { label: 'Open', run: () => open(last.workItemId) });
     }
 
     if (notify) {

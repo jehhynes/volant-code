@@ -125,7 +125,7 @@ describe('the page in use', () => {
     // By default: the toast and the chime, and no notification, though the browser would allow one.
     FakeNotice.permission = 'granted';
     await needs(2, 'Volant Code: Side — Review, then approve');
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Side — Review, then approve');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Side — Review, then approve');
     expect(oscillators.mock.calls).toEqual([[880], [1320]]);
     expect(notices).toEqual([]);
 
@@ -159,7 +159,7 @@ describe('the page in use', () => {
     oscillators.mockClear();
     await needs(1, 'Volant Code: Fix it — Answer a question');
     expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Fix it — Answer a question', tag: 'volant-needs-1', silent: true }]]);
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).not.toBe('Fix it — Answer a question');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).not.toBe('Fix it — Answer a question');
     expect(oscillators).not.toHaveBeenCalled();
     notices[0]!.onclick!();
     expect(focus).toHaveBeenCalled();
