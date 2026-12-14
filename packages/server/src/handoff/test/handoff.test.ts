@@ -118,7 +118,7 @@ describe('Handoffs', () => {
       now: () => T0,
     });
 
-    expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Open Continue in another harness… again." });
+    expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Choose the harness again." });
     expect(prompts).toHaveLength(3);
   });
 });

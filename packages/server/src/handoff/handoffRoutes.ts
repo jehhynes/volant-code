@@ -1,5 +1,6 @@
-// The page's routes for Continue in another harness…: the dialog's preview and the continue itself, on the work item the page shows.
+// The page's routes for a handoff to another harness: its preview and the handoff itself, on the work item the page shows.
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
+import type { Handoff } from '@volant/shared/routes/handoffRoutes';
 import { pageClosed } from '../access/pageScopes.js';
 import { OPERATION_REUSED, operationKey, record, repeated } from '../routes/operations.js';
 import type { Operations } from '../routes/operations.js';
@@ -25,7 +26,8 @@ export interface HandoffRouteDeps {
 export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
   // A continue while it waits for the stop, by sign-in and `opId`, so a page's retry waits for the same start.
   const starting = new Map<string, { input: string; reply: Promise<ReplyTo<typeof HANDOFF>> }>();
-  const operation = (actor: string, opId: string, workItemId: number, harness: string, model: string, note: string | null) => operationKey(actor, 'handoff', opId, [workItemId, harness, model, note]);
+  const operation = (actor: string, opId: string, workItemId: number, { harness, model, note, effort, speed, mode }: Omit<Handoff, 'scopeGen' | 'opId'>) =>
+    operationKey(actor, 'handoff', opId, [workItemId, harness, model, note?.trim() || null, effort ?? null, speed ?? null, mode ?? null]);
 
   return [
     handleWorkItemRoute(HANDOFF_PREVIEW, async ({ note }, { workItemId }) => {
@@ -37,9 +39,10 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
     // of the same sign-in answers the first session, also from a page reconnected under a new key.
     handleWorkItemRoute(
       HANDOFF,
-      async ({ opId, harness, model, note }, { key, workItemId }) => {
+      async (input, { key, workItemId }) => {
+        const { opId, harness, model, note, effort, speed, mode } = input;
         const actor = deps.actor(key)!;
-        const kept = operation(actor, opId, workItemId, harness, model, note?.trim() || null);
+        const kept = operation(actor, opId, workItemId, input);
         const waiting = starting.get(`${actor} ${opId}`);
 
         if (waiting !== undefined) {
@@ -48,7 +51,11 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
 
         const reply = (async (): Promise<ReplyTo<typeof HANDOFF>> => {
           const before = deps.shown(key);
-          const made = await deps.handoffs.continue(workItemId, harness, model, note?.trim() || null, (sessionId) => record(deps.operations, kept, { workItemId, sessionId }, deps.now()));
+          const made = await deps.handoffs.continue(workItemId, harness, model, note?.trim() || null, (sessionId) => record(deps.operations, kept, { workItemId, sessionId }, deps.now()), {
+            ...(effort === undefined ? {} : { effort }),
+            ...(speed === undefined ? {} : { speed }),
+            ...(mode === undefined ? {} : { mode }),
+          });
 
           if ('refused' in made) {
             return { status: 409, body: { error: made.refused } };
@@ -72,14 +79,14 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
       },
       {
         // The sign-in and a repeat before the scope generation is checked, since a page that reconnects retries under a new key and scope generation.
-        before: ({ opId, harness, model, note }, { key }, shown) => {
+        before: (input, { key }, shown) => {
           const actor = deps.actor(key);
 
           if (actor === null) {
             return pageClosed();
           }
 
-          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, operation(actor, opId, shown.workItemId, harness, model, note?.trim() || null)) ?? undefined);
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, operation(actor, input.opId, shown.workItemId, input)) ?? undefined);
         },
       },
     ),

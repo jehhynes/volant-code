@@ -848,7 +848,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId),
         harnesses: registered,
         installed: () => installedHarnesses(registered, () => config.current(), (id) => startAllowed(services.detection.status(id), 'continue'), (id) => services.detection.modelList(id)),
-        start: (workItemId, prompt, harness, model, made, carried) => flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried),
+        start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
         artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder),
         now,
       }),

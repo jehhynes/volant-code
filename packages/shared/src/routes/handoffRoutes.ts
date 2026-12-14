@@ -1,8 +1,11 @@
-// Continue in another harness…: the size of the selected work item's conversation against each harness and model it may continue on, and
-// the continue itself, which stops its session and starts one on the chosen harness that reads the conversation first.
+// A handoff to another harness, which the model selector picks: the size of the selected work item's conversation against each harness and
+// model it may continue on, and the handoff itself, which stops its session and starts one on the chosen harness that reads the conversation first.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
+import { levelSchema } from './newSessionRoutes.js';
+import { sessionModeSchema } from '../sessionMode.js';
+import type { SessionMode } from '../sessionMode.js';
 
 /** A harness and model the conversation may continue on, with what the dialog says of its size against the model's context window. */
 export interface HandoffTarget {
@@ -31,7 +34,7 @@ export interface HandoffPreview {
 const target = objectOf<HandoffTarget>({ id: stringSchema, harness: stringSchema, harnessLabel: stringSchema, model: stringSchema, modelLabel: stringSchema, readTokens: absentOr(integerSchema), fits: booleanSchema, text: stringSchema });
 
 /**
- * What Continue in another harness… would carry from the work item the page shows, `note` counted in the part read first, and where it fits: each installed harness but its latest
+ * What a handoff would carry from the work item the page shows, `note` counted in the part read first, and where it fits: each installed harness but its latest
  * session's, with each of its models. 403 with no selection, 409 for a stale `scopeGen` and with why it cannot continue, such as a transcript
  * that cannot be read.
  */
@@ -52,10 +55,14 @@ export type Handoff = {
   model: string;
   /** The operator's note, added after the new session's instruction; null or left out for none. */
   note?: string | null;
+  /** The effort, speed and mode the new session starts with, as a new session in the work item takes them; each left out for its default. */
+  effort?: string;
+  speed?: string;
+  mode?: SessionMode;
 };
 
 /**
- * Continue in another harness… on the work item the page shows: writes its conversation's messages and tool calls to a file in its artifact folder, stops its
+ * A handoff of the work item the page shows: writes its conversation's messages and tool calls to a file in its artifact folder, stops its
  * session as Stop does, and starts a session on `harness` with `model` whose first message reads the file, then shows it. 409 for a
  * stale `scopeGen`, a harness or model not offered, a conversation whose part read first does not fit, and with the server's refusal. A repeated `opId` of the
  * same sign-in answers the first session; the page sends it again while the server waits for the stop.
@@ -64,8 +71,8 @@ export const HANDOFF: Route<Handoff, { workItemId: number; sessionId: string }> 
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, harness, model, note?}.',
-    objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))) }),
+    'Expected {pageKey, scopeGen, opId, harness, model, note?, effort?, speed?, mode?}.',
+    objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))), effort: levelSchema, speed: levelSchema, mode: absentOr(sessionModeSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

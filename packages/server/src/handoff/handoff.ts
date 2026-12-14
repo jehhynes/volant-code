@@ -1,4 +1,4 @@
-// Continue in another harness…: reads the work item's sessions through their harnesses' exporters, sizes the conversation against each
+// A handoff to another harness: reads the work item's sessions through their harnesses' exporters, sizes the conversation against each
 // harness and model it may continue on, and continues it: writes the file, then stops the session and starts the new one through the flow.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -6,7 +6,7 @@ import { handoffsDir } from '@volant/core/folders/paths';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import type { Session } from '@volant/domain/model';
+import type { Session, SessionMode } from '@volant/domain/model';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
 import type { HandoffPreview, HandoffTarget } from '@volant/shared/routes/handoffRoutes';
@@ -22,11 +22,14 @@ export interface HandoffDeps {
    * Stops the work item's session and starts the new one with `prompt`, as the flow's New session in this work item… does with `carried`: the
    * session, or why not. `made` runs with the session in the transaction that makes it.
    */
-  start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried): Promise<{ sessionId: string } | { refused: string }>;
+  start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried, levels: HandoffLevels): Promise<{ sessionId: string } | { refused: string }>;
   /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); null while the setting is empty. */
   artifactsDir(cwd: string, workItemId: number): string | null;
   now(): number;
 }
+
+/** The effort, speed and mode the new session starts with; each absent for its default. */
+export type HandoffLevels = { effort?: string; speed?: string; mode?: SessionMode };
 
 /** What the work item carries: its sessions' entries, the size of all of them, how many messages they hold, and the session it continues from. */
 interface Conversation {
@@ -47,7 +50,7 @@ const NOTHING = 'The work item has no session to continue from.';
 const noteTokens = (note: string | null): number => (note === null || note.trim() === '' ? 0 : tokensOf(note.trim()));
 /** The file's part read first for a window, less what the note takes of it. */
 const budgetFor = (window: number, note: number): number => Math.max(0, readBudget(window) - note);
-const CHANGED = "The work item's sessions changed while Volant Code read them. Open Continue in another harness… again.";
+const CHANGED = "The work item's sessions changed while Volant Code read them. Choose the harness again.";
 
 /** The sessions and the copies of each, as a key that changes when a session starts or a `/clear` or `/resume` makes a new copy. */
 function readKey(sessions: readonly Session[]): string {
@@ -120,7 +123,7 @@ export class Handoffs {
   }
 
   /**
-   * What Continue in another harness… would carry from the work item and where it fits, with `note` counted in the part the new session reads
+   * What a handoff would carry from the work item and where it fits, with `note` counted in the part the new session reads
    * first; the first target that fits is chosen.
    */
   async preview(workItemId: number, note: string | null = null): Promise<HandoffPreview | { refused: string }> {
@@ -152,7 +155,7 @@ export class Handoffs {
    * does not fit, writes the file, its part read first sized for the target's window, to its artifact folder, then stops its session and starts the new one, whose first message reads the file and adds
    * `note`. The session, or why not.
    */
-  async continue(workItemId: number, harness: string, model: string, note: string | null, made: (sessionId: string) => void): Promise<{ sessionId: string } | { refused: string }> {
+  async continue(workItemId: number, harness: string, model: string, note: string | null, made: (sessionId: string) => void, levels: HandoffLevels = {}): Promise<{ sessionId: string } | { refused: string }> {
     const conversation = await this.#conversation(workItemId);
 
     if ('refused' in conversation) {
@@ -162,7 +165,7 @@ export class Handoffs {
     const target = (await this.#targets(conversation.latest)).find((one) => one.harness === harness && one.model === model);
 
     if (target === undefined) {
-      return { refused: 'Choose a harness and model Continue offers.' };
+      return { refused: 'Choose a harness and model this work item may continue on.' };
     }
 
     // The note is read first too, so it takes from the file's part read first and counts in the final fit check.
@@ -198,6 +201,6 @@ export class Handoffs {
       return { refused: CHANGED };
     }
 
-    return this.deps.start(workItemId, handoffPrompt(path, file.readThrough, note), harness, model, made, { label: target.harnessLabel, messages: conversation.messages, tokens: conversation.tokens });
+    return this.deps.start(workItemId, handoffPrompt(path, file.readThrough, note), harness, model, made, { label: target.harnessLabel, messages: conversation.messages, tokens: conversation.tokens }, levels);
   }
 }

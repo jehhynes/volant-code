@@ -104,7 +104,8 @@ export type NewSessionRun = 'now' | 'queue' | 'wait';
 const modelSchema: Schema<string | null> = { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) };
 
 /** An effort or speed chosen for a new session: a name of up to 40 characters; absent, also when null, for the inherited one. */
-const levelSchema: Schema<string | undefined> = { parse: (value) => (value === undefined || value === null ? { value: undefined } : typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
+/** An effort or speed a start asks for, absent or null for its default. */
+export const levelSchema: Schema<string | undefined> = { parse: (value) => (value === undefined || value === null ? { value: undefined } : typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
 
 export type NewSession = {
   /** The form's operation ID, the same for its retries, so the server creates once. */

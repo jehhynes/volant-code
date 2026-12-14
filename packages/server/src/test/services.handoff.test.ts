@@ -60,7 +60,7 @@ async function handoffWorld() {
         { id: 'codex', kind: harnesses.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }], list: null, defaults: { harness: 'codex', model: { id: 'gpt-6-luna' } } },
       ],
       // Started as the server starts it, the handoff's model ID pinned.
-      start: (workItemId, prompt, harness, model, made, carried) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried),
+      start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
       artifactsDir: () => null,
       now: () => T0,
     }),
@@ -88,7 +88,7 @@ async function handoffWorld() {
   return { h, first, folder, starts, claudeRunner, answer };
 }
 
-describe('Continue in another harness…', () => {
+describe('a handoff to another harness', () => {
   it("sizes the conversation against each model of the other installed harness, the configured one first, and chooses the first that fits", async () => {
     const { h, answer } = await handoffWorld();
     const preview = await answer(HANDOFF_PREVIEW, {});
@@ -104,7 +104,7 @@ describe('Continue in another harness…', () => {
 
   it('writes the conversation to the artifact folder, ends the idle session as Stop does, then starts Codex with a first message that reads the file, and records it', async () => {
     const { h, first, folder, starts, claudeRunner, answer } = await handoffWorld();
-    const reply = await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.' });
+    const reply = await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high' });
 
     expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
 
@@ -121,7 +121,7 @@ describe('Continue in another harness…', () => {
     const path = join(artifacts, file!);
     const text = readFileSync(path, 'utf8');
 
-    expect(starts).toEqual([expect.objectContaining({ sessionId: started!.id, model: 'gpt-6-luna', cwd: folder })]);
+    expect(starts).toEqual([expect.objectContaining({ sessionId: started!.id, model: 'gpt-6-luna', effort: 'high', cwd: folder })]);
     expect(starts[0]!.prompt).toContain(`First read ${path}:`);
     expect(starts[0]!.prompt.endsWith('\n\nFinish the tests.')).toBe(true);
     expect(text).toContain('## Claude session, started 2026-10-03 12:00 UTC\n\n### User\n\nAdd a retry to the upload.\n\n### Assistant\n\nI will look at the upload code first.');
@@ -134,7 +134,7 @@ describe('Continue in another harness…', () => {
     expect(h.store.ticketHistory(1)!.events.find((event) => event.fact?.type === 'continued')?.fact).toEqual({ type: 'continued', harness: 'Codex', model: 'gpt-6-luna', messages: 5, tokens: Math.ceil(text.length / 4) });
 
     // A repeat of the same continue answers the first session and starts none.
-    expect(await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.' })).toEqual(reply);
+    expect(await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high' })).toEqual(reply);
     expect(starts).toHaveLength(1);
     await h.activity.settled();
   });
@@ -229,8 +229,8 @@ describe('Continue in another harness…', () => {
     const { h, first, folder, claudeRunner, answer } = await handoffWorld();
 
     expect(await answer(HANDOFF, { opId: 'u', harness: 'codex', model: 'gpt-unknown' })).toEqual({ status: 409, body: { error: expect.stringContaining('Volant Code does not know how much Unknown takes.') } });
-    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a harness and model Continue offers.' } });
-    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a harness and model Continue offers.' } });
+    expect(await answer(HANDOFF, { opId: 'o', harness: 'codex', model: 'gpt-other' })).toEqual({ status: 409, body: { error: 'Choose a harness and model this work item may continue on.' } });
+    expect(await answer(HANDOFF, { opId: 'c', harness: 'claude', model: 'opus' })).toEqual({ status: 409, body: { error: 'Choose a harness and model this work item may continue on.' } });
     expect(claudeRunner.stops).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);
     expect(existsSync(join(folder, '.wip'))).toBe(false);
