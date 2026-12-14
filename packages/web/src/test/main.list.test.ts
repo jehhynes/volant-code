@@ -458,7 +458,9 @@ describe('the page in use', () => {
       'Not picked yet.',
       'ticket:9',
     ]);
-    await click('#composer [data-action="start-playbook"]');
+    // Its strip holds the Playbook chip; only a work item's draft reads the prompt.
+    expect([root.querySelector('#note .start-strip')?.getAttribute('data-strip'), root.querySelector('#note .start-strip-text')?.textContent, root.querySelector('#composer .draft-chips')?.childElementCount]).toEqual(['pool', 'The prompt is filled at start.', 0]);
+    await click('#note [data-action="start-playbook"]');
     expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(["dev:fixtriage's choice", 'dev:build']);
     await click('.start-choice-menu .menu-row[data-value="dev:build"]');
     const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;

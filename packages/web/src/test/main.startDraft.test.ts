@@ -106,7 +106,7 @@ describe("a not-started work item's start draft", () => {
     expect([box().placeholder, button().textContent, button().disabled]).toEqual(['Guidance for the session (optional)', 'Start', false]);
     expect(root.querySelector('#composer .attach')!.hasAttribute('disabled')).toBe(true);
     expect(root.querySelector('.timeline .start-summary, .start-summary')?.textContent).toBe('Not started.');
-    expect(root.querySelector('#note .start-strip')?.textContent).toContain('Promptdev:buildBuild #1.');
+    expect(root.querySelector('#note .start-strip')?.textContent).toBe('dev:buildBuild #1.');
     // No note above the composer while nothing is wrong.
     expect(root.querySelector('#note .start-note')).toBeNull();
 
@@ -146,7 +146,7 @@ describe("a not-started work item's start draft", () => {
 
     rowAnswers = [];
     await open(source);
-    await click('#composer [data-action="start-playbook"]');
+    await click('#note [data-action="start-playbook"]');
     await click('.start-choice-menu [data-value="dev:fix"]');
     // The playbook's Run as is what the start inherits now, and its prompt shows.
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
@@ -211,6 +211,97 @@ describe("a not-started work item's start draft", () => {
     await enter();
     expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Build #1 without a plan.' })]);
     expect(starts()[0]).not.toHaveProperty('text');
+    page.close();
+  });
+
+  /** Gives elements the widths `of` says, as a browser lays them out; 0 for any other. */
+  const widths = (of: (element: HTMLElement) => Partial<Record<'clientWidth' | 'scrollWidth' | 'offsetWidth', number>>) => {
+    for (const key of ['clientWidth', 'scrollWidth', 'offsetWidth'] as const) {
+      vi.spyOn(HTMLElement.prototype, key, 'get').mockImplementation(function (this: HTMLElement) {
+        return of(this)[key] ?? 0;
+      });
+    }
+  };
+
+  it('shows a one-line prompt that fits whole with no chevron, and Edit prompt puts it in the box at once, the way back taking its place', async () => {
+    const { page, source } = start();
+
+    pending = { prompt: '/build 1' };
+    await open(source);
+    expect([root.querySelector('#note .start-strip-head.static')?.textContent, root.querySelector('#note [data-action="start-prompt-toggle"]')]).toEqual(['/build 1', null]);
+    await click('#note [data-action="start-prompt-edit"]');
+    expect([box().value, root.querySelector('#note .start-strip')?.textContent, root.querySelector('#note [data-action="start-prompt-edit"]')]).toEqual(['/build 1', 'dev:buildEdited in the boxUse the generated prompt', null]);
+    // The playbook can still change while the prompt is edited; it changes the model chip's default, not the box.
+    await click('#note [data-action="start-playbook"]');
+    await click('.start-choice-menu [data-value="dev:fix"]');
+    expect([box().value, root.querySelector('#note .start-strip')?.getAttribute('data-strip'), root.querySelector('#composer [data-action="model-picker"]')?.textContent]).toEqual(['/build 1', 'edited', expect.stringContaining('Sonnet 9')]);
+    page.close();
+  });
+
+  it('shows the chevron for a one-line prompt its line cuts, and puts the prompt on a line of its own where the playbook name takes more than its share', async () => {
+    const { page, source } = start();
+
+    pending = { prompt: '/build 1 --with every option there is' };
+    widths((element) =>
+      element.classList.contains('start-strip-first')
+        ? { clientWidth: 80, scrollWidth: 240 }
+        : element.classList.contains('start-strip-head')
+          ? { clientWidth: 96 }
+          : element.classList.contains('start-strip-line')
+          ? { clientWidth: 300 }
+          : element.classList.contains('bar-dropdown-label')
+            ? { clientWidth: 100, scrollWidth: 260 }
+            : element.classList.contains('start-chip')
+              ? { offsetWidth: 130 }
+              : {},
+    );
+    await open(source);
+    expect(root.querySelector('#note .start-strip-line')?.classList.contains('wraps')).toBe(true);
+    await click('#note [data-action="start-prompt-toggle"]');
+    expect(root.querySelector('#note .start-strip-body')?.textContent).toBe('/build 1 --with every option there is');
+    page.close();
+  });
+
+  it('measures the line again on a resize: the chevron goes once the prompt fits without it, and comes back once it does not', async () => {
+    // The strip's line's observers, which a resize calls.
+    const resized: Array<() => void> = [];
+    let head = 150;
+
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private readonly changed: () => void) {}
+      observe(target: Element): void {
+        if (target.classList.contains('start-strip-line')) resized.push(this.changed);
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    });
+    const { page, source } = start();
+    const resize = async (width: number) => {
+      head = width;
+      act(() => resized.forEach((changed) => changed()));
+      await flush();
+    };
+    const chevron = () => root.querySelector('#note [data-action="start-prompt-toggle"]') !== null;
+
+    pending = { prompt: '/build 1 --all' };
+    // The text is 200 wide; the chevron, while it shows, takes 16 px of the head.
+    widths((element) => (element.classList.contains('start-strip-first') ? { clientWidth: element.parentElement?.tagName === 'BUTTON' ? head - 16 : head, scrollWidth: 200 } : element.classList.contains('start-strip-head') ? { clientWidth: head } : {}));
+    await open(source);
+    expect(chevron()).toBe(true);
+    await resize(200);
+    expect([chevron(), root.querySelector('#note .start-strip-head.static')?.textContent]).toEqual([false, '/build 1 --all']);
+    await resize(199);
+    expect(chevron()).toBe(true);
+    page.close();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the one playbook there is to run as its name, with no chip', async () => {
+    const { page, source } = start();
+
+    pending = { playbooks: [{ name: 'dev:build', runAs: { harness: 'claude' } }] };
+    await open(source);
+    expect([root.querySelector('#note .start-playbook-plain')?.textContent, root.querySelector('[data-action="start-playbook"]')]).toEqual(['dev:build', null]);
     page.close();
   });
 
@@ -280,18 +371,19 @@ describe("a not-started work item's start draft", () => {
     await flush();
     await click('.conversation-head .actions, [data-action="actions"]');
     await click('.actions-menu [data-id="change-start"]');
-    // Seeded from the work item: its guidance in the box, its model in the composer's chip; no Environment chip, no prompt strip.
-    expect([box().value, button().textContent, root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]'), root.querySelector('#note .start-strip')]).toEqual([
+    // Seeded from the work item: its guidance in the box, its model in the composer's chip; no Environment chip.
+    expect([box().value, button().textContent, root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent, root.querySelector('#composer [data-action="start-environment"]')]).toEqual([
       'Be brief.',
       'Save',
       expect.stringContaining('Sonnet 9'),
       null,
-      null,
     ]);
-    // The note says only why it waits; Playbook is in the row above the composer, with Cancel.
+    // The note says why it waits; its strip holds the Playbook chip and the prompt, with no Edit prompt, as Save takes no edited prompt; the
+    // row above the composer only Cancel.
     expect(root.querySelector('#note .start-note .session-note-text')?.textContent).toBe('Waits: Claude is signed out.');
-    expect([...root.querySelectorAll('#composer .draft-choices button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-playbook', 'draft-cancel']);
-    await click('#composer [data-action="start-playbook"]');
+    expect([...root.querySelectorAll('#note .start-strip button')].map((one) => one.getAttribute('data-action'))).toEqual(['start-playbook', 'start-prompt-toggle']);
+    expect([...root.querySelectorAll('#composer .draft-choices button')].map((one) => one.getAttribute('data-action'))).toEqual(['draft-cancel']);
+    await click('#note [data-action="start-playbook"]');
     expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['dev:buildnow', 'dev:fix']);
     await click('.start-choice-menu [data-value="dev:fix"]');
     await type('');

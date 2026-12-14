@@ -61,6 +61,11 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
     return { refused: `${name} is not a playbook this work item can run.` };
   }
 
+  // A queued start's edited prompt runs in place of its playbook's template while the playbook stays (startsStore.ts).
+  if (item.startPrompt != null && name === item.playbook) {
+    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: item.startPrompt };
+  }
+
   const rendered = renderTaskPrompt(playbook.template, templateValues(ticket, repoOf(settings, ticket), deps.triageContext(item.id), deps.report()));
 
   if ('error' in rendered) {

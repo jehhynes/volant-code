@@ -50,6 +50,14 @@ describe('start-draft', () => {
     expect(startDraft(deps(h), 1, null)).toMatchObject({ playbook: 'dev:question', guidance: 'Be brief.', startChoice: { effort: 'high' }, mode: 'terminal' });
   });
 
+  it("shows a queued start's edited prompt for its playbook, which it runs, and another playbook's template", () => {
+    const h = new Rig({ playbooks: playbooks(undefined, { 'dev:review': { description: 'Review', template: 'Review {{ticket.ref}}' } }) });
+    h.triaged(h.poll(issue('1'))[0], 'dev:question');
+    h.store.work.updateWorkItem(1, { status: 'queued', startPrompt: 'Answer it briefly.' });
+
+    expect([startDraft(deps(h), 1, null), startDraft(deps(h), 1, 'dev:question'), startDraft(deps(h), 1, 'dev:review')]).toMatchObject([{ prompt: 'Answer it briefly.' }, { prompt: 'Answer it briefly.' }, { prompt: 'Review #1' }]);
+  });
+
   it("offers the ticket's project's playbooks, with no prompt, once settings moved its playbook to another project", () => {
     const h = new Rig();
     h.triaged(h.poll(issue('1'))[0], 'dev:question');

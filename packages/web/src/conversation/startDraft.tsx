@@ -1,14 +1,16 @@
 // A not-started work item's start draft: the `start` kind of the composer's drafts (kindDrafts.ts), which the composer shows while the selected
 // row offers Start. Its box holds the guidance, or an ad-hoc work item's prompt, or the prompt the operator chose to edit; the row above the
-// composer its Environment and Playbook chips; the composer the Harness and model chip (selector B across the environment's harnesses); the
-// strip above that row the playbook's prompt.
+// composer its Environment chip; the composer the Harness and model chip (selector B across the environment's harnesses); the strip above that
+// row the Playbook chip and the playbook's prompt.
 // Start goes through the draft's one send: `row-action` Start in the row's own environment, or `start-ticket` where the row starts its ticket in
 // another. The chips' choices live only in this page, by work item, and reset on a reload or a start (operator decision 2026-12-12); the box's
 // text is kept as composer text is, with whether it is an edited prompt. The `startDraft` slice holds them; only this module writes it.
 // The same chips and box make two more kinds: Change start… on a queued work item that never had a session (`change-start`), seeded with its
 // pending choices and saved with `row-action` Change start; and a pool ticket's start (`pool-start`), shown in the conversation's place, which
-// Start picks with `pool-action` Start in the environment that lists the ticket. Neither has an Environment chip or a prompt strip.
+// Start picks with `pool-action` Start in the environment that lists the ticket. Neither has an Environment chip or Edit prompt; a pool
+// ticket's strip has no prompt, which only a work item's start draft reads.
 import type { ComponentProps, VNode } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
@@ -571,8 +573,16 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       machine === null ? names.map((name) => ({ value: name, label: name, note: name === triaged ? mark : null })) : [{ value: null, label: byTriage(machine), note: null }, ...names.map((name) => ({ value: name, label: name, note: null }))];
     const chosen = machine === null ? (choicesOf(item).playbook ?? triaged) : choicesOf(item).playbook;
 
-    // One playbook to choose shows no chip, unless the one it runs is not among them, as one settings moved to another project.
-    if (values.length < 2 && values.some((one) => one.value === chosen)) return null;
+    // With nothing else to choose, or before the playbooks are read, the playbook shows as its name alone; one that is not among them, as one
+    // settings moved to another project, keeps the chip.
+    if (values.length === 0 || (values.length < 2 && values.some((one) => one.value === chosen))) {
+      return chosen === null ? null : (
+        <span class="start-playbook-plain" data-tip={`Playbook: ${chosen}`}>
+          <span class="codicon codicon-book" aria-hidden="true"></span>
+          <span>{chosen}</span>
+        </span>
+      );
+    }
 
     return (
       <ChoiceChip
@@ -661,14 +671,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const row = rowOf(shown.target.item);
     const frozen = shown.phase !== 'editing';
 
-    if (row === null) return null;
-
-    return (
-      <>
-        {shown.target.kind === 'start' ? <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} /> : null}
-        {adhoc(row) ? null : <PlaybookChip item={shown.target.item} row={row} frozen={frozen} />}
-      </>
-    );
+    return row === null || shown.target.kind !== 'start' ? null : <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} />;
   }
 
   /** The note above the composer while the draft shows: a problem or a pending fact, then the playbook's prompt strip. */
@@ -719,85 +722,139 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
             ) : null}
           </Note>
         )}
-        {row === null || adhoc(row) || shown.target.kind !== 'start' ? null : <PromptStrip item={item} row={row} state={state} shown={shown} controls={controls} />}
+        {row === null || adhoc(row) ? null : <PromptStrip item={item} row={row} state={state} shown={shown} controls={controls} />}
       </>
     );
   }
 
-  /** The prompt the playbook sends, above the box: one line, or the whole prompt with Edit prompt; or the edited prompt's way back. */
+  /**
+   * The strip above the box: the Playbook chip, then the prompt it sends, its first line, with a chevron only while the prompt does not show whole
+   * on that line, and Edit prompt; or "Edited in the box" and the way back. Change start… keeps the prompt but saves no edited one; a pool
+   * ticket's and another environment's start say who fills the prompt. A long name on a narrow line puts the prompt on a line of its own.
+   */
   function PromptStrip({ item, row, state, shown, controls }: { item: string; row: ListRow; state: StartDraftState; shown: ShownDraft; controls: DraftControls }) {
+    const line = useRef<HTMLDivElement>(null);
+    const [fit, setFit] = useState({ cut: false, wraps: false });
+    // Measures whether the first line is cut and whether the playbook's name takes more than its share of the line, on each render and resize.
+    const measure = useRef((): void => undefined);
+
+    measure.current = () => {
+      const element = line.current;
+
+      if (element === null) return;
+
+      const first = element.querySelector<HTMLElement>('.start-strip-first');
+      const label = element.querySelector<HTMLElement>('.start-chip .bar-dropdown-label, .start-playbook-plain > span:last-child');
+      const chip = label?.closest<HTMLElement>('.start-chip, .start-playbook-plain') ?? null;
+      // Against the whole head, so the chevron's own width never keeps it.
+      const cut = first !== null && first.scrollWidth > (first.parentElement?.clientWidth ?? 0);
+      const wraps = chip !== null && label !== null && chip.offsetWidth - label.clientWidth + label.scrollWidth > element.clientWidth * 0.55;
+
+      setFit((now) => (now.cut === cut && now.wraps === wraps ? now : { cut, wraps }));
+    };
+    useLayoutEffect(() => measure.current());
+    useEffect(() => {
+      if (line.current === null || typeof ResizeObserver !== 'function') return undefined;
+
+      const observer = new ResizeObserver(() => measure.current());
+
+      observer.observe(line.current);
+      return () => observer.disconnect();
+    }, []);
+
     const machine = elsewhere(item, row);
-    const name = playbookOf(item, row);
+    const pool = poolOf(item) !== null;
     const frozen = shown.phase !== 'editing';
+    const playbook = <PlaybookChip item={item} row={row} frozen={frozen} />;
+    // Wrapped, Edit prompt stays beside the chip and the prompt takes the second line; any other line's text and link go to the second line.
+    const strip = (kind: string, middle: VNode, end: VNode | null, body: VNode | null = null) => (
+      <div class={`start-strip${body === null ? '' : ' open'}`} data-strip={kind}>
+        <div class={`start-strip-line${fit.wraps ? ' wraps' : ''}`} ref={line}>
+          {playbook}
+          {fit.wraps && kind === 'prompt' ? end : null}
+          {fit.wraps ? <span class="start-strip-break"></span> : null}
+          {middle}
+          {fit.wraps && kind === 'prompt' ? null : end}
+        </div>
+        {body}
+      </div>
+    );
 
     if (state.edited !== null) {
-      return (
-        <div class="start-strip edited" data-strip="edited">
+      return strip(
+        'edited',
+        <span class="start-strip-edited">
           <span class="codicon codicon-edit" aria-hidden="true"></span>
-          <span class="start-strip-text">You are editing this start's prompt. It no longer follows {name ?? 'the playbook'}'s template.</span>
-          <button
-            type="button"
-            class="mp-link"
-            data-action="start-prompt-restore"
-            disabled={frozen}
-            onClick={() => {
-              const guidance = state.edited!.guidance;
+          <span>Edited in the box</span>
+        </span>,
+        <button
+          type="button"
+          class="mp-link"
+          data-action="start-prompt-restore"
+          disabled={frozen}
+          onClick={() => {
+            const guidance = state.edited!.guidance;
 
-              set({ edited: null, open: false });
-              controls.setText(guidance);
-            }}
-          >
-            Use the generated prompt
-          </button>
-        </div>
+            set({ edited: null, open: false });
+            controls.setText(guidance);
+          }}
+        >
+          Use the generated prompt
+        </button>,
       );
     }
 
-    if (machine !== null) {
-      return (
-        <div class="start-strip" data-strip="elsewhere">
-          <span class="codicon codicon-info" aria-hidden="true"></span>
-          <span class="start-strip-text">{name === null ? `Triage in ${machine} picks the playbook.` : `${machine} fills the prompt at start.`}</span>
-        </div>
-      );
-    }
+    if (machine !== null || pool) return strip(pool ? 'pool' : 'elsewhere', <span class="start-strip-text">{machine === null ? 'The prompt is filled at start.' : `${machine} fills the prompt at start.`}</span>, null);
 
     const read = state.read !== null && state.read.item === item && state.read.playbook === choicesOf(item).playbook ? state.read : null;
     const prompt = read?.answer?.prompt ?? null;
-    const first = prompt === null ? (read?.error ?? 'Reading the prompt…') : (prompt.split('\n').find((line) => line.trim() !== '') ?? '');
-
-    return (
-      <div class={`start-strip${state.open ? ' open' : ''}`} data-strip="prompt">
-        <button type="button" class="start-strip-head" aria-expanded={state.open} disabled={prompt === null} data-action="start-prompt-toggle" data-tip={state.open ? 'Collapse' : 'Show the whole prompt'} onClick={() => set({ open: !state.open })}>
-          <span class={`codicon codicon-chevron-${state.open ? 'down' : 'right'}`} aria-hidden="true"></span>
-          <span class="start-strip-label">Prompt</span>
-          <span class="start-strip-playbook">{name}</span>
-          <span class="start-strip-first">{first}</span>
-        </button>
-        {state.open && prompt !== null ? (
-          <>
-            <pre class="start-strip-body" data-tip="What Start sends, your guidance after it.">
-              {prompt}
-            </pre>
-            <div class="start-strip-foot">
-              <button
-                type="button"
-                class="mp-link"
-                data-action="start-prompt-edit"
-                disabled={frozen}
-                onClick={() => {
-                  const guidance = controls.text();
-
-                  set({ edited: { guidance }, open: false });
-                  controls.setText(guidance.trim() === '' ? prompt : `${prompt}\n\n${guidance}`);
-                }}
-              >
-                Edit prompt
-              </button>
-            </div>
-          </>
-        ) : null}
+    const lines = prompt?.split('\n').filter((one) => one.trim() !== '') ?? [];
+    const whole = lines.length < 2 && !fit.cut;
+    const open = state.open && prompt !== null && !whole;
+    const text = <span class="start-strip-first">{lines[0] ?? ''}</span>;
+    // While the prompt is read, or could not be, the line says so in full.
+    const head = prompt === null ? (
+      <span class="start-strip-text">{read?.error ?? 'Reading the prompt…'}</span>
+    ) : whole ? (
+      <div class="start-strip-head static" data-tip="What Start sends, your guidance after it.">
+        {text}
       </div>
+    ) : (
+      <button type="button" class="start-strip-head" aria-expanded={open} data-action="start-prompt-toggle" data-tip={open ? 'Collapse' : 'Show the whole prompt'} onClick={() => set({ open: !open })}>
+        <span class={`codicon codicon-chevron-${open ? 'down' : 'right'}`} aria-hidden="true"></span>
+        {text}
+      </button>
+    );
+    // Change start… saves the guidance alone, so it offers no edited prompt.
+    const edit =
+      shown.target.kind !== 'start' ? null : (
+        <button
+          type="button"
+          class="icon start-strip-edit"
+          data-action="start-prompt-edit"
+          data-tip="Edit prompt"
+          aria-label="Edit prompt"
+          disabled={frozen || prompt === null}
+          onClick={() => {
+            const guidance = controls.text();
+
+            set({ edited: { guidance }, open: false });
+            controls.setText(guidance.trim() === '' ? prompt! : `${prompt!}\n\n${guidance}`);
+          }}
+        >
+          <span class="codicon codicon-edit" aria-hidden="true"></span>
+        </button>
+      );
+
+    return strip(
+      'prompt',
+      head,
+      edit,
+      open ? (
+        <pre class="start-strip-body" data-tip="What Start sends, your guidance after it.">
+          {prompt}
+        </pre>
+      ) : null,
     );
   }
 

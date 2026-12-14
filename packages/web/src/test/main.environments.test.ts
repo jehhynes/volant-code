@@ -239,8 +239,8 @@ describe('a page that reaches two environments', () => {
         ['start-options', 'Start with options…'],
       ]);
       // The composer's start draft starts it there too, its button's tooltip naming where, its model chip read-only, its strip saying the
-      // laptop's triage chooses the playbook.
-      expect([root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#note .start-strip')?.textContent]).toEqual(['Start', 'Start in laptop (Enter)', 'Triage in laptop picks the playbook.']);
+      // Playbook chip naming the laptop's triage, which fills the prompt there.
+      expect([root.querySelector('#composer .send')?.textContent, root.querySelector<HTMLElement>('#composer .send')?.dataset['tip'], root.querySelector('#note .start-strip')?.textContent]).toEqual(['Start', 'Start in laptop (Enter)', 'Chosen by triage in laptoplaptop fills the prompt at start.']);
       await click('.actions-menu [data-id="start"]');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
 
