@@ -6,7 +6,7 @@ import esbuild from 'esbuild';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { launchChromium } from '../../test/chromium.js';
+import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
 
 /** A control's box and whether its content fits it; for the chip and the range, whether their label does too. */
 interface Control {
@@ -52,11 +52,11 @@ beforeAll(async () => {
 
   html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; }</style><style>${css}</style></head><body><div id="bars"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
   browser = await launchChromium('Changes bar layout check');
-}, 120_000);
+}, BROWSER_HOOK_MS);
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_HOOK_MS);
 
 /** The page `width` px wide, with a mouse or on a touch screen, as a phone with `phone`, once its icons' font has loaded. */
 async function open(width: number, height: number, touch = false, phone = false): Promise<{ page: Page; close(): Promise<void> }> {

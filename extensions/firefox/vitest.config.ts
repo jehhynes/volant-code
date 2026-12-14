@@ -12,6 +12,7 @@ export default defineConfig({
   test: {
     env: { ...testTemp(), TZ: TEST_TIME_ZONE },
     ...ciTimeouts,
+    setupFiles: ['../../tools/vitest-wait.ts'],
     include: ['src/**/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',

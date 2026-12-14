@@ -11,6 +11,7 @@ export default defineConfig({
     name: 'tools',
     env: { ...testTemp(), TZ: TEST_TIME_ZONE },
     ...ciTimeouts,
+    setupFiles: ['./vitest-wait.ts'],
     include: ['test/**/*.test.ts'],
   },
 });

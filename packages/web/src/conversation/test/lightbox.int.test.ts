@@ -7,7 +7,7 @@ import esbuild from 'esbuild';
 import type { Browser, CDPSession, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { launchChromium } from '../../test/chromium.js';
+import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
 
 let browser: Browser;
 let html: string;
@@ -30,11 +30,11 @@ beforeAll(async () => {
 
   html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html, body { height: 100%; margin: 0; overflow: hidden; }</style><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
   browser = await launchChromium('picture viewer gesture check');
-}, 120_000);
+}, BROWSER_HOOK_MS);
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_HOOK_MS);
 
 interface Viewer {
   page: Page;

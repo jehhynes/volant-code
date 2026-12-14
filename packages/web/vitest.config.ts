@@ -20,7 +20,7 @@ export default defineConfig({
     env: { ...testTemp(), TZ: TEST_TIME_ZONE },
     ...ciTimeouts,
     environment: 'jsdom',
-    setupFiles: ['src/test/setup.ts'],
+    setupFiles: ['../../tools/vitest-wait.ts', 'src/test/setup.ts'],
     // jsdom has no requestAnimationFrame, so the page's frame is a timer (frame.ts); fake timers add none, so that timer stays the page's frame.
     fakeTimers: { toFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'Date', 'requestIdleCallback', 'cancelIdleCallback', 'hrtime', 'performance'] },
     projects: [

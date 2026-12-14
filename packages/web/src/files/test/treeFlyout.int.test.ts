@@ -7,7 +7,7 @@ import esbuild from 'esbuild';
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { launchChromium } from '../../test/chromium.js';
+import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
 
 let browser: Browser;
 let html: string;
@@ -31,11 +31,11 @@ beforeAll(async () => {
 
   html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; } #pane { height: 100vh; }</style><style>${css}</style></head><body><div id="pane"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
   browser = await launchChromium('Tree flyout check');
-}, 120_000);
+}, BROWSER_HOOK_MS);
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_HOOK_MS);
 
 /** The page `width` by `height` px, as a phone with `phone`, its flyout closed. */
 async function open(width: number, height: number, phone: boolean): Promise<{ page: Page; close(): Promise<void> }> {

@@ -193,69 +193,63 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('[data-key="settings-file"]')).toBeNull();
   });
 
-  it('keeps each moved setting on its settings.json key: an edit on its new page drafts the same key, and marks that page alone', async () => {
+  // A Model and harness selector's key is set through it: a model picked on the head's Codex segment, or on a card.
+  const harnessDefault = (harness: string) => async (path: string) => {
+    await choose(path, `.mp-tabs [data-harness="${harness}"]`);
+    host.querySelector<HTMLElement>(`[data-path="${path}"] .mp-row[data-model="gpt-9"]`)!.click();
+    await settle();
+  };
+  const typed = (id: string) => (path: string) => pickModel(path, id);
+  const moved: Array<[page: string, path: string, input: string | boolean | ((path: string) => Promise<void>), value: unknown]> = [
+    ['harnesses', 'models.default.harness', harnessDefault('codex'), 'codex'],
+    ['sessions', 'sessions.concurrency', '3', 3],
+    ['harnesses', 'harnesses.claude.model', typed('opus'), 'opus'],
+    ['harnesses', 'harnesses.claude.permissionMode', 'plan', 'plan'],
+    ['harnesses', 'harnesses.codex.model', typed('gpt'), 'gpt'],
+    ['harnesses', 'harnesses.codex.permissionMode', 'bypassPermissions', 'bypassPermissions'],
+    ['triage', 'triage.model', typed('haiku'), 'haiku'],
+    ['triage', 'triage.concurrency', '4', 4],
+    ['triage', 'triage.timeoutSeconds', '60', 60],
+    ['display', 'web.foldReplyDetails', true, true],
+    ['display', 'web.holdToTalk', true, true],
+    ['browser', 'web.iframeBrowser', true, true],
+    ['devices', 'web.tailscale', true, true],
+    ['devices', 'web.allowedHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
+    ['devices', 'web.allowedLogins', 'a@b.c', ['a@b.c']],
+    ['harnesses', 'harnesses.claude.codeMode', true, true],
+    ['harnesses', 'harnesses.claude.path', 'C:/claude', 'C:/claude'],
+    ['harnesses', 'harnesses.codex.path', 'C:/codex', 'C:/codex'],
+    ['advanced', 'sessions.nodePath', 'C:/node', 'C:/node'],
+  ];
+
+  // One test a key, so each key gets the whole test timeout.
+  it.each(moved)("keeps each moved setting on its settings.json key: an edit on %s drafts %s, and marks that page alone", async (page, path, input, value) => {
     answers['harnesses/status'] = pickable();
     await opened();
+    await go(page);
 
-    // A Model and harness selector's key is set through it: a model picked on the head's Codex segment, or on a card.
-    const harnessDefault = (harness: string) => async (path: string) => {
-      await choose(path, `.mp-tabs [data-harness="${harness}"]`);
-      host.querySelector<HTMLElement>(`[data-path="${path}"] .mp-row[data-model="gpt-9"]`)!.click();
-      await settle();
-    };
-    const typed = (id: string) => (path: string) => pickModel(path, id);
-    const moved: Array<[page: string, path: string, input: string | boolean | ((path: string) => Promise<void>), value: unknown]> = [
-      ['harnesses', 'models.default.harness', harnessDefault('codex'), 'codex'],
-      ['sessions', 'sessions.concurrency', '3', 3],
-      ['harnesses', 'harnesses.claude.model', typed('opus'), 'opus'],
-      ['harnesses', 'harnesses.claude.permissionMode', 'plan', 'plan'],
-      ['harnesses', 'harnesses.codex.model', typed('gpt'), 'gpt'],
-      ['harnesses', 'harnesses.codex.permissionMode', 'bypassPermissions', 'bypassPermissions'],
-      ['triage', 'triage.model', typed('haiku'), 'haiku'],
-      ['triage', 'triage.concurrency', '4', 4],
-      ['triage', 'triage.timeoutSeconds', '60', 60],
-      ['display', 'web.foldReplyDetails', true, true],
-      ['display', 'web.holdToTalk', true, true],
-      ['browser', 'web.iframeBrowser', true, true],
-      ['devices', 'web.tailscale', true, true],
-      ['devices', 'web.allowedHosts', 'pc.tail.ts.net', ['pc.tail.ts.net']],
-      ['devices', 'web.allowedLogins', 'a@b.c', ['a@b.c']],
-      ['harnesses', 'harnesses.claude.codeMode', true, true],
-      ['harnesses', 'harnesses.claude.path', 'C:/claude', 'C:/claude'],
-      ['harnesses', 'harnesses.codex.path', 'C:/codex', 'C:/codex'],
-      ['advanced', 'sessions.nodePath', 'C:/node', 'C:/node'],
-    ];
-
-    for (const [page, path, input, value] of moved) {
-      await go(page);
-
-      // Advanced sections are opened to reach their fields.
-      for (const toggle of host.querySelectorAll<HTMLButtonElement>('.settings-toggle[aria-expanded="false"]')) {
-        toggle.click();
-      }
-
-      await settle();
-
-      const control = field<HTMLInputElement & HTMLSelectElement>(path);
-
-      if (typeof input === 'function') {
-        await input(path);
-      } else if (typeof input === 'boolean') {
-        control.click();
-      } else {
-        control.value = input;
-        control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
-      }
-
-      await settle(CHECK_DELAY_MS);
-      expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, path), path).toEqual(value);
-      // Only the page that shows the key is marked, though Sessions, Devices and Advanced share their settings.json objects.
-      expect(texts('.settings-nav-entry:not(.group):has(.settings-dirty) .settings-nav-label'), path).toEqual([host.querySelector(`.settings-nav-entry[data-key="${page}"] .settings-nav-label`)?.textContent]);
-      button('Discard').click();
-      await settle();
-      start().pane.open();
-      await settle();
+    // Advanced sections are opened to reach their fields.
+    for (const toggle of host.querySelectorAll<HTMLButtonElement>('.settings-toggle[aria-expanded="false"]')) {
+      toggle.click();
     }
+
+    await settle();
+
+    const control = field<HTMLInputElement & HTMLSelectElement>(path);
+
+    if (typeof input === 'function') {
+      await input(path);
+    } else if (typeof input === 'boolean') {
+      control.click();
+    } else {
+      control.value = input;
+      control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    }
+
+    await settle(CHECK_DELAY_MS);
+    expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, path), path).toEqual(value);
+    // Only the page that shows the key is marked, though Sessions, Devices and Advanced share their settings.json objects.
+    expect(texts('.settings-nav-entry:not(.group):has(.settings-dirty) .settings-nav-label'), path).toEqual([host.querySelector(`.settings-nav-entry[data-key="${page}"] .settings-nav-label`)?.textContent]);
   });
 
   it('records the hold-to-talk key from the keys pressed in its field, keeps Tab for moving the focus, and empties it with Backspace for the default', async () => {

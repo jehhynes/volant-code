@@ -4,6 +4,12 @@ import { dirname, join, relative } from 'node:path';
 import { chromium } from 'playwright-core';
 import type { Browser } from 'playwright-core';
 
+/**
+ * The limit of the hooks that launch and close a test file's browser. Closing it waits for Chromium to exit, which took 20 to 65 s on a Windows
+ * machine whose cores other checks kept busy (launching and the pages stayed under a second); Vitest's 10 s hook limit failed the file there.
+ */
+export const BROWSER_HOOK_MS = 120_000;
+
 /** Playwright's own Chromium, or another revision it downloaded, or the Chrome or Edge installed, as GitHub's runners have. `check` names the test in the error. */
 export async function launchChromium(check: string): Promise<Browser> {
   const pinned = chromium.executablePath();

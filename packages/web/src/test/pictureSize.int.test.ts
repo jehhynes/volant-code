@@ -4,7 +4,7 @@
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { launchChromium } from './chromium.js';
+import { BROWSER_HOOK_MS, launchChromium } from './chromium.js';
 
 /** Each picture's size: its own, as `natural`, and as drawn; and the size of the box it is drawn in. */
 interface Drawn {
@@ -48,11 +48,11 @@ beforeAll(async () => {
 
   html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; }</style><style>${css}</style></head><body>${BODY}<script>${SCRIPT}</script></body></html>`;
   browser = await launchChromium('picture size check');
-}, 120_000);
+}, BROWSER_HOOK_MS);
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_HOOK_MS);
 
 /** Every picture of `kind` as a page `width` px wide draws it, once all have loaded. */
 async function drawn(width: number): Promise<(kind: string) => Drawn[]> {

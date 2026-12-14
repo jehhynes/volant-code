@@ -4,7 +4,7 @@
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
-import { launchChromium } from '../../test/chromium.js';
+import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
 
 /** The page's bottom parts as pageTree.tsx and console.ts leave them: the measured heights are set as they set them. */
 interface Bottom {
@@ -24,11 +24,11 @@ let css: string;
 beforeAll(async () => {
   css = ['theme.css', 'page.css'].map((name) => PAGE_ASSETS[name]!.body).join('\n');
   browser = await launchChromium('toast place check');
-}, 120_000);
+}, BROWSER_HOOK_MS);
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_HOOK_MS);
 
 /** How far above the screen's bottom the toast ends, on a screen `width` px wide, touch with `mobile`. */
 async function gaps(width: number, bottom: Bottom, mobile = false): Promise<{ toast: number; holdZone: number }> {
