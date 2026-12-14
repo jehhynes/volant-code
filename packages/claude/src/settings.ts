@@ -10,7 +10,7 @@ export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'ma
 /** Claude's settings in settings.json's `harnesses.claude` object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {
   fields: [
-    { key: 'model', label: 'Model', type: 'model', default: '', companions: MODEL_COMPANIONS },
+    { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
     // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).

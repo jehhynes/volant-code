@@ -3,7 +3,7 @@
     "fields": [
       {
         "key": "model",
-        "label": "Model",
+        "label": "Default model",
         "type": "model",
         "companions": {
           "effort": "effort",
@@ -125,7 +125,7 @@
       },
       {
         "key": "model",
-        "label": "Model",
+        "label": "Default model",
         "type": "model",
         "companions": {
           "effort": "effort",

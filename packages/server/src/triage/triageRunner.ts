@@ -114,7 +114,7 @@ export class TriageRunner {
     const classified = readMs <= 0
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
-        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Harnesses and models › Harness and model' : 'Settings › Triage › Harness and model'}.` })
+        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Harnesses and models › Default harness and model' : 'Settings › Triage › Harness and model'}.` })
         : refusal !== null
           ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
           : leftMs <= 0

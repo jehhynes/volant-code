@@ -208,7 +208,7 @@ export function FieldRows({ state, fields, view, on }: { state: EditorState; fie
 }
 
 /**
- * Harnesses and models' "Harness and model": `models.default.harness` and that harness's model, effort and speed, the keys its card edits, so
+ * Harnesses and models' "Default harness and model": `models.default.harness` and that harness's model, effort and speed, the keys its card edits, so
  * the two never disagree; choosing another harness keeps each harness's own.
  */
 export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; shown: FieldView; on: Handlers }) {
@@ -219,7 +219,7 @@ export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; sho
   return (
     <ModelRow
       state={state}
-      label="Harness and model"
+      label="Default harness and model"
       help="What sessions run with unless a playbook or a start chooses another: the harness, and its model, effort and speed, which its card shows too."
       path={shown.field.path}
       value={value}

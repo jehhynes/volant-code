@@ -149,7 +149,7 @@ describe('Settings on the web page', () => {
     // Before the server fills in each harness's model from its list, the selectors ask for one; no default stands in for it.
     expect(picker('harnesses.claude.model')!.textContent).toBe('Choose a model');
     expect(picker('models.default.harness')!.textContent).toBe('Choose a model in Claude');
-    expect([host.querySelector('[data-path="models.default.harness"] .settings-caption label')?.textContent, host.querySelector('[data-path="harnesses.claude.model"] .settings-caption label')?.textContent]).toEqual(['Harness and model', 'Model']);
+    expect([host.querySelector('[data-path="models.default.harness"] .settings-caption label')?.textContent, host.querySelector('[data-path="harnesses.claude.model"] .settings-caption label')?.textContent]).toEqual(['Default harness and model', 'Default model']);
     picker('models.default.harness')!.click();
     await settle();
     expect([...host.querySelectorAll('[data-path="models.default.harness"] .mp-tabs button')].map((tab) => tab.textContent)).toEqual(['Claude', 'Codex']);

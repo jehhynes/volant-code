@@ -18,7 +18,7 @@ const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your
 export const CODEX_SETTINGS: HarnessSettings = {
   fields: [
     ...programFields('Codex'),
-    { key: 'model', label: 'Model', type: 'model', default: '', companions: MODEL_COMPANIONS },
+    { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],

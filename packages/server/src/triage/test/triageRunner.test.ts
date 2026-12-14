@@ -73,7 +73,7 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Harness and model.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Default harness and model.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
   });
 
   it("classifies in the triage settings' model and effort, a followed family resolved against the harness's list", async () => {
