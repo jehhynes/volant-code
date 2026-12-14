@@ -25,7 +25,6 @@
   & > .dialog-input { flex: 1 1 auto; min-width: 0; width: auto; height: var(--vc-control-height-compact); min-height: var(--vc-target, 0); max-height: none; }
   & > .bar-dropdown, & > .server-log-anchor { flex: none; }
   & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
-    &.open { background: var(--vc-toolbar-hover); }
     @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
     & > .codicon { font-size: var(--vc-icon-large); }
     @media (hover: none), (pointer: coarse) { & > .codicon { font-size: var(--vc-icon-bar); } }

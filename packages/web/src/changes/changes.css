@@ -212,7 +212,6 @@
   & > .menu { left: auto; right: 0; min-width: 0; }
 }
 .tree-options-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-control-height-compact); height: var(--vc-row-height); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-  &[aria-expanded="true"] { background: var(--vc-toolbar-hover); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 .tree-options-count { position: absolute; top: -5px; right: -5px; box-sizing: border-box; min-width: calc(var(--vc-font-size) * 14 / 13); height: calc(var(--vc-font-size) * 14 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-capsule); font-size: var(--vc-text-badge); line-height: calc(var(--vc-font-size) * 14 / 13); text-align: center; color: var(--vc-badge-foreground); background: var(--vc-badge); }

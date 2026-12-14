@@ -18,7 +18,6 @@ button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--vc-target, var(-
   & > :is(.codicon, .harness, .count) { flex: none; }
 }
 button.picker { background: var(--vc-picker-background); border-radius: var(--vc-radius-container);
-  &[aria-expanded="true"] { background: var(--vc-picker-hover); }
   @media (hover: hover) { &:hover { background: var(--vc-picker-hover); } }
 }
 .conversation-menu .menu-row:focus { background: var(--vc-hover); color: inherit; }

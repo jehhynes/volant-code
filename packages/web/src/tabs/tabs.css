@@ -36,7 +36,6 @@
     /* On a touch screen a close mark is a 44 px target, its glyph as before, reaching to the tab's end. */
     --vc-tab-close-room: 50px;
   }
-  &.tab-more-button.open { color: var(--vc-foreground); background: var(--vc-tab-surface); }
   /* More's chevron sits in a rounded outline of its own colour and line weight, so it reads as one icon and its unread dot sits on the
      outline's corner rather than on nothing (operator decision 2026-12-12). */
   /* The outline takes the other tabs' icon size and a fainter line than the chevron, which is drawn larger and a touch bolder inside it. */

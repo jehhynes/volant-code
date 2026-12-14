@@ -38,14 +38,17 @@
 .quiet-chip { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: 0; height: var(--vc-control-height); min-height: var(--vc-target, auto); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); white-space: nowrap; cursor: pointer;
   & > .codicon { flex: none; font-size: var(--vc-icon-small); color: var(--vc-muted); }
   & > .quiet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  &:is(:active, [aria-expanded="true"]) { background: var(--vc-toolbar-hover); }
 }
+/* Every control that opens a menu, sheet or popover (`aria-haspopup` with `aria-expanded`) takes the toolbar's hover fill while it is pressed or
+   what it opens shows, whether an icon or text, so the control that owns an open menu always reads as selected; a menu's own submenu row keeps
+   the menu's highlight. */
+:is(button, [role="button"])[aria-haspopup][aria-expanded]:is(:active, [aria-expanded="true"]):not(:disabled, .primary, .menu-row) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); }
 @media (hover: hover) { .quiet-chip:hover { background: var(--vc-toolbar-hover); } }
 /* A bar's dropdown, every button in a bar that opens a menu or the tree (the worktree chip, Go to, the range, Filters, the log's source): 24 px with a
    mouse, 34 px drawn inside a 44 px target on touch, 13 px text, a muted icon and chevron, and the one border a bar's buttons have, so a
    border means "opens a menu". `.on` marks a filter that hides something, its count after the name. */
 .bar-dropdown { position: relative; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; height: var(--vc-control-height-compact); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); line-height: 1; white-space: nowrap; cursor: pointer;
-  &.open, &[aria-expanded="true"], &[aria-pressed="true"] { background: var(--vc-toolbar-hover); }
+  &[aria-pressed="true"] { background: var(--vc-toolbar-hover); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   &.on { border-color: var(--vc-selected); background: var(--vc-selected-background); }
   & > .codicon { flex: none; font-size: var(--vc-icon); color: var(--vc-muted); }

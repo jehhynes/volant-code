@@ -85,7 +85,7 @@ const inRow = (): void => undefined;
 function MenuButton({ point, label }: { point: string; label: string }): VNode {
   return (
     <Menu as="span" class="tree-more" place={inRow} closeOn={point} button={(open, toggle) => (
-      <button class="tree-link icon" type="button" data-action="tree-menu" data-point={point} aria-expanded={open} aria-label={`More for ${label}`} title="More" onClick={toggle}>
+      <button class="tree-link icon" type="button" data-action="tree-menu" data-point={point} aria-haspopup="menu" aria-expanded={open} aria-label={`More for ${label}`} title="More" onClick={toggle}>
         <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
       </button>
     )}>

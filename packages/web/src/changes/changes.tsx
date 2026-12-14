@@ -539,7 +539,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     // changes (operator decision 2026-12-12).
     chip,
     <Menu as="span" class="changes-goto-anchor" place={inBar} rows=".change-row" button={(open, toggle) => (
-      <button class={`bar-dropdown changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-expanded={open} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} aria-label={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} ref={goTo} onClick={toggle}>
+      <button class={`bar-dropdown changes-goto${open ? ' open' : ''}`} type="button" data-action="changes-menu" aria-haspopup="menu" aria-expanded={open} title={list === null ? 'Go to a changed file' : `Go to a changed file\n${listNote(list)}`} aria-label={list === null ? 'Go to' : `Go to, ${goToCount(list)}`} ref={goTo} onClick={toggle}>
         <span class="bar-dropdown-label">{list === null ? 'Go to' : goToCount(list)}</span>
         <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
       </button>
@@ -568,7 +568,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       <span class="changes-spacer"></span>
     ),
     <Menu as="span" class="changes-more-anchor" place={inBar} rows="button.menu-option, .range-menu input" button={(open, toggle) => (
-      <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title={hiding === 0 ? 'View options' : `View options, ${hiding} hiding content`} aria-label={hiding === 0 ? 'View options' : `View options, ${hiding} on`} aria-expanded={open} onClick={toggle}>
+      <button class={`icon changes-more${open ? ' open' : ''}`} type="button" data-action="changes-more" title={hiding === 0 ? 'View options' : `View options, ${hiding} hiding content`} aria-label={hiding === 0 ? 'View options' : `View options, ${hiding} on`} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
         <span class="codicon codicon-settings" aria-hidden="true"></span>
         {hiding === 0 ? null : (
           <span class="changes-more-count" aria-hidden="true">
