@@ -2,6 +2,7 @@
 // runs on the server, which makes the others wait. Only this module writes the slice.
 import type { PageAction, RowControl } from '@volant/shared/routes/workItemActionRoutes';
 import type { Route as Declared } from '@volant/shared/routes/route';
+import { REFUSAL } from '@volant/shared/routes/route';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND } from '@volant/shared/routes/workItemActionRoutes';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
@@ -40,7 +41,9 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
   const slice = store.own<'rowAction', RowAction>('rowAction', { dialog: null, acting: false });
   /** The commands of the environment that holds a row: a row menu's control goes there, the selected work item's once it shows. */
   const clientOf = (row: ListRow): Pick<RowActionPorts, 'callRoute' | 'newOp'> => ports.clientOf?.(row.environment ?? null) ?? ports;
-  const showError = (text: string | null): void => (text === null ? toast.clear('danger') : toast.show(text));
+  /** Shows why a control was refused, a refusal that says only "not now" as a plain card; null closes the failures shown. */
+  const showError = (text: string | null, body?: Record<string, unknown>): void =>
+    text === null ? toast.clear('danger') : toast.show(text, body?.['code'] === REFUSAL.notNow ? 'default' : 'danger');
   /** Sets the dialog's entries, while it is open. */
   const entered = (change: (dialog: FormDialog) => FormDialog): void => {
     const { dialog } = slice.get();
@@ -67,7 +70,7 @@ export function rowActions(store: Store, ports: RowActionPorts, list: Pick<ListS
           : await clientOf(row).callRoute(POOL_ACTION, { opId: ports.newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
 
     slice.set({ dialog: null, acting: false });
-    showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
+    showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null, 'failed' in answer ? answer.failed.body : undefined);
   };
   return {
     // ---- Selectors ----

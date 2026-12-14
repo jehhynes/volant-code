@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { POOL_ACTION, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_OPEN } from '@volant/shared/routes/workItemActionRoutes';
 import { readModel } from '../../read-model/readModel.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import { declaredMethods } from '../../routes/test/declared.js';
@@ -24,7 +24,7 @@ function rowCommands(current: () => Snapshot, ports: Partial<Pick<Parameters<typ
     windows,
     log: () => {},
     ...ports,
-  }), { rowOpen: ROW_OPEN, poolAction: POOL_ACTION });
+  }), { rowOpen: ROW_OPEN, poolAction: POOL_ACTION, rowAction: ROW_ACTION });
 }
 
 it('opens a listed row link and refuses it after the row leaves the list', () => {
@@ -53,4 +53,17 @@ it("dispatches Start for a listed pool ticket whose triage chose a playbook", ()
 
   expect(rows.poolAction('page', { opId: 'start', ticketId: 17, id: 'start' })).toEqual({ status: 200, body: { done: true } });
   expect(send.mock.calls).toEqual([[{ type: 'pick', ticketId: 17 }]]);
+});
+
+it('sends a refusal that says only "not now" or that nothing changed with its code, and any other without one', () => {
+  const current = snapshot([item(7)]);
+  const refusals = ['Up to 5 work items can be pinned. Unpin one first.', 'Nothing to change.', 'The work item is done.'];
+  const rows = rowCommands(() => current, { send: () => refusals.shift()! });
+  const pin = (opId: string) => rows.rowAction('page', { scopeGen: 1, opId, workItemId: 7, id: 'pin' });
+
+  expect([pin('a'), pin('b'), pin('c')]).toEqual([
+    { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } },
+    { status: 409, body: { error: 'Nothing to change.', code: 'not-now' } },
+    { status: 409, body: { error: 'The work item is done.' } },
+  ]);
 });

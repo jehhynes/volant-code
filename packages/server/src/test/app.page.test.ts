@@ -680,12 +680,12 @@ describe('createServerApp', () => {
     expect(await listed(other)).toEqual(expect.not.objectContaining({ sourceTitle: expect.anything() as unknown, tile: expect.anything() as unknown }));
     expect(await listed(other)).toMatchObject({ title: 'Fix the inbox badge', pinnedAt: expect.any(Number) as unknown });
 
-    // Pin on four more, then a sixth is refused with why.
+    // Pin on four more, then a sixth is refused with why, as a refusal that says only "not now".
     for (const id of [2, 3, 4, 5, 6]) {
       const scopeGen = ((await routeOf(app, SELECT.path)({ pageKey: page, opId: `s${id}`, workItemId: id })).body as { scopeGen: number }).scopeGen;
       const pinned = await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen, opId: `p${id}`, workItemId: id, id: 'pin' });
 
-      expect(pinned).toEqual(id < 6 ? { status: 200, body: { done: true } } : { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.' } });
+      expect(pinned).toEqual(id < 6 ? { status: 200, body: { done: true } } : { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } });
       await app.activity.settled();
     }
 

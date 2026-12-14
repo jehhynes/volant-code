@@ -262,8 +262,8 @@ describe('the page in use', () => {
     ]);
     const blocked = root.querySelector<HTMLElement>('#list .group[data-group="blocked"]');
 
-    // A sixth pin is refused with why, in the toast.
-    answers['/row-action'] = { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.' } };
+    // A sixth pin is refused with why, in the toast: a refusal that says only "not now" is a plain card, not a failure.
+    answers['/row-action'] = { status: 409, body: { error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' } };
     act(() => void blocked!.querySelectorAll('.row')[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })));
     await rendered();
     await click('#list .row-menu [data-id="pin"]');
@@ -274,7 +274,7 @@ describe('the page in use', () => {
     await flush();
     await rendered();
     expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 2, id: 'pin' });
-    expect(root.querySelector('.toast.toast-danger .toast-text')!.textContent).toBe('Up to 5 work items can be pinned. Unpin one first.');
+    expect(root.querySelector('.toast.toast-default .toast-text')!.textContent).toBe('Up to 5 work items can be pinned. Unpin one first.');
 
     page.close();
   });

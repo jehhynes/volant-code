@@ -1,5 +1,6 @@
 import type { FlowEvent } from '../flow/flow.js';
 import type { LogLevel } from '@volant/domain/contract/log';
+import { NOT_NOW } from '@volant/domain/transitions/domain';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { windowOf } from '../access/workspaces.js';
 import type { Launcher, WorkspaceNotWritten } from '../launch.js';
@@ -32,8 +33,10 @@ export function listedRowCommands({ views, workActions, send, launch, windows, l
 
     return row === null ? { error: gone, code: REFUSAL.notOffered } : runAction(workActions, row, id, sent, { send: (event) => {
       const parsed = parseAction(event);
+      const why = parsed === null ? cannot : send(parsed);
 
-      return parsed === null ? cannot : send(parsed);
+      // A refusal that says only "not now" carries its code, so the page shows it as a plain card.
+      return why !== null && NOT_NOW.has(why) ? { error: why, code: REFUSAL.notNow } : why;
     } });
   };
   // The list rows' commands from the page.

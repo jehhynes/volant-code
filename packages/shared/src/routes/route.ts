@@ -97,6 +97,8 @@ export const REFUSAL = {
   autoPairOff: 'auto-pair-off',
   /** Another environment whose protocol does not fit this one's (409); the text names the computer to update. */
   incompatible: 'incompatible',
+  /** A refusal that says only "not now" or that nothing changed, such as a sixth pin (409): the page shows it as a plain card, not a failure. */
+  notNow: 'not-now',
 } as const;
 
 export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];

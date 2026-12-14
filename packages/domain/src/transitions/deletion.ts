@@ -1,4 +1,5 @@
 import type { CommandFact } from './commandHistory.js';
+import { DELETE_WHILE_STARTING } from './domain.js';
 import type { Outcome } from './domain.js';
 import type { Session, Ticket, WorkItem } from '../model.js';
 import type { StopTarget } from '../contract/harness.js';
@@ -38,7 +39,7 @@ export function deleteWorkItem({ item, sessions, ticket }: DeleteRecords, event:
   }
 
   if (sessions.some(({ session, stop }) => session.state === 'starting' && stop === null)) {
-    return { refused: 'The session is starting. Delete the work item once it has started.' };
+    return { refused: DELETE_WHILE_STARTING };
   }
 
   return {

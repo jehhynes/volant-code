@@ -1,4 +1,5 @@
 import type { Ticket, Triage, WorkItem, WorkItemStatus } from '../model.js';
+import { MAX_PINNED } from '@volant/shared/list/workLook';
 
 // Types and values the transitions share, kept apart from the store so a transition module imports no persistence code.
 
@@ -39,6 +40,16 @@ export interface SourceCommand<Event, Store, Context, Fact> {
 
 /** Source commands keyed by their event's type, so each takes only the event of the type it is kept under. */
 export type SourceCommands<Event extends { type: string }, Store, Context, Fact> = { [Type in Event['type']]: SourceCommand<Extract<Event, { type: Type }>, Store, Context, Fact> };
+
+/**
+ * A sixth pin, a delete while a session starts, Triage again while triage runs and a Customize that changes nothing: refusals that say only
+ * "not now" or that nothing changed, not that anything failed.
+ */
+export const PIN_LIMIT = `Up to ${MAX_PINNED} work items can be pinned. Unpin one first.`;
+export const DELETE_WHILE_STARTING = 'The session is starting. Delete the work item once it has started.';
+export const TRIAGE_RUNNING = 'Triage is already running.';
+export const NOTHING_TO_CHANGE = 'Nothing to change.';
+export const NOT_NOW: ReadonlySet<string> = new Set([PIN_LIMIT, DELETE_WHILE_STARTING, TRIAGE_RUNNING, NOTHING_TO_CHANGE]);
 
 /** Ends a snooze, so the ticket leaves the Snoozed group. */
 export const UNSNOOZED = { snoozed: false, snoozedUntil: null } as const;

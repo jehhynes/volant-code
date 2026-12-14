@@ -3,7 +3,7 @@ import type { AssignmentFact } from './assignmentHistory.js';
 import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { DoneCheck, Session, Ticket, Triage, WorkItem, Worktree } from '../model.js';
-import { UNSNOOZED } from './domain.js';
+import { TRIAGE_RUNNING, UNSNOOZED } from './domain.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from '../contract/source.js';
 import type { ModelPreference } from '@volant/shared/models';
@@ -299,7 +299,7 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
 
 /** drops the pool ticket's triages, so it is triaged again; refused while one runs. */
 export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] }, AssignmentFact> {
-  const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? 'Triage is already running.' : null);
+  const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? TRIAGE_RUNNING : null);
 
   return refused === null ? { changes: { deleted: records.triages.map((triage) => triage.id) }, fact: { type: 'pool-retriaged' } } : { refused };
 }

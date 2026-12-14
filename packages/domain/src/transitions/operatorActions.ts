@@ -1,4 +1,4 @@
-import { UNSNOOZED } from './domain.js';
+import { NOTHING_TO_CHANGE, PIN_LIMIT, UNSNOOZED } from './domain.js';
 import type { Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, WorkItem } from '../model.js';
@@ -228,12 +228,12 @@ export function customize({ item, ticket, pinnedElsewhere, isIcon }: CustomizeRe
 
   if (event.pinned !== undefined && event.pinned !== (item.pinnedAt != null)) {
     if (event.pinned && pinnedElsewhere >= MAX_PINNED) {
-      return { refused: `Up to ${MAX_PINNED} work items can be pinned. Unpin one first.` };
+      return { refused: PIN_LIMIT };
     }
 
     patch.pinnedAt = event.pinned ? now : null;
     fact.pinned = event.pinned;
   }
 
-  return Object.keys(patch).length === 0 ? { refused: 'Nothing to change.' } : { changes: { workItem: { id: item.id, patch } }, fact };
+  return Object.keys(patch).length === 0 ? { refused: NOTHING_TO_CHANGE } : { changes: { workItem: { id: item.id, patch } }, fact };
 }

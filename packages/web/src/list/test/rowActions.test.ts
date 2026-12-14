@@ -17,14 +17,15 @@ const setup = () => {
   const rows: PageRow[] = [listRow(1, { actions: [comment, done] }), listRow(2, { actions: [comment, done] })];
   const calls: Array<{ path: string; input: Record<string, unknown>; answer(value: unknown): void }> = [];
   const shown: string[] = [];
+  const tones: Array<string | undefined> = [];
   const ports: RowActionPorts = {
     callRoute: (route, input) => new Promise((resolve) => calls.push({ path: route.path, input, answer: (value) => resolve(value as never) })),
     newOp: () => 'op',
     now: () => 0,
   };
-  const actions = rowActions(new Store(), ports, { row: () => rows[0]!, rowByKey: (key) => rows.find((row) => rowKey(row) === key) ?? null }, { scope: () => scope }, { show: (text) => void shown.push(text), clear: () => void shown.push('clear') });
+  const actions = rowActions(new Store(), ports, { row: () => rows[0]!, rowByKey: (key) => rows.find((row) => rowKey(row) === key) ?? null }, { scope: () => scope }, { show: (text, tone) => void (shown.push(text), tones.push(tone)), clear: () => void shown.push('clear') });
 
-  return { actions, calls, shown };
+  return { actions, calls, shown, tones };
 };
 
 describe("a row's controls (rowActions.ts)", () => {
@@ -62,6 +63,19 @@ describe("a row's controls (rowActions.ts)", () => {
     await Promise.resolve();
     expect(actions.acting()).toBe(false);
     expect(shown).toEqual(['It is done already.']);
+  });
+
+  it('shows a refusal that says only "not now" as a plain card, and any other as a failure', async () => {
+    const { actions, calls, shown, tones } = setup();
+
+    for (const body of [{ error: 'Up to 5 work items can be pinned. Unpin one first.', code: 'not-now' }, { error: 'It is done already.' }]) {
+      actions.choose('item:1', 'done');
+      calls.at(-1)!.answer({ failed: { status: 409, body } });
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    expect([shown, tones]).toEqual([['Up to 5 work items can be pinned. Unpin one first.', 'It is done already.'], ['default', 'danger']]);
   });
 
   it("sends the form's entries with its control and closes it once the server answers", async () => {
