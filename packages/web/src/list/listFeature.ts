@@ -87,7 +87,7 @@ export interface ListOwners {
   cards: Pick<CardLinks, 'forRow'>;
   /** Shows why a control failed. */
   toast: Pick<Toast, 'show' | 'clear'>;
-  /** Settings, Task Manager and the worktree browser, the main views (mainView.ts) the icon strip shows and leaves; F8 leaves Settings alone. */
+  /** Settings, Server and the worktree browser, the main views (mainView.ts) the icon strip shows and leaves; F8 leaves Settings alone. */
   settings: Pick<Settings, 'isOpen' | 'open' | 'requestClose'>;
   held: Pick<HeldSessions, 'isOpen' | 'open' | 'close'>;
   worktrees: Pick<WorktreeBrowser, 'isOpen' | 'open' | 'close' | 'get'>;
@@ -607,7 +607,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
         }),
       onCustomize: (key) => rowMenuActions.act(key, 'customize'),
       // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings and the worktree browser, which take
-      // the list's column, close first, and Task Manager stays.
+      // the list's column, close first, and Server stays.
       onOpen: (key) => {
         const away = views.shown();
 

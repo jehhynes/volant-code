@@ -86,7 +86,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
   postOf(project: string): Post;
   /** The connection of the environment whose header the list shows first. */
   headerLink(): Pick<ConnectionSlice, 'local' | 'connected' | 'view' | 'dot'>;
-  /** The environment Task Manager, the worktree browser and New session show, and its switcher's choices. */
+  /** The environment Server, the worktree browser and New session show, and its switcher's choices. */
   readonly dialogEnvironment: DialogEnvironment;
   /** Checks or unchecks a project, leaving a work item of a project no longer checked. */
   toggleProject(key: string): void;
@@ -171,13 +171,13 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   /** Whether the maximized column covers the page beside the icon strip, the list a drawer meanwhile: the column shows and is maximized. */
   const covered = (): boolean => layout.maximized() && shownNow().side;
   /** Reads the server log, one function for every draw, so a draw does not start the log's read again. */
-  /** Reads the server log of the environment Task Manager shows. */
+  /** Reads the server log of the environment Server shows. */
   const readLog: typeof fetch = (input, init) => {
     const environment = header.dialogEnvironment.client().environment;
 
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
-  /** The environment picker of Task Manager. */
+  /** The environment picker of Server. */
   const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
@@ -303,7 +303,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     const poolRow = pool.row();
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
     // While another work item opens, the columns keep their widths and the conversation's composer its place (opening.css), so nothing moves when it comes.
-    // While Settings or Task Manager is open, the right-hand detail panel hides so it gets full main area width.
+    // While Settings or Server is open, the right-hand detail panel hides so it gets full main area width.
     const pending = owners.opening();
 
     // A draft in the conversation's place has no column beside it either.
@@ -440,7 +440,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    * is opened; where the tabs fold into the conversation's, the composer and the note show only on the Agent tab while dictation is off, and
    * while it is on the composer shows under every tab and the maximized column ends above it; a pool ticket has no conversation, so no composer
    * either (`hidden`). While the hold-to-talk button shows in the screen's corner, Update ready keeps clear of it (`hold-talk-on`). On a phone,
-   * a work item open, with neither Settings nor Task Manager over it, takes the bottom bar's place (`work-item-open`).
+   * a work item open, with neither Settings nor Server over it, takes the bottom bar's place (`work-item-open`).
    */
   const RootClasses = (): null => {
     const { view, pending, side } = shownNow();

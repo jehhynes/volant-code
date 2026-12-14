@@ -1,4 +1,4 @@
-/* Task Manager pane and sortable table (heldSessions.tsx). */
+/* Server pane and sortable table (heldSessions.tsx). */
 .task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); background: var(--vc-chrome); }
 .task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-manager-refresh { flex: none; }

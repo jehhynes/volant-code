@@ -210,7 +210,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       covered = value;
       draw();
     },
-    /** Settings, Task Manager or a pool ticket takes the work item's place, or leaves it. */
+    /** Settings, Server or a pool ticket takes the work item's place, or leaves it. */
     away: (value: boolean): void => {
       away = value;
       draw();
@@ -325,12 +325,12 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
-  it('shows only while a work item is in view: not on the phone\'s list, with no work item shown, or under Settings, Task Manager or a pool ticket, at every layout', async () => {
+  it('shows only while a work item is in view: not on the phone\'s list, with no work item shown, or under Settings, Server or a pool ticket, at every layout', async () => {
     const { button, present, show, away, list, phoneLayout, close } = start();
     const views: Array<[string, () => void, () => void]> = [
       ["the phone's list", () => list(true), () => list(false)],
       ['no work item', () => show({ scope: null }), () => show({ scope })],
-      ['Settings, Task Manager or a pool ticket', () => away(true), () => away(false)],
+      ['Settings, Server or a pool ticket', () => away(true), () => away(false)],
     ];
 
     for (const phone of [true, false]) {
@@ -736,7 +736,7 @@ describe('the hold-to-talk button', () => {
       ['no message taken', () => show({ session: session({ conversation: 'none' }) }), () => show({ session: session() })],
       ['offline', () => show({ connected: false }), () => show({ connected: true })],
       ['another work item opening', () => cover(HOLD_WHY.opening), () => cover(null)],
-      ['Settings, Task Manager or a pool ticket', () => away(true), () => away(false)],
+      ['Settings, Server or a pool ticket', () => away(true), () => away(false)],
       ["the phone's list", () => list(true), () => list(false)],
     ];
 

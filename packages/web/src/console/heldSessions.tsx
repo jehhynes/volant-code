@@ -1,5 +1,5 @@
-// Task Manager (held sessions), from the icon strip, More actions or a notice's Review: the `held` slice, which holds
-// whether the pane is open and what it lists and asks, its commands, and the Task Manager header and sortable table pane.
+// Server (held sessions), from the icon strip, More actions or a notice's Review: the `held` slice, which holds
+// whether the pane is open and what it lists and asks, its commands, and the Server header and sortable table pane.
 // Only this module writes the slice.
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -11,13 +11,13 @@ import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
-/** A row of Task Manager, as the server lists it. */
+/** A row of Server's Sessions table, as the server lists it. */
 export type HeldRow = Readonly<HeldView>;
 
-/** The views inside Task Manager: live held sessions or the server log. */
+/** The views inside Server: live held sessions or the server log. */
 export type TaskManagerTab = 'sessions' | 'log';
 
-/** What Task Manager holds: whether it is open, its active tab, the rows (null while they load), the Stop awaiting confirmation, and the outcome of the last read and Stop. */
+/** What Server holds: whether it is open, its active tab, the rows (null while they load), the Stop awaiting confirmation, and the outcome of the last read and Stop. */
 interface Held {
   readonly open: boolean;
   readonly tab: TaskManagerTab;
@@ -32,7 +32,7 @@ interface Held {
 const CLOSED: Held = { open: false, tab: 'sessions', rows: null, busy: false, listError: null, error: null, result: null, stopping: null };
 const LOADING: Held = { ...CLOSED, open: true };
 
-/** How long after a read Task Manager reads the list again while no Stop waits to be confirmed. */
+/** How long after a read Server reads the list again while no Stop waits to be confirmed. */
 const HELD_REFRESH_MS = 5000;
 
 export type SortColumn = 'item' | 'state' | 'memory' | 'idle' | 'clients' | 'cwd' | 'session' | 'nativeSessionId';
@@ -92,7 +92,7 @@ export function parseIdleSeconds(value: string): number {
   return total;
 }
 
-/** Sorts Task Manager rows by `column` and `direction`, using numeric order for memory, idle duration, and terminal count. */
+/** Sorts the Sessions table's rows by `column` and `direction`, using numeric order for memory, idle duration, and terminal count. */
 export function sortHeldRows(rows: readonly HeldRow[], column: SortColumn, direction: SortDirection): HeldRow[] {
   const factor = direction === 'asc' ? 1 : -1;
 
@@ -113,18 +113,18 @@ export function sortHeldRows(rows: readonly HeldRow[], column: SortColumn, direc
   });
 }
 
-/** Lifecycle callbacks when Task Manager opens or closes. */
+/** Lifecycle callbacks when Server opens or closes. */
 export interface HeldHooks {
   onOpen?: () => void;
   onClose?: (restoreFocus: boolean) => void;
 }
 
-/** Adds the held slice to the store; `signal` ends its timer with the page, and `hooks` run when Task Manager opens or closes. */
+/** Adds the held slice to the store; `signal` ends its timer with the page, and `hooks` run when Server opens or closes. */
 export function heldSessions(store: Store, post: Post, signal: AbortSignal, hooks?: HeldHooks) {
   const slice = store.own<'held', Held>('held', CLOSED);
   const update = (change: Partial<Held>): void => slice.set({ ...slice.get(), ...change });
   let timer: ReturnType<typeof setTimeout> | null = null;
-  // Each opening of Task Manager, so an answer for one closed since changes nothing.
+  // Each opening of Server, so an answer for one closed since changes nothing.
   let sheet = 0;
   // Each read of the list, so a read that a Stop or a later read overtook is asked again.
   let read = 0;
@@ -197,13 +197,13 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     get: (): Held => slice.get(),
     isOpen: (): boolean => slice.get().open,
     subscribe: slice.subscribe,
-    /** Opens Task Manager on `tab` (`'sessions'` by default), listing held sessions while on the Sessions tab. */
+    /** Opens Server on `tab` (`'sessions'` by default), listing held sessions while on the Sessions tab. */
     open,
     /** Switches between the Sessions and Server log tabs, pausing held-sessions polling on Server log. */
     setTab,
-    /** Closes Task Manager and stops auto-refresh; pass `restoreFocus = true` when closed directly rather than by opening another item. */
+    /** Closes Server and stops auto-refresh; pass `restoreFocus = true` when closed directly rather than by opening another item. */
     close,
-    /** Toggles Task Manager open or closed. */
+    /** Toggles Server open or closed. */
     toggle: (): void => {
       if (slice.get().open) {
         close(true);
@@ -271,7 +271,7 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
 ];
 
 /**
- * The Task Manager header bar in the main column. It has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
+ * The Server header bar in the main column. It has no Back: the bottom bar's Work, or the icon strip outside a phone, leads back.
  * Sessions' Refresh is an icon button at its end, as Worktrees' is.
  */
 export function renderTaskManagerHeader(held: HeldSessions | null = null, switcher: ComponentChild = null): VNode {
@@ -279,7 +279,7 @@ export function renderTaskManagerHeader(held: HeldSessions | null = null, switch
 
   return (
     <div class="header task-manager-header">
-      <h2 class="task-manager-title">Task Manager</h2>
+      <h2 class="task-manager-title">Server</h2>
       {switcher}
       {held === null || state === null || state.tab !== 'sessions' ? null : (
         <button type="button" class="icon task-manager-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
@@ -290,7 +290,7 @@ export function renderTaskManagerHeader(held: HeldSessions | null = null, switch
   );
 }
 
-/** The Task Manager pane: a 2-tab view with held sessions (sortable table and Stop confirmation) and the server log; Refresh is in the header (`renderTaskManagerHeader`). */
+/** The Server pane: a 2-tab view with held sessions (sortable table and Stop confirmation) and the server log; Refresh is in the header (`renderTaskManagerHeader`). */
 export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const stopping = state.stopping;
@@ -298,7 +298,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
   const cancel = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
 
-  // Task Manager takes focus as it opens: the header's Refresh on Sessions, or the Server log tab when opened directly there.
+  // Server takes focus as it opens: the header's Refresh on Sessions, or the Server log tab when opened directly there.
   useLayoutEffect(() => {
     const own = held.get().tab === 'sessions' ? document.querySelector<HTMLButtonElement>('.task-manager-header [data-action="list-held-refresh"]') : null;
 
@@ -325,7 +325,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
 
   return (
     <div class={`task-manager${state.tab === 'log' ? ' log-active' : ''}`} onKeyDown={onKeyDown}>
-      <div class="task-manager-tabs" role="tablist" aria-label="Task Manager views">
+      <div class="task-manager-tabs" role="tablist" aria-label="Server views">
         <button
           type="button"
           class={`task-manager-tab${state.tab === 'sessions' ? ' active' : ''}`}
@@ -399,7 +399,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
             <p class="task-manager-empty">No open sessions.</p>
           ) : (
             <div class="tm-table-wrap">
-              <table class="tm-table" aria-label="Task Manager">
+              <table class="tm-table" aria-label="Open sessions">
                 <thead>
                   <tr>
                     {COLUMNS.map((column) => {

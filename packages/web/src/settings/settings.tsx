@@ -44,7 +44,7 @@ export interface SettingsSliceState {
 export interface SettingsDeps {
   /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
   post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
-  /** Called once Settings opens, so the page can close the drawer or Task Manager. */
+  /** Called once Settings opens, so the page can close the drawer or Server. */
   opened?(): void;
   /** Called once Settings closes without a pending navigation, so the page can take the focus back. */
   closed?(): void;

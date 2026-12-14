@@ -19,7 +19,7 @@ export interface CloseTabShortcutDeps {
   readonly platform: string;
   /** Whether the page runs as the installed app; a browser tab never gets the key. */
   standalone(): boolean;
-  /** Whether a dialog, Settings or Task Manager covers the tabs. */
+  /** Whether a dialog, Settings or Server covers the tabs. */
   covered(): boolean;
   /** Closes the selected tab when it has a close mark (`tabCommands.closeShown`). */
   closeShown(): void;

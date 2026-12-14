@@ -173,10 +173,10 @@ function orderedStripEntries(groups: readonly PageGroup[]): StripEntry[] {
   return entries.sort((a, b) => rank(a.key) - rank(b.key));
 }
 
-/** The main views' buttons, at the strip's bottom and after Work items on the phone's bottom bar, with their codicons. */
+/** The main views' buttons, at the strip's bottom and after Work on the phone's bottom bar, with their codicons. */
 const VIEW_BUTTONS: ReadonlyArray<{ readonly view: MainView; readonly title: string; readonly icon: string }> = [
   { view: 'worktrees', title: 'Worktrees', icon: 'repo' },
-  { view: 'task-manager', title: 'Task Manager', icon: 'pulse' },
+  { view: 'task-manager', title: 'Server', icon: 'pulse' },
   { view: 'settings', title: 'Settings', icon: 'settings-gear' },
 ];
 
@@ -286,11 +286,11 @@ export interface PhoneNavBarProps {
   active: MainView | 'work';
   onWorkItems(): void;
   onShow(view: MainView): void;
-  /** One plugin's app, whose button follows Work items. */
+  /** One plugin's app, whose button follows Work. */
   app?: PluginApp | null | undefined;
 }
 
-/** The sticky bottom navigation bar in the phone layout: Work items, one plugin's app, then the main views. */
+/** The sticky bottom navigation bar in the phone layout: Work (the work items), one plugin's app, then the main views. */
 export function PhoneNavBar({ active, onWorkItems, onShow, app = null }: PhoneNavBarProps): VNode {
   const button = (view: MainView | 'work', title: string, icon: VNode, onClick: () => void): VNode => (
     <button type="button" key={view} class={`bottom-bar-button${view.startsWith('app:') ? ' bottom-bar-app' : ''}${active === view ? ' active' : ''}`} data-action={`bottom-bar-${view.startsWith('app:') ? 'app' : view}`} aria-label={title} data-tip={title} aria-current={active === view ? 'page' : undefined} onClick={onClick}>
@@ -301,7 +301,7 @@ export function PhoneNavBar({ active, onWorkItems, onShow, app = null }: PhoneNa
 
   return (
     <>
-      {button('work', 'Work items', <WorkItemIcon />, onWorkItems)}
+      {button('work', 'Work', <WorkItemIcon />, onWorkItems)}
       {app === null ? null : button(`app:${app.id}`, app.name, <AppIcon icon={app.icon} />, () => onShow(`app:${app.id}`))}
       {VIEW_BUTTONS.map(({ view, title, icon }) => button(view, title, <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>, () => onShow(view)))}
     </>

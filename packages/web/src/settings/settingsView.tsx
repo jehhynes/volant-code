@@ -214,7 +214,7 @@ function SettingsBar({ state, on }: { state: EditorState | null; on: Handlers })
 
 /**
  * Settings sidebar header in `.side-head`: on a phone, inside a group, Back up its lists; then the title, naming the environment Settings edits
- * while the page reaches two or more. The Settings index has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back.
+ * while the page reaches two or more. The Settings index has no Back: the bottom bar's Work, or the icon strip outside a phone, leads back.
  */
 export function renderSettingsSideHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (

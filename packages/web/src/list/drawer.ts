@@ -40,11 +40,11 @@ export function listDrawer(
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
   /** The icon-strip button that opened the drawer, when any, for focus restoration. */
   let opener: HTMLElement | null = null;
-  /** Whether the list's pin changes it: while a work item or Task Manager shows in the main column; with none open it is a column either way. */
+  /** Whether the list's pin changes it: while a work item or Server shows in the main column; with none open it is a column either way. */
   const pinWorks = hasMain;
   /**
    * Whether the list is a drawer: outside the phone's layout, unpinned or under the maximized column (`wide` and `maximized`, list.css), while a
-   * work item or Task Manager is open.
+   * work item or Server is open.
    */
   const drawerMode = (): boolean => (root.classList.contains('drawers') || root.matches('.wide.maximized')) && pinWorks();
   /** The visible control outside the drawer that takes focus back when the drawer closes or the list unpins. */

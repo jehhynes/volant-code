@@ -30,7 +30,7 @@ export interface SelectingParts {
   cards: Pick<CardLinks, 'drop'>;
   /** Keeps the shown work item's tabs (workItemTabs.ts). */
   workTabs: Pick<WorkItemTabs, 'remember'>;
-  /** Task Manager, closed when opening a work item. */
+  /** Server, closed when opening a work item. */
   held?: Pick<HeldSessions, 'close'>;
 }
 
@@ -119,7 +119,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       links.pool.end();
       cover?.end();
 
-      // Choosing a work item closes Task Manager and hides the drawer, unless the control acts in place.
+      // Choosing a work item closes Server and hides the drawer, unless the control acts in place.
       if (!behind) {
         parts().held?.close();
         list.drawer.close();
@@ -139,7 +139,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       composer.leave();
       tabs.clearChoices();
       // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
-      // Behind the phone's list the address stays the list's (keepRoute). If Task Manager was open over the list, or the worktree browser over
+      // Behind the phone's list the address stays the list's (keepRoute). If Server was open over the list, or the worktree browser over
       // the list or a conversation, replace its entry.
       if (!stay && ((listing && viewEntry(history.state) === 'task-manager') || worktreesEntry(history.state) !== null)) {
         history.replaceState({ [CONVERSATION_ENTRY]: true }, '', hash);

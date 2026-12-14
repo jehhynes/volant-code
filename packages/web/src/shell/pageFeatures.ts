@@ -634,7 +634,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       return client === null ? [] : [{ own: client.environment.own, address, id: client.link.id(), name: environmentName(client.environment), post: client.post }];
     }),
   );
-  // The environment Task Manager and the worktree browser show (dialogEnvironment.tsx), chosen in their picker.
+  // The environment Server and the worktree browser show (dialogEnvironment.tsx), chosen in their picker.
   const dialogs = dialogEnvironment(store, environments, () => listed.projectEnvironments());
   /** The commands of the environment the dialogs show. */
   const dialogPost: typeof post = (...args) => dialogs.client().post(...args);
@@ -816,7 +816,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       held.reset();
     }),
   );
-  // Task Manager or Settings opening closes the browser.
+  // Server or Settings opening closes the browser.
   held.subscribe((next, before) => next.open && !before.open && worktreeView.close());
   // The browser closing, as by the icon strip's Worktrees while the drawer shows its list, takes the drawer with it.
   worktreeView.subscribe((next, before) => !next.open && before.open && listView.drawer.drop());

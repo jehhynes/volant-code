@@ -243,7 +243,7 @@ export interface ListHeaderProps {
   postOf(project: string): Post;
   /** The commands of the environment at an address, which a bell notice's ×, Dismiss all and action go to. */
   postAt(address: string): Post;
-  /** Shows the environment at an address in Task Manager, before a notice's Review opens it. */
+  /** Shows the environment at an address in Server, before a notice's Review opens it. */
   showEnvironment(address: string): void;
   /** The page's toast, which shows why the header's action failed. */
   toast: Pick<Toast, 'refuse'>;

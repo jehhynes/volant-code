@@ -1176,7 +1176,7 @@ describe("the list's CSS", () => {
 
   it("shows the phone's bottom bar only outside a work item, with the toast clear of it", () => {
     expect(declarationsOf((selector) => selector === '.bottom-bar')).toEqual(['display: none;']);
-    expect(declarationsOf((selector) => selector === ':where(html.phone) #root:not(.work-item-open) > .bottom-bar').join(' ')).toMatch(/^display: flex;.*padding: 4px 8px calc\(4px \+ env\(safe-area-inset-bottom\)\);/);
+    expect(declarationsOf((selector) => selector === ':where(html.phone) #root:not(.work-item-open) > .bottom-bar').join(' ')).toMatch(/^display: flex;.*padding: 2px 8px max\(2px, env\(safe-area-inset-bottom\) - 10px\);/);
     // Besides the background image's translucent fill.
     expect(declarationsOf((selector) => /bottom-bar$/.test(selector) && !selector.startsWith('html.page-background'))).toHaveLength(2);
     // The bar's measured height, 0 while it hides, lifts the toast as the composer's does; Update ready's top lifts it too.

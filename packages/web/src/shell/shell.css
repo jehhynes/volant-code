@@ -99,7 +99,7 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
 :root { --vc-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --vc-end: 0px; }
 .codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
-/* Every box stuck to the top of a scroller (the list's group heads, History's toolbar, Task Manager's table head; the diffs' file headers in
+/* Every box stuck to the top of a scroller (the list's group heads, History's toolbar, Server's table head; the diffs' file headers in
    viewer.ts) paints its fill one hairline above itself. At a fractional scale, such as 125% or 150%, Chrome snaps the scrolled content and the
    stuck box to device pixels apart, which left a device pixel of the content showing between the box and the bar above the scroller while it
    scrolled; the scroller clips the extra hairline wherever no gap opens. */

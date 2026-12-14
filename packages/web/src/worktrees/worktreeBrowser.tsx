@@ -56,7 +56,7 @@ export interface WorktreeBrowserPorts {
   signal: AbortSignal;
   /** Opens a work item of the environment of route ID `environment` with its Changes tab on `path`, picked, when it is one of its worktrees. */
   goTo(workItemId: number, path: string, environment: string | null): void;
-  /** The browser opened: Task Manager and Settings close. */
+  /** The browser opened: Server and Settings close. */
   opened(): void;
   /** A worktree was chosen from the list: a drawer showing the list closes. */
   chose(): void;
@@ -376,7 +376,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
     return null;
   };
 
-  /** The list column's head: its title and Refresh. It has no Back: the bottom bar's Work items, or the icon strip outside a phone, leads back. */
+  /** The list column's head: its title and Refresh. It has no Back: the bottom bar's Work, or the icon strip outside a phone, leads back. */
   const SideHead = (): VNode => {
     const view = useSlice(slice);
 

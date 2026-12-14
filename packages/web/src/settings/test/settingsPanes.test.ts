@@ -63,7 +63,7 @@ describe('Settings in app panes', () => {
     ]);
     remote.page.close();
 
-    // Local page shows the Settings gear icon below Task Manager.
+    // Local page shows the Settings gear icon below Server.
     const { page, source } = start(true);
 
     await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope });
@@ -151,7 +151,7 @@ describe('Settings in app panes', () => {
     page.close();
   });
 
-  it('switches immediately from clean Settings to Task Manager or a status group, and prompts before switching when dirty', async () => {
+  it('switches immediately from clean Settings to Server or a status group, and prompts before switching when dirty', async () => {
     window.innerWidth = 1440;
     withSettings();
     const { page, source } = start(true);
@@ -161,7 +161,7 @@ describe('Settings in app panes', () => {
       scope,
     });
 
-    // Clean Settings -> click Task Manager opens Task Manager immediately.
+    // Clean Settings -> click Server opens Server immediately.
     await click('[data-action="icon-strip-settings"]');
     await flush();
     expect(root.classList.contains('settings-open')).toBe(true);
@@ -170,13 +170,13 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('settings-open')).toBe(false);
     expect(root.querySelector('.task-manager')).not.toBeNull();
 
-    // Task Manager -> click Settings gear closes Task Manager and opens Settings.
+    // Server -> click Settings gear closes Server and opens Settings.
     await click('[data-action="icon-strip-settings"]');
     await flush();
     expect(root.querySelector('.task-manager')).toBeNull();
     expect(root.classList.contains('settings-open')).toBe(true);
 
-    // Dirty Settings -> click Task Manager prompts; Keep editing stays in Settings.
+    // Dirty Settings -> click Server prompts; Keep editing stays in Settings.
     await editConcurrency('3');
     await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
@@ -189,7 +189,7 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('settings-open')).toBe(true);
     expect(root.querySelector('.task-manager')).toBeNull();
 
-    // Dirty Settings -> click Task Manager -> Discard closes Settings and opens Task Manager.
+    // Dirty Settings -> click Server -> Discard closes Settings and opens Server.
     await click('[data-action="icon-strip-task-manager"]');
     const discardButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Discard')!;
 
@@ -288,14 +288,14 @@ describe('Settings in app panes', () => {
       expect(root.classList.contains('settings-open')).toBe(true);
       expect(root.classList.contains('listing')).toBe(true);
 
-      // Drill back into Sessions, make an edit, then tap Task Manager in the bottom bar -> prompts before leaving!
+      // Drill back into Sessions, make an edit, then tap Server in the bottom bar -> prompts before leaving!
       await click('.side .settings-nav-entry[data-key="sessions"]');
       await rendered();
       await editConcurrency('6');
       await click('[data-action="bottom-bar-task-manager"]');
       expect(root.querySelector('#settings .settings-ask')).not.toBeNull();
 
-      // Discard completes switching to Task Manager.
+      // Discard completes switching to Server.
       const discardButton = [...root.querySelectorAll<HTMLButtonElement>('#settings .settings-ask button')].find((one) => one.textContent === 'Discard')!;
 
       await act(() => discardButton.click());
@@ -304,7 +304,7 @@ describe('Settings in app panes', () => {
       expect(root.querySelector('.task-manager')).not.toBeNull();
       expect(root.querySelector('[data-action="bottom-bar-task-manager"]')?.classList.contains('active')).toBe(true);
 
-      // Tap Work items in the bottom bar to return to Work items.
+      // Tap Work in the bottom bar to return to the work items.
       await click('[data-action="bottom-bar-work"]');
       await rendered();
       expect(root.querySelector('.task-manager')).toBeNull();
@@ -315,7 +315,7 @@ describe('Settings in app panes', () => {
     }
   });
 
-  it('shows hold-to-talk only while a work item is in view and the composer is hidden, and ends a hold when Settings, Task Manager or the worktree browser takes its place', async () => {
+  it('shows hold-to-talk only while a work item is in view and the composer is hidden, and ends a hold when Settings, Server or the worktree browser takes its place', async () => {
     window.innerWidth = 1600;
     withSettings();
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
@@ -346,7 +346,7 @@ describe('Settings in app panes', () => {
 
       for (const [view, open] of [
         ['Settings', '[data-action="icon-strip-settings"]'],
-        ['Task Manager', '[data-action="icon-strip-task-manager"]'],
+        ['Server', '[data-action="icon-strip-task-manager"]'],
         ['the worktree browser', '[data-action="icon-strip-worktrees"]'],
       ] as const) {
         // A hold on its way when the view changes ends as when the conversation changes: nothing sent, its words below the draft with why.
@@ -423,7 +423,7 @@ describe('Settings in app panes', () => {
     }
   });
 
-  it("hides the phone's bottom bar while a work item is open, and shows it on the list, Task Manager and Settings", async () => {
+  it("hides the phone's bottom bar while a work item is open, and shows it on the list, Server and Settings", async () => {
     const originalWidth = window.innerWidth;
 
     window.innerWidth = 390;
@@ -530,7 +530,7 @@ describe('Settings in app panes', () => {
     }
   });
 
-  it('shows the work items list when tapping Work items in the phone bottom bar from Settings or Task Manager over a conversation', async () => {
+  it('shows the work items list when tapping Work in the phone bottom bar from Settings or Server over a conversation', async () => {
     const originalWidth = window.innerWidth;
 
     window.innerWidth = 390;
@@ -543,7 +543,7 @@ describe('Settings in app panes', () => {
       await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope });
       expect(root.classList.contains('listing')).toBe(false);
 
-      // Conversation -> Settings (clean) -> tap Work items -> shows work items list, not conversation.
+      // Conversation -> Settings (clean) -> tap Work -> shows work items list, not conversation.
       await click('[data-action="bottom-bar-settings"]');
       await flush();
       await click('[data-action="bottom-bar-work"]');
@@ -552,7 +552,7 @@ describe('Settings in app panes', () => {
       expect(root.classList.contains('listing')).toBe(true);
       expect(conversationEntry(history.state)).toBe(false);
 
-      // Conversation -> Settings (dirty) -> tap Work items -> Discard -> shows work items list.
+      // Conversation -> Settings (dirty) -> tap Work -> Discard -> shows work items list.
       await click('.side [data-work-item="1"]');
       await flush();
       expect(root.classList.contains('listing')).toBe(false);
@@ -571,7 +571,7 @@ describe('Settings in app panes', () => {
       expect(root.classList.contains('listing')).toBe(true);
       expect(conversationEntry(history.state)).toBe(false);
 
-      // Conversation -> Task Manager -> tap Work items -> closes Task Manager and shows work items list.
+      // Conversation -> Server -> tap Work -> closes Server and shows work items list.
       await click('.side [data-work-item="1"]');
       await flush();
       expect(root.classList.contains('listing')).toBe(false);

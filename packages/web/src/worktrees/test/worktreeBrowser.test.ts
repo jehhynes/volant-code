@@ -299,7 +299,7 @@ describe('the worktree browser', () => {
     await vi.waitFor(() => expect(fixture.addresses.filter((one) => one.url === '/v1/conversation/browse/open-code').map((one) => one.body?.['wt'])).toEqual(['D:/src/orbit.worktrees/billing-export']));
   });
 
-  it('is the phone bar’s Worktrees: the list full screen, a worktree drilled into with a way back, and Work items closes it', async () => {
+  it('is the phone bar’s Worktrees: the list full screen, a worktree drilled into with a way back, and Work closes it', async () => {
     await open(390);
 
     expect(fixture.root.querySelector('#root, .listing') ?? document.documentElement).not.toBeNull();
@@ -496,7 +496,7 @@ describe('the worktree browser', () => {
       expect(location.hash).toBe('#list');
     });
 
-    it("takes the worktree's entry away with the page's own back arrow, and the browser's with Work items", async () => {
+    it("takes the worktree's entry away with the page's own back arrow, and the browser's with Work", async () => {
       await open(390);
       act(() => items()[1]!.click());
       await rendered();
@@ -596,7 +596,7 @@ describe('the worktree browser', () => {
       expect(location.hash).toBe(BILLING_HASH);
     });
 
-    it("gives Task Manager, opened from a phone's worktree, the address under the browser, and returns to the browser with Back", async () => {
+    it("gives Server, opened from a phone's worktree, the address under the browser, and returns to the browser with Back", async () => {
       await open(390);
       act(() => items()[1]!.click());
       await rendered();

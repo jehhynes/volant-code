@@ -60,7 +60,7 @@ export interface RepositoryOwners {
   tabs: Pick<TabCommands, 'show' | 'showing' | 'asFallback'>;
   /** Quote puts lines at the end of the message being written. */
   composer: Pick<ComposerFeature, 'quote'>;
-  /** Whether the browser, Task Manager or Settings covers the work item's tabs. */
+  /** Whether the browser, Server or Settings covers the work item's tabs. */
   away?(): boolean;
   /** Parts built after the repository tabs: opening a file in its own file tab. */
   parts(): { documents: Pick<Documents, 'openFile'> };
@@ -103,7 +103,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     post: ports.post,
     newOp: ports.newOp,
     scope: session.scope,
-    // Shown means drawn: not under the browser, Task Manager or Settings, which keep the tab chosen behind them.
+    // Shown means drawn: not under the browser, Server or Settings, which keep the tab chosen behind them.
     inView: () => document.visibilityState === 'visible' && !(owners.away?.() ?? false) && (owners.tabs.showing() === changesTab || owners.tabs.showing() === filesTab),
     selected: () => {
       if (!following) {

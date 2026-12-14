@@ -749,7 +749,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     expect(await press()).toBe(true);
     expect(shown()).toBe('artifact:chat/plan.md');
 
-    // Task Manager and Settings cover the work item's tabs, so it closes none of them.
+    // Server and Settings cover the work item's tabs, so it closes none of them.
     const closes = () => posts.filter((post) => post.url.endsWith('/page-tabs') && 'close' in post.body).length;
     const before = closes();
 

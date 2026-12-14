@@ -413,7 +413,7 @@ describe('a page that reaches two environments', () => {
     });
   });
 
-  it("reads Task Manager from the environment its picker chooses, each with the icon its hello gave, and draws each row's environment", async () => {
+  it("reads Server from the environment its picker chooses, each with the icon its hello gave, and draws each row's environment", async () => {
     const { page, own, laptop } = await start();
 
     await hellos(own, laptop);

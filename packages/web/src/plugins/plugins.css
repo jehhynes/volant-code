@@ -1,5 +1,5 @@
-/* Plugin apps (pluginApps.tsx): the view takes the whole page beside the icon strip, the list's column hidden as Settings' is; its head as Task
-   Manager's; its frame (pluginFrame.tsx) fills the rest. */
+/* Plugin apps (pluginApps.tsx): the view takes the whole page beside the icon strip, the list's column hidden as Settings' is; its head as
+   Server's; its frame (pluginFrame.tsx) fills the rest. */
 :where(html:not(.phone)) #root.app-open > :is(.side, .side-sash) { display: none; }
 .plugin-app-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); background: var(--vc-chrome); }
 .plugin-app-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -8,12 +8,12 @@
 .plugin-empty .error { color: var(--vc-error); }
 /* An app's SVG icon, at a codicon's size in the strip and the bottom bar. */
 .app-icon { width: 1em; height: 1em; font-size: calc(var(--vc-font-size) * 24 / 13); }
-.bottom-bar-button > .app-icon { font-size: calc(var(--vc-font-size) * 20 / 13); }
-/* With an app's button the bar holds five: the built-in buttons keep their labels whole at their own width, and the app's takes the rest, its
-   name ending in an ellipsis, so they fit a 320 px phone. */
-.bottom-bar:has(> .bottom-bar-app) { gap: 0; padding-inline: var(--vc-space);
-  & > .bottom-bar-button { flex: 0 1 auto; padding-inline: var(--vc-space); }
-  & > .bottom-bar-app { flex: 1 1 0; min-width: var(--vc-target, 44px);
+.bottom-bar-button > .app-icon { font-size: calc(var(--vc-font-size) * 26 / 13); }
+/* With an app's button the bar holds five: each grows from its label's width, the built-in ones keeping their labels whole, and the app's alone
+   shrinks, its name ending in an ellipsis, so they fit a 320 px phone. */
+:where(html.phone) #root:not(.work-item-open) > .bottom-bar:has(> .bottom-bar-app) { gap: 0; padding-inline: var(--vc-space);
+  & > .bottom-bar-button { flex: 1 0 auto; padding-inline: var(--vc-space); }
+  & > .bottom-bar-app { flex: 1 1 auto;
     & > .bottom-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   }
 }

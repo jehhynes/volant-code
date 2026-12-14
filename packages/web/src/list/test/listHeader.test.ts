@@ -795,13 +795,13 @@ describe('the list header', () => {
     expect(location.hash).toBe('#w=1');
   });
 
-  it("runs a notice's action as More actions runs it: Review opens Task Manager, Check again polls, on a paired device too", async () => {
+  it("runs a notice's action as More actions runs it: Review opens Server, Check again polls, on a paired device too", async () => {
     const { page, source } = start(false);
 
     await hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
     await review();
     expect(root.querySelector('.notice-panel')).toBeNull();
-    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
+    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Server');
     await click('[data-action="bottom-bar-work"]');
     await click('.notice-bell');
     await click('[data-action="list-notice-action"][data-id="source:gh"]');

@@ -6,7 +6,7 @@ import type { HeldRow } from '../heldSessions.js';
 import { posts, answers, root, start, flush, click, review, hello, header, orphans, listGroup, listRow } from '../../list/test/listHeaderFixtures.js';
 import { scope } from '../../test/pageFixtures.js';
 
-describe('Task Manager sorting helpers', () => {
+describe('Server sorting helpers', () => {
   it('parses memory sizes in B, KB, MB, GB, TB and returns -1 for missing values', () => {
     expect(parseMemoryBytes('-')).toBe(-1);
     expect(parseMemoryBytes('')).toBe(-1);
@@ -44,8 +44,8 @@ describe('Task Manager sorting helpers', () => {
   });
 });
 
-describe('heldSessions (Task Manager)', () => {
-  it('lists held sessions in the Task Manager table from the icon strip and Review, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
+describe('heldSessions (Server)', () => {
+  it('lists held sessions in the Server table from the icon strip and Review, confirms Stop, refreshes, and shows server refusals verbatim', async () => {
     const { page, source } = start(false);
     const orphan = { session: 'orphan', item: 'No work item', workItemId: null, nativeSessionId: '-', cwd: 'D:/scratch/<folder>', state: 'live', idle: '2h 5m', memory: '128 MB', clients: 0, orphan: true, exited: false };
     const owned = { ...orphan, session: 'owned', item: 'gh 8 · Fix login', workItemId: 8, nativeSessionId: 'native-8', state: 'idle', clients: 2, orphan: false };
@@ -54,8 +54,8 @@ describe('heldSessions (Task Manager)', () => {
     answers['/held-list'] = { status: 200, body: { held: [orphan, owned, { ...owned, session: 'exited', state: 'exited', exited: true }] }, wait: new Promise<void>((resolve) => (list = resolve)) };
     await hello(source, { header: header({ notices: [orphans] }) });
     await click('[data-action="icon-strip-task-manager"]');
-    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
-    // No Back: the bottom bar's Work items leads back.
+    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Server');
+    // No Back: the bottom bar's Work leads back.
     expect(root.querySelector('.task-manager-header > .task-manager-title:first-child')).not.toBeNull();
     expect(root.querySelector('.task-manager-header .codicon-arrow-left')).toBeNull();
     expect(root.querySelector('.task-manager-header .list-toggle')).toBeNull();
@@ -154,7 +154,7 @@ describe('heldSessions (Task Manager)', () => {
     expect(toggleButton().getAttribute('aria-pressed')).toBe('true');
     expect(toggleButton().classList.contains('active')).toBe(true);
     expect(root.querySelector('.task-manager')).not.toBeNull();
-    // Detail column and composer hide while Task Manager is open.
+    // Detail column and composer hide while Server is open.
     expect(root.classList.contains('wide')).toBe(false);
     expect(root.classList.contains('off-conversation')).toBe(true);
 
@@ -175,7 +175,7 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('button.tm-sort[data-sort="memory"]')?.closest('th')?.getAttribute('aria-sort')).toBeNull();
     expect(rowOrder()).toEqual(['s-none', 's-small', 's-big']);
 
-    // Clicking the icon strip button again closes Task Manager and restores the detail column.
+    // Clicking the icon strip button again closes Server and restores the detail column.
     await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     expect(toggleButton().getAttribute('aria-pressed')).toBe('false');
@@ -184,7 +184,7 @@ describe('heldSessions (Task Manager)', () => {
     page.close();
   });
 
-  it('opens a work item and closes Task Manager when clicking a work item link in the table or a row in the sidebar', async () => {
+  it('opens a work item and closes Server when clicking a work item link in the table or a row in the sidebar', async () => {
     const { page, source } = start();
     const rows = [
       { session: 's2', item: 'gh 2 · Second', workItemId: 2, nativeSessionId: 'n2', cwd: 'D:/w', state: 'running', idle: '1m', memory: '100 MB', clients: 1, orphan: false, exited: false },
@@ -193,7 +193,7 @@ describe('heldSessions (Task Manager)', () => {
     answers['/held-list'] = { status: 200, body: { held: rows } };
     await hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'First' }), listRow(2, { title: 'Second' })])] });
 
-    // Open Task Manager, then click work item 2 inside the table.
+    // Open Server, then click work item 2 inside the table.
     await click('[data-action="icon-strip-task-manager"]');
     await flush();
     expect(root.querySelector('.task-manager')).not.toBeNull();
@@ -202,7 +202,7 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager')).toBeNull();
     expect(posts.some((post) => post.url.endsWith('/select') && post.body['workItemId'] === 2)).toBe(true);
 
-    // Reopen Task Manager, then select work item 1 from the sidebar list.
+    // Reopen Server, then select work item 1 from the sidebar list.
     await click('[data-action="icon-strip-task-manager"]');
     await flush();
     expect(root.querySelector('.task-manager')).not.toBeNull();
@@ -335,21 +335,21 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager')).toBeNull();
   });
 
-  it('focuses Refresh when Task Manager opens and restores focus to the icon strip button on close', async () => {
+  it('focuses Refresh when Server opens and restores focus to the icon strip button on close', async () => {
     window.innerWidth = 1440;
     const { page, source } = start();
 
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await hello(source);
     await click('[data-action="icon-strip-task-manager"]');
-    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Task Manager');
+    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Server');
     // Refresh is at the header's end on every layout.
     expect(document.activeElement).toBe(root.querySelector('.task-manager-header [data-action="list-held-refresh"]'));
     // An icon button with its name, as the phone header's is.
     expect(document.activeElement?.classList.contains('icon')).toBe(true);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Refresh');
     await flush();
-    // No Back outside a phone either: the icon strip's Task Manager closes it.
+    // No Back outside a phone either: the icon strip's Server closes it.
     expect(root.querySelector('.task-manager-header > .task-manager-title:first-child')).not.toBeNull();
     await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager')).toBeNull();
@@ -357,7 +357,7 @@ describe('heldSessions (Task Manager)', () => {
     page.close();
   });
 
-  it('closes the open drawer and toggles Task Manager when clicking the icon strip button in unpinned mode', async () => {
+  it('closes the open drawer and toggles Server when clicking the icon strip button in unpinned mode', async () => {
     localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
@@ -369,7 +369,7 @@ describe('heldSessions (Task Manager)', () => {
     await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
 
-    // Clicking the Task Manager button in the always-visible strip closes the drawer and opens Task Manager.
+    // Clicking the Server button in the always-visible strip closes the drawer and opens Server.
     const button = root.querySelector<HTMLElement>('[data-action="icon-strip-task-manager"]')!;
 
     act(() => void button.dispatchEvent(new Event('pointerdown', { bubbles: true })));
@@ -381,7 +381,7 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.querySelector('.task-manager')).not.toBeNull();
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
 
-    // Opening the drawer from a status icon while Task Manager is open and pressing Escape restores focus to a visible control.
+    // Opening the drawer from a status icon while Server is open and pressing Escape restores focus to a visible control.
     const progressIcon = root.querySelector<HTMLButtonElement>('.icon-strip [data-group="progress"]')!;
 
     progressIcon.focus();
@@ -395,7 +395,7 @@ describe('heldSessions (Task Manager)', () => {
     expect(root.classList.contains('drawer-open')).toBe(false);
     expect(document.activeElement).toBe(progressIcon);
 
-    // Opened with the focus outside the strip, the drawer gives it back to Task Manager's selected tab, as its header has no Back.
+    // Opened with the focus outside the strip, the drawer gives it back to Server's selected tab, as its header has no Back.
     root.querySelector<HTMLElement>('[data-action="list-held-refresh"]')!.focus();
     await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
@@ -423,7 +423,7 @@ describe('heldSessions (Task Manager)', () => {
     page.close();
   });
 
-  it("integrates Task Manager with a phone's browser Back, the bottom bar's Work items, and focus restoration", async () => {
+  it("integrates Server with a phone's browser Back, the bottom bar's Work, and focus restoration", async () => {
     const originalWidth = window.innerWidth;
 
     window.innerWidth = 390;
@@ -435,7 +435,7 @@ describe('heldSessions (Task Manager)', () => {
       expect(document.documentElement.classList.contains('phone')).toBe(true);
       expect(root.classList.contains('listing')).toBe(true);
 
-      // Open Task Manager from the phone bottom bar: pushes a history entry and focuses Refresh.
+      // Open Server from the phone bottom bar: pushes a history entry and focuses Refresh.
       await click('[data-action="bottom-bar-task-manager"]');
       await flush();
       expect(root.querySelector('.task-manager')).not.toBeNull();
@@ -443,7 +443,7 @@ describe('heldSessions (Task Manager)', () => {
       expect((history.state as Record<string, unknown> | null)?.['volantView']).toBe('task-manager');
       expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
 
-      // Browser/Android Back closes Task Manager and returns focus to More actions on the phone list.
+      // Browser/Android Back closes Server and returns focus to More actions on the phone list.
       const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
 
       history.back();
@@ -453,7 +453,7 @@ describe('heldSessions (Task Manager)', () => {
       expect(root.classList.contains('listing')).toBe(true);
       expect(document.activeElement).toBe(root.querySelector('.side-head .more-actions'));
 
-      // Reopen Task Manager, then close it with the bottom bar's Work items: pops the history entry.
+      // Reopen Server, then close it with the bottom bar's Work: pops the history entry.
       await click('[data-action="bottom-bar-task-manager"]');
       await flush();
       expect((history.state as Record<string, unknown> | null)?.['volantView']).toBe('task-manager');

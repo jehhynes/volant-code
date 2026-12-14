@@ -121,7 +121,7 @@ describe('the status icon strip', () => {
 
     expect(buttons.map((button) => [button.dataset['action'], button.dataset['tip'], button.getAttribute('aria-label'), button.getAttribute('aria-pressed'), button.querySelector('.codicon')!.className])).toEqual([
       ['icon-strip-worktrees', 'Worktrees', 'Worktrees', 'false', 'codicon codicon-repo'],
-      ['icon-strip-task-manager', 'Task Manager', 'Task Manager', 'false', 'codicon codicon-pulse'],
+      ['icon-strip-task-manager', 'Server', 'Server', 'false', 'codicon codicon-pulse'],
       ['icon-strip-settings', 'Settings', 'Settings', 'false', 'codicon codicon-settings-gear'],
     ]);
     buttons.forEach((button) => button.click());
@@ -147,7 +147,7 @@ describe('the status icon strip', () => {
     expect(onToggle.mock.calls).toEqual([['app:week-log']]);
   });
 
-  it('renders PhoneNavBar with Work items and the main views, the one shown active', () => {
+  it('renders PhoneNavBar with Work and the main views, labelled Work, Worktrees, Server and Settings, the one shown active', () => {
     const onWork = vi.fn();
     const onShow = vi.fn();
     const workHost = document.createElement('div');
@@ -155,9 +155,11 @@ describe('the status icon strip', () => {
     hosts.push(workHost);
     mount(workHost, <PhoneNavBar active="work" onWorkItems={onWork} onShow={onShow} />);
     expect([...workHost.querySelectorAll<HTMLButtonElement>('button')].map((one) => one.dataset['action'])).toEqual(['bottom-bar-work', 'bottom-bar-worktrees', 'bottom-bar-task-manager', 'bottom-bar-settings']);
+    // The labels the operator chose (2026-12-14).
+    expect([...workHost.querySelectorAll('.bottom-bar-label')].map((one) => one.textContent)).toEqual(['Work', 'Worktrees', 'Server', 'Settings']);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.classList.contains('active')).toBe(true);
     expect(workHost.querySelector('[data-action="bottom-bar-work"]')?.getAttribute('aria-current')).toBe('page');
-    // Work items takes the work item's briefcase, which stands for a work item everywhere.
+    // Work takes the work item's briefcase, which stands for a work item everywhere.
     expect(workHost.querySelector('[data-action="bottom-bar-work"] .codicon')?.className).toBe('codicon codicon-briefcase');
 
     const settingsHost = document.createElement('div');
@@ -172,7 +174,7 @@ describe('the status icon strip', () => {
     settingsHost.querySelector<HTMLButtonElement>('[data-action="bottom-bar-settings"]')!.click();
     expect([onWork.mock.calls.length, onShow.mock.calls]).toEqual([1, [['task-manager'], ['settings']]]);
 
-    // One plugin's app follows Work items.
+    // One plugin's app follows Work.
     const appHost = document.createElement('div');
 
     hosts.push(appHost);

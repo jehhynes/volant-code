@@ -53,7 +53,7 @@ export interface BrowserHistoryOwners {
 export interface BrowserHistory {
   /** Back to the list on a phone, from the Back button or a swipe right, with the focus on the selected row. */
   back(): void;
-  /** Switches to the work items list on a phone (from the bottom bar), closing Task Manager and reconciling history entries. */
+  /** Switches to the work items list on a phone (from the bottom bar), closing Server and reconciling history entries. */
   showList(): void;
   /** The work item shown was deleted: a phone shows the list, as after Back, and neither Forward nor an installed app started again opens it. */
   deleted(workItemId: number, environmentId?: string | null): void;
@@ -114,7 +114,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let keptRoute: string | null = null;
   /** The address the page keeps for what it shows: its route's hash, the phone's list, or none while it keeps the one it has. */
   const routeNow = (): string | null => {
-    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, New session's draft, Task Manager, or Settings shown has no route, so
+    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket, New session's draft, Server, or Settings shown has no route, so
     // the address stays its work item's.
     if (backPending || viewBackPending || worktreesBackPending || pool.shown() !== null || owners.cover?.shown() === true || held.isOpen() || settings.isOpen()) {
       return null;
@@ -260,7 +260,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   const gone = new Set<string>();
   /** Whether a history entry is a conversation's entry for a deleted work item. */
   const goneEntry = (state: unknown): boolean => conversationEntry(state) && gone.has(placeOf(parseRoute(location.hash)));
-  /** A work item deleted under Settings or Task Manager left the list showing over its conversation's entry, which goes once they close. */
+  /** A work item deleted under Settings or Server left the list showing over its conversation's entry, which goes once they close. */
   const afterOverlay = (state: unknown): void => {
     if (goneEntry(state) && !backPending) {
       dropConversationEntry();
@@ -282,7 +282,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     layout.chooseList(true);
     owners.focusAfterDraw(() => hosts.list.querySelector<HTMLElement>('.row.selected'));
 
-    // Under Settings or Task Manager the entry is theirs; the conversation's goes once they close (afterOverlay).
+    // Under Settings or Server the entry is theirs; the conversation's goes once they close (afterOverlay).
     if (conversationEntry(history.state) && !backPending) {
       dropConversationEntry();
     }
@@ -291,15 +291,15 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   let backPending = false;
   /** Whether `showList()` is popping an overlay entry and should also pop a conversation entry beneath it. */
   let toListPending = false;
-  /** Whether Task Manager's or Settings' `history.back()` has not landed yet. */
+  /** Whether Server's or Settings' `history.back()` has not landed yet. */
   let viewBackPending = false;
-  /** The address of Task Manager's or Settings' entry: the one under it, the work item's or the list's in the worktree browser's place. */
+  /** The address of Server's or Settings' entry: the one under it, the work item's or the list's in the worktree browser's place. */
   const overlayHash = (): string =>
     parseRoute(location.hash).worktrees === undefined ? location.hash || LIST_HASH : wanted() !== null && layout.workItemOpen() ? workHash(wanted()!, wantedId()) : LIST_HASH;
   /** Whether the worktree browser's `history.back()` has not landed yet. */
   let worktreesBackPending = false;
   /**
-   * On a phone, the worktree browser's history entries follow what it shows: opening it pushes its list's entry (or replaces Task Manager's or
+   * On a phone, the worktree browser's history entries follow what it shows: opening it pushes its list's entry (or replaces Server's or
    * Settings'), and a worktree selected pushes one over it, so the browser's back steps out of the worktree, then closes the browser; leaving the
    * worktree from the page steps back over its entry. Its entries left under another view's are stepped over on the way back (popstate).
    */
@@ -351,7 +351,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       if (next.open) {
         syncWorktrees();
       } else if (before.open && isPhone()) {
-        // Closed from the page, as by Work items: its entries go once any view it closed for has added its own.
+        // Closed from the page, as by Work: its entries go once any view it closed for has added its own.
         soon(() => {
           if (!signal.aborted && !worktrees.isOpen() && isPhone() && worktreesEntry(history.state) !== null && !backPending && !viewBackPending && !worktreesBackPending) {
             worktreesBackPending = true;
@@ -474,7 +474,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
 
       const browsed = worktreesEntry(event.state);
 
-      // The browser's entries the page is leaving, by Work items or closing the browser from the page: stepped over, as the step that came here.
+      // The browser's entries the page is leaving, by Work or closing the browser from the page: stepped over, as the step that came here.
       if (browsed !== null && !worktrees.isOpen() && (leftToList || leftWorktrees)) {
         backPending = left;
         toListPending = leftToList;
@@ -502,7 +502,7 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
-      // Back or forward to the browser's entry, as from Task Manager, Settings or a work item that took its place, opens it again there.
+      // Back or forward to the browser's entry, as from Server, Settings or a work item that took its place, opens it again there.
       if (browsed !== null && !worktrees.isOpen()) {
         if (settings.isOpen()) {
           if (!settings.requestClose(() => worktrees.show(browsed.path, browsed.environment ?? null))) {

@@ -666,7 +666,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     expect(location.hash).toBe('#list');
     expect(selects()).toBe(asked);
 
-    // Deleted on another device while it shows under Task Manager: the list shows once Task Manager closes, its conversation's entry gone.
+    // Deleted on another device while it shows under Server: the list shows once Server closes, its conversation's entry gone.
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
     await rendered();
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', rows.slice(1))], scope: shown(2), sessions: [session()], items: [], more: false, state: null, artifacts: [] });
@@ -678,7 +678,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
     deleted(3);
     await flush();
     expect(root.querySelector('.task-manager')).not.toBeNull();
-    // Back closes Task Manager onto the conversation's entry, which steps back again to the list's.
+    // Back closes Server onto the conversation's entry, which steps back again to the list's.
     const twice = poppedTimes(2);
 
     history.back();

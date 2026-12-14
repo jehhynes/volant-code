@@ -781,7 +781,7 @@ describe('the page in use', () => {
     await click('.drawer-backdrop');
     expect([root.classList.contains('drawer-open'), root.classList.contains('maximized')]).toEqual([false, true]);
 
-    // Task Manager hides the column, so the list is its pinned column again meanwhile, and a group button scrolls it rather than opening a drawer.
+    // Server hides the column, so the list is its pinned column again meanwhile, and a group button scrolls it rather than opening a drawer.
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
     await click('.icon-strip [data-group="blocked"]');
     expect([root.classList.contains('drawer-open'), root.querySelector('.task-manager') !== null]).toEqual([false, true]);

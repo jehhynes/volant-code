@@ -1,4 +1,4 @@
-// The environment the views of one environment show (docs/multi-environment.md § The web UI): Task Manager's Open sessions and server log, and
+// The environment the views of one environment show (docs/multi-environment.md § The web UI): Server's Open sessions and server log, and
 // the worktree browser, each read from and act on one environment, chosen in an environment picker they share, which shows while two or more
 // environments run a checked project. The page's own until the operator chooses another.
 import type { VNode } from 'preact';
