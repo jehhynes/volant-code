@@ -55,7 +55,7 @@ export interface MessageAnswer {
   dismissed?: boolean;
 }
 
-/** A reply of a session: its text, and how a later copy or a rewrite changed it. */
+/** A reply of a session: its text, and how a later copy changed it. */
 export interface ConversationReply {
   id: string;
   sessionId: string;
@@ -69,10 +69,6 @@ export interface ConversationReply {
   opening: string;
   /** The screen copy, or a structured leg's stream copy, until the transcript copy replaces it in place. */
   source: 'transcript' | 'screen' | 'stream';
-  /** The reply this one rewrites (`[rewrite]`). */
-  replaces: string | null;
-  /** The reply that rewrote this one. */
-  rewrittenBy: string | null;
   /** A screen copy that got no transcript copy, so it was never a reply. */
   withdrawn: boolean;
   transcriptUuid: string | null;
@@ -85,11 +81,11 @@ export interface ConversationReply {
 }
 
 /**
- * Whether a reply counts as unread until it is seen: one the timeline shows on its own, so not a withdrawn screen copy,
- * a reply a rewrite replaced, a reply that is only a status or a note Volant Code added.
+ * Whether a reply counts as unread until it is seen: one the timeline shows, so not a withdrawn screen copy, a reply that is only a status or a
+ * note Volant Code added.
  */
-export function countsUnread(reply: Pick<ConversationReply, 'kind' | 'opening' | 'withdrawn' | 'rewrittenBy'>): boolean {
-  return !reply.withdrawn && reply.rewrittenBy === null && reply.kind !== 'note' && reply.opening !== '';
+export function countsUnread(reply: Pick<ConversationReply, 'kind' | 'opening' | 'withdrawn'>): boolean {
+  return !reply.withdrawn && reply.kind !== 'note' && reply.opening !== '';
 }
 
 /**

@@ -311,7 +311,7 @@ describe('resolving a message against the open questions (design § 4)', () => {
   });
 });
 
-const reply = (id: string, opening: string, patch: Partial<Extract<LedgerItem, { type: 'reply' }>> = {}): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, rewrittenBy: null, withdrawn: false, at: 10, ...patch });
+const reply = (id: string, opening: string, patch: Partial<Extract<LedgerItem, { type: 'reply' }>> = {}): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, withdrawn: false, at: 10, ...patch });
 const message = (id: string, text: string, patch: Partial<Extract<LedgerItem, { type: 'message' }>> = {}): LedgerItem => ({ type: 'message', id, text, withdrawn: false, delivery: 'sent', at: 20, ...patch });
 const stored = (replyId: string, slug: string, letters: string[], other = '', extra: Partial<StoredAnswer> = {}): StoredAnswer => ({ replyId, slug, letters, other, via: 'card', ...extra });
 const states = (ledger: QuestionLedger): Record<string, string> => Object.fromEntries([...ledger.questions.values()].map((one) => [one.key, one.state]));
@@ -404,20 +404,6 @@ describe('the question ledger (design § 5.2)', () => {
     expect(states(reused)['reply:r2#design-first']).toBe('open');
   });
 
-  it('carries a rewritten reply\'s questions over by slug, as they stood, and withdraws the ones the rewrite no longer asks', () => {
-    const rewrite = '1. **Phone layout:** How should it look? {#phone-layout}\n   - A) Cards\n   - B) Table\n2. **Source registration.** Register on save? {#source-registered}\n   - A) Yes, on save\n   - B) After the check';
-    const ledger = questionLedger([reply('r1', NEW, { rewrittenBy: 'r2' }), message('m1', 'x', { answers: [stored('r1', 'source-registered', ['B'])] }), reply('r2', rewrite)]);
-
-    expect(states(ledger)).toEqual({
-      'reply:r1#source-registered': 'answered',
-      'reply:r1#phone-layout': 'replaced',
-      'reply:r1#design-first': 'withdrawn',
-      'reply:r2#phone-layout': 'open',
-      'reply:r2#source-registered': 'answered',
-    });
-    expect(ledger.open).toEqual(['reply:r2#phone-layout']);
-  });
-
   it('dismisses the questions the operator dismissed, and records a dismissal an answer message reports', () => {
     expect(states(questionLedger([reply('r1', NEW)], { dismissed: ['reply:r1#phone-layout'] }))['reply:r1#phone-layout']).toBe('dismissed');
 
@@ -456,15 +442,15 @@ describe('questions carried past retention', () => {
     reply('r2', 'Settled.\n[withdraw: phone-layout — not needed]'),
     reply('r3', '1. Design first, really? {#design-first}\n   - A) Yes\n   - B) No\n2. Which port? {#port-choice}\n   - A) 1\n   - B) 2'),
     message('m2', 'port-choice B'),
-    reply('r4', '1. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove', { rewrittenBy: 'r5' }),
+    reply('r4', '1. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove'),
     message('m3', 'keep-route A', { delivery: 'not-sent' }),
     reply('r5', '1. Keep the old route? {#keep-route}\n   - A) Keep\n   - B) Remove'),
-    reply('r6', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue', { rewrittenBy: 'r8' }),
+    reply('r6', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue'),
     message('m4', '[answers]', { answers: [stored('r6', 'colour-choice', ['B'])] }),
     message('m5', 'Unrelated.'),
     reply('r8', '1. Which colour now? {#colour-choice}\n   - A) Red\n   - B) Blue'),
     reply('r9', '1. Ship it? {#ship-it}\n   - A) Yes\n   - B) No'),
-    reply('r10', '1. Pick one? {#pick-one}\n   - A) x\n   - B) y', { rewrittenBy: 'r11' }),
+    reply('r10', '1. Pick one? {#pick-one}\n   - A) x\n   - B) y'),
     message('m6', 'Unrelated.'),
     reply('r11', '1. Pick one, really? {#pick-one}\n   - A) x\n   - B) y'),
   ].map((item, index) => ({ ...item, at: index }));
@@ -477,8 +463,8 @@ describe('questions carried past retention', () => {
   const whole = questionLedger(items, { dismissed });
 
   it('leaves the same open questions and states, wherever retention cut the conversation, as the whole conversation does', () => {
-    expect(whole.open).toEqual(['reply:r5#keep-route', 'reply:r9#ship-it']);
-    expect(states(whole)).toMatchObject({ 'reply:r3#design-first': 'dismissed', 'reply:r8#colour-choice': 'answered', 'reply:r3#port-choice': 'answered', 'reply:r11#pick-one': 'dismissed' });
+    expect(whole.open).toEqual(['reply:r5#keep-route', 'reply:r8#colour-choice', 'reply:r9#ship-it', 'reply:r11#pick-one']);
+    expect(states(whole)).toMatchObject({ 'reply:r3#design-first': 'dismissed', 'reply:r4#keep-route': 'replaced', 'reply:r6#colour-choice': 'answered', 'reply:r3#port-choice': 'answered', 'reply:r10#pick-one': 'dismissed' });
 
     for (let cut = 0; cut <= items.length; cut++) {
       // Retention deletes the oldest items a few at a time, each batch folded into what the batch before carried.
@@ -504,12 +490,14 @@ describe('questions carried past retention', () => {
   });
 
   it('places a dismissal by its time against the items as they come, whatever their times, as the whole conversation does', () => {
-    // r1 is rewritten by r2, read with an earlier time than r1; the dismissal by time falls between them, so it comes after r2 is read.
-    const odd: LedgerItem[] = [reply('r1', '1. Pick? {#pick-one}\n   - A) x\n   - B) y', { at: 10, rewrittenBy: 'r2' }), reply('r2', '1. Pick, really? {#pick-one}\n   - A) x\n   - B) y', { at: 1 }), message('m1', 'Later.', { at: 20 })];
+    // r2 asks r1's question again with an earlier time than r1; the dismissal by time falls between them, so it comes after r2 is read.
+    const odd: LedgerItem[] = [reply('r1', '1. Pick? {#pick-one}\n   - A) x\n   - B) y', { at: 10 }), reply('r2', '1. Pick, really? {#pick-one}\n   - A) x\n   - B) y', { at: 1 }), message('m1', 'Later.', { at: 20 })];
     const late = [{ key: 'reply:r1#pick-one', at: 5, after: null }];
     const full = questionLedger(odd, { dismissed: late });
 
     expect(full.open).toEqual(['reply:r2#pick-one']);
+    // r2 replaced r1's question before the dismissal applied, so it dismissed nothing.
+    expect(full.questions.get('reply:r1#pick-one')).toMatchObject({ state: 'replaced', replacedBy: 'reply:r2#pick-one' });
 
     for (let cut = 1; cut <= odd.length; cut++) {
       let carried: ReturnType<typeof carriedQuestions> = [];
@@ -524,13 +512,13 @@ describe('questions carried past retention', () => {
     }
   });
 
-  it('carries only what is unresolved: open, dismissed and not told yet, or waiting for its reply\'s rewrite', () => {
+  it('carries only what is unresolved: open, or dismissed and not told yet', () => {
     const carried = carriedQuestions(items.slice(0, 9), { dismissed, untold });
 
-    expect(carried.map((one) => [one.key, one.state, one.rewrittenBy])).toEqual([
-      ['reply:r3#design-first', 'dismissed', null],
-      ['reply:r5#keep-route', 'open', null],
-      ['reply:r6#colour-choice', 'open', 'r8'],
+    expect(carried.map((one) => [one.key, one.state])).toEqual([
+      ['reply:r3#design-first', 'dismissed'],
+      ['reply:r5#keep-route', 'open'],
+      ['reply:r6#colour-choice', 'open'],
     ]);
     // Once the session is told of the dismissal, it is not carried again.
     expect(carriedQuestions(items.slice(0, 9), { dismissed }).map((one) => one.key)).not.toContain('reply:r3#design-first');
@@ -546,7 +534,7 @@ describe('the questions the server sends its pages', () => {
   const two = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
   const one = '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue';
   const gone = (state: 'open' | 'answered', sending = false) =>
-    parseQuestions('1. Which size? {#size-choice}\n   - A) Small\n   - B) Large').map((question) => ({ key: `reply:r0#${question.slug}`, card: 'reply:r0', replyId: 'r0', question, state, answer: state === 'open' ? null : { messageId: 'm0', letters: ['A'], other: '', via: 'card' as const, sending }, reason: null, replacedBy: null, rewrittenBy: null }));
+    parseQuestions('1. Which size? {#size-choice}\n   - A) Small\n   - B) Large').map((question) => ({ key: `reply:r0#${question.slug}`, card: 'reply:r0', replyId: 'r0', question, state, answer: state === 'open' ? null : { messageId: 'm0', letters: ['A'], other: '', via: 'card' as const, sending }, reason: null, replacedBy: null }));
 
   it('sends every card with its questions as they stand, the open count, the oldest open card and what each message answered', () => {
     const items = [reply('r1', two), message('m1', '[answers]', { answers: [stored('r1', 'keep-route', ['B']), stored('r1', 'port-choice', ['A'])] }), reply('r2', one, { at: 30 }), message('m2', 'Later.', { at: 40 })];
@@ -595,7 +583,7 @@ describe('slugs and labels written loosely', () => {
     expect(colon).toMatchObject({ slug: 'port-choice', text: 'Which port?' });
     // The id stays the one derived before the lead was recognized, so an answer stored for it still settles the question.
     expect(longer).toMatchObject({ slug: 'use-new-api', text: 'Switch to it now?' });
-    const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No', rewrittenBy: null, withdrawn: false, at: 1 }, { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 2, answers: [{ replyId: 'r1', slug: 'use-new-api', letters: ['A'], other: '', via: 'card' }] }]);
+    const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. `use-the-new-api` — Switch to it now?\n   - A) Yes\n   - B) No', withdrawn: false, at: 1 }, { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 2, answers: [{ replyId: 'r1', slug: 'use-new-api', letters: ['A'], other: '', via: 'card' }] }]);
     expect(ledger.cards.get('reply:r1')!.questions[0]!.state).toBe('answered');
   });
 

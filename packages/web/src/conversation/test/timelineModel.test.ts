@@ -4,12 +4,11 @@ import { message, reply, session, artifact } from '../../test/pageFixtures.js';
 
 describe('the timeline model', () => {
 
-  it('shows a rewrite in place of the reply it rewrote, places artifacts by time, and waits for a reply only while the session works', () => {
-    const items = [message('m1', 1), reply('r1', 2, { rewrittenBy: 'r2' }), reply('r2', 3), message('m2', 4)];
+  it('shows each reply in its place, leaves out withdrawn items and replies that are only a state, places artifacts by time, and waits for a reply only while the session works', () => {
+    const items = [message('m1', 1), reply('r1', 2), reply('r2', 3), reply('gone', 3, { withdrawn: true }), reply('state', 3, { opening: '' }), message('m2', 4)];
     const entries = timeline(items, [artifact('chat/a.md', 'markdown', 'md')]);
 
-    expect(entries.map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id))).toEqual(['m1', 'r2', 'm2', 'chat/a.md']);
-    expect(entries[1]).toMatchObject({ earlier: { id: 'r1' } });
+    expect(entries.map((entry) => (entry.type === 'artifact' ? entry.artifact.path : entry.item.id))).toEqual(['m1', 'r1', 'r2', 'm2', 'chat/a.md']);
     expect(awaitingReply(items, session({ state: 'running' }))).toBe(true);
     expect(awaitingReply(items, session({ state: 'idle' }))).toBe(false);
     expect(awaitingReply([...items, reply('r3', 5, { answers: 'm2' })], session({ state: 'running' }))).toBe(false);

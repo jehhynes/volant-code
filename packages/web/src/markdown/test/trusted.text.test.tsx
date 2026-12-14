@@ -55,7 +55,7 @@ describe('text with markup characters', () => {
   });
 
   it("stays the value of a question card's comment", () => {
-    const card = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. Port? {#port}\n   - A) 8765\n   - B) 9000', rewrittenBy: null, withdrawn: false, at: 10 }]).cards.get('reply:r1')!;
+    const card = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. Port? {#port}\n   - A) 8765\n   - B) 9000', withdrawn: false, at: 10 }]).cards.get('reply:r1')!;
     const host = drawn(
       <CardActionsContext.Provider value={cardHandlers()}>
         <QuestionCard card={card} draft={{ step: 'port', picks: { port: { letters: [], other: tricky('comment') } } }} render={{ canAnswer: true }} />
@@ -75,7 +75,7 @@ describe('text with markup characters', () => {
 
   it("stays text in the operator's message and inside a reply's Markdown", () => {
     const message: MessageView = { type: 'message', id: 'm1', sessionId: 's', workItemId: 1, at: AT, ord: 1, provisional: false, withdrawn: false, origin: 'typed', text: tricky('message'), delivery: 'sent', error: null };
-    const reply: ReplyView = { type: 'reply', id: 'r1', sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `Said: ${TRICKY}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null };
+    const reply: ReplyView = { type: 'reply', id: 'r1', sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `Said: ${TRICKY}`, withdrawn: false, unread: false, primaryResponse: null };
     const host = drawn(timelineOf({ ...state({ items: [message, reply] }) }, timelineUi(), AT));
 
     expect(host.querySelector('img')).toBeNull();

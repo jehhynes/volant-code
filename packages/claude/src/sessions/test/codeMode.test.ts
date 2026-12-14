@@ -113,7 +113,7 @@ describe('Code Mode command', () => {
     expect(env['PATH']).toBeUndefined();
   });
 
-  it('appends conversation rules that name only the tags the view reads, details, aside, rewrite and status, and set no reply length or shape but the primary response', () => {
+  it('appends conversation rules that name only the tags the view reads, details, aside and status, and set no reply length or shape but the primary response', () => {
     // The question shape and where the [details] line goes are the exceptions: a card's usefulness depends on its content, and the
     // view shows the text above the line first.
     const questions = RULES.slice(RULES.indexOf('- Use a question card only'), RULES.indexOf("- Don't ask the operator with AskUserQuestion"));
@@ -128,7 +128,7 @@ describe('Code Mode command', () => {
     expect(primary).toContain("Don't restate or summarise the details; if nothing can be skipped, leave the `[details]` line out.");
     expect(primary).toContain('a reply with no `[details]` line shows whole.');
     expect(primary).not.toMatch(/no lists|file paths|URLs|at most about three|bubble|smaller/);
-    expect(tagged.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[aside]', '[rewrite]', '[state]', '[voice]']);
+    expect(tagged.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[aside]', '[state]', '[voice]']);
     expect(RULES).toContain('they do not change how you write, except where you put a `[details]` line, when you write your state and how you ask the operator a question, below');
     expect(rest).not.toMatch(/\d+ words\b|\bsentences\b|short answer|\blines\b|one line|don't paste/i);
     // A turn may write several replies between tool calls; the rules give only the reason text before a tool call is lost (decision 24).

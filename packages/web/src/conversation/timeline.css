@@ -80,7 +80,6 @@
 .reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; outline: none; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }
 .fold > summary { cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); }
-.fold .was { color: var(--vc-muted); }
 .earlier-items { display: block; margin: 0 auto var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
 }

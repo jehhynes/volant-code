@@ -3,7 +3,7 @@
  * the whole model message is saved, while the screen shows it as soon as the text block is drawn. Claude Code's classic renderer draws a reply as
  * "● text" with two-space continuation lines; a block counts as finished once something is drawn after it.
  */
-import { endsInOpenTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, startsArtifactLine, parseReply, splitRewrite, stripAside } from '@volant/shared/conversation/replyTags';
+import { endsInOpenTag, isArtifactLine, isDetailsLine, isStateLine, startsArtifactLine, parseReply, stripAside } from '@volant/shared/conversation/replyTags';
 import { drawnKeysOf, keyOf } from '../conversation/replyMatching.js';
 
 /** The part of an xterm buffer cell the reader uses. */
@@ -98,7 +98,7 @@ const markdownTable = (rows: string[][]): string[] => {
 };
 
 /**
- * Joins lines the terminal wrapped, keeping paragraph breaks, list items, a rewrite tag's line of its own, and code fences with the lines inside
+ * Joins lines the terminal wrapped, keeping paragraph breaks, list items, a tag's line of its own, and code fences with the lines inside
  * them as they are. A table drawn as a box becomes a Markdown table, so its cells read in the transcript copy's order.
  */
 export function unwrap(lines: string[]): string {
@@ -148,7 +148,7 @@ export function unwrap(lines: string[]): string {
     }
 
     const previous = out.at(-1);
-    const tag = isRewriteLine(line) || isStateLine(line) || isDetailsLine(line);
+    const tag = isStateLine(line) || isDetailsLine(line);
 
     // An artifact tag or a list item starts a line of its own, and the screen's wrapped rest of it joins it. Claude Code numbers a nested list's
     // items with letters.
@@ -467,8 +467,7 @@ export class ScreenReader {
 
       const { text, aside } = stripAside(block);
 
-      // A rewrite tag with nothing after it yet is no reply.
-      if (text === '' || splitRewrite(text).text === '') {
+      if (text === '') {
         return;
       }
 

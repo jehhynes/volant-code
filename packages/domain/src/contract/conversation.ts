@@ -137,8 +137,8 @@ export interface ReplyCopy {
    */
   apiMessage?: { id: string; blocks: ReplyBlock[] };
   /**
-   * Text a structured stream shows after this copy's text, which Claude is still writing: the reply shows it, but no state, artifact or rewrite
-   * is read from it.
+   * Text a structured stream shows after this copy's text, which Claude is still writing: the reply shows it, but no state or artifact is read
+   * from it.
    */
   live?: string;
 }
@@ -150,7 +150,7 @@ export interface ReplyCopy {
 export interface SessionLog {
   /** Publishes a copy: a new reply, or a later copy of one in place. Returns the reply's ID. */
   publish(copy: ReplyCopy): string;
-  /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
+  /** A screen copy that was never a reply. */
   withdraw(id: string): void;
   /**
    * A note of Volant Code's own, such as a change it found in the session's settings. With `transcriptUuid`, the line it waits to follow, it is

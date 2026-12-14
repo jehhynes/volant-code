@@ -388,9 +388,6 @@ describe('drawing', () => {
     draw([around, reply('r5', 5, { opening: 'Next.' })], kept);
     expect(shape('r4')).toEqual(['', '', '']);
     expect(host.querySelector('li[data-id="r4"]')!.classList.contains('folded')).toBe(false);
-    // A rewrite of the newest reply, drawn in its place, is the newest reply.
-    draw([{ ...first, rewrittenBy: 'r3' }, reply('r3', 3, { opening: 'Fixed it again.\n\nThe details.', primaryResponse: 'Fixed it again.' })]);
-    expect(host.querySelector('li[data-id="r3"]')!.classList.contains('folded')).toBe(false);
   });
 
   it('shows a reply with no [details] line whole, with no fade, its ending questions and their markup left to its card', () => {

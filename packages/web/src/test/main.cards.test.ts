@@ -374,7 +374,7 @@ describe('the page in use', () => {
     try {
       const { page, source } = start();
       const asked = '1. **Port.** Which port? {#port-choice}\n   - A) 1\n   - B) 2\n2. Keep the route? {#keep-route}\n   - A) Keep\n   - B) Remove';
-      const gone = parseQuestions(asked).map((question) => ({ key: `reply:gone#${question.slug}`, card: 'reply:gone', replyId: 'gone', question, state: 'open' as const, answer: null, reason: null, replacedBy: null, rewrittenBy: null }));
+      const gone = parseQuestions(asked).map((question) => ({ key: `reply:gone#${question.slug}`, card: 'reply:gone', replyId: 'gone', question, state: 'open' as const, answer: null, reason: null, replacedBy: null }));
       const items = [reply('r9', 9, { opening: 'Step.', kind: 'aside' })];
       const questions = questionsOf(items, { carried: gone });
       const section = () => root.querySelector('#panel .still-open');

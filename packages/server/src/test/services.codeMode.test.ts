@@ -134,7 +134,7 @@ describe('Code Mode sessions', () => {
 
     services.flow.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     expect(store.sessions.session(id)?.state).toBe('running');
-    store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'r1' });
+    store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', withdrawn: false, transcriptUuid: 'r1' });
     release();
     await activity.settled();
     expect(store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
@@ -229,7 +229,7 @@ describe('Code Mode sessions', () => {
   it('keeps a question open across more replies than one page and an unrelated message, until it is answered or withdrawn', () => {
     const store = migrated.open();
     sessionOwner(store);
-    const reply = (id: string, opening: string, at: number, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
+    const reply = (id: string, opening: string, at: number, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at, kind, answers: null, opening, source: 'transcript', withdrawn: false, transcriptUuid: id });
     const message = (id: string, text: string, at: number, answers: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice' }> | null = []) =>
       store.conversations.addMessage({ id, sessionId: 's1', workItemId: 1, at, origin: 'typed', text, transcriptUuid: id, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: null, pastedAt: null, answers });
 
@@ -266,7 +266,7 @@ describe('Code Mode sessions', () => {
     sessionOwner(store);
     let at = T0;
     const reply = (id: string, opening: string, kind: 'reply' | 'aside' = 'reply') =>
-      store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at: ++at, kind, answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
+      store.conversations.addReply({ id, sessionId: 's1', workItemId: 1, at: ++at, kind, answers: null, opening, source: 'transcript', withdrawn: false, transcriptUuid: id });
     const answer = (id: string, delivery: 'open' | 'not-sent') =>
       store.conversations.addMessage({ id, sessionId: 's1', workItemId: 1, at: ++at, origin: 'typed', text: '[answers]', transcriptUuid: null, provisional: true, withdrawn: false, delivery, error: null, opId: null, pastedAt: null, answers: [{ replyId: 'card', slug: 'port-choice', letters: ['A'], other: '', via: 'card' }] });
     // In one transaction, so the file store does not sync each of hundreds of writes to disk.
@@ -317,7 +317,7 @@ describe('Code Mode sessions', () => {
     const id = store.sessions.activeSessions()[0]!.id;
 
     services.flow.setConversationReader({ read: () => {}, catchUp: () => null });
-    store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0 + 10, kind: 'reply', answers: null, opening: '1. Which? {#which-port}\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'r1' });
+    store.conversations.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0 + 10, kind: 'reply', answers: null, opening: '1. Which? {#which-port}\n   - A) One\n   - B) Two', source: 'transcript', withdrawn: false, transcriptUuid: 'r1' });
     services.flow.send({ type: 'state-observed', sessionId: id, state: 'idle', detail: null });
     await activity.settled();
     expect(store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
@@ -341,7 +341,7 @@ describe('Code Mode sessions', () => {
     services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await activity.settled();
     const session = store.sessions.activeSessions()[0]!;
-    const reply = (id: string, opening: string) => store.conversations.addReply({ id, sessionId: session.id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
+    const reply = (id: string, opening: string) => store.conversations.addReply({ id, sessionId: session.id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening, source: 'transcript', withdrawn: false, transcriptUuid: id });
 
     store.conversations.addMessage({ id: 'm1', sessionId: session.id, workItemId: 1, at: T0, origin: 'terminal', text: 'Start', transcriptUuid: 'm1', provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
     // The card reaches the store only through the read the turn's end asks for, as a transcript line read between polls does.

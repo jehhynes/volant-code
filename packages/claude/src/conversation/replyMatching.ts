@@ -1,4 +1,3 @@
-import { splitRewrite } from '@volant/shared/conversation/replyTags';
 
 /**
  * An ordered list item's number at the start of its line. Claude Code numbers a list nested in another "a.", "b.", … and one nested deeper "i.",
@@ -85,11 +84,9 @@ export function drawnLinks(text: string): string {
 /** A reply with no letters or digits, such as "👍", is keyed by its text without comments, spaces or ASCII punctuation instead. */
 const bareOf = (text: string): string => text.replace(/<!--[\s\S]*?-->/g, '').replace(/[\s!-/:-@[-`{-~]+/g, '');
 
-/** The key a reply's copies share; the rewrite tag does not count, so "[rewrite] 👍" and "[rewrite] 👎" differ. */
+/** The key a reply's copies share. */
 export function keyOf(text: string): string {
-  const body = splitRewrite(text).text;
-
-  return squash(body) || bareOf(body);
+  return squash(text) || bareOf(text);
 }
 
 const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;

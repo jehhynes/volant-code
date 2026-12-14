@@ -76,7 +76,7 @@ export const message = (id: string, ord: number, { answers, ...patch }: Partial<
 };
 /** The server's answer to `send`: the message it stored, open until its typing settles. */
 export const sendAnswer = (id: string, patch: Partial<MessageView> = {}): { message: MessageView } => ({ message: message(id, 100, { provisional: true, delivery: 'open', ...patch }) });
-export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null, ...patch });
+export const reply = (id: string, ord: number, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: 1_000 + ord, ord, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, withdrawn: false, unread: false, primaryResponse: null, ...patch });
 /**
  * A session's questions as the server sends them for its items: the ledger over them, with the dismissed keys and the questions carried past
  * retention given, and the drafts given.

@@ -100,8 +100,6 @@ const REPLY: Columns<ConversationReply> = {
   answers: optionalText,
   opening: text,
   source: oneOf<ConversationReply['source']>({ transcript: true, screen: true, stream: true }),
-  replaces: optionalText,
-  rewrittenBy: optionalText,
   withdrawn: flag,
   transcriptUuid: optionalText,
   seenAt: optionalNumber,
@@ -186,7 +184,7 @@ function given<T extends object>(patch: T): Partial<T> {
 const MESSAGE_PLACE = '(provisional = 1 AND withdrawn = 0)';
 const REPLY_PLACE = "(source <> 'transcript' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
-const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
+const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND kind <> 'note' AND opening <> ''";
 
 /** An item's place, as `MESSAGE_PLACE` and `REPLY_PLACE` compute it. */
 function placeOf(item: ConversationItem): number {
@@ -404,7 +402,7 @@ export class ConversationQueries implements ConversationStore {
 
   /** Adds a reply to a session's conversation, keeping the newest `CONVERSATION_RETENTION` items; false, storing nothing, for a session no longer stored. */
   addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>, apiMessage?: { id: string; blocks: ReplyBlock[] }): boolean {
-    const { id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid } = reply;
+    const { id, sessionId, workItemId, at, kind, answers, opening, source, withdrawn, transcriptUuid } = reply;
     if (this.#get('SELECT 1 FROM sessions WHERE id = :sessionId', { sessionId }) === undefined) {
       return false;
     }
@@ -412,7 +410,7 @@ export class ConversationQueries implements ConversationStore {
     this.#statements.insert(
       'replies',
       {
-        ...writeRow('replies', REPLY, { ord: this.#nextOrd(), id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse: reply.primaryResponse ?? null }),
+        ...writeRow('replies', REPLY, { ord: this.#nextOrd(), id, sessionId, workItemId, at, kind, answers, opening, source, withdrawn, transcriptUuid, primaryResponse: reply.primaryResponse ?? null }),
         ...(apiMessage === undefined ? {} : { apiMessageId: apiMessage.id, blocks: BLOCKS.write(apiMessage.blocks) }),
       },
     );
@@ -453,18 +451,9 @@ export class ConversationQueries implements ConversationStore {
     return this.#replies('SELECT * FROM replies WHERE id = ?', id)[0] ?? null;
   }
 
-  /** A session's newest replies, newest first; with `before`, only those before that reply in the conversation's order. */
-  latestReplies(sessionId: string, limit: number, before?: string): ConversationReply[] {
-    const found = before === undefined ? null : this.#get(`SELECT ${REPLY_PLACE} AS place, ord FROM replies WHERE id = ?`, before);
-
-    if (found === undefined) {
-      return [];
-    }
-
-    const cursor = found === null ? {} : { place: number.read(found['place'], 'replies', 'place'), ord: number.read(found['ord'], 'replies', 'ord') };
-    const older = found === null ? '' : `AND (${REPLY_PLACE} < :place OR (${REPLY_PLACE} = :place AND ord < :ord))`;
-
-    return this.#replies(`SELECT * FROM replies WHERE sessionId = :id ${older} ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT :limit`, { id: sessionId, limit, ...cursor });
+  /** A session's newest replies, newest first. */
+  latestReplies(sessionId: string, limit: number): ConversationReply[] {
+    return this.#replies(`SELECT * FROM replies WHERE sessionId = :id ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT :limit`, { id: sessionId, limit });
   }
 
   /**

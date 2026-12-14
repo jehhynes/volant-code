@@ -930,16 +930,16 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     append(user('u1', T0, 'Which port?'), assistant('a1', T0 + 1, 'Port 8765.'));
     conversation.readTranscript(fileOf(path));
-    conversation.readScreen(screen('● [rewrite] Port 8799.'));
+    conversation.readScreen(screen('● Port 8799.'));
     advance(300);
-    append(assistant('a2', T0 + 2, 'Port 8770.'), assistant('a3', T0 + 3, '[rewrite] Port 8799.'));
+    append(assistant('a2', T0 + 2, 'Port 8770.'), assistant('a3', T0 + 3, 'Port 8799.'));
     conversation.readTranscript(fileOf(path));
 
     expect(published()).toEqual([
       'publish transcript answers m-1: Port 8765.',
-      'publish screen answers m-1: [rewrite] Port 8799.',
+      'publish screen answers m-1: Port 8799.',
       'publish transcript answers m-1: Port 8770.',
-      'publish transcript r-2 answers m-1: [rewrite] Port 8799.',
+      'publish transcript r-2 answers m-1: Port 8799.',
     ]);
   });
 

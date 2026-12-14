@@ -184,7 +184,7 @@ export class RecordingLog implements SessionLog {
     this.calls.push({ publish: { ...copy, id } });
 
     if (existing === null) {
-      this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: copy.at, kind: 'reply', answers: copy.answers, opening: shown, source: copy.via, replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: copy.transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
+      this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: copy.at, kind: 'reply', answers: copy.answers, opening: shown, source: copy.via, withdrawn: false, transcriptUuid: copy.transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
       if (copy.apiMessage !== undefined) this.store.setApiMessage(id, copy.apiMessage.id, copy.apiMessage.blocks);
       return id;
     }
@@ -213,7 +213,7 @@ export class RecordingLog implements SessionLog {
     const id = `r-${this.store.replies.size + 1}`;
 
     this.calls.push({ note: text });
-    this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
+    this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });
     return id;
   }
 }

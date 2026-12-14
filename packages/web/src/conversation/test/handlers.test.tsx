@@ -12,7 +12,7 @@ const draw = (tree: ComponentChild): HTMLElement => {
   render(tree, host);
   return host;
 };
-const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. Port? {#port}\n   - A) 8765\n   - B) 9000', rewrittenBy: null, withdrawn: false, at: 10 }]);
+const ledger = questionLedger([{ type: 'reply', id: 'r1', kind: 'reply', opening: '1. Port? {#port}\n   - A) 8765\n   - B) 9000', withdrawn: false, at: 10 }]);
 const card = ledger.cards.get('reply:r1')!;
 const prompt = { id: 'p1', lines: ['Allow the edit?'], options: [{ key: '1', label: 'Yes', selected: true }] };
 

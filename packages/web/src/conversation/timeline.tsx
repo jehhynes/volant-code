@@ -113,7 +113,7 @@ interface ReplyCard {
  * What a reply draws: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
  * reply, so a fold opened or closed draws it again.
  */
-type ReplyProps = ReplyCard & { item: ReplyView; earlier: ReplyView | null; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null };
+type ReplyProps = ReplyCard & { item: ReplyView; open: ReadonlySet<string>; stamped: boolean; foldReplyDetails: boolean; latest: boolean; place: ReplyPlace | null };
 
 /**
  * A reply's Markdown, its pictures thumbnails read as its links open files (`replyPicture`); with no place, before the page has a key, none
@@ -123,7 +123,7 @@ function replyMarkdown(text: string, place: ReplyPlace | null) {
   return place === null ? renderReply(text) : renderReply(text, `${keyText(place.key)}\n${placeName(place)}`, (src) => replyPicture(place, src));
 }
 
-function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
+function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
   const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, mic: asked.mic }} />;
 
@@ -209,12 +209,6 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
             </div>
           </div>
         )}
-        {earlier === null ? null : (
-          <details class="fold" data-fold={`earlier:${item.id}`} open={opened.has(`earlier:${item.id}`)}>
-            <summary>Rewritten</summary>
-            <div class="was">{trusted(replyMarkdown(earlier.opening, place))}</div>
-          </details>
-        )}
       </MarkdownBody>
       <MetaLine marks={[item.provisional ? null : <CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />]} at={item.at} shown={shown} />
       {card}
@@ -231,12 +225,12 @@ const NONE: LedgerQuestion[] = [];
 const ownFolds = new WeakMap<ReplyView, ReadonlySet<string>>();
 
 /**
- * The folds of a reply that are open, by name: its rest, its rewrite and, for a reply with a card, its runs of questions (`withoutQuestions`); the
+ * The folds of a reply that are open, by name: its rest and, for a reply with a card, its runs of questions (`withoutQuestions`); the
  * same set as the last draw's while they are the same.
  */
 function foldsOf(open: ReadonlySet<string>, item: ReplyView, card: boolean): ReadonlySet<string> {
   const questions = `questions:reply:${item.id}:`;
-  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `short:${item.id}` || one === `earlier:${item.id}` || (card && one.startsWith(questions))));
+  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `short:${item.id}` || (card && one.startsWith(questions))));
   const before = ownFolds.get(item);
 
   if (before !== undefined && before.size === own.size && [...own].every((one) => before.has(one))) {
@@ -362,7 +356,7 @@ export interface TimelineData {
   readonly requestValues: ReadonlyMap<string, string>;
   /** The cards' mic (cardDictation.ts); null where the browser has no speech recognition. */
   readonly dictation: CardDictationState | null;
-  /** The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold), its rewrite (`earlier:`) and its runs of questions (`questions:`). */
+  /** The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold) and its runs of questions (`questions:`). */
   readonly open: ReadonlySet<string>;
   /** Where the replies' pictures are read, the same object while it stays; null before the page has a key or a work item. */
   readonly place: ReplyPlace | null;
@@ -428,10 +422,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
   const newest = [...entries].reverse().find((entry) => entry.type === 'reply' && entry.item.kind === 'reply');
   const latest = newest?.type === 'reply' ? newest.item.id : null;
   const foldReplyDetails = state.foldReplyDetails;
-  const replyRow = (item: ReplyView, earlier: ReplyView | null, shown: boolean, isLatest: boolean): VNode => {
+  const replyRow = (item: ReplyView, shown: boolean, isLatest: boolean): VNode => {
     const card = item.kind === 'reply' ? replyCard(`reply:${item.id}`, links, state, canAnswer) : NO_CARD;
 
-    return <KeptReply key={item.id} item={item} earlier={earlier} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} />;
+    return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} />;
   };
   const rows = entries.flatMap((entry) => {
     if (entry.type === 'artifact') {
@@ -457,7 +451,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />
       ) : (
-        replyRow(entry.item, entry.earlier, shown, entry.item.id === latest)
+        replyRow(entry.item, shown, entry.item.id === latest)
       );
 
     return divider === null ? [row] : [divider, row];

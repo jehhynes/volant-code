@@ -6,10 +6,9 @@ import { screenBlocks } from '../../terminal/screenReader.js';
 
 describe('reply matching', () => {
 
-  it('keys copies by letters and digits, without the rewrite tag, and a reply with none by its other characters', () => {
+  it('keys copies by letters and digits, and a reply with none by its other characters', () => {
     expect(keyOf('**Done**, see [tts.js](src/tts.js).')).toBe(keyOf('Done, see tts.js.'));
-    expect(keyOf('[rewrite] 👍')).not.toBe(keyOf('[rewrite] 👎'));
-    expect(keyOf('[rewrite] Yes.')).toBe('Yes');
+    expect(keyOf('👍')).not.toBe(keyOf('👎'));
   });
 
   it('keys a list by its items without their numbers, which the terminal draws as letters in a nested list', () => {

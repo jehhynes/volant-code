@@ -54,7 +54,7 @@ const message = (id: string, at: number, patch: Partial<ConversationMessage> = {
 });
 
 const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): Omit<ConversationReply, 'ord' | 'seenAt'> => ({
-  id, sessionId: 's1', workItemId: 1, at, kind: 'reply', answers: null, opening: id, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null, ...patch,
+  id, sessionId: 's1', workItemId: 1, at, kind: 'reply', answers: null, opening: id, source: 'transcript', withdrawn: false, transcriptUuid: null, ...patch,
 });
 
 describe('conversation row decoders', () => {
@@ -66,7 +66,7 @@ describe('conversation row decoders', () => {
   });
 
   it('reads a reply, a state, a checkpoint, a dismissal and an artifact without the columns their models lack', () => {
-    expect(decodeReply(REPLY_ROW)).toEqual({ ord: 8, id: 'r1', sessionId: 's1', workItemId: 1, at: 12, kind: 'reply', answers: 'm1', opening: 'Done.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'u1', seenAt: null, primaryResponse: 'Done.' });
+    expect(decodeReply(REPLY_ROW)).toEqual({ ord: 8, id: 'r1', sessionId: 's1', workItemId: 1, at: 12, kind: 'reply', answers: 'm1', opening: 'Done.', source: 'transcript', withdrawn: false, transcriptUuid: 'u1', seenAt: null, primaryResponse: 'Done.' });
     expect(decodeState(STATE_ROW)).toEqual({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, seenAt: 12 });
     // The page receives states in this key order, as before the decoder.
     expect(Object.keys(decodeState(STATE_ROW))).toEqual(['id', 'sessionId', 'workItemId', 'replyId', 'at', 'headline', 'body', 'seenAt']);

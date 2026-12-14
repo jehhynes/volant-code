@@ -9,7 +9,7 @@ import type { ArtifactTag, ReplyState } from '@volant/shared/conversation/replyT
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {
-  store: Pick<ConversationQueries, 'addMessage' | 'addReply' | 'latestMessageId' | 'latestReplies' | 'message' | 'messageByTranscriptUuid' | 'placeLast' | 'reply' | 'replyOfApiMessage' | 'setApiMessage' | 'setState' | 'state' | 'updateMessage' | 'updateReply'>;
+  store: Pick<ConversationQueries, 'addMessage' | 'addReply' | 'latestMessageId' | 'message' | 'messageByTranscriptUuid' | 'placeLast' | 'reply' | 'replyOfApiMessage' | 'setApiMessage' | 'setState' | 'state' | 'updateMessage' | 'updateReply'>;
   now(): number;
   newId(): string;
   onChange(change: ConversationChange): void;
@@ -44,7 +44,7 @@ export function settleDelivery(store: Pick<ConversationQueries, 'message' | 'upd
   return changed.flatMap((id) => store.message(id) ?? []);
 }
 
-/** Shared conversation storage, reply tags, states and rewrites. Native IDs make history replay idempotent. */
+/** Shared conversation storage, reply tags and states. Native IDs make history replay idempotent. */
 export class ConversationLog implements ConversationSink, SessionLog {
   /** The session's latest message, which a reply the sink reads answers. */
   #lastMessage: string | null;
@@ -78,11 +78,8 @@ export class ConversationLog implements ConversationSink, SessionLog {
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */
   publish({ text, at, via, replaces, answers, transcriptUuid, move = true, apiMessage, live }: ReplyCopy): string {
     const parsed = parseReply(text);
-    // What the reply shows: the copy and the stream's text after it; its state, artifacts and rewrite come from the copy alone.
+    // What the reply shows: the copy and the stream's text after it; its state and artifacts come from the copy alone.
     const shown = live === undefined || live === '' ? parsed : parseReply(`${text}\n\n${live}`);
-
-    // A reply that is only a state rewrites nothing: the view shows it on the History tab, not in the timeline.
-    parsed.rewrite &&= parsed.opening !== '';
     const existing = replaces === undefined ? null : this.deps.store.reply(replaces);
 
     if (existing !== null) {
@@ -111,19 +108,6 @@ export class ConversationLog implements ConversationSink, SessionLog {
       this.deps.store.updateReply(existing.id, patch);
       this.state(existing.id, via, parsed.state, patch.at);
       this.artifacts(existing.id, via, parsed.artifacts);
-
-      // A transcript copy can show a rewrite tag its screen copy had not drawn yet, and, now in its place, rewrites the reply before that place,
-      // which may not be the one its screen copy rewrote.
-      if (parsed.rewrite && (existing.replaces === null || (via === 'transcript' && move))) {
-        if (existing.replaces !== null) {
-          this.deps.store.updateReply(existing.replaces, { rewrittenBy: null });
-          this.deps.store.updateReply(existing.id, { replaces: null });
-          this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(existing.replaces)! });
-        }
-
-        this.rewrite(existing.id);
-      }
-
       this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(existing.id)! });
       return existing.id;
     }
@@ -138,8 +122,6 @@ export class ConversationLog implements ConversationSink, SessionLog {
       opening: shown.opening,
       primaryResponse: shown.primaryResponse,
       source: via,
-      replaces: null,
-      rewrittenBy: null,
       withdrawn: false,
       transcriptUuid,
     };
@@ -150,11 +132,6 @@ export class ConversationLog implements ConversationSink, SessionLog {
 
     this.state(reply.id, via, parsed.state, at);
     this.artifacts(reply.id, via, parsed.artifacts);
-
-    if (parsed.rewrite) {
-      this.rewrite(reply.id);
-    }
-
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(reply.id)! });
     return reply.id;
   }
@@ -196,22 +173,7 @@ export class ConversationLog implements ConversationSink, SessionLog {
     this.deps.onChange({ type: 'state', state: this.deps.store.state(id)! });
   }
 
-  /** A rewrite: it replaces the newest earlier reply that is not an aside, only a state, withdrawn, rewritten already or itself. */
-  protected rewrite(id: string): void {
-    const target = this.deps.store
-      .latestReplies(this.sessionId, 200, id)
-      .find((reply) => reply.id !== id && reply.kind === 'reply' && reply.opening !== '' && !reply.withdrawn && reply.rewrittenBy === null && reply.replaces !== id);
-
-    if (target === undefined) {
-      return;
-    }
-
-    this.deps.store.updateReply(target.id, { rewrittenBy: id });
-    this.deps.store.updateReply(id, { replaces: target.id });
-    this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(target.id)! });
-  }
-
-  /** A screen copy that was never a reply; a rewrite that was not one frees the reply it replaced. */
+  /** A screen copy that was never a reply. */
   withdraw(id: string): void {
     const reply = this.deps.store.reply(id);
 
@@ -219,14 +181,9 @@ export class ConversationLog implements ConversationSink, SessionLog {
       return;
     }
 
-    this.deps.store.updateReply(id, { withdrawn: true, replaces: null });
+    this.deps.store.updateReply(id, { withdrawn: true });
     this.deps.log(`session ${this.sessionId}: removed a reply read from the ${reply.source}, because its transcript did not confirm it`, 'debug');
     this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(id)! });
-
-    if (reply.replaces !== null) {
-      this.deps.store.updateReply(reply.replaces, { rewrittenBy: null });
-      this.deps.onChange({ type: 'reply', reply: this.deps.store.reply(reply.replaces)! });
-    }
   }
 
   /**
@@ -241,7 +198,7 @@ export class ConversationLog implements ConversationSink, SessionLog {
     }
 
     // A note that waits for its line sorts with the items not in the transcript yet, so it never shows above a reply still being written.
-    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid })) {
+    if (!this.deps.store.addReply({ id, sessionId: this.sessionId, workItemId: this.workItemId, at: this.deps.now(), kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', withdrawn: false, transcriptUuid })) {
       return id;
     }
 

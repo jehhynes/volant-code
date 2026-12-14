@@ -563,13 +563,10 @@ export function resolveAnswers(message: string, open: readonly OpenQuestion[], c
 /** A conversation item as `questionLedger` reads it: a message with its text and stored answers, or a reply with the text a card is drawn from. */
 export type LedgerItem =
   | { type: 'message'; id: string; text: string; withdrawn: boolean; delivery?: string | null; provisional?: boolean; at: number; answers?: StoredAnswer[] | null }
-  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; rewrittenBy: string | null; withdrawn: boolean; at: number };
+  | { type: 'reply'; id: string; kind: 'reply' | 'aside' | 'note'; opening: string; withdrawn: boolean; at: number };
 
-/**
- * A question whose reply retention deleted, kept with how it stood (`carriedQuestions`), so the ledger of the items after it starts from it:
- * `rewrittenBy` names the reply that rewrites its own, while that rewrite is not read yet.
- */
-export type CarriedQuestion = LedgerQuestion & { rewrittenBy: string | null };
+/** A question whose reply retention deleted, kept with how it stood (`carriedQuestions`), so the ledger of the items after it starts from it. */
+export type CarriedQuestion = LedgerQuestion;
 
 export interface QuestionLedger {
   cards: Map<string, LedgerCard>;
@@ -582,8 +579,7 @@ export interface QuestionLedger {
 
 /**
  * What a conversation's oldest items leave for the items after them once retention deletes them: each question that is still open,
- * dismissed with no answer message telling the session yet (`untold`), or waiting for the rewrite of its reply, as `questionLedger` leaves it
- * over `carried` and these items. A dismissal made after one of these items applies after it, and one placed by its time, with no item or one
+ * or dismissed with no answer message telling the session yet (`untold`), as `questionLedger` leaves it over `carried` and these items. A dismissal made after one of these items applies after it, and one placed by its time, with no item or one
  * already deleted, applies before the first of them made after it, as over the whole conversation; one made after an item still kept
  * (`later`), or after all of these, is left for the items after.
  */
@@ -599,25 +595,10 @@ export function carriedQuestions(
   const ids = new Set(items.map((item) => item.id));
   const dismissed = (options.dismissed ?? []).filter((one) => (one.after !== null && ids.has(one.after)) || one.after === null || options.later?.(one.after) !== true);
   const ledger = questionLedger(items, { dismissed, carried: options.carried ?? [], continues: true });
-  // A rewrite still to come, by the reply it rewrites.
-  const rewrites = new Map<string, string>();
-
-  for (const was of options.carried ?? []) {
-    if (was.rewrittenBy !== null && !ids.has(was.rewrittenBy)) {
-      rewrites.set(was.replyId, was.rewrittenBy);
-    }
-  }
-
-  for (const item of items) {
-    if (item.type === 'reply' && item.rewrittenBy !== null && !ids.has(item.rewrittenBy)) {
-      rewrites.set(item.id, item.rewrittenBy);
-    }
-  }
 
   return [...ledger.cards.values()]
     .flatMap((card) => card.questions)
-    .map((one) => ({ ...one, rewrittenBy: rewrites.get(one.replyId) ?? null }))
-    .filter((one) => one.state === 'open' || (one.state === 'dismissed' && options.untold?.has(one.key) === true) || one.rewrittenBy !== null);
+    .filter((one) => one.state === 'open' || (one.state === 'dismissed' && options.untold?.has(one.key) === true));
 }
 
 /** The key of a reply's question. */
@@ -630,8 +611,7 @@ function counts(item: Extract<LedgerItem, { type: 'message' }>): boolean {
 
 /**
  * Each question of a conversation and its state (design § 5.2), from its items in conversation order. A reply asks its questions open; a later
- * reply's `[withdraw: …]` withdraws them, its question with the same slug replaces an open one, and a `[rewrite]` reply carries over the
- * questions of the reply it rewrites that it asks again, as they stood, and withdraws the rest. A message answers questions by the links stored
+ * reply's `[withdraw: …]` withdraws them, and its question with the same slug replaces an open one. A message answers questions by the links stored
  * on it, or, for one stored without them, by its text against the questions open at that point (`resolveAnswers`). A message that answers
  * nothing changes nothing. `dismissed` holds the keys the operator dismissed.
  */
@@ -689,11 +669,8 @@ export function questionLedger(
       }
     }
   };
-  // The questions of a reply a later rewrite replaced, by the rewrite's ID.
-  const rewritten = new Map<string, LedgerQuestion[]>();
-
   // Carried questions come before every item, as they stood when their replies were deleted.
-  for (const { rewrittenBy, ...was } of options.carried ?? []) {
+  for (const was of options.carried ?? []) {
     const one: LedgerQuestion = { ...was, answer: was.answer === null ? null : { ...was.answer } };
     const card = cards.get(one.card) ?? { key: one.card, replyId: one.replyId, questions: [] };
 
@@ -703,10 +680,6 @@ export function questionLedger(
 
     if (one.state === 'open') {
       open.push(one);
-    }
-
-    if (rewrittenBy !== null) {
-      rewritten.set(rewrittenBy, [...(rewritten.get(rewrittenBy) ?? []), one]);
     }
   }
 
@@ -763,25 +736,13 @@ export function questionLedger(
 
     const asked = parseQuestions(item.opening);
     const card: LedgerCard = { key: `reply:${item.id}`, replyId: item.id, questions: [] };
-    const carried = rewritten.get(item.id) ?? [];
-
-    rewritten.delete(item.id);
 
     for (const question of asked) {
       const key = questionKey(item.id, question.slug);
       const one: LedgerQuestion = { key, card: card.key, replyId: item.id, question, state: 'open', answer: null, reason: null, replacedBy: null };
-      const earlier = carried.find((was) => was.question.slug === question.slug);
 
       card.questions.push(one);
       questions.set(key, one);
-
-      // A rewrite keeps the state the question had in the reply it rewrote.
-      if (earlier !== undefined && earlier.state !== 'open' && earlier.state !== 'replaced') {
-        one.state = earlier.state;
-        one.answer = earlier.answer;
-        one.reason = earlier.reason;
-        continue;
-      }
 
       for (const was of open.filter((other) => other.question.slug === question.slug)) {
         was.state = 'replaced';
@@ -792,20 +753,8 @@ export function questionLedger(
       open.push(one);
     }
 
-    for (const was of carried) {
-      if (was.state === 'open') {
-        was.state = 'withdrawn';
-        was.reason = 'The reply that asked it was rewritten.';
-        close(was);
-      }
-    }
-
     if (card.questions.length > 0) {
       cards.set(card.key, card);
-    }
-
-    if (item.rewrittenBy !== null) {
-      rewritten.set(item.rewrittenBy, card.questions);
     }
   }
 

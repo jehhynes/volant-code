@@ -45,10 +45,10 @@ describe('the timeline view (timelineView.ts)', () => {
     const { panel, view, draws } = build();
     const fold = panel.appendChild(document.createElement('details'));
 
-    fold.dataset['fold'] = 'earlier:r1';
+    fold.dataset['fold'] = 'questions:reply:r1:0';
     fold.open = true;
     fold.dispatchEvent(new Event('toggle'));
-    expect([...view.data().open]).toEqual(['earlier:r1']);
+    expect([...view.data().open]).toEqual(['questions:reply:r1:0']);
     fold.open = false;
     fold.dispatchEvent(new Event('toggle'));
     expect([...view.data().open]).toEqual([]);

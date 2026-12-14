@@ -20,44 +20,22 @@ export function shownSpans(state: { readonly scope: ScopeView | null }): readonl
   return spans ?? null;
 }
 
-/** A row of the timeline: a message, a reply with the reply it rewrote, or an artifact where it was last written. */
-export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message' }> } | { type: 'reply'; item: ReplyView; earlier: ReplyView | null } | { type: 'artifact'; artifact: ArtifactView };
+/** A row of the timeline: a message, a reply, or an artifact where it was last written. */
+export type Entry = { type: 'message'; item: Extract<ItemView, { type: 'message' }> } | { type: 'reply'; item: ReplyView } | { type: 'artifact'; artifact: ArtifactView };
 
 /**
- * The timeline: withdrawn items and replies that are only a state left out, a rewrite in the place of the reply it rewrote, and each artifact
- * written or announced since the oldest item shown, and within `spans`, after the last item from no later than the later of its write and its
+ * The timeline: withdrawn items and replies that are only a state left out, and each artifact written or announced since the oldest item shown, and within `spans`, after the last item from no later than the later of its write and its
  * announcement, so a file written last week and announced today shows today. A session's spans are when it was its work item's session
  * (`shownSpans`), so an artifact shows only in the timeline of the session current then.
  */
 export function timeline(items: readonly ItemView[], artifacts: readonly ArtifactView[], spans: readonly CurrentSpan[] | null = null): Entry[] {
   const within = (at: number): boolean => spans === null || spans.some((span) => at >= span.from && at < (span.to ?? Infinity));
-  const replies = new Map(items.filter((item): item is ReplyView => item.type === 'reply' && !item.withdrawn).map((reply) => [reply.id, reply]));
-  const placed = new Set<string>();
   const entries: Entry[] = [];
 
   for (const item of items) {
-    if (item.type === 'message') {
-      if (!item.withdrawn) {
-        entries.push({ type: 'message', item });
-      }
-
-      continue;
+    if (!item.withdrawn && !(item.type === 'reply' && item.kind === 'reply' && item.opening.trim() === '')) {
+      entries.push(item.type === 'message' ? { type: 'message', item } : { type: 'reply', item });
     }
-
-    if (item.withdrawn || placed.has(item.id) || (item.kind === 'reply' && item.opening.trim() === '' && item.rewrittenBy === null)) {
-      continue;
-    }
-
-    let shown = item;
-    let earlier: ReplyView | null = null;
-
-    for (let next = replies.get(shown.rewrittenBy ?? ''); next !== undefined && !placed.has(next.id); next = replies.get(shown.rewrittenBy ?? '')) {
-      earlier = shown;
-      shown = next;
-      placed.add(next.id);
-    }
-
-    entries.push({ type: 'reply', item: shown, earlier });
   }
 
   const placedAt = (artifact: ArtifactView): number => Math.max(artifact.updatedAt, artifact.announcedAt ?? 0);

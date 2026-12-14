@@ -20,7 +20,7 @@ const NEW = [
   '   - B) Build it directly',
 ].join('\n');
 
-const reply = (id: string, opening: string, patch: Partial<Extract<LedgerItem, { type: 'reply' }>> = {}): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, rewrittenBy: null, withdrawn: false, at: 10, ...patch });
+const reply = (id: string, opening: string, patch: Partial<Extract<LedgerItem, { type: 'reply' }>> = {}): LedgerItem => ({ type: 'reply', id, kind: 'reply', opening, withdrawn: false, at: 10, ...patch });
 
 describe('a card\'s draft and stepper (design § 6)', () => {
   const ledger = questionLedger([reply('r1', NEW)]);

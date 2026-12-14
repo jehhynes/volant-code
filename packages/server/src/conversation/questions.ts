@@ -247,7 +247,7 @@ export class Questions implements HelloPart, ConversationQuestions {
   view(sessionId: string, ledger: QuestionLedger = this.ledger(sessionId)): QuestionsView {
     const drafts = this.#draftsOf(sessionId);
 
-    // A pick for a question asked again, by a rewrite or the same slug, moves to the new question when its options' labels match (design § 8).
+    // A pick for a question asked again by the same slug moves to the new question when its options' labels match (design § 8).
     for (const [key, draft] of [...drafts]) {
       for (const [slug, pick] of Object.entries(draft.picks)) {
         const was = ledger.questions.get(`${key}#${slug}`);

@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): Omit<ConversationReply, 'ord' | 'seenAt'> => ({
-  id, sessionId: 's1', workItemId: 1, at, kind: 'reply', answers: null, opening: id, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null, ...patch,
+  id, sessionId: 's1', workItemId: 1, at, kind: 'reply', answers: null, opening: id, source: 'transcript', withdrawn: false, transcriptUuid: null, ...patch,
 });
 
 /** A reply with no primary response, as the store keeps it. */
@@ -71,7 +71,7 @@ describe('conversation store', () => {
     step(() => store.conversations.updateMessage('m1', { delivery: 'sent' }));
     step(() => store.conversations.placeLast('m1'));
     step(() => store.conversations.addReply(reply('r1', 20)));
-    step(() => store.conversations.updateReply('r1', { rewrittenBy: 'r2' }));
+    step(() => store.conversations.updateReply('r1', { opening: 'Changed.' }));
     step(() => store.conversations.addDismissal('s1', 'r1', 'port-choice', 30));
     step(() => store.conversations.reportDismissals('s1', [{ replyId: 'r1', slug: 'port-choice' }], 'm1'));
     step(() => store.conversations.unreportDismissals('s1', 'm1'));
@@ -191,8 +191,8 @@ describe('conversation store', () => {
     // A cursor that is gone, or another session's, has nothing before it.
     expect(store.conversations.conversation('s1', 'deleted', 5)).toEqual({ items: [], more: false });
     expect(store.conversations.conversation('s2', 'r2', 5)).toEqual({ items: [], more: false });
-    store.conversations.updateReply('r1', { rewrittenBy: 'r2', withdrawn: true });
-    expect(store.conversations.reply('r1')).toMatchObject({ rewrittenBy: 'r2', withdrawn: true });
+    store.conversations.updateReply('r1', { opening: 'Changed.', withdrawn: true });
+    expect(store.conversations.reply('r1')).toMatchObject({ opening: 'Changed.', withdrawn: true });
     expect(store.conversations.latestReplies('s1', 1).map((one) => one.id)).toEqual(['r2']);
     expect(store.conversations.latestMessageId('s1')).toBe('m1');
     expect(store.conversations.hasTranscriptEntry('s1', 'u')).toBe(true);
@@ -245,11 +245,8 @@ describe('conversation store', () => {
     expect(ids(false)).toEqual(['r1', 'r2', 'screen']);
     expect(store.conversations.conversation('s1', 'screen', 1, false)).toMatchObject({ items: [{ id: 'r2' }], more: true });
 
-    // A rewrite's target is a reply before it; a screen copy still waiting comes after every transcript reply.
-    expect(store.conversations.latestReplies('s1', 10, 'r2').map((one) => one.id)).toEqual(['dead', 'r1']);
-    expect(store.conversations.latestReplies('s1', 10, 'screen').map((one) => one.id)).toEqual(['r2', 'dead', 'r1']);
+    // A screen copy still waiting comes after every transcript reply.
     expect(store.conversations.latestReplies('s1', 10).map((one) => one.id)).toEqual(['screen', 'r2', 'dead', 'r1']);
-    expect(store.conversations.latestReplies('s1', 10, 'unknown')).toEqual([]);
   });
 
   it(`keeps a session's newest ${CONVERSATION_RETENTION} items, and deletes a work item's conversation with it`, () => {
@@ -343,10 +340,9 @@ describe('conversation store', () => {
 
     store.conversations.addReply(reply('r1', 1));
     store.conversations.addReply(reply('r2', 2));
-    // Neither a withdrawn screen copy, a rewritten reply, a status-only reply, a note nor another session's reply counts.
+    // Neither a withdrawn screen copy, a status-only reply, a note nor another session's reply counts.
     store.conversations.addReply(reply('gone', 3, { source: 'screen', withdrawn: true }));
-    store.conversations.addReply(reply('old', 4, { rewrittenBy: 'new' }));
-    store.conversations.addReply(reply('new', 5, { replaces: 'old' }));
+    store.conversations.addReply(reply('new', 5));
     store.conversations.addReply(reply('only-status', 6, { opening: '' }));
     store.conversations.addReply(reply('note', 7, { kind: 'note' }));
     store.conversations.addReply(reply('aside', 8, { kind: 'aside' }));

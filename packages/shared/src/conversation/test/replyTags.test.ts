@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isRewriteLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitState, startsArtifactLine, stateParts, stripAside } from '../replyTags.js';
+import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitState, startsArtifactLine, stateParts, stripAside } from '../replyTags.js';
 
 describe('screen tag lines', () => {
   it.each([
-    ['[rewrite]', isRewriteLine],
     ['[state]', isStateLine],
     ['[status]', isStateLine],
     ['[details]', isDetailsLine],
@@ -28,21 +27,23 @@ describe('screen tag lines', () => {
 });
 
 describe('reply tags', () => {
-  it('reads an aside and a rewrite only at the very start, the aside after a rewrite tag', () => {
+  it('reads an aside only at the very start', () => {
     expect(stripAside('[aside] Still working.')).toEqual({ aside: true, text: 'Still working.' });
-    expect(stripAside('[rewrite] [aside] x')).toEqual({ aside: true, text: '[rewrite] x' });
     expect(stripAside('`[aside]` marks filler.')).toEqual({ aside: false, text: '`[aside]` marks filler.' });
-    expect(splitRewrite('[rewrite]\nBoth answers.')).toEqual({ rewrite: true, text: 'Both answers.' });
-    expect(splitRewrite('`[rewrite]` is the syntax.').rewrite).toBe(false);
-    expect(splitRewrite('Use [rewrite] then.').rewrite).toBe(false);
+    expect(stripAside('Use [aside] then.')).toEqual({ aside: false, text: 'Use [aside] then.' });
   });
 
-  it('parses a reply into its kind, rewrite, text and status, keeps any other bracketed word as text', () => {
-    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', rewrite: true, opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', artifacts: [] });
-    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', rewrite: false, opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', artifacts: [] });
-    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', rewrite: false, opening: 'Reading files.', state: null, primaryResponse: null, artifacts: [] });
-    expect(parseReply('[rewrite] Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', rewrite: true, opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, primaryResponse: 'Fixed.', artifacts: [] });
-    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', rewrite: false, opening: '', state: { headline: 'All green.', body: null }, primaryResponse: null, artifacts: [] });
+  it('parses a reply into its kind, text and status, keeps any other bracketed word as text', () => {
+    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', artifacts: [] });
+    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', opening: 'Reading files.', state: null, primaryResponse: null, artifacts: [] });
+    expect(parseReply('Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, primaryResponse: 'Fixed.', artifacts: [] });
+    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', opening: '', state: { headline: 'All green.', body: null }, primaryResponse: null, artifacts: [] });
+  });
+
+  it("drops the [rewrite] tag an earlier session's reply opens with, and keeps one anywhere else as text", () => {
+    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', artifacts: [] });
+    expect(parseReply('[rewrite]\n[aside] Reading files.')).toMatchObject({ kind: 'aside', opening: 'Reading files.' });
+    expect(parseReply('Use `[rewrite]` then.').opening).toBe('Use `[rewrite]` then.');
   });
 
   it('takes the primary response before a [details] line, and with none the whole reply', () => {
@@ -104,7 +105,6 @@ describe('reply tags', () => {
 
   it('tells a tag or comment still being drawn', () => {
     expect(endsInOpenTag('Done. [asi')).toBe(true);
-    expect(endsInOpenTag('Done. [rewr')).toBe(true);
     expect(endsInOpenTag('Done.\n[sta')).toBe(true);
     expect(endsInOpenTag('Done. [deta')).toBe(true);
     expect(endsInOpenTag('Done. <!--x')).toBe(true);

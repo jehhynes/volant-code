@@ -35,9 +35,9 @@ const cell = (fg: { rgb?: number; palette?: number }, dim = false): Cell => ({
 
 describe('screen blocks', () => {
   it('reads a reply block once something is drawn after it, joining wrapped lines and keeping list items and tags apart', () => {
-    const lines = ['● [rewrite]', '  The fix is in, and the', '  tests pass.', '  - one', '  - two', '', '> '];
+    const lines = ['● Fixed.', '  [details]', '  The fix is in, and the', '  tests pass.', '  - one', '  - two', '', '> '];
 
-    expect(screenBlocks(lines, all)).toEqual(['[rewrite]\nThe fix is in, and the tests pass.\n- one\n- two']);
+    expect(screenBlocks(lines, all)).toEqual(['Fixed.\n[details]\nThe fix is in, and the tests pass.\n- one\n- two']);
     // Still being drawn: nothing follows it.
     expect(screenBlocks(lines.slice(0, 5), all)).toEqual([]);
   });

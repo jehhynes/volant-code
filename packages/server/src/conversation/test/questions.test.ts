@@ -35,7 +35,7 @@ describe('Questions', { timeout: 20_000 }, () => {
   describe('question cards', () => {
     const ASK = 'Two decisions:\n\n1. **Port.** Which port? {#port-choice}\n   - A) 8765 (recommended) — the default.\n   - B) 8799 — free on this machine.\n2. Keep the old route? {#keep-route}\n   - A) Keep it\n   - B) Remove it';
     const ask = (store: Store, id = 'q1', opening = ASK) =>
-      store.conversations.addReply({ id, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'reply', answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
+      store.conversations.addReply({ id, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'reply', answers: null, opening, source: 'transcript', withdrawn: false, transcriptUuid: id });
     const card = (patch: Record<string, unknown> = {}) => ({ card: 'reply:q1', slug: 'port-choice', letters: ['B'], other: '', ...patch });
     const setupCards = () => {
       const context = setupSend();
@@ -254,7 +254,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(questions.view('s2').carried).toEqual([]);
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
-        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
+        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', withdrawn: false, transcriptUuid: `a${index}` });
       }
 
       expect(store.conversations.reply('q1')).toBeNull();
@@ -294,7 +294,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect((await cardDismissVia(questions, { pageKey: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
-        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
+        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', withdrawn: false, transcriptUuid: `a${index}` });
       }
 
       expect(store.conversations.reply('q1')).toBeNull();
@@ -336,7 +336,7 @@ describe('Questions', { timeout: 20_000 }, () => {
       expect(store.conversations.message(first.id)?.delivery).toBe('open');
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
-        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
+        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', withdrawn: false, transcriptUuid: `a${index}` });
       }
 
       expect(store.conversations.reply('q1')).toBeNull();

@@ -8,13 +8,13 @@ describe('readSnapshot', () => {
   it("reads every line, scrollback included, with inline code in backticks and each bullet's colour", async () => {
     const data = [
       `${rgb(0x4eba65)}●${RESET} Bash(npm test)`,
-      `${rgb(0xffffff)}●${RESET} The ${rgb(0xb1b9f9)}[rewrite]${RESET} rule is set.`,
+      `${rgb(0xffffff)}●${RESET} The ${rgb(0xb1b9f9)}[details]${RESET} rule is set.`,
       '',
       '> ',
     ].join('\r\n');
     const read = await readSnapshot({ data, cols: 60, rows: 3 });
 
-    expect(read.lines.slice(0, 4)).toEqual(['● Bash(npm test)', '● The `[rewrite]` rule is set.', '', '>']);
+    expect(read.lines.slice(0, 4)).toEqual(['● Bash(npm test)', '● The `[details]` rule is set.', '', '>']);
     expect(read.bullets.slice(0, 2)).toEqual([false, true]);
     expect({ cols: read.cols, rows: read.rows }).toEqual({ cols: 60, rows: 3 });
   });

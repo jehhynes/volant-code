@@ -43,7 +43,6 @@ export interface ReplyView {
   kind: 'reply' | 'aside' | 'note';
   answers: string | null;
   opening: string;
-  rewrittenBy: string | null;
   withdrawn: boolean;
   unread: boolean;
   primaryResponse: string | null;

@@ -478,6 +478,7 @@ export const SCHEMA = `
     answers TEXT,
     opening TEXT NOT NULL,
     source TEXT NOT NULL,
+    -- Unused: no reply rewrites another any more; kept because the schema has no migration to drop it.
     replaces TEXT,
     rewrittenBy TEXT,
     withdrawn INTEGER NOT NULL DEFAULT 0,

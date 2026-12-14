@@ -6,7 +6,6 @@ import { migrated } from '../../test/migrated.js';
 
 class Screen extends ConversationLog {
   screen(text: string): string { return this.publish({ text, at: 5, via: 'screen', answers: null, transcriptUuid: null }); }
-  remove(id: string): void { this.withdraw(id); }
 }
 
 describe('ConversationLog native entries', () => {
@@ -61,39 +60,7 @@ describe('ConversationLog native entries', () => {
     store.close();
   });
 
-  it('rewrites the latest eligible reply and restores it when the screen rewrite is withdrawn', () => {
-    const store = migrated.open();
-    storeOwners(store, [1], { s1: 1 });
-    let id = 0;
-    const changes: ConversationChange[] = [];
-    const log = new Screen('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: change => changes.push(change) });
-    log.screen('First answer.');
-    const original = log.screen('Second answer.');
-    log.screen('[aside] Checking.');
-    log.screen('[state]\nReady.');
-    log.remove(log.screen('Unconfirmed answer.'));
-    changes.length = 0;
-
-    const rewrite = log.screen('[rewrite] Corrected answer.');
-    expect(store.conversations.reply(original)?.rewrittenBy).toBe(rewrite);
-    expect(store.conversations.reply(rewrite)?.replaces).toBe(original);
-    expect(changes).toEqual(expect.arrayContaining([
-      { type: 'reply', reply: expect.objectContaining({ id: original, rewrittenBy: rewrite }) },
-      { type: 'reply', reply: expect.objectContaining({ id: rewrite, replaces: original }) },
-    ]));
-
-    changes.length = 0;
-    log.remove(rewrite);
-    expect(store.conversations.reply(rewrite)).toMatchObject({ withdrawn: true, replaces: null });
-    expect(store.conversations.reply(original)).toMatchObject({ withdrawn: false, rewrittenBy: null });
-    expect(changes).toEqual(expect.arrayContaining([
-      { type: 'reply', reply: expect.objectContaining({ id: rewrite, withdrawn: true, replaces: null }) },
-      { type: 'reply', reply: expect.objectContaining({ id: original, rewrittenBy: null }) },
-    ]));
-    store.close();
-  });
-
-  it("rewrites the reply before a moved transcript copy's place, not the one its screen copy rewrote, and logs a withdrawn screen copy", () => {
+  it("shows a reply an earlier session opened with [rewrite] as a reply of its own, without the tag, and logs a withdrawn screen copy", () => {
     const store = migrated.open();
     storeOwners(store, [1], { s1: 1 });
     let id = 0;
@@ -102,21 +69,16 @@ describe('ConversationLog native entries', () => {
     const copy = { answers: null, transcriptUuid: null };
 
     const first = log.publish({ ...copy, text: 'Port 8765.', at: 1, via: 'transcript' });
-    const rewrite = log.publish({ ...copy, text: '[rewrite] Port 8799.', at: 2, via: 'screen' });
-    expect(store.conversations.reply(first)?.rewrittenBy).toBe(rewrite);
-
-    const second = log.publish({ ...copy, text: 'Port 8770.', at: 3, via: 'transcript' });
-    log.publish({ ...copy, text: '[rewrite] Port 8799.', at: 4, via: 'transcript', replaces: rewrite });
-    expect(store.conversations.reply(first)?.rewrittenBy).toBeNull();
-    expect(store.conversations.reply(second)?.rewrittenBy).toBe(rewrite);
-    expect(store.conversations.reply(rewrite)).toMatchObject({ replaces: second, opening: 'Port 8799.', source: 'transcript' });
+    const later = log.publish({ ...copy, text: '[rewrite] Port 8799.', at: 2, via: 'transcript' });
+    expect(store.conversations.reply(first)).toMatchObject({ opening: 'Port 8765.', withdrawn: false });
+    expect(store.conversations.reply(later)).toMatchObject({ opening: 'Port 8799.', withdrawn: false });
 
     log.withdraw(log.publish({ ...copy, text: 'Not a reply.', at: 5, via: 'screen' }));
     expect(logs).toEqual(['session s1: removed a reply read from the screen, because its transcript did not confirm it']);
     store.close();
   });
 
-  it("takes a status from a reply's transcript copy, never its screen copy, and a reply that is only a status rewrites nothing", () => {
+  it("takes a status from a reply's transcript copy, never its screen copy, and a reply that is only a status shows no text", () => {
     const store = migrated.open();
     storeOwners(store, [1], { s1: 1 });
     let id = 0;
@@ -132,9 +94,8 @@ describe('ConversationLog native entries', () => {
     expect(store.conversations.latestState('s1')).toMatchObject({ id: `st-${reply}`, replyId: reply, at: 100, headline: 'Where it stands', body: '- All green.' });
     expect(changes.filter((change) => change.type === 'state')).toHaveLength(1);
 
-    const only = log.publish({ ...copy, text: '[rewrite]\n[state]\nNext: ship it.', at: 200, via: 'transcript' });
-    expect(store.conversations.reply(only)).toMatchObject({ opening: '', replaces: null });
-    expect(store.conversations.reply(reply)?.rewrittenBy).toBeNull();
+    const only = log.publish({ ...copy, text: '[state]\nNext: ship it.', at: 200, via: 'transcript' });
+    expect(store.conversations.reply(only)).toMatchObject({ opening: '' });
     expect(store.conversations.latestState('s1')?.headline).toBe('Next: ship it.');
     store.close();
   });

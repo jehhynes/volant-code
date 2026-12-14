@@ -1,31 +1,17 @@
 /**
  * The tags a reply can carry. The screen
- * draws inline code without its backticks, so the screen reader puts them back (`lineText`), and a quoted tag such as "the `[rewrite]` rule"
+ * draws inline code without its backticks, so the screen reader puts them back (`lineText`), and a quoted tag such as "the `[aside]` rule"
  * is never the tag.
  */
 
 /**
- * An aside: text Claude wrote only because the harness demanded visible output, shown dimmed. Tagged `[aside]` at the very start of the reply,
- * after any rewrite tag; returns the text without the tag.
+ * An aside: text Claude wrote only because the harness demanded visible output, shown dimmed. Tagged `[aside]` at the very start of the reply;
+ * returns the text without the tag.
  */
 export function stripAside(raw: string): { aside: boolean; text: string } {
-  const trimmed = raw.trimStart();
-  const head = /^(?:\[rewrite\]\s*)?/i.exec(trimmed)![0];
-  const lead = /^\[aside\][ \t]*/i.exec(trimmed.slice(head.length));
+  const lead = /^\s*\[aside\][ \t]*/i.exec(raw);
 
-  return lead === null ? { aside: false, text: raw.trim() } : { aside: true, text: (head + trimmed.slice(head.length + lead[0].length)).trim() };
-}
-
-const REWRITE = /^\s*\[rewrite\](?=\s|$)/i;
-
-/** A line that is only the rewrite tag, kept apart when the screen's wrapped lines are joined. */
-export const isRewriteLine = (line: string): boolean => /^ {0,3}\[rewrite\][ \t]*$/i.test(line);
-
-/** Whether the text opens with the rewrite tag, and the text without it. */
-export function splitRewrite(text: string): { rewrite: boolean; text: string } {
-  const match = REWRITE.exec(text);
-
-  return match === null ? { rewrite: false, text } : { rewrite: true, text: text.slice(match[0].length).trim() };
+  return { aside: lead !== null, text: raw.slice(lead?.[0].length ?? 0).trim() };
 }
 
 /** The `[state]` line, or `[status]`, which earlier sessions write: up to three spaces in, since four or more make an indented code block. */
@@ -166,10 +152,9 @@ function codeRanges(text: string): Array<[number, number]> {
   return ranges;
 }
 
-/** A reply's parts: an aside or a reply, whether it rewrites the previous reply, its text without the tags, and the state it carries. */
+/** A reply's parts: an aside or a reply, its text without the tags, and the state it carries. */
 export interface ParsedReply {
   kind: 'reply' | 'aside';
-  rewrite: boolean;
   /** Empty for a reply that is only a state. */
   opening: string;
   state: ReplyState | null;
@@ -351,15 +336,15 @@ export function splitHeard(text: string): { heard: HeardTag[]; text: string } {
 export function parseReply(text: string): ParsedReply {
   const { artifacts, text: untagged } = splitArtifacts(text);
   const { reply, state } = splitState(untagged);
-  const { aside, text: unaside } = stripAside(reply);
-  const { rewrite, text: rewritten } = splitRewrite(unaside);
-  const { text: unheard } = splitHeard(rewritten);
+  // Earlier sessions could open a reply with `[rewrite]`, which is no longer read and is dropped.
+  const { aside, text: unaside } = stripAside(reply.replace(/^\s*\[rewrite\](?=\s|$)/i, ''));
+  const { text: unheard } = splitHeard(unaside);
   const { primary, text: body } = splitPrimary(unheard);
 
-  return { kind: aside ? 'aside' : 'reply', rewrite: rewrite && !aside, opening: body.trim(), state, primaryResponse: aside ? null : primary, artifacts };
+  return { kind: aside ? 'aside' : 'reply', opening: body.trim(), state, primaryResponse: aside ? null : primary, artifacts };
 }
 
-const TAG_WORDS = ['aside', 'rewrite', 'state', 'status', 'details', 'artifact'];
+const TAG_WORDS = ['aside', 'state', 'status', 'details', 'artifact'];
 
 /**
  * Whether the text's last line ends in a tag or an HTML comment still being drawn, such as "Done. <!--as" or "[asi": read now, it would be
