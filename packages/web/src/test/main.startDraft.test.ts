@@ -152,8 +152,9 @@ describe("a not-started work item's start draft", () => {
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
     expect(root.querySelector('#note .start-strip')?.textContent).toContain('Fix #1.');
     await click('#composer [data-action="model-picker"]');
-    // The test's page is phone-sized, so the selector opens as a sheet, which a pick closes.
+    // The test's page is phone-sized, so the selector opens as a sheet, which a pick leaves open and Done closes.
     await click('.mp-sheet .mp-row[data-model="opus-9"]');
+    await click('.mp-sheet .dialog-button.primary');
     expect(root.querySelector('.mp-sheet')).toBeNull();
     await type('Keep it small.');
     await click('#composer .send');

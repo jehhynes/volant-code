@@ -300,7 +300,9 @@ describe('Settings playbooks', () => {
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toMatchObject({ harness: 'codex', model: 'gpt-6.1' });
 
-    // The list opens on the harness the playbook chose; Claude, which lists no models here, says how to name one.
+    // Opened again, the list opens on the harness the playbook chose; Claude, which lists no models here, says how to name one.
+    chooser().click();
+    await settle();
     chooser().click();
     await settle();
     expect(host.querySelector('[data-path="playbook.model"] .mp-tabs [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
