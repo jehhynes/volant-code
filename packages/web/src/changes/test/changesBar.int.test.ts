@@ -117,8 +117,8 @@ describe('the Changes bar in a real browser', () => {
       return {
         head: element.querySelector('.range-head')!.textContent,
         rows: [...element.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].map((row) => ({
-          name: row.querySelector('.menu-option-text')!.textContent,
-          nameFits: row.querySelector('.menu-option-text')!.scrollWidth <= Math.ceil(row.querySelector('.menu-option-text')!.getBoundingClientRect().width),
+          name: row.querySelector('.title')!.textContent,
+          nameFits: row.querySelector('.title')!.scrollWidth <= Math.ceil(row.querySelector('.title')!.getBoundingClientRect().width),
           inside: [...row.children].every((child) => child.getBoundingClientRect().right <= box.right + 0.5),
         })),
       };

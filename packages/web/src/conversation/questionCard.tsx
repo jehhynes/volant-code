@@ -8,7 +8,7 @@ import type { ComponentChild } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { grow, GrowingText } from '../dialogs/grow.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { MenuButton } from '../shell/menu.js';
+import { MenuButton, MenuRow } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
 import { commentFieldId } from './cardDictation.js';
 import type { CardDictationState } from './cardDictation.js';
@@ -307,19 +307,16 @@ export function QuestionCard({ card, draft, render }: { card: LedgerCard; draft:
     <MenuButton as="span" anchor="qc-menu-anchor" place={placeCardMenu} class="qc-menu-button" data={{ 'data-card': key }} name="More actions" title="More actions" icon="ellipsis">
       {(close) => (
         <span class="qc-menu" role="menu">
-          <button
-            type="button"
-            role="menuitem"
+          <MenuRow
             class="qc-dismiss"
-            data-slug={slug}
-            data-tip="Skip this question; the session is told with your next answers"
+            data={{ 'data-slug': slug }}
+            title="Skip this question; the session is told with your next answers"
+            label="Skip this question"
             onClick={() => {
               close();
               actions.dismiss(key, slug);
             }}
-          >
-            Skip this question
-          </button>
+          />
         </span>
       )}
     </MenuButton>

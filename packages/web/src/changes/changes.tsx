@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { validBaseName } from '@volant/domain/git/baseName';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { MenuButton } from '../shell/menu.js';
+import { MenuButton, MenuRow, iconOf } from '../shell/menu.js';
 import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import { branchName, commitCount, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
@@ -293,35 +293,16 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
     return (
       // Esc steps back to the ranges, as the back row does, rather than closing the menu.
       <div class="glass changes-menu range-menu base-step" role="menu" aria-label="Base for this view" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), setQuery(''), setStep('ranges'))}>
-        <button type="button" class="menu-option back-row" role="menuitem" data-action="range-base-back" onClick={() => setStep('ranges')}>
-          <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
-          <span class="menu-option-text">Base for this view</span>
-        </button>
+        <MenuRow action="range-base-back" lead={iconOf('arrow-left')} label="Base for this view" onClick={() => setStep('ranges')} />
         <input class="compare-filter" type="text" data-base-filter value={query} placeholder="Filter branches" aria-label="Filter branches" spellcheck={false} ref={filter} onInput={(event) => setQuery(event.currentTarget.value)} />
         <div class="compare-list">
-          <button type="button" class="menu-option" role="menuitemradio" aria-checked={!view} data-action="range-base-repository" onClick={then(() => handlers.setBase(null))}>
-            <span class="codicon codicon-discard" aria-hidden="true"></span>
-            <span class="menu-option-text">Use the repository's base</span>
-            <span class="compare-sub">{stack?.main.repository ?? list?.baseRef.repository ?? 'none'}</span>
-          </button>
-          {typedNew ? (
-            <button type="button" class="menu-option" role="menuitem" data-action="range-base-typed" onClick={then(() => handlers.setBase(typed))}>
-              <span class="codicon codicon-git-branch" aria-hidden="true"></span>
-              <span class="menu-option-text">Use {typed}</span>
-            </button>
-          ) : null}
+          <MenuRow check="radio" checked={!view} action="range-base-repository" lead={iconOf('discard')} label="Use the repository's base" note={stack?.main.repository ?? list?.baseRef.repository ?? 'none'} onClick={then(() => handlers.setBase(null))} />
+          {typedNew ? <MenuRow action="range-base-typed" lead={iconOf('git-branch')} label={`Use ${typed}`} onClick={then(() => handlers.setBase(typed))} /> : null}
           {shown.length === 0 && !typedNew ? <p class="changes-empty">Nothing matches.</p> : null}
           {shown.map((one) => {
             const current = view && stack?.main.ref === one.name;
 
-            return (
-              <button type="button" class="menu-option" role="menuitemradio" aria-checked={current} data-action="range-base-pick" data-ref={one.full} onClick={then(() => handlers.setBase(one.full))}>
-                <span class="codicon codicon-git-branch" aria-hidden="true"></span>
-                <span class="menu-option-text">{one.name}</span>
-                <span class="compare-sub">{one.sub}</span>
-                {current ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}
-              </button>
-            );
+            return <MenuRow check="radio" checked={current} action="range-base-pick" data={{ 'data-ref': one.full }} lead={iconOf('git-branch')} label={one.name} note={one.sub} onClick={then(() => handlers.setBase(one.full))} />;
           })}
         </div>
       </div>
@@ -330,12 +311,7 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
 
   const kind = rangeKind(changes.range, list?.commits ?? [], list?.base ?? null);
   const option = (action: string, range: ChangeRange, icon: string, label: string, sub: string, checked: boolean) => (
-    <button type="button" class="menu-option" role="menuitemradio" aria-checked={checked} data-action={action} onClick={then(() => handlers.chooseRange(range))}>
-      <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-      <span class="menu-option-text">{label}</span>
-      <span class="compare-sub">{sub}</span>
-      {checked ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}
-    </button>
+    <MenuRow check="radio" checked={checked} action={action} lead={iconOf(icon)} label={label} note={sub} onClick={then(() => handlers.chooseRange(range))} />
   );
   const outgoing = upstream === null || upstream.state === 'gone' ? null : upstream.state === 'none' || upstream.state === 'base' ? `since ${base}${commits === null ? '' : ` · ${commitCount(commits, list?.commitsMore === true)}`}` : `since ${upstream.ref}${upstream.ahead === null ? '' : ` · ${commitCount(upstream.ahead)}`}`;
   const uncommitted = tree.uncommitted ?? null;
@@ -350,22 +326,18 @@ function RangeMenu({ changes, tree, close }: { changes: ChangesView; tree: BarTr
       {outgoing === null ? null : option('range-outgoing', OUTGOING, RANGE_ICONS.outgoing, 'Outgoing', outgoing, kind === 'outgoing')}
       {option('range-uncommitted', UNCOMMITTED, RANGE_ICONS.uncommitted, 'Uncommitted', uncommitted === null ? '' : `${uncommitted.total} ${uncommitted.total === 1 ? 'file' : 'files'}`, kind === 'uncommitted')}
       <div class="menu-separator" role="separator"></div>
-      <button type="button" class="menu-option" role="menuitem" data-action="range-compare" onClick={then(handlers.compareFromHead)}>
-        <span class="codicon codicon-git-compare" aria-hidden="true"></span>
-        <span class="menu-option-text">Compare…</span>
-      </button>
+      <MenuRow action="range-compare" lead={iconOf('git-compare')} label="Compare…" onClick={then(handlers.compareFromHead)} />
       <div class="menu-label">Base</div>
-      <div class="menu-option base-row" data-tip={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>
-        <span class="codicon codicon-git-branch" aria-hidden="true"></span>
-        <span class="menu-option-text">
+      {/* The base, a row that shows it rather than one to choose. */}
+      <div class="menu-row base-row" data-tip={source?.missing === undefined ? undefined : `${source.missing} is not in this clone or shares no history with this branch, so ${baseRef ?? 'no base'} is used.`}>
+        <span class="menu-gutter" aria-hidden="true"></span>
+        {iconOf('git-branch')}
+        <span class="title">
           <b>{branch}</b> {remote}
         </span>
-        <span class={`compare-sub${source?.missing === undefined ? '' : ' warn'}`}>{source?.missing === undefined ? SOURCE_NAMES[source?.source ?? 'default'] : `${source.missing} not found`}</span>
+        <span class={`menu-note${source?.missing === undefined ? '' : ' warn'}`}>{source?.missing === undefined ? SOURCE_NAMES[source?.source ?? 'default'] : `${source.missing} not found`}</span>
       </div>
-      <button type="button" class="menu-option" role="menuitem" data-action="range-change-base" onClick={() => setStep('base')}>
-        <span class="codicon codicon-edit" aria-hidden="true"></span>
-        <span class="menu-option-text">Change base for this view…</span>
-      </button>
+      <MenuRow action="range-change-base" lead={iconOf('edit')} label="Change base for this view…" onClick={() => setStep('base')} />
     </div>
   );
 }
@@ -465,19 +437,9 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
     close();
     act();
   };
-  const check = (action: string, onClick: () => void, label: string, on: boolean, disabled?: boolean, extra?: Record<string, string>, role: 'menuitemcheckbox' | 'menuitemradio' = 'menuitemcheckbox') => (
-    <button type="button" class="menu-option" role={role} data-action={action} aria-checked={on} disabled={disabled} onClick={onClick} {...extra}>
-      <span class={`codicon codicon-${on ? 'check' : 'blank'}`} aria-hidden="true"></span>
-      <span class="menu-option-text">{label}</span>
-    </button>
-  );
-  const act = (action: string, icon: string, onClick: () => void, label: string, disabled?: boolean) => (
-    <button type="button" class="menu-option" role="menuitem" data-action={action} disabled={disabled} onClick={onClick}>
-      <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-      <span class="menu-option-text">{label}</span>
-    </button>
-  );
-  const layout = (value: 'auto' | 'split' | 'stacked', label: string) => check('changes-layout', () => handlers.layout(value), label, tree.layout === value, undefined, { 'data-layout': value }, 'menuitemradio');
+  const check = (action: string, onClick: () => void, label: string, on: boolean, disabled?: boolean, title?: string) => <MenuRow check="box" checked={on} action={action} disabled={disabled} title={title} label={label} onClick={onClick} />;
+  const act = (action: string, icon: string, onClick: () => void, label: string, disabled?: boolean) => <MenuRow action={action} icon={icon} disabled={disabled} label={label} onClick={onClick} />;
+  const layout = (value: 'auto' | 'split' | 'stacked', label: string) => <MenuRow check="radio" checked={tree.layout === value} action="changes-layout" data={{ 'data-layout': value }} label={label} onClick={() => handlers.layout(value)} />;
 
   return (
     <div class="glass changes-menu changes-more-menu" role="menu" aria-label="View options">
@@ -494,12 +456,9 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
       {layout('stacked', 'Stacked')}
       <div class="menu-heading">Compare</div>
       {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace)}
-      {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, { title: 'Unchecked, commits show their author dates, which a rebase or amend keeps' })}
+      {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, 'Unchecked, commits show their author dates, which a rebase or amend keeps')}
       <div class="menu-separator" role="separator"></div>
-      <button type="button" class="menu-option" role="menuitem" data-action="changes-refresh" data-tip="The list reads itself again when the worktree's files change" disabled={changes.loading} onClick={then(handlers.refresh)}>
-        <span class={`codicon codicon-refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
-        <span class="menu-option-text">Refresh</span>
-      </button>
+      <MenuRow action="changes-refresh" title="The list reads itself again when the worktree's files change" disabled={changes.loading} icon={`refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} label="Refresh" onClick={then(handlers.refresh)} />
     </div>
   );
 }
@@ -551,7 +510,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
       as="span"
       anchor="changes-range-anchor"
       place={inBar}
-      rows=".range-menu .menu-option[role], .range-menu input"
+      rows='.range-menu [role^="menuitem"], .range-menu input'
       closeOn={changes.for ?? ''}
       look="bar"
       class="changes-range"
@@ -574,7 +533,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
     ) : (
       <span class="changes-spacer"></span>
     ),
-    <MenuButton as="span" anchor="changes-more-anchor" place={inBar} rows="button.menu-option, .range-menu input" look="icon" class="changes-more" action="changes-more" title={hiding === 0 ? 'View options' : `View options, ${hiding} hiding content`} name={hiding === 0 ? 'View options' : `View options, ${hiding} on`} icon="settings" count={hiding}>
+    <MenuButton as="span" anchor="changes-more-anchor" place={inBar} look="icon" class="changes-more" action="changes-more" title={hiding === 0 ? 'View options' : `View options, ${hiding} hiding content`} name={hiding === 0 ? 'View options' : `View options, ${hiding} on`} icon="settings" count={hiding}>
       {(close) => <MoreMenu changes={changes} wrapped={wrapped} tree={tree} empty={empty} close={close} />}
     </MenuButton>,
       ]}

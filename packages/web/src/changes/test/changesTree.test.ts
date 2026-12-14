@@ -308,7 +308,7 @@ describe('the Changes tree', () => {
 
     for (const [selector, menu, row] of [
       ['[data-action="changes-menu"]', '.changes-bar .changes-menu:not(.changes-more-menu)', '.change-row'],
-      ['[data-action="changes-more"]', '.changes-more-menu', '.menu-option'],
+      ['[data-action="changes-more"]', '.changes-more-menu', '.menu-row'],
     ] as const) {
       const button = await opened(selector);
 
@@ -589,7 +589,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-option-text')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Show commit dates as committed', 'Refresh']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Show commit dates as committed', 'Refresh']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
@@ -918,7 +918,7 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('[data-action="changes-range"]')!.textContent).toBe('3333333 query the match pool by exact distance');
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('.range-menu .menu-option')!.getAttribute('data-action')).toBe('range-all');
+    expect(fixture.root.querySelector('.range-menu .menu-row')!.getAttribute('data-action')).toBe('range-all');
     // The menu names the commit in full, above its rows.
     expect(fixture.root.querySelector('.range-menu .range-head')!.textContent).toBe('Commit 3333333: query the match pool by exact distance');
     fixture.root.querySelector<HTMLElement>('.range-menu [data-action="range-all"]')!.click();
@@ -1112,7 +1112,7 @@ describe('the Changes tree', () => {
       fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
       await rendered();
     };
-    const options = () => [...fixture.root.querySelectorAll<HTMLElement>('.range-menu .menu-option')].map((one) => [one.querySelector('.menu-option-text')!.textContent, one.querySelector('.compare-sub')?.textContent ?? '', one.getAttribute('aria-checked')]);
+    const options = () => [...fixture.root.querySelectorAll<HTMLElement>('.range-menu .menu-row')].map((one) => [one.querySelector('.title')!.textContent, one.querySelector('.menu-note')?.textContent ?? '', one.getAttribute('aria-checked')]);
 
     await open();
     expect(options()).toEqual([

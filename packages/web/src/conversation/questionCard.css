@@ -28,10 +28,6 @@
 .qc-menu { position: absolute; z-index: var(--vc-z-popover); top: 100%; right: 0; margin-top: var(--vc-space); padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover); white-space: nowrap;
   /* Above its button where the conversation's room below is short (main.ts, placeCardMenus). */
   &.flip-y { top: auto; bottom: 100%; margin: 0 0 var(--vc-space); }
-  & button { display: block; width: 100%; padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
-    &:focus-visible { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
-    @media (hover: hover) { &:hover { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); } }
-  }
 }
 /* The topic is a label, not a link: the description colour at full strength, 4.5:1 or more on the card in both themes. */
 .qc-topic { color: var(--vc-muted); font-size: var(--vc-em-meta); font-weight: var(--vc-weight-strong); }

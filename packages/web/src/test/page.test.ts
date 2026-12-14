@@ -832,14 +832,14 @@ describe('drawing', () => {
     root.innerHTML = html(renderHeader({ scope, session: session({ state: 'running' }) }));
     expect([...root.querySelector('button.picker')!.children].map((child) => child.className)).toEqual(['codicon codicon-loading codicon-modifier-spin state-icon tone-muted', 'harness', 'picker-text', 'codicon codicon-chevron-down']);
     expect(root.querySelector('.header > .codicon')).toBeNull();
-    // The harness's mark after the state codicon on the button and every row, the current session's and the earlier ones', each named as its CLI
-    // names it; the button shows the work item's title over the session's name, both in its tooltip.
+    // The harness's mark after the state codicon on the button and at the end of every row, after the check's gutter, the current session's and
+    // the earlier ones', each named as its CLI names it; the button shows the work item's title over the session's name, both in its tooltip.
     const workItem = { ...scope.workItem!, harness: 'codex', sessionTitle: 'Review PR 21576', sessions: [{ sessionId: 'e1', title: 'Fix the badge', state: 'ended' as const, startedAt: 0, harness: 'claude' }, { sessionId: 'e0', title: 'Worktree setup session', state: 'ended' as const, startedAt: 0 }] };
     root.innerHTML = html(renderHeader({ header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, scope: { ...scope, workItem }, session: session({ harness: 'codex' }) }), 'button.picker');
-    expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]).slice(0, 3), row.querySelector('.harness')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
-      [['codicon', 'harness', 'title'], 'Codex', 'Review PR 21576'],
-      [['codicon', 'harness', 'title'], 'Claude', 'Fix the badge'],
-      [['codicon', 'harness', 'title'], null, 'Worktree setup session'],
+    expect([...root.querySelectorAll('.conversation-menu .conversation-row')].map((row) => [[...row.children].map((child) => child.classList[0]), row.querySelector('.harness')!.getAttribute('aria-label'), row.querySelector('.title')!.textContent])).toEqual([
+      [['menu-gutter', 'codicon', 'title', 'harness'], 'Codex', 'Review PR 21576'],
+      [['menu-gutter', 'codicon', 'title', 'menu-note', 'harness'], 'Claude', 'Fix the badge'],
+      [['menu-gutter', 'codicon', 'title', 'menu-note', 'harness'], null, 'Worktree setup session'],
     ]);
     // A harness's mark is never on a background of its own, and an unknown harness's empty mark is hidden from a reader.
     expect(root.querySelector('.session-row[data-session="e0"] .harness')!.getAttribute('aria-hidden')).toBe('true');

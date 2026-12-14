@@ -179,7 +179,7 @@ const LOOKS = {
 } as const;
 
 /** A codicon by name, or the node given, as a menu button's or row's icon. */
-const iconOf = (icon: string | VNode): VNode => (typeof icon === 'string' ? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span> : icon);
+export const iconOf = (icon: string | VNode): VNode => (typeof icon === 'string' ? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span> : icon);
 
 export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place' | 'closeOn' | 'rows'> {
   /** The bar dropdown, the quiet chip, an icon button or a form's select-like field; left out, the button has only its own `class`. */

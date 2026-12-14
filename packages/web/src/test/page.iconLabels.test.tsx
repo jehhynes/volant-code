@@ -129,9 +129,9 @@ describe('the tab strips', () => {
   });
 
   it('puts harness marks in one column without a background in the conversation dropdown', () => {
-    // After the state codicon, on the button and every row, an unknown harness's empty mark as wide as a mark.
+    // At the end of the button and of every row, an unknown harness's empty mark as wide as a mark.
     expect(css).toContain(':is(.conversation-row, button.picker) > .harness { width: 16px; justify-content: center; }');
-    expect(css).toContain(':is(.conversation-row, button.picker) > .harness { order: 1; }');
+    expect(css).toContain('button.picker > .harness { order: 1; }');
     expect(css).toContain('button.picker > .codicon-chevron-down { order: 2; }');
     // No rule gives the mark a background of its own.
     expect(css).not.toMatch(/\.harness(?![-\w])[^{,]*\{[^}]*background/);

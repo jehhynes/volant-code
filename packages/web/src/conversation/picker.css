@@ -1,10 +1,9 @@
 /* The header's conversation dropdown. At rest the button is drawn as one control: a rounded fill a little lighter than the side bar,
-   with no border, holding the state icon, the title, the harness's mark and the chevron; hover lifts it a little more. In its menu a hovered
-   row is grey and the selected conversation blue, the focus colour as a selected work item's row is in the page's list, in every theme. */
+   with no border, holding the state icon, the title, the harness's mark and the chevron; hover lifts it a little more. Its menu's rows are
+   menu rows (menu.css), the shown session checked. */
 :root {
   --vc-picker-background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 6 / 14), transparent);
   --vc-picker-hover: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 11 / 14), transparent);
-  --vc-picker-selected: color-mix(in srgb, var(--vc-selected) calc(var(--vc-tint) * 32 / 14), transparent);
 }
 /* A whole number of pixels tall, which its two lines of text alone do not make it, so the dropdown under it and each of its rows start on a whole
    pixel and Chrome does not snap their icons half a pixel off their centre. */
@@ -20,17 +19,11 @@ button.picker { flex: 1 1 auto; min-width: 0; min-height: var(--vc-target, var(-
 button.picker { background: var(--vc-picker-background); border-radius: var(--vc-radius-container);
   @media (hover: hover) { &:hover { background: var(--vc-picker-hover); } }
 }
-.conversation-menu .menu-row:focus { background: var(--vc-hover); color: inherit; }
-@media (hover: hover) { .conversation-menu .menu-row:hover { background: var(--vc-hover); color: inherit; } }
-.conversation-row[aria-checked="true"], .conversation-row[aria-checked="true"]:focus { background: var(--vc-picker-selected); color: var(--vc-selection-foreground, inherit); }
-@media (hover: hover) { .conversation-row[aria-checked="true"]:hover { background: var(--vc-picker-selected); color: var(--vc-selection-foreground, inherit); } }
-/* A conversation's row: its state codicon stands in the gutter, and the selected one is marked by a highlight, not a check mark. */
-.conversation-row > .codicon:first-child { width: 28px; text-align: center; }
 /* Each session's harness mark stands in one column after its state codicon, on the button and every row, an unknown harness's as an empty mark, so
    the titles start at one edge; the mark has no background of its own, on any row. */
 :is(.conversation-row, button.picker) > .harness { width: var(--vc-icon-large); justify-content: center; }
-/* The harness's mark sits at the right end of the dropdown's rows and button, before the button's chevron. */
-:is(.conversation-row, button.picker) > .harness { order: 1; }
+/* The harness's mark sits at the right end of the button, before its chevron, as it ends each row. */
+button.picker > .harness { order: 1; }
 button.picker > .codicon-chevron-down { order: 2; }
 /* The session dropdown's icons, on its button and rows (the state codicon, the harness's mark, the chevron, New session in this work item's +): each in a box 16 px
    tall that centres its glyph, centred on its row by the row's align-items: center as the label's line box is (tokens.css), so icon and label share one centre

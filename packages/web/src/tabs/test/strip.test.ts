@@ -311,7 +311,7 @@ describe('the tab strip on a narrow screen', () => {
     expect(changes).toContain('.changes-bar:has(> .changes-note.error) { flex-wrap: wrap; }');
     // The failure's cause takes a line of its own, wrapping, rather than shrinking beside the controls.
     expect(changes).toMatch(/\.changes-note\.error \{ order: 1; flex-basis: 100%;[^}]*white-space: normal; \}/);
-    expect(changes).toContain('@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; } .range-menu { left: 4px; width: calc(100% - 8px); } .range-menu .menu-option { min-height: 44px; } } }');
+    expect(changes).toContain('@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range-anchor { position: static; } .range-menu { left: 4px; width: calc(100% - 8px); } } }');
     // No width hides a control of the bar: the diffs' toggles are in View options at every width.
     expect(changes).not.toContain('.changes-bar > button[data-action="changes-wrap"]');
   });

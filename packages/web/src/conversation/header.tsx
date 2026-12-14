@@ -276,8 +276,8 @@ function SessionMark({ harness, state }: { harness: string | undefined; state: H
 }
 
 /**
- * An earlier session's row under its conversation's in the dropdown: its state codicon, harness's mark, CLI name and age, checked while the page
- * shows it; choosing it opens it, which changes nothing until a reply in it. `SessionLabel` draws it, as it draws the dropdown's button while the page shows it.
+ * An earlier session's row under its conversation's in the dropdown: its state codicon, CLI name, age and harness's mark, checked while the page
+ * shows it; choosing it opens it, which changes nothing until a reply in it.
  */
 function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
   const actions = HeaderActionsContext.use();
@@ -286,25 +286,24 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
 
   return (
     <li role="none" key={one.sessionId}>
-      <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} onClick={() => {
+      <MenuRow
+        class="conversation-row session-row"
+        check="radio"
+        checked={shown}
+        action="select-session"
+        data={{ 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
+        title={`${one.title}, started ${ago(one.startedAt, now)}`}
+        lead={<Codicon {...icon} />}
+        label={one.title}
+        note={ago(one.startedAt, now)}
+        onClick={() => {
           close();
           actions.openSession(entry.workItemId, one.sessionId);
-        }} data-tip={`${one.title}, started ${ago(one.startedAt, now)}`}>
-        <SessionLabel icon={icon} mark={<SessionMark harness={one.harness} state={state} />} title={one.title} />
-        <span class="menu-note">{ago(one.startedAt, now)}</span>
-      </button>
+        }}
+      >
+        <SessionMark harness={one.harness} state={state} />
+      </MenuRow>
     </li>
-  );
-}
-
-/** A session's state codicon, harness's mark and name, alike on every row of the dropdown and on its button. */
-function SessionLabel({ icon, mark, title }: { icon: { icon: string; text: string; tone?: string }; mark: VNode; title: string }) {
-  return (
-    <>
-      <Codicon {...icon} />
-      {mark}
-      <span class="title">{title}</span>
-    </>
   );
 }
 
@@ -335,19 +334,6 @@ function PickerLabel({ icon, mark = <span class="harness" aria-hidden="true"></s
   );
 }
 
-/**
- * A conversation as each of the dropdown's rows draws it: its current session's state
- * codicon, harness's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none), for the selected work item.
- */
-function ConversationLabel({ entry, state }: { entry: Entry; state: HeaderShown }) {
-  return (
-    <>
-      <SessionLabel icon={conversationIcon(entry, state)} mark={<SessionMark harness={conversationHarness(entry, state)} state={state} />} title={entry.sessionTitle ?? entry.title} />
-    </>
-  );
-}
-
-
 /** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
 export function renderHeader(state: HeaderShown, now = Date.now(), drafting = false): VNode {
   return <Header state={state} now={now} drafting={drafting} />;
@@ -372,20 +358,22 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
     <ul class="glass menu conversation-menu" role="menu" aria-label="Sessions">
       {selected === null ? null : <>
         <li role="none">
-          <button
-            type="button"
-            class="menu-row conversation-row"
-            role="menuitemradio"
-            aria-checked={scope.earlier !== true && !drafting}
-            data-action="select"
-            data-work-item={String(selected.workItemId)}
+          {/* The conversation by its current session: its state codicon, its name as its CLI gives it (`sessionTitle`, the work item's title from a server that sends none) and its harness's mark. */}
+          <MenuRow
+            class="conversation-row"
+            check="radio"
+            checked={scope.earlier !== true && !drafting}
+            action="select"
+            data={{ 'data-work-item': String(selected.workItemId) }}
+            lead={<Codicon {...conversationIcon(selected, state)} />}
+            label={selected.sessionTitle ?? selected.title}
             onClick={() => {
               close();
               actions.open(selected.workItemId);
             }}
           >
-            <ConversationLabel entry={selected} state={state} />
-          </button>
+            <SessionMark harness={conversationHarness(selected, state)} state={state} />
+          </MenuRow>
         </li>
         {(selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} close={close} />)}
       </>}

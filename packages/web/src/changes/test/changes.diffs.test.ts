@@ -1319,7 +1319,7 @@ describe('the Changes list', () => {
     await rendered();
     expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
     expect((await wrapButton()).getAttribute('aria-checked')).toBe('false');
-    expect((await wrapButton()).querySelector('.codicon-blank')).not.toBeNull();
+    expect((await wrapButton()).querySelector('.codicon-check')).toBeNull();
     expect(localStorage.getItem('volant.diffWrap')).toBeNull();
     vi.unstubAllGlobals();
   });
