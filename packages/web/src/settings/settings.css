@@ -310,8 +310,9 @@ textarea.settings-text { resize: vertical;
 }
 /* On a phone a switch, a number, a tile's letter or a value stays on its label's row; a select, a text or key field, a Harness and model picker,
    colour swatches and This environment go under it at the row's width. */
-:where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model, .settings-row.color, .settings-row.environment-row) { grid-template-columns: minmax(0, 1fr); }
-:where(html.phone) :is(.settings-row.color, .settings-row.environment-row) .settings-input { align-items: flex-start; justify-content: flex-start; }
+:where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model, .settings-row.color, .settings-row.environment-row, .settings-row.value-row:has(.copy-value)) { grid-template-columns: minmax(0, 1fr); }
+:where(html.phone) :is(.settings-row.color, .settings-row.environment-row, .settings-row.value-row:has(.copy-value)) .settings-input { align-items: flex-start; justify-content: flex-start; }
+:where(html.phone) .settings-row.value-row .copy-value { display: flex; flex-wrap: nowrap; width: 100%; }
 :where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model) .settings-input { align-items: stretch; }
 :where(html.phone) :is(.settings-row.text, .settings-row.key) .settings-text, :where(html.phone) .settings-select:not(.environment-icon) { width: 100%; }
 /* On a phone a new playbook's namespace and name share the row, the name taking the room the namespace leaves. */
