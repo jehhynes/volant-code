@@ -75,8 +75,11 @@ export interface StartDraftState {
    * while it is read. Read again on each draft open and reconnect.
    */
   readonly list: { readonly key: string; readonly pageKey: string | null; readonly answer: Listed | null; readonly error: string | null } | null;
-  /** The box holds an edited prompt in place of the guidance, with the guidance to put back; null while it holds the guidance. */
-  readonly edited: { readonly guidance: string } | null;
+  /**
+   * The box holds an edited prompt in place of the guidance, with the guidance to put back and the playbook's prompt Edit prompt put there (null
+   * when not known); null while it holds the guidance.
+   */
+  readonly edited: { readonly guidance: string; readonly prompt: string | null } | null;
   /** Whether the prompt strip is expanded. */
   readonly open: boolean;
   /** Whether the box is blank, which the note above it says for a prompt. */
@@ -493,7 +496,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       const fields = kept?.fields ?? {};
       const workItemId = rowOf(shown.target.item)?.workItemId ?? session.scope()?.workItemId ?? -1;
 
-      set({ shown: { item: shown.target.item, workItemId }, edited: fields['edited'] === true ? { guidance: typeof fields['guidance'] === 'string' ? fields['guidance'] : '' } : null, open: false, blank: (kept?.text ?? rowOf(shown.target.item)?.adhocPrompt ?? '').trim() === '' });
+      set({ shown: { item: shown.target.item, workItemId }, edited: fields['edited'] === true ? { guidance: typeof fields['guidance'] === 'string' ? fields['guidance'] : '', prompt: typeof fields['prompt'] === 'string' ? fields['prompt'] : null } : null, open: false, blank: (kept?.text ?? rowOf(shown.target.item)?.adhocPrompt ?? '').trim() === '' });
       // Settings may have changed a harness or the playbook's template since the last open.
       ask(true);
       askLists(true);
@@ -501,7 +504,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     fields: () => {
       const edited = slice.get().edited;
 
-      return edited === null ? {} : { edited: true, guidance: edited.guidance };
+      return edited === null ? {} : { edited: true, guidance: edited.guidance, ...(edited.prompt === null ? {} : { prompt: edited.prompt }) };
     },
     closed: () => set({ shown: null, edited: null, open: false }),
   };
@@ -562,7 +565,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
    * The Playbook chip: the playbooks the start may run, the one it runs checked; another environment's triage first where it chooses. A pool
    * ticket's come with its row; Change start…'s marks the playbook the work item has now.
    */
-  function PlaybookChip({ item, row, frozen }: { item: string; row: ListRow; frozen: boolean }) {
+  function PlaybookChip({ item, row, frozen, changed }: { item: string; row: ListRow; frozen: boolean; changed: () => void }) {
     const machine = elsewhere(item, row);
     const read = readFor(item);
     const pool = poolOf(item) !== null;
@@ -595,6 +598,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         onChoose={(value) => {
           choose(item, { playbook: machine === null && value === triaged ? null : value });
           ask();
+          if (value !== chosen) changed();
         }}
       />
     );
@@ -765,7 +769,25 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const machine = elsewhere(item, row);
     const pool = poolOf(item) !== null;
     const frozen = shown.phase !== 'editing';
-    const playbook = <PlaybookChip item={item} row={row} frozen={frozen} />;
+    /**
+     * Another playbook ends the edited prompt, which is the old playbook's: the box drops that prompt where it still holds it whole and keeps the
+     * rest as guidance.
+     */
+    const unedit = (): void => {
+      const prompt = slice.get().edited?.prompt ?? null;
+      const text = controls.text();
+      const at = prompt === null ? -1 : text.indexOf(prompt);
+
+      if (slice.get().edited === null) return;
+      set({ edited: null, open: false });
+      // The kept draft drops its edited prompt too, as setText keeps it below.
+      if (at < 0) return drafts.keepFields();
+
+      const [before, after] = [text.slice(0, at).trimEnd(), text.slice(at + prompt!.length).trimStart()];
+
+      controls.setText(before === '' || after === '' ? before + after : `${before}\n\n${after}`);
+    };
+    const playbook = <PlaybookChip item={item} row={row} frozen={frozen} changed={unedit} />;
     // Wrapped, Edit prompt stays beside the chip and the prompt takes the second line; any other line's text and link go to the second line.
     const strip = (kind: string, middle: VNode, end: VNode | null, body: VNode | null = null) => (
       <div class={`start-strip${body === null ? '' : ' open'}`} data-strip={kind}>
@@ -838,7 +860,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           onClick={() => {
             const guidance = controls.text();
 
-            set({ edited: { guidance }, open: false });
+            set({ edited: { guidance, prompt }, open: false });
             controls.setText(guidance.trim() === '' ? prompt! : `${prompt!}\n\n${guidance}`);
           }}
         >

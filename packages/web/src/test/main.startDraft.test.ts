@@ -230,10 +230,36 @@ describe("a not-started work item's start draft", () => {
     expect([root.querySelector('#note .start-strip-head.static')?.textContent, root.querySelector('#note [data-action="start-prompt-toggle"]')]).toEqual(['/build 1', null]);
     await click('#note [data-action="start-prompt-edit"]');
     expect([box().value, root.querySelector('#note .start-strip')?.textContent, root.querySelector('#note [data-action="start-prompt-edit"]')]).toEqual(['/build 1', 'dev:buildEdited in the boxUse the generated prompt', null]);
-    // The playbook can still change while the prompt is edited; it changes the model chip's default, not the box.
-    await click('#note [data-action="start-playbook"]');
-    await click('.start-choice-menu [data-value="dev:fix"]');
-    expect([box().value, root.querySelector('#note .start-strip')?.getAttribute('data-strip'), root.querySelector('#composer [data-action="model-picker"]')?.textContent]).toEqual(['/build 1', 'edited', expect.stringContaining('Sonnet 9')]);
+    page.close();
+  });
+
+  it('ends an edited prompt on a change of playbook: the box drops the old prompt where it is whole and keeps the rest as guidance', async () => {
+    const { page, source } = start();
+    const playbook = async (name: string) => {
+      await click('#note [data-action="start-playbook"]');
+      await click(`.start-choice-menu [data-value="${name}"]`);
+    };
+    const draft = () => [box().value, root.querySelector('#note .start-strip')?.getAttribute('data-strip'), root.querySelector('#note .start-strip')?.textContent];
+
+    await open(source);
+    await type('Mind the cache.');
+    await click('#note [data-action="start-prompt-edit"]');
+    await type('Before it.\nBuild #1.\nPlan first.\n\nMind the cache.');
+    // dev:build's prompt would run under dev:fix: the strip shows dev:fix's prompt and the box keeps only what the operator typed.
+    await playbook('dev:fix');
+    expect(draft()).toEqual(['Before it.\n\nMind the cache.', 'prompt', 'dev:fixFix #1.']);
+
+    await click('#note [data-action="start-prompt-edit"]');
+    expect(box().value).toBe('Fix #1.\nSee the trace.\n\nBefore it.\n\nMind the cache.');
+    await type('Fix #1 without the trace.');
+    // A prompt changed in itself is not removed: the whole box stays, as guidance.
+    await playbook('dev:build');
+    expect(draft()).toEqual(['Fix #1 without the trace.', 'prompt', 'dev:buildBuild #1.']);
+    // The kept draft holds no edited prompt either, which a reopen would bring back.
+    expect(Object.keys(localStorage).map((key) => localStorage.getItem(key)).join()).not.toContain('"edited":true');
+    await enter();
+    expect(starts()).toEqual([expect.objectContaining({ id: 'start', text: 'Fix #1 without the trace.' })]);
+    expect(starts()[0]).not.toHaveProperty('prompt');
     page.close();
   });
 
