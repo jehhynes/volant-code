@@ -59,7 +59,7 @@ describe('the timeline view (timelineView.ts)', () => {
     expect(build().view.data().now).toBe(NOW);
   });
 
-  it('opens a folded reply for good, asking for a draw, and gives the focus to the reply that draw leaves', () => {
+  it('opens a folded reply and folds it again, asking for a draw each time, and gives the focus to the reply that draw leaves', () => {
     const { panel, view, draws } = build();
     const drawReply = (): HTMLElement => {
       const reply = document.createElement('li');
@@ -77,6 +77,10 @@ describe('the timeline view (timelineView.ts)', () => {
     view.openReply('r2');
     expect([...view.data().open]).toEqual(['more:r2']);
     expect(draws).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(panel.querySelector('li.reply'));
+    view.closeReply('r2');
+    expect([...view.data().open]).toEqual([]);
+    expect(draws).toHaveBeenCalledTimes(2);
     expect(document.activeElement).toBe(panel.querySelector('li.reply'));
   });
 });

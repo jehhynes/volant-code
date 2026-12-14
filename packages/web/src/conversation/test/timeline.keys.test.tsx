@@ -32,4 +32,26 @@ describe("the timeline's keys around Markdown output", () => {
     render(null, host);
     host.remove();
   });
+
+  it('folds an opened reply again with Show less, which details too short to fold never offer', () => {
+    const actions = timelineHandlers();
+    const host = document.body.appendChild(document.createElement('div'));
+    const long = { opening: 'Fixed it.\n\nMore.\n\nAnd more.\n\nAnd still more.', primaryResponse: 'Fixed it.' };
+    const items = [reply('r1', 1, long), reply('r3', 2, long), reply('r2', 3)];
+    const draw = (open: string[]) =>
+      render(
+        <MarkdownLinksContext.Provider value={markdownHandlers()}>
+          {renderTimeline({ ...NOTHING, connected: true, scope, session: session(), items, foldReplyDetails: true, ...timelineUi(), open: new Set(open), asker: 'Claude', drafting: false, now: Date.now() }, actions, cardHandlers())}
+        </MarkdownLinksContext.Provider>,
+        host,
+      );
+
+    draw(['more:r1', 'short:r3']);
+    host.querySelector<HTMLElement>('li[data-id="r1"] .reply-less')!.click();
+    expect(vi.mocked(actions.closeReply).mock.calls).toEqual([['r1']]);
+    expect(host.querySelector('li[data-id="r3"] .reply-less')).toBeNull();
+    expect(host.querySelector('li[data-id="r3"].folded')).toBeNull();
+    render(null, host);
+    host.remove();
+  });
 });

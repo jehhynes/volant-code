@@ -21,7 +21,7 @@ export function replyFades(root: HTMLElement, timeline: Pick<TimelineView, 'open
             // A fade with the focus gives it to its reply, as a click on it does, rather than leaving it to the page.
             const focused = short.find((fade) => fade === document.activeElement)?.dataset['reply'];
 
-            timeline.open(short.map((fade) => `more:${fade.dataset['reply']}`));
+            timeline.open(short.map((fade) => `short:${fade.dataset['reply']}`));
             if (focused !== undefined) {
               [...root.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === focused)?.focus();
             }

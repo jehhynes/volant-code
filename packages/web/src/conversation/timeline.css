@@ -65,6 +65,11 @@
    reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
    the lines drawn (replyFade.ts) and sets where the first two end (--vc-fade-solid); 2lh holds until then. */
 .reply-more { display: flow-root; }
+/* Show less, after an opened reply's details: a link that folds it again. */
+.reply-less { display: block; min-height: var(--vc-target, auto); margin-top: var(--vc-space); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-em-meta); cursor: pointer;
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
+}
 .reply-more-text > .reply-details:first-child > :first-child { margin-top: 0; }
 .reply-more-text > .reply-details:last-child > :last-child { margin-bottom: 0; }
 /* The fade keeps the first two lines whole (--vc-fade-solid) and fades over the next three on an ease-out curve: the opacity drops fast at

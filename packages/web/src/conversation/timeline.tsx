@@ -43,8 +43,10 @@ export interface TimelineActions {
   /** Puts an unconfirmed message's text back in the composer, to read and send again; never sends it, since the session may have it. */
   resend(message: MessageView): void;
   copyReply(reply: ReplyView): Promise<boolean> | void;
-  /** Opens a folded reply for good. */
+  /** Opens a folded reply, until Show less folds it again. */
   openReply(id: string): void;
+  /** Folds an opened reply again. */
+  closeReply(id: string): void;
   /** Reads the page of items before the oldest the page holds. */
   earlier(): void;
   /** Presses one key of the prompt a session waits on in its terminal. */
@@ -145,8 +147,10 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
   // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
   // shows twice.
   const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(unasked(opening), unasked(passage));
-  // Opening a reply is for good: an open reply has nothing to fold it again. The newest reply is open until a newer reply makes it fold.
-  const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`);
+  // An opened reply folds again with Show less; details too short to fold open for good (`short:`). The newest reply is open until a newer
+  // reply makes it fold.
+  const reopenable = folded && foldReplyDetails && !latest && opened.has(`more:${item.id}`);
+  const expanded = !folded || !foldReplyDetails || latest || opened.has(`more:${item.id}`) || opened.has(`short:${item.id}`);
   // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const part = (skipped: boolean) => (text: string, last: boolean): ComponentChild => {
     const markdown = (one: string): ComponentChild => trusted(replyMarkdown(one, place), skipped);
@@ -190,6 +194,11 @@ function Reply({ item, earlier, open: opened, stamped: shown, foldReplyDetails, 
             <div class="reply-more-text">
               <DetailsPreview opening={opening} primary={passage!} markdown={part(false)} />
             </div>
+            {!reopenable ? null : (
+              <button type="button" class="reply-less" aria-expanded="true" onClick={() => actions.closeReply(item.id)}>
+                Show less
+              </button>
+            )}
           </div>
         ) : (
           // The fade is the reply's control, with no visible text: the fade alone says more follows. Its text is a glimpse hidden from screen
@@ -227,7 +236,7 @@ const ownFolds = new WeakMap<ReplyView, ReadonlySet<string>>();
  */
 function foldsOf(open: ReadonlySet<string>, item: ReplyView, card: boolean): ReadonlySet<string> {
   const questions = `questions:reply:${item.id}:`;
-  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `earlier:${item.id}` || (card && one.startsWith(questions))));
+  const own = new Set([...open].filter((one) => one === `more:${item.id}` || one === `short:${item.id}` || one === `earlier:${item.id}` || (card && one.startsWith(questions))));
   const before = ownFolds.get(item);
 
   if (before !== undefined && before.size === own.size && [...own].every((one) => before.has(one))) {
@@ -353,7 +362,7 @@ export interface TimelineData {
   readonly requestValues: ReadonlyMap<string, string>;
   /** The cards' mic (cardDictation.ts); null where the browser has no speech recognition. */
   readonly dictation: CardDictationState | null;
-  /** The folds open, by name: a reply's rest (`more:`), its rewrite (`earlier:`) and its runs of questions (`questions:`). */
+  /** The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold), its rewrite (`earlier:`) and its runs of questions (`questions:`). */
   readonly open: ReadonlySet<string>;
   /** Where the replies' pictures are read, the same object while it stays; null before the page has a key or a work item. */
   readonly place: ReplyPlace | null;

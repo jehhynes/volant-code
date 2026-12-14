@@ -1594,7 +1594,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens a folded reply for good on a click on its fade, with no Show less', async () => {
+  it('opens a folded reply on a click on its fade, and Show less folds it again', async () => {
     const { page, source } = start();
 
     await hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
@@ -1606,11 +1606,14 @@ describe('the page in use', () => {
     expect(root.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(false);
     // The fade goes, and the reply takes its focus rather than leaving it to the page.
     expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r1"]'));
-    expect(root.querySelector('#panel')!.textContent).not.toContain('Show less');
     // The reply stays open as the state changes.
     source.emit('reply', { reply: reply('r2', 4, { opening: 'Next.', primaryResponse: 'Next.' }) });
     await rendered();
     expect(root.querySelector('#panel')!.textContent).toContain('Whole reply.');
+    // Show less folds it again, and the reply keeps the focus.
+    await click('li[data-id="r1"] .reply-less');
+    expect(root.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(true);
+    expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r1"]'));
     page.close();
   });
 

@@ -94,11 +94,13 @@ export function timelineView(
     { capture: true, signal },
   );
 
-  /** Opens a folded reply for good; the reply takes the focus its fade had, rather than leaving it to the page. */
-  const openReply = (id: string): void => {
-    setFold([`more:${id}`], true);
+  /** Opens or folds a reply; the reply takes the focus its control had, rather than leaving it to the page. */
+  const foldReply = (id: string, open: boolean): void => {
+    setFold([`more:${id}`], open);
     [...panel.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === id)?.focus();
   };
+  const openReply = (id: string): void => foldReply(id, true);
+  const closeReply = (id: string): void => foldReply(id, false);
   /** The question cards' controls, with links to another card or to the message that answered one. */
   const cardActions: CardActions = {
     ...asked.cards,
@@ -112,6 +114,7 @@ export function timelineView(
     resend: (message) => composer.giveBack(message.workItemId === null ? null : composer.keyOf(message.workItemId), message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice'),
     copyReply: (reply) => copyText(reply.opening),
     openReply,
+    closeReply,
     earlier: () => void earlier.read(),
     promptKey: (key) => asked.pressPromptKey(key),
     requestValue: (field, value, redraw) => asked.requestValue(field, value, redraw),
@@ -197,9 +200,10 @@ export function timelineView(
     subscribe: (listener: () => void): (() => void) => folds.subscribe(() => quiet || listener()),
 
     // ---- Commands ----
-    /** Opens folds for good, by name, as a reply's rest (`more:<reply ID>`). */
+    /** Opens folds for good, by name, as details too short to fold (`short:<reply ID>`). */
     open: (names: readonly string[]): void => setFold(names, true),
     openReply,
+    closeReply,
   };
 }
 
