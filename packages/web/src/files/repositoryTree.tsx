@@ -124,14 +124,13 @@ export function TreeRow({ depth, action, data, open, label, sub, title, status, 
 
   return (
     <div class={`tree-item ${className}${selected === true ? ' selected' : ''}`} style={`--depth: ${depth}`}>
-      {/* A row that does not open keeps the twisty's room: a file's icon sits in it, level with a folder's chevron, so a file's name starts
-          where a sibling folder's does; any other row leaves it empty, so its icon lines up with an openable sibling's. */}
+      {/* A row that does not open puts its icon in the twisty's room, level with a sibling's chevron, so it never reads as a child of the
+          row above: a file's name starts where a sibling folder's does, and a branch or upstream row sits level with the commits beside it. */}
       {open === undefined ? (
         <span class="tree-twisty" aria-hidden="true">
-          {icon}
+          {icon ?? before}
         </span>
       ) : null}
-      {open === undefined ? before : null}
       {/* A chevron that opens the row while the row does its own action is a button of its own beside the row's, out of the Tab order, so the
           row stays one Tab stop that Right and Left open; it keeps the focus off itself, so those keys still work after a click on it. */}
       {open === undefined || onToggle === undefined ? null : (

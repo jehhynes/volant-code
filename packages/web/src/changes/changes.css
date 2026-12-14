@@ -389,7 +389,7 @@
 /* Not pushed's count asks for attention, so it takes the accent badge; the other counts are list.css's neutral pill. */
 .push-count.out { color: var(--vc-badge-foreground); background: var(--vc-badge); }
 /* The upstream's row: its ref, then ahead and behind as of the last fetch; behind takes the warning colour. */
-.tree-item.upstream .codicon.up-icon { flex: none; margin-right: var(--vc-space); color: var(--vc-muted); }
+.tree-item.upstream .codicon.up-icon { flex: none; color: var(--vc-muted); }
 .tree-item.upstream .tree-sub .warn { color: var(--vc-warning); }
 .tree-note.outgoing-note { color: var(--vc-muted); }
 
