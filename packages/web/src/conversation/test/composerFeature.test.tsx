@@ -1503,6 +1503,15 @@ describe('attaching files from the composer', () => {
 
     document.body.dispatchEvent(text);
     expect(text.defaultPrevented).toBe(false);
+    // A picture dragged from the page itself, as from an open document, is no file from the computer, wherever it is dropped.
+    document.body.dispatchEvent(new Event('dragstart', { bubbles: true }));
+
+    const own = carrying('drop', 'dataTransfer', [file]);
+
+    document.body.dispatchEvent(own);
+    expect(own.defaultPrevented).toBe(false);
+    document.body.dispatchEvent(new Event('dragend', { bubbles: true }));
+    expect(uploads).toHaveLength(2);
     close();
   });
 });

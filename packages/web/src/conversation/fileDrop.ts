@@ -1,11 +1,17 @@
-// Files dragged onto the page from the computer go to the composer; a drop it cannot take is still kept from opening the file in the tab.
+// Files dragged onto the page from the computer go to the composer; a drop it cannot take is still kept from opening the file in the tab. A drag
+// that starts in the page, such as a picture in an open document, is not a file from the computer: the page leaves it alone.
 
 /**
  * Takes files dropped on the page for the composer: `host`, the composer's, is marked as the drop target while files it takes (`canAttach`) are
  * dragged over the page, and `dropped` gets them; `signal` ends the listeners with the page.
  */
 export function fileDrop(host: HTMLElement, canAttach: () => boolean, dropped: (files: File[]) => void, signal: AbortSignal): void {
-  const carriesFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes('Files');
+  // Set from a drag that starts in the page until it ends.
+  let inside = false;
+  const carriesFiles = (event: DragEvent): boolean => !inside && [...(event.dataTransfer?.types ?? [])].includes('Files');
+
+  document.addEventListener('dragstart', () => (inside = true), { signal });
+  document.addEventListener('dragend', () => (inside = false), { signal });
 
   document.addEventListener(
     'dragover',
