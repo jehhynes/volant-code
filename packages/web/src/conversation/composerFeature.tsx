@@ -11,7 +11,7 @@ import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import { ModalFrame } from '../dialogs/modalFrame.js';
+import { Confirm } from '../dialogs/confirm.js';
 import { mount } from '../shell/island.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -1341,32 +1341,20 @@ export function composerFeature(
       const keep = (): void => asking.set(null);
 
       return (
-        <ModalFrame
+        <Confirm
           title="Discard the new session's first message?"
           titleId="leave-ask-title"
-          dismiss={keep}
-          escape={keep}
-          role="alertdialog"
-          focus=".dialog-foot [data-dismiss]"
-          buttons={
-            <>
-              <button type="button" class="dialog-button" data-action="leave-keep" data-dismiss onClick={keep}>
-                Keep
-              </button>
-              <button
-                type="button"
-                class="dialog-button primary danger"
-                data-action="leave-discard"
-                onClick={() => {
-                  asking.set(null);
-                  leave();
-                  go();
-                }}
-              >
-                Discard
-              </button>
-            </>
-          }
+          go="Discard"
+          action="leave-discard"
+          danger
+          keep="Keep"
+          keepAction="leave-keep"
+          onGo={() => {
+            asking.set(null);
+            leave();
+            go();
+          }}
+          onKeep={keep}
         />
       );
     },

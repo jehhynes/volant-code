@@ -3,6 +3,7 @@ import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme'
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import type { ModelPreference } from '@volant/shared/models';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { Confirm } from '../dialogs/confirm.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { NameFields } from './fieldRows.js';
 import { FieldRows } from './modelRow.js';
@@ -688,31 +689,9 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
 function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
   if (ask.kind === 'remove-project') {
     return (
-      <ModalFrame
-        title={`Remove project ${ask.name}?`}
-        titleId="settings-ask-title"
-        dismiss={() => on.answer('keep')}
-        escape={() => on.answer('keep')}
-        backdrop="settings-ask"
-        role="alertdialog"
-        buttons={
-          <>
-            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
-              Cancel
-            </button>
-            <button type="button" class="dialog-button primary danger" data-action="remove-project-confirm" disabled={ask.busy} onClick={() => on.answer('remove-project')}>
-              Remove
-            </button>
-          </>
-        }
-      >
+      <Confirm title={`Remove project ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="remove-project-confirm" danger busy={ask.busy} error={ask.error} onGo={() => on.answer('remove-project')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">Removes it from settings.json on this environment; its done work stays stored.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
-        {ask.error === null ? null : (
-          <p class="dialog-error" role="alert">
-            {ask.error}
-          </p>
-        )}
-      </ModalFrame>
+      </Confirm>
     );
   }
 
@@ -754,53 +733,19 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
 
   if (ask.kind === 'sign-out') {
     return (
-      <ModalFrame
-        title={`Sign out ${ask.name}?`}
-        titleId="settings-ask-title"
-        dismiss={() => on.answer('keep')}
-        escape={() => on.answer('keep')}
-        backdrop="settings-ask"
-        role="alertdialog"
-        buttons={
-          <>
-            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
-              Cancel
-            </button>
-            <button type="button" class="dialog-button primary danger" data-action="sign-out-confirm" onClick={() => on.answer('sign-out')}>
-              Sign out
-            </button>
-          </>
-        }
-      >
+      <Confirm title={`Sign out ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Sign out" action="sign-out-confirm" danger onGo={() => on.answer('sign-out')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">
           Auto pairing is on, so its next page on {ask.via} pairs it here again. To keep it out, turn it off in {ask.via}'s Devices list.
         </p>
-      </ModalFrame>
+      </Confirm>
     );
   }
 
   if (ask.kind === 'delete') {
     return (
-      <ModalFrame
-        title={`Remove playbook ${ask.name}?`}
-        titleId="settings-ask-title"
-        dismiss={() => on.answer('keep')}
-        escape={() => on.answer('keep')}
-        backdrop="settings-ask"
-        role="alertdialog"
-        buttons={
-          <>
-            <button type="button" class="dialog-button" data-dismiss onClick={() => on.answer('keep')}>
-              Cancel
-            </button>
-            <button type="button" class="dialog-button primary danger" onClick={() => on.answer('delete')}>
-              Remove
-            </button>
-          </>
-        }
-      >
+      <Confirm title={`Remove playbook ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" danger onGo={() => on.answer('delete')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">{ask.detail}</p>
-      </ModalFrame>
+      </Confirm>
     );
   }
 
