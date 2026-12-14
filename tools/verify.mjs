@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // npm run verify: build every workspace and, at the same time, run every unit
 // test (all but *.int.test.ts) in one vitest run without coverage; typecheck each
-// workspace once the build is done. A clean checkout whose tree already passed
+// workspace once the build is done; once all those pass, run the integration
+// tests in one vitest run with GitHub Actions' timeouts, unless the pre-commit
+// hook started it. A clean checkout whose tree already passed
 // runs nothing; one with a passed ancestor checks only the workspaces changed since it and their
 // dependents, unless a file outside every workspace changed. `--force` checks
 // everything. `--full`, which GitHub Actions runs, builds, typechecks and runs
@@ -23,7 +25,7 @@ import { checkBoundaries } from './boundaries.mjs';
 import { checkPlatformReads } from './platform-reads.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
-import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
+import { integrationTests, runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from './verified.mjs';
 
 const root = process.cwd();
@@ -155,17 +157,20 @@ const plan = tree !== null && !force ? changedPlan() : null;
 let build;
 let typecheck;
 let tests;
+let integration;
 
 if (plan === null) {
   build = workspaces.filter((w) => w.scripts.build).map((w) => w.name);
   typecheck = [...workspaceJobs('typecheck', workspaces, root), toolsTypecheck];
   tests = [unitTests()];
+  integration = [integrationTests()];
 } else {
   const testing = workspaces.filter((w) => plan.affected.has(w.name) && w.scripts.test).map((w) => w.name);
 
   build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
   typecheck = workspaceJobs('typecheck', workspaces.filter((w) => plan.checked.has(w.name)), root);
   tests = testing.length > 0 ? [unitTests({ projects: testing })] : [];
+  integration = testing.length > 0 ? [integrationTests({ projects: testing })] : [];
 }
 
 // Unit tests read workspace source, not dist (docs/testing.md), so they start with the build; typechecks read the
@@ -175,6 +180,10 @@ const built = build.length === 0 || (await npmBuild(build)) === 0;
 const failed = [...(built ? await runChecks(typecheck, { cwd: root, env: cleanGitEnv() }) : ['npm run build']), ...(await testRun)];
 
 stop(failed.length > 0 ? failed.join(', ') : 'build, typecheck and unit tests', failed.length > 0);
+
+// The integration tests spawn processes and browsers, so they run alone, after the rest, which would slow them past their timeouts. The
+// pre-commit hook leaves them to this run before a merge, and to GitHub Actions.
+if (!process.env[STAGED_ONLY]) stop('integration tests', (await runChecks(integration, { cwd: root, env: cleanGitEnv() })).length > 0);
 
 // Recorded only when the checkout had the same tree when the run ended.
 if (tree !== null && cleanTree(root, key) === tree) recordPass(verified, tree);

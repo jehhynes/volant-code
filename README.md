@@ -188,7 +188,7 @@ To install the browser extension on another computer, see [docs/install-browser-
 | `npm run build` | Build every workspace |
 | `npm run watch` | Rebuild on change |
 | `npm run verify:staged` | Build, typecheck and test what the staged files touch; the pre-commit hook runs it |
-| `npm run verify` | Build, typecheck and unit tests |
+| `npm run verify` | Build, typecheck, unit tests, then integration tests |
 | `npm run install-local` | Rebuild and install; the running server moves to the new build once it is quiet |
 
 [AGENTS.md](AGENTS.md) holds the workflow, wording and commit rules.

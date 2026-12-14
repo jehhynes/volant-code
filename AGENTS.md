@@ -39,7 +39,7 @@ Use concise, direct wording everywhere in this repository (code, comments, promp
 
 [testing.md](docs/testing.md) is the full contract.
 
-- Commit without `--no-verify` (the pre-commit hook runs `npm run verify:staged`). Run `npm run verify` once before merging a branch into `main`.
+- Commit without `--no-verify` (the pre-commit hook runs `npm run verify:staged`, without integration tests). Run `npm run verify` once before merging a branch into `main`; it also runs the integration tests of the workspaces changed since its last passed ancestor; CI runs every workspace's.
 - After each push, watch the pushed commit's CI run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). When it fails, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
 
 ## Commit messages

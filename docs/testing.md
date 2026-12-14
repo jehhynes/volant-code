@@ -7,7 +7,7 @@ Use automated checks for behavior and integration, and visual inspection for lay
 | Change | Check |
 |---|---|
 | Executable code, while working | Pre-commit hook (`npm run verify:staged`) |
-| Executable code, before merging to `main` | `npm run verify` |
+| Executable code, before merging to `main` | `npm run verify`, integration tests included |
 | Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin frame checks on Linux ([tests.yml](../.github/workflows/tests.yml)) |
 | Browser extension messaging, embedded tabs, GitHub boards/layout, or manifests | Build, then `npm run check:extension --workspace @volant/web` |
 | Plugin frames, `ui.js`, the plugin CSP or `plugin-call` | Build, then `npm run check:plugins --workspace @volant/web` (the built server runs the Week log fixture plugin in an isolated home; headless Chromium opens its app) |
@@ -22,7 +22,7 @@ A failed GitHub Actions run on `main` is fixed before other work.
 - **Unit vs. integration:** Integration tests (`*.int.test.ts`) spawn real processes, pseudo-terminals, built bundles, or git repos. Every other test is a unit test: fast, in-process, with no fixed sleeps.
 - **Source-direct unit tests:** `npm run test:unit` runs all workspace unit tests and `tools/test/` in one Vitest run without needing a build — a Vite plugin ([tools/vitest-source.ts](../tools/vitest-source.ts)) resolves workspace exports to their `source` entries. Build first before running integration tests or `npm test --workspace <name>`.
 - **Where tests live:** Place tests in a `test/` folder beside the source files they test (with fixtures in `test/fixtures/`), named after the source file they cover. Builds exclude `src/**/test/**`. Tests of built assets stay in a workspace's top-level `test/`; repo tool tests live in `tools/test/`.
-- **Incremental verification:** `npm run verify` caches clean verified trees and only checks workspaces affected since the last passing ancestor (`npm run verify -- --force` runs everything). `npm run verify:staged` checks only staged workspaces and their dependents.
+- **Incremental verification:** `npm run verify` caches clean verified trees and only checks workspaces affected since the last passing ancestor (`npm run verify -- --force` runs everything). Once their build, typechecks and unit tests pass, it runs their integration tests alone, with CI set for GitHub Actions' timeouts and its check for processes left running. `npm run verify:staged` checks only staged workspaces and their dependents, without integration tests.
 - **Test-only workspace deps:** Declare test-only `@volant/*` imports in `package.json` under `volant.testDependencies` to avoid build cycles; [tools/test-dependencies.mjs](../tools/test-dependencies.mjs) enforces this.
 
 ## Automated guards

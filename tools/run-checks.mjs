@@ -5,13 +5,13 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
 /**
- * Runs each `{ label, command, args, cwd? }` in `jobs` at once, with `env`. Resolves to the labels of the jobs that
+ * Runs each `{ label, command, args, cwd?, env? }` in `jobs` at once, with `env` and the job's own. Resolves to the labels of the jobs that
  * failed, in `jobs` order.
  */
 export async function runChecks(jobs, { cwd = process.cwd(), env = process.env, write = (text) => process.stdout.write(text), spawnFn = spawn } = {}) {
   const started = Date.now();
   const statuses = await Promise.all(jobs.map((job) => new Promise((resolve) => {
-    const child = spawnFn(job.command, job.args, { cwd: job.cwd ?? cwd, env, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnFn(job.command, job.args, { cwd: job.cwd ?? cwd, env: { ...env, ...job.env }, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
 
     child.stdout.on('data', (chunk) => chunks.push(chunk));
@@ -41,6 +41,22 @@ export function unitTests({ projects, files = [], label = 'unit tests' } = {}) {
     label,
     command: 'npx',
     args: ['vitest', 'run', '--coverage.enabled=false', ...(projects !== undefined && files.length === 0 ? ['--passWithNoTests'] : []), '--exclude', '**/*.int.test.ts', '--exclude', '**/node_modules/**', ...(projects ?? []).flatMap((name) => ['--project', name]), ...files],
+  };
+}
+
+/**
+ * The integration tests (*.int.test.ts) of `projects` (every workspace and the tools when omitted) in one vitest run without coverage, after a
+ * build, since they run built bundles. They run with CI set, as GitHub Actions runs them: its timeouts (tools/vitest-timeouts.ts) for real
+ * processes and browsers, and a failure for a process a test left running (tools/end-run-processes.mjs).
+ *
+ * @param {{ projects?: string[] }} [options]
+ */
+export function integrationTests({ projects } = {}) {
+  return {
+    label: 'integration tests',
+    command: 'npx',
+    args: ['vitest', 'run', '--coverage.enabled=false', '--passWithNoTests', ...(projects ?? []).flatMap((name) => ['--project', name]), '.int.test.'],
+    env: { CI: '1' },
   };
 }
 

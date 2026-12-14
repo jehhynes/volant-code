@@ -6,8 +6,9 @@
 // `narrow` lists for a dependent; dependencies of those are built first, because
 // typechecks read their declarations. It waits for a machine-wide check slot first
 // (tools/check-lock.mjs). A staged file outside every workspace runs `npm run
-// verify`. Markdown and text files need no checks. Integration tests and
-// coverage run in GitHub Actions, not here. Every staged file, these included,
+// verify` without its integration tests. Markdown and text files need no checks.
+// Integration tests run in `npm run verify` before a merge and in GitHub Actions,
+// and coverage only there. Every staged file, these included,
 // fails on a name tools/blocked-names.txt lists. A staged workspace file first
 // checks the boundary rule (tools/boundaries.mjs), as the full verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
