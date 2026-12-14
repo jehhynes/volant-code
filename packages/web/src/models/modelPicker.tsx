@@ -134,7 +134,7 @@ export function ModelPicker(props: ModelPickerProps) {
       disabled={disabled}
       face={<Closed props={props} />}
       // The composer's chip is plain text, as a chat app's model name is: no chevron.
-      chevron={variant === 'chip' ? 'none' : 'flips'}
+      chevron={variant !== 'chip'}
       sheet={{ title: label, class: 'mp-sheet', buttons: (close) => (asking ? undefined : <button type="button" class="dialog-button primary" onClick={close}>Done</button>) }}
     >
       {(_close, inSheet) =>

@@ -472,7 +472,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               <span class="codicon codicon-close" aria-hidden="true"></span>
             </button>
           </div>
-          <MenuButton look="quiet" action="list-range" title="Choose how far back to search" name={`Search range: ${RANGES[searched.range]}`} label={RANGES[searched.range]} chevron="flips">
+          <MenuButton look="quiet" action="list-range" title="Choose how far back to search" name={`Search range: ${RANGES[searched.range]}`} label={RANGES[searched.range]}>
             {(close) => (
               <ul class="glass menu range-menu" role="menu" aria-label="Search range">
                 {RANGES.map((label, index) => (

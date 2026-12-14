@@ -201,8 +201,8 @@ export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place
   after?: ComponentChildren | undefined;
   /** A count of settings on, none at 0: after the label in a bar dropdown, on the corner of an icon. */
   count?: number | undefined;
-  /** The chevron: pointing down, turning up while open, or none; by default down, and none on an icon. */
-  chevron?: 'down' | 'flips' | 'none' | undefined;
+  /** Whether it has the chevron, which menu.css turns up while open; by default all but an icon have it. */
+  chevron?: boolean | undefined;
   /** Its `data-action`, which tests and page handlers find it by. */
   action?: string | undefined;
   data?: Record<string, string> | undefined;
@@ -225,7 +225,7 @@ export interface MenuButtonProps extends Pick<MenuProps, 'as' | 'attrs' | 'place
 export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, 'children' | 'as' | 'attrs' | 'place' | 'closeOn' | 'rows' | 'anchor' | 'menu' | 'menuName' | 'sheet' | 'onPress'> & { open: boolean; onClick: (event: Event) => void }): VNode {
   const { look, class: own = '', name, title, icon, label, face, after, count = 0, action, data = {}, id, disabled, buttonRef, popup = 'menu' } = props;
   const [base, labelClass] = look === undefined ? ['', ''] : LOOKS[look];
-  const chevron = props.chevron ?? (look === undefined || look === 'icon' ? 'none' : 'down');
+  const chevron = props.chevron ?? (look !== undefined && look !== 'icon');
 
   return (
     <button
@@ -249,7 +249,7 @@ export function PopupButton({ open, onClick, ...props }: Omit<MenuButtonProps, '
           {count}
         </span>
       )}
-      {chevron === 'none' ? null : <span class={`codicon codicon-chevron-${chevron === 'flips' && open ? 'up' : 'down'}`} aria-hidden="true"></span>}
+      {chevron ? <span class="codicon codicon-chevron-down" aria-hidden="true"></span> : null}
     </button>
   );
 }

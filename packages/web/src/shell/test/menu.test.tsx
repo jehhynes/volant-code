@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { Menu } from '../menu.js';
+import { PAGE_ASSETS } from '@volant/web';
+import { Menu, MenuButton } from '../menu.js';
 
 describe('Menu', () => {
   it('places the open menu again when rows its own state adds change its content, so it grows to them before it scrolls', async () => {
@@ -25,5 +28,33 @@ describe('Menu', () => {
     expect(place.mock.calls.length).toBe(before + 1);
     render(null, host);
     host.remove();
+  });
+});
+
+describe('MenuButton', () => {
+  it("draws its chevron pointing down, open or closed, and page.css turns every menu button's chevron up while open with codicon's chevron-up", () => {
+    const host = document.body.appendChild(document.createElement('div'));
+
+    act(() =>
+      render(
+        <>
+          <MenuButton look="bar" action="bar" label="Range">{() => <div role="menu"></div>}</MenuButton>
+          <MenuButton look="icon" action="icon" name="More" icon="ellipsis">{() => <div role="menu"></div>}</MenuButton>
+        </>,
+        host,
+      ),
+    );
+
+    const chevrons = (action: string) => [...host.querySelectorAll(`[data-action="${action}"] > .codicon`)].map((one) => one.className);
+
+    expect([chevrons('bar'), chevrons('icon')]).toEqual([['codicon codicon-chevron-down'], ['codicon codicon-ellipsis']]);
+    act(() => host.querySelector<HTMLButtonElement>('[data-action="bar"]')!.click());
+    expect([host.querySelector('[data-action="bar"]')!.getAttribute('aria-expanded'), chevrons('bar')]).toEqual(['true', ['codicon codicon-chevron-down']]);
+    render(null, host);
+    host.remove();
+
+    const up = /\.codicon-chevron-up:before \{ content: "(\\[0-9a-f]+)" \}/.exec(readFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.css'), 'utf8'))![1];
+
+    expect(PAGE_ASSETS['page.css']!.body).toContain(`:is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "${up}"; }`);
   });
 });

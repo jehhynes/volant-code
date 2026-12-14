@@ -63,7 +63,7 @@ export function EnvironmentPicker({ choice, disabled = false }: { choice: Pick<D
   }
 
   return (
-    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environment-switch" disabled={disabled} name={`Environment: ${current.name}`} title={`Environment: ${current.name}`} icon={<MachineIcon icon={current.icon} />} label={current.name} chevron="flips" menu="environment-menu" menuName="Environment">
+    <MenuButton as="span" anchor="menu-anchor environment-picker" look="bar" class="environment-picker-button" action="environment-switch" disabled={disabled} name={`Environment: ${current.name}`} title={`Environment: ${current.name}`} icon={<MachineIcon icon={current.icon} />} label={current.name} menu="environment-menu" menuName="Environment">
       {(close) =>
         choices.map((one) => (
           <MenuRow

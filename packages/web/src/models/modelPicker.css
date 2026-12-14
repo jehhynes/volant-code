@@ -2,7 +2,7 @@
    phone: a segment per harness, then its models in 28 px rows (a 44 px target on touch), Effort, Speed and Runs as, and a pick's question. */
 .mp-anchor { display: inline-flex; min-width: 0; max-width: 100%; }
 .mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
-  & > .codicon-chevron-down, & > .codicon-chevron-up { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
+  & > .codicon-chevron-down { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
   & > .mp-mark { flex: none; color: var(--harness-color, var(--vc-foreground)); }
 }
 .mp-closed-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

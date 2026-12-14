@@ -96,7 +96,7 @@ function FolderChip({ session, form, frozen }: { session: NewSessionApi; form: N
   const label = form.folder === '' ? 'Choose a folder' : folderLabel(form.folder, session.repos());
 
   return (
-    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action="new-folder" disabled={frozen} name="Folder" title={form.folder === '' ? 'Folder' : form.folder} icon="repo" label={label} chevron="flips" sheet={{ title: 'Folder', class: 'start-choice-sheet' }}>
+    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action="new-folder" disabled={frozen} name="Folder" title={form.folder === '' ? 'Folder' : form.folder} icon="repo" label={label} sheet={{ title: 'Folder', class: 'start-choice-sheet' }}>
       {(close) => <FolderMenu session={session} form={form} close={() => close(true)} />}
     </MenuButton>
   );

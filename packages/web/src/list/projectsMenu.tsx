@@ -74,7 +74,7 @@ export function ProjectsMenu({ choices, checked, toggle, badges, toggleBadges }:
   const title = `Choose which projects to show${waiting ? '\nA hidden project has work waiting on you' : ''}`;
 
   return (
-    <MenuButton as="span" look="quiet" class={shown.length === choices.length ? '' : 'filtered'} action="project-select" title={title} name={`Projects: ${label}`} menuName="Projects" label={label} after={waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null} chevron="flips" menu="project-menu">
+    <MenuButton as="span" look="quiet" class={shown.length === choices.length ? '' : 'filtered'} action="project-select" title={title} name={`Projects: ${label}`} menuName="Projects" label={label} after={waiting ? <span class="project-waiting" aria-label="A hidden project has work waiting on you"></span> : null} menu="project-menu">
       {() => [
         <div class="menu-heading">Projects</div>,
         choices.map((one) => {

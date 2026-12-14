@@ -1,6 +1,5 @@
 // A composer draft's chip that chooses one value: a menu of radio rows on a desktop, a sheet on a phone (startDraft.tsx, newSessionChips.tsx).
 import type { VNode } from 'preact';
-import { isPhone } from '../shell/layout.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 
 /** One value of a draft's chip: what it sets, its label, its note, and why it cannot be chosen, if it cannot. */
@@ -24,7 +23,7 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
   const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? placeholder ?? '';
   const shownIcon = values.find((one) => one.value === chosen)?.icon ?? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>;
   return (
-    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action={action} disabled={frozen} name={name} title={`${name}: ${shownLabel}`} icon={shownIcon} label={shownLabel} chevron={isPhone() ? 'down' : 'flips'} menu="start-choice-menu" sheet={{ title: name, class: 'start-choice-sheet' }}>
+    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action={action} disabled={frozen} name={name} title={`${name}: ${shownLabel}`} icon={shownIcon} label={shownLabel} menu="start-choice-menu" sheet={{ title: name, class: 'start-choice-sheet' }}>
       {(close) =>
         values.map((one) => [
           one.separated === true ? <div class="menu-separator" role="separator"></div> : null,

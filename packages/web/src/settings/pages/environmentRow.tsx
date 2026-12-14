@@ -41,7 +41,7 @@ function EnvironmentRow({ machine, error, choose }: { machine: Machine; error: s
       <Caption id="settings-environment" label="This environment" help="Its machine name, and the icon every device shows for it. A new icon applies at once." />
       <div class="settings-input environment-row-value">
         <span class="environment-row-name">{machine.name}</span>
-        <MenuButton as="span" look="select" class="settings-select environment-icon" action="environment-icon" name={`Icon: ${ICON_LABELS[machine.icon]}`} menuName="Icon" icon={<MachineIcon icon={machine.icon} />} label={ICON_LABELS[machine.icon]} chevron="flips" menu="">
+        <MenuButton as="span" look="select" class="settings-select environment-icon" action="environment-icon" name={`Icon: ${ICON_LABELS[machine.icon]}`} menuName="Icon" icon={<MachineIcon icon={machine.icon} />} label={ICON_LABELS[machine.icon]} menu="">
           {(close) =>
             ENVIRONMENT_ICONS.map((icon) => (
               <MenuRow

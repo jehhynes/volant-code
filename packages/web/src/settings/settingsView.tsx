@@ -396,7 +396,7 @@ function ProjectPicker({ state, on }: { state: EditorState; on: Handlers }): VNo
 
   return (
     <div class="settings-nav-project">
-    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={`Project: ${name}`} name={`Project: ${name}`} menuName="Project" icon={<ProjectTile project={look} size="menu" />} label={name} chevron="flips" menu="project-menu">
+    <MenuButton as="span" anchor="menu-anchor settings-project-anchor" look="quiet" action="settings-project" title={`Project: ${name}`} name={`Project: ${name}`} menuName="Project" icon={<ProjectTile project={look} size="menu" />} label={name} menu="project-menu">
       {(close) => [
         choices.map((key) => (
           <MenuRow
