@@ -17,8 +17,6 @@ export interface BuiltInSource {
   originLabels: boolean;
   /** Whether a standalone session's ticket takes its title from the session's conversation. */
   conversationTitles: boolean;
-  /** What Delete says makes the ticket's next work item, or null when nothing does. */
-  nextWorkItem: string | null;
   /** Whether its tickets' work items are runs that settings' schedules make, which repeat by design. */
   scheduledRuns: boolean;
   /** Whether its work items keep the playbook they were made with, so Start offers no other. */
@@ -26,14 +24,13 @@ export interface BuiltInSource {
 }
 
 const BUILT_IN: readonly BuiltInSource[] = [
-  { name: ADHOC_SOURCE, sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, originLabels: true, conversationTitles: true, nextWorkItem: null, scheduledRuns: false, fixedPlaybook: false },
+  { name: ADHOC_SOURCE, sourcesEntry: { refused: 'list its folder in Settings › Repositories.' }, folderKeys: true, originLabels: true, conversationTitles: true, scheduledRuns: false, fixedPlaybook: false },
   {
     name: SCHEDULE_SOURCE,
     sourcesEntry: { refused: 'schedules are set under schedules.' },
     folderKeys: false,
     originLabels: false,
     conversationTitles: false,
-    nextWorkItem: 'Its schedule makes the next work item at its next time or Run now.',
     scheduledRuns: true,
     fixedPlaybook: true,
   },

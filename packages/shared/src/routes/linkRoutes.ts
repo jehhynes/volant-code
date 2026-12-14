@@ -209,6 +209,8 @@ export interface LinkGrantView {
 /** A project this environment runs and another environment manages, with its pairing and its notices. */
 export interface LinkPeerView {
   project: string;
+  /** The project's name. */
+  name: string;
   manager: string;
   /** Where the manager is reached: `managedBy.address`, else the address it paired at; null with neither. */
   address: string | null;
@@ -253,7 +255,7 @@ export const LINKS: Route<Record<string, never>, LinksView> = {
   input: nothing,
   response: objectOf<LinksView>({
     grants: arrayOf(objectOf<LinkGrantView>({ environment: stringSchema, machine: stringSchema, login: stringSchema, projects: arrayOf(stringSchema), createdAt: numberSchema, usedAt: numberSchema })),
-    peers: arrayOf(objectOf<LinkPeerView>({ project: stringSchema, manager: stringSchema, address: nullOr(stringSchema), paired: booleanSchema, waiting: numberSchema, waitingSince: nullOr(numberSchema), lastError: nullOr(stringSchema) })),
+    peers: arrayOf(objectOf<LinkPeerView>({ project: stringSchema, name: stringSchema, manager: stringSchema, address: nullOr(stringSchema), paired: booleanSchema, waiting: numberSchema, waitingSince: nullOr(numberSchema), lastError: nullOr(stringSchema) })),
     paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, address: stringSchema, projects: arrayOf(stringSchema), pairedAt: numberSchema })),
   }),
   access: { localOnly: true, scope: 'page', project: 'machine' },

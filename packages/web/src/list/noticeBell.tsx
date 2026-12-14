@@ -78,7 +78,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
                 <li key={`${entry.address} ${notice.id}`} class={`notice ${notice.class}`} data-id={notice.id}>
                   <span class={`codicon codicon-${notice.class === 'transient' ? 'sync' : 'warning'} notice-icon`} aria-hidden="true"></span>
                   <div class="notice-body">
-                    <p class="notice-text">{notice.text}</p>
+                    <p class="notice-text" title={notice.title}>{notice.text}</p>
                     <p class="notice-meta">
                       {entry.machine === null ? null : (
                         <span class="notice-machine">

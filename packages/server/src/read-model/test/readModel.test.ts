@@ -64,10 +64,10 @@ describe('readModel', () => {
     const view = readModel(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(view.groups.map((group) => [group.key, group.title, group.empty, group.rows.map(idOf)])).toEqual([
-      ['review', 'Ready for review', 'Nothing to review. Finished work appears here for you to check.', []],
+      ['review', 'Ready for review', 'Nothing to review.', []],
       ['blocked', 'Blocked on you', null, [1]],
-      ['progress', 'In progress', 'Nothing in progress. Work appears here while its session runs.', [2]],
-      ['unstarted', 'Not started', 'Nothing to start. New work items wait here until their session starts.', [3, 'ticket 4']],
+      ['progress', 'In progress', 'Nothing in progress.', [2]],
+      ['unstarted', 'Not started', 'Nothing to start.', [3, 'ticket 4']],
       ['done', 'Done', null, []],
     ]);
     // Blocked on you is left out when empty, as Snoozed is.
@@ -120,7 +120,7 @@ describe('readModel', () => {
   it('lists configuration errors, then what an unconfigured Volant Code folder lacks, as notices that cannot be dismissed', () => {
     expect(readModel(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W, LINK_KINDS, WORK_ACTIONS).notices).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
-      { id: 'setup:sources', class: 'action', text: 'No source is on. Turn one on in the list header.', dismiss: null },
+      { id: 'setup:sources', class: 'action', text: 'No source is on.', dismiss: null, action: { kind: 'sources', label: 'Turn on a source…' } },
     ]);
   });
 
@@ -330,7 +330,7 @@ describe('readModel', () => {
         label: 'Delete',
         icon: 'trash',
         group: 'asking',
-        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Volant Code deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] },
+        form: { question: 'Delete gh 107?', subtitle: null, detail: expect.stringContaining('Deletes the work item') as string, action: 'Delete', danger: true, clear: null, fields: [] },
       },
     ]);
     expect(row(item(7, { sessions: [session()] })).actions.map((action) => action.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
@@ -409,8 +409,8 @@ describe('readModel', () => {
     const view = readModel(snapshot([], { sourceStates: [{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', project: 'p', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
     expect(view.sources).toEqual([
-      { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true, project: 'p' }] },
-      { kind: 'zoho', label: 'zoho', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false, project: 'p' }] },
+      { kind: 'github', label: 'github', enabled: true, title: 'github: on', sources: [{ name: 'github', enabled: true, project: 'p' }] },
+      { kind: 'zoho', label: 'zoho', enabled: false, title: 'zoho: off', sources: [{ name: 'zoho', enabled: false, project: 'p' }] },
     ]);
     expect(view.repos).toEqual([
       { name: 'widgets', folder: 'D:/git/widgets' },
@@ -449,13 +449,13 @@ describe('readModel', () => {
         label: 'GitHub',
 
         enabled: true,
-        title: 'github: off\npersonal: on\nClick to choose which are on.',
+        title: 'github: off\npersonal: on',
         sources: [
           { name: 'github', enabled: false, project: 'p' },
           { name: 'personal', enabled: true, project: 'p' },
         ],
       },
-      { kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'zoho: off\nClick to turn it on.', sources: [{ name: 'zoho', enabled: false, project: 'p' }] },
+      { kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'zoho: off', sources: [{ name: 'zoho', enabled: false, project: 'p' }] },
     ]);
     expect(sourceGroups([{ name: 'github', project: 'p', kind: 'github', label: 'github', enabled: false }, { name: 'personal', project: 'p', kind: 'github', label: 'github', enabled: false }])[0]!.enabled).toBe(false);
   });

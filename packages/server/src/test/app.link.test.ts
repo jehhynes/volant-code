@@ -91,7 +91,7 @@ describe('two environments', () => {
     const laptopId = laptop.store.environment.get()!.id;
 
     expect(laptopId).not.toBe(deskId);
-    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { grants: [], peers: [{ project: 'acme', manager: deskId, address: 'https://desk.example.ts.net', paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } });
+    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { grants: [], peers: [{ project: 'acme', name: 'ACME', manager: deskId, address: 'https://desk.example.ts.net', paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } });
 
     // A notice queued before the pairing waits for it.
     const requestId = 'r-7';

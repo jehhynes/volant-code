@@ -46,7 +46,7 @@ describe('requests as cards (§8)', () => {
   });
 
   it('leaves every other tool to the permission card, so a page of an older build is told to reload', () => {
-    expect(() => answerLine(request('permission', 'Bash'), 'allow')).toThrow('Reload the page to answer this prompt.');
+    expect(() => answerLine(request('permission', 'Bash'), 'allow')).toThrow('Reload the page to answer.');
   });
 });
 

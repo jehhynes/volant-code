@@ -19,7 +19,7 @@ export function ProjectBar({ list }: { list: Pick<ListSlice, 'projectNotices'> }
       {notices.flatMap(({ name, managedTwice, managerLeftOut, unmanaged }) => [
         managedTwice ? <p class="project-notice">{`${name}: its environments name different managing environments; make the Managing environment on its General page in their Settings agree before starting its work in another environment.`}</p> : null,
         managerLeftOut.length === 0 ? null : <p class="project-notice">{`${name}: set its Managing environment on its General page in Settings on ${listed(managerLeftOut)} before starting work in another environment.`}</p>,
-        unmanaged ? <p class="project-notice">{`${name}: the environment that manages it is not reached, so its sources and auto-start cannot be changed from here.`}</p> : null,
+        unmanaged ? <p class="project-notice">{`${name}'s managing environment is not reached; its sources can't be changed now.`}</p> : null,
       ])}
     </div>
   );

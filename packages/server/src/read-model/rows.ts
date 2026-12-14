@@ -80,8 +80,8 @@ export function deleteConfirm(item: WorkItemView, stops: boolean, keys: SourceKe
   const running = (stops ? 1 : 0) + background;
   const detail = [
     running === 0 ? null : running === 1 ? 'Its running session is stopped.' : `Its ${running} running sessions are stopped.`,
-    `Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and ${item.harnessLabels[item.latestHarness] ?? item.latestHarness}'s session files stay.`,
-    builtIn === null ? 'The ticket gets a new work item only when it is assigned to you again.' : builtIn.nextWorkItem,
+    'Deletes the work item, its sessions and history; the ticket, worktree and session files stay.',
+    builtIn === null ? 'The work item returns only if the ticket is assigned to you again.' : null,
   ];
 
   return { question: `Delete ${shownKey(item.ticket, keys)}?`, detail: detail.filter((text) => text !== null).join(' '), action: 'Delete' };
@@ -577,9 +577,9 @@ export const GROUP_TITLES: Record<RowGroup, string> = {
 
 /** What an empty group says; Blocked on you is hidden when empty, and Done and Snoozed say nothing. */
 export const GROUP_EMPTY: Partial<Record<RowGroup, string>> = {
-  review: 'Nothing to review. Finished work appears here for you to check.',
-  progress: 'Nothing in progress. Work appears here while its session runs.',
-  unstarted: 'Nothing to start. New work items wait here until their session starts.',
+  review: 'Nothing to review.',
+  progress: 'Nothing in progress.',
+  unstarted: 'Nothing to start.',
 };
 
 /**
@@ -637,7 +637,7 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
     ...(snapshot.sources.length > 0
       ? []
       : snapshot.sourceStates.length > 0
-        ? [notice('setup:sources', 'No source is on. Turn one on in the list header.')]
+        ? [notice('setup:sources', 'No source is on.', { kind: 'sources', label: 'Turn on a source…' })]
         : [notice('setup:sources', `No source is configured. Add one in ${settings}.`, open)]),
     ...(snapshot.playbooks.length === 0 ? [notice('setup:playbooks', `No task playbooks are loaded. Add them under playbooks in ${settings}.`, open)] : []),
   ];

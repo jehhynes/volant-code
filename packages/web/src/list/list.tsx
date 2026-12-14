@@ -481,7 +481,7 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  */
 export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menuState: RowMenuState = rowMenuState(false, null), bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, icons: RowIcons = {}, closeOn: (row: string) => string = () => '', showItemNumbers = false, harnesses: RowHarnesses = [], draft: DraftRow | null = null, showProjectBadges = true): VNode | null {
   if (groups.every((group) => group.rows.length === 0) && draft === null) {
-    return filtering ? null : <p class="empty">No work items yet. They appear here when Volant Code starts one.</p>;
+    return filtering ? null : <p class="empty">No work items yet.</p>;
   }
 
   return <WorkList groups={groups} selected={selected} collapsed={collapsed} filtering={filtering} menuState={menuState} bands={bands} pillsOpen={pillsOpen} icons={icons} closeOn={closeOn} showItemNumbers={showItemNumbers} showProjectBadges={showProjectBadges} harnesses={harnesses} draft={draft} />;

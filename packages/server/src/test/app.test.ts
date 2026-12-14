@@ -557,7 +557,7 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened(false);
 
-    expect(await routeOf(app, SOURCES_POLL.path)({ pageKey: page })).toEqual({ status: 409, body: { error: 'No source is on. Turn one on in the list header.' } });
+    expect(await routeOf(app, SOURCES_POLL.path)({ pageKey: page })).toEqual({ status: 409, body: { error: 'No source is on.' } });
     expect(await toggleSource(app, { name: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     // A refresh while a read is in flight does not read again, so the first read finishes first.
     await new Promise((done) => setImmediate(done));

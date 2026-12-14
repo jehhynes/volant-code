@@ -302,7 +302,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(hello.sessions[0]!.interactions).toEqual([]);
     expect(hello.sessions[0]!.permissions).toEqual([expect.objectContaining({id:'1:4',tool:'Shell',decisions:[{id:'d0',kind:'allow-once',label:'Allow once'},{id:'d2',kind:'deny',label:'Deny and stop'}]})]);
     // A page of an older build answers the approval as a request.
-    expect(await answerVia(p.service,{...p.body,requestId:'1:4',answer:'d2'})).toMatchObject({status:409,body:{error:expect.stringContaining('Reload the page to answer this prompt.')}});
+    expect(await answerVia(p.service,{...p.body,requestId:'1:4',answer:'d2'})).toMatchObject({status:409,body:{error:expect.stringContaining('Reload the page to answer.')}});
     expect(p.appServer.respond).not.toHaveBeenCalled();
     p.emit({method:'mcpServer/elicitation/request',id:5,params:{threadId:'thread-1',reason:'Choose in terminal'}});
     expect(p.adapter().requests(p.store.sessions.session('s1')!)[0]?.kind).toBe('unsupported');

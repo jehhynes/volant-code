@@ -14,7 +14,7 @@ export function SearchEnd({ search, empty }: { search: ListSearch; empty: boolea
   const last = RANGES.length - 1;
   const none = empty && !shown.pending;
   const noneText = shown.range === last ? `No matches for “${filter}”.` : `No matches for “${filter}” in the ${RANGES[shown.range]!.toLowerCase()}.`;
-  const note = shown.error ?? (shown.pending ? 'Searching…' : shown.more ? `Showing the newest ${shown.older.length} matches from before the last 2 weeks. Add words to narrow the search.` : null);
+  const note = shown.error ?? (shown.pending ? 'Searching…' : shown.more ? `Newest ${shown.older.length} older matches shown.` : null);
   const links = [
     shown.range < last ? (
       <button type="button" class="link" data-action="list-search-further" onClick={() => search.setRange(shown.range + 1)}>

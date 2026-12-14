@@ -330,7 +330,7 @@ export interface ItemSessionChanges {
  */
 export const NO_ITEM_SESSION: ReadonlySet<WorkItemStatus> = new Set(['triaging', 'queued', 'setup']);
 
-export const ITEM_SESSION_STATUS = 'A new session cannot start while the work item is triaging, queued or setting up a worktree.';
+export const ITEM_SESSION_STATUS = 'Wait until the work item has started.';
 
 export const CARRIED_SESSION_STATUS = 'The work item cannot continue on another harness while it is triaging, queued or setting up a worktree.';
 

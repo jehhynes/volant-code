@@ -11,6 +11,8 @@
   &.more-above::before { content: '\eab7'; top: 0; margin: calc(-1 * var(--vc-popover-padding)) 0 calc(-1 * var(--vc-space) * 6); background: linear-gradient(to bottom, var(--glass-fill, var(--vc-raised)) 40%, transparent); }
   &.more-below::after { content: '\eab4'; bottom: 0; margin: calc(-1 * var(--vc-space) * 6) 0 calc(-1 * var(--vc-popover-padding)); background: linear-gradient(to top, var(--glass-fill, var(--vc-raised)) 40%, transparent); }
 }
+/* A menu that is a sheet's whole content (a phone's sheet in place of the menu, ModalFrame) flows in the sheet, which is its panel. */
+.dialog-body > .menu { position: static; width: auto; min-width: 0; max-width: none; max-height: none; padding: 0; border: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Menus, drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
    160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
    weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */

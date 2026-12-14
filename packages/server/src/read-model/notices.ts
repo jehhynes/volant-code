@@ -20,6 +20,7 @@ export interface Notice {
   id: string;
   class: 'action' | 'transient';
   text: string;
+  title?: string;
   dismiss: 'kept' | 'memory' | null;
   action?: NoticeAction;
 }
@@ -85,7 +86,7 @@ export class Notices {
 
     return notices
       .filter((one) => !this.#isDismissed(one.id))
-      .map((one) => ({ id: one.id, class: one.class, text: one.text, at: this.#since.get(one.id)!, dismissible: one.dismiss !== null, ...(one.action === undefined ? {} : { action: one.action }) }))
+      .map((one) => ({ id: one.id, class: one.class, text: one.text, ...(one.title === undefined ? {} : { title: one.title }), at: this.#since.get(one.id)!, dismissible: one.dismiss !== null, ...(one.action === undefined ? {} : { action: one.action }) }))
       .sort((a, b) => a.at - b.at);
   }
 
@@ -232,16 +233,17 @@ export const NOTICE_LATE_MS = 10 * 60_000;
  */
 export function linkNotices(snapshot: Pick<Snapshot, 'link'>, now: number): Notice[] {
   return (snapshot.link ?? []).flatMap((peer): Notice[] => {
-    const where = `environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
+    const where = peer.address === null ? 'its managing environment' : new URL(peer.address).hostname.split('.')[0]!;
+    const title = `Environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
 
     if (!peer.paired) {
-      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `Work started here in ${peer.project} is not reported to its managing ${where}, since this machine is not paired with it. Pair on the project's General page in Settings.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } }];
+      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `${peer.name} is not paired with ${where}.`, title: `${title}. Work in ${peer.name} here is not reported until it is.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: `project:${peer.project}` } }];
     }
 
     const minutes = peer.waitingSince === null ? 0 : Math.floor((now - peer.waitingSince) / 60_000);
 
     return peer.waitingSince !== null && now - peer.waitingSince >= NOTICE_LATE_MS
-      ? [{ id: `link:waiting:${peer.project}:${peer.manager}`, class: 'transient', text: `${plural(peer.waiting, 'notice', 'notices')} of work started here in ${peer.project} ${peer.waiting === 1 ? 'has' : 'have'} waited ${String(minutes)} minutes for ${where}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`, dismiss: 'memory' }]
+      ? [{ id: `link:waiting:${peer.project}:${peer.manager}`, class: 'transient', text: `${plural(peer.waiting, 'notice', 'notices')} of work started here in ${peer.name} ${peer.waiting === 1 ? 'has' : 'have'} waited ${String(minutes)} minutes for ${where}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`, title: `${title}.`, dismiss: 'memory' }]
       : [];
   });
 }
@@ -290,7 +292,7 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
     notices.push({
       id: `holder-older:${holder.installed ?? ''}`,
       class: 'action',
-      text: `Volant Code runs open sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
+      text: 'Open sessions run an older build.',
       dismiss: 'kept',
       action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart open sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
     });

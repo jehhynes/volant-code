@@ -213,7 +213,7 @@ describe("a structured leg's permission requests as permission cards (design §6
     await vi.waitFor(() => expect(adapter.requests(stored())).toHaveLength(1));
     expect(adapter.requests(stored())[0]).toMatchObject({ id: 'q1', kind: 'question' });
     expect(permissions.open(stored())).toHaveLength(2);
-    await expect(adapter.answer(stored(), a!.id.slice('L1:'.length), 'allow')).rejects.toThrow('Reload the page to answer this prompt.');
+    await expect(adapter.answer(stored(), a!.id.slice('L1:'.length), 'allow')).rejects.toThrow('Reload the page to answer.');
     expect(responses()).toEqual([]);
   });
 

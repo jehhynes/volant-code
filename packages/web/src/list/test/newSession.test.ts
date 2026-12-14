@@ -120,15 +120,30 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
+  it("offers Add repository… in the Folder menu while no repository is listed, which opens Settings › Repositories", async () => {
+    const { page } = await open({ repos: [] });
+
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: [], repos: [] } };
+    await click('[data-action="list-new-session"]');
+    await flush();
+    // The empty Folder chip asks for a folder, so the note does not say it again; Start waits.
+    expect([root.querySelector('#composer [data-action="new-folder"]')?.textContent, note(), button()?.disabled]).toEqual(['Choose a folder', [], true]);
+    await click('#composer [data-action="new-folder"]');
+    await click('.folder-menu [data-action="new-add-repository"]');
+    expect(root.querySelector('.folder-menu')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector('.settings-main-head .settings-title')?.textContent).toBe('Repositories'));
+    page.close();
+  });
+
   it('runs a message as Run as chose it, Queue and Wait for me needing one, and sends the model chosen', async () => {
     const { page } = await open();
 
     await click('[data-action="list-new-session"]');
     await click('#composer [data-action="new-run-as"]');
-    expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => [one.textContent, one.hasAttribute('disabled')])).toEqual([
-      ['Interactivestarts now', false],
-      ['QueueNeeds a first message', true],
-      ['Wait for meNeeds a first message', true],
+    expect([...root.querySelectorAll<HTMLElement>('.start-choice-menu .menu-row')].map((one) => [one.textContent, one.title, one.hasAttribute('disabled')])).toEqual([
+      ['Interactive', 'Starts now', false],
+      ['QueueNeeds a first message', 'Needs a first message', true],
+      ['Wait for meNeeds a first message', 'Needs a first message', true],
     ]);
     await click('#composer [data-action="new-run-as"]');
     await type('Write the migration note.');

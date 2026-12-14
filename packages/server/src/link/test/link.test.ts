@@ -175,7 +175,7 @@ describe('pairing', () => {
     expect(senderStore.link.peer(S_ID, M_ID)).toMatchObject({ address: DESK, projects: ['acme'] });
     expect(manager.access.grants()).toEqual([expect.objectContaining({ sender: S_ID, machine: 'laptop.example.ts.net', login: 'alex@example.com', projects: ['acme'] })]);
     expect(await one.pair('acme', code)).toMatch(/wrong or has expired/);
-    expect(one.view()).toEqual([{ project: 'acme', manager: M_ID, address: DESK, paired: true, waiting: 0, waitingSince: null, lastError: null }]);
+    expect(one.view()).toEqual([{ project: 'acme', name: 'ACME', manager: M_ID, address: DESK, paired: true, waiting: 0, waitingSince: null, lastError: null }]);
   });
 
   it('is refused for another managing environment, a project the code does not cover, an older sender and through anything but serve', async () => {
@@ -469,12 +469,12 @@ describe('the link commands', () => {
 describe('the bell', () => {
   it('says a project managed elsewhere is not paired, and that its notices waited ten minutes, with why', () => {
     const now = 1_000_000_000;
-    const peer = { project: 'acme', manager: M_ID, address: DESK, paired: true, waiting: 2, waitingSince: now - 10 * 60_000, lastError: 'desk.example.ts.net could not be reached' };
+    const peer = { project: 'acme', name: 'Acme', manager: M_ID, address: DESK, paired: true, waiting: 2, waitingSince: now - 10 * 60_000, lastError: 'desk.example.ts.net could not be reached' };
 
     expect(linkNotices({ link: [{ ...peer, paired: false, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([
-      { id: `link:unpaired:acme:${M_ID}`, class: 'action', text: `Work started here in acme is not reported to its managing environment ${M_ID} at ${DESK}, since this machine is not paired with it. Pair on the project's General page in Settings.`, dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
+      { id: `link:unpaired:acme:${M_ID}`, class: 'action', text: 'Acme is not paired with desk.', title: `Environment ${M_ID} at ${DESK}. Work in Acme here is not reported until it is.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: 'project:acme' } },
     ]);
-    expect(linkNotices({ link: [peer] }, now)).toEqual([expect.objectContaining({ class: 'transient', text: `2 notices of work started here in acme have waited 10 minutes for environment ${M_ID} at ${DESK}: desk.example.ts.net could not be reached` })]);
+    expect(linkNotices({ link: [peer] }, now)).toEqual([expect.objectContaining({ class: 'transient', text: '2 notices of work started here in Acme have waited 10 minutes for desk: desk.example.ts.net could not be reached', title: `Environment ${M_ID} at ${DESK}.` })]);
     expect(linkNotices({ link: [{ ...peer, waitingSince: now - 10 * 60_000 + 1 }] }, now)).toEqual([]);
     expect(linkNotices({ link: [{ ...peer, waiting: 0, waitingSince: null, lastError: null }] }, now)).toEqual([]);
   });

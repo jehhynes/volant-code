@@ -216,7 +216,7 @@ describe('the list slice', () => {
       expect(list.managingOf('acme')).toBe(OWN.address);
       expect(list.managingOf('contoso')).toBe(LAPTOP.address);
       expect(list.get().header?.sources).toEqual([
-        { ...source('acme-board-a', 'acme'), enabled: true, title: 'acme-board-a (ACME): on\ncontoso-board-b (CONTOSO): off\nClick to choose which are on.', sources: [{ name: 'acme-board-a', enabled: true, project: 'acme' }, { name: 'contoso-board-b', enabled: false, project: 'contoso' }] },
+        { ...source('acme-board-a', 'acme'), enabled: true, title: 'acme-board-a (ACME): on\ncontoso-board-b (CONTOSO): off', sources: [{ name: 'acme-board-a', enabled: true, project: 'acme' }, { name: 'contoso-board-b', enabled: false, project: 'contoso' }] },
       ]);
       expect(list.get().header?.schedules.map((one) => one.name)).toEqual(['acme-nightly-a', 'contoso-nightly-b']);
       expect(list.autoStart()).toBe('mixed');
@@ -272,7 +272,7 @@ describe('the list slice', () => {
     it('merges source groups of one kind from several headers', () => {
       const group = (name: string, enabled: boolean) => ({ kind: 'zoho', enabled, title: '', sources: [{ name, enabled }] });
 
-      expect(mergeSources([group('desk', false), group('forum', true)])).toEqual([{ kind: 'zoho', enabled: true, title: 'desk: off\nforum: on\nClick to choose which are on.', sources: [{ name: 'desk', enabled: false }, { name: 'forum', enabled: true }] }]);
+      expect(mergeSources([group('desk', false), group('forum', true)])).toEqual([{ kind: 'zoho', enabled: true, title: 'desk: off\nforum: on', sources: [{ name: 'desk', enabled: false }, { name: 'forum', enabled: true }] }]);
     });
 
     it("gives each row the source logos and harness marks of the environment that supplied it, whatever the managing one's header declares", () => {

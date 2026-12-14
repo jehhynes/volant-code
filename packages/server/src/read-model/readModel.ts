@@ -325,13 +325,10 @@ export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
 
   return kinds.map((kind) => {
     const sources = states.filter((state) => state.kind === kind).map(({ name, enabled, lookup, project }) => ({ name, enabled, ...(lookup === true ? { lookup } : {}), project }));
-    const lines = sources.map((source) => `${source.name}: ${source.enabled ? 'on' : 'off'}`);
-    const only = sources.length === 1 ? sources[0]! : null;
-    const action = only === null ? 'Click to choose which are on.' : only.enabled ? 'Click to turn it off.' : 'Click to turn it on.';
-
     const first = states.find((state) => state.kind === kind)!;
+    const title = sources.map((source) => `${source.name}: ${source.enabled ? 'on' : 'off'}`).join('\n');
 
-    return { kind, label: first.label, ...(first.icon === undefined ? {} : { icon: first.icon }), enabled: sources.some((source) => source.enabled), title: [...lines, action].join('\n'), sources };
+    return { kind, label: first.label, ...(first.icon === undefined ? {} : { icon: first.icon }), enabled: sources.some((source) => source.enabled), title, sources };
   });
 }
 

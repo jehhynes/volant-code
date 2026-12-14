@@ -60,7 +60,7 @@ describe('PagePrompts', () => {
 
     const shown = ((await promptVia(prompts, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
 
-    expect(await promptKeyVia(prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' })).toEqual({ status: 409, body: { error: 'Reload the page to answer this prompt.' } });
+    expect(await promptKeyVia(prompts, { pageKey: page.key, scopeGen: 1, opId: 'k', sessionId: 's3', launch: null, prompt: shown.id, key: '1' })).toEqual({ status: 409, body: { error: 'Reload the page to answer.' } });
     expect(held.writes).toEqual([]);
   });
 

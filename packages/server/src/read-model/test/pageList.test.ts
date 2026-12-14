@@ -143,7 +143,7 @@ describe('pageHeader', () => {
 
     expect(pageHeader(projection, view, notices, SETTINGS, ['contoso'])).toEqual({
       notices,
-      sources: [{ kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'contoso-desk: off\nClick to turn it on.', sources: [{ name: 'contoso-desk', enabled: false, project: 'contoso' }] }],
+      sources: [{ kind: 'zoho', label: 'Zoho Desk', enabled: false, title: 'contoso-desk: off', sources: [{ name: 'contoso-desk', enabled: false, project: 'contoso' }] }],
       repos: [{ name: 'contoso/app', folder: 'D:/git/contoso', project: 'contoso' }],
       schedules: [{ name: 'nightly', playbook: 'dev:sweep', project: 'contoso' }],
       autoStart: true,

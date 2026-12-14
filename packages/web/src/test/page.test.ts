@@ -780,7 +780,7 @@ describe('drawing', () => {
     expect(root.querySelectorAll('[data-group="done"] .row')).toHaveLength(0);
     root.innerHTML = html(renderList(groups, 6, collapsed));
     expect([...root.querySelectorAll('[data-group="done"] .row')].map((row) => row.getAttribute('data-work-item'))).toEqual(['6']);
-    expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet. They appear here when Volant Code starts one.</p>');
+    expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet.</p>');
   });
 
   it('puts the waiting questions after the title on line 1 as a "?" in the needs-you badge, a button that never gives their count, on any row that has them', () => {

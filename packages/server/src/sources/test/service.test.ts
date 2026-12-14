@@ -304,7 +304,7 @@ describe('SourcesService', () => {
       expect(source.polls).toBe(5);
 
       expect(service.setEnabled('github', false)).toBeNull();
-      expect(service.pollNow(['p'])).toBe('No source is on. Turn one on in the list header.');
+      expect(service.pollNow(['p'])).toBe('No source is on.');
       await vi.advanceTimersByTimeAsync(300_000);
       expect(source.polls).toBe(5);
 
@@ -338,14 +338,14 @@ describe('SourcesService', () => {
       // The other source's interval still counts from the start.
       await vi.advanceTimersByTimeAsync(200_000);
       expect([source.polls, other.polls]).toEqual([2, 2]);
-      expect(service.pollNow(['r'])).toBe('No source is on. Turn one on in the list header.');
+      expect(service.pollNow(['r'])).toBe('No source is on.');
       service.stop();
     } finally {
       vi.useRealTimers();
     }
 
     // A source of a project another environment manages is only looked up, never polled now.
-    expect(setup(config(), {}, false).service.pollNow(['p'])).toBe('No source is on. Turn one on in the list header.');
+    expect(setup(config(), {}, false).service.pollNow(['p'])).toBe('No source is on.');
   });
 
   it('names the build error on Refresh when the only source that is on cannot be built', () => {
@@ -355,7 +355,7 @@ describe('SourcesService', () => {
 
     expect(service.pollNow(['p'])).toBe('jira: Volant Code has no source kind jira.');
     // Another project's build error is not this one's.
-    expect(service.pollNow(['q'])).toBe('No source is on. Turn one on in the list header.');
+    expect(service.pollNow(['q'])).toBe('No source is on.');
   });
 
   it('links a worktree by branch only for a ticket without one, and none for a source without keyOfBranch', async () => {

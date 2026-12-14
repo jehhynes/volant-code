@@ -654,7 +654,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   async answer(session: Session, id: string, answer: unknown): Promise<void> {
     // A page of an older build answers an approval as a request; this build answers it only through its permission card.
-    if (this.#approvals.has(id) || [...this.#approvals.values()].some(approval => approval.sessionId === session.id && id.endsWith(`:${String(approval.nativeId)}`))) throw new Error('Reload the page to answer this prompt.');
+    if (this.#approvals.has(id) || [...this.#approvals.values()].some(approval => approval.sessionId === session.id && id.endsWith(`:${String(approval.nativeId)}`))) throw new Error('Reload the page to answer.');
     const request = this.#requests.get(id);
     if (request === undefined || request.sessionId !== session.id || request.connection !== this.deps.appServer.connection) throw new Error('This Codex request is no longer pending.');
     if (request.view.kind === 'question') {

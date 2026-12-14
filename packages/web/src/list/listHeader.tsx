@@ -300,6 +300,7 @@ export interface ListHeaderProps {
 export function ListHeader({ projectsMenu, list, connection, now, pinned, togglePin, showItemNumbers, toggleItemNumbers, search, newSession, held, restart, postOf, postAt, showEnvironment, toast, settings, openInExtension, openEnvironments }: ListHeaderProps) {
   const toggleButton = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
+  const [sourcesAsked, setSourcesAsked] = useState(false);
   const fit = useHeaderFit(row, () => row.current?.querySelector<HTMLElement>('.more-actions') ?? null);
   const box = useRef<HTMLInputElement>(null);
   /** What takes the focus once the header has drawn the box shown or hidden (`setSearch`). */
@@ -371,7 +372,12 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
   /** A notice's action, on the environment that sent it. */
   const act = (action: NoticeAction, address: string): void => {
     if (action.kind === 'holder-restart') restart.open(address);
-    else if (action.kind === 'settings') openSettings();
+    else if (action.kind === 'settings') openSettings(action.page);
+    else if (action.kind === 'sources') {
+      // More lists the sources as check rows when they are folded; this opens it with them shown at any width.
+      row.current?.querySelector<HTMLElement>('.more-actions')?.click();
+      setSourcesAsked(true);
+    }
     else if (action.kind === 'held') {
       showEnvironment(address);
       held.open();
@@ -440,7 +446,12 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
             class="menu-anchor"
             attrs={{ 'data-key': 'more' }}
             button={(open, toggle) => (
-              <button type="button" class="icon more-actions" data-action="list-more" aria-haspopup="menu" aria-expanded={open} title="More actions" aria-label="More actions" onClick={toggle}>
+              <button type="button" class="icon more-actions" data-action="list-more" aria-haspopup="menu" aria-expanded={open} title="More actions" aria-label="More actions"
+                onClick={(event) => {
+                  setSourcesAsked(false);
+                  toggle(event);
+                }}
+              >
                 <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
               </button>
             )}
@@ -455,7 +466,7 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               return (
                 <MoreMenu
                   header={header}
-                  folded={fit.folded}
+                  folded={fit.folded || sourcesAsked}
                   showItemNumbers={showItemNumbers}
                   actions={{
                     turn,
@@ -485,8 +496,9 @@ export function ListHeader({ projectsMenu, list, connection, now, pinned, toggle
               ref={box}
               type="search"
               class="search-box"
-              placeholder="Search title, key, PR, playbook, branch"
+              placeholder="Search"
               aria-label="Search"
+              title="Search title, key, PR, playbook, branch"
               value={searched.query}
               autocomplete="off"
               spellcheck={false}

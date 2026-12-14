@@ -4,7 +4,7 @@
       "key": "review",
       "title": "Ready for review",
       "glyph": "",
-      "empty": "Nothing to review. Finished work appears here for you to check.",
+      "empty": "Nothing to review.",
       "rows": [
         {
           "workItemId": 13,
@@ -164,7 +164,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -357,7 +357,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -538,7 +538,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -736,7 +736,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -916,7 +916,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1105,7 +1105,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Its running session is stopped. Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Its running session is stopped. Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1142,14 +1142,14 @@
       "key": "progress",
       "title": "In progress",
       "glyph": "",
-      "empty": "Nothing in progress. Work appears here while its session runs.",
+      "empty": "Nothing in progress.",
       "rows": []
     },
     {
       "key": "unstarted",
       "title": "Not started",
       "glyph": "",
-      "empty": "Nothing to start. New work items wait here until their session starts.",
+      "empty": "Nothing to start.",
       "rows": [
         {
           "workItemId": 9,
@@ -1291,7 +1291,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1507,7 +1507,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1651,7 +1651,7 @@
               "group": "asking",
               "form": {
                 "subtitle": null,
-                "detail": "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay. The ticket gets a new work item only when it is assigned to you again.",
+                "detail": "Deletes the work item, its sessions and history; the ticket, worktree and session files stay. The work item returns only if the ticket is assigned to you again.",
                 "danger": true,
                 "clear": null,
                 "fields": [],
@@ -1683,7 +1683,7 @@
         "kind": "github",
         "label": "GitHub",
         "enabled": true,
-        "title": "github: on\nClick to turn it off.",
+        "title": "github: on",
         "sources": [
           {
             "name": "github",
@@ -1696,7 +1696,7 @@
         "kind": "zoho",
         "label": "Zoho Desk",
         "enabled": false,
-        "title": "zoho: off\nClick to turn it on.",
+        "title": "zoho: off",
         "sources": [
           {
             "name": "zoho",
@@ -1756,7 +1756,7 @@
     {
       "id": "holder-older:bbbbbbbbbbbbbbbb",
       "class": "action",
-      "text": "Volant Code runs open sessions on an older build. Restart to update; the session stops and resumes.",
+      "text": "Open sessions run an older build.",
       "dismiss": "kept",
       "action": {
         "kind": "holder-restart",

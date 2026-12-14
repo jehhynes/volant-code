@@ -682,6 +682,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     own: () => own.environment.address,
     selecting,
     dialogs: headerDialogs,
+    addRepository: (address) => (own.link.local() && address === own.environment.address ? () => settingsPane.open('repos') : null),
     drafts: composer.drafts,
     show: showCover,
     seen: () => !shownLayout.listing(),

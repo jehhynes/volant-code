@@ -134,9 +134,10 @@ export interface SourceGroup {
   sources: Array<{ name: string; enabled: boolean; lookup?: boolean; project?: string }>;
 }
 
-/** What a notice's button does; `settings` and `holder-restart` work on this computer's page only. */
+/** What a notice's button does; `settings`, which opens `page` or Settings' first, and `holder-restart` work on this computer's page only; `sources` shows the list header's sources. */
 export type NoticeAction =
-  | { kind: 'settings' | 'held' | 'poll'; label: string }
+  | { kind: 'settings'; label: string; page?: string }
+  | { kind: 'held' | 'poll' | 'sources'; label: string }
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
@@ -148,6 +149,8 @@ export interface PageNotice {
   id: string;
   class: 'action' | 'transient';
   text: string;
+  /** The text's tooltip, with the IDs and addresses the text leaves out. */
+  title?: string;
   at: number;
   dismissible: boolean;
   action?: NoticeAction;

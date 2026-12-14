@@ -475,7 +475,7 @@ export class LinkSender {
       const peer = this.deps.store.peer(self, manager.id);
       const own = waiting.filter((one) => one.project === project);
 
-      return [{ project, manager: manager.id, address: manager.address ?? peer?.address ?? null, paired: peer !== null && peer.projects.includes(project), waiting: own.length, waitingSince: own[0]?.createdAt ?? null, lastError: [...own].reverse().find((one) => one.lastError !== null)?.lastError ?? null }];
+      return [{ project, name: this.deps.projects()[project]?.name ?? project, manager: manager.id, address: manager.address ?? peer?.address ?? null, paired: peer !== null && peer.projects.includes(project), waiting: own.length, waitingSince: own[0]?.createdAt ?? null, lastError: [...own].reverse().find((one) => one.lastError !== null)?.lastError ?? null }];
     });
   }
 }

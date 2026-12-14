@@ -57,7 +57,7 @@ export const CONVERSATION_POLL_MS = 300;
 /** Items a window's `hello` and each `history` page carry. */
 export const PAGE_ITEMS = 100;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
-export const RELOAD_TO_ANSWER = 'Reload the page to answer this prompt.';
+export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
 export const HELD_RETRY_MS = 1_000;
 

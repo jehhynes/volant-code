@@ -11,6 +11,8 @@ export interface ChipValue {
   readonly label: string;
   readonly note: string | null;
   readonly disabled?: string;
+  /** What it does, as its row's tooltip. */
+  readonly title?: string;
   /** Whether a separator goes before it, as before New session's schedules. */
   readonly separated?: boolean;
   /** Its own icon, as an environment's, drawn before its label and on the chip while it is chosen. */
@@ -36,7 +38,7 @@ export function ChoiceChip(props: { name: string; icon: string; action: string; 
         aria-checked={one.value === chosen}
         data-value={one.value ?? ''}
         disabled={one.disabled !== undefined}
-        title={one.disabled}
+        title={one.disabled ?? one.title}
         onClick={() => {
           close();
           onChoose(one.value);

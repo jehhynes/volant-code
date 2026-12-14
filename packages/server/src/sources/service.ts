@@ -118,7 +118,7 @@ export class SourcesService {
     if (names.length === 0) {
       const errors = Object.entries(this.errors).filter(([name]) => polled(name)).map(([name, error]) => `${name}: ${error}`);
 
-      return errors.length > 0 ? errors.join(' ') : 'No source is on. Turn one on in the list header.';
+      return errors.length > 0 ? errors.join(' ') : 'No source is on.';
     }
 
     this.restartPolls(names);

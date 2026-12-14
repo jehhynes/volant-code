@@ -191,8 +191,8 @@ describe('the built-in work item actions', () => {
 
   it('asks before Delete, naming the session it stops, and offers no Delete while a session starts', () => {
     const confirm = (entry: WorkItemView) => offered(entry, 'delete')?.form ?? null;
-    const kept = "Volant Code deletes the work item, its sessions and its history. The ticket, its worktree and Claude's session files stay.";
-    const returns = 'The ticket gets a new work item only when it is assigned to you again.';
+    const kept = 'Deletes the work item, its sessions and history; the ticket, worktree and session files stay.';
+    const returns = 'The work item returns only if the ticket is assigned to you again.';
 
     expect(confirm(item(7, { sessions: [session()] }))).toEqual({ question: 'Delete gh 107?', subtitle: null, detail: `Its running session is stopped. ${kept} ${returns}`, action: 'Delete', danger: true, clear: null, fields: [] });
     expect(confirm(item(7, { sessions: [session({ state: 'idle', released: true })] }))?.detail).toBe(`${kept} ${returns}`);
@@ -201,11 +201,8 @@ describe('the built-in work item actions', () => {
     expect(confirm(item(7, { sessions: [session({ id: 'old' }), session({ state: 'ended', released: true })] }))?.detail).toBe(`Its running session is stopped. ${kept} ${returns}`);
     expect(confirm(item(7, { status: 'done', sessions: [session({ state: 'ended' })] }))?.detail).toBe(`${kept} ${returns}`);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);
-    expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'schedule' } }))?.detail).toBe(`${kept} Its schedule makes the next work item at its next time or Run now.`);
+    expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'schedule' } }))?.detail).toBe(kept);
     expect(confirm(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).toBeNull();
-    // The latest session's harness names the files that stay; one no longer registered is named by its ID, never as Claude.
-    expect(confirm(item(7, { sessions: [session({ state: 'ended', harness: 'codex' })] }))?.detail).toContain("its worktree and Codex's session files stay.");
-    expect(confirm(item(7, { sessions: [session({ state: 'ended', harness: 'gemini' })] }))?.detail).toContain("its worktree and gemini's session files stay.");
   });
 
   it('offers Stop session and says to answer in the terminal while a held session without Code Mode waits on a prompt before it starts', () => {
@@ -241,13 +238,12 @@ describe('the built-in work item actions', () => {
 describe('Codex sessions', () => {
   const codex = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ harness: 'codex', nativeSessionId: 'thread-1', shortId: 'thread-1', ...patch });
 
-  it('offers no Open in Codex for an exec run waiting on its question, and names Codex in Delete', () => {
+  it('offers no Open in Codex for an exec run waiting on its question', () => {
     const waiting = item(7, { sessions: [codex({ state: 'waiting', question: { id: 'q1', text: 'Which?' } })] });
 
     expect(mainOf(item(7, { sessions: [codex({ state: 'waiting' })] }))).toBeNull();
     expect(mainOf(waiting)).toBeNull();
     expect(labels(waiting)).not.toContain('Open in Codex');
-    expect(offered(item(7, { sessions: [codex({ state: 'ended' })] }), 'delete')?.form?.detail).toContain("its worktree and Codex's session files stay");
   });
 
   it("shows no terminal prompt, and none of Claude's words, while an app-server thread waits on an approval, which the page's card answers", () => {
@@ -517,7 +513,7 @@ describe('errorNotices and setupNotices', () => {
     expect(errorNotices(snapshot([]))).toEqual([]);
     expect(setupNotices(snapshot([]))).toEqual([]);
     expect(setupNotices(snapshot([], { sources: [], playbooks: [] })).map(({ id, text, action }) => ({ id, text, action }))).toEqual([
-      { id: 'setup:sources', text: 'No source is on. Turn one on in the list header.', action: undefined },
+      { id: 'setup:sources', text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } },
       { id: 'setup:playbooks', text: 'No task playbooks are loaded. Add them under playbooks in C:\\Users\\me\\.claude\\volant\\settings.json.', action: { kind: 'settings', label: 'Open Settings' } },
     ]);
     expect(setupNotices(snapshot([], { sources: [], sourceStates: [] })).map((one) => one.text)).toEqual(['No source is configured. Add one in C:\\Users\\me\\.claude\\volant\\settings.json.']);

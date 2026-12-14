@@ -33,7 +33,7 @@ describe('readModel holder notice', () => {
     expect(holderOf(view)).toEqual({
       id: 'holder-older:bbbbbbbbbbbbbbbb',
       class: 'action',
-      text: 'Volant Code runs open sessions on an older build. Restart to update; the 3 sessions stop and resume.',
+      text: 'Open sessions run an older build.',
       dismiss: 'kept',
       action: {
         kind: 'holder-restart',
@@ -50,12 +50,12 @@ describe('readModel holder notice', () => {
 
     const one = readModel(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(one)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(holderOf(one)?.text).toBe('Open sessions run an older build.');
     expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the open session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
 
     const none = readModel(snapshot([], { holder: older }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(none)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update.');
+    expect(holderOf(none)?.text).toBe('Open sessions run an older build.');
     expect(confirmOf(holderOf(none))?.detail).toBe('No open session is running.');
     expect(confirmOf(holderOf(readModel(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W, LINK_KINDS, WORK_ACTIONS)))?.detail).toBe('1 open session ends and is not resumed.');
     expect(holderOf(readModel(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W, LINK_KINDS, WORK_ACTIONS))?.id).toBe('holder-older:cccccccccccccccc');
@@ -65,12 +65,12 @@ describe('readModel holder notice', () => {
     const items = [item(7, { sessions: [session({ id: 's1', state: 'idle' })] }), item(8, { sessions: [session({ id: 's2', workItemId: 8, state: 'running' })] })];
     const view = readModel(snapshot(items, { holder: older, held: [held('s1'), held('s2/console', { session: 's2', role: 'console', workItemId: 8, key: 'gh 108' })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(view)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(holderOf(view)?.text).toBe('Open sessions run an older build.');
     expect(confirmOf(holderOf(view))?.detail).toBe('Restarting stops the open session and resumes it on the installed build. 1 Console terminal ends; its session keeps running.');
 
     const consoles = readModel(snapshot([items[1]!], { holder: older, held: [held('s2/console', { session: 's2', role: 'console', workItemId: 8 }), held('s3/console', { session: 's3', role: 'console', workItemId: 9 })] }), NOW, W, LINK_KINDS, WORK_ACTIONS);
 
-    expect(holderOf(consoles)?.text).toBe('Volant Code runs open sessions on an older build. Restart to update.');
+    expect(holderOf(consoles)?.text).toBe('Open sessions run an older build.');
     expect(confirmOf(holderOf(consoles))?.detail).toBe('2 Console terminals end; their sessions keep running.');
   });
 

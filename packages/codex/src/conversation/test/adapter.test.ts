@@ -299,7 +299,7 @@ describe("Codex's conversation adapter", () => {
     const c = setup();
 
     c.emit(approvals.command);
-    await expect(c.adapter.answer(thread(), '1:0', 'd0')).rejects.toThrow('Reload the page to answer this prompt.');
+    await expect(c.adapter.answer(thread(), '1:0', 'd0')).rejects.toThrow('Reload the page to answer.');
     c.emit({ method: 'serverRequest/resolved', params: { threadId: 'thread-1', requestId: 0 } });
     expect(c.permissions.open(thread())).toEqual([]);
     expect(c.ended.map(([, request, end]) => [request.id, end])).toEqual([['c1:0', { how: 'answered-elsewhere', where: 'another client' }]]);

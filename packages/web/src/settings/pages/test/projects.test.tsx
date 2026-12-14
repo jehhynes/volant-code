@@ -310,7 +310,7 @@ describe("Settings › a project's General page", () => {
   });
 
   it('pairs a project managed elsewhere by a code from its managing environment, shows its waiting notices, and forgets the pairing', async () => {
-    const peer = { project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 2, waitingSince: null, lastError: null };
+    const peer = { project: 'acme-storefront', name: 'ACME Storefront', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 2, waitingSince: null, lastError: null };
 
     links['links'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
@@ -368,7 +368,7 @@ describe("Settings › a project's General page", () => {
     const block = () => host.querySelector('[data-key="settings-project-pairing"]')!;
 
     expect(block().querySelector('.settings-error')?.textContent).toBe('The store is busy.');
-    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme-storefront', manager: OTHER.id, address: OTHER.address, paired: true, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme-storefront', name: 'ACME Storefront', manager: OTHER.id, address: OTHER.address, paired: true, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
     press('Try again');
     await vi.advanceTimersByTimeAsync(0);
     expect(value('settings-project-pairing')).toBe('Paired');
@@ -512,7 +512,7 @@ describe("Settings › a project's General page", () => {
   });
 
   it("saves unsaved changes before Pair, and says why nothing paired when the save is refused", async () => {
-    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
+    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme', name: 'ACME', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
     await open({ projects: { acme: { name: 'ACME', managedBy: OTHER } } });
     await projectPage('acme');
 

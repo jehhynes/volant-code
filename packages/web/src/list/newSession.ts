@@ -207,6 +207,8 @@ export interface NewSessionOwners {
   own(): string;
   /** Shows the folder browser's dialog. */
   readonly dialogs: HeaderDialog;
+  /** Opens Settings › Repositories for the environment at `address`; null unless it is this computer's page's own. */
+  addRepository(address: string): (() => void) | null;
   /** The composer's drafts: registers the kind, drawn again on the slice's changes, and gives the shown draft. */
   readonly drafts: { register(spec: DraftKindSpec, changes: (listener: () => void) => () => void): void; shown(): ShownDraft | null };
   /** Shows the conversation's place with the composer focused: on a phone over the list, and never under the maximized column or a drawer. */
@@ -416,9 +418,12 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   const runOf = (form: NewSessionForm, text: string): RunAs => (text.trim() === '' ? 'now' : form.run);
   /** A project's schedules; none before one is chosen. */
   const schedulesOf = (project: string | null): PageHeader['schedules'] => (project === null ? [] : list.schedules(project));
-  /** Why the draft cannot go now; null when it can, or while its lists load. A schedule needs only to be one the managing environment still has. */
+  /**
+   * Why the draft cannot go now; null when it can, or while its lists load. A schedule needs only to be one the managing environment still has.
+   * '' is a choice the empty Project or Folder chip asks for itself, which the note leaves out.
+   */
   const problem = (form: NewSessionForm): string | null => {
-    if (projectOf(form) === null) return 'Choose a project.';
+    if (projectOf(form) === null) return '';
     if (form.schedule !== '') return schedulesOf(projectOf(form)).some((one) => one.name === form.schedule) ? null : `The schedule ${form.schedule} is no longer in settings.json. Choose another Run as.`;
     if (form.listed === null) return null;
     if (form.listed.error !== null) return form.listed.error;
@@ -426,7 +431,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const harness = harnessOf(form);
 
     if (!form.listed.harnesses.some((one) => one.id === harness)) return `${form.listed.unavailable[harness] ?? `${harness} is not a harness on ${nameOf(addressOf(form))}.`} Choose another harness.`;
-    if (form.folder.trim() === '') return 'Choose a folder.';
+    if (form.folder.trim() === '') return '';
     return form.folderError;
   };
   /**
@@ -555,6 +560,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     /** The managing environment of the draft's project, which runs its schedules; null before a project is chosen. */
     manager: () => ((project) => (project === null ? null : where.manager(project)))(slice.get() === null ? null : projectOf(slice.get()!)),
     repos: (): ReadonlyArray<{ name: string; folder: string }> => (slice.get() === null ? [] : reposOf(slice.get()!)),
+    addRepository: owners.addRepository,
     schedules: () => schedulesOf(slice.get() === null ? null : projectOf(slice.get()!)),
     /**
      * The Project chip's choice: the message stays; the environment goes back to that project's first, its folders and schedules are read again,

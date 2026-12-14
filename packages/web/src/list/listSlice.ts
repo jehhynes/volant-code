@@ -97,11 +97,9 @@ export function mergeSources(groups: readonly SourceGroup[], name: (project: str
       return same[0]!;
     }
 
-    const only = sources.length === 1 ? sources[0]! : null;
-    const action = only === null ? 'Click to choose which are on.' : only.enabled ? 'Click to turn it off.' : 'Click to turn it on.';
     const lines = sources.map((one) => ((project) => `${one.name}${project === null ? '' : ` (${project})`}: ${one.enabled ? 'on' : 'off'}`)(name(one.project)));
 
-    return { ...same[0]!, enabled: sources.some((one) => one.enabled), title: [...lines, action].join('\n'), sources };
+    return { ...same[0]!, enabled: sources.some((one) => one.enabled), title: lines.join('\n'), sources };
   });
 }
 

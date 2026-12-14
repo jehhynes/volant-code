@@ -405,7 +405,7 @@ describe('the list header', () => {
     releases.shift()!();
     await settle();
     expect(titles()).toEqual([['done', ['Older work']]]);
-    expect(root.querySelector('.search-note')?.textContent).toBe('Showing the newest 1 matches from before the last 2 weeks. Add words to narrow the search.');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Newest 1 older matches shown.');
     // An older row's key is a key too: it searches at once.
     replies.push({ status: 200, body: { rows: [listRow(40, { title: 'Older work', ticket: 'zd 4077', search: 'Older work · zd 4077' })], more: false } });
     await input('older');
@@ -805,6 +805,33 @@ describe('the list header', () => {
     await click('[data-action="list-notice-action"][data-id="source:gh"]');
     await flush();
     expect(posts.some((one) => one.url === '/v1/conversation/page-poll')).toBe(true);
+    page.close();
+  });
+
+  it("opens More with the sources on Turn on a source…, and Pair… at the unpaired project's General page, the IDs in the notice's tooltip", async () => {
+    const { page, source } = start(true);
+    const unpaired = notice('link:unpaired:acme:m1', { text: 'ACME is not paired with desk.', title: 'Environment m1 at https://desk.example.ts.net.', action: { kind: 'settings', label: 'Pair…', page: 'project:acme' } });
+
+    await hello(source, { header: header({ notices: [notice('setup:sources', { text: 'No source is on.', action: { kind: 'sources', label: 'Turn on a source…' } }), unpaired] }) });
+    await click('.notice-bell');
+    expect(root.querySelector('[data-id="link:unpaired:acme:m1"] .notice-text')?.getAttribute('title')).toBe('Environment m1 at https://desk.example.ts.net.');
+    await click('[data-action="list-notice-action"][data-id="setup:sources"]');
+    expect(root.querySelector('.notice-panel')).toBeNull();
+    // The source rows show though the header is wide enough for the icons; More opened by hand lists them only where it folds them.
+    expect(root.querySelector('.more-menu')?.classList.contains('folded')).toBe(true);
+    expect(root.querySelectorAll('.more-menu .more-source').length).toBeGreaterThan(0);
+    await click('.more-actions');
+    await click('.more-actions');
+    expect(root.querySelector('.more-menu')?.classList.contains('folded')).toBe(false);
+
+    answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
+    answers['/page-settings-read'] = { status: 200, body: { settings: { path: 'C:/s.json', version: 'v1', value: { projects: { home: { name: 'Home' }, acme: { name: 'ACME', managedBy: { id: 'm1', address: 'https://desk.example.ts.net' } } } }, error: null }, harnesses: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' } };
+    answers['/links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
+    await click('.notice-bell');
+    await click('[data-action="list-notice-action"][data-id="link:unpaired:acme:m1"]');
+    await flush();
+    await flush();
+    expect([root.querySelector('.settings-page-heading')?.textContent, root.querySelector('[data-action="settings-project"]')?.getAttribute('aria-label')]).toEqual(['General', 'Project: ACME']);
     page.close();
   });
 

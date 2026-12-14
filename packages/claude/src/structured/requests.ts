@@ -254,7 +254,7 @@ export function answerLine(request: ToolRequest, answer: unknown): object {
   const answers: Record<string, string> = {};
 
   if (!isQuestion(request)) {
-    throw new Error('Reload the page to answer this prompt.');
+    throw new Error('Reload the page to answer.');
   }
 
   questionsOf(input).forEach((one, index) => {

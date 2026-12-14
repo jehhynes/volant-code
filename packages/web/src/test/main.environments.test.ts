@@ -573,7 +573,7 @@ describe('a page that reaches two environments', () => {
       // project's manager.
       const icon = root.querySelector<HTMLButtonElement>('.header-sources button')!;
 
-      expect(icon.title).toBe('board (ACME): on\nboard (Contoso): on\nClick to choose which are on.');
+      expect(icon.title).toBe('board (ACME): on\nboard (Contoso): on');
       await click('.header-sources button');
       expect([...root.querySelectorAll('[data-action="list-source-entry"]')].map((one) => one.textContent)).toEqual(['board (ACME)', 'board (Contoso)']);
       await click('[data-action="list-source-entry"][data-project="contoso"]');
@@ -602,7 +602,8 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('#composer [data-action="new-folder"]')).toBeNull();
       expect(posted('/page-folders')).toEqual([]);
       expect(root.querySelector<HTMLButtonElement>('#composer .send')!.disabled).toBe(true);
-      expect(root.querySelector('#note .new-session-note:last-child .session-note-text')?.textContent).toBe('Choose a project.');
+      // The chip asks for the project, so no note repeats it.
+      expect(root.querySelector('#note .new-session-note:last-child .session-note-text')).toBeNull();
 
       await click('#composer [data-action="new-project"]');
       expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['ACACME', 'COContoso']);

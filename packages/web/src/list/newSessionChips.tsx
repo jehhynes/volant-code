@@ -21,10 +21,10 @@ import { ProjectTile } from './projectsMenu.js';
 export type RunAs = 'now' | 'queue' | 'wait';
 
 /** The Run as choices, in the chip's order, each with what it does and its button. */
-export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string; note: string; button: string }> = [
-  { value: 'now', label: 'Interactive', note: 'starts now', button: 'Start' },
-  { value: 'queue', label: 'Queue', note: 'a task, queued to start', button: 'Queue' },
-  { value: 'wait', label: 'Wait for me', note: 'a task you start later', button: 'Add' },
+export const RUN_AS: ReadonlyArray<{ value: RunAs; label: string; title: string; button: string }> = [
+  { value: 'now', label: 'Interactive', title: 'Starts now', button: 'Start' },
+  { value: 'queue', label: 'Queue', title: 'A task, queued to start', button: 'Queue' },
+  { value: 'wait', label: 'Wait for me', title: 'A task you start later', button: 'Add' },
 ];
 
 /** A folder's label: its repository's name when it is a listed repository's folder, else its last part. */
@@ -53,6 +53,7 @@ export function folderGroups(places: Readonly<FolderPlaces> | null, typed: strin
 function FolderMenu({ session, form, close }: { session: NewSessionApi; form: NewSessionForm; close: () => void }) {
   const [typed, setTyped] = useState('');
   const repos = session.repos();
+  const addRepository = repos.length === 0 ? session.addRepository(session.addressOf(form)) : null;
   const pick = (folder: string): void => {
     close();
     session.chooseFolder(folder);
@@ -88,7 +89,12 @@ function FolderMenu({ session, form, close }: { session: NewSessionApi; form: Ne
           ))}
         </>
       ))}
-      {repos.length === 0 ? <p class="menu-note folder-hint">Add repositories in Settings › Repositories.</p> : null}
+      {addRepository === null ? null : (
+        <button type="button" class="menu-row" role="menuitem" data-action="new-add-repository" onClick={() => (close(), addRepository())}>
+          <span class="menu-gutter" aria-hidden="true"></span>
+          <span class="title">Add repository…</span>
+        </button>
+      )}
       <div class="menu-separator" role="separator"></div>
       <button
         type="button"
@@ -177,7 +183,7 @@ function ProjectChips({ session, form, frozen, text }: { session: NewSessionApi;
   const scheduled = form.schedule !== '';
   const empty = text.trim() === '';
   const runs: ChipValue[] = [
-    ...RUN_AS.map((one) => ({ value: one.value, label: one.label, note: one.note, ...(one.value !== 'now' && empty ? { disabled: 'Needs a first message' } : {}) })),
+    ...RUN_AS.map((one) => ({ value: one.value, label: one.label, note: null, title: one.title, ...(one.value !== 'now' && empty ? { disabled: 'Needs a first message' } : {}) })),
     ...session.schedules().map((one, index) => ({ value: `schedule:${one.name}`, label: `Run ${one.name} now`, note: one.playbook, separated: index === 0 })),
   ];
   const run = (
@@ -277,7 +283,7 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
 
   if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention">{draft.error ?? 'It was sent with no answer, so it may have been made.'}</NoteLine>;
 
-  const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? session.problem(form);
+  const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? (session.problem(form) || null);
   const reading = chosen && form.schedule === '' && form.listed === null && form.failed === null;
   // A schedule runs in its own way, so the harness's warning is not for it.
   const warning = problem === null && !reading && form.schedule === '' ? session.warning(form) : null;
