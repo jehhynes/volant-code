@@ -19,6 +19,9 @@ const defaults = parseSettings('{}', HARNESSES);
 if ('errors' in defaults) throw new Error(JSON.stringify(defaults.errors));
 const DEFAULT_SETTINGS = defaults.settings;
 
+/** The model each harness's settings name, as the server fills them in from its list, so every start launches one. */
+export const SETTINGS_MODELS: Readonly<Record<string, string>> = { claude: 'claude-opus-5-5', codex: 'gpt-5.5' };
+
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -62,7 +65,7 @@ export function settings(
     plugins: [],
     sessions: { ...DEFAULT_SETTINGS.sessions, ...patch.sessions },
     models: { default: { harness: patch.harness ?? DEFAULT_SETTINGS.models.default.harness }, generations: DEFAULT_SETTINGS.models.generations },
-    harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...patch.harnesses?.[id] }])),
+    harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, model: SETTINGS_MODELS[id] ?? '', ...patch.harnesses?.[id] }])),
     triage: { ...DEFAULT_SETTINGS.triage, ...patch.triage },
     repos: patch.repos ?? [
       { name: 'widgets', folder: 'D:/git/widgets' },

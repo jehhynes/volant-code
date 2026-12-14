@@ -26,17 +26,17 @@ export const EFFORT_KEY = 'effort';
 export const SPEED_KEY = 'speed';
 export const MODELS_KEY = 'models';
 export const PROVIDERS_KEY = 'providers';
-/** The key of the model each harness declares, as text: an ID, or empty for its CLI's default. */
+/** The key of the model each harness declares: an ID or `{ follow }`, empty until the server fills it in from the harness's list. */
 export const MODEL_KEY = 'model';
 
-/** The fields every harness declares for its models: its default effort and speed, and its Models shown switches, which only the cards and settings.json set. */
 /** The keys a harness's `model` field is edited with, as one Harness and model selector scoped to the harness. */
 export const MODEL_COMPANIONS = { effort: EFFORT_KEY, speed: SPEED_KEY } as const;
 
+/** The fields every harness declares for its models: its effort and speed, and its Models shown switches, which only the cards and settings.json set. */
 export function modelFields(): Field[] {
   return [
-    { key: EFFORT_KEY, label: 'Effort', type: 'text', default: '', hint: "The model's default" },
-    { key: SPEED_KEY, label: 'Speed', type: 'text', default: '', hint: "The model's default" },
+    { key: EFFORT_KEY, label: 'Effort', type: 'text', default: '' },
+    { key: SPEED_KEY, label: 'Speed', type: 'text', default: '' },
     { key: PROVIDERS_KEY, label: 'Model providers shown', type: 'map', options: SHOWN_VALUES },
     { key: MODELS_KEY, label: 'Models shown', type: 'map', options: SHOWN_VALUES },
   ];

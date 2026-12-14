@@ -252,12 +252,10 @@ describe('Code Mode command', () => {
     expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low').slice(0, 6)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--effort', 'low']);
   });
 
-  it('resumes with the model the session recorded, since a switch does not survive --resume, and none for the default or an older session', () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low', 'sonnet').slice(0, 8)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--model', 'sonnet', '--effort', 'low']);
-    expect(resumeModel({ requested: { follow: 'sonnet' }, launched: 'sonnet' })).toBe('sonnet');
-    expect(resumeModel({ requested: 'default', launched: null })).toBeNull();
-    // A session from before choices were recorded resumes as it did: no model.
-    expect(resumeModel({ requested: null, launched: 'claude-opus-5-5' })).toBeNull();
+  it('resumes with the model the session recorded, since a switch does not survive --resume, and none for a session an older build left to Claude', () => {
+    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low', 'claude-sonnet-5-5').slice(0, 8)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--model', 'claude-sonnet-5-5', '--effort', 'low']);
+    expect(resumeModel({ launched: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5');
+    expect(resumeModel({ launched: null })).toBeNull();
   });
 
 });
@@ -899,11 +897,11 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   });
 
 
-  it('starts a promptless session that ended before its first message again under its session ID, since it has no transcript to resume', async () => {
-    const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3', model: 'haiku' };
+  it('starts a promptless session that ended before its first message again under its session ID, on its recorded model, since it has no transcript to resume', async () => {
+    const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3' };
 
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE));
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ launched: 'claude-haiku-5-5' }), 'auto', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'claude-haiku-5-5', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE));
     expect(holder.spawned[0]!.args.at(-2)).toBe('--settings');
 
     // With a transcript, or for a session started with a prompt, it resumes.
@@ -912,8 +910,8 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(holder.spawned.slice(1).map((one) => one.args[0])).toEqual(['--resume', '--resume']);
 
     // A session without Code Mode starts again without it.
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ harnessRecord: heldRecord(false) }), 'auto', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
-    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE, false));
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ harnessRecord: heldRecord(false), launched: 'claude-haiku-5-5' }), 'auto', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
+    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'claude-haiku-5-5', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE, false));
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
 

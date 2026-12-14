@@ -274,7 +274,7 @@ export interface Session {
   promptless?: boolean;
   /** The model asked for at its start; null or absent for a session from before choices were recorded. */
   requested?: ModelRef | null;
-  /** The model ID passed at its start, null for the harness's default, and the effort and speed passed, null for none. */
+  /** The model ID passed at its start (null where an older build left it to the harness), and the effort and speed passed, null for none. */
   launched?: string | null;
   effort?: string | null;
   speed?: string | null;

@@ -133,21 +133,15 @@ export function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, a
 const SETUP_REPORTS: ReadonlySet<string> = new Set(['worktree', 'done']);
 
 /**
- * The permission mode and model a session of this kind starts with: a task session's playbook's, else the settings of harness `id`, at the keys
- * its declaration `harness` names; empty for a harness that is not registered.
+ * The permission mode a session of this kind starts with: a task session's playbook's, else the settings of harness `id`, at the key its
+ * declaration `harness` names; empty for a harness that is not registered.
  */
-export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): { permissionMode: PermissionMode; model: ModelRef | null } {
+export function launchOptions(settings: Pick<Settings, 'harnesses'>, playbook: Playbook | null, kind: SessionKind, id: string, harness: HarnessSettings | undefined): { permissionMode: PermissionMode } {
   const own = kind === 'task' && playbook?.kind === 'task' ? playbook : null;
-  const setting = (key: string | undefined): string => {
-    const value = key === undefined ? undefined : settings.harnesses[id]?.[key];
+  const key = harness?.launch.permissionMode;
+  const value = key === undefined ? undefined : settings.harnesses[id]?.[key];
 
-    return typeof value === 'string' ? value : '';
-  };
-
-  return {
-    permissionMode: own?.permissionMode ?? setting(harness?.launch.permissionMode),
-    model: own?.model ?? modelRefOf(harness === undefined ? undefined : settings.harnesses[id]?.[harness.launch.model]) ?? null,
-  };
+  return { permissionMode: own?.permissionMode ?? (typeof value === 'string' ? value : '') };
 }
 
 /**

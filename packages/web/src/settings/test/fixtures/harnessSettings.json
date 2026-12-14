@@ -3,28 +3,25 @@
     "fields": [
       {
         "key": "model",
-        "label": "Default model",
+        "label": "Model",
         "type": "model",
         "companions": {
           "effort": "effort",
           "speed": "speed"
         },
-        "default": "",
-        "hint": "Claude's default"
+        "default": ""
       },
       {
         "key": "effort",
         "label": "Effort",
         "type": "text",
-        "default": "",
-        "hint": "The model's default"
+        "default": ""
       },
       {
         "key": "speed",
         "label": "Speed",
         "type": "text",
-        "default": "",
-        "hint": "The model's default"
+        "default": ""
       },
       {
         "key": "providers",
@@ -128,28 +125,25 @@
       },
       {
         "key": "model",
-        "label": "Default model",
+        "label": "Model",
         "type": "model",
         "companions": {
           "effort": "effort",
           "speed": "speed"
         },
-        "default": "",
-        "hint": "Codex's default"
+        "default": ""
       },
       {
         "key": "effort",
         "label": "Effort",
         "type": "text",
-        "default": "",
-        "hint": "The model's default"
+        "default": ""
       },
       {
         "key": "speed",
         "label": "Speed",
         "type": "text",
-        "default": "",
-        "hint": "The model's default"
+        "default": ""
       },
       {
         "key": "providers",

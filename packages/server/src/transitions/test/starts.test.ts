@@ -165,7 +165,7 @@ describe('the start request', () => {
 
   it("stores and sends the harness's own launch for a start and a retry, and nothing the harness did not choose", () => {
     const { h, asked } = acme();
-    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
+    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme', model: { id: 'acme-1' } });
 
     const [start] = h.act({ type: 'start', workItemId: 1 });
     expect(start).toMatchObject({ type: 'start-session', harness: 'acme', launchId: 'acme-launch-1' });
@@ -177,27 +177,76 @@ describe('the start request', () => {
     expect(asked).toEqual(['acme', 'acme']);
   });
 
+  /** Claude's list: `acme` models newest first, its alias, and `acme-1`, which takes no effort or speed. */
+  function listed(h: Rig): void {
+    const model = (id: string, efforts: string[], speeds: string[], extra: { alias?: true; defaultEffort?: string; defaultSpeed?: string } = {}) => ({ harness: 'claude', id, label: id, coding: null, efforts, speeds, isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const, family: 'acme', generation: id.slice(-1), ...extra });
+    h.modelLists.set('claude', {
+      from: 'listed',
+      at: 1,
+      providers: [],
+      models: [model('acme', ['low', 'medium', 'high'], [], { alias: true }), model('acme-3', ['low', 'medium', 'high'], ['standard', 'fast'], { defaultEffort: 'medium' }), model('acme-2', ['low', 'medium'], ['standard', 'fast'], { defaultEffort: 'low' }), model('acme-1', [], [])],
+    });
+  }
+  const setHarness = (h: Rig, values: Record<string, unknown>): void => {
+    (h.settings as { harnesses: Record<string, Record<string, unknown>> }).harnesses = { claude: { ...h.settings.harnesses['claude'], ...values } };
+  };
+
   it("resolves the start's model, effort and speed against the harness's list, and records the choice on the session", () => {
     const h = new Rig();
-    const model = (id: string, isDefault: boolean, efforts: string[], speeds: string[]) => ({ harness: 'claude', id, label: id, coding: null, efforts, speeds, isDefault, from: 'listed' as const, hidden: false, via: 'sign-in' as const, family: 'acme', generation: id.slice(-1) });
-    h.modelLists.set('claude', { from: 'listed', at: 1, providers: [], models: [model('acme-3', true, ['low', 'high'], ['standard', 'fast']), model('acme-2', false, ['low'], [])] });
-    (h.settings as { harnesses: Record<string, Record<string, unknown>> }).harnesses = { claude: { ...h.settings.harnesses['claude'], model: '', effort: 'high', speed: 'fast' } };
+    listed(h);
+    setHarness(h, { model: { follow: 'acme' }, effort: 'high', speed: 'fast' });
     h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
 
-    expect(h.act({ type: 'start', workItemId: 1 })).toMatchObject([{ type: 'start-session', model: null, effort: 'high', speed: 'fast' }]);
-    expect(h.store.sessions.session('s1')).toMatchObject({ requested: 'default', launched: null, effort: 'high', speed: 'fast' });
+    // A followed family launches its newest listed ID, never the alias, with the effort and speed it takes.
+    expect(h.act({ type: 'start', workItemId: 1 })).toMatchObject([{ type: 'start-session', model: 'acme-3', effort: 'high', speed: 'fast' }]);
+    expect(h.store.sessions.session('s1')).toMatchObject({ requested: { follow: 'acme' }, launched: 'acme-3', effort: 'high', speed: 'fast' });
 
-    // A pinned model that takes neither falls back to its own defaults.
+    // An effort the model does not take runs at the model's listed one; a speed left unset, at the standard one where it lists no other.
     h.act({ type: 'session-start-failed', sessionId: 's1', message: 'no' });
-    (h.settings as { harnesses: Record<string, Record<string, unknown>> }).harnesses = { claude: { ...h.settings.harnesses['claude'], model: 'acme-2', effort: 'high', speed: 'fast' } };
-    expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ model: 'acme-2', effort: null, speed: null }]);
-    expect(h.store.sessions.session('s2')).toMatchObject({ requested: { id: 'acme-2' }, launched: 'acme-2', effort: null, speed: null });
+    setHarness(h, { model: 'acme-2', effort: 'high', speed: '' });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ model: 'acme-2', effort: 'low', speed: 'standard' }]);
+
+    // A pinned alias launches its family's newest ID too.
+    h.act({ type: 'session-start-failed', sessionId: 's2', message: 'no' });
+    setHarness(h, { model: 'acme', effort: '', speed: '' });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ model: 'acme-3', effort: 'medium', speed: 'standard' }]);
+
+    // A model that takes neither gets neither.
+    h.act({ type: 'session-start-failed', sessionId: 's3', message: 'no' });
+    setHarness(h, { model: 'acme-1', effort: 'high', speed: 'fast' });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toMatchObject([{ model: 'acme-1', effort: null, speed: null }]);
+    expect(h.store.sessions.session('s4')).toMatchObject({ requested: { id: 'acme-1' }, launched: 'acme-1', effort: null, speed: null });
+  });
+
+  it('fails a start with no model chosen, before anything is prepared for it, and starts nothing', () => {
+    const h = new Rig();
+    setHarness(h, { model: '' });
+    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
+
+    expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^No model is chosen/) });
+    expect(h.store.sessions.sessionsFor(1)).toEqual([]);
+
+    // An older build's "default" reads as none.
+    setHarness(h, { model: 'default' });
+    expect(h.act({ type: 'retry', workItemId: 1 })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^No model is chosen/) });
+  });
+
+  it('fails a start whose followed family the list has no model of', () => {
+    const h = new Rig();
+    listed(h);
+    setHarness(h, { model: { follow: 'mythos' } });
+    h.act({ type: 'adhoc', prompt: 'Tidy the README', repoRoot: 'D:/git/acme' });
+
+    expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^No listed model is the newest mythos/) });
   });
 
   it('starts a harness that chooses nothing with no launch, leaving the server to refuse an unknown harness', () => {
     const { h } = acme();
     h.settings.models.default.harness = 'acme-retired';
-    h.act({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/acme' });
+    h.act({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/acme', model: { id: 'acme-1' } });
 
     const [start] = h.act({ type: 'start', workItemId: 1 });
     expect(start).toMatchObject({ type: 'start-session', harness: 'acme-retired' });

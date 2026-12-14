@@ -7,14 +7,14 @@ import { modelRefOf } from '@volant/shared/models';
 import type { ModelPreference } from '@volant/shared/models';
 
 /**
- * The harness triage runs in, `triage.harness` else `models.default.harness`, and its own choice there: its model, effort and speed as set.
- * A plain model ID set without a harness is dropped when another registered harness owns it, so the harness takes its own default; `dropped`
- * names it.
+ * The harness triage runs in, `triage.harness` else `models.default.harness`, and its own choice there: its model and effort as set, each unset
+ * one taking the harness's in Settings. A plain model ID set without a harness is dropped when another registered harness owns it, so the
+ * harness's own model in Settings runs; `dropped` names it.
  */
 export function triageChoice(settings: Pick<Settings, 'triage' | 'models'>, harnesses: HarnessDeclarations): { harness: Harness; preference: ModelPreference; dropped: string | null } {
   const harness = settings.triage.harness || settings.models.default.harness;
   const model = modelRefOf(settings.triage.model);
-  const id = model !== undefined && model !== 'default' && 'id' in model ? model.id : null;
+  const id = model !== undefined && 'id' in model ? model.id : null;
   const dropped = settings.triage.harness === '' && id !== null && harnesses.some(([other, declared]) => other !== harness && declared.ownsModel(id)) ? id : null;
   const effort = settings.triage.effort.trim();
 

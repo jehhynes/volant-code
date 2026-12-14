@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session, WorkItem } from '../../model.js';
 import type { Playbook } from '../../settings/playbook.js';
-import { launchOptions, modelLayers, preference, sessionStarted } from '../sessionStart.js';
+import { modelLayers, preference, sessionStarted } from '../sessionStart.js';
 import { harnessSettings } from '../../harnesses/test/harnesses.js';
 
 const NOW = 1_000_000_000;
@@ -33,7 +33,7 @@ describe('a start choice ends with the task session it chose for', () => {
   });
 });
 
-describe('modelLayers and launchOptions', () => {
+describe('modelLayers', () => {
   const settings = { harnesses: { codex: { model: { follow: 'gpt-luna' }, effort: 'low', speed: 'priority' }, claude: { model: 'default' } } };
 
   it("puts a task playbook's model, effort and speed first, then the harness's own, each reference as stored", () => {
@@ -42,13 +42,8 @@ describe('modelLayers and launchOptions', () => {
       { model: { follow: 'gpt-luna' }, effort: 'low', speed: 'priority' },
     ]);
     expect(modelLayers(settings, develop, 'setup', 'codex', harnessSettings('codex'))[0]).toEqual({});
-    expect(modelLayers(settings, null, 'task', 'claude', harnessSettings('claude'))).toEqual([{}, { model: 'default' }]);
-  });
-
-  it("gives a resume the playbook's reference, else the harness's", () => {
-    expect(launchOptions(settings, develop, 'task', 'codex', harnessSettings('codex')).model).toEqual({ follow: 'gpt-sol' });
-    expect(launchOptions(settings, null, 'task', 'codex', harnessSettings('codex')).model).toEqual({ follow: 'gpt-luna' });
-    expect(launchOptions({ harnesses: {} }, null, 'task', 'codex', harnessSettings('codex')).model).toBeNull();
+    // An older build's "default" reads as unset.
+    expect(modelLayers(settings, null, 'task', 'claude', harnessSettings('claude'))).toEqual([{}, {}]);
   });
 
   it('builds a preference of the fields set, so an unset one inherits', () => {

@@ -44,6 +44,8 @@ export interface DetectionDeps {
   models?(id: string, values: HarnessValues): Promise<HarnessModels>;
   /** `models.generations`, which Models shown applies. */
   generations?(): Generations;
+  /** Hears each list read, before the queue reads the statuses, as Settings' model is filled in from it. */
+  listed?(id: string, list: HarnessModels): void;
   /** A test's lookup in place of the file system's. */
   find?(query: Parameters<typeof findProgram>[0], env: Readonly<Record<string, string | undefined>>): Promise<ProgramLookup>;
   /** Something a status depends on changed: the queue and the rows read the statuses again. */
@@ -301,6 +303,7 @@ export class HarnessDetection {
         } else if (list !== undefined) {
           this.#lists.set(id, list);
           this.#listedUnder.set(id, result);
+          this.deps.listed?.(id, list);
         }
 
         this.#listing.delete(id);

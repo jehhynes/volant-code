@@ -75,11 +75,12 @@ describe('parsePlaybook', () => {
     };
 
     expect(model('claude-opus-5-5')).toEqual({ id: 'claude-opus-5-5' });
-    expect(model('default')).toBe('default');
+    // An older build's "default" reads as unset, so the harness's model in Settings applies.
+    expect(model('default')).toBeNull();
     expect(model({ follow: 'opus' })).toEqual({ follow: 'opus' });
     expect(model('')).toBeNull();
-    expect(model({ follow: '' })).toEqual({ error: 'model must be a model ID, "default", or {"follow": family}.', key: 'model' });
-    expect(model(['opus'])).toEqual({ error: 'model must be a model ID, "default", or {"follow": family}.', key: 'model' });
+    expect(model({ follow: '' })).toEqual({ error: 'model must be a model ID or {"follow": family}.', key: 'model' });
+    expect(model(['opus'])).toEqual({ error: 'model must be a model ID or {"follow": family}.', key: 'model' });
   });
 
   it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {

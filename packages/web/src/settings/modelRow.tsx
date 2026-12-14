@@ -4,8 +4,7 @@ import type { Json } from '@volant/shared/routes/settingsRoutes';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
 import type { ModelPreference } from '@volant/shared/models';
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
-import { ModelPicker } from '../models/modelPicker.js';
-import type { Inherited } from '../models/modelPicker.js';
+import { ModelPicker, sourceNote } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import { Caption, Errors, FieldRow, inputId } from './fieldRows.js';
 import type { FieldView } from './fields.js';
@@ -84,8 +83,9 @@ export interface ModelRowProps {
   /** The row's key, for its id and the errors it shows. */
   readonly path: string;
   readonly value: ModelPreference;
-  readonly inherited: Inherited | null;
-  readonly defaults?: Readonly<Record<string, ModelPreference>>;
+  /** What the row inherits, for a field that may leave its parts unset; with it, the list's first line says where the value comes from. */
+  readonly base?: ModelPreference;
+  readonly bases?: Readonly<Record<string, ModelPreference>>;
   readonly scope?: string;
   readonly errors: readonly string[];
   /** A note under the field, such as why its harness cannot run. */
@@ -96,17 +96,17 @@ export interface ModelRowProps {
 }
 
 /** A settings row holding a Harness and model selector, its warning when the chosen harness cannot run here, and its errors. */
-export function ModelRow({ state, label, help, path, value, inherited, defaults, scope, errors, note, speeds = true, onChange }: ModelRowProps) {
+export function ModelRow({ state, label, help, path, value, base, bases, scope, errors, note, speeds = true, onChange }: ModelRowProps) {
   const id = inputId(path);
   const harnesses = settingsHarnesses(state);
-  const harness = scope ?? value.harness ?? inherited?.choice.harness;
+  const harness = scope ?? value.harness ?? base?.harness;
   const warning = note ?? harnesses.find((one) => one.id === harness)?.warning ?? null;
 
   return (
     <div class="settings-row model" data-path={path}>
       <Caption id={id} label={label} help={help} labelFor={id} />
       <div class="settings-input">
-        <ModelPicker id={id} harnesses={harnesses} value={value} inherited={inherited} speeds={speeds} {...(defaults === undefined ? {} : { defaults })} {...(scope === undefined ? {} : { scope })} onChange={onChange} />
+        <ModelPicker id={id} harnesses={harnesses} value={value} base={base ?? null} speeds={speeds} {...(bases === undefined ? {} : { bases })} {...(scope === undefined ? {} : { scope })} {...(base === undefined ? {} : { note: sourceNote('From Harnesses and models', value, () => onChange({})) })} onChange={onChange} />
         {warning === null ? null : <span class="settings-help settings-harness-warning">{warning}</span>}
       </div>
       {errors.length === 0 ? null : (
@@ -121,7 +121,7 @@ export function ModelRow({ state, label, help, path, value, inherited, defaults,
 /** The harness a settings path is under, `harnesses.<id>.…`, which scopes its selector; undefined elsewhere. */
 const scopeOf = (path: string): string | undefined => /^harnesses\.([^.]+)\./.exec(path)?.[1];
 
-/** The default harness the draft names, else the server's first. */
+/** The harness the draft names in Harnesses and models, else the server's first. */
 export const draftDefaultHarness = (state: EditorState): string | undefined => {
   const named = getAt(state.value ?? {}, 'models.default.harness');
 
@@ -129,8 +129,8 @@ export const draftDefaultHarness = (state: EditorState): string | undefined => {
 };
 
 /**
- * A declared `model` field and its companions as one selector: on a harness's card scoped to it, inheriting that harness's own default;
- * elsewhere, as triage's, choosing the harness too and inheriting the default harness's own default.
+ * A declared `model` field and its companions as one selector: on a harness's card scoped to it, a choice the field always holds once the server
+ * fills it in; elsewhere, as triage's, choosing the harness too, each part left unset taking the harness and its choice in Harnesses and models.
  */
 export function SettingsModelField({ state, shown, errors, on }: { state: EditorState; shown: FieldView; errors: readonly string[]; on: Handlers }) {
   const { field } = shown;
@@ -141,9 +141,8 @@ export function SettingsModelField({ state, shown, errors, on }: { state: Editor
 
   const paths: ChoicePaths = { model: field.path, ...field.companions };
   const scope = scopeOf(field.path);
-  const harness = scope ?? draftDefaultHarness(state);
-  const inherited: Inherited | null =
-    harness === undefined ? null : { label: `${harnessName(state, harness)}'s default`, choice: { harness, model: 'default' } };
+  const bases = draftChoices(state);
+  const harness = draftDefaultHarness(state);
 
   return (
     <ModelRow
@@ -152,8 +151,7 @@ export function SettingsModelField({ state, shown, errors, on }: { state: Editor
       help={field.help}
       path={field.path}
       value={draftChoice(state.value ?? {}, paths)}
-      inherited={inherited}
-      {...(scope === undefined ? {} : { scope })}
+      {...(scope !== undefined ? { scope } : harness === undefined ? {} : { base: bases[harness] ?? { harness }, bases })}
       errors={[...shown.errors, ...errors]}
       speeds={paths.speed !== undefined}
       onChange={(next) => on.setValues(choiceValues(next, paths))}
@@ -161,22 +159,21 @@ export function SettingsModelField({ state, shown, errors, on }: { state: Editor
   );
 }
 
-/** Each harness's own default model, effort and speed in the draft, the keys its card edits. */
-export function draftDefaults(state: EditorState): Record<string, ModelPreference> {
+/** Each harness's model, effort and speed in the draft, the keys its card edits. */
+export function draftChoices(state: EditorState): Record<string, ModelPreference> {
   return Object.fromEntries(state.config.harnesses.map((id) => [id, { ...draftChoice(state.value ?? {}, ownPaths(state, id)), harness: id }]));
 }
 
-/** The keys of a harness's own default model, effort and speed. */
+/** The keys of a harness's model, effort and speed. */
 function ownPaths(state: EditorState, id: string): ChoicePaths {
   return { model: `harnesses.${id}.${state.config.harnessSettings[id]?.launch.model ?? 'model'}`, effort: `harnesses.${id}.${EFFORT_KEY}`, speed: `harnesses.${id}.${SPEED_KEY}` };
 }
 
-/** A playbook's Run as: its harness, model, effort and speed, each left to the default harness and that harness's own default when unset. */
+/** A playbook's Run as: its harness, model, effort and speed, each left unset taking the harness and its choice in Harnesses and models. */
 function PlaybookModelField({ state, shown, errors, on }: { state: EditorState; shown: FieldView; errors: readonly string[]; on: Handlers }) {
   const playbook = state.page === 'new-playbook' ? state.newPlaybook.playbook : state.playbookValue(state.page.slice('playbook:'.length));
-  const defaults = draftDefaults(state);
+  const bases = draftChoices(state);
   const harness = draftDefaultHarness(state);
-  const inherited: Inherited | null = harness === undefined ? null : { label: 'From the default', choice: defaults[harness] ?? { harness } };
 
   return (
     <ModelRow
@@ -185,8 +182,7 @@ function PlaybookModelField({ state, shown, errors, on }: { state: EditorState; 
       help={shown.field.help}
       path={`playbook.${shown.field.path}`}
       value={playbook === null ? {} : playbookChoice(playbook)}
-      inherited={inherited}
-      defaults={defaults}
+      {...(harness === undefined ? {} : { base: bases[harness] ?? { harness }, bases })}
       errors={[...shown.errors, ...errors]}
       onChange={(next) => on.editPlaybookChoice(next)}
     />
@@ -212,10 +208,10 @@ export function FieldRows({ state, fields, view, on }: { state: EditorState; fie
 }
 
 /**
- * Harnesses and models' "Default harness and model": `models.default.harness` and that harness's own model, effort and speed, the keys its card
- * edits, so the two never disagree; choosing another harness keeps each harness's own.
+ * Harnesses and models' "Harness and model": `models.default.harness` and that harness's model, effort and speed, the keys its card edits, so
+ * the two never disagree; choosing another harness keeps each harness's own.
  */
-export function DefaultChoiceRow({ state, shown, on }: { state: EditorState; shown: FieldView; on: Handlers }) {
+export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; shown: FieldView; on: Handlers }) {
   const harness = draftDefaultHarness(state);
   const own = (id: string): ChoicePaths => ownPaths(state, id);
   const value: ModelPreference = harness === undefined ? {} : { ...draftChoice(state.value ?? {}, own(harness)), harness };
@@ -223,11 +219,10 @@ export function DefaultChoiceRow({ state, shown, on }: { state: EditorState; sho
   return (
     <ModelRow
       state={state}
-      label="Default harness and model"
-      help="What playbook and ad-hoc sessions run with unless a playbook or a start chooses otherwise: the harness, and its own default model, effort and speed, which its card shows too."
+      label="Harness and model"
+      help="What sessions run with unless a playbook or a start chooses another: the harness, and its model, effort and speed, which its card shows too."
       path={shown.field.path}
       value={value}
-      inherited={null}
       errors={shown.errors}
       onChange={(next) => {
         const id = next.harness ?? harness;

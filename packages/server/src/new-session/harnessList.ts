@@ -42,9 +42,9 @@ export function signInWarning(kind: Pick<HarnessKind, 'label' | 'program'>): str
 }
 
 /**
- * A harness a new session may start in: its ID and declaration, its configured model ('' for its CLI's default), its model choices as the
- * New session form of an earlier page lists them, its model list with Models shown applied, null before detection read one, and its own
- * default model, effort and speed.
+ * A harness a new session may start in: its ID and declaration, its configured model ('' for none or a followed family), its model choices as
+ * the New session form of an earlier page lists them, its model list with Models shown applied, null before detection read one, and its model,
+ * effort and speed in Settings.
  */
 export interface InstalledHarness {
   id: string;
@@ -55,11 +55,11 @@ export interface InstalledHarness {
   defaults: ModelPreference;
 }
 
-/** The ID a model setting names, for the legacy choices: a pinned ID; none for a followed family or the harness's default. */
+/** The ID a model setting names, for the legacy choices: a pinned ID; none for a followed family or none set. */
 const idOf = (value: unknown): string => {
   const ref = modelRefOf(value);
 
-  return ref === undefined || ref === 'default' || !('id' in ref) ? '' : ref.id;
+  return ref === undefined || !('id' in ref) ? '' : ref.id;
 };
 
 /**

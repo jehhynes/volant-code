@@ -16,7 +16,7 @@ interface TaskPlaybookFields {
   autoStart: boolean;
   requiresWorktree: boolean;
   permissionMode: string | null;
-  /** A model setting's value: an ID, `"default"`, or `{ follow }`. */
+  /** A model setting's value: an ID or `{ follow }`. */
   model: string | { follow: string } | null;
   effort: string | null;
   speed: string | null;
@@ -319,13 +319,14 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
   const modelOf = (): string | { follow: string } | null => {
     const value = node['model'];
 
-    if (value === undefined || value === null) return null;
-    if (typeof value === 'string') return value;
-
     const ref = modelRefOf(value);
 
-    if (ref !== undefined && ref !== 'default' && 'follow' in ref) return { follow: ref.follow };
-    error ??= 'model must be a model ID, "default", or {"follow": family}.';
+    // Empty and an older build's "default" read as unset, so a save never writes them back.
+    if (value === undefined || value === null || (typeof value === 'string' && ref === undefined)) return null;
+    if (typeof value === 'string') return value;
+
+    if (ref !== undefined && 'follow' in ref) return { follow: ref.follow };
+    error ??= 'model must be a model ID or {"follow": family}.';
     return null;
   };
   const kind = textOf('kind') ?? 'task';
@@ -407,7 +408,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     fields.push({ path: 'approvalSends', label: 'Approve publishes', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
-  fields.push({ path: 'model', label: 'Harness and model', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left to the default follows it.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
+  fields.push({ path: 'model', label: 'Harness and model', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left unset takes the harness and its choice in Harnesses and models.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
   // The selector's companions, which carry their errors to it.
   fields.push(...(['harness', 'effort', 'speed'] as const).map((path): Field => ({ path, label: path, kind: 'text', help: '' })));
   fields.push({
@@ -415,7 +416,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     label: 'Permission mode',
     kind: 'select',
     help: modeField?.help ?? '',
-    options: withCurrent([{ value: '', label: `From the default: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
+    options: withCurrent([{ value: '', label: `From Harnesses and models: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
   });
   fields.push({ path: 'returnOf', label: 'Rework of', kind: 'list', help: RETURN_OF_HELP });
   fields.push({

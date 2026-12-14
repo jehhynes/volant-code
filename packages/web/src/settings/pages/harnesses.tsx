@@ -9,7 +9,7 @@ import { timeAt } from '@volant/shared/time';
 import { CopyValue } from '../../dialogs/copyValue.js';
 import { HarnessMark } from '../../shell/harnessIcons.js';
 import { FieldRow, inputId } from '../fieldRows.js';
-import { DefaultChoiceRow, FieldRows } from '../modelRow.js';
+import { HarnessChoiceRow, FieldRows } from '../modelRow.js';
 import { type Field, type FieldView, type Section, type SectionView, declaredAt, declaredField, defaultHarness, getAt, harnessName, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { item, named, settingsPage, type SettingsPage } from '../settingsPage.js';
@@ -160,7 +160,7 @@ export function HarnessHead({ state, section, view, on }: { state: EditorState; 
           {shown.error}
         </p>
       )}
-      {field === undefined ? null : <DefaultChoiceRow state={state} shown={field} on={on} />}
+      {field === undefined ? null : <HarnessChoiceRow state={state} shown={field} on={on} />}
       {chosen === undefined || status === null || offered(status) ? null : (
         <p class="settings-help settings-harness-warning-line" data-key="harness-default-warning">
           <span class="settings-harness-warning">{shownReason(state, chosen) ?? `${harnessName(state, chosen)} cannot run.`}</span>{' '}
@@ -415,7 +415,6 @@ function Reset({ title, onClick }: { title: string; onClick: () => void }) {
  */
 function Models({ state, id, found, on }: { state: EditorState; id: string; found: HarnessState; on: Handlers }) {
   const list = found.models!;
-  const name = harnessName(state, id);
   const draft = getAt(state.value ?? {}, `harnesses.${id}`);
   const switches = shownSwitches(isObject(draft) ? draft : {});
   const rows = modelsShown(list.models, switches, generations(state), found.ownProvider).filter((model) => model.rule !== 'alias' && model.rule !== 'not-coding' && model.rule !== 'harness-hidden');
@@ -433,7 +432,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
 
   const row = (model: ShownModel) => {
     const notes = [
-      ...(model.isDefault ? [`${name} default`] : []),
       ...(model.rule === 'older' ? ['older generation'] : []),
       ...(model.rule === 'endpoint' ? ['through your endpoint'] : []),
       ...(model.rule === 'provider' ? [`${model.shown ? 'shown' : 'hidden'} with ${providerLabel(model.provider)}`] : []),

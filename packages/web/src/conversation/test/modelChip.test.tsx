@@ -54,10 +54,13 @@ function start(view: NonNullable<SessionView['model']>, answers: Answer[] = [], 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("a running session's model chip", () => {
-  it("reads what runs, with a switch that waits over it, and sends only the fields a pick changed, a cleared one as the model's own", () => {
+  it("reads what runs, with a switch that waits over it, and sends only the fields a pick changed, a cleared one as the model's listed one", () => {
     expect(chipValue(running, 'codex')).toEqual({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' });
     expect(chipValue({ ...running, pending: { model: { follow: 'gpt' }, effort: null } }, 'codex')).toEqual({ harness: 'codex', model: { follow: 'gpt' } });
-    expect(chipValue({ ...running, model: null, requested: null }, 'codex')).toMatchObject({ model: 'default' });
+    // An older build's session that its harness has not named a model for reads as none, never a default.
+    expect(chipValue({ ...running, model: null, requested: null }, 'codex')).toEqual({ harness: 'codex', effort: 'high' });
+    // A followed family shows the ID the session runs, so a newer list never renames it.
+    expect(chipValue({ ...running, requested: { follow: 'gpt' } }, 'codex')).toMatchObject({ model: { id: 'gpt-a' } });
     expect(switchOf({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' }, { harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' })).toBeNull();
     expect(switchOf({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' }, { harness: 'codex', model: { follow: 'gpt' }, speed: 'priority' })).toEqual({ model: { follow: 'gpt' }, effort: null, speed: 'priority' });
   });
@@ -69,7 +72,7 @@ describe("a running session's model chip", () => {
     chip.follow();
     await flush();
     expect(calls.filter(([path]) => path.endsWith('/harnesses'))).toHaveLength(1);
-    expect(chip.chip()).toMatchObject({ variant: 'chip', inherited: null, value: { model: { id: 'gpt-a' }, effort: 'high' } });
+    expect(chip.chip()).toMatchObject({ variant: 'chip', base: null, value: { model: { id: 'gpt-a' }, effort: 'high' } });
     expect(chip.chip()!.harnesses.map((one) => one.id)).toEqual(['codex', 'claude']);
     expect(chip.chip()!.confirm!({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' })).toBeNull();
     chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });

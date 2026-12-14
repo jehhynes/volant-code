@@ -210,6 +210,10 @@ export const MIGRATIONS: readonly string[] = [
   );
   DROP TABLE linkGrants;
   DROP TABLE linkPeers;`,
+  // 136: the harness's own model, which older builds stored as "default", is no longer a choice: a reference to it goes, as from a start's choice.
+  `UPDATE sessions SET requested = NULL WHERE requested = '"default"';
+  UPDATE workItems SET model = NULL WHERE model = '"default"';
+  UPDATE workItems SET startChoice = json_remove(startChoice, '$.model') WHERE json_extract(startChoice, '$.model') = 'default';`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

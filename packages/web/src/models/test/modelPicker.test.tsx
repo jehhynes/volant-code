@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import type { ModelPreference, ModelProvider, ShownModel } from '@volant/shared/models';
-import { ModelPicker } from '../modelPicker.js';
+import { ModelPicker, sourceNote } from '../modelPicker.js';
 import type { ModelPickerProps } from '../modelPicker.js';
 import type { PickerHarness } from '../pickerRows.js';
 
@@ -21,7 +21,7 @@ const claude = harness('claude', 'Claude', [anthropic], [
 ]);
 const codex = harness('codex', 'Codex', [openai, anthropic], [
   model('codex', 'gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', isDefault: true }),
-  model('codex', 'cx-opus', { label: 'Opus 5.5', family: 'opus', provider: 'anthropic', model: 'opus-5.5', efforts: ['low', 'high'] }),
+  model('codex', 'cx-opus', { label: 'Opus 5.5', family: 'opus', provider: 'anthropic', model: 'opus-5.5', efforts: ['low', 'high'], defaultEffort: 'low' }),
 ]);
 
 let host: HTMLElement;
@@ -56,63 +56,98 @@ function Host({ start, ...props }: Omit<ModelPickerProps, 'value' | 'onChange'> 
   );
 }
 
+/** What a field inherits as Settings' choice for Claude, and Codex's for its segment. */
+const BASE: ModelPreference = { harness: 'claude', model: { follow: 'opus' } };
+const BASES: Record<string, ModelPreference> = { codex: { harness: 'codex', model: { id: 'gpt-6.2' } } };
+
 const show = (props: Partial<Omit<ModelPickerProps, 'value' | 'onChange'>> & { start?: ModelPreference } = {}) =>
-  act(() => render(<Host harnesses={[claude, codex]} inherited={{ label: 'Default', choice: { harness: 'claude', model: 'default' } }} start={{}} {...props} />, host));
+  act(() => render(<Host harnesses={[claude, codex]} base={BASE} bases={BASES} start={{}} {...props} />, host));
 const click = (target: string | Element) => act(() => (typeof target === 'string' ? host.querySelector<HTMLElement>(target)! : (target as HTMLElement)).click());
 const open = () => click('[data-action="model-picker"]');
 const field = () => host.querySelector('[data-action="model-picker"]')!.textContent;
 const menu = () => host.querySelector('.mp-menu');
 const button = (text: string) => [...host.querySelectorAll<HTMLElement>('.mp-body button')].find((one) => (one.textContent?.trim() || one.getAttribute('aria-label')) === text)!;
-const rows = () => [...host.querySelectorAll('.mp-row[data-model]')].map((one) => [one.getAttribute('data-model'), one.getAttribute('aria-checked') === 'true', one.querySelector('.mp-sub')!.textContent!.endsWith('default')]);
+const rows = () => [...host.querySelectorAll('.mp-row[data-model]')].map((one) => [one.getAttribute('data-model'), one.getAttribute('aria-checked') === 'true']);
 const tabs = () => [...host.querySelectorAll('.mp-tabs button')].map((one) => [one.getAttribute('data-harness'), one.getAttribute('aria-pressed')]);
 const strip = () => [...host.querySelectorAll('.mp-level-label')].map((one) => one.textContent);
 const segments = (label: string) => [...host.querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
 const speed = () => host.querySelector('.mp-switch')?.getAttribute('aria-checked');
-const type = (selector: string, text: string) =>
-  act(() => {
-    const box = host.querySelector<HTMLInputElement>(selector)!;
-
-    box.value = text;
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+/** Every word the page shows or names for assistive technology and tooltips. */
+const words = () => [document.body.textContent ?? '', ...[...document.body.querySelectorAll('[aria-label], [data-tip]')].flatMap((one) => [one.getAttribute('aria-label') ?? '', one.getAttribute('data-tip') ?? ''])].join(' ');
 
 describe('ModelPicker', () => {
-  it('reads as its inherited label alone while the inherited choice names no harness yet, as a playbook another environment chooses', () => {
-    show({ inherited: { label: "Playbook's default", choice: {} } });
-    expect(field()).toBe("Playbook's default");
+  it('names whose choice it is while no model is known here, as a start another environment decides, with no warning', () => {
+    show({ base: {}, unresolved: 'Set by fix-bug in laptop' });
+    expect(field()).toBe('Set by fix-bug in laptop');
+    expect(host.querySelector('.mp-warn')).toBeNull();
   });
 
-  it("opens on a segment per harness, the inherited one shown, then its shown models alone, the one it inherits checked", () => {
+  it('closes as "Choose a model" with a warning while nothing names a model and the harness has listed its models', () => {
+    show({ base: null, start: { harness: 'claude' } });
+    expect(field()).toBe('Choose a model in Claude');
+    expect(host.querySelector('.mp-warn')?.getAttribute('data-tip')).toBe('No model is chosen');
+  });
+
+  it('opens on a segment per harness, the inherited one shown, then its shown models alone, the one it runs checked', () => {
     show();
-    expect(field()).toBe('Default: Opus 5.5 in Claude');
+    // The inherited choice reads as the model and the effort it runs at, the model's listed one where it sets none.
+    expect(field()).toBe('Opus 5.5 · High in Claude');
     expect(menu()).toBeNull();
     open();
 
     expect(tabs()).toEqual([['claude', 'true'], ['codex', 'false']]);
     expect(host.querySelector('.mp-head')).toBeNull();
-    // No row repeats the default: its own model's row is checked, and marked default. A hidden model (Opus 5.1) is Settings' to show.
-    expect(rows()).toEqual([['claude-opus-5-5', true, true], ['claude-sonnet-5', false, false]]);
+    // A hidden model (Opus 5.1) is Settings' to show.
+    expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
+    expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
   });
 
-  it("picks a model, following its family while it is the newest, and stays open on it; picking the default stores nothing again", () => {
+  it('never says "default", closed or open, in a field, a scoped card, a chip or a phone sheet', () => {
+    const shapes: Array<Parameters<typeof show>[0]> = [{}, { scope: 'codex', base: null, start: { model: { id: 'gpt-6.2' } } }, { variant: 'chip' }, { base: { harness: 'claude', model: { follow: 'opus' }, effort: 'low' }, start: { effort: 'high' } }];
+
+    for (const shape of shapes) {
+      show(shape);
+      expect(words()).not.toMatch(/default/i);
+      open();
+      expect(words()).not.toMatch(/default/i);
+      click('[data-action="model-picker"]');
+      act(() => render(null, host));
+    }
+
+    vi.stubGlobal('screen', { width: 390, height: 844 });
+    window.innerWidth = 390;
     show();
     open();
-    click('.mp-row[data-model="claude-sonnet-5"]');
+    expect(host.querySelector('.mp-sheet')).not.toBeNull();
+    expect(words()).not.toMatch(/default/i);
+  });
 
-    expect(changes).toEqual([{ harness: 'claude', model: { follow: 'sonnet' } }]);
+  it('falls to the model\'s listed effort where the inherited one does not apply, a dot always filled', () => {
+    show({ base: { harness: 'claude', model: { follow: 'opus' }, effort: 'xhigh' } });
+    expect(field()).toBe('Opus 5.5 · High in Claude');
+    open();
+    expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
+  });
+
+  it('picks a model, following its family while it is the newest, and stays open on it; picking the inherited model stores it', () => {
+    show();
+    open();
+    click('.mp-row[data-model="claude-opus-5-5"]');
+    // The inherited model is an actual pick: it stores.
+    expect(changes).toEqual([{ harness: 'claude', model: { follow: 'opus' } }]);
+    click('.mp-row[data-model="claude-sonnet-5"]');
+    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'sonnet' } });
     // The list stays open, the check on the new model, so its Effort can be set next.
     expect(menu()).not.toBeNull();
     expect(field()).toBe('Sonnet 5 in Claude');
-    expect(rows()).toEqual([['claude-opus-5-5', false, true], ['claude-sonnet-5', true, false]]);
-    click('.mp-row[data-model="claude-opus-5-5"]');
-    expect(changes.at(-1)).toEqual({});
-    // The model already checked changes nothing and leaves the list open.
-    click('.mp-row[data-model="claude-opus-5-5"]');
+    expect(rows()).toEqual([['claude-opus-5-5', false], ['claude-sonnet-5', true]]);
+    // The model already stored changes nothing and leaves the list open.
+    click('.mp-row[data-model="claude-sonnet-5"]');
     expect(changes).toHaveLength(2);
     expect(menu()).not.toBeNull();
   });
 
-  it("shows another harness's models on its segment, its own default marked, and picks there: its default stores the harness alone", () => {
+  it("shows another harness's models on its segment and picks there, storing the harness and model", () => {
     const tab = vi.fn();
 
     show({ onTab: tab });
@@ -121,17 +156,17 @@ describe('ModelPicker', () => {
 
     expect(tab).toHaveBeenCalledWith('codex');
     expect([...host.querySelectorAll('.mp-head')].map((one) => one.textContent)).toEqual(['OpenAI', 'Anthropic']);
-    expect(rows()).toEqual([['gpt-6.2', false, true], ['cx-opus', false, false]]);
+    expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', false]]);
     // Effort and speed belong to the model chosen, which runs in Claude.
     expect(strip()).toEqual([]);
     click('.mp-row[data-model="gpt-6.2"]');
-    expect(changes).toEqual([{ harness: 'codex' }]);
+    expect(changes).toEqual([{ harness: 'codex', model: { follow: 'gpt' } }]);
     expect(field()).toBe('GPT 6.2 in Codex');
     click('.mp-row[data-model="cx-opus"]');
     expect(changes.at(-1)).toEqual({ harness: 'codex', model: { follow: 'opus' } });
   });
 
-  it("shows Effort and Speed under the models, each on one line with its value, a dot per effort and a switch for Fast; its default clears it", () => {
+  it('shows Effort and Speed under the models, each on one line with its value, a dot per effort and a switch for Fast', () => {
     show({ start: { harness: 'claude', model: { follow: 'opus' } } });
     open();
 
@@ -143,9 +178,9 @@ describe('ModelPicker', () => {
     // A level leaves the list open.
     expect(menu()).not.toBeNull();
     click(button('High'));
-    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' } });
+    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'high' });
     click('.mp-switch');
-    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, speed: 'fast' });
+    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'high', speed: 'fast' });
     expect([strip(), speed()]).toEqual([['Effort (High)', 'Speed (Fast)'], 'true']);
     // Left and Right step the dots.
     act(() => void host.querySelector('.mp-dots')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
@@ -160,25 +195,50 @@ describe('ModelPicker', () => {
     expect(menu()).toBeNull();
   });
 
-  it("presses the inherited effort as the default, so choosing it stores none", () => {
-    show({ inherited: { label: "Playbook's default", choice: { harness: 'claude', model: { follow: 'opus' }, effort: 'low' } } });
+  it('stores the inherited effort when its filled dot is pressed, and a level already stored changes nothing', () => {
+    show({ base: { harness: 'claude', model: { follow: 'opus' }, effort: 'low' } });
     open();
     expect(segments('Effort')).toEqual([['Low', 'true'], ['High', 'false']]);
+    click(button('Low'));
+    // An effort beside an inherited model keeps following the inherited harness.
+    expect(changes).toEqual([{ effort: 'low' }]);
+    click(button('Low'));
+    expect(changes).toHaveLength(1);
     click(button('High'));
     expect(changes.at(-1)).toEqual({ effort: 'high' });
-    click(button('Low'));
-    expect(changes.at(-1)).toEqual({});
   });
 
-  it('scoped to one harness, shows no segments, and its default model stores nothing', () => {
-    show({ harnesses: [claude, codex], scope: 'codex', inherited: { label: "Codex's default", choice: { harness: 'codex', model: 'default' } }, start: { model: { id: 'cx-opus' } } });
+  it("leads the list with where an inherited value comes from, and the operator's choice with Reset, which returns it to inheriting", () => {
+    function Sourced() {
+      const [value, setValue] = useState<ModelPreference>({});
+      const set = (next: ModelPreference) => {
+        changes.push(next);
+        setValue(next);
+      };
+
+      return <ModelPicker harnesses={[claude, codex]} base={BASE} bases={BASES} value={value} note={sourceNote('From Harnesses and models', value, () => set({}))} onChange={set} />;
+    }
+
+    act(() => render(<Sourced />, host));
+    open();
+    expect(host.querySelector('.mp-lead')?.textContent).toBe('From Harnesses and models');
+    click('.mp-row[data-model="claude-sonnet-5"]');
+    expect(host.querySelector('.mp-lead')?.textContent).toBe('Your choiceReset');
+    click('[data-action="model-reset"]');
+    expect(changes.at(-1)).toEqual({});
+    expect(host.querySelector('.mp-lead')?.textContent).toBe('From Harnesses and models');
+    expect(field()).toBe('Opus 5.5 · High in Claude');
+  });
+
+  it('scoped to one harness, shows no segments, and stores each pick', () => {
+    show({ scope: 'codex', base: null, start: { model: { id: 'cx-opus' } } });
     open();
 
     expect(host.querySelector('.mp-tabs')).toBeNull();
-    expect(rows()).toEqual([['gpt-6.2', false, true], ['cx-opus', true, false]]);
+    expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', true]]);
     click('.mp-row[data-model="gpt-6.2"]');
-    expect(changes).toEqual([{}]);
-    expect(field()).toBe("Codex's default: GPT 6.2");
+    expect(changes).toEqual([{ harness: 'codex', model: { follow: 'gpt' } }]);
+    expect(field()).toBe('GPT 6.2');
   });
 
   it('opens as a sheet on a phone, which Done closes and a pick leaves open', () => {
@@ -218,15 +278,6 @@ describe('ModelPicker', () => {
     expect(done()).toEqual(['Done']);
   });
 
-  it("keeps an inherited value's prefix in its own span, which a phone's composer chip hides", () => {
-    vi.stubGlobal('screen', { width: 390, height: 844 });
-    window.innerWidth = 390;
-    show({ variant: 'chip', inherited: { label: "Claude's default", choice: { harness: 'claude', model: { id: 'claude-opus-5-5' } } } });
-
-    expect(host.querySelector('.mp-chip-field .mp-from')?.textContent).toBe("Claude's default: ");
-    expect(host.querySelector('.mp-chip-field .mp-closed-text')?.textContent).toMatch(/^Claude's default: Opus 5\.5/);
-  });
-
   it("shows a harness that cannot be chosen as a disabled segment, and a model it refuses as a disabled row, each saying why", () => {
     show({ harnesses: [{ ...claude, refuses: { 'claude-sonnet-5': 'About 900k tokens; Sonnet 5 takes 200k.' } }, { ...codex, unavailable: 'Codex is signed out.' }] });
     open();
@@ -243,7 +294,7 @@ describe('ModelPicker', () => {
 });
 
 describe("ModelPicker as a running session's chip", () => {
-  const chip = { variant: 'chip' as const, inherited: null, start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } };
+  const chip = { variant: 'chip' as const, base: null, start: { harness: 'claude', model: { id: 'claude-opus-5-5' } } };
 
   it('reads as plain text, its mark and model with no chevron, while a form field keeps its chevron', () => {
     show(chip);
@@ -254,8 +305,8 @@ describe("ModelPicker as a running session's chip", () => {
   });
 
   it('reads a switch that waits as the model before an arrow, and leads its list with the note the host gives', () => {
-    show({ ...chip, before: 'Opus 5.5', note: <span class="waits">Switching from the next turn.</span>, start: { harness: 'claude', model: { id: 'claude-sonnet-5' }, effort: 'high' } });
-    expect(field()).toBe('Opus 5.5 → Sonnet 5 · High');
+    show({ ...chip, before: 'Sonnet 5', note: <span class="waits">Switching from the next turn.</span>, start: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'low' } });
+    expect(field()).toBe('Sonnet 5 → Opus 5.5 · Low');
     open();
     expect(host.querySelector('.mp-lead .waits')?.textContent).toBe('Switching from the next turn.');
   });
@@ -281,8 +332,8 @@ describe("ModelPicker as a running session's chip", () => {
     expect(host.querySelector('.mp-confirm p')?.textContent).toBe('This stops this Claude session. Continue?');
     expect(host.querySelector('.mp-confirm [data-action="mp-go"]')?.className).toBe('dialog-button primary danger');
     // The pick shows as chosen while it waits, with its levels.
-    expect(rows()).toEqual([['gpt-6.2', false, true], ['cx-opus', true, false]]);
-    expect(strip()).toEqual(['Effort (Default)']);
+    expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', true]]);
+    expect(strip()).toEqual(['Effort (Low)']);
     click(button('Cancel'));
     expect(host.querySelector('.mp-confirm')).toBeNull();
     click('.mp-row[data-model="cx-opus"]');

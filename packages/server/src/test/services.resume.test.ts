@@ -94,13 +94,13 @@ describe('Code Mode sessions', () => {
     /** A read that finds each session idle past the limit, which tries a deferred end again. */
     const idlePastLimit: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
 
-    function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { model: string | null } }> } {
-      const resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { model: string | null } }> = [];
+    function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { name: string } }> } {
+      const resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { name: string } }> = [];
 
       return {
         ...fakeRunner({
           resumeHeld: async (session, permissionMode, label, _launchId, fresh) => {
-            resumes.push({ id: session.id, permissionMode, label, ...(fresh === undefined ? {} : { fresh: { model: fresh.model } }) });
+            resumes.push({ id: session.id, permissionMode, label, ...(fresh === undefined ? {} : { fresh: { name: fresh.name } }) });
             return { launchId: `launch-${resumes.length + 1}` };
           },
           leftovers: async () => [],

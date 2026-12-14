@@ -68,10 +68,10 @@ describe('the Settings model (settingsModel.ts)', () => {
     const fields = playbookFields(state, EMPTY_PLAYBOOK);
     // The harness, model, effort and speed are one Harness and model selector, its companions carrying their errors to it.
     expect(fields.find((field) => field.path === 'model')).toMatchObject({ label: 'Harness and model', kind: 'model', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
-    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From the default: bold' }, ...modes] });
+    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Harnesses and models: bold' }, ...modes] });
     // A playbook of an agent the server does not offer has no modes to choose, and no default of another agent's.
     const other = playbookFields(state, { ...EMPTY_PLAYBOOK, harness: 'gone' });
-    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From the default: ' }]);
+    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Harnesses and models: ' }]);
     expect(other.find((field) => field.path === 'model')?.kind).toBe('model');
   });
 

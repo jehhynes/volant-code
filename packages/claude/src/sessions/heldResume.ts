@@ -228,8 +228,8 @@ export class HeldResume {
           launch.permissionMode,
           launch.label,
           launchId,
-          // A session started with no prompt that ended before its first message starts again with its contract and model.
-          session.promptless === true ? { contract: launch.contract, name: launch.name, model: launch.model } : undefined,
+          // A session started with no prompt that ended before its first message starts again with its contract, on its recorded model.
+          session.promptless === true ? { contract: launch.contract, name: launch.name } : undefined,
         );
 
     if ('error' in resumed) {

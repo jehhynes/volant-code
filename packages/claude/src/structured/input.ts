@@ -204,9 +204,8 @@ export class StructuredInput {
   }
 
   /**
-   * Switches the followed launch's model and effort (M192), holding the session's input like an answer: `set_model` (`"default"` for the
-   * harness's default), whose error answer is a refusal with its code, then `apply_flag_settings` with the effort (null returns it to the
-   * model's default). Each applies from the next turn, also mid-turn. `switched` hears what Claude took, once, even when the effort then
+   * Switches the followed launch's model and effort (M192), holding the session's input like an answer: `set_model`, whose error answer is a
+   * refusal with its code, then `apply_flag_settings` with the effort (null, for a model that takes none, clears it). Each applies from the next turn, also mid-turn. `switched` hears what Claude took, once, even when the effort then
    * failed; a request past its deadline has an unknown outcome and is never sent again. Throws why not.
    */
   async switchModel(session: Session, to: ModelSwitch, guard: ResolveGuard, switched: (applied: ModelSwitch, resolved: string | null) => void): Promise<void> {
@@ -229,10 +228,10 @@ export class StructuredInput {
       }
 
       if (to.model !== undefined) {
-        const answer = object((await this.ports.sessions.control(live, { subtype: 'set_model', model: to.model.id ?? 'default' }))['response']);
+        const answer = object((await this.ports.sessions.control(live, { subtype: 'set_model', model: to.model.id }))['response']);
 
         if (answer['subtype'] !== 'success') {
-          throw new Error(`Claude refused ${to.model.id ?? 'its default model'}: ${refusal(answer)}`);
+          throw new Error(`Claude refused ${to.model.id}: ${refusal(answer)}`);
         }
 
         applied.model = to.model;
@@ -247,7 +246,7 @@ export class StructuredInput {
         const answer = object((await this.ports.sessions.control(live, { subtype: 'apply_flag_settings', settings: { effortLevel: to.effort } }))['response']);
 
         if (answer['subtype'] !== 'success') {
-          throw new Error(`Claude refused effort ${to.effort ?? 'default'}: ${refusal(answer)}`);
+          throw new Error(`Claude refused effort ${to.effort ?? 'none'}: ${refusal(answer)}`);
         }
 
         applied.effort = to.effort;

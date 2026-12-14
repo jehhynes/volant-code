@@ -146,8 +146,10 @@ describe('Settings on the web page', () => {
     // An empty field says what applies: a default as Default, a description of it as itself; a select shows its default choice.
     expect(field<HTMLInputElement>('sessions.concurrency').placeholder).toBe('2');
     await go('harnesses');
-    expect(picker('harnesses.claude.model')!.textContent).toBe("Claude's default");
-    expect(picker('models.default.harness')!.textContent).toBe("Claude's default in Claude");
+    // Before the server fills in each harness's model from its list, the selectors ask for one; no default stands in for it.
+    expect(picker('harnesses.claude.model')!.textContent).toBe('Choose a model');
+    expect(picker('models.default.harness')!.textContent).toBe('Choose a model in Claude');
+    expect([host.querySelector('[data-path="models.default.harness"] .settings-caption label')?.textContent, host.querySelector('[data-path="harnesses.claude.model"] .settings-caption label')?.textContent]).toEqual(['Harness and model', 'Model']);
     picker('models.default.harness')!.click();
     await settle();
     expect([...host.querySelectorAll('[data-path="models.default.harness"] .mp-tabs button')].map((tab) => tab.textContent)).toEqual(['Claude', 'Codex']);
@@ -1324,7 +1326,7 @@ describe('Settings on the web page', () => {
       const toggle = (id: string, model: string) => card(id).querySelector<HTMLElement>(`[data-model="${model}"] .settings-switch-track`)!.click();
       const save = () => host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
 
-      it('lists the models ungrouped with one provider, noting the default, older generations and the endpoint', async () => {
+      it('lists the models ungrouped with one provider, noting older generations and the endpoint, and never a default', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
           model('gpt', { alias: true, family: 'gpt' }),
@@ -1338,7 +1340,8 @@ describe('Settings on the web page', () => {
         await go('harnesses');
 
         expect(models('codex')).toEqual([['', [
-          ['GPT 6.2', 'Codex default', true],
+          // The model Codex marks only fills in Settings' model once, so its row says nothing of it.
+          ['GPT 6.2', '', true],
           ['GPT 6.1', 'older generation', false],
           ['GPT 5.0', '', true],
         ]]]);
@@ -1433,32 +1436,33 @@ describe('Settings on the web page', () => {
         expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
       });
 
-      it("offers the model's efforts and speeds in its card's selector, keeping a saved value no model takes, and shows a failed read", async () => {
-        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { effort: 'turbo' } } }) };
+      it("offers the model's efforts and speeds in its card's selector, running a saved effort the model does not take at its listed one, and shows a failed read", async () => {
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { model: 'a', effort: 'turbo' } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', listed([], [], { error: 'model/list did not answer.' })), harness('codex', { mark: { label: 'Codex', icon: 'M0 0' }, ...listed([
-          model('a', { label: 'A', provider: 'openai', efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: true }),
+          model('a', { label: 'A', provider: 'openai', efforts: ['low', 'high'], defaultEffort: 'low', speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: true }),
           model('b', { label: 'B', provider: 'openai', efforts: ['medium', 'high'] }),
         ], [openai]) })] } };
         await opened();
         await go('harnesses');
 
-        // The card's one selector holds the model, effort and speed; the saved effort shows though no model takes it.
-        expect(picker('harnesses.codex.model')!.textContent).toBe("Codex's default: A · Turbo");
+        // The card's one selector holds the model, effort and speed; a saved effort A does not take runs, and shows, as A's listed one.
+        expect(picker('harnesses.codex.model')!.textContent).toBe('A · Low');
         expect(host.querySelector('[data-path="harnesses.codex.effort"]')).toBeNull();
         expect(host.querySelector('[data-path="harnesses.codex.speed"]')).toBeNull();
         picker('harnesses.codex.model')!.click();
         await settle();
-        // Effort and Speed offer its default model's levels; a model that names no default effort offers Default first.
+        // Effort and Speed offer the model's levels, one dot always filled.
         const dots = (label: string) => [...card('codex').querySelectorAll(`.mp-dots[aria-label="${label}"] button`)].map((one) => [one.getAttribute('data-value'), one.getAttribute('aria-label'), one.getAttribute('aria-checked')]);
-        expect(dots('Effort')).toEqual([['', 'Default', 'false'], ['low', 'Low', 'false'], ['high', 'High', 'false']]);
+        expect(dots('Effort')).toEqual([['low', 'Low', 'true'], ['high', 'High', 'false']]);
         expect(card('codex').querySelector('.mp-level[data-level="speed"] .mp-level-label')?.textContent).toBe('Speed (Standard)');
         expect(card('codex').querySelector('.mp-switch')?.getAttribute('aria-checked')).toBe('false');
         card('codex').querySelector<HTMLElement>('.mp-switch')!.click();
         await settle(CHECK_DELAY_MS);
-        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ effort: 'turbo', speed: 'priority' });
-        card('codex').querySelector<HTMLElement>('.mp-dots[aria-label="Effort"] button[data-value=""]')!.click();
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ model: 'a', effort: 'turbo', speed: 'priority' });
+        // The filled dot stores the effort it shows.
+        card('codex').querySelector<HTMLElement>('.mp-dots[aria-label="Effort"] button[data-value="low"]')!.click();
         await settle(CHECK_DELAY_MS);
-        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ speed: 'priority' });
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ model: 'a', effort: 'low', speed: 'priority' });
         // Picking a model keeps the speed only where it takes it.
         card('codex').querySelector<HTMLElement>('.mp-row[data-model="b"]')!.click();
         await settle(CHECK_DELAY_MS);
@@ -1477,7 +1481,7 @@ describe('Settings on the web page', () => {
         const lists = () => [
           harness('claude', { mark: { label: 'Claude', icon: 'M0 0' }, ...listed([model('claude-opus-5-5', { harness: 'claude', label: 'Opus 5.5', family: 'opus', provider: 'anthropic', efforts: ['low', 'high'], isDefault: true })], [anthropic]), ownProvider: 'anthropic' }),
           harness('codex', { mark: { label: 'Codex', icon: 'M0 0' }, ...listed([
-            model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], isDefault: true }),
+            model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], defaultEffort: 'high', isDefault: true }),
             model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' }),
           ], [openai]) }),
         ];
@@ -1516,10 +1520,10 @@ describe('Settings on the web page', () => {
           await settle(CHECK_DELAY_MS);
           expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, models: { generations: 'every' }, harnesses: { codex: { model: 'gpt-6.1' } } });
 
-          // The newest follows its family; the default model, which the card inherits, removes the key.
+          // The newest follows its family, the model Codex marks included: the card always holds a model.
           await choose('harnesses.codex.model', '.mp-row[data-model="gpt-6.2"]');
           await settle(CHECK_DELAY_MS);
-          expect(drafted('harnesses.codex.model')).toBeUndefined();
+          expect(drafted('harnesses.codex.model')).toEqual({ follow: 'gpt' });
         });
 
         it("writes Triage's harness, model and effort from its selector", async () => {
@@ -1532,13 +1536,21 @@ describe('Settings on the web page', () => {
           expect(host.querySelector('[data-path="triage.harness"]')).toBeNull();
           expect(host.querySelector('[data-path="triage.effort"]')).toBeNull();
           await choose('triage.model', '.mp-tabs [data-harness="codex"]');
+          // Unset, triage takes Harnesses and models' choice, and the list's first line says so.
+          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('From Harnesses and models');
           host.querySelector<HTMLElement>('[data-path="triage.model"] .mp-row[data-model="gpt-6.2"]')!.click();
           await settle();
           await choose('triage.model', '.mp-dots[aria-label="Effort"] button[data-value="medium"]');
           await settle(CHECK_DELAY_MS);
-          // GPT 6.2 is Codex's own default, so the choice names the harness alone and follows that default.
-          expect(drafted('triage')).toEqual({ harness: 'codex', effort: 'medium' });
+          // Each pick stores, the model Codex marks included.
+          expect(drafted('triage')).toEqual({ harness: 'codex', model: { follow: 'gpt' }, effort: 'medium' });
           expect(picker('triage.model')!.textContent).toBe('GPT 6.2 · Medium in Codex');
+          // Reset returns triage to Harnesses and models' choice.
+          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('Your choiceReset');
+          await choose('triage.model', '[data-action="model-reset"]');
+          await settle(CHECK_DELAY_MS);
+          expect(drafted('triage') ?? {}).toEqual({});
+          expect(host.querySelector('[data-path="triage.model"] .mp-lead')?.textContent).toBe('From Harnesses and models');
         });
       });
     });

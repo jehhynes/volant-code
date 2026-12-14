@@ -563,7 +563,7 @@ export class ConversationService {
 
   /**
    * The model a live session runs for the composer's chip, from what its harness reports, else its record; the recorded reference while it
-   * still runs the recorded ID, so a followed family or the harness's default reads as such; null for one its harness switches nothing of.
+   * still runs the recorded ID, so a followed family reads as such; null for one its harness switches nothing of.
    */
   #modelView(session: Session, adapter: ConversationAdapter | undefined): SessionModelView | null {
     const models = adapter?.models;
@@ -572,7 +572,7 @@ export class ConversationService {
 
     const fields = models.switches(session);
     const running = models.running(session);
-    const recorded = session.requested == null ? null : (session.launched ?? null);
+    const recorded = session.launched ?? null;
     const model = running?.model ?? recorded;
     const pending = models.pending?.(session) ?? null;
 
@@ -580,8 +580,7 @@ export class ConversationService {
       model,
       effort: running?.effort ?? session.effort ?? null,
       speed: running?.speed ?? session.speed ?? null,
-      // A harness default stands while the harness reports no model; once it names one, the chip shows that model.
-      requested: session.requested != null && (recorded === null ? running?.model == null : model === recorded) ? session.requested : null,
+      requested: session.requested != null && recorded !== null && model === recorded ? session.requested : null,
       switches: 'readOnly' in fields ? null : fields,
       readOnly: 'readOnly' in fields ? fields.readOnly : null,
       pending: pending === null ? null : { ...(pending.model === undefined ? {} : { model: pending.model.requested }), ...(pending.effort === undefined ? {} : { effort: pending.effort }), ...(pending.speed === undefined ? {} : { speed: pending.speed }) },

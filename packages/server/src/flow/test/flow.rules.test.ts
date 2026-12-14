@@ -263,7 +263,7 @@ describe('ad-hoc', () => {
       contract: CONTRACT('s1', ['stage', 'worktree', 'done', 'approval', 'link']),
       name: 'volant · ad-hoc · adhoc 1',
       permissionMode: 'auto',
-      model: null,
+      model: 'claude-opus-5-5',
       effort: null,
       speed: null,
       mode: 'terminal',
@@ -553,7 +553,7 @@ describe('agents', () => {
 
     const adhoc = only(h.act({ type: 'adhoc', prompt: 'Fix it', repoRoot: 'D:/git/widgets', start: true }), 'start-session');
 
-    expect(adhoc).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: null });
+    expect(adhoc).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: 'gpt-5.5' });
 
     const [triage] = h.poll(issue('2'));
 

@@ -144,18 +144,17 @@ export function codeModeStartArgs(
   ];
 }
 
-/** Claude's `--effort` for an effort, or none for the model's default. */
+/** Claude's `--effort` for an effort, or none for a model that takes none. */
 export function effortArgs(effort: string | null | undefined): string[] {
   return effort == null || effort === '' ? [] : ['--effort', effort];
 }
 
 /**
  * The model a resume passes: the one the session recorded, at its start or by its latest switch, since Claude starts a resumed process on its
- * flags and a switch does not survive `--resume` (claude-code.md M192); none for the harness's default or a session from before choices were
- * recorded.
+ * flags and a switch does not survive `--resume` (claude-code.md M192); none for a session an older build started on Claude's own model.
  */
-export function resumeModel(session: Pick<Session, 'requested' | 'launched'>): string | null {
-  return session.requested == null ? null : (session.launched ?? null);
+export function resumeModel(session: Pick<Session, 'launched'>): string | null {
+  return session.launched ?? null;
 }
 
 /**
@@ -422,16 +421,16 @@ export class CodeModeRunner implements SessionRunner {
   /**
    * Resumes an ended session in the holder with a new launch; the session keeps the mode and permission mode it started with, and the model and
    * effort it recorded. A session started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so
-   * with `fresh`, its contract, name and model, it starts again under its session ID with no prompt. One whose record says it ran without Code Mode resumes
-   * without it. A spawn whose answer was lost resumes
-   * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
+   * with `fresh`, its contract and name, it starts again on its recorded model under its session ID with no prompt. One whose record says it ran
+   * without Code Mode resumes without it. A spawn whose answer was lost resumes `unconfirmed`, since the process may run; the next roster read
+   * finds it or ends the session.
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'requested' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,
-    fresh?: { contract: string; name: string; model: string | null },
+    fresh?: { contract: string; name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
       return { error: 'The session never started, so it cannot be resumed.' };
@@ -442,7 +441,7 @@ export class CodeModeRunner implements SessionRunner {
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
     const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
-      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: fresh.model, effort: session.effort ?? null, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
       : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode, session.effort ?? null, resumeModel(session));
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 

@@ -497,7 +497,7 @@
           }
         }
       },
-      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. harnesses.codex.sandbox is not a setting. models.default.harness must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.claude.path must be a string. sessions.nodePath must be a path. harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.claude.codeMode must be true or false.",
+      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. harnesses.codex.sandbox is not a setting. models.default.harness must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.claude.path must be a string. sessions.nodePath must be a path. harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. harnesses.codex.model must be a model ID or {\"follow\": family}. harnesses.claude.codeMode must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -509,11 +509,11 @@
       "models.default.harness must be one of claude, codex.",
       "sessions.concurrency must be a whole number from 1 to 10.",
       "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-      "harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "harnesses.claude.model must be a model ID or {\"follow\": family}.",
       "harnesses.claude.path must be a string.",
       "sessions.nodePath must be a path.",
       "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-      "harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "harnesses.codex.model must be a model ID or {\"follow\": family}.",
       "harnesses.claude.codeMode must be true or false."
     ]
   },
@@ -1080,14 +1080,14 @@
           }
         }
       },
-      "settingsError": "harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}.",
+      "settingsError": "harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.codex.model must be a model ID or {\"follow\": family}.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      "harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}.",
-      "harnesses.codex.model must be a model ID, \"default\", or {\"follow\": family}."
+      "harnesses.claude.model must be a model ID or {\"follow\": family}.",
+      "harnesses.codex.model must be a model ID or {\"follow\": family}."
     ]
   },
   {

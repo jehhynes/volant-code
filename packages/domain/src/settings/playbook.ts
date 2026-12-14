@@ -114,10 +114,12 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   }
 
   const strings = Object.fromEntries(['description', 'kind', 'harness', 'permissionMode', 'focus', 'template', 'effort', 'speed'].map((key) => [key, text(value, key)]));
-  const model = value['model'] === undefined || value['model'] === null || value['model'] === '' ? undefined : modelRefOf(value['model']);
+  // "default", which older builds wrote for the harness's own model, reads as unset, as an empty one does.
+  const named = value['model'] !== undefined && value['model'] !== null && value['model'] !== '' && value['model'] !== 'default';
+  const model = named ? modelRefOf(value['model']) : undefined;
 
-  if (value['model'] !== undefined && value['model'] !== null && value['model'] !== '' && (model === undefined || (typeof value['model'] === 'string' && value['model'].length > 200))) {
-    return { error: 'model must be a model ID, "default", or {"follow": family}.', key: 'model' };
+  if (named && (model === undefined || (typeof value['model'] === 'string' && value['model'].length > 200))) {
+    return { error: 'model must be a model ID or {"follow": family}.', key: 'model' };
   }
 
   const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => [key, flag(value, key)]));

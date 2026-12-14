@@ -55,7 +55,7 @@ export type Handoff = {
   model: string;
   /** The operator's note, added after the new session's instruction; null or left out for none. */
   note?: string | null;
-  /** The effort, speed and mode the new session starts with, as a new session in the work item takes them; each left out for its default. */
+  /** The effort, speed and mode the new session starts with, as a new session in the work item takes them; each left out for the one it inherits. */
   effort?: string;
   speed?: string;
   mode?: SessionMode;

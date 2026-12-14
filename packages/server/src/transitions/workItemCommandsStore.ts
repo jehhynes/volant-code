@@ -16,6 +16,7 @@ import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { StopEvent, StopSession } from '@volant/domain/transitions/sessionStop';
 import type { RecheckDone } from '@volant/domain/transitions/doneCheck';
 import type { StartSession } from '@volant/domain/transitions/sessionStart';
+import { preference } from '@volant/domain/transitions/sessionStart';
 
 /** What the operator's commands on a work item read and write. */
 export interface CommandStore extends StartStore {
@@ -228,7 +229,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
 
   const { prompt, harness, model, effort, speed, mode, reopened, approval, stop } = outcome.changes;
   // A handoff to another harness stops a working session first, so it takes only a Ready harness.
-  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? freshRefusal(store, context, item!);
+  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? freshRefusal(store, context, item!, harness, preference(model, effort, speed));
 
   if (refused !== null) {
     return { refused };
@@ -265,7 +266,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
     restoreApproval(store, context.now, event.workItemId, store.work.workItem(event.workItemId)!.error);
   }
 
-  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', harness: event.carried.label, model: model === null || model === 'default' ? '' : 'id' in model ? model.id : model.follow, messages: event.carried.messages, tokens: event.carried.tokens } as const);
+  const carried = event.carried === undefined || sessionId === null ? null : ({ type: 'continued', harness: event.carried.label, model: model === null ? '' : 'id' in model ? model.id : model.follow, messages: event.carried.messages, tokens: event.carried.tokens } as const);
 
   return { made: sessionId === null ? null : { workItemId: event.workItemId, sessionId }, fact: carried };
 }

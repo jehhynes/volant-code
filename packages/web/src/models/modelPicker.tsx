@@ -1,21 +1,16 @@
 // The Harness and model selector: a field, or a bar's chip, that opens a list headed by a segment per harness, then that harness's shown models,
-// the one the field runs checked and its default marked, then a one-line row each for Effort and Speed where they apply, its value in
-// parentheses and its control at the right. A pick the host must ask about first shows its question at the list's foot. On a phone it opens as
+// the one the field runs checked, then a one-line row each for Effort and Speed where they apply, its value in parentheses and its control at
+// the right. A pick the host must ask about first shows its question at the list's foot. On a phone it opens as
 // a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Harnesses and
 // models, whose Models switches add it to the list.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
+import { levelOn } from '@volant/domain/harnesses/models';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton } from '../shell/menu.js';
 import { choiceText, effortLabel, modelOf, pickerGroups, picked, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
-
-/** What a field that sets nothing runs with, and how the closed field names that: "From the default", "Codex's default". */
-export interface Inherited {
-  readonly label: string;
-  readonly choice: ModelPreference;
-}
 
 /** What the list asks before a pick applies: one sentence, and its go button's label. */
 export interface Confirmation {
@@ -27,10 +22,12 @@ export interface ModelPickerProps {
   readonly harnesses: readonly PickerHarness[];
   /** The fields chosen here; each absent one inherits. */
   readonly value: ModelPreference;
-  /** What the absent fields give; null where nothing is inherited. */
-  readonly inherited: Inherited | null;
-  /** What the absent fields give in a harness other than the inherited one, by harness: its own default model, effort and speed. */
-  readonly defaults?: Readonly<Record<string, ModelPreference>>;
+  /** What the absent fields give, its harness included, as a playbook's Run as over Settings' choice; null where nothing is inherited. */
+  readonly base: ModelPreference | null;
+  /** What the absent fields give in a harness other than the base's, by harness: its model, effort and speed in Settings. */
+  readonly bases?: Readonly<Record<string, ModelPreference>>;
+  /** The closed field's text while no model is known here, as a start that another environment's settings decide ("Set by fix-bug in laptop"). */
+  readonly unresolved?: string;
   /** One harness only, as a harness's card: no harness segments. */
   readonly scope?: string;
   readonly variant?: 'field' | 'chip';
@@ -58,47 +55,56 @@ export interface ModelPickerProps {
 const ROWS = '.mp-tabs button, .mp-row[tabindex], .mp-level [tabindex="0"], .mp-link, .mp-confirm button';
 
 /**
- * The choice the field runs with: the value's fields over the inherited ones, which hold only within the harness they were inherited for; in
- * another harness, over that harness's own `defaults`.
+ * The choice the field runs with: the value's fields over the base's, which hold only within the base's harness; in another harness, over that
+ * harness's `bases`.
  */
-export function effective(value: ModelPreference, inherited: Inherited | null, scope: string | undefined, defaults: Readonly<Record<string, ModelPreference>> = {}): ModelPreference {
-  const harness = scope ?? value.harness ?? inherited?.choice.harness;
-  const base = baseOf(harness, inherited, scope, defaults);
-  const pick = <K extends 'model' | 'effort' | 'speed'>(key: K): ModelPreference[K] | undefined => value[key] ?? base[key];
+export function effective(value: ModelPreference, base: ModelPreference | null, scope: string | undefined, bases: Readonly<Record<string, ModelPreference>> = {}): ModelPreference {
+  const harness = scope ?? value.harness ?? base?.harness;
+  const under = baseOf(harness, base, scope, bases);
+  const pick = <K extends 'model' | 'effort' | 'speed'>(key: K): ModelPreference[K] | undefined => value[key] ?? under[key];
 
   return Object.fromEntries(Object.entries({ harness, model: pick('model'), effort: pick('effort'), speed: pick('speed') }).filter(([, one]) => one !== undefined)) as ModelPreference;
 }
 
-/** What `harness` runs with while the value sets nothing in it: the inherited choice in its own harness, else that harness's own default. */
-function baseOf(harness: string | undefined, inherited: Inherited | null, scope: string | undefined, defaults: Readonly<Record<string, ModelPreference>>): ModelPreference {
-  const own = inherited?.choice ?? {};
+/** What `harness` runs with while the value sets nothing in it: the base in its own harness, else that harness's `bases` entry. */
+function baseOf(harness: string | undefined, base: ModelPreference | null, scope: string | undefined, bases: Readonly<Record<string, ModelPreference>>): ModelPreference {
+  const own = base ?? {};
 
-  return harness === undefined || harness === (scope ?? own.harness) ? own : (defaults[harness] ?? {});
+  return harness === undefined || harness === (scope ?? own.harness) ? own : (bases[harness] ?? {});
 }
 
-const isEmpty = (value: ModelPreference): boolean => value.harness === undefined && value.model === undefined && value.effort === undefined && value.speed === undefined;
+/**
+ * The open list's first line for a field that inherits: where its value comes from while it sets nothing, such as "From Harnesses and models",
+ * else "Your choice" with Reset, which returns it to inheriting.
+ */
+export function sourceNote(source: string, value: ModelPreference, reset: () => void, action = 'model-reset'): ComponentChildren {
+  return Object.keys(value).length === 0 ? (
+    <span>{source}</span>
+  ) : (
+    <>
+      <span>Your choice</span>
+      <button type="button" class="mp-link" data-action={action} onClick={reset}>
+        Reset
+      </button>
+    </>
+  );
+}
 
-/** The closed field: the harness's mark, the model, its effort and speed, and in a form the harness's name. */
+/** The closed field: the harness's mark, the model, the effort and speed it runs at, and in a form the harness's name. */
 function Closed({ props }: { props: ModelPickerProps }) {
-  const { value, inherited, harnesses, scope, variant = 'field' } = props;
-  const shown = effective(value, inherited, scope, props.defaults);
-  const text = choiceText(shown, harnesses);
-  // An inherited harness default already reads as its label, as "Codex's default"; one whose harness is not known yet, as a playbook another
-  // environment chooses, reads as its label alone.
-  const unknown = isEmpty(value) && inherited !== null && shown.harness === undefined;
-  // A model it inherits keeps the label that says so, a level set beside it too: "Codex's default: A · Turbo".
-  const follows = inherited !== null && value.model === undefined && shown.harness === (scope ?? inherited.choice.harness);
-  const from = !unknown && follows && inherited.label !== text.model ? `${inherited!.label}: ` : '';
-  const warning = props.warning ?? text.note;
+  const { value, base, harnesses, scope, variant = 'field' } = props;
+  const shown = effective(value, base, scope, props.bases);
+  const text = choiceText(shown, harnesses, props.speeds !== false);
+  const unresolved = shown.model === undefined ? props.unresolved : undefined;
+  const warning = props.warning ?? (unresolved === undefined ? text.note : null);
 
   return (
     <>
       <HarnessMark harness={shown.harness} mark={text.harness?.mark} class="harness mp-mark" />
-      <span class={`mp-closed-text${from === '' ? '' : ' inherited'}`}>
+      <span class="mp-closed-text">
         {props.before === undefined ? null : <span class="mp-before">{props.before} → </span>}
-        {from === '' ? null : <span class="mp-from">{from}</span>}
-        {unknown ? inherited!.label : text.model}
-        {text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
+        {unresolved ?? text.model}
+        {unresolved !== undefined || text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
       </span>
       {warning === null ? null : <span class="codicon codicon-warning mp-warn" data-tip={warning} aria-label={warning}></span>}
@@ -158,6 +164,7 @@ interface Level {
   readonly value: string;
   readonly choices: readonly { readonly value: string; readonly text: string }[];
   readonly chosen: string;
+  /** Takes the chosen one too, which stores a level inherited; a pick the value already holds changes nothing. */
   pick(value: string): void;
 }
 
@@ -167,9 +174,6 @@ interface Level {
  */
 function LevelRow({ level }: { level: Level }) {
   const at = level.choices.findIndex((one) => one.value === level.chosen);
-  const press = (value: string): void => {
-    if (value !== level.chosen) level.pick(value);
-  };
   const toggle = level.key === 'speed' && level.choices.length === 2;
   // Left and Right step; every other key, Tab and Esc among them, goes on to the menu.
   const step = (event: KeyboardEvent): void => {
@@ -179,7 +183,7 @@ function LevelRow({ level }: { level: Level }) {
 
     if (to === undefined) return;
     event.preventDefault();
-    press(to.value);
+    level.pick(to.value);
   };
 
   return (
@@ -195,12 +199,12 @@ function LevelRow({ level }: { level: Level }) {
           aria-checked={at === 1}
           aria-label={`${level.label}: ${level.choices[1]!.text}`}
           tabIndex={0}
-          onClick={() => press(level.choices[at === 1 ? 0 : 1]!.value)}
+          onClick={() => level.pick(level.choices[at === 1 ? 0 : 1]!.value)}
         ></button>
       ) : (
         <span class="mp-dots" role="radiogroup" aria-label={level.label} tabIndex={0} onKeyDown={step}>
           {level.choices.map((one) => (
-            <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} data-tip={one.text} tabIndex={-1} data-value={one.value} onClick={() => press(one.value)}></button>
+            <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} data-tip={one.text} tabIndex={-1} data-value={one.value} onClick={() => level.pick(one.value)}></button>
           ))}
         </span>
       )}
@@ -213,7 +217,7 @@ function LevelRow({ level }: { level: Level }) {
  * open, so the new model's Effort can be set next; tapping outside, Escape, the field again or the sheet's Done closes it.
  */
 function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: boolean) => void }) {
-  const { harnesses, value, inherited, scope, defaults = {} } = props;
+  const { harnesses, value, base: inherited, scope, bases = {} } = props;
   const [pending, setAsked] = useState<{ next: ModelPreference; asks: Confirmation } | null>(null);
   const setPending = (next: { next: ModelPreference; asks: Confirmation } | null): void => {
     setAsked(next);
@@ -229,24 +233,21 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
   const asks = pending === null ? null : (props.confirm?.(pending.next) ?? pending.asks);
   // The choice the list shows: a pick waiting on its question, else the field's.
   const current = pending?.next ?? value;
-  const shown = effective(current, inherited, scope, defaults);
-  const running = effective(value, inherited, scope, defaults);
+  const shown = effective(current, inherited, scope, bases);
+  const running = effective(value, inherited, scope, bases);
   const segments = scope === undefined ? harnesses : harnesses.filter((one) => one.id === scope);
   // The harness the choice runs in, else the first that can be chosen, as when the value names one this list does not offer.
   const [tab, setTab] = useState(segments.find((one) => one.id === shown.harness)?.id ?? segments.find((one) => one.unavailable === undefined)?.id ?? '');
   const harness = segments.find((one) => one.id === tab);
   const models = harness?.list?.models ?? [];
   const named = harness?.mark.label ?? tab;
-  const inheritedHarness = scope ?? inherited?.choice.harness;
-  // What the tab's harness runs with while the value sets nothing in it, and the model that is.
-  const base = baseOf(tab, inherited, scope, defaults);
-  const fallback = modelOf(base.model, models);
+  const inheritedHarness = scope ?? inherited?.harness;
   // The model checked, while the choice shown runs in this tab's harness.
   const here = shown.harness === tab;
   const checked = here ? modelOf(shown.model, models) : undefined;
   const groups = harness === undefined ? [] : pickerGroups(harness);
   // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
-  const unlisted = here && current.model !== undefined && (checked === undefined ? current.model !== 'default' : !checked.shown) ? choiceText(shown, harnesses) : null;
+  const unlisted = here && shown.model !== undefined && (checked === undefined || !checked.shown) ? choiceText(shown, harnesses) : null;
 
   /** Applies a pick, or asks first where the host says so. */
   const choose = (next: ModelPreference): void => {
@@ -255,46 +256,36 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
     setPending(asks === null ? null : { next, asks });
     if (asks === null) props.onChange(next);
   };
-  /** A model row's pick: the model the tab's harness runs while nothing is set in it stores nothing, so the default it inherits holds. */
+  /** A model row's pick, stored even where it is the model inherited; one the value already sets drops a question waiting and changes nothing. */
   const pickModel = (model: ShownModel, ref: ModelRef): void => {
-    // The model the field runs already: a question waiting is dropped, and nothing changes.
-    if (running.harness === tab && modelOf(running.model, models)?.id === model.id) {
+    if (running.harness === tab && value.model !== undefined && modelOf(value.model, models)?.id === model.id) {
       setPending(null);
       return;
     }
 
-    const next: ModelPreference = { ...picked(running.harness === tab ? value : current, tab, ref, model) };
-
-    if (inherited !== null && model.id === fallback?.id) {
-      delete next.model;
-      if (tab === inheritedHarness) delete next.harness;
-    }
-
-    choose(next);
+    choose(picked(running.harness === tab ? value : current, tab, ref, model));
   };
-  const setLevel = (key: 'effort' | 'speed', level: string, own: string | undefined): void => {
-    const next: ModelPreference = { ...current, harness: tab };
+  /** A level's pick, stored even where it is the level inherited; one the value already sets changes nothing. */
+  const setLevel = (key: 'effort' | 'speed', level: string): void => {
+    if (current[key] === level && (current.harness ?? inheritedHarness) === tab) return;
 
-    // The default level stores nothing, so the field keeps following it; '' is the model's own, where it names none.
-    if (level === own || level === '') delete next[key];
-    else next[key] = level;
+    const next: ModelPreference = { ...current, harness: tab, [key]: level };
+
+    // A level set beside an inherited model keeps following the inherited harness.
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
     choose(next);
   };
 
-  // The checked model's levels, each default being what the tab's harness gives while the value sets none.
-  const ownEffort = base.effort ?? checked?.defaultEffort;
-  const ownSpeed = base.speed ?? checked?.defaultSpeed ?? checked?.speeds[0];
-  const effort = shown.effort ?? ownEffort;
-  const speed = shown.speed ?? ownSpeed;
-  const showsEffort = checked !== undefined && checked.efforts.length > 0;
-  const showsSpeed = checked !== undefined && checked.speeds.length > 1 && props.speeds !== false && speed !== undefined;
-
+  // The checked model's levels as it runs at them: the one shown where it takes it, else its listed one.
+  const effort = levelOn('effort', shown.effort, checked, harness?.list ?? null);
+  const speed = levelOn('speed', shown.speed, checked, harness?.list ?? null);
   const levels: Level[] = [
-    showsEffort
-      ? { key: 'effort' as const, label: 'Effort', value: effort === undefined ? 'Default' : effortLabel(effort), choices: [...(ownEffort === undefined ? [{ value: '', text: 'Default' }] : []), ...checked!.efforts.map((one) => ({ value: one, text: effortLabel(one) }))], chosen: effort ?? '', pick: (level: string) => setLevel('effort', level, ownEffort) }
+    checked !== undefined && effort !== null
+      ? { key: 'effort' as const, label: 'Effort', value: effortLabel(effort), choices: checked.efforts.map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, pick: (level: string) => setLevel('effort', level) }
       : null,
-    showsSpeed ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed!, checked), choices: checked!.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed!, pick: (level: string) => setLevel('speed', level, ownSpeed) } : null,
+    checked !== undefined && speed !== null && props.speeds !== false
+      ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, pick: (level: string) => setLevel('speed', level) }
+      : null,
   ].filter((one) => one !== null);
   return (
     <div class="mp-body">
@@ -358,8 +349,7 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
               >
                 <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
                 <span class="mp-name">{model.label}</span>
-                {/* The model the harness runs while nothing is chosen is marked "default", checked or not. */}
-                <span class="mp-sub">{[windowOf(model), model.id === fallback?.id ? 'default' : null].filter((one) => one !== null).join(' · ')}</span>
+                <span class="mp-sub">{windowOf(model)}</span>
               </div>
             );
           })}

@@ -7,6 +7,7 @@ import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { transient } from '../connection/request.js';
 import { harnessChoice, NO_HARNESS } from '../list/newSession.js';
+import { sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -123,7 +124,7 @@ export function newSessionDraft(
             scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1,
             opId: shown.opId,
             harness,
-            ...(model === undefined || model === 'default' ? {} : { modelRef: model, model: 'id' in model ? model.id : null }),
+            ...(model === undefined ? {} : { modelRef: model, model: 'id' in model ? model.id : null }),
             ...(effort === undefined ? {} : { effort }),
             ...(speed === undefined ? {} : { speed }),
             text,
@@ -151,7 +152,7 @@ export function newSessionDraft(
     },
     dropsOnLeave: true,
     opened(shown, kept) {
-      // A new draft inherits the harness of the session shown, current or earlier; with none, the server's default once it lists its harnesses.
+      // A new draft inherits the harness of the session shown, current or earlier; with none, the one in Harnesses and models once the server lists its harnesses.
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
@@ -171,19 +172,18 @@ export function newSessionDraft(
     return draft.choice.harness ?? draft.listed?.base ?? '';
   }
 
-  /** The Harness and model chip: selector B across the offered harnesses, inheriting the shown session's harness with its own defaults. */
+  /** The Harness and model chip: selector B across the offered harnesses, inheriting the shown session's harness with its choice in Settings. */
   function chip(draft: NewDraft, frozen: boolean): ComponentProps<typeof ModelPicker> {
     const listed = draft.listed;
     const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, list: listed?.lists[mark.id] ?? null }));
     const base = listed?.base ?? '';
-    const label = listed?.harnesses.find((one) => one.id === base)?.label ?? 'The harness';
-    const inherited = base === '' ? null : { label: `${label}'s default`, choice: { ...(listed?.defaults[base] ?? {}), harness: base } };
 
     return {
       harnesses,
       value: draft.choice,
-      inherited,
-      defaults: listed?.defaults ?? {},
+      base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
+      bases: listed?.defaults ?? {},
+      note: sourceNote('From Harnesses and models', draft.choice, () => choose({ choice: {} })),
       variant: 'chip',
       speeds: true,
       disabled: frozen || listed === null,

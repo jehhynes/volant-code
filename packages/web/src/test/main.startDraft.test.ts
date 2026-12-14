@@ -148,7 +148,7 @@ describe("a not-started work item's start draft", () => {
     await open(source);
     await click('#composer [data-action="start-playbook"]');
     await click('.start-choice-menu [data-value="dev:fix"]');
-    // The playbook's Run as is the model's default now, and its prompt shows.
+    // The playbook's Run as is what the start inherits now, and its prompt shows.
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
     expect(root.querySelector('#note .start-strip')?.textContent).toContain('Fix #1.');
     await click('#composer [data-action="model-picker"]');
@@ -173,14 +173,15 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
-  it("names what the start inherits by its model, offers no Runs as, and sends an effort with Start but no mode", async () => {
+  it("names where the start's model comes from, offers no Runs as, and sends an effort with Start but no mode", async () => {
     const { page, source } = start();
 
     modes = { claude: { default: 'terminal' } };
     await open(source);
+    // The chip names the model and effort the start inherits; the list's first line, where they come from, as dev:build sets neither.
+    expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Opus 9 · High');
     await click('#composer [data-action="model-picker"]');
-    // The list's first line names what the start inherits, by its model.
-    expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe("dev:build's default: Opus 9 · High in Claude");
+    expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe('From Harnesses and models');
     expect(root.querySelector('.mp-sheet .mp-level[data-level="mode"]')).toBeNull();
     await click('.mp-sheet .mp-dots[aria-label="Effort"] [data-value="low"]');
     await click('.mp-sheet .dialog-button.primary');

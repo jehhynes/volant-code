@@ -39,7 +39,7 @@ export type SessionFact =
   | { type: 'mode-switch-failed'; to: SessionMode; message: string }
   /**
    * The operator switched the session's model, effort or speed, from its next turn: the model ID its harness answered, else the one sent (null
-   * for the harness's default); a null effort or speed is the model's own. Absent fields stayed as they were.
+   * in an older build's record of the harness's own); a null effort or speed is none. Absent fields stayed as they were.
    */
   | { type: 'model-switched'; model?: string | null; effort?: string | null; speed?: string | null };
 
@@ -99,9 +99,9 @@ export function limitText(limit: Partial<LimitFact>, continues: string | null, n
 /** A model switch's fields as History words them, such as "Sonnet 5.5, effort medium". */
 function switchedText(fact: Extract<SessionFact, { type: 'model-switched' }>): string {
   const parts = [
-    ...(fact.model === undefined ? [] : [fact.model === null ? 'its default model' : modelName(fact.model)]),
-    ...(fact.effort === undefined ? [] : [`effort ${fact.effort ?? 'default'}`]),
-    ...(fact.speed === undefined ? [] : [`speed ${fact.speed ?? 'default'}`]),
+    ...(fact.model == null ? [] : [modelName(fact.model)]),
+    ...(fact.effort == null ? [] : [`effort ${fact.effort}`]),
+    ...(fact.speed == null ? [] : [`speed ${fact.speed}`]),
   ];
 
   return parts.join(', ');

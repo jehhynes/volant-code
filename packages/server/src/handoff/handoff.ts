@@ -28,7 +28,7 @@ export interface HandoffDeps {
   now(): number;
 }
 
-/** The effort, speed and mode the new session starts with; each absent for its default. */
+/** The effort, speed and mode the new session starts with; each absent for the one it inherits. */
 export type HandoffLevels = { effort?: string; speed?: string; mode?: SessionMode };
 
 /** What the work item carries: its sessions' entries, the size of all of them, how many messages they hold, and the session it continues from. */

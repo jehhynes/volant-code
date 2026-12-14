@@ -64,11 +64,11 @@ export class ClaudeRunner implements SessionRunner {
   }
 
   resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'requested' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launch?: string,
-    fresh?: { contract: string; name: string; model: string | null },
+    fresh?: { contract: string; name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (isStructured(session)) {
       return this.structured.runner.resumeHeld(session, permissionMode, label, launch ?? this.newLaunchId(), fresh);

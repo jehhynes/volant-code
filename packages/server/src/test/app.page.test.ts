@@ -120,7 +120,7 @@ describe('createServerApp', () => {
   });
 
   it('creates one standalone session or task from the page and keeps its recent folders, the newest first', async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
     const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
@@ -153,7 +153,7 @@ describe('createServerApp', () => {
   });
 
   it('answers two overlapping New session requests with one operation ID with one work item', async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const session = { opId: 'one', folder: temp.home, harness: 'codex' };
     // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
@@ -175,7 +175,7 @@ describe('createServerApp', () => {
   });
 
   it('creates one work item for a New session request repeated after a lost answer, a reconnect and a server restart, and refuses its operation ID with other details', async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const session = { opId: 'one', folder: temp.home, harness: 'codex' };
     const task = { opId: 'two', folder: temp.home, harness: 'codex', prompt: 'Sweep the logs' };
@@ -212,7 +212,7 @@ describe('createServerApp', () => {
   });
 
   it("starts New session in this work item… once for a request repeated after a reconnect and a server restart, and refuses its operation ID with other details", async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const page = app.page!.opened(false, 'sign-in-a');
 
@@ -246,7 +246,7 @@ describe('createServerApp', () => {
   });
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one", async () => {
-    writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     const page = app.page!.opened(false, 'sign-in-a');

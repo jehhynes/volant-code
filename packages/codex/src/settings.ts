@@ -18,7 +18,7 @@ const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your
 export const CODEX_SETTINGS: HarnessSettings = {
   fields: [
     ...programFields('Codex'),
-    { key: 'model', label: 'Default model', type: 'model', default: '', hint: "Codex's default", companions: MODEL_COMPANIONS },
+    { key: 'model', label: 'Model', type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],
@@ -28,13 +28,12 @@ export const CODEX_SETTINGS: HarnessSettings = {
 
 /** Codex's own settings, as `CODEX_SETTINGS` declares them. */
 export interface CodexOwnSettings {
-  model: string;
   permissionMode: string;
 }
 
 /** Codex's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
 export function codexSettings(values: HarnessValues): CodexOwnSettings {
-  return { model: values['model'] as string, permissionMode: values['permissionMode'] as string };
+  return { permissionMode: values['permissionMode'] as string };
 }
 
 /** Whether a model name is Codex's: an OpenAI model name. */

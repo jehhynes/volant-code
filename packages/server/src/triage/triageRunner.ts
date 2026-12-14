@@ -9,6 +9,7 @@ import { nothingNew } from '@volant/domain/transitions/triage';
 import { harnessValues } from '@volant/domain/harnesses/harness';
 import { triageChoice } from '@volant/domain/harnesses/classifier';
 import { resolveChoice } from '@volant/domain/harnesses/models';
+import { modelLayers } from '@volant/domain/transitions/sessionStart';
 import type { SourcesService } from '../sources/service.js';
 
 /** What running a triage reaches. */
@@ -78,7 +79,7 @@ export class TriageRunner {
       // Once per server start: the setting does not change between triages.
       this.warned.add(`${harness} ${dropped}`);
       const label = deps.harnesses.get(harness)?.label ?? harness;
-      deps.log(`triage: the model ${dropped} is not a ${label} model, so triage uses ${label}'s default. Change Settings › Triage › Harness and model.`, 'warn');
+      deps.log(`triage: the model ${dropped} is not a ${label} model, so triage uses ${label}'s model in Settings › Harnesses and models. Change Settings › Triage › Harness and model.`, 'warn');
     }
     const kind = deps.harnesses.get(harness);
     const readMs = limitMs - (deps.now() - startedAt);
@@ -93,27 +94,29 @@ export class TriageRunner {
     }
 
     const leftMs = limitMs - (deps.now() - startedAt);
-    // Resolved once detection settled, against the list it read.
-    const choice = resolveChoice(harness, [preference], deps.detection.modelList(harness));
-    const model = choice.launched;
+    // Resolved once detection settled, against the list it read; each part triage leaves unset takes the harness's in Settings, read now, since
+    // the settle may have filled in its model (seedModel).
+    const choice = resolveChoice(harness, [preference, ...modelLayers(deps.settings(), null, 'task', harness, kind?.settings)], deps.detection.modelList(harness));
+    const runs = 'error' in choice ? null : choice;
     const input = {
       systemPrompt: action.systemPrompt,
       choices: action.choices,
       rates: action.rates,
       focusIds: (context.anchors ?? []).map((anchor) => anchor.id),
       context: text,
-      model,
-      effort: choice.effort,
+      model: runs?.launched ?? null,
+      effort: runs?.effort ?? null,
       timeoutSeconds: Math.ceil(leftMs / 1000),
       cwd: deps.cwd,
     };
     const unready = kind === undefined || deps.detection.status(harness) === 'ready' ? null : deps.detection.reason(harness);
+    const refusal = unready ?? ('error' in choice ? choice.error : null);
     const classified = readMs <= 0
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
-        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Harnesses and models › Default harness and model' : 'Settings › Triage › Harness and model'}.` })
-        : unready !== null
-          ? Promise.resolve({ error: `Triage cannot run: ${unready}` })
+        ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Harnesses and models › Harness and model' : 'Settings › Triage › Harness and model'}.` })
+        : refusal !== null
+          ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
           : leftMs <= 0
             ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds.` })
             : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
@@ -129,7 +132,7 @@ export class TriageRunner {
             playbook: result.playbook,
             immediacy: result.immediacy,
             severity: result.severity,
-            model,
+            model: input.model,
             links: context.links ?? [],
             focus: result.focus,
             anchors: context.anchors ?? [],

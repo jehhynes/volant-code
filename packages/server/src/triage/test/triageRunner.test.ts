@@ -11,24 +11,27 @@ import { TriageRunner } from '../triageRunner.js';
 const T0 = Date.UTC(2026, 10, 18, 9, 30);
 const ACTION: Extract<FlowAction, { type: 'triage' }> = { type: 'triage', triageId: 3, workItemId: 1, ticket: { source: 'github', ref: '#5' } as Ticket, systemPrompt: 's', choices: [], rates: false, timeoutSeconds: 60, actedOn: null };
 
+/** Acme's settings: its model and effort in Harnesses and models. */
+const ACME_SETTINGS = { acme: { model: 'acme-1', effort: 'low' } };
+
 /**
  * A triage runner over the `github` source `source` answers for, with `sessions.harness` set to `acme`, which is registered with a classifier
- * that records each input when `registered`, built from its declared ports alone.
+ * that records each input when `registered`, built from its declared ports alone; Acme's settings name `harnesses`, else `ACME_SETTINGS`.
  */
-function triage(source: Partial<Source> | undefined, options: { now?: () => number; registered?: boolean; detection?: ConstructorParameters<typeof TriageRunner>[0]['detection']; stopped?: () => boolean; triage?: Partial<Settings['triage']>; logged?: string[] } = {}) {
+function triage(source: Partial<Source> | undefined, options: { now?: () => number; registered?: boolean; detection?: ConstructorParameters<typeof TriageRunner>[0]['detection']; stopped?: () => boolean; triage?: Partial<Settings['triage']>; harnesses?: Settings['harnesses']; logged?: string[] } = {}) {
   const sent: FlowEvent[] = [];
   const classified: ClassifyInput[] = [];
   const harnesses = registry<HarnessDeclaration & Pick<HarnessKind, 'classify'>>();
 
   if (options.registered === true) {
-    harnesses.add('acme', { label: 'Acme', settings: { fields: [] }, ownsModel: () => false, classify: async (input: ClassifyInput) => (classified.push(input), { playbook: 'fix', immediacy: null, severity: null, focus: null }) } as unknown as HarnessDeclaration & Pick<HarnessKind, 'classify'>);
+    harnesses.add('acme', { label: 'Acme', settings: { fields: [], launch: { permissionMode: 'permissionMode', model: 'model' } }, ownsModel: () => false, classify: async (input: ClassifyInput) => (classified.push(input), { playbook: 'fix', immediacy: null, severity: null, focus: null }) } as unknown as HarnessDeclaration & Pick<HarnessKind, 'classify'>);
   }
 
   const runner = new TriageRunner({
     detection: options.detection ?? { settled: async () => {}, status: () => 'ready', reason: () => null, modelList: () => null },
     sources: { source: (name) => (name === 'github' && source !== undefined ? (source as Source) : undefined) },
     harnesses,
-    settings: () => ({ models: { default: { harness: 'acme' }, generations: 'newest' }, harnesses: {}, triage: { harness: '', model: '', effort: '', concurrency: 1, timeoutSeconds: 60, ...options.triage } }),
+    settings: () => ({ models: { default: { harness: 'acme' }, generations: 'newest' }, harnesses: options.harnesses ?? ACME_SETTINGS, triage: { harness: '', model: '', effort: '', concurrency: 1, timeoutSeconds: 60, ...options.triage } }),
     cwd: 'D:/volant',
     send: (event) => sent.push(event),
     stopped: options.stopped ?? (() => false),
@@ -70,7 +73,7 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) });
 
     await t.runner.run(ACTION);
-    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Default harness and model.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
+    expect(t.sent).toEqual([{ type: 'triage-failed', triageId: 3, error: 'Triage needs a harness, and acme is not one. Change Settings › Harnesses and models › Harness and model.', context: 'Current time: 2026-11-18 09:30 UTC\n\nIssue 5 text' }]);
   });
 
   it("classifies in the triage settings' model and effort, a followed family resolved against the harness's list", async () => {
@@ -79,18 +82,34 @@ describe('running a triage', () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { model: { follow: 'opus' }, effort: 'high' }, detection: { settled: async () => {}, status: () => 'ready', reason: () => null, modelList: (id) => (id === 'acme' ? list : null) } });
 
     await t.runner.run(ACTION);
-    expect(t.classified.map(({ model, effort }) => ({ model, effort }))).toEqual([{ model: 'opus', effort: 'high' }]);
+    // The followed family launches its newest listed ID, never the alias.
+    expect(t.classified.map(({ model, effort }) => ({ model, effort }))).toEqual([{ model: 'opus-9', effort: 'high' }]);
   });
 
-  it("classifies in the harness's default, warning once, when a model set without a harness belongs to another harness", async () => {
+  it("classifies in the harness's model and effort in Settings while triage sets none", async () => {
+    const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true });
+
+    await t.runner.run(ACTION);
+    expect(t.classified.map(({ model, effort }) => ({ model, effort }))).toEqual([{ model: 'acme-1', effort: 'low' }]);
+  });
+
+  it('fails a triage with no model chosen anywhere, without asking the harness to classify', async () => {
+    const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, harnesses: {} });
+
+    await t.runner.run(ACTION);
+    expect(t.sent).toMatchObject([{ type: 'triage-failed', error: expect.stringMatching(/^Triage cannot run: No model is chosen/) }]);
+    expect(t.classified).toEqual([]);
+  });
+
+  it("classifies in the harness's model in Settings, warning once, when a model set without a harness belongs to another harness", async () => {
     const logged: string[] = [];
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { model: 'gpt-9' }, logged });
 
     t.harnesses.add('other', { label: 'Other', ownsModel: (id: string) => id === 'gpt-9' } as unknown as HarnessDeclaration & Pick<HarnessKind, 'classify'>);
     await t.runner.run(ACTION);
     await t.runner.run(ACTION);
-    expect(t.classified.map(({ model }) => model)).toEqual([null, null]);
-    expect(logged).toEqual(["triage: the model gpt-9 is not a Acme model, so triage uses Acme's default. Change Settings › Triage › Harness and model."]);
+    expect(t.classified.map(({ model }) => model)).toEqual(['acme-1', 'acme-1']);
+    expect(logged).toEqual(["triage: the model gpt-9 is not a Acme model, so triage uses Acme's model in Settings › Harnesses and models. Change Settings › Triage › Harness and model."]);
   });
 
   it('fails a triage in the harness the triage settings name when it is not registered', async () => {

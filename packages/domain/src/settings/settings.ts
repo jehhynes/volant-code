@@ -39,9 +39,9 @@ export interface ModelSettings {
 export interface TriageSettings {
   /** The harness triage runs in; empty for `models.default.harness`. */
   harness: string;
-  /** A model setting's value (`modelRefOf`): an ID, `"default"`, `{ follow }`, or empty for the harness's own default. */
+  /** A model setting's value (`modelRefOf`): an ID or `{ follow }`; empty for the harness's model in Settings. */
   model: string | { follow: string };
-  /** The model's effort; empty for its default. */
+  /** The model's effort; empty for the harness's in Settings. */
   effort: string;
   concurrency: number;
   timeoutSeconds: number;
@@ -305,7 +305,7 @@ class Reader {
     return value;
   }
 
-  /** A model reference as stored: a string (an ID, `"default"`, or empty for the inherited one) or `{ "follow": family }`, kept in that shape. */
+  /** A model reference as stored: a string (an ID, or empty for the inherited one) or `{ "follow": family }`, kept in that shape. */
   modelRef(section: Json, key: string, path: string, fallback: string): string | { follow: string } {
     const value = section[key];
 
@@ -320,8 +320,8 @@ class Reader {
 
     const ref = modelRefOf(value);
 
-    if (ref === undefined || ref === 'default' || !('follow' in ref)) {
-      this.fail(`${path}.${key}`, `${path}.${key} must be a model ID, "default", or {"follow": family}.`);
+    if (ref === undefined || !('follow' in ref)) {
+      this.fail(`${path}.${key}`, `${path}.${key} must be a model ID or {"follow": family}.`);
       return fallback;
     }
 

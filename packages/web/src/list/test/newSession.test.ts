@@ -102,7 +102,7 @@ describe("the list header's New session draft", () => {
     // Nothing to warn of: no note, no Cancel, and no row in the list.
     expect([note(), root.querySelector('[data-action="draft-cancel"]'), root.querySelector('.draft-row')]).toEqual([[], null, null]);
     // One environment: nothing to choose, so no Environment chip; the model chip is in the composer, as a reply's is.
-    expect([chips(), model()]).toEqual([['widgets'], 'Default: Sonnet 5']);
+    expect([chips(), model()]).toEqual([['widgets'], 'Sonnet 5']);
     expect([box().placeholder, button()?.textContent, button()?.disabled]).toEqual(['First message…', 'Start', false]);
 
     await enter();

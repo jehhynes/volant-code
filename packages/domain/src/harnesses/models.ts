@@ -3,47 +3,50 @@ import type { ModelSwitch } from '../contract/conversation.js';
 
 /**
  * What a session in `harness` launches with: the model, effort and speed each from the first of `layers` that sets it, after leaving out layers
- * for another harness. `{ follow }` launches its family's alias where the list has one, else the family's newest listed ID, else the harness's
- * default; `{ id }` launches that ID, listed or not. An effort or speed is kept when the launched model lists it, or, for a model the list does
- * not have, when any model of the harness does; with no list read, as given; otherwise the model's own default (null) applies. An explicit
- * `standard` speed stays, distinct from none, since a model may default to another tier.
+ * for another harness. `{ follow }` launches its family's newest listed ID, never an alias; `{ id }` launches that ID, listed or not. An effort
+ * or speed is kept where the model takes it (`levelOn`), else the model's listed one applies. Refused when no layer names a model, as before
+ * Settings' model is filled in, or when no listed model follows the family.
  */
-export function resolveChoice(harness: string, layers: readonly (ModelPreference | null | undefined)[], list: Pick<HarnessModels, 'models'> | null): ModelChoice {
+export function resolveChoice(harness: string, layers: readonly (ModelPreference | null | undefined)[], list: Pick<HarnessModels, 'models'> | null): ModelChoice | { error: string } {
   const own = layers.filter((layer): layer is ModelPreference => layer != null && (layer.harness === undefined || layer.harness === harness));
-  const requested: ModelRef = own.find((layer) => layer.model !== undefined)?.model ?? 'default';
+  const requested = own.find((layer) => layer.model !== undefined)?.model;
+
+  if (requested === undefined) {
+    return { error: list === null ? 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Harnesses and models.' : 'No model is chosen. Choose one in Settings › Harnesses and models, then Retry.' };
+  }
+
   const models = list?.models ?? [];
   const launched = launchedId(requested, models);
-  const model = runsOn(requested, launched, models);
-  const known = (pick: (one: HarnessModel) => readonly string[], value: string | undefined): string | null => {
-    if (value === undefined || value === '') return null;
-    // No list read yet, as for a manual start while its harness is first checked: the value is kept unchecked rather than lost.
-    if (list === null) return value;
 
-    return (model === undefined ? models.some((one) => pick(one).includes(value)) : pick(model).includes(value)) ? value : null;
-  };
-  const effort = known((one) => one.efforts, own.find((layer) => layer.effort !== undefined && layer.effort !== '')?.effort);
-  const speed = known((one) => one.speeds, own.find((layer) => layer.speed !== undefined && layer.speed !== '')?.speed);
+  if (launched === null) return { error: unlisted(requested) };
 
-  return { harness, requested, launched, effort, speed };
+  const model = models.find((one) => one.id === launched);
+  const level = (kind: 'effort' | 'speed'): string | null => levelOn(kind, own.find((layer) => layer[kind] !== undefined && layer[kind] !== '')?.[kind], model, list);
+
+  return { harness, requested, launched, effort: level('effort'), speed: level('speed') };
 }
 
+/** Why a followed family launches nothing: no listed model follows it. */
+const unlisted = (ref: ModelRef): string => `No listed model is the newest ${'follow' in ref ? ref.follow : ref.id}. Choose another model, then Retry.`;
+
 /**
- * The listed model a choice runs on, whose efforts and speeds it may take: the launched ID's entry, the followed family's newest ID for its
- * alias, or the harness's default for none; undefined when the list does not say.
+ * What `value` runs as on `model`: kept where the model takes it, or, for a model the list does not have, where any of the harness's does, or
+ * with no list read, as given; otherwise the model's listed effort, or its listed speed (else the standard one) where it has more than one;
+ * null where it takes none.
  */
-function runsOn(requested: ModelRef, launched: string | null, models: readonly HarnessModel[]): HarnessModel | undefined {
-  if (launched === null) return models.find((one) => one.isDefault);
+export function levelOn(kind: 'effort' | 'speed', value: string | undefined, model: HarnessModel | undefined, list: { readonly models: readonly HarnessModel[] } | null): string | null {
+  const levels = (one: HarnessModel): readonly string[] => (kind === 'effort' ? one.efforts : one.speeds);
 
-  const entry = models.find((one) => one.id === launched);
+  if (value !== undefined && (list === null || (model === undefined ? list.models.some((one) => levels(one).includes(value)) : levels(model).includes(value)))) return value;
+  if (model === undefined) return null;
 
-  return entry?.alias === true ? models.find((one) => one.family === entry.family && one.alias !== true) : entry;
+  return kind === 'effort' ? (model.defaultEffort ?? null) : model.speeds.length < 2 ? null : (model.defaultSpeed ?? model.speeds[0]!);
 }
 
 /**
  * What a switch in a running session sends its harness, checked against the harness's list (`label` names the harness): a field the session
- * cannot switch now is refused; `'default'` names the list's default model where it has one, else null; an effort or speed is checked against
- * the model it will run on, as `resolveChoice` checks a start's, and null names that model's own default where the list gives one, since a
- * harness may have no way to clear one. A model change keeps the running effort and speed only where the new model takes them.
+ * cannot switch now is refused; an effort or speed is checked against the model it will run on, and null names that model's listed one. A model
+ * change keeps the running effort and speed only where the new model takes them, else takes the new model's listed ones.
  */
 export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: SwitchFields, list: Pick<HarnessModels, 'models'> | null, label: string): ModelSwitch | { error: string } {
   const names = { model: 'its model', effort: 'effort', speed: 'speed' } as const;
@@ -53,44 +56,40 @@ export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: 
   }
 
   const models = list?.models ?? [];
-  const id = ask.model === undefined ? running.model : ask.model === 'default' ? (models.find((one) => one.isDefault)?.id ?? null) : launchedId(ask.model, models);
-  const entry = runsOn(ask.model ?? (id === null ? 'default' : { id }), id, models);
-  const level = (kind: 'effort' | 'speed', value: string | null): string | null | { error: string } => {
-    const pick = (one: HarnessModel): readonly string[] => (kind === 'effort' ? one.efforts : one.speeds);
+  const id = ask.model === undefined ? running.model : launchedId(ask.model, models);
 
-    if (value === null) return (kind === 'effort' ? entry?.defaultEffort : entry?.defaultSpeed) ?? null;
-    if (list === null || (entry === undefined ? models.some((one) => pick(one).includes(value)) : pick(entry).includes(value))) return value;
+  if (ask.model !== undefined && id === null) return { error: unlisted(ask.model) };
 
-    return { error: `${entry?.label ?? id ?? label} takes no ${kind} ${value}.` };
-  };
-  const target: ModelSwitch = {};
-
-  if (ask.model !== undefined) target.model = { requested: ask.model, id };
+  const entry = models.find((one) => one.id === id);
+  const target: ModelSwitch = ask.model === undefined ? {} : { model: { requested: ask.model, id: id! } };
 
   for (const kind of ['effort', 'speed'] as const) {
-    const asked = ask[kind];
-    // A new model that does not take the running effort or speed runs at its own.
-    const kept = asked === undefined && ask.model !== undefined && fields[kind] && running[kind] !== null && entry !== undefined && !(kind === 'effort' ? entry.efforts : entry.speeds).includes(running[kind]!) ? null : asked;
+    const pick = (one: HarnessModel): readonly string[] => (kind === 'effort' ? one.efforts : one.speeds);
+    const listed = levelOn(kind, undefined, entry, list);
+    // A new model runs at its listed effort or speed where the running one is none, while it lists one, or one it does not take.
+    const asked = ask[kind] === undefined && ask.model !== undefined && fields[kind] && entry !== undefined && (running[kind] === null ? listed !== null : !pick(entry).includes(running[kind]!)) ? null : ask[kind];
 
-    if (kept === undefined) continue;
-
-    const value = level(kind, kept);
-
-    if (value !== null && typeof value === 'object') return value;
-    target[kind] = value;
+    if (asked === undefined) continue;
+    if (asked !== null && list !== null && !(entry === undefined ? models.some((one) => pick(one).includes(asked)) : pick(entry).includes(asked))) return { error: `${entry?.label ?? id ?? label} takes no ${kind} ${asked}.` };
+    target[kind] = asked ?? listed;
   }
 
   return Object.keys(target).length === 0 ? { error: 'Nothing to switch.' } : target;
 }
 
-/** The ID a reference launches; null for the harness's default. */
+/**
+ * The ID a reference launches: a followed family's newest listed ID, as a listed alias's (such as Claude's `opus`), so the harness never
+ * resolves it; any other pinned ID as is; null for a family the list has no model of.
+ */
 export function launchedId(ref: ModelRef, models: readonly HarnessModel[]): string | null {
-  if (ref === 'default') return null;
-  if ('id' in ref) return ref.id;
+  const family = 'follow' in ref ? ref.follow : models.find((one) => one.id === ref.id && one.alias === true)?.family;
 
-  const family = models.filter((one) => one.family === ref.follow);
+  return family === undefined && 'id' in ref ? ref.id : (models.find((one) => one.family === family && one.alias !== true)?.id ?? null);
+}
 
-  return (family.find((one) => one.alias === true) ?? family.find((one) => one.alias !== true))?.id ?? null;
+/** What picking a listed model stores: following its family while it is the family's newest, else its ID. */
+export function pickedRef(model: Pick<HarnessModel, 'id' | 'family'>, models: readonly HarnessModel[]): ModelRef {
+  return model.family !== undefined && launchedId({ follow: model.family }, models) === model.id ? { follow: model.family } : { id: model.id };
 }
 
 /** A harness's `models` and `providers` switches, by model ID and by model provider ID. */

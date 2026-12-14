@@ -8,7 +8,7 @@ import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
 import { heldRecord } from '../record.js';
 
-const LAUNCH: ResumeLaunch = { permissionMode: 'auto', model: 'haiku', label: 'Task 1 native-1', contract: 'Report to Volant Code.', name: 'Task 1' };
+const LAUNCH: ResumeLaunch = { permissionMode: 'auto', label: 'Task 1 native-1', contract: 'Report to Volant Code.', name: 'Task 1' };
 
 function session(patch: Partial<Session> = {}): Session {
   return {
@@ -132,11 +132,11 @@ describe('HeldResume resume', () => {
     expect(h.resuming.size).toBe(0);
   });
 
-  it('starts a promptless session again with its contract, name and model', async () => {
+  it('starts a promptless session again with its contract and name', async () => {
     const h = ports(session({ promptless: true }));
 
     expect(await new HeldResume(h.ports).resume('s1')).toBeNull();
-    expect(h.resumes[0]![4]).toEqual({ contract: LAUNCH.contract, name: LAUNCH.name, model: LAUNCH.model });
+    expect(h.resumes[0]![4]).toEqual({ contract: LAUNCH.contract, name: LAUNCH.name });
   });
 
   it('refuses a resume whose spawn the holder did not confirm once the holder is gone, and takes it while the holder still answers', async () => {

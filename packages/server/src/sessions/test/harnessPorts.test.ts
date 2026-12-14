@@ -24,7 +24,7 @@ function startOf(actions: FlowAction[]): Extract<FlowAction, { type: 'start-sess
 }
 
 describe('resumeLaunch', () => {
-  it("resumes in the playbook's options and the work item's model only in the work item's harness, else in the harness's settings", () => {
+  it("resumes in the playbook's permission mode only in the work item's harness, else in the harness's settings, each session recording the model it launched", () => {
     const h = new Rig({ settings: settings({ harnesses: { claude: { model: 'claude-set' }, codex: { model: 'gpt-set', permissionMode: 'never' } } }) });
     const [triage] = h.poll(issue('7'));
 
@@ -32,23 +32,26 @@ describe('resumeLaunch', () => {
 
     const own = startOf(h.act({ type: 'start', workItemId: 1 }));
 
-    expect(resumed(h, own.sessionId)).toMatchObject({ model: 'opus', permissionMode: 'plan' });
+    expect(own).toMatchObject({ model: 'opus', permissionMode: 'plan' });
+    expect(resumed(h, own.sessionId)).toMatchObject({ permissionMode: 'plan' });
+    expect(h.store.sessions.session(own.sessionId)).toMatchObject({ launched: 'opus' });
     h.store.sessions.updateSession(own.sessionId, { state: 'idle' });
 
     const other = startOf(h.act({ type: 'item-session', workItemId: 1, prompt: 'In Codex', harness: 'codex' }));
 
     expect(other).toMatchObject({ model: 'gpt-set', permissionMode: 'never' });
-    expect(resumed(h, other.sessionId)).toMatchObject({ model: 'gpt-set', permissionMode: 'never' });
+    expect(resumed(h, other.sessionId)).toMatchObject({ permissionMode: 'never' });
+    expect(h.store.sessions.session(other.sessionId)).toMatchObject({ launched: 'gpt-set' });
 
     const adhoc = new Rig({ settings: settings({ harnesses: { claude: { model: 'claude-set' } } }) });
     const first = startOf(adhoc.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex', model: { id: 'gpt-picked' }, prompt: 'Hello' }));
 
-    expect(resumed(adhoc, first.sessionId)).toMatchObject({ model: 'gpt-picked' });
+    expect(adhoc.store.sessions.session(first.sessionId)).toMatchObject({ launched: 'gpt-picked' });
     adhoc.store.sessions.updateSession(first.sessionId, { state: 'idle' });
 
     const claude = startOf(adhoc.act({ type: 'item-session', workItemId: 1, prompt: 'In Claude', harness: 'claude' }));
 
-    expect(resumed(adhoc, claude.sessionId)).toMatchObject({ model: 'claude-set' });
+    expect(adhoc.store.sessions.session(claude.sessionId)).toMatchObject({ launched: 'claude-set' });
   });
 });
 

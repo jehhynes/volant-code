@@ -24,36 +24,40 @@ describe('resolveChoice', () => {
     });
   });
 
-  it('launches the harness default with no model, and keeps a custom ID', () => {
-    expect(resolveChoice('acme', [null, undefined, {}], list)).toEqual({ harness: 'acme', requested: 'default', launched: null, effort: null, speed: null });
+  it('refuses a start no layer names a model for, saying whether the list was read, and keeps a custom ID', () => {
+    expect(resolveChoice('acme', [null, undefined, { effort: 'high' }], list)).toEqual({ error: 'No model is chosen. Choose one in Settings › Harnesses and models, then Retry.' });
+    expect(resolveChoice('acme', [{}], null)).toEqual({ error: 'No model is chosen, and the harness has not listed its models yet. Retry, or choose a model in Settings › Harnesses and models.' });
     expect(resolveChoice('acme', [{ model: { id: 'custom-9' }, effort: 'high' }], list)).toMatchObject({ launched: 'custom-9', effort: 'high' });
     expect(resolveChoice('acme', [{ model: { id: 'custom-9' }, effort: 'ultra' }], list)).toMatchObject({ effort: null });
   });
 
   it('drops an effort the model does not take, and keeps an explicit standard speed', () => {
-    expect(resolveChoice('acme', [{ model: { id: 'small-3' }, effort: 'high' }], list).effort).toBeNull();
-    expect(resolveChoice('acme', [{ model: { id: 'big-2' }, speed: 'fast' }], list).speed).toBe('fast');
-    expect(resolveChoice('acme', [{ model: { id: 'big-2' }, speed: 'standard' }], list).speed).toBe('standard');
-    expect(resolveChoice('acme', [{ model: { id: 'big-1' }, speed: 'fast' }], list).speed).toBeNull();
+    expect(resolveChoice('acme', [{ model: { id: 'small-3' }, effort: 'high' }], list)).toMatchObject({ effort: null });
+    expect(resolveChoice('acme', [{ model: { id: 'big-2' }, speed: 'fast' }], list)).toMatchObject({ speed: 'fast' });
+    expect(resolveChoice('acme', [{ model: { id: 'big-2' }, speed: 'standard' }], list)).toMatchObject({ speed: 'standard' });
+    expect(resolveChoice('acme', [{ model: { id: 'big-1' }, speed: 'fast' }], list)).toMatchObject({ speed: null });
   });
 
-  it('follows a family through its alias, else its newest ID', () => {
-    expect(resolveChoice('acme', [{ model: { follow: 'big' } }], list).launched).toBe('big');
+  it("launches a followed family's newest listed ID, never its alias, as a pinned alias does, and refuses a family the list lacks", () => {
+    expect(resolveChoice('acme', [{ model: { follow: 'big' } }], list)).toMatchObject({ requested: { follow: 'big' }, launched: 'big-2' });
+    expect(resolveChoice('acme', [{ model: { id: 'big' } }], list)).toMatchObject({ requested: { id: 'big' }, launched: 'big-2' });
     expect(launchedId({ follow: 'small' }, list.models)).toBe('small-3');
     expect(launchedId({ follow: 'none' }, list.models)).toBeNull();
-    expect(resolveChoice('acme', [{ model: { follow: 'big' } }], null)).toMatchObject({ requested: { follow: 'big' }, launched: null });
-    // With no list read yet, effort and speed are kept unchecked.
-    expect(resolveChoice('acme', [{ effort: 'ultra', speed: 'fast' }], null)).toMatchObject({ effort: 'ultra', speed: 'fast' });
-    // The alias runs the family's newest, whose speeds it takes.
-    expect(resolveChoice('acme', [{ model: { follow: 'big' }, speed: 'fast' }], list).speed).toBe('fast');
+    expect(resolveChoice('acme', [{ model: { follow: 'none' } }], list)).toEqual({ error: 'No listed model is the newest none. Choose another model, then Retry.' });
+    expect(resolveChoice('acme', [{ model: { follow: 'big' } }], null)).toEqual({ error: 'No listed model is the newest big. Choose another model, then Retry.' });
+    // With no list read yet, a pinned ID's effort and speed are kept unchecked.
+    expect(resolveChoice('acme', [{ model: { id: 'big-1' }, effort: 'ultra', speed: 'fast' }], null)).toMatchObject({ effort: 'ultra', speed: 'fast' });
+    expect(resolveChoice('acme', [{ model: { follow: 'big' }, speed: 'fast' }], list)).toMatchObject({ speed: 'fast' });
   });
 
-  it('checks the harness default against its listed default model', () => {
-    const listed = { models: [model('a', { isDefault: true, efforts: ['low'] }), model('b', { efforts: ['high'] })] };
+  it("falls to the model's listed effort and speed where none chosen applies, and passes none where it takes none", () => {
+    const listed = { models: [model('a', { efforts: ['low', 'medium'], defaultEffort: 'medium', speeds: ['standard', 'fast'] }), model('b', { efforts: ['high'], speeds: ['standard', 'fast'], defaultSpeed: 'fast' }), model('c', { efforts: [] })] };
 
-    expect(resolveChoice('acme', [{ effort: 'high' }], listed).effort).toBeNull();
-    expect(resolveChoice('acme', [{ effort: 'low' }], listed).effort).toBe('low');
-    expect(resolveChoice('acme', [{ effort: 'high' }], { models: listed.models.map((one) => ({ ...one, isDefault: false })) }).effort).toBe('high');
+    expect(resolveChoice('acme', [{ model: { id: 'a' } }], listed)).toMatchObject({ effort: 'medium', speed: 'standard' });
+    expect(resolveChoice('acme', [{ model: { id: 'a' }, effort: 'high' }], listed)).toMatchObject({ effort: 'medium' });
+    expect(resolveChoice('acme', [{ model: { id: 'a' }, effort: 'low' }], listed)).toMatchObject({ effort: 'low' });
+    expect(resolveChoice('acme', [{ model: { id: 'b' } }], listed)).toMatchObject({ effort: null, speed: 'fast' });
+    expect(resolveChoice('acme', [{ model: { id: 'c' }, effort: 'low', speed: 'fast' }], listed)).toMatchObject({ effort: null, speed: null });
   });
 });
 
@@ -125,10 +129,9 @@ describe('switchTarget', () => {
     expect(switchTarget({}, running, all, switchList, 'Acme')).toEqual({ error: 'Nothing to switch.' });
   });
 
-  it("follows a family through its alias, and names the list's default model for the harness default", () => {
-    expect(switchTarget({ model: { follow: 'big' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { follow: 'big' }, id: 'big' } });
-    expect(switchTarget({ model: 'default' }, running, all, switchList, 'Acme')).toEqual({ model: { requested: 'default', id: 'mid-1' } });
-    expect(switchTarget({ model: 'default' }, running, all, { models: list.models }, 'Acme')).toEqual({ model: { requested: 'default', id: null } });
+  it('switches a followed family to its newest listed ID, and refuses a family the list lacks', () => {
+    expect(switchTarget({ model: { follow: 'big' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { follow: 'big' }, id: 'big-2' }, speed: 'standard' });
+    expect(switchTarget({ model: { follow: 'none' } }, running, all, switchList, 'Acme')).toEqual({ error: 'No listed model is the newest none. Choose another model, then Retry.' });
   });
 
   it('checks an effort and speed against the model they run on, and keeps a custom ID unchecked against its own entry', () => {
@@ -139,13 +142,19 @@ describe('switchTarget', () => {
     expect(switchTarget({ effort: 'ultra' }, running, all, null, 'Acme')).toEqual({ effort: 'ultra' });
   });
 
-  it("names a model's own default effort and speed where the list gives one, else null", () => {
+  it("names a model's listed effort and speed for a null one where the list gives one, else null", () => {
     expect(switchTarget({ model: { id: 'mid-1' }, effort: null, speed: null }, running, all, switchList, 'Acme')).toMatchObject({ effort: 'high', speed: 'fast' });
     expect(switchTarget({ effort: null }, running, all, switchList, 'Acme')).toEqual({ effort: null });
   });
 
+  it("gives a model switched to from one with no effort its listed effort and speed, as from Haiku to Opus", () => {
+    expect(switchTarget({ model: { id: 'mid-1' } }, { model: 'small-3', effort: null, speed: null }, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'mid-1' }, id: 'mid-1' }, effort: 'high', speed: 'fast' });
+    // A model that lists none gets nothing for it.
+    expect(switchTarget({ model: { id: 'big-1' } }, { model: 'small-3', effort: null, speed: null }, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'big-1' }, id: 'big-1' } });
+  });
+
   it('sets the running effort to the new model default when the new model does not take it', () => {
     expect(switchTarget({ model: { id: 'small-3' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'small-3' }, id: 'small-3' }, effort: null });
-    expect(switchTarget({ model: { id: 'big-2' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'big-2' }, id: 'big-2' } });
+    expect(switchTarget({ model: { id: 'big-2' } }, running, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'big-2' }, id: 'big-2' }, speed: 'standard' });
   });
 });

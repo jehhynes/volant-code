@@ -17,6 +17,14 @@ describe('claudeCatalog', () => {
     expect([...new Set(models.map((one) => one.family))]).toEqual(['fable', 'opus', 'sonnet', 'haiku', 'mythos']);
     expect(models.filter((one) => one.family === 'mythos').every((one) => one.alias !== true)).toBe(true);
   });
+
+  it('marks the newest Opus alone, and lists Medium as the effort of each model that takes efforts (operator decision 2026-12-14)', () => {
+    const { models } = claudeCatalog(3);
+
+    expect(models.filter((one) => one.isDefault).map((one) => one.id)).toEqual(['claude-opus-5-5']);
+    expect(models.filter((one) => one.efforts.length > 0).every((one) => one.defaultEffort === 'medium')).toBe(true);
+    expect(models.find((one) => one.id === 'claude-haiku-5-5')!.defaultEffort).toBeUndefined();
+  });
 });
 
 describe('claudeOwnsModel', () => {

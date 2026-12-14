@@ -10,7 +10,7 @@ export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'ma
 /** Claude's settings in settings.json's `harnesses.claude` object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {
   fields: [
-    { key: 'model', label: 'Default model', type: 'model', default: '', hint: "Claude's default", companions: MODEL_COMPANIONS },
+    { key: 'model', label: 'Model', type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
     // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).
@@ -31,14 +31,13 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
 
 /** Claude's own settings, as `CLAUDE_SETTINGS` declares them. */
 export interface ClaudeSettings {
-  model: string;
   permissionMode: string;
   codeMode: boolean;
 }
 
 /** Claude's settings from the values settings.json holds for its fields, which settings checks by each field's type. */
 export function claudeSettings(values: HarnessValues): ClaudeSettings {
-  return { model: values['model'] as string, permissionMode: values['permissionMode'] as string, codeMode: values['codeMode'] as boolean };
+  return { permissionMode: values['permissionMode'] as string, codeMode: values['codeMode'] as boolean };
 }
 
 /** The mode new Claude sessions start in (`harnesses.claude.mode`), terminal when settings.json holds no valid value. */

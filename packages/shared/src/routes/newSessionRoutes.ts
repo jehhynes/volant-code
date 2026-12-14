@@ -29,7 +29,7 @@ export interface HarnessList {
   statuses?: Record<string, HarnessStatus>;
   /** Each offered harness's model list with Models shown applied, for the model selector; absent from an earlier build and before detection read one. */
   lists?: Record<string, { ownProvider?: string; providers: ModelProvider[]; models: ShownModel[] }>;
-  /** Each offered harness's own default model, effort and speed from its settings, which a start that chooses none runs with; absent from an earlier build. */
+  /** Each offered harness's model, effort and speed in Settings, which a start that chooses none runs with; absent from an earlier build. */
   defaults?: Record<string, ModelPreference>;
 }
 
@@ -101,7 +101,6 @@ export const FOLDERS: Route<{ path: string | null; project?: string }, FolderPla
 const modelSchema: Schema<string | null> = { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) };
 
 /** An effort or speed chosen for a new session: a name of up to 40 characters; absent, also when null, for the inherited one. */
-/** An effort or speed a start asks for, absent or null for its default. */
 export const levelSchema: Schema<string | undefined> = { parse: (value) => (value === undefined || value === null ? { value: undefined } : typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
 
 export type NewSession = {
@@ -118,7 +117,7 @@ export type NewSession = {
   /** The effort and speed of `model`; left out for the inherited ones. */
   effort?: string;
   speed?: string;
-  /** The model as chosen, which wins over `model` on a build that reads it: a pinned ID, its family's newest, or the harness's default. */
+  /** The model as chosen, which wins over `model` on a build that reads it: a pinned ID or its family's newest. */
   modelRef?: ModelRef;
   /** The project the work is made in; the page's first project when left out. */
   project?: string;

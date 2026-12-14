@@ -2,10 +2,10 @@
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, recordOf, stringSchema } from './routes/schema.js';
 import type { Schema } from './routes/schema.js';
 
-/** A model as a preference names it: a pinned ID (an alias or a custom ID included), the newest of a family, or the harness's own default. */
-export type ModelRef = { id: string } | { follow: string } | 'default';
+/** A model as a preference names it: a pinned ID (an alias or a custom ID included), or the newest of a family. */
+export type ModelRef = { id: string } | { follow: string };
 
-/** A stored preference: a session's own choice, a playbook's, triage's or a harness's default. Each absent field inherits. */
+/** A stored preference: a session's own choice, a playbook's, triage's or a harness's in Settings. Each absent field inherits. */
 export interface ModelPreference {
   harness?: string;
   model?: ModelRef;
@@ -55,14 +55,15 @@ export interface HarnessModel {
   contextWindow?: number;
   /** The efforts it takes, lowest first; empty when it takes none. */
   efforts: string[];
+  /** The effort it runs at where none chosen applies to it. */
   defaultEffort?: string;
   /** Its speeds, `standard` first, or none when it has one. */
   speeds: string[];
   /** A speed's label where it is not the speed itself, such as `priority` → Fast. */
   speedLabels?: Record<string, string>;
-  /** The speed it runs at when none is asked for, where the harness names one, such as Codex's `priority`. */
+  /** The speed it runs at where none chosen applies to it, where the harness names one, such as Codex's `priority`. */
   defaultSpeed?: string;
-  /** The harness's own default model. */
+  /** The model the harness marks, which fills in Settings' model for the harness once. */
   isDefault: boolean;
   /** Where the entry came from: the harness's list, the module's catalog, or a settings value no list has. */
   from: 'listed' | 'catalog' | 'configured';
@@ -81,11 +82,11 @@ export interface HarnessModels {
   error?: string;
 }
 
-/** What a session launched with: its harness, what was asked for, the ID passed (null for the harness's default), its effort and speed. */
+/** What a session launched with: its harness, what was asked for, the ID passed, its effort and speed (null where the model takes none). */
 export interface ModelChoice {
   harness: string;
   requested: ModelRef;
-  launched: string | null;
+  launched: string;
   effort: string | null;
   speed: string | null;
 }
@@ -145,11 +146,9 @@ export const shownModelSchema: Schema<ShownModel> = {
 
 export const modelProviderSchema = objectOf<ModelProvider>({ id: stringSchema, label: stringSchema });
 
-/** A model reference on the wire or in the store: `{ id }`, `{ follow }` (each a non-empty name of up to 200 characters) or `'default'`. */
+/** A model reference on the wire or in the store: `{ id }` or `{ follow }`, each a non-empty name of up to 200 characters. */
 export const modelRefSchema: Schema<ModelRef> = {
   parse: (value) => {
-    if (value === 'default') return { value };
-
     const name = (one: unknown): one is string => typeof one === 'string' && one.trim() !== '' && one.length <= 200;
 
     if (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 1) {
@@ -159,15 +158,20 @@ export const modelRefSchema: Schema<ModelRef> = {
       if (name(follow)) return { value: { follow } };
     }
 
-    return { error: 'Expected a model: {id}, {follow} or "default".' };
+    return { error: 'Expected a model: {id} or {follow}.' };
   },
 };
 
 /** An effort or speed: a name of up to 40 characters. */
 const levelSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
 
+/** A preference on the wire or in the store; an older environment's `"default"` model reads as unset. */
 export const modelPreferenceSchema: Schema<ModelPreference> = {
   parse: (value) => {
+    const { model, ...rest } = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+
+    if (model === 'default') value = rest;
+
     const parsed = objectOf<ModelPreference>({ harness: absentOr(stringSchema), model: absentOr(modelRefSchema), effort: absentOr(levelSchema), speed: absentOr(levelSchema) }).parse(value);
 
     if ('error' in parsed) return parsed;
@@ -178,14 +182,14 @@ export const modelPreferenceSchema: Schema<ModelPreference> = {
 };
 
 /**
- * A model setting's value as a reference: a non-empty string is a pinned ID, but `"default"`, the harness's own default; `{ "follow": family }`
- * follows the family's newest; undefined for an empty or absent value, which inherits.
+ * A model setting's value as a reference: a non-empty string is a pinned ID; `{ "follow": family }` follows the family's newest; undefined for
+ * an empty or absent value, which inherits, and for `"default"`, which older builds wrote for the harness's own choice.
  */
 export function modelRefOf(value: unknown): ModelRef | undefined {
   if (typeof value === 'string') {
     const id = value.trim();
 
-    return id === '' ? undefined : id === 'default' ? 'default' : { id };
+    return id === '' || id === 'default' ? undefined : { id };
   }
 
   const parsed = modelRefSchema.parse(value);
@@ -193,9 +197,9 @@ export function modelRefOf(value: unknown): ModelRef | undefined {
   return 'error' in parsed ? undefined : parsed.value;
 }
 
-/** A model reference as a model setting stores it: a pinned ID as its string, `{ follow }` as is, `'default'` as `"default"`. */
+/** A model reference as a model setting stores it: a pinned ID as its string, `{ follow }` as is. */
 export function storedModelRef(ref: ModelRef): string | { follow: string } {
-  return ref === 'default' ? 'default' : 'id' in ref ? ref.id : { follow: ref.follow };
+  return 'id' in ref ? ref.id : { follow: ref.follow };
 }
 
 /** The fields a running session can switch, each on its own; `restarts` when a switch stops the session's process and resumes it on the choice. */
@@ -206,14 +210,14 @@ export interface SwitchFields {
   restarts?: true;
 }
 
-/** What a running session's model, effort and speed are: an ID (null for the harness's default), and null for the model's own effort or speed. */
+/** What a running session's model, effort and speed are: an ID (null where an older session's harness has not named it), and null for none. */
 export interface RunningModel {
   model: string | null;
   effort: string | null;
   speed: string | null;
 }
 
-/** A switch the page asks for in a running session: each absent field unchanged, a null effort or speed the model's own default. */
+/** A switch the page asks for in a running session: each absent field unchanged, a null effort or speed the model's listed one. */
 export interface SwitchRequest {
   model?: ModelRef;
   effort?: string | null;

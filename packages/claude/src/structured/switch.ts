@@ -223,7 +223,7 @@ export class ClaudeSwitch {
 
     const target = { ...now, harnessRecord: heldRecord(record.codeMode, action.to) };
     const resumed =
-      (await this.ports.runner.resumeHeld?.(target, launch.permissionMode, launch.label, action.nextLaunchId, now.promptless === true ? { contract: launch.contract, name: launch.name, model: launch.model } : undefined)) ??
+      (await this.ports.runner.resumeHeld?.(target, launch.permissionMode, launch.label, action.nextLaunchId, now.promptless === true ? { contract: launch.contract, name: launch.name } : undefined)) ??
       ({ error: 'The runner cannot resume sessions.' } as const);
 
     if ('error' in resumed) {

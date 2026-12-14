@@ -365,9 +365,9 @@ describe('readModel', () => {
     const sessions = [session({ id: 's1', launched: 'claude-sonnet-5-5', effort: 'low' }), session({ id: 's2', requested: { id: 'claude-opus-5-5' }, launched: 'claude-opus-5-5-20261101', effort: 'high' })];
 
     expect(row(item(7, { worktrees, sessions, runStartedAt: NOW - 600_000, createdAt: NOW - 86_400_000 }))).toMatchObject({ branch: 'fix/coupon-rounding', model: 'claude-opus-5-5-20261101', effort: 'high', startedAt: NOW - 600_000, createdAt: NOW - 86_400_000 });
-    // A session launched on its harness's default names the model it asked for; one that asked for none, and a work item not started, name none.
+    // An older build's session with no ID launched names the model it asked for; one that asked for none, and a work item not started, name none.
     expect(row(item(7, { sessions: [session({ requested: { id: 'gpt-6.2-sol' }, launched: null, effort: null })] }))).toMatchObject({ model: 'gpt-6.2-sol' });
-    const plain = row(item(7, { sessions: [session({ requested: 'default', launched: null, effort: null })], runStartedAt: null, worktrees: [{ ...worktrees[0]!, branch: null }] }));
+    const plain = row(item(7, { sessions: [session({ requested: null, launched: null, effort: null })], runStartedAt: null, worktrees: [{ ...worktrees[0]!, branch: null }] }));
 
     expect(['branch', 'model', 'effort', 'startedAt'].filter((key) => key in plain)).toEqual([]);
   });

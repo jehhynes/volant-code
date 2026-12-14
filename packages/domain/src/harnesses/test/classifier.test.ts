@@ -23,10 +23,10 @@ describe('triageChoice', () => {
     expect(triageChoice(triage('acme', '', 'beta-1'), STUB_HARNESSES).dropped).toBe('beta-1');
     expect(triageChoice(triage('acme', '', 'acme-1'), STUB_HARNESSES).preference).toEqual({ model: { id: 'acme-1' } });
   });
-  it('runs in triage.harness with its model as set, a followed family, the harness default and an effort, never dropping a model there', () => {
+  it('runs in triage.harness with its model as set, a followed family and an effort, never dropping a model there, and an old "default" as unset', () => {
     expect(triageChoice(triage('claude', 'codex', 'sonnet', 'high'), HARNESSES)).toEqual({ harness: 'codex', preference: { model: { id: 'sonnet' }, effort: 'high' }, dropped: null });
     expect(triageChoice(triage('claude', 'codex', { follow: 'gpt-sol' }), HARNESSES).preference).toEqual({ model: { follow: 'gpt-sol' } });
-    expect(triageChoice(triage('claude', '', 'default'), HARNESSES).preference).toEqual({ model: 'default' });
+    expect(triageChoice(triage('claude', '', 'default'), HARNESSES).preference).toEqual({});
   });
 });
 

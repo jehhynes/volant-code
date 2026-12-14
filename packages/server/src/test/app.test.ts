@@ -24,7 +24,7 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject } from './appFixtures.js';
+import { useAppHome, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject, CHOSEN } from './appFixtures.js';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -447,7 +447,7 @@ describe('createServerApp', () => {
 
   it('logs an ignored task key, warns in Settings and allows saving', async () => {
     const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
-    const settings = inProject({ playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+    const settings = inProject({ harnesses: CHOSEN, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
     const path = 'playbooks.dev:triage.autoStart';
     const message = `${path} is ignored on a triage playbook and can be removed.`;
     const logs: string[] = [];
@@ -483,13 +483,13 @@ describe('createServerApp', () => {
     const frames: string[] = [];
     const settingsLogs = () => logs.filter((line) => line.startsWith('settings: '));
 
-    writeSettings({ playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+    writeSettings({ harnesses: CHOSEN, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
     const app = await start((line) => logs.push(line));
     expect(settingsLogs()).toEqual(['settings: settings.json: playbooks.dev:triage.autoStart is ignored on a triage playbook and can be removed.']);
     logs.length = 0;
 
     app.conversation!(app.page!.opened(), (frame) => frames.push(frame));
-    writeSettings({ playbooks: { 'dev:triage': triage } });
+    writeSettings({ harnesses: CHOSEN, playbooks: { 'dev:triage': triage } });
     await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
 
     expect(settingsLogs()).toEqual([]);
@@ -717,7 +717,7 @@ describe('createServerApp', () => {
     );
     const folder = join(temp.home, 'app').replaceAll('\\', '/');
     mkdirSync(join(folder, '.git'), { recursive: true });
-    const value = inProject({ plugins: { board: { path: '~/plugins/board' } }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
+    const value = inProject({ harnesses: CHOSEN, plugins: { board: { path: '~/plugins/board' } }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
     writeSettings(value);
     const app = await start();
     const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);

@@ -150,7 +150,7 @@ describe('pick', () => {
     const ticketId = pooled(h);
     const start = only(h.act({ type: 'pick', ticketId }), 'start-session');
 
-    expect(start).toMatchObject({ kind: 'task', cwd: 'D:/git/support', name: 'volant · support:case · zoho 500', permissionMode: 'auto', model: null });
+    expect(start).toMatchObject({ kind: 'task', cwd: 'D:/git/support', name: 'volant · support:case · zoho 500', permissionMode: 'auto', model: 'claude-opus-5-5' });
     expect(start.prompt).toBe('/process-case R500');
     expect(h.item(1)).toMatchObject({ ticketId, status: 'running', playbook: 'support:case' });
     expect(h.store.work.triagesFor(1)).toMatchObject([{ ticketId, workItemId: 1, playbook: 'support:case' }]);

@@ -25,11 +25,9 @@ import { byTriage } from '../list/startTargets.js';
 import type { StartPlace } from '../list/startTargets.js';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { effective } from '../models/modelPicker.js';
+import { sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
-import type { Inherited } from '../models/modelPicker.js';
-import { choiceText } from '../models/pickerRows.js';
-import type { ChoiceText, PickerHarness } from '../models/pickerRows.js';
+import type { PickerHarness } from '../models/pickerRows.js';
 import type { Store } from '../shell/store.js';
 import { ChoiceChip } from './choiceChip.js';
 import type { ChipValue } from './choiceChip.js';
@@ -90,9 +88,6 @@ const NONE: Choices = { environment: null, playbook: null, model: {} };
 const empty = (model: ModelPreference): boolean => Object.keys(model).length === 0;
 
 /** Whether a row offers Start: a work item's, not started, with no start out for it. */
-/** A start's model as its line and note name it: "Opus 5.5 · High in Claude". */
-const runsText = (text: ChoiceText): string => `${[text.model, text.levels].filter((one) => one !== '').join(' · ')}${text.harness === undefined ? '' : ` in ${text.harness.mark.label}`}`;
-
 export const offersStart = (row: Pick<ListRow, 'workItemId' | 'actions'> | null): boolean => row !== null && row.workItemId !== null && row.actions.some((one) => one.id === 'start');
 
 /** The owners the start draft reads. */
@@ -284,8 +279,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return elsewhere(item, row) !== null ? chosen : (chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true ? null : row.playbook));
   };
-  /** What the model chip inherits: the playbook's Run as, or an ad-hoc work item's own choice, over its harness's own defaults. */
-  const inheritedOf = (item: string, row: ListRow | null, lists: Listed | null): Inherited | null => {
+  /**
+   * What the model chip inherits: the playbook's Run as, or an ad-hoc work item's own choice, over its harness's choice in Settings, and where
+   * it comes from: the playbook or the work item where they set a model, effort or speed.
+   */
+  const baseOf = (item: string, row: ListRow | null, lists: Listed | null): { source: string; choice: ModelPreference } | null => {
     const read = readFor(item);
 
     if (read === null) return null;
@@ -296,8 +294,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (own === null) return null;
 
     const harness = own.harness;
+    const sets = own.model !== undefined || own.effort !== undefined || own.speed !== undefined;
 
-    return { label: name === null ? 'Its own default' : `${name}'s default`, choice: { ...(harness === undefined ? {} : (lists?.defaults[harness] ?? {})), ...own } };
+    return { source: !sets ? 'From Harnesses and models' : name === null ? 'From this work item' : `From ${name}`, choice: { ...(harness === undefined ? {} : (lists?.defaults[harness] ?? {})), ...own } };
   };
   /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
   const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
@@ -310,7 +309,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     if (chosen !== undefined) return { id: chosen, chosen: true };
 
-    const inherited = elsewhere(item, row) === null ? inheritedOf(item, row, listedFor(item, row))?.choice.harness : undefined;
+    const inherited = elsewhere(item, row) === null ? baseOf(item, row, listedFor(item, row))?.choice.harness : undefined;
 
     return inherited === undefined ? null : { id: inherited, chosen: false };
   };
@@ -631,41 +630,29 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const machine = elsewhere(item, row);
     const lists = listedFor(item, row);
     const harnesses = pickerHarnesses(lists);
+    const name = playbookOf(item, row);
+    // Another environment's settings decide an inherited choice, and before its read this one's too: the chip names whose they are.
+    const unresolved = name !== null ? `Set by ${name}${machine === null ? '' : ` in ${machine}`}` : adhoc(row) ? undefined : `Chosen by triage${machine === null ? '' : ` in ${machine}`}`;
 
     if (machine !== null && !takesModel(item, row)) {
       // A choice kept from another environment shows, so the operator sees what the note's Reset clears.
-      return { harnesses, value: choicesOf(item).model, inherited: { label: "Playbook's default", choice: {} }, variant: 'chip', speeds: true, readOnly: `${machine} needs a newer Volant Code to choose a model.`, onChange: () => undefined };
+      return { harnesses, value: choicesOf(item).model, base: null, ...(unresolved === undefined ? {} : { unresolved }), variant: 'chip', speeds: true, readOnly: `${machine} needs a newer Volant Code to choose a model.`, onChange: () => undefined };
     }
 
-    const name = playbookOf(item, row);
-    // Unresolved in another environment, and for a pool ticket, the chip reads "Playbook's default"; its list's first line says whose.
-    const inherited = machine === null ? inheritedOf(item, row, lists) : { label: "Playbook's default", choice: {} };
-    const source =
-      machine !== null ? (name === null ? `The playbook ${machine}'s triage chooses` : `${name}'s default in ${machine}`) : (inherited?.label ?? (name === null ? "The playbook's default" : `${name}'s default`));
+    const base = machine === null ? baseOf(item, row, lists) : null;
     const value = choicesOf(item).model;
-    // The model the default resolves to, where this environment's list names it: "fix-bug's default: Opus 5.5 in Claude".
-    const resolved = inherited?.choice.harness === undefined ? null : choiceText(effective({}, inherited, undefined, lists?.defaults ?? {}), harnesses);
-    const runs = resolved === null ? null : runsText(resolved);
 
     return {
       harnesses,
       value,
-      inherited: inherited ?? { label: "Playbook's default", choice: {} },
-      defaults: lists?.defaults ?? {},
+      base: base?.choice ?? null,
+      bases: lists?.defaults ?? {},
+      ...(unresolved === undefined ? {} : { unresolved }),
       variant: 'chip',
       speeds: true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
-      note: empty(value) ? (
-        <span>{source}{runs === null ? '' : `: ${runs}`}</span>
-      ) : (
-        <>
-          <span>Your choice</span>
-          <button type="button" class="mp-link" data-action="start-model-reset" onClick={() => choose(item, { model: {} })}>
-            Reset
-          </button>
-        </>
-      ),
+      note: sourceNote(base?.source ?? unresolved ?? 'From Harnesses and models', value, () => choose(item, { model: {} }), 'start-model-reset'),
       onChange: (next) => choose(item, { model: next }),
     };
   };

@@ -54,10 +54,10 @@ describe('a typed prompt', () => {
 
 describe('a standalone session', () => {
   it('makes a running interactive work item titled by its first message, which the title origin marks as generated', () => {
-    const outcome = newSession(OPEN, { type: 'new-session', repoRoot: 'D:/scratch', model: 'default', prompt: '  Please explain the inbox badge. It counts twice.' }, NOW);
+    const outcome = newSession(OPEN, { type: 'new-session', repoRoot: 'D:/scratch', model: { follow: 'opus' }, prompt: '  Please explain the inbox badge. It counts twice.' }, NOW);
 
     expect(outcome).toMatchObject({
-      changes: { insert: { ticket: { sourceKey: '4', title: 'explain the inbox badge', repoRoot: 'D:/scratch' }, item: { status: 'running', interactive: true, taskPrompt: 'Please explain the inbox badge. It counts twice.' } }, set: { model: 'default', titleOrigin: 'generated' } },
+      changes: { insert: { ticket: { sourceKey: '4', title: 'explain the inbox badge', repoRoot: 'D:/scratch' }, item: { status: 'running', interactive: true, taskPrompt: 'Please explain the inbox badge. It counts twice.' } }, set: { model: { follow: 'opus' }, titleOrigin: 'generated' } },
     });
     expect(outcome).not.toHaveProperty('fact');
   });

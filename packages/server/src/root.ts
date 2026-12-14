@@ -117,6 +117,8 @@ import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
 import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
+import { seedModel } from './settings/modelSeed.js';
+import type { HarnessModels } from '@volant/shared/models';
 import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { PluginHost } from './plugins/pluginHost.js';
@@ -181,6 +183,8 @@ export interface ServiceParts {
   isFolder?(path: string): boolean;
   /** Shorter deadlines for the operations in a session's lane, for tests. */
   deadlines?: Partial<Record<OperationKind, number>>;
+  /** Hears each harness model list detection reads (`seedModel`). */
+  listed?(id: string, list: HarnessModels): void;
   /** Asks for a new build of the views after a change. */
   changed(): void;
   /** Gives the page a change before a worker build could land, such as a resume's start and end. */
@@ -257,6 +261,7 @@ export function composeServices(parts: ServiceParts): Services {
       return kind === undefined ? Promise.reject(new Error(`${id} is not registered.`)) : kind.models(values);
     },
     generations: () => config.current().settings.models.generations,
+    ...(parts.listed === undefined ? {} : { listed: parts.listed }),
     // A status change re-runs the queue; one before the services start is applied when they do.
     changed: () => {
       changed();
@@ -493,6 +498,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       reports: tools,
       log,
       activity,
+      listed: (id, list) => seedModel({ configDir, harnesses, plugins: plugins.current, enabled: services.sources.enabled(), recorded: recorded(), loadNow: () => config.loadNow(), log }, id, list),
       changed: () => builder.schedule(),
       // Built on the main thread after the operation that made the change.
       changedNow: () => queueMicrotask(() => builder.publishNow()),

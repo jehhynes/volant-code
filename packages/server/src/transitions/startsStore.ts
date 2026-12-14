@@ -17,7 +17,7 @@ import { SETUP_ONLY } from '@volant/domain/transitions/workItemCommands';
 import { Refusal } from '@volant/domain/transitions/domain';
 import { launchOptions, modelLayers, preference, sessionName, sessionReports, templateValues } from '@volant/domain/transitions/sessionStart';
 import { resolveChoice } from '@volant/domain/harnesses/models';
-import type { ModelRef } from '@volant/shared/models';
+import type { ModelPreference, ModelRef } from '@volant/shared/models';
 import type { HarnessModels } from '@volant/shared/models';
 import type { StartSession } from '@volant/domain/transitions/sessionStart';
 import { endHeldSessions, fail, setStatus } from './statusStore.js';
@@ -119,17 +119,22 @@ export function liveWorktree(work: Pick<WorkQueries, 'worktreesFor'>, isFolder: 
 }
 
 /**
- * Why New session in this work item… cannot start in the work item, checked before it stops anything: its playbook moved to another project, or
- * needs a worktree and none is linked; else null.
+ * Why New session in this work item… cannot start in the work item in `harness` with `fresh`, checked before it stops anything: its playbook
+ * moved to another project, needs a worktree and none is linked, or no model resolves (`resolveChoice`); else null.
  */
-export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, context: Pick<StartConfig, 'playbooks' | 'isFolder'>, item: WorkItem): string | null {
-  const playbook = item.playbook === null ? null : context.playbooks.get(item.playbook);
+export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, context: StartConfig, item: WorkItem, harness: Harness, fresh: ModelPreference): string | null {
+  const playbook = item.playbook === null ? null : (context.playbooks.get(item.playbook) ?? null);
 
-  if (playbook !== undefined && playbook !== null && !inProject(playbook, store.work.ticket(item.ticketId)!.project)) {
+  if (playbook !== null && !inProject(playbook, store.work.ticket(item.ticketId)!.project)) {
     return `Playbook ${playbook.name} has moved to another project. Move it back in Settings to start a session in this work item.`;
   }
 
-  return playbook?.kind === 'task' && playbook.requiresWorktree && liveWorktree(store.work, context.isFolder, item.ticketId) === null ? setupRefusal(store, item) : null;
+  if (playbook?.kind === 'task' && playbook.requiresWorktree && liveWorktree(store.work, context.isFolder, item.ticketId) === null) return setupRefusal(store, item);
+
+  const native = harness === playbookHarness(context.settings, context.playbooks, item);
+  const choice = resolveChoice(harness, [fresh, ...modelLayers(context.settings, native ? playbook : null, 'task', harness, context.harnessSettings(harness))], context.modelList(harness));
+
+  return 'error' in choice ? choice.error : null;
 }
 
 /**
@@ -238,18 +243,6 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
   const support = context.modes(harness);
   const declared = context.harnessSettings(harness);
-  // The mode kept on the work item for its next session, which a setup session leaves for the session after it. A harness that does not
-  // switch modes ignores it.
-  const chosen = kind === 'setup' ? null : (item.mode ?? null);
-  // An unknown harness's start fails, so its mode is never used.
-  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, support.run === 'switch' ? chosen : null);
-
-  // The kept choice is used once, cleared with the session's row and record in this transaction.
-  if (kind !== 'setup' && item.mode != null) {
-    store.work.updateWorkItem(item.id, { mode: null });
-  }
-  // Stored before the start, so a server restarted during it finds the session.
-  const launch = context.prepare(harness, mode);
   // A fresh choice wins, then Start's choice for a task session in its harness, then the work item's own while it has no playbook, then the
   // playbook's and the harness's settings.
   const pending = native && playbook === null ? item : null;
@@ -264,6 +257,25 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     ],
     context.modelList(harness),
   );
+
+  // A start with no model to launch fails before anything is kept or prepared for it.
+  if ('error' in choice) {
+    fail(store, now, item.id, choice.error);
+    return null;
+  }
+
+  // The mode kept on the work item for its next session, which a setup session leaves for the session after it. A harness that does not
+  // switch modes ignores it.
+  const chosen = kind === 'setup' ? null : (item.mode ?? null);
+  // An unknown harness's start fails, so its mode is never used.
+  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, support.run === 'switch' ? chosen : null);
+
+  // The kept choice is used once, cleared with the session's row and record in this transaction.
+  if (kind !== 'setup' && item.mode != null) {
+    store.work.updateWorkItem(item.id, { mode: null });
+  }
+  // Stored before the start, so a server restarted during it finds the session.
+  const launch = context.prepare(harness, mode);
   // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it.
   const guided = kind === 'task' && !approved && fresh === null;
   const full = sessionPrompt(prompt, id, guided ? item.guidance : null);

@@ -109,13 +109,13 @@ export interface AdhocChanges {
 
 /** Why a model the operator chose is refused: a blank name, or one of 200 characters or longer; null when absent or valid. */
 export function modelRefusal(model: ModelRef | null | undefined): string | null {
-  const name = model == null || model === 'default' ? null : 'id' in model ? model.id : model.follow;
+  const name = model == null ? null : 'id' in model ? model.id : model.follow;
 
   return name !== null && (name.trim() === '' || name.length > 200) ? 'Choose a model name under 200 characters.' : null;
 }
 
 /** A reference with its name trimmed. */
-export const trimmed = (model: ModelRef): ModelRef => (model === 'default' ? model : 'id' in model ? { id: model.id.trim() } : { follow: model.follow.trim() });
+export const trimmed = (model: ModelRef): ModelRef => ('id' in model ? { id: model.id.trim() } : { follow: model.follow.trim() });
 
 function modelSet({ model, effort, speed, mode }: Pick<PromptEvent, 'model' | 'effort' | 'speed' | 'mode'>): Partial<NewWorkItem> {
   return { ...(model != null ? { model: trimmed(model) } : {}), ...(effort != null ? { effort: effort.trim() } : {}), ...(speed != null ? { speed: speed.trim() } : {}), ...(mode === undefined ? {} : { mode }) };

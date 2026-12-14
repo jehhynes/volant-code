@@ -372,7 +372,7 @@ describe('setup', () => {
     const [triage] = h.poll(issue('15619'));
     const start = only(h.triaged(triage, 'dev:develop'), 'start-session');
 
-    expect(start).toMatchObject({ kind: 'setup', cwd: 'D:/git/widgets', name: 'volant · setup · github 15619', permissionMode: 'auto', model: null });
+    expect(start).toMatchObject({ kind: 'setup', cwd: 'D:/git/widgets', name: 'volant · setup · github 15619', permissionMode: 'auto', model: 'claude-opus-5-5' });
     expect(start).toMatchObject({ prompt: '/init-worktree 15619', contract: CONTRACT(start.sessionId, FINISHING_REPORTS) });
     expect(h.item(1)).toMatchObject({ status: 'setup', taskPrompt: null });
 

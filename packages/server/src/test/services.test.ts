@@ -161,7 +161,7 @@ describe('claim reports', () => {
 });
 
 describe('Services', () => {
-  it('triages with the default harness, falls back from a mismatched model, and follows a harness reload', async () => {
+  it("triages with the default harness, falls back from a mismatched model to the harness's in Settings, and follows a harness reload", async () => {
     const cfg = config({ harness: 'codex' });
     cfg.settings.triage = { ...cfg.settings.triage, model: 'claude-sonnet-5-5' };
     const { store, cli, source, services, activity, logs } = setup(cfg);
@@ -170,10 +170,11 @@ describe('Services', () => {
     await activity.settled();
     const codexCall = cli.calls.find((call) => call.includes('--output-schema'));
     expect(codexCall?.[0]).toBe('codex');
-    expect(codexCall).not.toContain('--model');
+    // The harness's model in Settings, as the triage settings name one another harness owns.
+    expect(codexCall?.[codexCall.indexOf('--model') + 1]).toBe('gpt-5.5');
     expect(cli.calls.some((call) => call.includes('-p'))).toBe(false);
-    expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', model: null, error: null });
-    expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's default. Change Settings › Triage › Harness and model.");
+    expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', model: 'gpt-5.5', error: null });
+    expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's model in Settings › Harnesses and models. Change Settings › Triage › Harness and model.");
 
     services.config.apply({ ...cfg, settings: { ...cfg.settings, models: { ...cfg.settings.models, default: { harness: 'claude' } } } });
     source.result = { tickets: [issue('7'), issue('8')] };
@@ -242,7 +243,8 @@ describe('Services', () => {
 
     expect(store.work.linksFor(1)).toMatchObject([{ label: 'Pull request #70', target: 'https://github.com/o/r/pull/70' }]);
     const classifyCall = cli.calls.find((call) => call[1] === '-p');
-    expect(classifyCall?.at(-1)).toContain('Classify.');
+    expect(classifyCall?.some((arg) => arg.includes('Classify.'))).toBe(true);
+    expect(classifyCall?.[classifyCall.indexOf('--model') + 1]).toBe('claude-opus-5-5');
     expect(store.work.triage(1)?.context).toBe('Current time: 2026-10-03 12:00 UTC\n\nIssue 7 text');
     expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop' });
     const { args } = holder.spawns[0]!;

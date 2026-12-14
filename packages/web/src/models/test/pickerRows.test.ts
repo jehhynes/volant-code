@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelProvider, ShownModel } from '@volant/shared/models';
-import { choiceText, modelOf, pickerGroups, picked, refOf } from '../pickerRows.js';
+import { choiceText, modelOf, pickerGroups, picked } from '../pickerRows.js';
+import { pickedRef as refOf } from '@volant/domain/harnesses/models';
 import type { PickerHarness } from '../pickerRows.js';
 
 const model = (harness: string, id: string, patch: Partial<ShownModel> = {}): ShownModel => ({
@@ -10,10 +11,10 @@ const anthropic: ModelProvider = { id: 'anthropic', label: 'Anthropic' };
 const openai: ModelProvider = { id: 'openai', label: 'OpenAI' };
 const harness = (id: string, label: string, providers: ModelProvider[], models: ShownModel[], patch: Partial<PickerHarness> = {}): PickerHarness => ({ id, mark: { id, label, icon: '' }, list: { providers, models }, ...patch });
 
-// Claude lists its alias, Opus 5.5 (its default), an older Opus and Sonnet.
+// Claude lists its alias, Opus 5.5 (the model it marks), an older Opus and Sonnet.
 const claude = harness('claude', 'Claude', [anthropic], [
   model('claude', 'opus', { label: 'Opus', family: 'opus', alias: true, shown: false, rule: 'alias' }),
-  model('claude', 'claude-opus-5-5', { label: 'Opus 5.5', family: 'opus', provider: 'anthropic', model: 'opus-5.5', efforts: ['low', 'high'], speeds: ['standard', 'fast'], speedLabels: { fast: 'Fast' }, isDefault: true }),
+  model('claude', 'claude-opus-5-5', { label: 'Opus 5.5', family: 'opus', provider: 'anthropic', model: 'opus-5.5', efforts: ['low', 'high'], defaultEffort: 'low', speeds: ['standard', 'fast'], speedLabels: { fast: 'Fast' }, isDefault: true }),
   model('claude', 'claude-opus-5-1', { label: 'Opus 5.1', family: 'opus', provider: 'anthropic', shown: false, rule: 'older' }),
   model('claude', 'claude-sonnet-5', { label: 'Sonnet 5', family: 'sonnet', provider: 'anthropic', efforts: ['high'] }),
 ]);
@@ -47,7 +48,7 @@ describe('pickerGroups', () => {
   });
 });
 
-describe('refOf and modelOf', () => {
+describe('pickedRef and modelOf', () => {
   it("follows only the family's newest in the whole list, even one Models shown hides, and pins any other", () => {
     const models = claude.list!.models;
 
@@ -62,15 +63,16 @@ describe('refOf and modelOf', () => {
     expect(pickerGroups(harness('codex', 'Codex', [], hiddenNewest))[0]!.rows[0]!.ref).toEqual({ id: 'gpt-6.2' });
   });
 
-  it("finds the model a reference runs: its ID, an alias's family's newest, the family's newest, or the harness's default", () => {
+  it("finds the model a reference runs: its ID, an alias's family's newest listed ID, the family's newest; none for none chosen", () => {
     const models = claude.list!.models;
 
     expect(modelOf({ id: 'claude-opus-5-1' }, models)?.label).toBe('Opus 5.1');
+    // Neither an alias nor a followed family runs the alias itself, though the list names it first.
     expect(modelOf({ id: 'opus' }, models)?.id).toBe('claude-opus-5-5');
+    expect(modelOf({ follow: 'opus' }, models)?.id).toBe('claude-opus-5-5');
     expect(modelOf({ follow: 'sonnet' }, models)?.id).toBe('claude-sonnet-5');
     expect(modelOf({ follow: 'haiku' }, models)).toBeUndefined();
-    expect(modelOf('default', models)?.id).toBe('claude-opus-5-5');
-    expect(modelOf(undefined, models)?.id).toBe('claude-opus-5-5');
+    expect(modelOf(undefined, models)).toBeUndefined();
   });
 });
 
@@ -86,21 +88,25 @@ describe('picked', () => {
 });
 
 describe('choiceText', () => {
-  const text = (value: Parameters<typeof choiceText>[0], fallback?: string) => {
-    const shown = choiceText(value, [claude, codex], fallback);
+  const text = (value: Parameters<typeof choiceText>[0]) => {
+    const shown = choiceText(value, [claude, codex]);
 
     return { harness: shown.harness?.id, model: shown.model, levels: shown.levels, note: shown.note };
   };
 
-  it('names a followed family by its newest, a pinned ID by its label, the default by its model, and each level by its label', () => {
+  it('names a followed family by its newest, a pinned ID by its label, and each level it runs at by its label', () => {
     expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'high', speed: 'fast' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'High · Fast', note: null });
-    expect(text({ harness: 'claude', model: { id: 'claude-sonnet-5' }, speed: 'standard' })).toEqual({ harness: 'claude', model: 'Sonnet 5', levels: 'Standard', note: null });
-    // The default names the model it resolves to; with no list, the harness.
-    expect(text({ harness: 'codex', model: 'default' })).toEqual({ harness: 'codex', model: 'GPT 6.2', levels: '', note: null });
-    // No model chosen names the harness's default model; the fallback names the harness.
-    expect(text({}, 'claude')).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: '', note: null });
+    // The effort shows always: the model's listed one where none is set, or where the one set does not apply; Standard speed shows nothing.
+    expect(text({ harness: 'claude', model: { follow: 'opus' } })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'Low', note: null });
+    expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'max', speed: 'standard' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'Low', note: null });
+    expect(text({ harness: 'claude', model: { id: 'claude-sonnet-5' }, effort: 'high' })).toEqual({ harness: 'claude', model: 'Sonnet 5', levels: 'High', note: null });
     // An alias runs its family's newest, which shows.
-    expect(text({ harness: 'claude', model: { id: 'opus' } }).note).toBeNull();
+    expect(text({ harness: 'claude', model: { id: 'opus' } })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'Low', note: null });
+  });
+
+  it('asks for a model while none is chosen, warning once the harness has listed its models', () => {
+    expect(text({ harness: 'codex' })).toEqual({ harness: 'codex', model: 'Choose a model', levels: '', note: 'No model is chosen' });
+    expect(choiceText({ harness: 'codex' }, [{ ...codex, list: null }]).note).toBeNull();
   });
 
   it('notes a model its harness does not list, one Models shown hides, and a harness that cannot run', () => {

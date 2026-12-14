@@ -8,6 +8,7 @@ import { ChoiceChip } from '../conversation/choiceChip.js';
 import { Note } from '../conversation/note.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
 import type { ShownDraft } from '../conversation/kindDrafts.js';
+import { sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
@@ -183,8 +184,9 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
   return {
     harnesses,
     value: form.choice,
-    inherited: base === '' ? null : { label: 'Default', choice: listed?.defaults[base] ?? { harness: base } },
-    defaults: listed?.defaults ?? {},
+    base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
+    bases: listed?.defaults ?? {},
+    note: sourceNote('From Harnesses and models', form.choice, () => session.setChoice({})),
     variant: 'chip',
     speeds: true,
     disabled: frozen || listed === null,

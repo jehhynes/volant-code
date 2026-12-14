@@ -279,7 +279,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
   /**
    * Reads the draft's environment's harnesses and folders; a draft with no folder starts at the first repository, else the most recent folder.
-   * After a change of environment (`moved`), a harness chosen that it does not offer goes for its default, and the note says so.
+   * After a change of environment (`moved`), a harness chosen that it does not offer gives way to the one it uses, and the note says so.
    */
   const read = async (moved: { label: string } | null = null): Promise<void> => {
     const form = slice.get();
@@ -336,7 +336,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       places: listedPlaces ?? NO_PLACES,
       folder,
       choice,
-      ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using its default, ${installed.find((one) => one.id === base.harness)?.label ?? base.harness}.`].filter((one) => one !== undefined).join(' ') }),
+      ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using ${installed.find((one) => one.id === base.harness)?.label ?? base.harness} instead.`].filter((one) => one !== undefined).join(' ') }),
       listed: {
         harnesses: installed,
         lists: offered?.lists ?? {},

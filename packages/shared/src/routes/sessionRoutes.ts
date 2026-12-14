@@ -67,8 +67,8 @@ export interface SessionView {
 }
 
 /**
- * A running session's model for the composer's chip: what it runs (an ID, null for the harness's default; a null effort or speed the model's
- * own), the reference the session recorded while it still runs it, which fields it can switch now or why none (`readOnly`), and a switch its
+ * A running session's model for the composer's chip: what it runs (an ID, null where an older build's session has not named it; a null
+ * effort or speed none), the reference the session recorded while it still runs it, which fields it can switch now or why none (`readOnly`), and a switch its
  * harness keeps for the next message.
  */
 export interface SessionModelView {
@@ -163,7 +163,8 @@ const sessionView = viewOf<SessionView>({
       model: nullOr(stringSchema),
       effort: nullOr(stringSchema),
       speed: nullOr(stringSchema),
-      requested: nullOr(modelRefSchema),
+      // An older environment's `"default"` reads as no reference.
+      requested: { parse: (value) => (value === 'default' ? { value: null } : nullOr(modelRefSchema).parse(value)) },
       switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema, restarts: absentOr(trueSchema) })),
       readOnly: nullOr(stringSchema),
       pending: nullOr(viewOf<NonNullable<SessionModelView['pending']>>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(stringSchema)), speed: absentOr(nullOr(stringSchema)) })),

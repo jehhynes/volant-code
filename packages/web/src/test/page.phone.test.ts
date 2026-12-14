@@ -52,13 +52,12 @@ describe('the page on a phone', () => {
     expect(phone).not.toContain('off-conversation');
   });
 
-  it("keeps every composer's controls on one row, a draft's included, the model chip's text cut short before the mic and Send give way, and leaves out an inherited value's prefix", () => {
+  it("keeps every composer's controls on one row, a draft's included, the model chip's text cut short before the mic and Send give way", () => {
     expect(css).toContain(':where(html.phone) .composer .composer-footer { flex-wrap: nowrap; }');
     expect(css).toContain(':where(html.phone) .composer .composer-controls { flex: 1 1 auto; min-width: 0; }');
     expect(css).toContain(':where(html.phone) .composer .composer-end { flex: none; }');
     // No rule gives a draft's composer a second row.
     expect(css).not.toContain('data-draft-kind');
-    expect(css).toContain(':where(html.phone) .mp-chip-field .mp-from { display: none; }');
   });
 
   it("scrolls a draft's chips sideways in their own row above the composer, under a fade at the right edge, Cancel staying in view", () => {

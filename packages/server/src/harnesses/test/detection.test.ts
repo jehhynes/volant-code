@@ -26,7 +26,7 @@ function deferred<T>() {
  * Two harnesses, Acme and Beta, whose lookups find each on PATH, or at its override, and whose `detect` answers as `answers` holds for it, or
  * waits on a promise the test settles when `answers` holds one.
  */
-function setup(models?: DetectionDeps['models']) {
+function setup(models?: DetectionDeps['models'], listed?: DetectionDeps['listed']) {
   const values = new Map<string, HarnessValues>([
     ['acme', { enabled: true, path: '' }],
     ['beta', { enabled: true, path: '' }],
@@ -63,6 +63,7 @@ function setup(models?: DetectionDeps['models']) {
     osHome: '/home/me',
     find,
     ...(models === undefined ? {} : { models, generations: () => 'newest' as const }),
+    ...(listed === undefined ? {} : { listed }),
     changed,
     launchChanged,
     now: () => now,
@@ -465,6 +466,22 @@ describe('model lists', () => {
     await run;
     expect(detection.status('acme')).toBe('ready');
     expect(detection.states(true)[0]!.models).toMatchObject({ from: 'listed', at: 5, models: [{ id: 'a-2', shown: true, rule: 'newest' }, { id: 'a-1', shown: true, rule: 'you' }, { id: 'a-0', shown: false, rule: 'older' }] });
+  });
+
+  it('gives each list it reads to `listed` before the harness leaves Checking, as Settings fills in its model from it', async () => {
+    const read = list(5, 'a-2', 'a-1');
+    const heard: Array<[string, HarnessModels, string]> = [];
+    // The callback reads the detection it is given to, made after it.
+    const made: { detection?: HarnessDetection } = {};
+    const { detection, answers } = setup(vi.fn<NonNullable<DetectionDeps['models']>>(async () => read), (id, one) => heard.push([id, one, made.detection!.status(id)]));
+
+    made.detection = detection;
+    answers.set('beta', { error: 'Beta did not answer --version.' });
+    await detection.refresh('acme');
+    await detection.refresh('beta');
+
+    expect(heard).toEqual([['acme', read, 'checking']]);
+    expect(detection.status('acme')).toBe('ready');
   });
 
   it('keeps the last list with the error when a read fails or is slow, and reads none for a harness that cannot run', async () => {

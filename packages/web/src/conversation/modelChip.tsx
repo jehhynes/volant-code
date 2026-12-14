@@ -49,20 +49,23 @@ const EMPTY: ModelChipState = { lists: null, busy: null, refused: null, preview:
 
 const sameRef = (a: ModelRef | undefined, b: ModelRef | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-/** The selector's value for what the session runs, with a switch that waits over it: a null effort or speed is the model's own, so absent. */
+/** The model a session runs: its ID, so a newer list never renames it, else the reference it recorded; none where an older build's session names none. */
+const runningRef = (view: NonNullable<SessionView['model']>): ModelRef | undefined => (view.model === null ? (view.requested ?? undefined) : { id: view.model });
+
+/** The selector's value for what the session runs, with a switch that waits over it: a null effort or speed is none, so absent. */
 export function chipValue(view: NonNullable<SessionView['model']>, harness: string): ModelPreference {
   const pending = view.pending ?? {};
-  const model: ModelRef = pending.model ?? view.requested ?? (view.model === null ? 'default' : { id: view.model });
+  const model = pending.model ?? runningRef(view);
   const effort = pending.effort !== undefined ? pending.effort : view.effort;
   const speed = pending.speed !== undefined ? pending.speed : view.speed;
 
-  return { harness, model, ...(effort === null ? {} : { effort }), ...(speed === null ? {} : { speed }) };
+  return { harness, ...(model === undefined ? {} : { model }), ...(effort === null ? {} : { effort }), ...(speed === null ? {} : { speed }) };
 }
 
-/** What a pick changes from `value`: each field that differs, a cleared effort or speed as null (the model's own). */
+/** What a pick changes from `value`: each field that differs, a cleared effort or speed as null (the model's listed one). */
 export function switchOf(value: ModelPreference, next: ModelPreference): SwitchRequest | null {
   const to: SwitchRequest = {
-    ...(sameRef(next.model, value.model) ? {} : { model: next.model ?? 'default' }),
+    ...(next.model === undefined || sameRef(next.model, value.model) ? {} : { model: next.model }),
     ...(next.effort === value.effort ? {} : { effort: next.effort ?? null }),
     ...(next.speed === value.speed ? {} : { speed: next.speed ?? null }),
   };
@@ -228,7 +231,7 @@ export function modelChip(
       ];
       const value = chipValue(view, own);
       const nameOf = (choice: ModelPreference): string => choiceText(choice, harnesses).model;
-      const running = nameOf({ harness: own, model: view.requested ?? (view.model === null ? 'default' : { id: view.model }) });
+      const running = nameOf(chipValue({ ...view, pending: null }, own));
       const refused = last !== null && last.sessionId === shown.id && last.launch === shown.launch ? last : null;
       const waiting = view.pending === null ? null : choiceText(value, harnesses);
       const { words, ...consent } = consentOf(shown);
@@ -281,7 +284,7 @@ export function modelChip(
       return {
         harnesses,
         value,
-        inherited: null,
+        base: null,
         variant: 'chip',
         disabled: !connection.connected(),
         // An earlier session takes no switch: the route switches the work item's current session only, and a reply resumes it on its model.
@@ -296,7 +299,7 @@ export function modelChip(
 
           if (next.harness !== undefined && next.harness !== own) {
             const listed = modelOf(next.model, answer?.lists[next.harness]?.models ?? [])?.id;
-            const model = listed ?? (next.model !== undefined && next.model !== 'default' && 'id' in next.model ? next.model.id : null);
+            const model = listed ?? (next.model !== undefined && 'id' in next.model ? next.model.id : null);
 
             if (model !== null) void handoff(next, model);
             return;

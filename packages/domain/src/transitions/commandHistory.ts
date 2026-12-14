@@ -38,7 +38,7 @@ export function choiceWords(choice: ModelPreference | null | undefined): string 
     return '';
   }
 
-  const model = choice.model === undefined ? null : choice.model === 'default' ? 'its default model' : 'follow' in choice.model ? `the newest ${choice.model.follow}` : modelName(choice.model.id);
+  const model = choice.model === undefined ? null : 'follow' in choice.model ? `the newest ${choice.model.follow}` : modelName(choice.model.id);
   const levels = [model, choice.effort ?? null, choice.speed ?? null].filter((one) => one !== null).join(' · ');
   const words = [choice.harness === undefined ? null : `in ${choice.harness}`, levels === '' ? null : `with ${levels}`].filter((one) => one !== null).join(' ');
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { getAt } from '../../fields.js';
 import { CHECK_DELAY_MS, settings } from '../../settings.js';
 import { harnessSettings } from '../../test/harnessSettings.js';
+import { readPlaybook } from '../playbooks.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -149,7 +150,7 @@ describe('Settings playbooks', () => {
 
     entry('build').click();
     await settle();
-    expect(control<HTMLSelectElement>('permissionMode').options[0]!.textContent).toBe('From the default: auto');
+    expect(control<HTMLSelectElement>('permissionMode').options[0]!.textContent).toBe('From Harnesses and models: auto');
     expect(control<HTMLSelectElement>('permissionMode').value).toBe('');
 
     entry('gh').click();
@@ -177,16 +178,16 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
-    // One Harness and model selector, which names what it inherits: the default harness and that harness's own default.
-    expect(chooser().textContent).toBe("From the default: Opus 5.5 in Claude");
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Harnesses and models: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
+    // One Harness and model selector, which inherits the harness in Harnesses and models and its model, which the server fills in; with none yet, it asks for one.
+    expect(chooser().textContent).toBe('Choose a model in Claude');
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
     // Codex offers its own modes and its sessions setting: a model on its segment chooses it.
     await choose('.mp-tabs [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-9"]')!.click();
     await settle();
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: default', 'default', 'bypassPermissions']);
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Harnesses and models: default', 'default', 'bypassPermissions']);
 
     // Unchecking Approval drops Approve sends with it.
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
@@ -200,10 +201,8 @@ describe('Settings playbooks', () => {
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
     await settle();
     host.querySelector<HTMLInputElement>('#settings-field-approvalSends')!.click();
-    // The model it inherits, Claude's default, removes the playbook's harness and model.
-    await choose('.mp-tabs [data-harness="claude"]');
-    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="claude-opus-5-5"]')!.click();
-    await settle();
+    // Reset, on the list's first line, removes the playbook's harness and model, so it inherits again.
+    await choose('[data-action="model-reset"]');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
     expect(entry('build').querySelector('.settings-dirty')).toBeNull();
@@ -266,7 +265,7 @@ describe('Settings playbooks', () => {
     await settle();
     pick('kind', 'task');
     await settle();
-    expect(chooser().textContent).toBe("From the default: Claude's default in Claude");
+    expect(chooser().textContent).toBe('Choose a model in Claude');
   });
 
   it("writes a playbook's harness, model, effort and speed from its Harness and model selector, and says how to name a model where a harness lists none", async () => {
@@ -279,20 +278,20 @@ describe('Settings playbooks', () => {
 
     // Every generation shows, so an older one can be picked.
     answers['page-settings-read'] = { status: 200, body: config({ ...file, models: { ...file.models, generations: 'every' } }, { inUse: { 'dev:build': 2 } }) };
-    answers['harnesses/status'] = { status: 200, body: { harnesses: [state('claude', []), state('codex', [model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], isDefault: true }), model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' })])] } };
+    answers['harnesses/status'] = { status: 200, body: { harnesses: [state('claude', []), state('codex', [model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', efforts: ['medium', 'high'], defaultEffort: 'medium', isDefault: true }), model('gpt-6.1', { label: 'GPT 6.1', family: 'gpt', provider: 'openai' })])] } };
     await open();
     entry('build').click();
     await settle();
     // The page reads the harnesses' models when it first shows.
     expect(posts.filter((one) => one.name === 'harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
 
-    // GPT 6.2 on Codex's segment is Codex's own default, so it chooses Codex alone; Effort, under the models, sets the effort.
+    // GPT 6.2 on Codex's segment, the model Codex marks, stores Codex and follows its family; Effort, under the models, sets the effort.
     await choose('.mp-tabs [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-6.2"]')!.click();
     await settle();
     await choose('.mp-dots[aria-label="Effort"] button[data-value="high"]');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], harness: 'codex', effort: 'high' });
+    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], harness: 'codex', model: { follow: 'gpt' }, effort: 'high' });
     expect(chooser().textContent).toBe('GPT 6.2 · High in Codex');
 
     // An older one, shown with every generation, is pinned by its ID.
@@ -308,7 +307,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="playbook.model"] .mp-tabs [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-tabs [data-harness="claude"]')!.click();
     await settle();
-    expect(host.querySelector('[data-path="playbook.model"] .mp-note')?.textContent).toBe('Claude shows no models yet. Settings › Harnesses and models lists them.');
+    expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Harnesses and models lists them.');
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {
@@ -404,5 +403,12 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
     expect(document.activeElement).toBe(host.querySelector('.settings-page-heading'));
     expect('dev:build' in checked().playbooks).toBe(false);
+  });
+});
+
+describe('readPlaybook', () => {
+  it('reads an empty model and an older build\'s "default" as unset, so a save never writes them back', () => {
+    for (const model of ['', 'default', ' ']) expect(readPlaybook({ description: 'Fix it', template: 'Fix.', model }).fields).toMatchObject({ model: null });
+    expect(readPlaybook({ description: 'Fix it', template: 'Fix.', model: 'claude-opus-5-5' }).fields).toMatchObject({ model: 'claude-opus-5-5' });
   });
 });

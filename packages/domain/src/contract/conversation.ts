@@ -242,10 +242,10 @@ export interface ConversationAdapter {
   models?: ModelSwitching;
 }
 
-/** A switch a harness is sent for a running session: each absent field unchanged, a null effort or speed the model's own default. */
+/** A switch a harness is sent for a running session: each absent field unchanged, a null effort or speed none, for a model that takes none. */
 export interface ModelSwitch {
-  /** What the operator chose, and the ID it launches: null for the harness's default. */
-  model?: { requested: ModelRef; id: string | null };
+  /** What the operator chose, and the ID it launches. */
+  model?: { requested: ModelRef; id: string };
   effort?: string | null;
   speed?: string | null;
 }

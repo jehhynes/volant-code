@@ -56,13 +56,13 @@ describe('parseSettings', () => {
     });
   });
 
-  it("reads a model setting as an ID, the harness's default or a followed family, and triage's harness, model and effort", () => {
+  it("reads a model setting as an ID or a followed family, keeping an older build's \"default\" as stored, and triage's harness, model and effort", () => {
     const read = parseSettings(JSON.stringify({ harnesses: { codex: { model: { follow: 'gpt-sol' } }, claude: { model: 'default' } }, triage: { harness: 'codex', model: { follow: 'gpt-luna' }, effort: 'low' } }), HARNESSES);
 
     expect(read).toMatchObject({ settings: { harnesses: { codex: { model: { follow: 'gpt-sol' } }, claude: { model: 'default' } }, triage: { harness: 'codex', model: { follow: 'gpt-luna' }, effort: 'low' } } });
     expect(parseIssues(JSON.stringify({ harnesses: { codex: { model: { follow: '' } }, claude: { model: 'x'.repeat(201) } }, triage: { harness: 'gemini', model: ['x'] } }), HARNESSES)).toMatchObject({
       errors: expect.arrayContaining([
-        expect.objectContaining({ path: 'harnesses.codex.model', message: 'harnesses.codex.model must be a model ID, "default", or {"follow": family}.' }),
+        expect.objectContaining({ path: 'harnesses.codex.model', message: 'harnesses.codex.model must be a model ID or {"follow": family}.' }),
         expect.objectContaining({ path: 'triage.harness' }),
         expect.objectContaining({ path: 'harnesses.claude.model', message: 'harnesses.claude.model must be a model ID under 200 characters.' }),
         expect.objectContaining({ path: 'triage.model' }),
@@ -388,12 +388,12 @@ describe('parseSettings', () => {
         'sessions.nodePath must be a path.',
         'sessions.autoStart must be true or false.',
         // Each harness's settings, in the order it declares them, follow the shared ones.
-        'harnesses.claude.model must be a model ID, "default", or {"follow": family}.',
+        'harnesses.claude.model must be a model ID or {"follow": family}.',
         'harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
         'harnesses.claude.path must be a string.',
         'harnesses.claude.codeMode must be true or false.',
         'harnesses.codex.sandbox is not a setting.',
-        'harnesses.codex.model must be a model ID, "default", or {"follow": family}.',
+        'harnesses.codex.model must be a model ID or {"follow": family}.',
         'harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',

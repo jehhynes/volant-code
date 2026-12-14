@@ -173,9 +173,6 @@ describe('Codex app-server runner', () => {
     const plain = q.sent.find(m => m['method'] === 'thread/start')?.['params'] as Json;
     expect(plain).not.toHaveProperty('serviceTier');
     expect(plain['config']).not.toHaveProperty('model_reasoning_effort');
-    // Standard has no spelling Codex takes, so the log says a model that defaults to a faster tier runs at it; a faster tier asked for says nothing.
-    expect(q.log).toHaveBeenCalledWith(expect.stringContaining('asks for Standard speed'));
-    expect(p.log).not.toHaveBeenCalled();
   });
 
   it('leaves a promptless thread idle and refuses unsupported modes', async () => {

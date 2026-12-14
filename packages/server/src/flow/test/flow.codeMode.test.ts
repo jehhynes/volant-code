@@ -501,28 +501,26 @@ describe('Code Mode resume and the resume guard', () => {
 });
 
 describe('launchOptions', () => {
-  it("takes a task session's playbook mode and model, and the settings' for a setup session or another harness", () => {
+  it("takes a task session's playbook mode, and the settings' for a setup session or another harness", () => {
     const all = playbooks();
     const own = all.get('dev:question')!;
     const s = settings({ harnesses: { claude: { permissionMode: 'auto', model: 'haiku' }, codex: { permissionMode: 'bypassPermissions', model: 'gpt-5' } } });
 
-    expect(launchOptions(s, own, 'task', 'claude', harnessSettings('claude'))).toEqual({ permissionMode: 'plan', model: { id: 'opus' } });
-    expect(launchOptions(s, own, 'setup', 'claude', harnessSettings('claude'))).toEqual({ permissionMode: 'auto', model: { id: 'haiku' } });
-    expect(launchOptions(s, null, 'task', 'codex', harnessSettings('codex'))).toEqual({ permissionMode: 'bypassPermissions', model: { id: 'gpt-5' } });
-    expect(launchOptions(settings({ harnesses: { claude: { model: '' } } }), null, 'task', 'claude', harnessSettings('claude')).model).toBeNull();
-    expect(launchOptions(settings({ harnesses: { claude: { model: { follow: 'opus' } } } }), null, 'task', 'claude', harnessSettings('claude')).model).toEqual({ follow: 'opus' });
-    // A harness's own keys give its defaults; a harness that is not registered has none.
+    expect(launchOptions(s, own, 'task', 'claude', harnessSettings('claude'))).toEqual({ permissionMode: 'plan' });
+    expect(launchOptions(s, own, 'setup', 'claude', harnessSettings('claude'))).toEqual({ permissionMode: 'auto' });
+    expect(launchOptions(s, null, 'task', 'codex', harnessSettings('codex'))).toEqual({ permissionMode: 'bypassPermissions' });
+    // A harness's own keys give its mode; a harness that is not registered has none.
     const acme = { ...s, harnesses: { ...s.harnesses, acme: { mode: 'bold', model: 'acme-2' } } };
-    expect(launchOptions(acme, null, 'task', 'acme', STUB_HARNESSES[0]![1].settings)).toEqual({ permissionMode: 'bold', model: { id: 'acme-2' } });
-    expect(launchOptions(acme, own, 'task', 'retired', undefined)).toEqual({ permissionMode: 'plan', model: { id: 'opus' } });
-    expect(launchOptions(acme, null, 'task', 'retired', undefined)).toEqual({ permissionMode: '', model: null });
+    expect(launchOptions(acme, null, 'task', 'acme', STUB_HARNESSES[0]![1].settings)).toEqual({ permissionMode: 'bold' });
+    expect(launchOptions(acme, own, 'task', 'retired', undefined)).toEqual({ permissionMode: 'plan' });
+    expect(launchOptions(acme, null, 'task', 'retired', undefined)).toEqual({ permissionMode: '' });
   });
 
-  it("takes the settings' harness, mode and model for a work item whose playbook is a triage playbook, whatever task keys it sets", () => {
+  it("takes the settings' harness and mode for a work item whose playbook is a triage playbook, whatever task keys it sets", () => {
     const all = playbooks(['triage:github'], { 'triage:github': { description: 'GitHub triage', kind: 'triage', harness: 'codex', permissionMode: 'plan', model: 'opus', template: 'Classify.' } });
     const s = settings({ harness: 'claude', harnesses: { claude: { permissionMode: 'auto', model: 'haiku' } } });
 
-    expect(launchOptions(s, all.get('triage:github')!, 'task', 'claude', harnessSettings('claude'))).toEqual({ permissionMode: 'auto', model: { id: 'haiku' } });
+    expect(launchOptions(s, all.get('triage:github')!, 'task', 'claude', harnessSettings('claude'))).toEqual({ permissionMode: 'auto' });
     expect(itemHarness(s, all, { playbook: 'triage:github', harness: null })).toBe('claude');
   });
 });

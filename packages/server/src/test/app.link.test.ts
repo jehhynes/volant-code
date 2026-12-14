@@ -16,7 +16,7 @@ import { listenHttp } from '../routes/http.js';
 import type { LinkPost, LinkResponse } from '../link/linkSender.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
-import { closers, noCli, routeOf, temp, toggleSource, useAppHome, writeSettings } from './appFixtures.js';
+import { closers, noCli, routeOf, temp, toggleSource, useAppHome, writeSettings, CHOSEN } from './appFixtures.js';
 import { tempHome, until } from './helpers.js';
 import { migrated } from './migrated.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -173,7 +173,7 @@ describe('two environments', () => {
     const classify: Exec = async (file, args, options) => (args[0] === '-p' ? { code: 0, stdout: JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }), stderr: '', missing: false, timedOut: false } : withWhois(file, args, options));
 
     // Auto-start is off at first, so the desk's own work item waits for Start.
-    writeSettings({ sessions: { autoStart: false }, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
+    writeSettings({ sessions: { autoStart: false }, harnesses: CHOSEN, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
     const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: classify, makeSource: () => ({ source: source(true) }) } });
 
@@ -196,7 +196,7 @@ describe('two environments', () => {
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ harnesses: CHOSEN, sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
     const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost({ 'desk.example.ts.net': () => http.port }) });
 

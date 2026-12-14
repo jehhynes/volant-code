@@ -506,7 +506,7 @@ describe('a page that reaches two environments', () => {
     await click(`.start-choice-menu [data-value="${LAPTOP}"]`);
     await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('laptop-app'));
     // The folder is laptop's, and the harness goes back to laptop's default, which the note says.
-    expect(root.querySelector('#note .new-session-note:last-child .session-note-text')?.textContent).toBe('laptop does not offer Codex. Codex is not installed. Using its default, Claude.');
+    expect(root.querySelector('#note .new-session-note:last-child .session-note-text')?.textContent).toBe('laptop does not offer Codex. Codex is not installed. Using Claude instead.');
     await click('#composer .send');
     await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-new-session')).map((one) => [one.url, one.body['folder'], one.body['harness']])).toEqual([[`${LAPTOP}/v1/conversation/page-new-session`, '/home/me/laptop-app', 'claude']]));
     // The work item opens on laptop.

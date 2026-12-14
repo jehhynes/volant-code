@@ -551,7 +551,7 @@ describe("Codex's conversation adapter", () => {
     expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm3', 'again', [], undefined, expect.any(Function));
   });
 
-  it("drops a kept switch on Undo, refuses a default Codex cannot name, and reports what the thread's settings say it runs", async () => {
+  it("drops a kept switch on Undo, refuses a null effort Codex cannot send, and reports what the thread's settings say it runs", async () => {
     const c = setup();
     const models = c.adapter.models;
 
@@ -572,8 +572,7 @@ describe("Codex's conversation adapter", () => {
     answer();
     expect(await sent).toEqual({ delivery: 'sent' });
     expect(models.pending!(thread())).toBeNull();
-    await expect(models.switch(thread(), { effort: null }, guard)).rejects.toThrow("Codex cannot go back to this model's default effort here; pick an effort.");
-    await expect(models.switch(thread(), { model: { requested: 'default', id: null } }, guard)).rejects.toThrow('Codex names no default model here; pick a model.');
+    await expect(models.switch(thread(), { effort: null }, guard)).rejects.toThrow('Codex cannot clear the effort here; pick an effort.');
     expect(models.running(thread())).toMatchObject({ model: 'gpt-a', effort: null });
     c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { model: 'gpt-b', effort: 'high', serviceTier: 'default', approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } } } });
     expect(models.running(thread())).toEqual({ model: 'gpt-b', effort: 'high', speed: 'standard' });

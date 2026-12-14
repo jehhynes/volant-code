@@ -80,11 +80,11 @@ export class StructuredRunner {
    * under its session ID with `fresh`'s contract (§10.2, revision 12). Refused while another Claude process runs the session (§10.3).
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'requested' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launch: string,
-    fresh?: { contract: string; name: string; model: string | null },
+    fresh?: { contract: string; name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
       return { error: 'The session never started, so it cannot be resumed.' };
@@ -100,7 +100,7 @@ export class StructuredRunner {
     const artifacts = this.ports.held.artifactsDir(session.cwd, session.workItemId);
     const again = fresh !== undefined && !this.ports.transcriptExists(session.cwd, session.nativeSessionId);
     const args = again
-      ? structuredStartArgs({ permissionMode, name: fresh.name, model: fresh.model, effort: session.effort ?? null, contract: fresh.contract, artifacts }, session.nativeSessionId, codeMode)
+      ? structuredStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract: fresh.contract, artifacts }, session.nativeSessionId, codeMode)
       : structuredResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode, session.effort ?? null, resumeModel(session));
     const spawned = await this.ports.held.spawn(this.ports.held.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launch, artifacts, codeMode, 'pipe');
 

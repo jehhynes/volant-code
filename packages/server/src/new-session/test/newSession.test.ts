@@ -137,10 +137,10 @@ describe("the New session form's routes", () => {
     // A model reference wins over the model ID an earlier page sends with it, and keys a repeat.
     expect(await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', model: 'opus-9', modelRef: { follow: 'opus' } })).toMatchObject({ status: 200 });
     expect(created.at(-1)).toMatchObject({ kind: 'session', prompt: 'Newest', model: { follow: 'opus' } });
-    expect((await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', model: 'opus-9', modelRef: 'default' })).status).toBe(409);
+    expect((await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', model: 'opus-9', modelRef: { id: 'opus-9' } })).status).toBe(409);
     expect((await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', model: 'opus-9' })).status).toBe(409);
     // Bad fields, a harness that is not registered, a missing or relative folder and the flow's refusal create nothing.
-    for (const bad of [{ model: ' ' }, { model: 'm'.repeat(201) }, { modelRef: { id: ' ' } }, { modelRef: 'opus' }, { modelRef: { follow: 'f'.repeat(201) } }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
+    for (const bad of [{ model: ' ' }, { model: 'm'.repeat(201) }, { modelRef: { id: ' ' } }, { modelRef: 'opus' }, { modelRef: 'default' }, { modelRef: { follow: 'f'.repeat(201) } }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
       expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, project?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
@@ -374,7 +374,7 @@ describe("the New session form's routes", () => {
     expect(await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: { follow: 'gpt' } })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-3' } });
     expect(made.at(-1)).toEqual(['codex', { follow: 'gpt' }]);
     expect(await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: { follow: 'gpt' } })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-3' } });
-    expect((await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: 'default' })).status).toBe(409);
+    expect((await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5', modelRef: { id: 'gpt-5.5' } })).status).toBe(409);
     expect((await ask({ opId: 'r', harness: 'codex', model: 'gpt-5.5' })).status).toBe(409);
     expect(made).toHaveLength(3);
 

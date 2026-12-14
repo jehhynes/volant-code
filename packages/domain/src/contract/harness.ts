@@ -163,7 +163,7 @@ export interface HarnessProgram {
 /** What the server knows of a harness without running it: enough to check settings.json and draw its settings and sessions. */
 export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   settings: HarnessSettings;
-  /** Whether a model name is one of its models, so triage in another harness uses that harness's default model instead. */
+  /** Whether a model name is one of its models, so triage in another harness runs that harness's model in Settings instead. */
   ownsModel(model: string): boolean;
   /** A session of it as the server shows it; it reads the stored session only. */
   view(session: Session): HarnessSessionView;
@@ -304,7 +304,7 @@ export interface ClassifyInput {
   focusIds: string[];
   context: string;
   model: string | null;
-  /** The effort the model takes, or null for its default. */
+  /** The effort the model takes, or null for none. */
   effort: string | null;
   timeoutSeconds: number;
   /** A directory with no project instructions, such as the Volant Code folder. */
@@ -378,9 +378,9 @@ export type StartAction = {
   contract: string;
   name: string;
   permissionMode: PermissionMode;
-  /** The model ID it starts with; null for its harness's default. */
+  /** The model ID it starts with; null only for a resume of a session an older build started on its harness's own model. */
   model: string | null;
-  /** The effort and speed it starts with, from the harness model's own lists; null for the model's defaults. A `standard` speed asks for no faster tier. */
+  /** The effort and speed it starts with, from the harness model's own lists; null where it takes none. A `standard` speed asks for no faster tier. */
   effort: string | null;
   speed: string | null;
   /** The mode it starts in: one of its harness's modes, and for `together`, `structured`, which drives it. */
@@ -482,11 +482,11 @@ export interface SessionRunner {
    * confirm the spawn, which may have run.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'requested' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
     launchId?: string,
-    fresh?: { contract: string; name: string; model: string | null },
+    fresh?: { contract: string; name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }>;
   /** The Code Mode runner only: a new launch ID for a resume, which the server stores before the spawn. */
   newLaunchId?(): string;
@@ -548,11 +548,6 @@ export interface TitleReader {
 /** What a resume of a session starts with from its work item, as its start had them. */
 export interface ResumeLaunch {
   permissionMode: PermissionMode;
-  /**
-   * The model a promptless session's fresh start takes: the one the session launched with, or for a session from before choices were recorded,
-   * the work item's or the default one. A resume passes none, so the CLI keeps the session's.
-   */
-  model: string | null;
   /** The holder's label for the session. */
   label: string;
   /** The session's report contract. */

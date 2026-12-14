@@ -36,6 +36,7 @@ const BY_HAND = { projectKey: 'p', playbook: 'ops:review', repo: 'app' };
 function settingsOf(schedules: Record<string, unknown>): Settings {
   const file = {
     sessions: { concurrency: 2 },
+    harnesses: { claude: { model: 'claude-opus-5-5' } },
     projects: { p: { name: 'Pilot' } },
     repos: [
       { name: 'app', folder: 'D:/git/app', projectKey: 'p' },

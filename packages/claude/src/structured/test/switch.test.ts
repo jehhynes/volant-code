@@ -127,7 +127,7 @@ async function setup(patch: Partial<Session> = {}, options: { roster?: Array<{ s
     holder: async () => ({ holder: host.access() }),
     sessions,
     runner,
-    launch: () => ({ permissionMode: 'auto', model: null, label: 'Task 1', contract: 'Report.', name: 'Task 1' }),
+    launch: () => ({ permissionMode: 'auto', label: 'Task 1', contract: 'Report.', name: 'Task 1' }),
     roster: async () => options.roster ?? [{ sessionId: 'native-1', pid: 900 }],
     send: (event) => {
       sent.push(event);
@@ -637,7 +637,7 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
     const one = await setup({ promptless: true });
 
     expect(await one.run()).toBeNull();
-    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1', model: null });
+    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1' });
   });
 
   it('starts a promptless session restarted in its mode on the model recorded once the restart began, and notes no mode switch', async () => {
@@ -646,9 +646,9 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
 
     // The record names the new model from the begun step on, as the server's `model-switched` writes it then.
     ports.session = () => (one.steps.length === 0 ? one.stored() : { ...one.stored()!, launched: 'claude-sonnet-5' });
-    ports.launch = (session) => ({ permissionMode: 'auto', model: session.launched ?? null, label: 'Task 1', contract: 'Report.', name: 'Task 1' });
     expect(await one.run({ to: 'terminal' })).toBeNull();
-    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1', model: 'claude-sonnet-5' });
+    expect(one.runner.resumeHeld.mock.calls[0]![0]).toMatchObject({ launched: 'claude-sonnet-5' });
+    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1' });
     expect(one.steps.at(-1)).toMatchObject({ step: 'done', restart: true });
   });
 

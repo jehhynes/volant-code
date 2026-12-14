@@ -240,7 +240,7 @@ describe("a session's active modes", () => {
     });
 
     const shown = async (harness: string) => {
-      const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${harness}`, folder: temp.home, harness, prompt: 'Tidy up' });
+      const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${harness}`, folder: temp.home, harness, model: `${harness}-1`, prompt: 'Tidy up' });
       const workItemId = (made.body as { workItemId: number }).workItemId;
       const sessionId = await vi.waitFor(() => {
         const session = app.store.sessions.sessionsFor(workItemId).find((one) => one.state === 'waiting');
@@ -285,7 +285,7 @@ describe("a session's active modes", () => {
     const page = app.page!.opened(false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
-    await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-odd', folder: temp.home, harness: 'odd', prompt: 'Tidy up' });
+    await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-odd', folder: temp.home, harness: 'odd', model: 'odd-1', prompt: 'Tidy up' });
 
     const warned = (line: string) => /^Harness odd showed session s1 in modes it does not declare: /.test(line);
 
@@ -304,7 +304,7 @@ describe('switching and interrupting from the page', () => {
 
     closers.push(() => app.windowClosed!(page));
 
-    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${harness}`, folder: temp.home, harness, prompt: 'Tidy up', ...body });
+    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${harness}`, folder: temp.home, harness, model: `${harness}-1`, prompt: 'Tidy up', ...body });
     const workItemId = (made.body as { workItemId: number }).workItemId;
     const sessionId = await vi.waitFor(() => {
       const session = app.store.sessions.sessionsFor(workItemId).find((one) => one.state === 'waiting');
@@ -472,7 +472,7 @@ describe('switching and interrupting from the page', () => {
     expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch: before, to: { model: { id: 'm-2' }, effort: 'low' }, interruptsTurn: true })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false interrupts`]);
     // Nothing is recorded before the stop begins, so a refused restart leaves the session's choice as it was.
-    expect(recorded).toEqual([null]);
+    expect(recorded).toEqual(['swap-1']);
 
     const after = app.store.sessions.session(sessionId)!;
 
@@ -490,10 +490,10 @@ describe('switching and interrupting from the page', () => {
     const page = app.page!.opened(false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'k', folder: temp.home, harness: 'kite', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 400 });
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, harness: 'swap', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'k', folder: temp.home, harness: 'kite', model: 'kite-1', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 400 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, harness: 'swap', model: 'swap-1', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 200 });
     // The same opId with another mode is another request.
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, harness: 'swap', prompt: 'Tidy up', mode: 'structured' })).toMatchObject({ status: 409 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 's', folder: temp.home, harness: 'swap', model: 'swap-1', prompt: 'Tidy up', mode: 'structured' })).toMatchObject({ status: 409 });
     await vi.waitFor(() => expect(calls.prepared).toEqual(['swap terminal']));
   });
 });

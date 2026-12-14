@@ -139,6 +139,9 @@ export function runningSession(app: { services: Services; store: Store }, cwd: s
   return id;
 }
 
+/** Claude's model as settings name it, so detection fills in none while a test reads or writes settings.json. */
+export const CHOSEN = { claude: { model: 'claude-opus-5-5', effort: 'medium' } };
+
 /** The project `inProject` puts settings in. */
 export const TEST_PROJECT = { key: 'p', name: 'Test project' };
 

@@ -9,7 +9,6 @@ import type { Registry } from '@volant/shared/registry';
 import { artifactsDir } from '@volant/core/folders/paths';
 import { launchOptions, sessionName } from '@volant/domain/transitions/sessionStart';
 import { playbookHarness } from '@volant/domain/transitions/starts';
-import { launchedId } from '@volant/domain/harnesses/models';
 import { checkModes, harnessValues } from '@volant/domain/harnesses/harness';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
 import type { HolderLookup } from '@volant/holder';
@@ -104,14 +103,10 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
       const playbook = item.playbook === null ? null : (playbooks.get(item.playbook) ?? null);
       // As at its start (startSession), a session in another harness than the work item's takes neither its playbook's options nor its model.
       const native = session.harness === playbookHarness(settings, playbooks, item);
-      const defaults = launchOptions(settings, native ? playbook : null, session.kind, session.harness, deps.harnesses.get(session.harness)?.settings);
+      const options = launchOptions(settings, native ? playbook : null, session.kind, session.harness, deps.harnesses.get(session.harness)?.settings);
       const name = sessionName(session.kind, item, store.work.ticket(item.ticketId)!);
 
-      // A session that recorded its choice starts again with the model it launched with; one from before that, with today's.
-      // Its reference, with no list read here, launches a pinned ID and leaves a followed family to the harness's default.
-      const model = session.requested != null ? (session.launched ?? null) : launchedId((native && playbook === null ? item.model : null) ?? defaults.model ?? 'default', []);
-
-      return { permissionMode: defaults.permissionMode, model, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
+      return { permissionMode: options.permissionMode, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
     },
     contract: (session) => deps.reports.sessionContract(session),
     // The conversation rules, with the lines of the session's harness.

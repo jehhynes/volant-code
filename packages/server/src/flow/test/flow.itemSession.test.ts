@@ -161,6 +161,16 @@ describe("New session in this work item… in a work item", () => {
     expect(off.store.sessions.session(running)!.state).toBe('running');
   });
 
+  it('refuses a new session with no model to launch before it stops a session in a turn', () => {
+    const h = new Rig();
+    const { task: running } = developed(h);
+
+    h.act({ type: 'state-observed', sessionId: running, state: 'running', detail: null });
+    h.modelLists.set('claude', { from: 'catalog', at: 0, providers: [], models: [] });
+    expect(h.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', model: { follow: 'mythos' } })).toEqual({ actions: [], refused: 'No listed model is the newest mythos. Choose another model, then Retry.' });
+    expect(h.store.sessions.session(running)!.state).toBe('running');
+  });
+
   it("leaves the work item to the current session when a replaced one's start result or usage limit arrives late", () => {
     const h = new Rig();
     const { task } = developed(h);

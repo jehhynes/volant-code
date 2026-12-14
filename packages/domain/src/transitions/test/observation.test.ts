@@ -140,8 +140,9 @@ describe('a switch of the model a harness took', () => {
     const switched = modelSwitched(session({ launchId: 'L1' }), { type: 'model-switched', sessionId: 's1', launchId: 'L1', to: { model: { requested: { follow: 'sonnet' }, id: 'sonnet' }, effort: null }, resolved: 'claude-sonnet-5-5' });
 
     expect(switched.steps).toEqual([{ type: 'session', sessionId: 's1', patch: { requested: { follow: 'sonnet' }, launched: 'sonnet', effort: null } }]);
-    expect(sessionLine(switched.fact!, names, 0).text).toBe('Session 3 switched to Sonnet 5.5, effort default from its next turn');
-    expect(sessionLine({ type: 'model-switched', model: null, speed: 'priority' }, names, 0).text).toBe('Session 3 switched to its default model, speed priority from its next turn');
+    expect(sessionLine(switched.fact!, names, 0).text).toBe('Session 3 switched to Sonnet 5.5 from its next turn');
+    // An older build's record of the harness's own model names only what it did name.
+    expect(sessionLine({ type: 'model-switched', model: null, speed: 'priority' }, names, 0).text).toBe('Session 3 switched to speed priority from its next turn');
   });
 
   it('changes nothing for a session gone or running under another launch', () => {

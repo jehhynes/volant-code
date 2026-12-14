@@ -14,7 +14,7 @@ export const SCHEDULE_PERIODS = ['day', 'week', 'month'] as const;
 export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 
 /** `models.default`'s keys. `harness`'s choices are the registered harnesses. */
-export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label: 'Default harness', type: 'select', help: 'The harness playbook and ad-hoc sessions run in.' }];
+export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label: 'Harness', type: 'select', help: 'The harness playbook and ad-hoc sessions run in.' }];
 
 /** `models`' own keys besides `default`. */
 export const MODELS_FIELDS: readonly Field[] = [
@@ -25,7 +25,7 @@ export const MODELS_FIELDS: readonly Field[] = [
     default: 'newest',
     options: ['newest', 'every'],
     optionLabels: { newest: 'Newest of each family', every: 'Every generation' },
-    help: "Image models and each harness's hidden models never show. A hidden model still runs where a playbook or a default names it.",
+    help: "Image models and each harness's hidden models never show. A hidden model still runs where a setting names it.",
   },
 ];
 
@@ -50,17 +50,16 @@ export const SESSIONS_FIELDS: readonly Field[] = [
 ];
 
 export const TRIAGE_FIELDS: readonly Field[] = [
-  { key: 'harness', label: 'Harness', type: 'text', help: 'The harness triage runs in; empty for the default harness.', default: '' },
+  { key: 'harness', label: 'Harness', type: 'text', help: 'The harness triage runs in; empty for the one in Harnesses and models.', default: '' },
   {
     key: 'model',
     label: 'Harness and model',
     type: 'model',
-    help: "The harness and model triage runs with. Left as the default, triage runs in the default harness with that harness's own default model, not its session settings.",
+    help: 'The harness and model triage runs with. Each part left unset takes the harness, model and effort in Harnesses and models.',
     default: '',
-    hint: "The harness's default",
     companions: { harness: 'harness', effort: 'effort' },
   },
-  { key: 'effort', label: 'Effort', type: 'text', default: '', hint: "The model's default" },
+  { key: 'effort', label: 'Effort', type: 'text', default: '' },
   { key: 'concurrency', label: 'Triage concurrency', type: 'integer', help: 'At least 1. A triage waits while this many run.', default: 2, min: 1 },
   { key: 'timeoutSeconds', label: 'Triage timeout', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
 ];

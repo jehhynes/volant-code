@@ -124,7 +124,7 @@ export interface CodexConversationDeps {
 /** A switch as a `turn/start` carries it: the model's ID, the effort, and the service tier, null for the standard one (M193). */
 export function turnOverrides(to: ModelSwitch): TurnOverrides {
   return {
-    ...(to.model?.id == null ? {} : { model: to.model.id }),
+    ...(to.model === undefined ? {} : { model: to.model.id }),
     ...(to.effort == null ? {} : { effort: to.effort }),
     ...(to.speed === undefined ? {} : { serviceTier: to.speed === null || to.speed === STANDARD_SPEED ? null : to.speed }),
   };
@@ -188,9 +188,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     },
     pending: (session) => this.#pendingSwitch(session)?.to ?? null,
     switch: (session, to) => {
-      // Codex takes no null model or effort (M193): a default it cannot name stays as it is.
-      if (to.model !== undefined && to.model.id === null) return Promise.reject(new Error('Codex names no default model here; pick a model.'));
-      if (to.effort === null) return Promise.reject(new Error("Codex cannot go back to this model's default effort here; pick an effort."));
+      // Codex takes no null effort (M193).
+      if (to.effort === null) return Promise.reject(new Error('Codex cannot clear the effort here; pick an effort.'));
 
       const before = this.#pendingSwitch(session)?.to ?? {};
 

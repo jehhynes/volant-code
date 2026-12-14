@@ -233,15 +233,15 @@ describe('a switch of a structured leg’s model and effort (M192)', () => {
     expect(heard).toEqual([[{ model: { requested: { follow: 'sonnet' }, id: 'sonnet' }, effort: null }, 'claude-sonnet-5-5']]);
   });
 
-  it("names the harness default as \"default\", and refuses with Claude's reason, leaving what it did not take unheard", async () => {
+  it("sends the model's ID, and refuses with Claude's reason, leaving what it did not take unheard", async () => {
     const asked: Record<string, unknown>[] = [];
     const one = await switching({
       set_model: (request) => (asked.push(request), { subtype: 'error', error: 'Unable to validate model', error_code: 'check_failed' }),
     });
     const heard: unknown[] = [];
 
-    await expect(one.input.switchModel(one.stored(), { model: { requested: 'default', id: null } }, guard(), (...args) => heard.push(args))).rejects.toThrow('Claude refused its default model: Unable to validate model (check_failed)');
-    expect(asked).toEqual([{ subtype: 'set_model', model: 'default' }]);
+    await expect(one.input.switchModel(one.stored(), { model: { requested: { follow: 'mythos' }, id: 'claude-mythos-5-2' } }, guard(), (...args) => heard.push(args))).rejects.toThrow('Claude refused claude-mythos-5-2: Unable to validate model (check_failed)');
+    expect(asked).toEqual([{ subtype: 'set_model', model: 'claude-mythos-5-2' }]);
     expect(heard).toEqual([]);
   });
 

@@ -4,6 +4,7 @@ import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '@volant/shared/models';
 import { modelName, STANDARD_SPEED } from '@volant/shared/models';
+import { launchedId, levelOn, pickedRef } from '@volant/domain/harnesses/models';
 
 /** A harness the selector may choose: its mark, status, a warning it is offered with, and its model list with Models shown applied. */
 export interface PickerHarness {
@@ -31,34 +32,11 @@ export interface PickerGroup {
   readonly rows: readonly PickerRow[];
 }
 
-/** Each family's newest model in a list, by family: the first non-alias entry, since a module lists each family newest first. */
-function newestByFamily(models: readonly ShownModel[]): Map<string, string> {
-  const newest = new Map<string, string>();
-
-  for (const model of models) {
-    if (model.family !== undefined && model.alias !== true && !newest.has(model.family)) newest.set(model.family, model.id);
-  }
-
-  return newest;
-}
-
-/** What picking `model` stores: following its family while it is that family's newest, else its ID. */
-export function refOf(model: Pick<ShownModel, 'id' | 'family'>, models: readonly ShownModel[]): ModelRef {
-  return model.family !== undefined && newestByFamily(models).get(model.family) === model.id ? { follow: model.family } : { id: model.id };
-}
-
-/** The listed model a reference runs on in `models`: the entry of its ID, its family's newest, or the harness's default. */
+/** The listed model a reference runs on in `models`, as a start launches it (`launchedId`); undefined for none or one the list lacks. */
 export function modelOf(ref: ModelRef | undefined, models: readonly ShownModel[]): ShownModel | undefined {
-  if (ref === undefined || ref === 'default') return models.find((one) => one.isDefault);
-  if ('id' in ref) {
-    const entry = models.find((one) => one.id === ref.id);
+  const id = ref === undefined ? null : launchedId(ref, models);
 
-    return entry?.alias === true ? models.find((one) => one.family === entry.family && one.alias !== true) : entry;
-  }
-
-  const id = newestByFamily(models).get(ref.follow);
-
-  return id === undefined ? undefined : models.find((one) => one.id === id);
+  return models.find((one) => one.id === id);
 }
 
 /**
@@ -70,7 +48,7 @@ export function pickerGroups(harness: PickerHarness): PickerGroup[] {
 
   const { list } = harness;
   const providers = new Map(list.providers.map((one) => [one.id, one.label]));
-  const rows = list.models.filter((model) => model.alias !== true && model.shown).map((model) => ({ model, ref: refOf(model, list.models) }));
+  const rows = list.models.filter((model) => model.alias !== true && model.shown).map((model) => ({ model, ref: pickedRef(model, list.models) }));
   const order = [...new Set(rows.map((row) => row.model.provider ?? 'other'))];
 
   if (order.length <= 1) return rows.length === 0 ? [] : [{ provider: null, rows }];
@@ -82,7 +60,7 @@ export function pickerGroups(harness: PickerHarness): PickerGroup[] {
 
 /**
  * The choice after picking `model` in `harness`: the harness and model replaced; the effort and speed kept only where the new model takes them,
- * else left to inherit.
+ * else left to the model's listed ones.
  */
 export function picked(value: ModelPreference, harness: string, ref: ModelRef, model: Pick<ShownModel, 'efforts' | 'speeds'>): ModelPreference {
   const keeps = (level: string | undefined, levels: readonly string[]): level is string => level !== undefined && levels.includes(level);
@@ -105,44 +83,38 @@ export function speedLabel(speed: string, model: Pick<ShownModel, 'speedLabels'>
   return speed === STANDARD_SPEED ? 'Standard' : (model?.speedLabels?.[speed] ?? capital(speed));
 }
 
-/** What a choice shows in its field: its harness, the model's name, and its effort and speed after it, such as "Opus 5.5 · High · Fast". */
+/** What a choice shows in its field: its harness, the model's name, and the effort and speed it runs at, such as "Opus 5.5 · High · Fast". */
 export interface ChoiceText {
   readonly harness: PickerHarness | undefined;
   readonly model: string;
-  /** "High · Fast", empty when neither is set. */
+  /** "High · Fast": the effort and a speed other than the standard one it runs at (`levelOn`); empty with neither. */
   readonly levels: string;
   /** Why the chosen model cannot run as listed, such as "Not in Models shown"; null when it shows. */
   readonly note: string | null;
 }
 
-/** How a model choice reads, in `harnesses`, with `fallback` naming the harness when the choice names none. */
-export function choiceText(value: ModelPreference, harnesses: readonly PickerHarness[], fallback?: string): ChoiceText {
-  const id = value.harness ?? fallback;
-  const harness = harnesses.find((one) => one.id === id);
-  const models = harness?.list?.models ?? [];
+/** How a model choice reads, in `harnesses`; with `speeds` false, as triage, which keeps none, it names no speed. */
+export function choiceText(value: ModelPreference, harnesses: readonly PickerHarness[], speeds = true): ChoiceText {
+  const harness = harnesses.find((one) => one.id === value.harness);
+  const list = harness?.list ?? null;
+  const models = list?.models ?? [];
   const ref = value.model;
   const model = modelOf(ref, models);
-  const name = harness?.mark.label ?? id ?? '';
-  // A harness's default reads as the model it resolves to, where the list names one.
-  const label =
-    ref === undefined || ref === 'default'
-      ? model === undefined
-        ? `${name}'s default`
-        : model.label
-      : 'follow' in ref
-        ? (model?.label ?? `Newest ${capital(ref.follow)}`)
-        : (models.find((one) => one.id === ref.id)?.label ?? modelName(ref.id));
-  const levels = [value.effort === undefined ? null : effortLabel(value.effort), value.speed === undefined ? null : speedLabel(value.speed, model)].filter((one) => one !== null).join(' · ');
+  const name = harness?.mark.label ?? value.harness ?? '';
+  const label = ref === undefined ? 'Choose a model' : (model?.label ?? ('follow' in ref ? `Newest ${capital(ref.follow)}` : modelName(ref.id)));
+  const effort = ref === undefined ? null : levelOn('effort', value.effort, model, list);
+  const speed = ref === undefined || !speeds ? null : levelOn('speed', value.speed, model, list);
+  const levels = [effort === null ? null : effortLabel(effort), speed === null || speed === STANDARD_SPEED ? null : speedLabel(speed, model)].filter((one) => one !== null).join(' · ');
   const note =
     harness?.unavailable !== undefined
       ? harness.unavailable
-      : ref === undefined || ref === 'default' || harness?.list == null
+      : list === null
         ? null
-        : model === undefined
-          ? `Not listed by ${name}`
-          : 'id' in ref && models.find((one) => one.id === ref.id)?.alias === true
-            ? null
-            : model.shown
+        : ref === undefined
+          ? 'No model is chosen'
+          : model === undefined
+            ? `Not listed by ${name}`
+            : model.shown || ('id' in ref && models.some((one) => one.id === ref.id && one.alias === true))
               ? null
               : 'Not in Models shown';
 

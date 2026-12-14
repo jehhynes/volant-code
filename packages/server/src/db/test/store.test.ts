@@ -512,11 +512,37 @@ describe('Store', () => {
 
     store.work.updateWorkItem(id, { model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high', speed: 'fast' } });
     expect(store.work.workItem(id)).toMatchObject({ model: { follow: 'opus' }, startChoice: { harness: 'codex', model: { id: 'gpt-9' }, effort: 'high', speed: 'fast' } });
-    store.work.updateWorkItem(id, { model: 'default', startChoice: { model: 'default' } });
-    expect(store.work.workItem(id)).toMatchObject({ model: 'default', startChoice: { model: 'default' } });
     store.work.updateWorkItem(id, { model: null, startChoice: null });
     expect(store.work.workItem(id)).toMatchObject({ model: null, startChoice: null });
     store.close();
+  });
+
+  it('migrates a database at version 135, clearing the "default" an older build stored for the harness\'s own model', () => {
+    const path = join(dir, 'volant.db');
+    const store = Store.open(path);
+    const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const { id } = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'unstarted', createdAt: 1 } as never);
+    const second = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: 'k2', ref: '#k2', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const other = store.work.insertWorkItem({ ticketId: second.id, playbook: null, status: 'unstarted', createdAt: 2 } as never);
+
+    store.sessions.insertSession({ workItemId: id, kind: 'task', harness: 'claude', shortId: null, cwd: 'C:/r', stateAt: 1, startedAt: 1, released: false, id: 's1', nativeSessionId: null, state: 'ended', retiredIds: [] } as never);
+    store.work.updateWorkItem(other.id, { model: { id: 'opus' }, startChoice: { harness: 'codex', model: { follow: 'gpt' } } });
+    store.close();
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`UPDATE sessions SET requested = '"default"', launched = NULL WHERE id = 's1';
+      UPDATE workItems SET model = '"default"', startChoice = '{"harness":"claude","model":"default","effort":"high"}' WHERE id = ${id};
+      PRAGMA user_version = 135;`);
+    raw.close();
+
+    const reopened = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect(reopened.sessions.session('s1')).toMatchObject({ requested: null, launched: null });
+    expect(reopened.work.workItem(id)).toMatchObject({ model: null, startChoice: { harness: 'claude', effort: 'high' } });
+    expect(reopened.work.workItem(id)!.startChoice).not.toHaveProperty('model');
+    // Any other model stays as it was.
+    expect(reopened.work.workItem(other.id)).toMatchObject({ model: { id: 'opus' }, startChoice: { harness: 'codex', model: { follow: 'gpt' } } });
+    reopened.close();
   });
 
   it('opens a database at the current version as it is', () => {
@@ -552,7 +578,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 135. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 136. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -568,8 +594,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 135. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [136, 'The database is schema version 136, and this build needs version 135. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 136. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [137, 'The database is schema version 137, and this build needs version 136. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -591,17 +617,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 135\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 136\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-135 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-136 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 135, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 136, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

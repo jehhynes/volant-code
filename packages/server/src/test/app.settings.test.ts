@@ -23,7 +23,7 @@ import { openStream, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/routeHandler.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, routeOf, pageRoute, toggleSource, temp, closers, noCli, writeSettings, start, inProject, TEST_PROJECT } from './appFixtures.js';
+import { useAppHome, routeOf, pageRoute, toggleSource, temp, closers, noCli, writeSettings, start, inProject, TEST_PROJECT, CHOSEN } from './appFixtures.js';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -135,17 +135,17 @@ describe('createServerApp', () => {
       const release = gate('slow');
       const logs: string[] = [];
       const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
-      writeSettings({});
+      writeSettings({ harnesses: CHOSEN });
       const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
       closers.push(() => app.close());
       const frames: string[] = [];
       const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
       app.conversation!(app.page!.opened(), (frame) => frames.push(frame));
-      writeSettings({ plugins: slow, sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+      writeSettings({ harnesses: CHOSEN, plugins: slow, sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
       // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one's import ends before it.
-      writeSettings({ playbooks: { 'dev:triage': triage } });
+      writeSettings({ harnesses: CHOSEN, playbooks: { 'dev:triage': triage } });
       release();
       await until(() => (stage('slow') === 'imported' ? true : null));
       await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
@@ -161,7 +161,7 @@ describe('createServerApp', () => {
     it('checks a save against the sources that are on once the draft plugin has imported', async () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
-      writeSettings({ sources: { zoho: { orgId: '1' } } });
+      writeSettings({ harnesses: CHOSEN, sources: { zoho: { orgId: '1' } } });
       const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
@@ -198,14 +198,14 @@ describe('createServerApp', () => {
   });
 
   it("writes the list header auto-start switch to the project's autoStart in settings.json, keeping its other keys, and puts it in force", async () => {
-    writeSettings({ triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } });
+    writeSettings({ harnesses: CHOSEN, triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } });
     const app = await start();
     const autoStart = () => (app.services.snapshot() as Snapshot).autoStart;
     const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
 
     expect(autoStart()).toBe(true);
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
-    expect(file()).toEqual({ triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } });
+    expect(file()).toEqual({ harnesses: CHOSEN, triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } });
     await until(() => (autoStart() === false ? true : null));
 
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -213,12 +213,12 @@ describe('createServerApp', () => {
   });
 
   it('writes the auto-start switch to sessions.autoStart while settings.json names no project', async () => {
-    writeSettings({});
+    writeSettings({ harnesses: CHOSEN });
     const app = await start();
     const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
 
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
-    expect(file()).toEqual({ sessions: { autoStart: false } });
+    expect(file()).toEqual({ harnesses: CHOSEN, sessions: { autoStart: false } });
     await until(() => ((app.services.snapshot() as Snapshot).autoStart === false ? true : null));
   });
 
@@ -317,7 +317,7 @@ describe('createServerApp', () => {
   });
 
   it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {
-    writeSettings({});
+    writeSettings({ harnesses: CHOSEN });
     const app = await start();
     const playbook = { description: 'Build it', reports: ['done'], template: 'Build {{ticket.title}}.' };
     const read = async () => (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string | null; value: unknown }; sourceKinds: string[]; inUse: Record<string, number> };
@@ -325,7 +325,7 @@ describe('createServerApp', () => {
 
     const first = await read();
 
-    expect(first.settings.value).toEqual({});
+    expect(first.settings.value).toEqual({ harnesses: CHOSEN });
     expect('playbooks' in first).toBe(false);
     expect(first.sourceKinds).toEqual(['github', 'zoho']);
     expect((first as unknown as { sourceLabels: unknown }).sourceLabels).toEqual({ github: 'GitHub', zoho: 'Zoho Desk' });
@@ -348,7 +348,7 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: { ...value, playbooks: { 'dev:develop': { ...playbook, projectKey: TEST_PROJECT.key, reports: ['nope'] } } }, version: first.settings.version })).toMatchObject({ status: 409 });
-    expect(file()).toEqual({});
+    expect(file()).toEqual({ harnesses: CHOSEN });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
     expect(file()).toEqual(value);
     await until(() => ((app.services.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
