@@ -648,7 +648,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
         <div class="settings-card">
           {rows}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
-          {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
+          {section.block === 'links' ? <LinksBlock links={view.links} on={on} name={(key) => projectLook(state, key).name} /> : null}
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock joins={joinable(state)} on={on} /> : null}
           {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}

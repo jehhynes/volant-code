@@ -82,11 +82,13 @@ export function Errors({ errors }: { errors: readonly string[] }) {
 export function FieldRow({ field: shown, view, on }: { field: FieldView; view: View; on: Handlers }) {
   const { field } = shown;
   const id = inputId(field.path);
+  // Required shows only where the operator must act: while the field is empty or has an error.
+  const required = field.required === true && (shown.text === '' || shown.errors.length > 0);
 
   if (field.kind === 'boolean') {
     return (
       <div class="settings-row boolean" data-path={field.path}>
-        <SwitchRow id={id} label={field.label} required={field.required === true} help={field.help} checked={shown.checked} disabled={false} onChange={(checked) => on.edit(field, '', checked)} />
+        <SwitchRow id={id} label={field.label} required={required} help={field.help} checked={shown.checked} disabled={false} onChange={(checked) => on.edit(field, '', checked)} />
         {shown.errors.length === 0 ? null : (
           <div class="settings-row-errors">
             <Errors errors={shown.errors} />
@@ -99,7 +101,7 @@ export function FieldRow({ field: shown, view, on }: { field: FieldView; view: V
   // The swatches are a radio group its caption names, with no one control for a label.
   return (
     <div class={`settings-row ${field.kind}`} data-path={field.path}>
-      <Caption id={id} label={field.label} help={field.help} {...(field.kind === 'color' ? {} : { labelFor: id })} required={field.required === true} />
+      <Caption id={id} label={field.label} help={field.help} {...(field.kind === 'color' ? {} : { labelFor: id })} required={required} />
       <div class="settings-input">
         <Input shown={shown} id={id} typed={view.typing.get(field.path)} on={on} />
       </div>

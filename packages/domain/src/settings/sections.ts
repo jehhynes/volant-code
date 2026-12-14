@@ -32,7 +32,7 @@ export const MODELS_FIELDS: readonly Field[] = [
     type: 'select',
     default: 'newest',
     options: ['newest', 'every'],
-    optionLabels: { newest: 'Newest generation of each family', every: 'Every generation' },
+    optionLabels: { newest: 'Newest of each family', every: 'Every generation' },
     help: "Image models and each harness's hidden models never show. A hidden model still runs where a playbook or a default names it.",
   },
 ];

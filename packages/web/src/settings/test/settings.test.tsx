@@ -676,7 +676,8 @@ describe('Settings on the web page', () => {
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
     await settle();
     expect(block().querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
-    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter https://pc.tail.ts.net and this code, or enter the code on the General page of acme in its Settings:");
+    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter this address and code, or enter the code on the General page of acme in its Settings:");
+    expect(block().querySelector('.pair .copy-value-text')?.textContent).toBe('https://pc.tail.ts.net');
 
     answers['link-revoke'] = { status: 200, body: { revoked: 1 } };
     answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };

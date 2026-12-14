@@ -143,7 +143,7 @@ export function SettingsModelField({ state, shown, errors, on }: { state: Editor
   const scope = scopeOf(field.path);
   const harness = scope ?? draftDefaultHarness(state);
   const inherited: Inherited | null =
-    harness === undefined ? null : { label: scope === undefined ? "The default harness's own default" : `${harnessName(state, harness)}'s default`, choice: { harness, model: 'default' } };
+    harness === undefined ? null : { label: `${harnessName(state, harness)}'s default`, choice: { harness, model: 'default' } };
 
   return (
     <ModelRow

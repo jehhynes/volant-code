@@ -192,6 +192,7 @@ describe('Settings › Repositories', () => {
 
     expect([...select.options].map((one) => [one.value, one.title])).toEqual([['', ''], ['acme/app', 'D:/git/app'], ['notes', 'D:/notes']]);
     expect(select.value).toBe('notes');
-    expect(host.querySelector('[data-path="schedules.nightly.repo"] .settings-required')).not.toBeNull();
+    // Chosen, it does not say Required.
+    expect(host.querySelector('[data-path="schedules.nightly.repo"] .settings-required')).toBeNull();
   });
 });

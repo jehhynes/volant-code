@@ -102,8 +102,8 @@ describe('Settings schedules', () => {
     entry('weekly').click();
     await vi.advanceTimersByTimeAsync(0);
 
-    // The fields the server needs say so after their labels, and an example shows as one.
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'RepositoryRequired', 'Runs', 'DayRequired', 'TimeRequired']);
+    // A field the server needs says so after its label only while it is empty, and an example shows as one.
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Playbook', 'Repository', 'Runs', 'Day', 'Time']);
     expect(control<HTMLInputElement>('schedules.weekly.at').placeholder).toBe('e.g. 09:00');
     // Only task playbooks run on a schedule.
     expect([...control<HTMLSelectElement>('schedules.weekly.playbook').options].map((one) => one.value)).toEqual(['', 'dev:clean']);
@@ -113,13 +113,13 @@ describe('Settings schedules', () => {
 
     pick('schedules.weekly.every', 'month');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'RepositoryRequired', 'Runs', 'Day of the monthRequired', 'TimeRequired']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Playbook', 'Repository', 'Runs', 'Day of the monthRequired', 'Time']);
     expect(control<HTMLInputElement>('schedules.weekly.day').value).toBe('');
     expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repo: 'r', every: 'month', at: '09:00' });
 
     pick('schedules.weekly.every', '');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['PlaybookRequired', 'RepositoryRequired', 'Runs']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Playbook', 'Repository', 'Runs']);
     expect(checked().schedules['weekly']).toEqual({ playbook: 'dev:clean', repo: 'r' });
 
     // A playbook the file no longer has stays chosen, marked missing.

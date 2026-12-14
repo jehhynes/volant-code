@@ -1,5 +1,6 @@
 import type { LinkCode, LinksView } from '@volant/shared/routes/linkRoutes';
 import { timeAt } from '@volant/shared/time';
+import { CopyValue } from '../../dialogs/copyValue.js';
 import type { Handlers } from '../settingsView.js';
 
 /**
@@ -32,9 +33,9 @@ function ErrorLine({ error }: { error: string | null }) {
 /**
  * Devices' environments that reach this one: each with its machine, its projects and when it last used its pairing, and Revoke; then Pair an
  * environment…. Then the environments this one reaches, each with Forget, and Pair with an environment…, by address and code. Each row's
- * environment ID is its tooltip, since its machine heads it.
+ * environment ID is its tooltip, since its machine heads it. `name` gives a project's name by its key.
  */
-export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
+export function LinksBlock({ links, on, name }: { links: LinkState; on: Handlers; name: (key: string) => string }) {
   const code = links.code;
   const minutes = code === null ? 0 : Math.max(0, Math.ceil((code.expiresAt - Date.now()) / 60_000));
   const grants = links.view?.grants ?? null;
@@ -55,7 +56,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                 <span class="device-name">{one.machine}</span>
                 <span class="device-detail">
                   As {one.login}
-                  {one.projects.length === 0 ? '' : ` · ${one.projects.join(', ')}`} · last used {timeAt(one.usedAt, Date.now())}
+                  {one.projects.length === 0 ? '' : ` · ${one.projects.map(name).join(', ')}`} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
               <button type="button" class="dialog-button danger" title="End this environment's pairing, so its notices are refused" disabled={links.busy} onClick={() => on.revokeEnvironment(one.environment)}>
@@ -71,9 +72,10 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
       {code === null ? null : (
         <div class="pair" data-key="link-code">
           <p class="settings-help">
-            On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter https://{code.host} and this code
-            {code.projects.length === 0 ? '' : `, or enter the code on the General page of ${code.projects.join(', ')} in its Settings`}:
+            On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter this address and code
+            {code.projects.length === 0 ? '' : `, or enter the code on the General page of ${code.projects.map(name).join(', ')} in its Settings`}:
           </p>
+          <CopyValue value={`https://${code.host}`} label="the address" />
           <p class="pair-code">{code.code}</p>
           <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
         </div>
@@ -89,7 +91,7 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                 <span class="device-name">{new URL(one.address).hostname.split('.')[0]}</span>
                 <span class="device-detail">
                   {one.address}
-                  {one.projects.length === 0 ? '' : ` · ${one.projects.join(', ')}`} · paired {timeAt(one.pairedAt, Date.now())}
+                  {one.projects.length === 0 ? '' : ` · ${one.projects.map(name).join(', ')}`} · paired {timeAt(one.pairedAt, Date.now())}
                 </span>
               </span>
               <button type="button" class="dialog-button danger" title="Forget this pairing: this environment no longer relays pairing codes from it or sends it notices" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
