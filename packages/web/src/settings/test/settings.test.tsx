@@ -89,6 +89,7 @@ describe('Settings on the web page', () => {
     box.value = text;
     box.dispatchEvent(new Event('input', { bubbles: true }));
   };
+  const leave = (path: string) => field(path).dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
   const texts = (selector: string) => [...host.querySelectorAll(selector)].map((node) => node.textContent);
   const headings = () => [...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent);
   const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((one) => one.textContent?.trim() === label)!;
@@ -297,14 +298,21 @@ describe('Settings on the web page', () => {
     await settle(1);
     expect(named('page-settings-check')).toHaveLength(1);
     expect(named('page-settings-check')[0]!.body['settings']).toEqual({ sessions: { nodePath: 'node', concurrency: 11 } });
-    expect(host.querySelector('[data-path="sessions.concurrency"] .settings-field-error')?.textContent).toBe('sessions.concurrency must be a whole number from 1 to 10.');
+    // While the operator types in the field, its error waits.
+    expect(host.querySelector('[data-path="sessions.concurrency"] .settings-field-error')).toBeNull();
+    expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
+    // Leaving it shows the error, without the setting's path, which the field's label stands for.
+    leave('sessions.concurrency');
+    await settle();
+    expect(host.querySelector('[data-path="sessions.concurrency"] .settings-field-error')?.textContent).toBe('Use a whole number from 1 to 10.');
     expect(host.querySelector('.settings-nav-entry .settings-errors')).not.toBeNull();
     expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes · 1 error');
 
     button('Save').click();
     await settle();
     expect(named('page-settings-save')).toHaveLength(0);
-    expect(texts('.settings-bar .settings-error')).toEqual(['sessions.concurrency must be a whole number from 1 to 10.']);
+    // The page shows the error on its field, so the bar does not list it again.
+    expect(texts('.settings-bar .settings-error')).toEqual([]);
 
     // The next edit drops the bar's errors.
     type('sessions.concurrency', '3');
@@ -402,7 +410,9 @@ describe('Settings on the web page', () => {
     type('web.allowedLogins', ' Alex@Example.com \n\n');
     await settle(CHECK_DELAY_MS);
     expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, web: { tailscale: true, allowedHosts: ['pc.tail.ts.net', 'https://pc'], allowedLogins: ['Alex@Example.com'] } });
-    expect(host.querySelector('[data-path="web.allowedHosts"] .settings-field-error')?.textContent).toBe('web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.');
+    leave('web.allowedHosts');
+    await settle();
+    expect(host.querySelector('[data-path="web.allowedHosts"] .settings-field-error')?.textContent).toBe('Use a list of host names such as pc.tailnet.ts.net, without a port.');
 
     // Emptying a list removes its key.
     type('web.allowedHosts', '');
@@ -1053,13 +1063,13 @@ describe('Settings on the web page', () => {
     await go('triage');
     expect(texts('.settings-page-inner > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     expect(host.querySelector('.settings-toggle')?.getAttribute('aria-expanded')).toBe('true');
-    expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-field-error')?.textContent).toBe('triage.timeoutSeconds must be a whole number of at least 1.');
+    expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-field-error')?.textContent).toBe('Use a whole number of at least 1.');
     // The operator can close it again.
     host.querySelector<HTMLButtonElement>('.settings-toggle')!.click();
     await settle();
     expect(host.querySelector('[data-path="triage.timeoutSeconds"]')).toBeNull();
     await go('advanced');
-    expect(host.querySelector('[data-path="sessions.nodePath"] .settings-field-error')?.textContent).toBe('sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.');
+    expect(host.querySelector('[data-path="sessions.nodePath"] .settings-field-error')?.textContent).toBe('Use a path to node or node.exe with no spaces or shell characters.');
 
     answers['page-settings-read'] = { status: 200, body: config(undefined, { settings: { path: 'C:/s.json', version: null, value: undefined, error: 'Unexpected token } in JSON at position 4' } }) };
     answers['page-settings-check'] = { status: 200, body: { issues: [] } };
@@ -1539,7 +1549,7 @@ describe('Settings on the web page', () => {
 
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Off');
       expect(field<HTMLInputElement>('harnesses.codex.path').value).toBe('relative/codex');
-      expect(texts('[data-path="harnesses.codex.path"] .settings-field-error')).toEqual(['harnesses.codex.path must be a full path.']);
+      expect(texts('[data-path="harnesses.codex.path"] .settings-field-error')).toEqual(['Use a full path.']);
     });
 
     it('on a paired device shows where each program was found but no path, and no local-only field', async () => {
@@ -1888,7 +1898,7 @@ describe('Settings on the web page', () => {
 
     expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Appearance']);
     await go('appearance');
-    expect(texts('[data-path="web.background.dark.blur"] .settings-field-error')).toEqual(['web.background.dark.blur must be a whole number from 0 to 48.']);
+    expect(texts('[data-path="web.background.dark.blur"] .settings-field-error')).toEqual(['Use a whole number from 0 to 48.']);
     expect(host.querySelector('[data-path="web.background.light.blur"] .settings-field-error')).toBeNull();
     // Each block draws its Dim and Blur as sliders only, not also as number fields.
     expect(host.querySelectorAll('[data-path="web.background.light.dim"]')).toHaveLength(1);
@@ -1904,7 +1914,7 @@ describe('Settings on the web page', () => {
     answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.appearance.scheme', 'web.appearance.scheme must be one of system, light, dark.')] } };
     await opened();
     await go('appearance');
-    expect(texts('[data-path="web.appearance.scheme"] .settings-field-error')).toEqual(['web.appearance.scheme must be one of system, light, dark.']);
+    expect(texts('[data-path="web.appearance.scheme"] .settings-field-error')).toEqual(['Use one of system, light, dark.']);
 
     answers['page-settings-check'] = { status: 200, body: { issues: [] } };
     field<HTMLSelectElement>('web.appearance.scheme').value = 'dark';

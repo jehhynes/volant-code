@@ -555,6 +555,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const { [key]: _was, ...rest } = rows[index] ?? {};
 
     rows[index] = key === 'base' && text === '' ? rest : { ...rest, [key]: text };
+    state.typed(`repos[${index}].${key}`);
     state.setDraft(withRepos(value, rows));
     edited();
   };
@@ -586,8 +587,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
 
     if (current.page.startsWith('playbook:')) {
-      if (setPlaybook(current, current.page.slice('playbook:'.length), (playbook) => applyPlaybookField(playbook, field.path, input, checked))) {
+      const name = current.page.slice('playbook:'.length);
+
+      if (setPlaybook(current, name, (playbook) => applyPlaybookField(playbook, field.path, input, checked))) {
         typedPlaybook(field, input);
+        current.typed(`playbooks.${name}.${field.path}`);
         edited();
       }
 
@@ -625,6 +629,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       view.typing.delete(`${schedule}.at`);
     }
 
+    current.typed(field.path);
     current.setDraft(next);
     edited();
   };
@@ -654,6 +659,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     const value = state?.value ?? null;
 
     if (value !== null) {
+      state!.hold(`sources.${kind}`);
       change(setAt(value, `sources.${kind}`, state!.inProject({})), `source:${kind}`);
     }
   };
@@ -666,6 +672,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (made === null) {
       draw();
     } else {
+      // A page such as `playbook:dev:fix` edits the entry `playbooks.dev:fix`, whose errors wait until a field is left or Save is pressed.
+      const colon = made.page.indexOf(':');
+
+      state!.hold(`${made.page.slice(0, colon)}s.${made.page.slice(colon + 1)}`);
       change(made.value, made.page);
     }
   };
@@ -853,6 +863,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         change(setAt(value, `sources.${pressed.argument!}`, undefined), generalPage(state!));
         break;
       case 'add-repo':
+        state!.hold(`repos[${repoEntries(value).length}]`);
         change(withRepos(value, [...repoEntries(value), state!.inProject({ name: '', folder: '' })]), 'repos');
         focusLater(() => [...queryRoot.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].at(-3) ?? null);
         break;
@@ -888,8 +899,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return false;
     }
 
+    current.showAll();
+
     if (current.errors.length > 0) {
-      current.barErrors = current.errors.map((issue) => issue.message);
+      current.barErrors = null;
       draw();
       return false;
     }
@@ -1422,6 +1435,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       (askedFrom?.isConnected === true ? askedFrom : homeControl())?.focus();
     },
   };
+
+  // Leaving a field typed in shows its errors.
+  queryRoot.addEventListener('focusout', () => state?.left() === true && draw(), { signal: deps.signal });
 
   queryRoot.addEventListener('keydown', (event) => {
     if (!view.open || event.defaultPrevented) {

@@ -141,6 +141,9 @@ describe('Settings schedules', () => {
     };
 
     name('weekly');
+    // The name's error waits while it is typed, and shows once the operator leaves the box.
+    expect(host.querySelector('[data-path="new-name"] .settings-field-error')).toBeNull();
+    host.querySelector('#settings-new-name')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     expect(host.querySelector('[data-path="new-name"] .settings-field-error')?.textContent).toBe('A schedule named weekly already exists.');
     name('Nightly');
     press('Create');
@@ -177,18 +180,27 @@ describe('Settings schedules', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }));
     press('Create');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    // An error that names the schedule shows on its first field.
-    expect(host.querySelector('[data-path="schedules.nightly.playbook"] .settings-field-error')?.textContent).toBe('schedules.nightly: playbook and repo are required.');
-    expect(entry('nightly').querySelector('.settings-errors')).not.toBeNull();
+    // The entry just added shows no error, nor counts one, before the operator fills it in.
+    expect(texts('.settings-field-error')).toEqual([]);
+    expect(entry('nightly').querySelector('.settings-errors')).toBeNull();
+    expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
 
     pick('schedules.nightly.every', 'month');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('[data-path="schedules.nightly.day"] .settings-field-error')?.textContent).toBe('schedules.nightly.day must be a whole number from 1 to 31.');
-    expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes · 2 errors');
+    // Leaving a field shows only its own errors; the others still wait.
+    control('schedules.nightly.every').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(texts('.settings-field-error')).toEqual([]);
+    expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
 
+    // Save shows every error, an error that names the schedule on its first field, and saves nothing.
     press('Save');
     await vi.advanceTimersByTimeAsync(0);
     expect(posts.some((one) => one.name === 'page-settings-save')).toBe(false);
-    expect(texts('.settings-bar .settings-error')).toHaveLength(2);
+    expect(host.querySelector('[data-path="schedules.nightly.playbook"] .settings-field-error')?.textContent).toBe('playbook and repo are required.');
+    expect(host.querySelector('[data-path="schedules.nightly.day"] .settings-field-error')?.textContent).toBe('Use a whole number from 1 to 31.');
+    expect(entry('nightly').querySelector('.settings-errors')).not.toBeNull();
+    expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes · 2 errors');
+    // Both show on this page, so the bar lists none.
+    expect(texts('.settings-bar .settings-error')).toEqual([]);
   });
 });

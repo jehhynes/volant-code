@@ -102,7 +102,7 @@ export const SOURCES: SettingsPage = {
       return settingsPage(state, sourceTitle(state, name), sourceFields(state, name), [{ command: 'remove-source', label: 'Remove source', argument: name, danger: true }], notes);
     }
 
-    const { name: typed, touched } = state.newSource;
+    const typed = state.newSource.name;
 
     return {
       ...newPage('New source'),
@@ -111,7 +111,7 @@ export const SOURCES: SettingsPage = {
         help: "Lowercase letters, digits and hyphens. It names the source's tickets, such as widgets-dashboard 63. Create adds the source to settings.json when you save.",
         placeholder: 'widgets-dashboard',
         name: typed,
-        error: typed === '' && !touched ? null : newSourceError(state),
+        error: state.waits('new-source', true) ? null : newSourceError(state),
         kinds: state.config.sourceKinds.map((kind) => ({ value: kind, label: sourceLabel(kind, state.config) })),
         kind: newSourceKind(state),
       },
@@ -119,14 +119,15 @@ export const SOURCES: SettingsPage = {
   },
   create: (state, value) => {
     if (newSourceError(state) !== null) {
-      state.newSource = { ...state.newSource, touched: true };
+      state.show('new-source');
       return null;
     }
 
     const name = state.newSource.name.trim();
     const kind = newSourceKind(state);
 
-    state.newSource = { name: '', kind: '', touched: false };
+    state.newSource = { name: '', kind: '' };
+    state.hold('new-source');
     return { value: setAt(value, `sources.${name}`, state.inProject(kind === name ? {} : { kind })), page: `source:${name}` };
   },
   name: (state, part, text) => {

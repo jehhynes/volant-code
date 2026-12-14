@@ -100,7 +100,10 @@ export function errorField(issue: Issue, paths: readonly string[]): string | nul
   // A project's issue inside a path its page shows, such as managedBy.id, shows there; one on a key no row shows, on its page's first field.
   const project = parts[0] === 'projects' && parts.length >= 2 ? (paths.find((path) => issue.path.startsWith(`${path}.`)) ?? paths.find((path) => path.startsWith(`projects.${parts[1]}.`))) : undefined;
 
-  return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? project ?? null;
+  // A repository's issue shows on its row.
+  const repo = paths.find((path) => path.startsWith('repos[') && issue.path.startsWith(`${path}.`));
+
+  return paths.find((path) => path === issue.path || (entry && path.startsWith(`${issue.path}.`))) ?? project ?? repo ?? null;
 }
 
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
@@ -120,6 +123,73 @@ export function errorPages(state: EditorState): Map<Issue, string | null> {
   }
 
   return pages;
+}
+
+/**
+ * An issue's message for the field that shows it, as what to do, without the settings path it starts with, which the field's label stands
+ * for: `repos[1].name must be lowercase letters…` gives `Use lowercase letters…`, and `playbooks.dev:fix: model must be a model ID…` gives
+ * `Use a model ID…`; a message that says a fact, such as `repos[1].folder: D:/a is not a git checkout's top folder.`, keeps it.
+ */
+export function fieldMessage(issue: Issue): string {
+  const { path, message } = issue;
+  // The issue's path, else the entry above it, as a playbook's issues start with `playbooks.<name>: `.
+  const said = [path, ...[...path.matchAll(/[.[]/g)].map((match) => path.slice(0, match.index)).reverse()].find((one) => message.startsWith(`${one} `) || message.startsWith(`${one}: `));
+
+  if (said === undefined) return message;
+
+  let rest = message.slice(said.length);
+
+  if (rest.startsWith(': ')) {
+    // A rule on the field's key follows the colon, as `playbooks.dev:fix: model must be …`; anything else after it stays as said.
+    const key = path.slice(said.length + 1);
+
+    if (key === '' || !(rest.startsWith(`: ${key} must `) || rest === `: ${key} is required.`)) return rest.slice(2);
+    rest = rest.slice(key.length + 2);
+  }
+
+  const rule = rest.slice(1);
+
+  return rule === 'is required.' ? 'Fill this in.' : rule.startsWith('must be set to ') ? `Set it to ${rule.slice(15)}` : rule.startsWith('must be ') ? `Use ${rule.slice(8)}` : capital(rule.replace(/^must /, ''));
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A settings path in words, such as `Repository 2 › Name` for `repos[1].name`; an entry's name stays as written. */
+function pathWords(path: string): string {
+  const parts = path.split('.');
+  const named = ['sources', 'schedules', 'playbooks', 'projects'].includes(parts[0]!);
+
+  return parts
+    .map((part, index) => {
+      const item = /^(\w+)\[(\d+)\]$/.exec(part);
+
+      if (item !== null) return `${item[1] === 'repos' ? 'Repository' : capital(item[1]!)} ${Number(item[2]) + 1}`;
+
+      // A key such as setupPrompt reads as Setup prompt; a name, as a source's or a label, stays as written.
+      return (index === 1 && named) || !/^[a-z][a-zA-Z]*$/.test(part) ? part : capital(part === 'repos' ? 'repositories' : part.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`));
+    })
+    .join(' › ');
+}
+
+/** An issue no field shows, with its place in words: `Repository 2 › Name: Use lowercase letters…`; a message that does not start with its path stays. */
+function placedText(issue: Issue): string {
+  const message = fieldMessage(issue);
+
+  return message === issue.message ? message : `${pathWords(issue.path)}: ${message}`;
+}
+
+/** The errors on pages other than the one shown, each with its path in words. */
+export function elsewhereErrors(state: EditorState): string[] {
+  const pages = errorPages(state);
+
+  return state.errors
+    .filter((issue) => {
+      const page = pages.has(issue) ? pages.get(issue)! : `playbook:${issue.path.split('.')[1]}`;
+
+      // An error of no page shows on every page.
+      return page !== null && page !== state.page;
+    })
+    .map(placedText);
 }
 
 /** The parts of settings.json a page edits, by which the navigation marks it unsaved. */
@@ -296,8 +366,7 @@ const FIX_BY_HAND = 'Fix the file in an editor; the page reads it again when it 
 /** A New page's title and Create, before its name fields. */
 export const newPage = (title: string): PageView => ({ title, lede: null, buttons: [{ command: 'create', label: 'Create', primary: true }], notes: [], errors: [], message: null, sections: [] });
 
-/** `placed` picks the errors the page shows in its own block, such as Repositories' rows, which are left out of its loose errors. */
-export function settingsPage(state: EditorState, title: string, sections: readonly Section[], buttons: PageButton[], notes: string[], lede: string | null = null, placed: (issue: Issue) => boolean = () => false): PageView {
+export function settingsPage(state: EditorState, title: string, sections: readonly Section[], buttons: PageButton[], notes: string[], lede: string | null = null): PageView {
   const settings = state.config.settings;
   const value = state.value;
 
@@ -317,9 +386,9 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     .filter((issue) => {
       const on = pages.get(issue) ?? null;
 
-      return on === null || (on === state.page && errorField(issue, paths) === null && !placed(issue));
+      return on === null || (on === state.page && errorField(issue, paths) === null);
     })
-    .map((issue) => `${issue.message} Fix it in settings.json: ${settings.path}`);
+    .map((issue) => `${placedText(issue)} Fix it in settings.json: ${settings.path}`);
   const views = sections.map((section) => ({
     heading: section.heading,
     advanced: section.advanced === true,
@@ -328,7 +397,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     ...(section.scheme === undefined ? {} : { scheme: section.scheme }),
     ...(section.project === undefined ? {} : { project: section.project }),
     ...(section.harness === undefined ? {} : { harness: section.harness }),
-    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map((issue) => issue.message))),
+    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((issue) => errorField(issue, paths) === field.path).map(fieldMessage))),
   }));
 
   return { title, lede, buttons, notes, errors: loose, message: null, sections: views };

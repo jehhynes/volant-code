@@ -347,13 +347,13 @@
       {"path": "repos[7].name", "message": "repos[7].name: app is listed twice.", "scope": "file"}
     ],
     "placed": [
-      {"message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": "repos"},
-      {"message": "repos[1].folder must be an absolute path.", "field": null, "page": "repos"},
-      {"message": "repos[3].folder: d:\\b is already listed as app.", "field": null, "page": "repos"},
-      {"message": "repos[4] must be an object with a name and a folder.", "field": null, "page": "repos"},
-      {"message": "repos[5].extra is not a setting.", "field": null, "page": "repos"},
-      {"message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": null, "page": "repos"},
-      {"message": "repos[7].name: app is listed twice.", "field": null, "page": "repos"}
+      {"message": "repos[0].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": "repos[0]", "page": "repos"},
+      {"message": "repos[1].folder must be an absolute path.", "field": "repos[1]", "page": "repos"},
+      {"message": "repos[3].folder: d:\\b is already listed as app.", "field": "repos[3]", "page": "repos"},
+      {"message": "repos[4] must be an object with a name and a folder.", "field": "repos[4]", "page": "repos"},
+      {"message": "repos[5].extra is not a setting.", "field": "repos[5]", "page": "repos"},
+      {"message": "repos[6].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.", "field": "repos[6]", "page": "repos"},
+      {"message": "repos[7].name: app is listed twice.", "field": "repos[7]", "page": "repos"}
     ]
   },
   {
@@ -638,7 +638,7 @@
     "playbooks": {
       "bad name": {"loose": ["Namespace and name must be lowercase letters, digits and hyphens."], "message": null, "fields": []},
       "dev:a": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: ticket.nope."]]]},
-      "dev:b": {"loose": [], "message": null, "fields": [["description", ["description is required."]]]},
+      "dev:b": {"loose": [], "message": null, "fields": [["description", ["Fill this in."]]]},
       "dev:c": {"loose": ["A playbook must be an object."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "dev:d": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "dev:e": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: ticket.title."]]]},
@@ -804,20 +804,20 @@
       {"message": "playbooks.dev:w: Unknown keys: extra.", "playbook": "dev:w"}
     ],
     "playbooks": {
-      "dev:a": {"loose": [], "message": null, "fields": [["description", ["description is required."]]]},
+      "dev:a": {"loose": [], "message": null, "fields": [["description", ["Fill this in."]]]},
       "dev:b": {"loose": [], "message": null, "fields": [["template", ["The prompt template is empty."]]]},
-      "dev:c": {"loose": [], "message": null, "fields": [["kind", ["kind must be task or triage."]]]},
+      "dev:c": {"loose": [], "message": null, "fields": [["kind", ["Use task or triage."]]]},
       "dev:d": {"loose": ["rates applies only to a triage playbook."], "message": null, "fields": []},
       "dev:f": {"loose": ["reports can list done, approval, worktree, playbook, not nope."], "message": null, "fields": []},
       "dev:g": {"loose": ["approvalSends applies only to a playbook whose reports include approval."], "message": null, "fields": []},
-      "dev:h": {"loose": [], "message": null, "fields": [["returnOf", ["returnOf must list other playbook names, not dev:h."]]]},
-      "dev:i": {"loose": [], "message": null, "fields": [["focus", ["focus must be one of ticket, pr."]]]},
+      "dev:h": {"loose": [], "message": null, "fields": [["returnOf", ["List other playbook names, not dev:h."]]]},
+      "dev:i": {"loose": [], "message": null, "fields": [["focus", ["Use one of ticket, pr."]]]},
       "dev:j": {"loose": ["model must be a string."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "dev:k": {"loose": ["A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."], "message": null, "fields": []},
       "dev:l": {
         "loose": [],
         "message": null,
-        "fields": [["permissionMode", ["permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."]]]
+        "fields": [["permissionMode", ["Use one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."]]]
       },
       "dev:m": {
         "loose": ["rates must be true or false.", "Unknown template variable: ticket.title."],
@@ -826,12 +826,12 @@
       },
       "dev:n": {"loose": ["autoStart must be true or false."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "dev:o": {"loose": ["reports applies only to a task playbook."], "message": null, "fields": []},
-      "dev:p": {"loose": [], "message": null, "fields": [["description", ["description must be one line."]]]},
+      "dev:p": {"loose": [], "message": null, "fields": [["description", ["Use one line."]]]},
       "dev:q": {"loose": ["returnOf must be a list of strings."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "dev:r": {"loose": [], "message": null, "fields": [["template", ["Unknown template variable: nope."]]]},
       "dev:t": {"loose": ["focus must be one of ticket, pr."], "message": null, "fields": []},
       "dev:u": {"loose": ["returnOf applies only to a task playbook."], "message": null, "fields": []},
-      "dev:v": {"loose": [], "message": null, "fields": [["harness", ["harness must be one of claude, codex."]]]},
+      "dev:v": {"loose": [], "message": null, "fields": [["harness", ["Use one of claude, codex."]]]},
       "dev:w": {"loose": ["Unknown keys: extra."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
       "namespace:dev": [
         ["dev:a", ["description is required."]],

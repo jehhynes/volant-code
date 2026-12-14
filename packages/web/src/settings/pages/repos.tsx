@@ -3,7 +3,7 @@ import type { Issue, Json } from '@volant/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
 import { type FieldOption, isObject, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
-import { type SettingsPage, item, settingsPage } from '../settingsPage.js';
+import { type SettingsPage, fieldMessage, item, settingsPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import { HelpTip } from '../helpTip.js';
 
@@ -69,17 +69,9 @@ export const REPOS: SettingsPage = {
   entry: (state) => item(state, 'repos', 'Repositories'),
   pages: () => ['repos'],
   paths: () => ['repos'],
-  view: (state) =>
-    settingsPage(
-      state,
-      'Repositories',
-      [{ heading: '', block: 'repos', fields: [] }],
-      state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [],
-      [],
-      LEDE,
-      // A hidden repository's errors show with the page's own, as its row is not drawn.
-      (issue) => repoRows(state).some((row) => row.index === repoIndex(issue)),
-    ),
+  // Each row shows its entry's errors; a hidden repository's show with the page's own, as its row is not drawn.
+  sections: (state) => [{ heading: '', block: 'repos', fields: [], errorPaths: repoRows(state).map((row) => `repos[${row.index}]`) }],
+  view: (state) => settingsPage(state, 'Repositories', REPOS.sections!(state, 'repos'), state.local ? [{ command: 'add-repo', label: 'Add repository', primary: true }] : [], [], LEDE),
 };
 
 /**
@@ -116,7 +108,7 @@ export function ReposBlock({ state, on }: { state: EditorState; on: Handlers }) 
       </div>
       {rows.map((row) => {
         const index = row.index;
-        const own = errors.filter((issue) => repoIndex(issue) === index).map((issue) => issue.message);
+        const own = errors.filter((issue) => repoIndex(issue) === index).map(fieldMessage);
         const warned = warnings.filter((issue) => repoIndex(issue) === index);
         const suggested = branches[row.folder] ?? [];
 

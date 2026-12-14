@@ -114,10 +114,57 @@ describe('Settings › Repositories', () => {
     type(inputs()[0]!, 'acme/app2');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
-    expect(texts('.settings-row.repo[data-path="repos[1]"] .settings-field-error')).toEqual(["repos[1].folder: D:/notes is not a git checkout's top folder."]);
+    // A row's error leaves out the path its row and column stand for; one no row shows says the path in words.
+    expect(texts('.settings-row.repo[data-path="repos[1]"] .settings-field-error')).toEqual(["D:/notes is not a git checkout's top folder."]);
     expect(texts('.settings-row.repo[data-path="repos[0]"] .settings-field-error')).toEqual([]);
-    expect(texts('.settings-error')).toEqual(['repos must be a list of repositories, each with a name and a folder. Fix it in settings.json: C:/home/.volant/settings.json']);
+    expect(texts('.settings-error')).toEqual(['Repositories: Use a list of repositories, each with a name and a folder. Fix it in settings.json: C:/home/.volant/settings.json']);
     expect(host.querySelector('.settings-nav-entry[data-page="repos"] .settings-errors')).not.toBeNull();
+  });
+
+  it("shows no error on a repository just added until the operator leaves a field typed in, or presses Save, which then saves nothing", async () => {
+    // As the server words them, each at its entry's path.
+    const errors = (settings: unknown): Issue[] =>
+      ((settings as { repos?: Array<{ name: string; folder: string }> }).repos ?? []).flatMap((repo, index) => [
+        ...(/^[a-z0-9._-]+(\/[a-z0-9._-]+)?$/.test(repo.name) ? [] : [{ path: `repos[${index}].name`, message: `repos[${index}].name must be lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.`, scope: 'file' as const }]),
+        ...(/^[A-Z]:\//.test(repo.folder) ? [] : [{ path: `repos[${index}].folder`, message: `repos[${index}].folder must be an absolute path.`, scope: 'file' as const }]),
+      ]);
+    const rowErrors = () => texts('.settings-row.repo[data-path="repos[2]"] .settings-field-error');
+    const status = () => host.querySelector('.settings-status')?.textContent;
+
+    await open({ errors });
+    press('Add repository');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().repos).toEqual([...REPOS, { name: '', folder: '' }]);
+    expect([rowErrors(), status(), host.querySelector('.settings-nav-entry[data-page="repos"] .settings-errors')]).toEqual([[], 'Unsaved changes', null]);
+
+    // Typed in, the Name waits until the operator leaves it; then its error shows, and the Folder's still waits.
+    type(inputs()[6]!, 'Acme App');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(rowErrors()).toEqual([]);
+    inputs()[6]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect([rowErrors(), status()]).toEqual([['Use lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.'], 'Unsaved changes · 1 error']);
+
+    // Save shows the Folder's error too, and saves nothing.
+    press('Save');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.some((one) => one.name === 'page-settings-save')).toBe(false);
+    expect([rowErrors(), status(), texts('.settings-bar .settings-error')]).toEqual([['Use lowercase letters, digits, ., _ and -, with at most one /, such as acme/app.', 'Use an absolute path.'], 'Unsaved changes · 2 errors', []]);
+  });
+
+  it('lists in the bar, after a refused Save, an error another page shows, with its path in words', async () => {
+    await open({ errors: (settings) => ((settings as { repos?: unknown[] }).repos?.length === 3 ? [{ path: 'repos[2].folder', message: 'repos[2].folder must be an absolute path.', scope: 'file' }] : []) });
+    press('Add repository');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="sessions"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    press('Save');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(texts('.settings-bar .settings-error')).toEqual(['Repository 3 › Folder: Use an absolute path.']);
+    // Back on Repositories the row shows it, so the bar does not.
+    host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-page="repos"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([texts('.settings-bar .settings-error'), texts('.settings-row.repo[data-path="repos[2]"] .settings-field-error')]).toEqual([[], ['Use an absolute path.']]);
   });
 
   it('says to add the first repository when none is listed, and leaves the file as it was when the one added is removed', async () => {

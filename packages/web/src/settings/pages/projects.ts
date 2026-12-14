@@ -170,7 +170,7 @@ export const PROJECTS: SettingsPage = {
       return settingsPage(state, 'General', projectFields(state, key), buttons, joined ? [JOINED_SOURCES] : [], LEDE);
     }
 
-    const { name: typed, touched } = state.newProject;
+    const typed = state.newProject.name;
     const joins = joinable(state);
 
     return {
@@ -178,20 +178,21 @@ export const PROJECTS: SettingsPage = {
       lede: LEDE,
       // Join, while another environment the page reaches runs a project this environment does not.
       sections: joins.length === 0 ? [] : [{ heading: 'Join a project another environment runs', advanced: false, summary: '', block: 'join', fields: [] }],
-      newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens; only Rename… changes it later. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: typed === '' && !touched ? null : state.entryNameError('projects', typed.trim()) },
+      newName: { label: 'Key', help: 'Lowercase letters, digits and hyphens; only Rename… changes it later. Environments that run the project know it by this key.', placeholder: 'acme-storefront', name: typed, error: state.waits('new-project', true) ? null : state.entryNameError('projects', typed.trim()) },
     };
   },
   create: (state, value) => {
     const key = state.newProject.name.trim();
 
     if (state.entryNameError('projects', key) !== null) {
-      state.newProject = { ...state.newProject, touched: true };
+      state.show('new-project');
       return null;
     }
 
     const environment = state.config.environment;
 
-    state.newProject = { name: '', touched: false };
+    state.newProject = { name: '' };
+    state.hold('new-project');
     return { value: setAt(value, `projects.${key}`, { name: key, ...(environment === undefined ? {} : { managedBy: managedHere(environment) }) }), page: `project:${key}` };
   },
   name: (state, _part, text) => {

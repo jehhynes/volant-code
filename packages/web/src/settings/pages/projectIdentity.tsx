@@ -2,6 +2,7 @@
 // leaves it out or names it wrongly, and for a project another environment manages, this environment's pairing with it.
 import { ValueRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
+import { fieldMessage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import type { LinkState } from './links.js';
 import { managerOf } from './projects.js';
@@ -10,7 +11,7 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
   const manager = managerOf(state, project);
   const environment = state.config.environment;
   const path = `projects.${project}.managedBy`;
-  const errors = state.errors.filter((issue) => issue.path === path || issue.path.startsWith(`${path}.`)).map((issue) => issue.message);
+  const errors = state.errors.filter((issue) => issue.path === path || issue.path.startsWith(`${path}.`)).map(fieldMessage);
 
   return (
     <>

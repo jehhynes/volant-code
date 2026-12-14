@@ -47,19 +47,20 @@ export const SCHEDULES: SettingsPage = {
         : { title: name, lede: null, buttons: [], notes: [], errors: [], message: 'This schedule no longer exists.', sections: [] };
     }
 
-    const { name: typed, touched } = state.newSchedule;
+    const typed = state.newSchedule.name;
 
-    return { ...newPage('New schedule'), newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name: typed, error: typed === '' && !touched ? null : state.entryNameError('schedules', state.newSchedule.name.trim()) } };
+    return { ...newPage('New schedule'), newName: { label: 'Name', help: 'Lowercase letters, digits and hyphens. Create adds the schedule to settings.json when you save.', placeholder: 'cleanup-worktrees', name: typed, error: state.waits('new-schedule', true) ? null : state.entryNameError('schedules', typed.trim()) } };
   },
   create: (state, value) => {
     if (state.entryNameError('schedules', state.newSchedule.name.trim()) !== null) {
-      state.newSchedule = { ...state.newSchedule, touched: true };
+      state.show('new-schedule');
       return null;
     }
 
     const name = state.newSchedule.name.trim();
 
-    state.newSchedule = { name: '', touched: false };
+    state.newSchedule = { name: '' };
+    state.hold('new-schedule');
     return { value: setAt(value, `schedules.${name}`, state.inProject({})), page: `schedule:${name}` };
   },
   name: (state, _part, text) => {

@@ -210,7 +210,13 @@ describe('Settings sources', () => {
     entry('+ New Zoho Desk source').click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Zoho Desk');
-    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('sources.zoho.orgId must be set to the Desk organization ID, as a string.');
+    // The source just added shows its error once Save is pressed, which saves nothing while it stands.
+    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')).toBeNull();
+    expect(entry('Zoho Desk').querySelector('.settings-errors')).toBeNull();
+    [...host.querySelectorAll<HTMLButtonElement>('.settings-bar button')].find((one) => one.textContent === 'Save')!.click();
+    await settle();
+    expect(posts.some((one) => one.name === 'page-settings-save')).toBe(false);
+    expect(host.querySelector('[data-path="sources.zoho.orgId"] .settings-field-error')?.textContent).toBe('Set it to the Desk organization ID, as a string.');
     expect(entry('Zoho Desk').querySelector('.settings-errors')).not.toBeNull();
     expect(entry('Zoho Desk').querySelector('.settings-nav-note')?.textContent).toBe('Off');
     expect(host.querySelector('.settings-page > .settings-error')).toBeNull();

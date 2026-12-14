@@ -90,7 +90,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     // An error on no field shows in the page's list, with where settings.json is.
     state.page = 'source:github';
     state.issues = [issue('sources.github.labels.acme/app', 'sources.github.labels.acme/app must be lowercase.')];
-    expect(settingsPage(state, 'GitHub', sourceFields(state, 'github'), [], []).errors).toEqual(['sources.github.labels.acme/app must be lowercase. Fix it in settings.json: C:/home/.volant/settings.json']);
+    expect(settingsPage(state, 'GitHub', sourceFields(state, 'github'), [], []).errors).toEqual(['Sources › github › Labels › acme/app: Use lowercase. Fix it in settings.json: C:/home/.volant/settings.json']);
   });
 
   it.each(PLACEMENT.map((entry) => [entry.name, entry]))('places the issues of %s on the fields, pages and playbook fields it placed their messages on by their text', (_name, entry) => {
@@ -107,7 +107,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     const pages = errorPages(state);
 
     expect(state.errors.map((one) => {
-      const playbook = state.playbookNames.find((name) => playbookIssues(state, name).some((shown) => one.message.endsWith(shown.message)) && one.path.startsWith(`playbooks.${name}`));
+      const playbook = state.playbookNames.find((name) => one.scope === 'playbook' && (one.path === `playbooks.${name}` || one.path.startsWith(`playbooks.${name}.`)));
 
       return playbook !== undefined ? { message: one.message, playbook } : { message: one.message, field: errorField(one, paths), page: pages.get(one) ?? null };
     })).toEqual(entry.placed);

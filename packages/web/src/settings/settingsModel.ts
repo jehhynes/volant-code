@@ -14,7 +14,7 @@ import { SCHEDULES } from './pages/schedules.js';
 import { SESSIONS } from './pages/sessions.js';
 import { SOURCES } from './pages/sources.js';
 import { TRIAGE } from './pages/triage.js';
-import { type Category, type NamePart, type NavCategory, type PageView, type SettingsPage, named, pageOf } from './settingsPage.js';
+import { type Category, elsewhereErrors, type NamePart, type NavCategory, type PageView, type SettingsPage, named, pageOf } from './settingsPage.js';
 import type { ProjectLook } from '../list/listState.js';
 
 /** The settings pages, in the navigation's order. */
@@ -50,22 +50,22 @@ export class EditorState {
   draftConfigDir: string | null = null;
   /** The last check's errors and warnings for the whole draft, each at its settings path. */
   issues: readonly Issue[] = [];
-  /** A refused save's errors, or the check errors that stopped a save; shown in the bar until the next edit, discard or successful save. */
-  barErrors: string[] = [];
+  /** A refused save's errors, or null after a save the check errors stopped; shown in the bar until the next edit, discard or successful save. */
+  barErrors: string[] | null = [];
   saving = false;
   /** Whether a save succeeded since Settings opened, so the bar says Saved only after one. */
   saved = false;
   /** Harnesses and models' detection results, read from the server, and what the page did with them. */
   harnessStatus: HarnessesView = NO_HARNESSES();
-  /** The name typed and kind chosen on the New source page, empty for the first kind, and whether Create was pressed. */
-  newSource = { name: '', kind: '', touched: false };
+  /** The name typed and kind chosen on the New source page, empty for the first kind. */
+  newSource = { name: '', kind: '' };
 
   constructor(public config: EditorConfig, local = true) {
     this.local = local;
     this.pages = local ? SETTINGS_PAGES : SETTINGS_PAGES.filter((entry) => !LOCAL_ONLY_PAGES.has(entry.key));
   }
 
-  /** The playbook being created on the New playbook page; `touched` once Create was pressed, so an empty name shows its error. */
+  /** The playbook being created on the New playbook page. */
   newPlaybook: NewPlaybook = emptyNewPlaybook();
 
   /** A playbook's entry as the file holds it. */
@@ -75,8 +75,8 @@ export class EditorState {
     return isObject(playbooks) && Object.hasOwn(playbooks, name) ? playbooks[name] : undefined;
   }
 
-  /** The name typed on the New schedule page, and whether Create was pressed, so an empty name shows its error. */
-  newSchedule = { name: '', touched: false };
+  /** The name typed on the New schedule page. */
+  newSchedule = { name: '' };
 
   private names(section: string): string[] {
     const entries = this.value?.[section];
@@ -84,8 +84,8 @@ export class EditorState {
     return isObject(entries) ? Object.keys(entries) : [];
   }
 
-  /** The key typed on the New project page, and whether Create was pressed, so an empty key shows its error. */
-  newProject = { name: '', touched: false };
+  /** The key typed on the New project page. */
+  newProject = { name: '' };
 
   /** The projects other environments the page reaches run, which the New project page offers to join. */
   catalog: () => readonly ProjectJoin[] = () => [];
@@ -188,9 +188,57 @@ export class EditorState {
     return entries !== undefined && Object.hasOwn(entries, name) ? `A ${kind} named ${name} already exists.` : null;
   }
 
-  /** The last check's errors. */
+  /**
+   * Whether the errors at each path, and under it, wait: true for an entry just added and for a field while it is typed in, false once the
+   * operator leaves that field or presses Create on a New page, whose page key stands for its name. The longest path an error is at decides.
+   */
+  private readonly held = new Map<string, boolean>();
+  /** The field being typed in, whose errors show once the operator leaves it. */
+  private typing: string | null = null;
+
+  /** Holds back the errors at `path`, as of an entry just added. */
+  hold(path: string): void {
+    this.held.set(path, true);
+  }
+
+  /** Shows the errors at `path`, as of a New page's name when Create is pressed. */
+  show(path: string): void {
+    this.held.set(path, false);
+  }
+
+  /** Holds back the errors of the field at `path` while the operator types in it; one that shows an error, or was left before, stays live. */
+  typed(path: string): void {
+    // Typing in another field leaves the one before.
+    if (this.typing !== path) this.left();
+    if (this.held.get(path) !== false && !this.errors.some((issue) => issue.path === path)) this.held.set(path, true);
+    this.typing = path;
+  }
+
+  /** The operator left the field typed in, so its errors show; false when none was typed in. */
+  left(): boolean {
+    if (this.typing === null) return false;
+    this.held.set(this.typing, false);
+    this.typing = null;
+    return true;
+  }
+
+  /** Shows every error, as Save does. */
+  showAll(): void {
+    this.held.clear();
+    this.typing = null;
+  }
+
+  /** Whether the errors at `path` wait; `unset` when no path at or above it says, as for a New page's name before it is left. */
+  waits(path: string, unset = false): boolean {
+    const keys = [...this.held.keys()].filter((key) => path === key || path.startsWith(`${key}.`) || path.startsWith(`${key}[`));
+    const longest = keys.sort((a, b) => b.length - a.length)[0];
+
+    return longest === undefined ? unset : this.held.get(longest)!;
+  }
+
+  /** The last check's errors that show: none of an entry just added or a field being typed in, until the field is left or Save is pressed. */
   get errors(): Issue[] {
-    return this.issues.filter((issue) => issue.scope !== 'warning');
+    return this.issues.filter((issue) => issue.scope !== 'warning' && !this.waits(issue.path));
   }
 
   /** The last check's warnings, which the bar lists; a repository's base warning shows under its row instead. */
@@ -251,6 +299,7 @@ export class EditorState {
   }
 
   dropDraft(): void {
+    this.showAll();
     this.draft = null;
     this.draftVersion = null;
     this.draftConfigDir = null;
@@ -305,9 +354,11 @@ export function createEntry(state: EditorState, value: JsonObject): { value: Jso
   return pageOf(state, state.page)?.create?.(state, value) ?? null;
 }
 
-/** The New page's name, kind or namespace as typed. */
+/** The New page's name, kind or namespace as typed; the name's error shows once the operator leaves it, or presses Create. */
 export function typeNewName(state: EditorState, part: NamePart, text: string): void {
   pageOf(state, state.page)?.name?.(state, part, text);
+
+  if (part !== 'kind') state.typed(state.page);
 }
 
 /** The navigation: the pages of the project the picker chooses, then the pages for every project, then the app's own pages. */
@@ -368,9 +419,11 @@ export function bar(state: EditorState): BarView {
   const warning = state.changedOnDisk ? 'settings.json changed on disk, so your changes cannot be saved. Discard them to load it.' : null;
 
   const buttons = state.dirty || state.changedOnDisk || state.saving;
-  const shown = buttons || status !== '' || warning !== null || state.warnings.length > 0 || state.barErrors.length > 0;
+  // After a Save the check stopped, the errors of pages other than the one shown, which shows its own.
+  const errors = state.barErrors ?? elsewhereErrors(state);
+  const shown = buttons || status !== '' || warning !== null || state.warnings.length > 0 || errors.length > 0;
 
-  return { shown, buttons, status, warning, warnings: state.warnings, errors: state.barErrors, canSave: state.dirty && !state.changedOnDisk && !state.saving, canDiscard: (state.dirty || state.changedOnDisk) && !state.saving };
+  return { shown, buttons, status, warning, warnings: state.warnings, errors, canSave: state.dirty && !state.changedOnDisk && !state.saving, canDiscard: (state.dirty || state.changedOnDisk) && !state.saving };
 }
 
 export function pageView(state: EditorState): PageView {

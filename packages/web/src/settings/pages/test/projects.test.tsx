@@ -297,8 +297,8 @@ describe("Settings › a project's General page", () => {
     name.dispatchEvent(new Event('input', { bubbles: true }));
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
 
-    // It shows on the Managing environment row, not under Name.
-    expect(host.querySelector('[data-key="settings-project-manager"] .settings-field-error')?.textContent).toBe(message);
+    // It shows on the Managing environment row, not under Name, without the setting's path.
+    expect(host.querySelector('[data-key="settings-project-manager"] .settings-field-error')?.textContent).toBe("Use an environment's page address.");
     expect(host.querySelector('[data-path="projects.acme-storefront.name"] .settings-field-error')).toBeNull();
     expect(texts('.settings-page .settings-error')).toEqual([]);
   });

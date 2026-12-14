@@ -3,7 +3,7 @@ import { type Json, type JsonObject, clone } from '@volant/shared/routes/setting
 import { Errors } from '../fieldRows.js';
 import { type Field, SEGMENT, type Section, type SectionView, defaultHarness, fieldView, getAt, isObject, json, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
-import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, group, item, named, newPage } from '../settingsPage.js';
+import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, fieldMessage, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 import { modelRefOf, storedModelRef } from '@volant/shared/models';
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
@@ -48,15 +48,14 @@ export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | Unknown
 
 export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, returnOf: [], template: '', harness: null, focus: null };
 
-/** The New playbook page's namespace, name and playbook, and whether Create was pressed. */
+/** The New playbook page's namespace, name and playbook. */
 export interface NewPlaybook {
   namespace: string;
   name: string;
   playbook: PlaybookFields;
-  touched: boolean;
 }
 
-export const emptyNewPlaybook = (): NewPlaybook => ({ namespace: '', name: '', playbook: EMPTY_PLAYBOOK, touched: false });
+export const emptyNewPlaybook = (): NewPlaybook => ({ namespace: '', name: '', playbook: EMPTY_PLAYBOOK });
 
 const newPlaybookName = (draft: NewPlaybook): string => `${draft.namespace.trim()}:${draft.name.trim()}`;
 
@@ -469,20 +468,21 @@ function newNameError(state: EditorState): string | null {
   return state.entryError('playbooks', newPlaybookName(state.newPlaybook));
 }
 
-/** One playbook's check error, as its page shows it: without the `playbooks.<name>: ` it starts with, and at the key it names, or none. */
+/** One playbook's check error at the key it names, or none: as its page lists it, without the `playbooks.<name>: ` it starts with, and as its field shows it. */
 interface PlaybookIssue {
   key: string | null;
   message: string;
+  field: string;
 }
 
-/** The check errors of one playbook, each without the `playbooks.<name>: ` it starts with, and the key it names, or null. */
+/** The check errors of one playbook. */
 export function playbookIssues(state: EditorState, name: string): PlaybookIssue[] {
   const path = `playbooks.${name}`;
   const prefix = `${path}: `;
 
   return state.errors
     .filter((issue) => issue.scope === 'playbook' && (issue.path === path || issue.path.startsWith(`${path}.`)))
-    .map((issue) => ({ key: issue.path === path ? null : issue.path.slice(path.length + 1), message: issue.message.startsWith(prefix) ? issue.message.slice(prefix.length) : issue.message }));
+    .map((issue) => ({ key: issue.path === path ? null : issue.path.slice(path.length + 1), message: issue.message.startsWith(prefix) ? issue.message.slice(prefix.length) : issue.message, field: fieldMessage(issue) }));
 }
 
 /** The check errors of one playbook, as {@link playbookIssues} words them. */
@@ -566,7 +566,7 @@ export const PLAYBOOKS: SettingsPage = {
   },
   create: (state, value) => {
     if (newNameError(state) !== null) {
-      state.newPlaybook = { ...state.newPlaybook, touched: true };
+      state.show('new-playbook');
       return null;
     }
 
@@ -574,6 +574,7 @@ export const PLAYBOOKS: SettingsPage = {
     const entry = state.inProject(playbookEntry(state.newPlaybook.playbook));
 
     state.newPlaybook = emptyNewPlaybook();
+    state.hold('new-playbook');
     return { value: withPlaybook(value, name, entry), page: `playbook:${name}` };
   },
   name: (state, part, text) => {
@@ -602,7 +603,7 @@ function newPlaybookPage(state: EditorState): PageView {
       name: draft.name,
       namespace: draft.namespace,
       namespaces: state.namespaces,
-      error: draft.namespace === '' && draft.name === '' && !draft.touched ? null : newNameError(state),
+      error: state.waits('new-playbook', true) ? null : newNameError(state),
     },
   };
 }
@@ -666,7 +667,7 @@ function playbookSections(state: EditorState, playbook: PlaybookFields, issues: 
     advanced: section.advanced === true,
     summary: section.fields.map((field) => field.label).join(', '),
     dimmed: false,
-    fields: section.fields.map((field) => fieldView(field, playbookFieldValue(playbook, field.path), issues.filter((issue) => issue.key === field.path).map((issue) => issue.message))),
+    fields: section.fields.map((field) => fieldView(field, playbookFieldValue(playbook, field.path), issues.filter((issue) => issue.key === field.path).map((issue) => issue.field))),
   }));
 
   return { loose, sections: views };
