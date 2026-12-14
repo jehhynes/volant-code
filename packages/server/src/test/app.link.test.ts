@@ -16,7 +16,7 @@ import { listenHttp } from '../routes/http.js';
 import type { LinkPost, LinkResponse } from '../link/linkSender.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
-import { closers, noCli, notifier, routeOf, temp, toggleSource, useAppHome, writeSettings } from './appFixtures.js';
+import { closers, noCli, routeOf, temp, toggleSource, useAppHome, writeSettings } from './appFixtures.js';
 import { tempHome, until } from './helpers.js';
 import { migrated } from './migrated.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -62,7 +62,7 @@ describe('two environments', () => {
     // The desk manages the project and polls issue #7, which is assigned.
     writeSettings({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
-    const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(true) }) } });
+    const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(true) }) } });
 
     closers.push(() => desk.close());
 
@@ -84,7 +84,7 @@ describe('two environments', () => {
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
     writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
-    const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
+    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
 
     closers.push(() => laptop.close());
 
@@ -137,7 +137,7 @@ describe('two environments', () => {
     // Auto-start is off at first, so the desk's own work item waits for Start.
     writeSettings({ sessions: { autoStart: false }, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
-    const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: classify, makeSource: () => ({ source: source(true) }) } });
+    const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: classify, makeSource: () => ({ source: source(true) }) } });
 
     closers.push(() => desk.close());
 
@@ -160,7 +160,7 @@ describe('two environments', () => {
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
     writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
-    const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
+    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
 
     closers.push(() => laptop.close());
     await toggleSource(laptop, { name: 'github', enabled: true });
@@ -172,7 +172,7 @@ describe('two environments', () => {
 
     // The page sends the laptop the desk row's ticket with the playbook chosen; the laptop makes its work item and tells the desk.
     const start = { opId: 'r-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:develop', playbook: 'dev:develop', guidance: 'Mind the cache' };
-    const started = await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, false, 'sign-in-a'), ...start });
+    const started = await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, 'sign-in-a'), ...start });
 
     expect(started).toMatchObject({ status: 200, body: { workItemId: expect.any(Number) } });
 
@@ -183,7 +183,7 @@ describe('two environments', () => {
     expect(desk.store.link.ticketWork(ticketId)).toBe(laptopId);
 
     // The answer was lost: the page sends the same request again, from a reloaded page of the same sign-in, and gets the same work item.
-    expect(await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, false, 'sign-in-a'), ...start })).toEqual(started);
+    expect(await routeOf(laptop, START_TICKET.path)({ pageKey: laptop.page!.opened(false, 'sign-in-a'), ...start })).toEqual(started);
     expect(laptop.store.work.workItemsForTicket(laptop.store.work.findTicket('github', '7')!.id).map((one) => one.id)).toEqual([laptopItem]);
 
     // The ticket leaves and returns to the desk, auto-start now on: its playbook would start by itself, but the ticket was last worked on the laptop.
@@ -210,7 +210,7 @@ describe('two environments', () => {
 
     writeSettings({ web: { tailscale: true, autoPair: true, allowedLogins: ['alex@example.com'] } });
 
-    const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: tailscale } });
+    const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: tailscale } });
 
     closers.push(() => desk.close());
 
@@ -227,7 +227,7 @@ describe('two environments', () => {
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
     writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({}));
 
-    const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli }, linkPost: servePost(() => http.port) });
+    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli }, linkPost: servePost(() => http.port) });
 
     closers.push(() => laptop.close());
 
@@ -243,7 +243,7 @@ describe('two environments', () => {
     const at = { host: 'laptop.example.ts.net', login: 'alex@example.com', origin: 'https://laptop.example.ts.net' } as const;
     const phone = laptop.page!.access.exchangeCode(laptop.page!.access.pair('laptop.example.ts.net').code, undefined, at, 'Android · Chrome')!;
     const phoneHash = createHash('sha256').update(phone).digest('hex');
-    const pageKey = laptop.page!.opened(false, true, phoneHash);
+    const pageKey = laptop.page!.opened(true, phoneHash);
     const relayed = async (): Promise<string> => {
       const answer = await routeOf(laptop, PAGE_PAIR_CODE.path)({ pageKey, environment: deskId });
 

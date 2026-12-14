@@ -1,11 +1,9 @@
 // Seen marks: what the page tells the server the operator sees. While the page is focused and visible, an unread
-// reply or state in view for `SEEN_MS` is reported seen (`seen`); the page's focus goes to the server as it changes (`page-focus`), for unread
-// replies and needs-you alerts. Its timer ends with `signal`.
-import { PAGE_FOCUS, SEEN } from '@volant/shared/routes/selectionRoutes';
+// reply or state in view for `SEEN_MS` is reported seen (`seen`). Its timer ends with `signal`.
+import { SEEN } from '@volant/shared/routes/selectionRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { notificationsAllowed } from '../list/alerts.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { keyText } from '../connection/environment.js';
 import { useAfterDraw } from '../shell/frame.js';
@@ -15,18 +13,9 @@ import type { SessionSlice } from './sessionSlice.js';
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
 
-/** An environment the page's focus goes to: its connection's page key and whether commands can go, and its commands. */
-export interface FocusTarget {
-  readonly environment: { readonly address: string };
-  readonly link: Pick<ConnectionSlice, 'key' | 'connected'>;
-  readonly post: Post<Answer>;
-}
-
 export interface SeenMarksPorts {
   /** The shown environment's commands, which mark what is seen. */
   post: Post<Answer>;
-  /** Every environment the page reaches: each chooses the page that raises its needs-you alerts by the focus it reports. */
-  targets(): readonly FocusTarget[];
   /** The panes in view: the conversation's, and on a wide page the column beside it. */
   panes(): readonly HTMLElement[];
   now(): number;
@@ -38,8 +27,6 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
   const reported = new Set<string>();
   let seenFor: string | null = null;
   let hostFocused = false;
-  /** The focus last sent to each environment, by its address. */
-  const focusSent = new Map<string, boolean>();
   const focusedVisible = (): boolean => document.visibilityState !== 'hidden' && (document.hasFocus() || hostFocused);
 
   /** Reports the unread items in view long enough, and starts the time of those just come into view. */
@@ -109,30 +96,12 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
       });
     }
   };
-  /**
-   * Tells each environment whether the page is focused and visible when that changed, or with `force` in any case, and checks what is seen; it
-   * runs as the window's focus and visibility change. With `address`, only that environment's connection is told, as its new stream opens.
-   */
-  const report = (force = false, address?: string): void => {
-    const focused = focusedVisible();
-
-    for (const target of ports.targets()) {
-      const at = target.environment.address;
-
-      if ((address === undefined || address === at) && target.link.key() !== null && target.link.connected() && (force || focused !== focusSent.get(at))) {
-        focusSent.set(at, focused);
-        void call(target.post, PAGE_FOCUS, { focused, notify: notificationsAllowed() });
-      }
-    }
-
-    check();
-  };
   const timer = setInterval(check, SEEN_CHECK_MS);
 
   ports.signal.addEventListener('abort', () => clearInterval(timer));
-  window.addEventListener('focus', () => report(), { signal: ports.signal });
-  window.addEventListener('blur', () => report(), { signal: ports.signal });
-  document.addEventListener('visibilitychange', () => report(), { signal: ports.signal });
+  window.addEventListener('focus', check, { signal: ports.signal });
+  window.addEventListener('blur', check, { signal: ports.signal });
+  document.addEventListener('visibilitychange', check, { signal: ports.signal });
 
   return {
     /**
@@ -142,11 +111,12 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
       useAfterDraw(check);
       return null;
     },
-    report,
+    /** Checks what is seen now, as a stream of the environment shown opens again. */
+    check,
     /** The extension's host says whether it has the focus, which counts as the page's. */
     hostFocus: (focused: boolean): void => {
       hostFocused = focused;
-      report(true);
+      check();
     },
     /** A state whose body changed is unread again under the same ID, so it is reported seen again once it shows. */
     unreadAgain: (id: string): void => void reported.delete(id),

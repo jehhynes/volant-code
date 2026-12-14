@@ -4,12 +4,12 @@ This guide covers a source build on macOS 15 or newer, on Apple silicon or Intel
 
 ## Tested in CI only
 
-macOS support is tested only on GitHub's `macos-latest` runner ([tests.yml](../.github/workflows/tests.yml)), which runs the whole suite, including the terminal host's node-pty tests, and, on that runner alone, loads a launchd agent, opens a `volant:` link through the link app and runs the notification script ([autostart.macos.int.test.ts](../packages/server/src/install/test/autostart.macos.int.test.ts)). Nobody has yet used Volant Code on a real Mac, so these are unverified there:
+macOS support is tested only on GitHub's `macos-latest` runner ([tests.yml](../.github/workflows/tests.yml)), which runs the whole suite, including the terminal host's node-pty tests, and, on that runner alone, loads a launchd agent, opens a `volant:` link through the link app ([autostart.macos.int.test.ts](../packages/server/src/install/test/autostart.macos.int.test.ts)). Nobody has yet used Volant Code on a real Mac, so these are unverified there:
 
 - **Autostart:** the login agent starting the server at login, the supervisor agent starting it again after a crash, and the Background Items notice.
 - **Tailscale:** the app's CLI at `/Applications/Tailscale.app/Contents/MacOS/Tailscale` answering `status --json`.
 - **Terminal:** node-pty sessions in the terminal host with real harness CLIs, and Open in VS Code.
-- **Notifications:** that they show, with their sound, and what selecting one opens.
+- **Notifications:** that the browser's notifications show once turned on in the bell, and what selecting one opens.
 
 Report what you find in an issue.
 
@@ -70,11 +70,9 @@ npm run lint --workspace @volant/firefox
 
 Load `extensions/chrome/dist` unpacked in Chrome or Edge, or `extensions/firefox/dist/manifest.json` temporarily from Firefox's `about:debugging`. A permanent Firefox install needs the signed build ([install-browser-extension.md § Building and releasing from the repository](install-browser-extension.md#building-and-releasing-from-the-repository)). The app shortcut download makes Windows and Linux shortcuts only; on a Mac, open the hosted app window with More actions › Open in the extension.
 
-## Remote access and notifications
+## Remote access
 
 For paired devices over Tailscale, install the [Tailscale app](https://tailscale.com/download/mac) in Applications. Volant Code runs `tailscale` from PATH, else the app's own `/Applications/Tailscale.app/Contents/MacOS/Tailscale`.
-
-Needs-you alerts show as macOS notifications through `osascript`, which macOS attributes to Script Editor: allow its notifications in System Settings › Notifications. Selecting a notification does not open the work item; open it in the web UI.
 
 macOS asks before a program reads Desktop, Documents, Downloads or a removable volume. A server started at login may get no prompt and be refused, so keep repositories outside those folders, or allow the Node.js that runs the server in System Settings › Privacy & Security.
 

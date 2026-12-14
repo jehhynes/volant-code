@@ -70,23 +70,6 @@ export const SEEN: Route<Seen, { unread: number }> = {
   timeoutMs: COMMAND_MS,
 };
 
-export type Focus = {
-  /** Whether the page is focused and visible. */
-  focused: boolean;
-  /** Whether the browser lets the page show notifications. */
-  notify?: boolean;
-};
-
-/** The page's focus and visibility, and whether it may show notifications, for needs-you alerts. */
-export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}page-focus`,
-  input: expecting('Expected {pageKey, focused, notify?}.', objectOf<Focus>({ focused: booleanSchema, notify: absentOr(booleanSchema) })),
-  response: objectOf<{ focused: boolean }>({ focused: booleanSchema }),
-  access: { localOnly: false, scope: 'page', project: 'machine' },
-  timeoutMs: COMMAND_MS,
-};
-
 /** Why the server refuses to show, or act on, a work item, ticket, source or schedule of a project the page has not selected (403). */
 export const OTHER_PROJECT = "This work item is in a project you haven't selected.";
 

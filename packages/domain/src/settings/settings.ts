@@ -7,8 +7,8 @@ import type { HarnessDeclarations, HarnessValues } from '../contract/harness.js'
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
 import { validBaseName } from '../git/baseName.js';
-import { ALERTS_FIELDS, APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
-import type { AlertSurface, SchedulePeriod, Weekday } from './sections.js';
+import { APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
+import type { SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
 import { GENERATIONS, modelRefOf } from '@volant/shared/models';
 import { characters, isTileColor, MAX_LETTER_CHARS, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
@@ -100,12 +100,6 @@ export interface ProjectSettings {
   color?: TileColor;
   /** Its tile's one or two characters, in capitals; left out, the page takes the name's initials. */
   abbreviation?: string;
-}
-
-export interface AlertSettings {
-  surface: AlertSurface;
-  /** The web page and system notifications play a short sound when a work item starts needing the operator. */
-  needsYouSound: boolean;
 }
 
 /** The settings the web page reads, in a stream's `hello` and its `settings` event. */
@@ -212,7 +206,6 @@ export interface Settings {
   schedules: Record<string, ScheduleSettings>;
   /** The projects, by key. */
   projects: Record<string, ProjectSettings>;
-  alerts: AlertSettings;
   web: WebSettings;
 }
 
@@ -569,10 +562,13 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   const owners: Owners = { repos: repoProjects, playbooks: playbookProjects };
   const sources = parseSources(read, read.section(root, 'sources', 'sources'), names, projects, owners);
   const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'), names, projects, owners);
-  const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
+  if (root['alerts'] !== undefined) {
+    read.warn('alerts', ALERTS_RETIRED);
+  }
+
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, alerts, web }, warnings: read.warnings };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, web }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name, a distinct absolute folder and a project; `owners` takes each one's project by name. */
@@ -643,6 +639,8 @@ function repoNameError(path: string, value: string, names: ReadonlySet<string>):
   return value === '' || names.has(value) ? null : `${path} names ${value}, which is not in Settings › Repositories.`;
 }
 
+/** Why an old `alerts` section is ignored: each device chooses its own alerts. */
+const ALERTS_RETIRED = "alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device.";
 /** Why an old `repoRoot` key is refused. */
 const movedRoot = (path: string) => `${path}.repoRoot is no longer a setting; list its folder in Settings › Repositories.`;
 
@@ -952,10 +950,6 @@ function parseManagedBy(read: Reader, entry: Json, path: string): ManagedBy {
   }
 
   return { id, address };
-}
-
-function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {
-  return readFields(read, alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
 }
 
 /** `web`. */

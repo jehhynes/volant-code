@@ -19,7 +19,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { SWITCH_RELAUNCHED } from '../conversation/conversation.js';
 import type { Contributions } from '../contributions.js';
-import { closers, noCli, routeOf, temp, useAppHome, notifier } from './appFixtures.js';
+import { closers, noCli, routeOf, temp, useAppHome } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 // A made-up harness's program is Node.js, which detection finds on every computer.
@@ -140,7 +140,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
 /** Starts a server with `harnesses` and no source, code host or snapshot worker; it logs to `log`. */
 async function serverWith(harnesses: Contributions['harnesses'], log: (line: string) => void = () => {}) {
   let ids = 0;
-  const app = await createServerApp({ notifier, contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: [], codeHosts: () => [], home: temp.home, log, deps: { exec: noCli, osHome: temp.home, newSessionId: () => `s${++ids}` } });
+  const app = await createServerApp({ contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: [], codeHosts: () => [], home: temp.home, log, deps: { exec: noCli, osHome: temp.home, newSessionId: () => `s${++ids}` } });
 
   closers.push(() => app.close());
   return app;
@@ -231,7 +231,7 @@ describe("a session's active modes", () => {
       // Declares terminal alone, but shows its sessions structured.
       madeUp('odd', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'structured' }, adapter, calls),
     ]);
-    const page = app.page!.opened(false, false, 'operator');
+    const page = app.page!.opened(false, 'operator');
     const frames: string[] = [];
     const stream = app.conversation!(page, (frame) => frames.push(frame))!;
 
@@ -283,7 +283,7 @@ describe("a session's active modes", () => {
     const calls: Calls = { closed: [], answers: [] };
     const lines: string[] = [];
     const app = await serverWith([madeUp('odd', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'structured' }, { prompts: { read: async () => null, keys: () => ({ keys: [], confirm: false }), same: () => true } }, calls)], (line) => lines.push(line));
-    const page = app.page!.opened(false, false, 'operator');
+    const page = app.page!.opened(false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
     await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-odd', folder: temp.home, harness: 'odd', prompt: 'Tidy up' });
@@ -292,7 +292,7 @@ describe("a session's active modes", () => {
 
     await vi.waitFor(() => expect(lines.filter(warned)).toHaveLength(1));
     // Later lists show the session again without a second warning.
-    app.page!.opened(false, false, 'operator');
+    app.page!.opened(false, 'operator');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(lines.filter(warned)).toHaveLength(1);
   });
@@ -301,7 +301,7 @@ describe("a session's active modes", () => {
 describe('switching and interrupting from the page', () => {
   /** Starts a session of `harness` from the page and selects it: the page key, its scope generation and the session. */
   async function opened(app: Awaited<ReturnType<typeof serverWith>>, harness: string, body: Record<string, unknown> = {}) {
-    const page = app.page!.opened(false, false, 'operator');
+    const page = app.page!.opened(false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
 
@@ -523,7 +523,7 @@ describe('switching and interrupting from the page', () => {
       madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured')),
       madeUp('kite', { run: 'together' }, { run: 'together' }, adapter, calls),
     ]);
-    const page = app.page!.opened(false, false, 'operator');
+    const page = app.page!.opened(false, 'operator');
 
     closers.push(() => app.windowClosed!(page));
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'k', folder: temp.home, harness: 'kite', prompt: 'Tidy up', mode: 'terminal' })).toMatchObject({ status: 400 });

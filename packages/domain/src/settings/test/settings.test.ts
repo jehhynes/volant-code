@@ -91,7 +91,6 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         projects: {},
-        alerts: { surface: 'auto', needsYouSound: true },
         web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
       warnings: [],
@@ -121,7 +120,6 @@ describe('parseSettings', () => {
         sources: {
           github: { projectKey: 'p', pollIntervalSeconds: 300, triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
-        alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, allowedHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], allowedLogins: ['Alex@Example.com'], tailscale: true, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'ctrl + shift + k', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       }), HARNESSES
     );
@@ -148,7 +146,6 @@ describe('parseSettings', () => {
         },
         projects: PROJECT_SETTINGS,
         schedules: {},
-        alerts: { surface: 'web', needsYouSound: false },
         web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       },
       warnings: [],
@@ -245,14 +242,16 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"remoteHosts":["pc.tail.ts.net"],"remoteLogins":["a@example.com"]}}', HARNESSES)).toEqual({ errors: ['web.remoteHosts is not a setting.', 'web.remoteLogins is not a setting.'] });
   });
 
-  it('refuses a needs-you sound that is not true or false, and the voice section, whose settings moved to alerts and web', () => {
-    expect(parseSettings('{"alerts":{"needsYouSound":"yes"}}', HARNESSES)).toEqual({ errors: ['alerts.needsYouSound must be true or false.'] });
+  it('refuses the voice section, whose settings moved to web', () => {
     expect(parseSettings('{"voice":{"briefReplies":true,"needsYouSound":false}}', HARNESSES)).toEqual({ errors: ['settings.voice is not a setting.'] });
   });
 
-  it('refuses an alerts.surface outside its choices, and other alerts keys', () => {
-    expect(parseSettings('{"alerts":{"surface":"both","sound":true}}', HARNESSES)).toEqual({ errors: ['alerts.sound is not a setting.', 'alerts.surface must be one of auto, web, system.'] });
-    expect(parseSettings('{"alerts":"web"}', HARNESSES)).toMatchObject({ errors: [expect.stringContaining('alerts')] });
+  it('ignores the retired alerts section, whatever it holds, with a warning', () => {
+    const warning = { path: 'alerts', message: "alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device.", scope: 'warning' };
+
+    expect(parseSettings('{"alerts":{"surface":"system","needsYouSound":false}}', HARNESSES)).toMatchObject({ warnings: [warning] });
+    expect(parseSettings('{"alerts":"web"}', HARNESSES)).toMatchObject({ warnings: [warning] });
+    expect(parseSettings('{}', HARNESSES)).toMatchObject({ warnings: [] });
   });
 
   it('fills defaults for a source that sets nothing', () => {

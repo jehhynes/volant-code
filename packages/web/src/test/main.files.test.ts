@@ -957,20 +957,4 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     second.page.close();
   });
 
-  it('says it is the installed app as it opens its stream', async () => {
-    installed = true;
-
-    const { page, source } = start();
-
-    expect(source.url).toBe('/v1/conversation/events?page=1&installed=1');
-    page.close();
-
-    installed = false;
-
-    const again = start();
-
-    expect(again.source.url).toBe('/v1/conversation/events?page=1');
-    again.page.close();
-  });
-
 });

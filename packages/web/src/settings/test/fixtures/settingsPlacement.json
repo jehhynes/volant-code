@@ -20,7 +20,6 @@
       {"path": "triage", "message": "triage must be an object.", "scope": "file"},
       {"path": "sources", "message": "sources must be an object.", "scope": "file"},
       {"path": "schedules", "message": "schedules must be an object.", "scope": "file"},
-      {"path": "alerts", "message": "alerts must be an object.", "scope": "file"},
       {"path": "web", "message": "web must be an object.", "scope": "file"}
     ],
     "placed": [
@@ -29,7 +28,6 @@
       {"message": "triage must be an object.", "field": null, "page": "triage"},
       {"message": "sources must be an object.", "field": null, "page": null},
       {"message": "schedules must be an object.", "field": null, "page": null},
-      {"message": "alerts must be an object.", "field": null, "page": "display"},
       {"message": "web must be an object.", "field": null, "page": "advanced"}
     ]
   },
@@ -90,27 +88,13 @@
     ]
   },
   {
-    "name": "invalid needs-you sound and reply folding",
-    "value": {"alerts": {"needsYouSound": 2}, "web": {"foldReplyDetails": "x"}},
+    "name": "invalid reply folding",
+    "value": {"web": {"foldReplyDetails": "x"}},
     "issues": [
-      {"path": "alerts.needsYouSound", "message": "alerts.needsYouSound must be true or false.", "scope": "file"},
       {"path": "web.foldReplyDetails", "message": "web.foldReplyDetails must be true or false.", "scope": "file"}
     ],
     "placed": [
-      {"message": "alerts.needsYouSound must be true or false.", "field": "alerts.needsYouSound", "page": "display"},
       {"message": "web.foldReplyDetails must be true or false.", "field": "web.foldReplyDetails", "page": "display"}
-    ]
-  },
-  {
-    "name": "invalid alerts",
-    "value": {"alerts": {"surface": "nope", "extra": 1}},
-    "issues": [
-      {"path": "alerts.extra", "message": "alerts.extra is not a setting.", "scope": "file"},
-      {"path": "alerts.surface", "message": "alerts.surface must be one of auto, web, system.", "scope": "file"}
-    ],
-    "placed": [
-      {"message": "alerts.extra is not a setting.", "field": null, "page": "display"},
-      {"message": "alerts.surface must be one of auto, web, system.", "field": "alerts.surface", "page": "display"}
     ]
   },
   {
@@ -672,7 +656,6 @@
                "iframeBrowser": true,
                "foldReplyDetails": true
              },
-      "alerts": {"surface": "system", "needsYouSound": false},
       "repos": [
                  {"name": "acme/app", "folder": "D:/git/acme/app"},
                  {"name": "acme/help", "folder": "D:\\git\\help"},

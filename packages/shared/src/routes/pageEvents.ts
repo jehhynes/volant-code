@@ -162,16 +162,16 @@ export const QUESTIONS: StreamEvent<'questions', { questions: QuestionsView }> =
 /** The view's settings changed in settings.json. */
 export const SETTINGS: StreamEvent<'settings', { settings?: PageSettings }> = { name: 'settings', payload: objectOf<{ settings?: PageSettings }>({ settings: absentOr(settings) }) };
 
-/** A needs-you message for the page that raises alerts (`alerts.surface`). */
+/** A needs-you message, which each page shows as its device's switches say. */
 export interface NeedsItem {
   workItemId: number;
   message: string;
 }
 
-/** The work items that started needing the operator, for the page that raises alerts, and whether it plays the needs-you sound. */
-export const NEEDS: StreamEvent<'needs', { items: NeedsItem[]; sound?: boolean }> = {
+/** The work items of the page's projects that started needing the operator, sent to every page. */
+export const NEEDS: StreamEvent<'needs', { items: NeedsItem[] }> = {
   name: 'needs',
-  payload: objectOf<{ items: NeedsItem[]; sound?: boolean }>({ items: arrayOf(objectOf<NeedsItem>({ workItemId: numberSchema, message: stringSchema })), sound: absentOr(booleanSchema) }),
+  payload: objectOf<{ items: NeedsItem[] }>({ items: arrayOf(objectOf<NeedsItem>({ workItemId: numberSchema, message: stringSchema })) }),
 };
 
 /** A one-time notice, which the page shows as a toast. */
@@ -227,13 +227,13 @@ export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', 
 export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, DEVICE_PAIRED, VIEWED, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
- * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`; `installed=1` for a page
- * that runs as the installed app. It names no page key: the page's sign-in is its access.
+ * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:
+ * the page's sign-in is its access.
  */
-export const PAGE_STREAM: StreamRoute<{ installed?: string }> = {
+export const PAGE_STREAM: StreamRoute<Record<string, never>> = {
   method: 'GET',
   path: '/v1/conversation/events',
-  input: objectOf<{ installed?: string }>({ installed: absentOr(stringSchema) }),
+  input: objectOf<Record<string, never>>({}),
   response: 'stream',
   access: { localOnly: false, scope: 'none' },
 };

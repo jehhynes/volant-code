@@ -42,7 +42,6 @@ import { watchPictures } from '../files/localLinks.js';
 import { lightbox } from '../conversation/lightbox.js';
 import { repositoryFeature } from '../files/repositoryFeature.js';
 import { historyFeature } from '../history/historyFeature.js';
-import { askForNotifications } from '../list/alerts.js';
 import { headerDialog } from '../list/headerDialog.js';
 import { restartHolder } from '../list/holderRestart.js';
 import { listFeature } from '../list/listFeature.js';
@@ -173,8 +172,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
 
   /** Whether History and Artifacts are a column of their own beside the conversation. */
   const wide = (): boolean => shownLayout.wide();
-  // The installed page, as Chrome opens it from its own window: its stream says it is installed, since
-  // `alerts.surface: auto` raises needs-you alerts only there, and on this computer it opens a row's web link in the default browser.
+  // The installed page, as Chrome opens it from its own window: on this computer it opens a row's web link in the default browser.
   const standalone = (): boolean => deps.standalone?.() ?? (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
@@ -204,7 +202,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // commands carry that key and an `opId` (pageCommands.ts).
   const environments = pageEnvironments(store, [ownEnvironment(location, deps.local), ...keptEnvironments(device)], {
     EventSource: deps.EventSource,
-    installed: () => standalone(),
     requests: timers,
     events: EVENTS,
     // Each environment's events reach the page with their environment (streamEvents.ts).
@@ -295,8 +292,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', listed.subscribe(bindProjects));
   signal.addEventListener('abort', environments.subscribe(bindProjects));
   const settingsShown = webSettings(store);
-  // What the operator sees, for unread items and needs-you alerts (seenMarks.ts): the page's focus and the unread items in view.
-  const seen = seenMarks(session, link, { post, targets: () => environments.all(), panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
+  // What the operator sees, for unread items (seenMarks.ts): the page's focus and the unread items in view.
+  const seen = seenMarks(session, link, { post, panes: () => [panel, ...(wide() ? [detailBody] : [])], now: () => deps.now(), signal });
   // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
   const opened = openedSlice(store);
   // The route whose tab shows once its work item has come (route.ts, `applyRoute`).
@@ -949,9 +946,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       if (cardsSending(next) > cardsSending(before)) conversation.toEnd();
     }),
   );
-
-  // The server routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
-  askForNotifications(document, () => seen.report(true));
 
   // The invitation to add Volant Code to the home screen, in a phone's or tablet's browser (installInvite.tsx).
   installInvite({

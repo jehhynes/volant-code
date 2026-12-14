@@ -1,11 +1,15 @@
 // The list header's bell: the notices of every environment of a checked project, each with its time, its machine while two or more run the
-// project, its action and, where its server allows it, ×.
+// project, its action and, where its server allows it, ×; then this device's alert switches.
 import type { NoticeAction, PageNotice } from '@volant/shared/routes/listHeaderRoutes';
 import { timeAgo, timeAt } from '@volant/shared/time';
+import { useState } from 'preact/hooks';
 import { MachineIcon } from '../connection/machineIcon.js';
+import { device } from '../shell/deviceStorage.js';
 import { fullTime } from '../shell/formatTime.js';
 import { Menu } from '../shell/menu.js';
 import type { BellNotice } from './listSlice.js';
+import { allowNotifications, deviceAlerts, keepDeviceAlerts, notificationsRefused, notifying } from './alerts.js';
+import type { DeviceAlerts } from './alerts.js';
 
 /** The notice actions only this computer's page runs; a paired device's page leaves their buttons out. */
 const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart']);
@@ -29,18 +33,53 @@ export interface NoticeBellProps {
   dismiss(notice: BellNotice | null): void;
 }
 
+/** This device's alert switches, as the bell's panel ends: each takes effect at once; turning Notifications on asks the browser first. */
+function DeviceAlertSwitches() {
+  const [alerts, setAlerts] = useState<DeviceAlerts>(() => deviceAlerts(device));
+  const [refused, setRefused] = useState<string | null>(null);
+  const set = (next: DeviceAlerts): void => {
+    keepDeviceAlerts(device, next);
+    setAlerts(next);
+  };
+  const notify = async (on: boolean): Promise<void> => {
+    const why = on ? await allowNotifications() : null;
+
+    setRefused(why);
+    set({ ...deviceAlerts(device), notify: on && why === null });
+  };
+  // Notifications the browser stopped allowing since they were turned on show off, with why when it blocks them.
+  const blocked = refused ?? (alerts.notify ? notificationsRefused() : null);
+  const notifyOn = notifying(alerts);
+  const row = (key: keyof DeviceAlerts, label: string, checked: boolean, change: (on: boolean) => void, help?: string | null) => (
+    <label class="notice-switch" data-key={`alerts-${key}`}>
+      <span class="notice-switch-text">
+        {label}
+        {help ? <span class="notice-switch-help">{help}</span> : null}
+      </span>
+      <span class="settings-switch">
+        <input type="checkbox" role="switch" checked={checked} onChange={(event) => change((event.currentTarget as HTMLInputElement).checked)} />
+        <span class="settings-switch-track" aria-hidden="true"></span>
+      </span>
+    </label>
+  );
+
+  return (
+    <section class="notice-device" aria-label="This device">
+      <h3 class="notice-device-title">This device</h3>
+      {row('inApp', 'In-app alerts', alerts.inApp, (on) => set({ ...alerts, inApp: on }))}
+      {row('sound', 'Alert sound', alerts.sound, (on) => set({ ...alerts, sound: on }))}
+      {row('notify', 'Notifications', notifyOn, (on) => void notify(on), blocked)}
+    </section>
+  );
+}
+
 /**
- * The bell, with the unread dot while an action notice is there and their count in its name; it opens the notices, then Dismiss all, as a menu (menu.tsx) that holds no menu rows. Nothing while
- * no action notice is there.
+ * The bell, with the unread dot while an action notice is there and their count in its name; it opens the notices, then Dismiss all, and this
+ * device's alert switches, as a menu (menu.tsx) that holds no menu rows.
  */
 export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
   const count = notices.filter((one) => one.notice.class === 'action').length;
-
-  if (count === 0) {
-    return null;
-  }
-
-  const label = `Notices: ${count}`;
+  const label = count === 0 ? 'Notices' : `Notices: ${count}`;
 
   return (
     <Menu
@@ -49,7 +88,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
       button={(open, toggle) => (
         <button type="button" class="icon notice-bell" data-action="list-notices" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label} onClick={toggle}>
           <span class="codicon codicon-bell" aria-hidden="true"></span>
-          <span class="unread-dot" aria-hidden="true"></span>
+          {count === 0 ? null : <span class="unread-dot" aria-hidden="true"></span>}
         </button>
       )}
     >
@@ -69,6 +108,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
               </button>
             ) : null}
           </div>
+          {notices.length === 0 ? <p class="notice-empty">No notices</p> : null}
           <ul class="notice-list">
             {notices.map((entry) => {
               const { notice } = entry;
@@ -110,6 +150,7 @@ export function NoticeBell({ notices, now, act, dismiss }: NoticeBellProps) {
               );
             })}
           </ul>
+          <DeviceAlertSwitches />
         </div>
       )}
     </Menu>

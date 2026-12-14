@@ -249,7 +249,6 @@ function buildRemoteAllowTree(harnesses: HarnessDeclarations): { [key: string]: 
     sources: true,
     playbooks: true,
     schedules: true,
-    alerts: true,
     web: {
       messageTimes: true,
       foldReplyDetails: true,

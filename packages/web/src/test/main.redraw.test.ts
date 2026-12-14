@@ -556,14 +556,14 @@ describe('the page', () => {
     page.close();
   });
 
-  it('opens its page stream, selects the work item its address names, and reports its focus', async () => {
+  it('opens its page stream and selects the work item its address names', async () => {
     const { page, source } = start();
 
     expect(source.url).toBe('/v1/conversation/events?page=1');
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
     await flush();
-    expect(posts.map((post) => [post.url, post.body['pageKey']])).toEqual(expect.arrayContaining([['/v1/conversation/page-focus', 'pk'], ['/v1/conversation/select', 'pk']]));
+    expect(posts.map((post) => [post.url, post.body['pageKey']])).toEqual(expect.arrayContaining([['/v1/conversation/select', 'pk']]));
     expect(posts.find((post) => post.url.endsWith('/select'))?.body['workItemId']).toBe(1);
     expect(root.querySelector('#list')!.textContent).toContain('Fix it');
     page.close();

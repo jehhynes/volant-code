@@ -23,7 +23,7 @@ import { openStream, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { Reply } from '../routes/routeHandler.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, notifier, routeOf, pageRoute, toggleSource, temp, closers, noCli, writeSettings, start, inProject, TEST_PROJECT } from './appFixtures.js';
+import { useAppHome, routeOf, pageRoute, toggleSource, temp, closers, noCli, writeSettings, start, inProject, TEST_PROJECT } from './appFixtures.js';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -101,7 +101,7 @@ describe('createServerApp', () => {
     it('keeps the plugins in force when the reloaded file is rejected', async () => {
       const forum = writePlugin('forum', 'forum');
       writeSettings({ plugins: [forum], sources: { forum: { userId: '1' } } });
-      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
       writeSettings({ plugins: [], sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
@@ -116,7 +116,7 @@ describe('createServerApp', () => {
       const fast = writePlugin('fast', 'fast');
       const release = gate('slow');
       writeSettings({});
-      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
       writeSettings({ plugins: [slow], sources: { slow: { userId: '1' } } });
@@ -138,12 +138,12 @@ describe('createServerApp', () => {
       const logs: string[] = [];
       const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
       writeSettings({});
-      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
+      const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
       closers.push(() => app.close());
       const frames: string[] = [];
       const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
-      app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
+      app.conversation!(app.page!.opened(), (frame) => frames.push(frame));
       writeSettings({ plugins: [slow], sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
       // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one's import ends before it.
@@ -164,7 +164,7 @@ describe('createServerApp', () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
       writeSettings({ sources: { zoho: { orgId: '1' } } });
-      const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+      const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
 
@@ -182,7 +182,7 @@ describe('createServerApp', () => {
     mkdirSync(configDir, { recursive: true });
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify(inProject({ sources: { zoho: { orgId: '1' } } })));
     writeSettings({});
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
     expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: false }]);
@@ -254,7 +254,7 @@ describe('createServerApp', () => {
     ticket('5', '', true, null);
     store.close();
 
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
     closers.push(() => app.close());
 
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2'] } });
@@ -284,7 +284,7 @@ describe('createServerApp', () => {
     writeFileSync(manifest, JSON.stringify({ name: 'Volant Code', externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://old-name.example.ts.net/*'] } }));
     writeSettings({ web: { iframeBrowser: true, port: 4321, tailscale: true } });
 
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: tailscale } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: tailscale } });
 
     closers.push(() => app.close());
     await vi.waitFor(async () => expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:4321', 'http://localhost:4321', 'https://desk.example.ts.net'] } }));
@@ -298,7 +298,7 @@ describe('createServerApp', () => {
     const app = await start();
     const pageFrames: string[] = [];
 
-    app.conversation!(app.page!.opened(false), (frame) => pageFrames.push(frame));
+    app.conversation!(app.page!.opened(), (frame) => pageFrames.push(frame));
     writeSettings({ sessions: { concurrency: 3 } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     // The page's view reads the settings again too.
@@ -311,7 +311,7 @@ describe('createServerApp', () => {
     const app = await start();
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
-    app.conversation!(app.page!.opened(false), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    app.conversation!(app.page!.opened(), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     expect(frames[0]).toMatchObject({ type: 'hello', settings: { foldReplyDetails: true } });
     writeSettings({ web: { foldReplyDetails: false } });
     await until(() => (frames.some((frame) => frame.type === 'settings') ? true : null));
@@ -458,7 +458,6 @@ describe('createServerApp', () => {
     // Include valid local-only keys plus extra/unknown keys on disk to prove read filters them out and check/save never leak or erase them.
     writeSettings({
       sessions: { nodePath: 'node', concurrency: 2 },
-      alerts: { needsYouSound: true },
       web: { port: 47616, tailscale: false, iframeBrowser: false, bind: '127.0.0.1' },
       hooks: { preStart: 'echo hi' },
       remote: { secret: 'local-only' },
@@ -475,7 +474,6 @@ describe('createServerApp', () => {
     expect(remoteRead.status).toBe(200);
     expect((remoteRead.body as { settings: { value: unknown } }).settings.value).toEqual({
       sessions: { concurrency: 2 },
-      alerts: { needsYouSound: true },
       web: { iframeBrowser: false },
     });
 
@@ -514,7 +512,6 @@ describe('createServerApp', () => {
     // Use a valid settings file with local-only keys (port, tailscale, nodePath) so saveSettings writes it cleanly.
     writeSettings({
       sessions: { nodePath: 'node', concurrency: 2 },
-      alerts: { needsYouSound: true },
       web: { port: 47616, tailscale: false, iframeBrowser: false },
     });
     const readClean = await readRoute.answer({}, { key: 'page-2', remote: true });

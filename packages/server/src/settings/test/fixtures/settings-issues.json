@@ -52,10 +52,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -143,10 +139,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -237,10 +229,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -337,10 +325,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -442,10 +426,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -472,7 +452,7 @@
           }
         }
       },
-      "settingsError": "playbooks must be an object. sessions must be an object. triage must be an object. sources must be an object. schedules must be an object. alerts must be an object. web must be an object.",
+      "settingsError": "playbooks must be an object. sessions must be an object. triage must be an object. sources must be an object. schedules must be an object. web must be an object.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -501,11 +481,6 @@
       {
         "path": "schedules",
         "message": "schedules must be an object.",
-        "scope": "file"
-      },
-      {
-        "path": "alerts",
-        "message": "alerts must be an object.",
         "scope": "file"
       },
       {
@@ -576,10 +551,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -702,10 +673,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -777,11 +744,8 @@
     "disabled": []
   },
   {
-    "name": "invalid needs-you sound and reply folding",
+    "name": "invalid reply folding",
     "value": {
-      "alerts": {
-        "needsYouSound": 2
-      },
       "web": {
         "foldReplyDetails": "x"
       }
@@ -836,10 +800,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -866,17 +826,12 @@
           }
         }
       },
-      "settingsError": "alerts.needsYouSound must be true or false. web.foldReplyDetails must be true or false.",
+      "settingsError": "web.foldReplyDetails must be true or false.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
     "check": [
-      {
-        "path": "alerts.needsYouSound",
-        "message": "alerts.needsYouSound must be true or false.",
-        "scope": "file"
-      },
       {
         "path": "web.foldReplyDetails",
         "message": "web.foldReplyDetails must be true or false.",
@@ -886,7 +841,7 @@
     "disabled": []
   },
   {
-    "name": "invalid alerts",
+    "name": "retired alerts",
     "value": {
       "alerts": {
         "surface": "nope",
@@ -943,10 +898,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -973,23 +924,14 @@
           }
         }
       },
-      "settingsError": "alerts.extra is not a setting. alerts.surface must be one of auto, web, system.",
-      "settingsWarnings": [],
+      "settingsError": null,
+      "settingsWarnings": [
+        "alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device."
+      ],
       "playbooks": [],
       "playbookErrors": []
     },
-    "check": [
-      {
-        "path": "alerts.extra",
-        "message": "alerts.extra is not a setting.",
-        "scope": "file"
-      },
-      {
-        "path": "alerts.surface",
-        "message": "alerts.surface must be one of auto, web, system.",
-        "scope": "file"
-      }
-    ],
+    "check": [],
     "disabled": []
   },
   {
@@ -1065,10 +1007,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1202,10 +1140,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1313,10 +1247,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1415,10 +1345,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1510,10 +1436,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1609,10 +1531,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1737,10 +1655,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1853,10 +1767,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1983,10 +1893,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -2143,10 +2049,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -2290,10 +2192,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -2437,10 +2335,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -2691,10 +2585,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -2889,10 +2779,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -3036,10 +2922,6 @@
             "name": "Project",
             "managedBy": null
           }
-        },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
         },
         "web": {
           "port": 47616,
@@ -3198,10 +3080,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -3346,10 +3224,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -3466,10 +3340,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -3601,10 +3471,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -3730,10 +3596,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -3884,10 +3746,6 @@
             "name": "Project",
             "managedBy": null
           }
-        },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
         },
         "web": {
           "port": 47616,
@@ -4045,10 +3903,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -4328,10 +4182,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -4521,10 +4371,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -4667,10 +4513,6 @@
         "messageTimes": true,
         "iframeBrowser": true,
         "foldReplyDetails": true
-      },
-      "alerts": {
-        "surface": "system",
-        "needsYouSound": false
       },
       "repos": [
         {
@@ -4966,10 +4808,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "system",
-          "needsYouSound": false
-        },
         "web": {
           "port": 0,
           "iframeBrowser": true,
@@ -5247,10 +5085,6 @@
             "name": "Project",
             "managedBy": null
           }
-        },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
         },
         "web": {
           "port": 47616,
@@ -5574,10 +5408,6 @@
             "name": "Project",
             "managedBy": null
           }
-        },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
         },
         "web": {
           "port": 47616,

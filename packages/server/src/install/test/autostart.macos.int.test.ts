@@ -4,8 +4,6 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { volantFolderOf } from '@volant/core/folders/paths';
-import { systemNotifier, runHelper } from '../../alerts/systemAlerts.js';
-import type { RunHelper } from '../../alerts/systemAlerts.js';
 import { applySteps, desktopExec, startArguments, superviseArguments, supervisorName } from '../autostart.js';
 import type { AutostartDeps, StartEntry } from '../autostart.js';
 import { LSREGISTER, macAutostart, NOT_LOADED } from '../autostart/macos.js';
@@ -127,20 +125,4 @@ describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER
     expect(NOT_LOADED).toContain((await run('/bin/launchctl', ['bootout', `gui/${String(deps.uid)}/${label}`])).code);
     expect(existsSync(join(osHome, 'Applications', 'Volant Code Link.app'))).toBe(false);
   }, 120_000);
-
-  it('shows a notification with osascript, its script accepted', async () => {
-    const runs: Array<Promise<{ code: number | null; stderr: string }>> = [];
-    const logged: string[] = [];
-    const counted: RunHelper = (file, args, env, input) => {
-      const result = runHelper(file, args, env, input);
-
-      runs.push(result);
-      return result;
-    };
-
-    systemNotifier((line) => logged.push(line), counted, 'darwin').notify([{ workItemId: 7, title: 'CI check', reason: 'Review, then approve', url: 'http://127.0.0.1:1/' }], true);
-    expect(runs).toHaveLength(1);
-    expect(await runs[0]).toMatchObject({ code: 0 });
-    expect(logged).toEqual([]);
-  }, 60_000);
 });

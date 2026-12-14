@@ -10,7 +10,6 @@ import type { Contributions } from '../contributions.js';
 import { Store } from '../db/store.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
-import type { SystemNotifier } from '../alerts/systemAlerts.js';
 import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
@@ -58,14 +57,10 @@ export const toggleSource = (app: ServerApp, body: Record<string, unknown>) => r
 
 export let temp: ReturnType<typeof tempHome>;
 export let closers: (() => void | Promise<void>)[] = [];
-/** The needs-you alerts the server showed as system notifications, through `notifier`; no test shows a real one. */
-export const systemAlerts: Array<{ alerts: unknown[]; sound: boolean }> = [];
-export const notifier: SystemNotifier = { notify: (alerts, sound) => systemAlerts.push({ alerts: [...alerts], sound }) };
 
 /** Gives each test of the calling file a new home with a database at the current schema, and runs its closers after it. A test file calls it, so a worker without isolation runs it per file. */
 export function useAppHome(): void {
   beforeEach(() => {
-    systemAlerts.length = 0;
     temp = tempHome();
     // The server's database at the current schema, copied, so starting the app does not create it.
     mkdirSync(join(temp.home, '.volant'), { recursive: true });
@@ -183,7 +178,7 @@ export function writeSettings(settings: unknown): void {
 
 export async function start(log: (line: string) => void = () => {}) {
   // The server installs hooks at its start, so the Codex hooks' trust exchange is stubbed too.
-  const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
+  const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
   closers.push(() => app.close());
   // Detection, which startup runs, has found the fake programs.
   await app.services.detection.all();

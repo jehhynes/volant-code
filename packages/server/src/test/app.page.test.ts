@@ -22,7 +22,7 @@ import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, notifier, routeOf, temp, closers, noCli, fakeHarnesses, writeSettings, start, runningSession } from './appFixtures.js';
+import { useAppHome, routeOf, temp, closers, noCli, fakeHarnesses, writeSettings, start, runningSession } from './appFixtures.js';
 import { heldRecord, NOT_HELD } from '@volant/claude';
 import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
@@ -44,7 +44,7 @@ useAppHome();
 
 /** A server on the test's home whose own close the test may call first, as a server restart does. */
 async function reopened() {
-  const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+  const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
   const closeOnce = app.close.bind(app);
   let closing: Promise<void> | null = null;
   const close = (): Promise<void> => (closing ??= Promise.resolve(closeOnce()));
@@ -70,7 +70,7 @@ describe('createServerApp', () => {
     await app.activity.settled();
 
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
 
     expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', search: expect.stringContaining('Rotate the signing key') }] } });
     expect((await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing' })).status).toBe(400);
@@ -123,9 +123,9 @@ describe('createServerApp', () => {
     writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const other = join(temp.home, 'other');
     mkdirSync(other, { recursive: true });
-    const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
     const frames: string[] = [];
     const scopes = () => frames.filter((frame) => frame.includes('event: scope\n')).map((frame) => (JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as { scope: { workItemId: number } | null }).scope?.workItemId);
 
@@ -158,8 +158,8 @@ describe('createServerApp', () => {
     const session = { opId: 'one', folder: temp.home, harness: 'codex' };
     // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
     const [first, second] = await Promise.all([
-      routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, false, 'sign-in-a'), ...session }),
-      routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, false, 'sign-in-a'), ...session }),
+      routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-a'), ...session }),
+      routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-a'), ...session }),
     ]);
 
     expect(first).toMatchObject({ status: 200 });
@@ -179,7 +179,7 @@ describe('createServerApp', () => {
     const app = await reopened();
     const session = { opId: 'one', folder: temp.home, harness: 'codex' };
     const task = { opId: 'two', folder: temp.home, harness: 'codex', prompt: 'Sweep the logs' };
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
     const first = await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...session });
     const firstTask = await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...task });
 
@@ -187,20 +187,20 @@ describe('createServerApp', () => {
     expect(firstTask).toMatchObject({ status: 200, body: { workItemId: 2 } });
     // The answer was lost: the same page, then the page reconnected under a new key, asks again.
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...session })).toEqual(first);
-    const reconnected = app.page!.opened(false, false, 'sign-in-a');
+    const reconnected = app.page!.opened(false, 'sign-in-a');
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session })).toEqual(first);
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task })).toEqual(firstTask);
     // The operation ID with other details is refused, and another device's is its own.
     const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task, prompt: 'Sweep the other logs' })).toEqual(reused);
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session, harness: 'claude' })).toEqual(reused);
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
     await app.activity.settled();
     await app.close();
 
     // After a server restart.
     const restarted = await reopened();
-    const after = restarted.page!.opened(false, false, 'sign-in-a');
+    const after = restarted.page!.opened(false, 'sign-in-a');
     expect(await routeOf(restarted, NEW_SESSION.path)({ pageKey: after, ...session })).toEqual(first);
     expect(await routeOf(restarted, NEW_SESSION.path)({ pageKey: after, ...task })).toEqual(firstTask);
     await restarted.activity.settled();
@@ -214,7 +214,7 @@ describe('createServerApp', () => {
   it("starts New session in this work item… once for a request repeated after a reconnect and a server restart, and refuses its operation ID with other details", async () => {
     writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
 
     expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
@@ -232,14 +232,14 @@ describe('createServerApp', () => {
     const made = await send(app, page, 'Start over');
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
-    expect(await send(app, app.page!.opened(false, false, 'sign-in-a'), 'Start over')).toEqual(made);
+    expect(await send(app, app.page!.opened(false, 'sign-in-a'), 'Start over')).toEqual(made);
     expect(await send(app, page, 'Start again')).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
     await app.activity.settled();
     await app.close();
 
     const restarted = await reopened();
 
-    expect(await send(restarted, restarted.page!.opened(false, false, 'sign-in-a'), 'Start over')).toEqual(made);
+    expect(await send(restarted, restarted.page!.opened(false, 'sign-in-a'), 'Start over')).toEqual(made);
     await restarted.activity.settled();
     expect(writer.sessions.sessionsFor(1)).toHaveLength(2);
     writer.close();
@@ -247,9 +247,9 @@ describe('createServerApp', () => {
 
   it("starts the page's New session in this work item… as a new session of the work item it shows, keeping the earlier one", async () => {
     writeSettings({ models: { default: { harness: 'codex' } }, repos: [{ name: 'home', folder: temp.home }] });
-    const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
 
     expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
@@ -273,7 +273,7 @@ describe('createServerApp', () => {
   it("refuses the page's Resume of an ended session its harness cannot reach with the reason the harness's view gives", async () => {
     writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
     const app = await start();
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
 
@@ -294,7 +294,7 @@ describe('createServerApp', () => {
   it("takes the page console's keys on the page's routes, refusing a session its harness shows no console for", async () => {
     writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
     const app = await start();
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Unheld', repoRoot: temp.home, start: false });
 
@@ -358,7 +358,7 @@ describe('createServerApp', () => {
     closers.push(() => new Promise<void>((done) => (holder.close(() => done()), sockets.forEach((socket) => socket.destroy()))));
     writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 3, build: 'b', port: (holder.address() as AddressInfo).port, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
-    const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
+    const app = await createServerApp({ contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => connection, lockHeld: async () => true } } });
 
     closers.push(() => app.close());
 
@@ -370,7 +370,7 @@ describe('createServerApp', () => {
     });
     await app.services.held.read();
 
-    const page = app.page!.opened(false, false, 'sign-in-a');
+    const page = app.page!.opened(false, 'sign-in-a');
     const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1, sessionId: 'old' })).body as { scopeGen: number };
     const events: Array<[string, unknown]> = [];
     const scope = checkScope(app.page!.scopes, page, 'work-item', { sessionId: 'old' });
@@ -391,7 +391,7 @@ describe('createServerApp', () => {
   it("opens a listed row's link, runs a pool ticket's control and Open in VS Code for the page only as each row offers it now", async () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const opened: string[] = [];
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: (url) => opened.push(url), openCode: (target) => { opened.push(`code ${target}`); } } });
 
     closers.push(() => app.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
@@ -439,7 +439,7 @@ describe('createServerApp', () => {
       }
       opened.push(window);
     };
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => { throw new Error('must not open a URL'); }, openCode } });
 
     closers.push(() => app.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
@@ -546,7 +546,7 @@ describe('createServerApp', () => {
 
   it("opens an approval's draft artifact from the row's Open report, and a draft stored as a file path as that file", async () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
-    const start = () => createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const start = () => createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const first = await start();
 
     for (const prompt of ['Reply', 'Gone']) first.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
@@ -602,7 +602,7 @@ describe('createServerApp', () => {
 
   it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered", async () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
 
@@ -652,7 +652,7 @@ describe('createServerApp', () => {
 
   it("customizes the selected work item through its row's Customize… and Pin, refuses a sixth pin, and resets it, on every page's list", async () => {
     writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
     for (const prompt of ['Fix the inbox badge', 'Two', 'Three', 'Four', 'Five', 'Six']) app.services.flow.send({ type: 'adhoc', prompt, repoRoot: 'D:/scratch', start: false });
@@ -704,7 +704,7 @@ describe('createServerApp', () => {
         return 'item' in row ? ports.send({ type: 'comment', workItemId: row.item.id, text: `Archived: ${text}` }) : 'Not a work item.';
       },
     });
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]) }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: workActionRegistry([...BUILT_IN_ACTIONS, archive]) }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
 
     closers.push(() => app.close());
     app.services.flow.send({ type: 'adhoc', prompt: 'First', repoRoot: 'D:/scratch', start: false });

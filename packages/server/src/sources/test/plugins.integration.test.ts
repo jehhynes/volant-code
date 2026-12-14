@@ -6,7 +6,7 @@ import type { PolledTicket } from '@volant/domain/contract/source';
 import { createServerApp } from '../../root.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, toggleSource, writeSettings, notifier } from '../../test/appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -54,7 +54,6 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeSettings(settings);
   const contexts: string[] = [];
   const app = await createServerApp({
-    notifier,
     contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},
@@ -81,7 +80,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   expect(contexts).toEqual(expect.arrayContaining([expect.stringContaining('Acme request a'), expect.stringContaining('Acme request b')]));
   expect(snapshot().sourceStates).toEqual([{ name: 'requests', project: 'acme', kind: 'acme', label: 'Acme requests', enabled: true }]);
   const frames: string[] = [];
-  const page = app.page!.opened(false);
+  const page = app.page!.opened();
   const stream = app.conversation!(page, (frame) => frames.push(frame))!;
   closers.push(() => { stream.close(); app.windowClosed!(page); });
   const hello = frames.find((frame) => frame.includes('event: hello\n'))!;

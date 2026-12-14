@@ -654,7 +654,7 @@ describe("Settings › a project's General page", () => {
       expect(heading()).toBe('board (github)');
       let other = 'contoso';
 
-      for (const [page, title] of [['repos', 'Repositories'], ['sessions', 'Sessions'], ['display', 'Alerts and display']] as const) {
+      for (const [page, title] of [['repos', 'Repositories'], ['sessions', 'Sessions'], ['display', 'Display']] as const) {
         shown!.open(page);
         await vi.advanceTimersByTimeAsync(0);
         await pick(other);

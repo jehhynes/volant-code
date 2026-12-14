@@ -56,7 +56,7 @@ describe('Settings in app panes', () => {
       'Sessions',
       'Harnesses and models',
       'Triage',
-      'Alerts and display',
+      'Display',
       'Appearance',
       'Embedded browser',
     ]);
@@ -90,7 +90,7 @@ describe('Settings in app panes', () => {
       'Sessions',
       'Harnesses and models',
       'Triage',
-      'Alerts and display',
+      'Display',
       'Appearance',
       'Embedded browser',
       'Devices',

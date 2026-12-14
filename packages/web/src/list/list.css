@@ -74,8 +74,8 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
 .list-header.sources-folded > :is(.header-sources, .header-separator) { position: absolute; top: 0; right: 0; visibility: hidden; pointer-events: none; }
 :where(html:not(.phone)) .more-menu:not(.folded) .more-source { display: none; }
-/* The bell: only while an action notice is there, with the unread dot on the icon's top-right corner, inside the button's own box, so the button
-   alone takes presses; the filter's amber dot sits where the bell's does. */
+/* The bell, always there, with the unread dot while an action notice is there, on the icon's top-right corner, inside the button's own box, so the
+   button alone takes presses; the filter's amber dot sits where the bell's does. */
 :is(.notice-bell, .search-toggle) { position: relative;
   & > :is(.unread-dot, .project-waiting) { position: absolute; top: 3px; right: 3px; box-shadow: 0 0 0 1.5px var(--vc-bar-background);
     @media (hover: none), (pointer: coarse) { top: 9px; right: 9px; }
@@ -89,6 +89,13 @@ svg.source-logo.wide { width: var(--source-icon-width); }
 .notice-head { display: flex; align-items: center; gap: var(--vc-gap-inline); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-menu-separator); }
 .notice-title { flex: 1; margin: 0; font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
 .notice-list { margin: 0; padding: 0; list-style: none; }
+.notice-empty { margin: 0; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); color: var(--vc-muted); }
+/* This device's alert switches, under the notices. */
+.notice-device { border-top: 1px solid var(--vc-menu-separator); padding-bottom: var(--vc-space); }
+.notice-device-title { margin: 0; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 3) var(--vc-space); color: var(--vc-muted); font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
+.notice-switch { display: flex; align-items: center; gap: calc(var(--vc-space) * 4); padding: var(--vc-space) calc(var(--vc-space) * 3); cursor: pointer; min-height: var(--vc-target, auto); }
+.notice-switch-text { flex: 1; min-width: 0; }
+.notice-switch-help { display: block; color: var(--vc-warning); overflow-wrap: anywhere; }
 .notice { display: flex; align-items: flex-start; gap: var(--vc-gap-inline); padding: calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3);
   & + .notice { border-top: 1px solid var(--vc-menu-separator); }
   &.action .notice-icon { color: var(--vc-warning); }

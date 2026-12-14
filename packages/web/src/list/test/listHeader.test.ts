@@ -51,17 +51,18 @@ describe('the list header', () => {
     page.close();
   });
 
-  it('shows no bell and nothing above the groups without an action notice, and a bell counting the action notices with one', async () => {
+  it('shows the bell without a dot and nothing above the groups without an action notice, and a dot and the count in its name with one', async () => {
     const { page, source } = start();
     const bell = () => root.querySelector<HTMLElement>('.notice-bell');
 
     await hello(source);
-    expect(bell()).toBeNull();
+    expect(bell()?.querySelector('.unread-dot')).toBeNull();
+    expect(bell()?.getAttribute('aria-label')).toBe('Notices');
     expect(root.querySelector('.list-header')?.nextElementSibling?.matches('.notice-panel, .list-note, .holder-notice')).not.toBe(true);
-    // A transient notice alone is no reason for a bell.
+    // A transient notice alone is no reason for a dot.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('holder-restarting', { class: 'transient' })] }) });
     await rendered();
-    expect(bell()).toBeNull();
+    expect(bell()?.querySelector('.unread-dot')).toBeNull();
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient' }), orphans] }) });
     await rendered();
     // An unread dot, not a count, on the bell; its name carries the count.
@@ -75,7 +76,7 @@ describe('the list header', () => {
     page.close();
   });
 
-  it("opens the bell's notices with each one's time, action and ×, and Dismiss all, and closes them with Escape or once no action notice is left", async () => {
+  it("opens the bell's notices with each one's time, action and ×, and Dismiss all, and closes them with Escape", async () => {
     const { page, source } = start(true);
     const notices = [notice('settings', { text: 'Settings: bad JSON', action: { kind: 'settings', label: 'Open Settings' } }), orphans, notice('holder-restarting', { class: 'transient', text: 'Restarting…', at: 10_000 - 2 * 3_600_000 })];
 
@@ -92,12 +93,13 @@ describe('the list header', () => {
     await rendered();
     expect(root.querySelector('.notice-panel')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.notice-bell'));
-    // Open, then the server's next list has no action notice: the bell and its notices go.
+    // Open, then the server's next list has no action notice: the dot goes, and the panel stays open with what is left.
     await click('.notice-bell');
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('holder-restarting', { class: 'transient' })] }) });
     await rendered();
-    expect(root.querySelector('.notice-bell')).toBeNull();
-    expect(root.querySelector('.notice-panel')).toBeNull();
+    expect(root.querySelector('.notice-bell .unread-dot')).toBeNull();
+    expect(root.querySelectorAll('.notice-panel .notice')).toHaveLength(1);
+    await click('.notice-bell');
     // With nothing dismissible, no Dismiss all.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings')] }) });
     await rendered();
@@ -908,7 +910,7 @@ describe('the list header', () => {
     source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Open sessions restarted and 2 sessions resumed.', at: 5 } });
     await rendered();
     expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Open sessions restarted and 2 sessions resumed.');
-    expect(root.querySelector('.notice-bell')).toBeNull();
+    expect(root.querySelector('.notice-bell .unread-dot')).toBeNull();
     page.close();
   });
 

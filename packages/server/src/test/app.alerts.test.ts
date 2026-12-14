@@ -18,9 +18,9 @@ import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, notifier, systemAlerts, routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
+import { useAppHome, routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
-import { PAGE_FOCUS, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { NOTICE_DISMISS, PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { HELD_LIST, HELD_STOP, HOLDER_RESTART } from '@volant/shared/routes/heldRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -29,81 +29,25 @@ import { WORK_ACTIONS } from './workActions.js';
 useAppHome();
 
 describe('createServerApp', () => {
-  it('shows each needs-you message on one surface: the installed page used last, else a system notification, sounding there', async () => {
-    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
+  it('sends each needs-you message to every connected page, ignoring a retired alerts section with a warning', async () => {
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'system', needsYouSound: false } });
     const app = await start();
-    const frames: string[] = [];
     const needing = needingIn(app);
-    const pageNeeds = () => frames.filter((frame) => frame.includes('event: needs\n')).map((frame) => JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as Record<string, unknown>);
+    const tab: string[] = [];
+    const phone: string[] = [];
+    const needs = (frames: readonly string[]) => frames.filter((frame) => frame.includes('event: needs\n')).map((frame) => JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as Record<string, unknown>);
 
-    // A browser tab is not the installed app, so with alerts.surface auto a system notification says it, opening the page at the work item.
-    app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
+    expect(loadConfig(join(temp.home, '.volant'), BUILT_IN_HARNESSES).settingsWarnings).toEqual(["alerts is no longer a setting, so it is ignored: each device chooses its alerts in the bell's panel, under This device."]);
+    app.conversation!(app.page!.opened(), (frame) => tab.push(frame));
+    app.conversation!(app.page!.opened(), (frame) => phone.push(frame));
 
     const first = await needing('Fix the badge');
+    const sent = [{ type: 'needs', items: [{ workItemId: first, message: 'Volant Code: Fix the badge — Review, then approve' }] }];
 
-    await until(() => (systemAlerts.length === 1 ? true : null));
-    expect(systemAlerts).toEqual([{ alerts: [{ workItemId: first, title: 'Fix the badge', reason: 'Review, then approve', url: `http://127.0.0.1:47616/page/#w=${first}` }], sound: true }]);
-    expect(pageNeeds()).toEqual([]);
-
-    // The installed app that may not show notifications cannot alert either.
-    const installed = app.page!.opened(true);
-
-    app.conversation!(installed, (frame) => frames.push(frame));
-    await needing('Add a test');
-    await until(() => (systemAlerts.length === 2 ? true : null));
-    expect(pageNeeds()).toEqual([]);
-
-    // Once it may, it says it instead, with the sound.
-    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
-    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, focused, notify?}.', code: 'invalid-input' } });
-
-    const second = await needing('Rename the field');
-
-    expect(pageNeeds()).toEqual([expect.objectContaining({ type: 'needs', items: [{ workItemId: second, message: 'Volant Code: Rename the field — Review, then approve' }], sound: true })]);
-    expect(systemAlerts).toHaveLength(2);
-  });
-
-  it('shows needs-you messages for the retired alerts.surface dock as for auto, and as system notifications for system even with a page that may notify', async () => {
-    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'dock' } });
-    const listApp = await start();
-    const listFrames: string[] = [];
-
-    // With no installed page that may notify, a system notification says it.
-    const first = await needingIn(listApp)('Fix the badge');
-
-    await until(() => (systemAlerts.length === 1 ? true : null));
-    expect(systemAlerts[0]).toEqual({ alerts: [expect.objectContaining({ workItemId: first, title: 'Fix the badge' })], sound: true });
-
-    // The installed page that may notify says it instead.
-    const listPage = listApp.page!.opened(true);
-
-    listApp.conversation!(listPage, (frame) => listFrames.push(frame));
-    expect(await routeOf(listApp, PAGE_FOCUS.path)({ pageKey: listPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
-
-    const shown = await needingIn(listApp)('Rename the field');
-
-    await until(() => (listFrames.some((frame) => frame.includes('event: needs\n')) ? true : null));
-    expect(listFrames.find((frame) => frame.includes('event: needs\n'))).toContain(`"workItemId":${shown}`);
-    expect(systemAlerts).toHaveLength(1);
-    systemAlerts.length = 0;
-    closers.pop();
-    await listApp.close();
-
-    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'system' } });
-    const app = await start();
-    const frames: string[] = [];
-    const installed = app.page!.opened(true);
-
-    app.conversation!(installed, (frame) => frames.push(frame));
-    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
-    // The server's page URL, once attached, is the one a click opens.
-    app.attachPageUrl!(async () => 'http://127.0.0.1:5555/page/');
-
-    const second = await needingIn(app)('Add a test');
-
-    await until(() => (systemAlerts.length === 1 ? true : null));
-    expect(systemAlerts[0]).toEqual({ alerts: [expect.objectContaining({ workItemId: second, url: `http://127.0.0.1:5555/page/#w=${second}` })], sound: true });
-    expect(frames.some((frame) => frame.includes('event: needs\n'))).toBe(false);
+    await until(() => (needs(phone).length === 1 ? true : null));
+    expect(needs(tab)).toEqual([expect.objectContaining(sent[0])]);
+    expect(needs(phone)).toEqual([expect.objectContaining(sent[0])]);
+    expect(needs(tab)[0]).not.toHaveProperty('sound');
   });
 
   it('shows no mic mark or voice notice and serves no voice routes when retired voice is enabled', async () => {
@@ -176,7 +120,7 @@ describe('createServerApp', () => {
     mkdirSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc'), { recursive: true });
     writeFileSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc', 'holder.js'), '');
     writeFileSync(join(temp.home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const socketServer = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());
@@ -231,7 +175,7 @@ describe('createServerApp', () => {
     mkdirSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc'), { recursive: true });
     writeFileSync(join(temp.home, '.volant', 'holder', 'cccccccccccccccc', 'holder.js'), '');
     writeFileSync(join(temp.home, '.volant', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
-    const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
     const page = { pageKey: 'page-1' };
 

@@ -75,7 +75,6 @@ export function settings(
     },
     schedules: patch.schedules ?? {},
     projects: {},
-    alerts: DEFAULT_SETTINGS.alerts,
     web: DEFAULT_SETTINGS.web,
   };
 }

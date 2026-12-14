@@ -10,7 +10,7 @@ import { readModel } from '../read-model/readModel.js';
 import { buildSnapshot } from '../read-model/snapshot.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import type { SnapshotReply, SnapshotRequest } from '../read-model/snapshotWorker.js';
-import { useAppHome, closers, noCli, temp, writeSettings, notifier } from './appFixtures.js';
+import { useAppHome, closers, noCli, temp, writeSettings } from './appFixtures.js';
 import { until } from './helpers.js';
 import { testRoot } from './roots.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -43,7 +43,7 @@ describe('the snapshot worker', () => {
 
     // Claude alone, with its label, view and limit continuation changed, so a Codex session is one of a harness this server does not register; GitHub's issue kind alone; one more action.
     const { script, contributions } = await testRoot('selectedRoot.mjs');
-    const app = await createServerApp({ notifier, contributions, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: script });
+    const app = await createServerApp({ contributions, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli }, snapshotWorker: script });
     closers.push(() => app.close());
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
     closers.push(() => store.close());

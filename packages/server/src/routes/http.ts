@@ -69,10 +69,9 @@ export interface PageRoutes {
   /** A file of the page itself, by its name under `/page/`, `index.html` for the page; null for none. */
   asset(name: string): { mime: string; body: Buffer | string; immutable?: boolean; gzip?: Buffer } | null;
   /**
-   * Registers a page's conversation stream, `installed` when it runs as the installed app, `remote` from a paired device, with the sign-in it was
-   * opened with, and returns its page key.
+   * Registers a page's conversation stream, `remote` from a paired device, with the sign-in it was opened with, and returns its page key.
    */
-  opened(installed?: boolean, remote?: boolean, signIn?: string | null): string;
+  opened(remote?: boolean, signIn?: string | null): string;
   isPage(key: string): boolean;
   /** The pages' scopes, which a `work-item` or `session` route is checked against before its handler runs. */
   scopes: ScopeSource;
@@ -145,7 +144,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
   const page = options.page;
   const remoteOf = (): RemoteAccess => page?.remote?.() ?? { hosts: [], logins: [] };
   const streams = new PageStreams({
-    opened: (installed, remote, signIn) => page!.opened(installed, remote, signIn),
+    opened: (remote, signIn) => page!.opened(remote, signIn),
     ...(options.conversation === undefined ? {} : { conversation: options.conversation }),
     ...(page?.console === undefined ? {} : { console: page.console }),
     ...(options.windowClosed === undefined ? {} : { windowClosed: options.windowClosed }),
@@ -222,7 +221,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       await pageReady;
       return { status: 200, body: { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) } };
     }),
-    handleStream(PAGE_STREAM, (caller, input) => streams.openPage(caller, input)),
+    handleStream(PAGE_STREAM, (caller) => streams.openPage(caller)),
     ...(page.console === undefined
       ? []
       : [handleWorkItemStream(CONSOLE_STREAM, (caller, input, scope) => streams.openConsole(caller, input, scope), (caller, why) => streams.refuseConsole(caller, why.body.error))]),

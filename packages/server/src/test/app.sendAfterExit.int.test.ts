@@ -10,7 +10,7 @@ import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { useTempDir, RULE } from '../conversation/test/conversationFixtures.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, runningSession, temp, writeSettings, notifier } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, runningSession, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -73,7 +73,6 @@ describe('a message sent after the held process exited, through the page with th
     // Claude's own Code Mode runner, so the roster reads the holder's list as in production.
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      notifier,
       contributions: { ...contributions, harnesses: fakeHarnesses() },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,

@@ -23,7 +23,6 @@ export const RULE_TABLES = [
   'packages/holder/src/processes.ts',
   'packages/holder/src/record.ts',
   'packages/server/src/access/tailscale.ts',
-  'packages/server/src/alerts/systemAlerts.ts',
   'packages/server/src/environment/identity.ts',
   'packages/server/src/files/pathRules.ts',
   'packages/server/src/files/places.ts',

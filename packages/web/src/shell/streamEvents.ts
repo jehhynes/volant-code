@@ -9,7 +9,8 @@ import type { Environment } from '../connection/environment.js';
 import type { Documents } from '../documents/documents.js';
 import type { Interactions } from '../conversation/interactions.js';
 import type { ListSlice } from '../list/listSlice.js';
-import { needsText, notifyNeeds, playChime } from '../list/alerts.js';
+import { deviceAlerts, needsText, notifyNeeds, notifying, playChime } from '../list/alerts.js';
+import { device } from './deviceStorage.js';
 import type { RowControlSlice } from '../list/rowControl.js';
 import type { SeenMarks } from '../conversation/seenMarks.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -25,7 +26,7 @@ import type { SelectionSlice } from './selection.js';
 import type { Toast } from './toast.js';
 import { soon } from './soon.js';
 import { itemRowKey } from '../list/listState.js';
-import { itemPlace } from './route.js';
+import { itemPlace, workHash } from './route.js';
 
 /** The events of the page's stream the page reads; the connection hears `tick` itself. */
 export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
@@ -49,7 +50,7 @@ export interface StreamOwners {
   readonly documents: Pick<Documents, 'apply'>;
   readonly selection: Pick<SelectionSlice, 'wanted' | 'scoped' | 'hello' | 'rebind' | 'ask'>;
   readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
-  readonly seen: Pick<SeenMarks, 'unreadAgain' | 'report'>;
+  readonly seen: Pick<SeenMarks, 'unreadAgain' | 'check'>;
   readonly settings: Pick<Settings, 'reload' | 'paired'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
@@ -84,10 +85,12 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
    * Says the work items that became the operator's turn, from any environment; each server sends only those of the projects the page checked,
    * and one of an earlier build, which runs one project, is heard only while that project is checked.
    */
-  const announceNeeds = (environment: Environment, items: ReadonlyArray<{ workItemId: number; message: string }>, sound: boolean): void => {
+  const announceNeeds = (environment: Environment, items: ReadonlyArray<{ workItemId: number; message: string }>): void => {
     const shows = list.projectOf(environment.address);
+    const alerts = deviceAlerts(device);
+    const notify = notifying(alerts);
 
-    if (shows !== null && !list.checked().includes(shows.key)) {
+    if ((shows !== null && !list.checked().includes(shows.key)) || (!alerts.inApp && !notify)) {
       return;
     }
 
@@ -96,17 +99,15 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     const link = owners.environments.of(environment.address)?.link;
     const tag = environment.own ? '' : `${link?.id() ?? environment.id ?? ''}/`;
 
-    if (last !== undefined) {
+    if (alerts.inApp && last !== undefined) {
       toast.show(needsText(last.message), 'info', () => open(last.workItemId));
     }
 
-    notifyNeeds(
-      items,
-      open,
-      (workItemId) => `${tag}${workItemId}`,
-    );
+    if (notify) {
+      notifyNeeds(items, open, (workItemId) => `${tag}${workItemId}`, (workItemId) => `${location.origin}${location.pathname}${workHash(workItemId, routeIdOf(environment, link?.id() ?? null))}`);
+    }
 
-    if (sound) {
+    if (alerts.sound) {
       playChime();
     }
   };
@@ -158,10 +159,10 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       }
     }
 
-    // The server chose this page to raise needs-you alerts (alerts.surface): the last message in the toast, a notification per work item, and
-    // the chime when nothing else sounds; from every environment.
+    // Needs-you alerts from every environment, shown as this device's switches say: the last message in the toast, a silent notification per
+    // work item, and the chime.
     if (data.type === 'needs') {
-      announceNeeds(environment, data.items, data.sound === true);
+      announceNeeds(environment, data.items);
     }
 
     // A one-time notice, such as a holder restart that went well: a toast, kept nowhere.
@@ -169,14 +170,9 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
       toast.show(data.notice.text, 'info');
     }
 
-    // Another environment's stream changes nothing of the work item shown: its `hello` brings its page key and the page's focus, and a message
+    // Another environment's stream changes nothing of the work item shown: its `hello` brings its page key, and a message
     // it did not send goes back to its work item's draft there.
     if (addressOf(environment) !== owners.shown()) {
-      if (data.type === 'hello' && link.key() !== keyBefore) {
-        // Its commands go once this `hello` has come; the report waits for the hello's handling to end.
-        soon(() => seen.report(true, environment.address));
-      }
-
       const id = link.id();
 
       // A message this page sent there, or one the server gives back, goes back below that work item's draft, as for the one shown.
@@ -239,7 +235,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
       const resume = (): void => {
         if (fresh) {
-          seen.report(true, environment.address);
+          seen.check();
         }
 
         selection.ask();

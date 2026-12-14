@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import { appServerRunner } from './helpers.js';
-import { useAppHome, closers, noCli, routeOf, temp, writeSettings, notifier } from './appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -71,7 +71,6 @@ async function heldStart(harness: Harness, phase: Phase) {
   };
   const { script, contributions } = await testRoot('builtInRoot.mjs');
   const app = await createServerApp({
-    notifier,
     contributions: {
       ...contributions,
       harnesses: [
@@ -96,7 +95,7 @@ async function heldStart(harness: Harness, phase: Phase) {
   closers.push(() => store.close());
 
   // The page's sign-in, which a New session request is kept by.
-  const page = app.page!.opened(false, false, 'sign-in-a');
+  const page = app.page!.opened(false, 'sign-in-a');
   let ops = 0;
   const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${++ops}`, folder: temp.home, harness, model: null, prompt: 'Reply with the word OK and nothing else.' });
 
@@ -220,7 +219,6 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
   const logs: string[] = [];
   const { script, contributions } = await testRoot('builtInRoot.mjs');
   const app = await createServerApp({
-    notifier,
     contributions: { ...contributions, harnesses: [['claude', claude({ runner: fakeRunner() })], ['codex', codex({ appServer: daemon.appServer, trust: async () => null })]] },
     sourcePlugins: BUILT_IN_PLUGINS,
     codeHosts: BUILT_IN_CODE_HOSTS,
@@ -236,7 +234,7 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
 
   closers.push(() => store.close());
 
-  const page = app.page!.opened(false, false, 'sign-in-a');
+  const page = app.page!.opened(false, 'sign-in-a');
   const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-1', folder: temp.home, harness: 'codex', model: null, prompt: 'Reply with the word OK and nothing else.' });
   const workItemId = (started.body as { workItemId: number }).workItemId;
   const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select-1', workItemId })).body as { scopeGen: number };

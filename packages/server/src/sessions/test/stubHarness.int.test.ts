@@ -22,7 +22,7 @@ import type { Contributions } from '../../contributions.js';
 import type { PageListGroup, ReadModel } from '../../read-model/readModel.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { SnapshotReply } from '../../read-model/snapshotWorker.js';
-import { useAppHome, closers, noCli, routeOf, temp, toggleSource, writeSettings, notifier } from '../../test/appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
 import { testRoot } from '../../test/roots.js';
 
 useAppHome();
@@ -177,7 +177,6 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     const exec = vi.fn(noCli);
     let ids = 0;
     const app = await createServerApp({
-      notifier,
       contributions: { ...contributions, harnesses: acme },
       sourcePlugins: [DESK],
       codeHosts: () => [],
@@ -191,7 +190,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     // Detection, which startup runs, finds Acme's program.
     await app.services.detection.all();
 
-    const page = app.page!.opened(false, false, 'operator');
+    const page = app.page!.opened(false, 'operator');
     const frames: string[] = [];
     const stream = app.conversation!(page, (frame) => frames.push(frame))!;
 

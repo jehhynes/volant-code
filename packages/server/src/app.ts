@@ -5,7 +5,6 @@ import { PageAccess } from './access/pageAccess.js';
 import type { PageAddress } from './access/pageAddress.js';
 import type { PageScopes } from './access/pageScopes.js';
 import type { RemoteAccessReader } from './access/remoteAccess.js';
-import type { PageTargets } from './alerts/pageTargets.js';
 import type { ConversationService } from './conversation/conversation.js';
 import { browserExtensionZip } from './install/browserExtension.js';
 import type { ServerApp } from './lifecycle/serve.js';
@@ -32,7 +31,6 @@ export interface PageAppDeps {
   remote: Pick<RemoteAccessReader, 'current' | 'onChange'>;
   address: Pick<PageAddress, 'attach'>;
   scopes: Pick<PageScopes, 'openPage' | 'isPage' | 'close' | 'scope' | 'storedSession' | 'signInOf'>;
-  pageTargets: Pick<PageTargets, 'opened' | 'closed'>;
   notices: Pick<Notices, 'pageOpened'>;
   /** The page's events, which a page's own stream opens on. */
   pageEvents: Pick<PageEvents, 'open' | 'pages' | 'notify'>;
@@ -61,15 +59,14 @@ export function newPageAccess(deps: Pick<PageAppDeps, 'access' | 'now' | 'scopes
 }
 
 /**
- * The page port: a page's sign-in and its stream's page key, opened and closed with its scope, alert target and
+ * The page port: a page's sign-in and its stream's page key, opened and closed with its scope and
  * notices; its console; the remote devices let in; and the page's own URL once served.
  */
 export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'conversation' | 'page' | 'attachPageUrl' | 'attachRemote'> {
-  const { scopes, pageTargets, conversation } = deps;
+  const { scopes, conversation } = deps;
 
   return {
     windowClosed: (key) => {
-      pageTargets.closed(key);
       scopes.close(key);
       conversation.windowClosed();
     },
@@ -82,10 +79,9 @@ export function pageApp(deps: PageAppDeps): Pick<ServerApp, 'windowClosed' | 'co
       ...(deps.icon === undefined ? {} : { icon: deps.icon }),
       remote: () => deps.remote.current(),
       asset: deps.asset,
-      opened: (installed, _remote, signIn) => {
+      opened: (_remote, signIn) => {
         const key = scopes.openPage(signIn ?? null);
 
-        pageTargets.opened(key, installed === true);
         setImmediate(() => deps.notices.pageOpened(key));
         return key;
       },

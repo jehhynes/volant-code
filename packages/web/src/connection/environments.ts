@@ -9,7 +9,7 @@ import { pageCommands } from './pageCommands.js';
 import type { RequestDeps } from './request.js';
 import type { Store } from '../shell/store.js';
 
-/** The page's conversation stream, with `installed=1` for the installed app. */
+/** The page's conversation stream. */
 const EVENTS_PATH = '/v1/conversation/events?page=1';
 
 /** One environment as the page reaches it: its connection and its commands. */
@@ -20,8 +20,6 @@ export interface EnvironmentClient extends ReturnType<typeof pageCommands> {
 
 export interface EnvironmentsDeps extends Omit<ConnectionSliceDeps, 'open'> {
   EventSource: new (url: string, init?: EventSourceInit) => EventSource;
-  /** Whether the page runs as the installed app, which its streams say, since `alerts.surface: auto` raises alerts only there. */
-  installed(): boolean;
   /** The timers and `fetch` commands run with. */
   requests: RequestDeps;
 }
@@ -30,7 +28,7 @@ export interface EnvironmentsDeps extends Omit<ConnectionSliceDeps, 'open'> {
 export function pageEnvironments(store: Store, [ownEnvironment, ...others]: readonly [Environment, ...Environment[]], deps: EnvironmentsDeps) {
   const slices = connectionSlices(store, {
     ...deps,
-    open: (environment) => new deps.EventSource(environmentUrl(environment, deps.installed() ? `${EVENTS_PATH}&installed=1` : EVENTS_PATH), streamInit(environment)),
+    open: (environment) => new deps.EventSource(environmentUrl(environment, EVENTS_PATH), streamInit(environment)),
   });
   const clientOf = (environment: Environment): EnvironmentClient => {
     const link = slices.add(environment);

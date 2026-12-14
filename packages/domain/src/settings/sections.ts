@@ -4,14 +4,6 @@ import { SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
 
-/**
- * Which surface raises needs-you alerts, so one event alerts once: `auto` the installed web page while one is open, else a system
- * notification; `web` any open web page, the installed one first, else a system notification; `system` a system notification.
- */
-export const ALERT_SURFACES = ['auto', 'web', 'system'] as const;
-
-export type AlertSurface = (typeof ALERT_SURFACES)[number];
-
 /** Weekday names in `Date.getDay()` order. */
 export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 
@@ -71,19 +63,6 @@ export const TRIAGE_FIELDS: readonly Field[] = [
   { key: 'effort', label: 'Effort', type: 'text', default: '', hint: "The model's default" },
   { key: 'concurrency', label: 'Triage concurrency', type: 'integer', help: 'At least 1. A triage waits while this many run.', default: 2, min: 1 },
   { key: 'timeoutSeconds', label: 'Triage timeout', type: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', default: 180, min: 1, unit: 's' },
-];
-
-export const ALERTS_FIELDS: readonly Field[] = [
-  {
-    key: 'surface',
-    label: 'Show alerts in',
-    type: 'select',
-    help: 'Where a work item that starts needing you is announced, once. A page announces only after you allow its notifications, which it asks at your first click in it.',
-    default: 'auto',
-    options: ALERT_SURFACES,
-    optionLabels: { auto: 'Installed app, else a notification', web: 'Any open page, else a notification', system: 'Notifications only' },
-  },
-  { key: 'needsYouSound', label: 'Alert sound', type: 'boolean', help: 'A short sound when another work item starts needing you.', default: true },
 ];
 
 /** `web`; `allowedHosts` and `allowedLogins` also hold only host names and logins. */

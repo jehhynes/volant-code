@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { useTempDir, RULE } from '../conversation/test/conversationFixtures.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings, notifier } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -63,7 +63,6 @@ describe('Stop while a message is being sent, through the page with the snapshot
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      notifier,
       contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,

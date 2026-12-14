@@ -52,10 +52,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -171,10 +167,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -268,10 +260,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -370,10 +358,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -487,10 +471,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -597,10 +577,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -694,10 +670,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -793,10 +765,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -895,10 +863,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -992,10 +956,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1094,10 +1054,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1194,10 +1150,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1365,10 +1317,6 @@
             "name": "Project",
             "managedBy": null
           }
-        },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
         },
         "web": {
           "port": 47616,
@@ -1616,10 +1564,6 @@
             "managedBy": null
           }
         },
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,
@@ -1780,10 +1724,6 @@
         "sources": {},
         "schedules": {},
         "projects": {},
-        "alerts": {
-          "surface": "auto",
-          "needsYouSound": true
-        },
         "web": {
           "port": 47616,
           "iframeBrowser": false,

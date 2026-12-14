@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Store } from '../db/store.js';
-import { OTHER_PROJECT, PAGE_FOCUS, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { OTHER_PROJECT, PAGE_PROJECTS, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { AUTO_START_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { until } from './helpers.js';
@@ -35,9 +35,9 @@ async function twoProjects() {
 }
 
 /** A page's stream, read as frames. */
-function pageOf(app: Awaited<ReturnType<typeof start>>, installed = false) {
+function pageOf(app: Awaited<ReturnType<typeof start>>) {
   const frames: Frame[] = [];
-  const key = app.page!.opened(installed);
+  const key = app.page!.opened();
   const stream = app.conversation!(key, (frame) => frames.push(JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as Frame))!;
 
   closers.push(() => {
@@ -88,10 +88,9 @@ describe('several projects in one environment', () => {
 
   it("raises a needs-you alert only on a page that shows the work item's project", async () => {
     const { app, ids, published } = await twoProjects();
-    const page = pageOf(app, true);
+    const page = pageOf(app);
     const needs = () => page.frames.filter((frame) => frame.type === 'needs').flatMap((frame) => (frame['items'] as Array<{ workItemId: number }>).map((item) => item.workItemId));
 
-    await routeOf(app, PAGE_FOCUS.path)({ pageKey: page.key, focused: true, notify: true });
     await routeOf(app, PAGE_PROJECTS.path)({ pageKey: page.key, projects: ['contoso'] });
 
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));

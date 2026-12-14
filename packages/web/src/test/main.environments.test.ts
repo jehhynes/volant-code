@@ -168,14 +168,6 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
-  it("tells each environment the page's focus once its stream is live", async () => {
-    const { page, own, laptop } = await start();
-
-    await hellos(own, laptop);
-    await vi.waitFor(() => expect(posted('/page-focus')).toEqual(expect.arrayContaining(['/v1/conversation/page-focus', `${LAPTOP}/v1/conversation/page-focus`])));
-    page.close();
-  });
-
   it("puts a message an environment took and then did not send back in its own work item's draft there, after the page left for another", async () => {
     const { page, own, laptop } = await start();
     const box = () => root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;

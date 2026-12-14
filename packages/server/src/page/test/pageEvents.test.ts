@@ -90,10 +90,10 @@ describe('PageEvents', () => {
     const b = open('p1');
     const c = open('p2');
 
-    pageEvents.notify('p1', NEEDS, { items: [{ workItemId: 4, message: 'waiting' }], sound: false });
-    pageEvents.notify('gone', NEEDS, { items: [], sound: true });
+    pageEvents.notify('p1', NEEDS, { items: [{ workItemId: 4, message: 'waiting' }] });
+    pageEvents.notify('gone', NEEDS, { items: [] });
 
-    expect(a.frames().at(-1)).toEqual({ id: '4', name: 'needs', data: { v: 1, seq: 4, type: 'needs', at: 1_000, items: [{ workItemId: 4, message: 'waiting' }], sound: false } });
+    expect(a.frames().at(-1)).toEqual({ id: '4', name: 'needs', data: { v: 1, seq: 4, type: 'needs', at: 1_000, items: [{ workItemId: 4, message: 'waiting' }] } });
     expect(b.frames().at(-1)!.name).toBe('needs');
     expect(c.frames().map((frame) => frame.name)).toEqual(['hello']);
   });

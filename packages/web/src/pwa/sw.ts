@@ -78,12 +78,22 @@ interface FetchEvent extends WorkerEvent {
   respondWith(response: Promise<Response>): void;
 }
 
+interface NotificationEvent extends WorkerEvent {
+  notification: { data?: { url?: unknown } | null; close(): void };
+}
+
+interface WindowClient {
+  focus(): Promise<WindowClient>;
+  navigate(url: string): Promise<unknown>;
+}
+
 interface Worker {
   location: { origin: string };
   skipWaiting(): Promise<void>;
-  clients: { claim(): Promise<void> };
+  clients: { claim(): Promise<void>; matchAll(options: { type: 'window' }): Promise<readonly WindowClient[]>; openWindow(url: string): Promise<unknown> };
   addEventListener(type: 'install' | 'activate', listener: (event: WorkerEvent) => void): void;
   addEventListener(type: 'fetch', listener: (event: FetchEvent) => void): void;
+  addEventListener(type: 'notificationclick', listener: (event: NotificationEvent) => void): void;
 }
 
 /**
@@ -157,5 +167,13 @@ export function startWorker(worker: Worker, store: CacheStorage, fetcher: (reque
     if (response !== null) {
       event.respondWith(response);
     }
+  });
+  // A needs-you notification the page showed through this worker, where the browser has no `new Notification` (a phone's): its click brings
+  // the open page forward at its work item's address, or opens one.
+  worker.addEventListener('notificationclick', (event) => {
+    const url = typeof event.notification.data?.url === 'string' ? event.notification.data.url : `${worker.location.origin}/page/`;
+
+    event.notification.close();
+    event.waitUntil(worker.clients.matchAll({ type: 'window' }).then(async ([open]) => (open === undefined ? worker.clients.openWindow(url) : (await open.focus()).navigate(url))));
   });
 }

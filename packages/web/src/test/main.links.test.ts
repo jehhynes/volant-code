@@ -73,9 +73,9 @@ describe('the page in use', () => {
   await rendered();
 };
 
-  it('raises a needs-you alert the server sends as a silent notification per work item whose click shows it, with the chime only when asked', async () => {
+  it("shows a needs-you alert as this device's switches in the bell say: the toast and chime by default, a notification once turned on", async () => {
     const notices: FakeNotice[] = [];
-    const asked = vi.fn(async () => 'granted');
+    const asked = vi.fn(async () => 'denied');
 
     class FakeNotice {
       static permission = 'default';
@@ -95,40 +95,9 @@ describe('the page in use', () => {
       }
     }
 
-    vi.stubGlobal('Notification', FakeNotice);
-    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {});
-    const { page, source } = start();
-
-    await hello(source);
-    await flush();
-    expect(posts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body).toMatchObject({ notify: false });
-    // Asked once, on the first press in the page; the answer tells the server the page may now alert.
-    asked.mockImplementation(async () => ((FakeNotice.permission = 'granted'), 'granted'));
-    document.dispatchEvent(new Event('pointerdown'));
-    await rendered();
-    document.dispatchEvent(new Event('pointerdown'));
-    await rendered();
-    expect(asked).toHaveBeenCalledTimes(1);
-    await flush();
-    expect(posts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body).toMatchObject({ notify: true });
-    FakeNotice.permission = 'denied';
-    // Not allowed yet: no notification, but the message shows in the toast, neutral.
-    source.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Side — Review, then approve' }], sound: false });
-    await rendered();
-    expect(notices).toEqual([]);
-    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Side — Review, then approve');
-
-    FakeNotice.permission = 'granted';
-    source.emit('needs', { items: [{ workItemId: 2, message: 'Volant Code: Side — Review, then approve' }], sound: false });
-    await rendered();
-    expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Side — Review, then approve', tag: 'volant-needs-2', silent: true }]]);
-    notices[0]!.onclick!();
-    expect(focus).toHaveBeenCalled();
-    expect(notices[0]!.closed).toBe(true);
-    expect(location.hash).toBe('#w=2');
-
     const oscillators = vi.fn();
 
+    vi.stubGlobal('Notification', FakeNotice);
     vi.stubGlobal(
       'AudioContext',
       class {
@@ -143,12 +112,92 @@ describe('the page in use', () => {
         close = async () => {};
       },
     );
-    source.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Fix it — Answer a question' }], sound: false });
-    await rendered();
-    expect(oscillators).not.toHaveBeenCalled();
-    source.emit('needs', { items: [{ workItemId: 1, message: 'Volant Code: Fix it — Answer a question' }], sound: true });
-    await rendered();
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {});
+    const { page, source } = start();
+    const needs = async (workItemId: number, message: string) => {
+      source.emit('needs', { items: [{ workItemId, message }] });
+      await rendered();
+    };
+    const switchOf = (key: string) => root.querySelector<HTMLInputElement>(`[data-key="alerts-${key}"] input`)!;
+
+    await hello(source);
+    await flush();
+    // By default: the toast and the chime, and no notification, though the browser would allow one.
+    FakeNotice.permission = 'granted';
+    await needs(2, 'Volant Code: Side — Review, then approve');
+    expect(root.querySelector('.toast.info .toast-open')?.textContent).toBe('Side — Review, then approve');
     expect(oscillators.mock.calls).toEqual([[880], [1320]]);
+    expect(notices).toEqual([]);
+
+    // The bell shows with no notice, and its panel ends with this device's switches.
+    await click('.notice-bell');
+    expect(root.querySelector('.notice-empty')?.textContent).toBe('No notices');
+    expect([...root.querySelectorAll('.notice-switch')].map((row) => [row.querySelector('.notice-switch-text')!.textContent, row.querySelector('input')!.checked])).toEqual([
+      ['In-app alerts', true],
+      ['Alert sound', true],
+      ['Notifications', false],
+    ]);
+
+    // A browser that refuses: the switch stays off and says why.
+    FakeNotice.permission = 'default';
+    act(() => switchOf('notify').click());
+    await flush();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(switchOf('notify').checked).toBe(false);
+    expect(root.querySelector('[data-key="alerts-notify"] .notice-switch-help')?.textContent).toBe('Blocked by the browser: allow notifications for this site in its settings.');
+
+    // Allowed: on, kept on the device; a notification per work item, whose click shows it.
+    FakeNotice.permission = 'default';
+    asked.mockImplementation(async () => ((FakeNotice.permission = 'granted'), 'granted'));
+    act(() => switchOf('notify').click());
+    await flush();
+    expect(switchOf('notify').checked).toBe(true);
+    expect(JSON.parse(localStorage.getItem('volant.alerts')!)).toEqual({ inApp: true, sound: true, notify: true });
+    act(() => switchOf('inApp').click());
+    act(() => switchOf('sound').click());
+    await rendered();
+    oscillators.mockClear();
+    await needs(1, 'Volant Code: Fix it — Answer a question');
+    expect(notices.map((one) => [one.title, one.options])).toEqual([['Volant Code', { body: 'Fix it — Answer a question', tag: 'volant-needs-1', silent: true }]]);
+    expect(root.querySelector('.toast.info .toast-open')?.textContent).not.toBe('Fix it — Answer a question');
+    expect(oscillators).not.toHaveBeenCalled();
+    notices[0]!.onclick!();
+    expect(focus).toHaveBeenCalled();
+    expect(notices[0]!.closed).toBe(true);
+    expect(location.hash).toBe('#w=1');
+
+    // Permission taken back: the switch shows off, and with in-app alerts off nothing shows or sounds.
+    const panel = async (open: boolean) => {
+      if ((root.querySelector('.notice-panel') !== null) !== open) await click('.notice-bell');
+    };
+
+    await panel(true);
+    act(() => switchOf('sound').click());
+    FakeNotice.permission = 'default';
+    await panel(false);
+    await panel(true);
+    expect(switchOf('notify').checked).toBe(false);
+    notices.length = 0;
+    oscillators.mockClear();
+    await needs(3, 'Volant Code: Third — Review, then approve');
+    expect(notices).toEqual([]);
+    expect(oscillators).not.toHaveBeenCalled();
+
+    // A browser with no `new Notification`, as a phone's, shows it through the service worker, whose click opens the work item's address.
+    const shown = vi.fn(async () => {});
+
+    FakeNotice.permission = 'granted';
+    vi.stubGlobal('Notification', class extends FakeNotice {
+      constructor(title: string, options: NotificationOptions) {
+        super(title, options);
+        throw new TypeError('Illegal constructor');
+      }
+    });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ showNotification: shown }) } });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'serviceWorker'));
+    await needs(4, 'Volant Code: Fourth — Review, then approve');
+    await flush();
+    expect(shown).toHaveBeenCalledWith('Volant Code', { body: 'Fourth — Review, then approve', tag: 'volant-needs-4', silent: true, data: { url: `${location.origin}${location.pathname}#w=4` } });
     page.close();
     vi.unstubAllGlobals();
   });
@@ -1348,10 +1397,9 @@ describe('the page in use', () => {
     vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
     onTestFinished(() => { vi.restoreAllMocks(); });
     window.innerWidth = 1920;
-    const focusPosts: Array<{ url: string; body: Record<string, unknown> }> = [];
     const page = startPage(root, {
       linkKinds: LINK_KINDS,
-      fetch: (async (url: string, init?: { body?: string }) => { focusPosts.push({ url, body: init?.body === undefined ? {} : JSON.parse(init.body) }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as unknown as typeof globalThis.fetch,
+      fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => serverAnswer(url, init) })) as unknown as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, now: () => 10_000,
       toExtension: async () => ({ ok: true }),
     });
@@ -1366,20 +1414,6 @@ describe('the page in use', () => {
     await rendered();
     expect(root.querySelector(`[data-action="iframe-open"][data-url="${url}"]`)?.getAttribute('aria-selected')).toBe('true');
     expect(postMessage.mock.calls.some(([message]) => message.url === url)).toBe(true);
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    window.dispatchEvent(new Event('blur'));
-    await rendered();
-    const focus = () => focusPosts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body['focused'];
-    expect(focus()).toBe(false);
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'https://github.com', data: { type: 'volant-iframe-focus', focused: true } }));
-    await rendered();
-    expect(focus()).toBe(false);
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-focus', focused: true } }));
-    await rendered();
-    expect(focus()).toBe(true);
-    window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data: { type: 'volant-iframe-focus', focused: false } }));
-    await rendered();
-    expect(focus()).toBe(false);
     page.close();
   });
 
@@ -1458,13 +1492,6 @@ describe('the page in use', () => {
     await fromHost({ type: 'volant-iframe-select', workItemId: 1, url: 'https://github.com/o/r/pull/99' });
     expect(root.querySelector('[data-action="iframe-open"][data-url="https://github.com/o/r/pull/99"]')?.getAttribute('aria-selected')).toBe('true');
     await vi.waitFor(() => expect(reports().at(-1)).toMatchObject({ url: 'https://github.com/o/r/pull/99', holes: [], dim: 0, modal: false }), { timeout: 4_000 });
-
-    // The page in the host has no focus of its own; the host's says whether the operator is looking.
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    window.dispatchEvent(new Event('blur'));
-    await rendered();
-    await fromHost({ type: 'volant-iframe-focus', focused: true });
-    expect(posts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body['focused']).toBe(true);
 
     const enables = sent.filter((message) => message['type'] === 'iframe-enable').length;
     await fromHost({ type: 'volant-iframe-resume' });

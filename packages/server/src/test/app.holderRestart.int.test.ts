@@ -9,8 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { PAGE_FOCUS } from '@volant/shared/routes/selectionRoutes';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings, notifier } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { testRoot } from './roots.js';
@@ -38,7 +37,6 @@ describe('Restart and resume, through the page with the snapshot worker', () => 
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
-      notifier,
       contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
@@ -102,7 +100,6 @@ describe('Restart and resume, through the page', () => {
     writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const app = await createServerApp({
-      notifier,
       contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
@@ -114,12 +111,11 @@ describe('Restart and resume, through the page', () => {
     closers.push(() => app.close());
     app.services.holder.restart = () => new Promise((done) => (restarted = () => done({ holder: connection })));
 
-    // The installed page that may notify, which raises needs-you alerts.
-    const page = app.page!.opened(true, false, 'sign-in-a');
+    // A page, which is sent needs-you alerts.
+    const page = app.page!.opened(false, 'sign-in-a');
     const frames: string[] = [];
 
     app.conversation!(page, (frame) => frames.push(frame));
-    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: page, focused: true, notify: true })).toEqual({ status: 200, body: { focused: true } });
 
     // A work item built once, and the holder restarting.
     app.services.flow.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: temp.home, start: false });

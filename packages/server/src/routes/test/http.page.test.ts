@@ -27,7 +27,7 @@ import { dictationLogRoutes } from '../../log/dictationLogRoute.js';
 import { serverLogRoute } from '../../log/serverLogRoute.js';
 import type { LogName, LogTail } from '@volant/shared/routes/logRoutes';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
-import { PAGE_FOCUS, SEEN, SELECT } from '@volant/shared/routes/selectionRoutes';
+import { SEEN, SELECT } from '@volant/shared/routes/selectionRoutes';
 import { CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import { TICKET_HISTORY } from '@volant/shared/routes/historyRoutes';
 import { PAGE_TABS } from '@volant/shared/routes/tabRoutes';
@@ -185,7 +185,7 @@ describe('the web page routes', () => {
     const closed: string[] = [];
     const consoles: string[] = [];
     const pages = new Set<string>();
-    const installed: boolean[] = [];
+    const opens: string[] = [];
     let keys = 0;
     const folder = join(dir, 'w1');
     // The background image, in a Volant Code folder of the test's own; each change counted.
@@ -208,11 +208,11 @@ describe('the web page routes', () => {
         download: (origin) => zip([{ name: 'volant-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
       },
       asset: asset ?? ((name) => (name === 'diff/b1/diff.js' ? { mime: 'text/javascript; charset=utf-8', body: 'plain', immutable: true, gzip: gzipSync('plain') } : name === 'index.html' ? { mime: 'text/html; charset=utf-8', body: '<html>page {{build}}</html>' } : ['manifest.webmanifest', 'sw.js', 'favicon.ico', 'icons/icon-16.png', 'page.js'].includes(name) ? { mime: 'text/plain', body: name } : null)),
-      opened: (app) => {
+      opened: () => {
         const key = `page-${++keys}`;
 
         pages.add(key);
-        installed.push(app === true);
+        opens.push(key);
         return key;
       },
       isPage: (key) => pages.has(key),
@@ -245,7 +245,7 @@ describe('the web page routes', () => {
       routes: [
         serverLogRoute(serverLog),
         handleRoute(PAGE_LIST, async () => ({ status: 200, body: { groups: [LISTED] } })),
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, HARNESS_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_COMMAND, ROW_OPEN, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED, PAGE_SESSION].map((route: Route<unknown, unknown>) =>
           unscoped(route, async (input, context) => {
             posted.push(input);
             contexts.push(callerOf(context));
@@ -320,7 +320,7 @@ describe('the web page routes', () => {
     const link = await send(http.port, 'POST', '/page/link', { Authorization: `Bearer ${http.token}` });
     const url = new URL(JSON.parse(link.body).url as string);
 
-    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, iframe, access: page.access, open: () => page.opened(), backgroundChanges };
+    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, opens, iframe, access: page.access, open: () => page.opened(), backgroundChanges };
   }
 
   it('serves a read-only server log tail only to a signed-in page with a valid line count', async () => {
@@ -449,7 +449,7 @@ describe('the web page routes', () => {
   });
 
   it("serves the page on its fixed port, which the link names, by that port's Host only, and nothing but the page there", async () => {
-    const { posted, installed } = await serve();
+    const { posted, opens } = await serve();
 
     const port = await freePort();
 
@@ -474,13 +474,13 @@ describe('the web page routes', () => {
     expect((await send(port, 'GET', '/server', {})).status).toBe(404);
 
     // The page's commands work there with the cookie and that port's own origin only.
-    const stream = request({ host: '127.0.0.1', port, path: '/v1/conversation/events?page=1&installed=1', headers: { Host: `127.0.0.1:${port}`, Cookie: cookie } }, (response) => response.resume());
+    const stream = request({ host: '127.0.0.1', port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${port}`, Cookie: cookie } }, (response) => response.resume());
 
     stream.on('error', () => {});
     stream.end();
     await until(() => (http.clients() === 1 ? true : null));
-    // The installed app says so as it opens its stream; the server learns the page's address on its fixed port.
-    expect(installed).toEqual([true]);
+    // The page opens its stream; the server learns the page's address on its fixed port.
+    expect(opens).toEqual(['page-1']);
     expect(await http.pageUrl()).toBe(`http://127.0.0.1:${port}/page/`);
 
     const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { pageKey: 'page-1', opId: 'o1', workItemId: 4, id: 'h1', detail: 'Confirmed' });
@@ -817,12 +817,12 @@ describe('the web page routes', () => {
     expect((await send(http.port, 'GET', '/v1/conversation/local-file?pageKey=page-1&path=shot.png', { ...ts, Cookie: ownCookie })).status).toBe(403);
     // A post from the paired page is taken; one from another page of the tailnet, or from this environment's own page, with the browser's
     // cookies is not, nor a read from this page's own origin that names the paired page's key.
-    const focus = (headers: Record<string, string>) => send(http.port, 'POST', '/v1/conversation/page-focus', { ...ts, 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1', focused: true }).then((answer) => answer.status);
+    const selectAs = (headers: Record<string, string>) => send(http.port, 'POST', '/v1/conversation/select', { ...ts, 'Content-Type': 'application/json', ...headers }, { pageKey: 'page-1', opId: 'o1', workItemId: 4 }).then((answer) => answer.status);
 
-    expect(await focus({ Origin: laptop, Cookie: both })).toBe(200);
-    expect(await focus({ Origin: 'https://desk.tail.ts.net', Cookie: both })).toBe(401);
-    expect(await focus({ Origin: 'https://pc.tail.ts.net', Cookie: both })).toBe(403);
-    expect(await focus({ Origin: 'https://pc.tail.ts.net', Cookie: cookie })).toBe(401);
+    expect(await selectAs({ Origin: laptop, Cookie: both })).toBe(200);
+    expect(await selectAs({ Origin: 'https://desk.tail.ts.net', Cookie: both })).toBe(401);
+    expect(await selectAs({ Origin: 'https://pc.tail.ts.net', Cookie: both })).toBe(403);
+    expect(await selectAs({ Origin: 'https://pc.tail.ts.net', Cookie: cookie })).toBe(401);
     expect((await send(http.port, 'GET', picture, { ...ts, Origin: 'https://pc.tail.ts.net', Cookie: both })).status).toBe(403);
 
     // Pairing the same page again ends the open pages of the sign-in it replaces, and leaves this environment's own sign-in.
@@ -1351,7 +1351,7 @@ describe('the web page routes', () => {
   });
 
   it("gives a page stream a page key that dies with it, and takes a page's commands only from its origin, for its key and the commands a page may send", async () => {
-    const { url, posted, closed, installed } = await serve();
+    const { url, posted, closed, opens } = await serve();
     const exchange = await send(http.port, 'GET', `${url.pathname}${url.search}`, {});
     const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
     const chunks: string[] = [];
@@ -1363,7 +1363,7 @@ describe('the web page routes', () => {
     stream.on('error', () => {});
     stream.end();
     await until(() => (chunks.join('').includes('page-1') ? true : null));
-    expect(installed).toEqual([false]);
+    expect(opens).toEqual(['page-1']);
 
     const origin = `http://127.0.0.1:${http.port}`;
     const post = (path: string, body: unknown, headers: Record<string, string> = { Cookie: cookie, Origin: origin }) => send(http.port, 'POST', path, { 'Content-Type': 'application/json', ...headers }, body);
@@ -2282,8 +2282,6 @@ describe('the web page routes', () => {
       [SELECT.path, { opId: 'o1', workItemId: 4 }, { workItemId: 4, sessionId: null }],
       [SELECT.path, { opId: 'o2', scopeGen: 3, workItemId: 4, sessionId: 's2' }, { workItemId: 4, sessionId: 's2' }],
       [SEEN.path, { opId: 'o3', scopeGen: 3, sessionId: 's2', ids: ['r1', 'st1'] }, { scopeGen: 3, sessionId: 's2', ids: ['r1', 'st1'] }],
-      [PAGE_FOCUS.path, { opId: 'o4', focused: true }, { focused: true }],
-      [PAGE_FOCUS.path, { opId: 'o5', focused: false, notify: true }, { focused: false, notify: true }],
       [CONVERSATION_HISTORY.path, { opId: 'o6', scopeGen: 3, sessionId: 's2', before: null }, { scopeGen: 3, sessionId: 's2', before: null }],
       [CONVERSATION_HISTORY.path, { opId: 'o7', scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }, { scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }],
       [TICKET_HISTORY.path, { opId: 'o9', ticketId: 7 }, { ticketId: 7 }],
@@ -2319,8 +2317,6 @@ describe('the web page routes', () => {
       [SEEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 3, scopeGen: 3, sessionId: 's2', ids: [] }, 400, { error: 'Expected {pageKey, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
       [SEEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: 'x' }, 400, { error: 'Expected {pageKey, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
       [SEEN.path, { Cookie: ada }, { pageKey: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: Array.from({ length: 201 }, () => 'r1') }, 400, { error: 'Expected {pageKey, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
-      [PAGE_FOCUS.path, { Cookie: ada }, { pageKey: 'page-1' }, 400, { error: 'Expected {pageKey, focused, notify?}.', code: 'invalid-input' }],
-      [PAGE_FOCUS.path, { Cookie: ada }, { pageKey: 'page-1', focused: false, notify: 'yes' }, 400, { error: 'Expected {pageKey, focused, notify?}.', code: 'invalid-input' }],
       [CONVERSATION_HISTORY.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, sessionId: 's2' }, 400, { error: earlier, code: 'invalid-input' }],
       [CONVERSATION_HISTORY.path, { Cookie: ada }, { pageKey: 'page-1', scopeGen: 3, sessionId: 's2', before: null, limit: 0 }, 400, { error: earlier, code: 'invalid-input' }],
       [TICKET_HISTORY.path, { Cookie: ada }, { pageKey: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {pageKey, ticketId}.', code: 'invalid-input' }],

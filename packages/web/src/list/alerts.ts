@@ -1,4 +1,5 @@
 import type { NeedsItem } from '@volant/shared/routes/pageEvents';
+import type { DeviceStorage } from '../shell/deviceStorage.js';
 
 /** The two tones of the needs-you chime, in hertz and seconds. */
 const CHIME = [
@@ -46,39 +47,77 @@ export function needsText(message: string): string {
 
 /**
  * Shows each message as a silent browser notification, one per work item, whose click brings the page forward and shows that work item; nothing
- * until the operator allowed notifications. `tagOf` names a work item in its notification's tag, so equal IDs of two environments keep their own.
+ * while the browser does not allow them. `tagOf` names a work item in its notification's tag, so equal IDs of two environments keep their own.
+ * A browser with no `new Notification`, as a phone's, shows it through the page's service worker, whose click opens `urlOf` (sw.ts).
  */
-export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: number) => void, tagOf: (workItemId: number) => string = String): void {
+export function notifyNeeds(items: readonly NeedsItem[], show: (workItemId: number) => void, tagOf: (workItemId: number) => string, urlOf: (workItemId: number) => string): void {
   const Notice = (globalThis as { Notification?: typeof Notification }).Notification;
 
-  if (Notice === undefined || Notice.permission !== 'granted') {
+  if (Notice?.permission !== 'granted') {
     return;
   }
 
   for (const item of items) {
-    const notice = new Notice('Volant Code', { body: needsText(item.message), tag: `volant-needs-${tagOf(item.workItemId)}`, silent: true });
+    const options = { body: needsText(item.message), tag: `volant-needs-${tagOf(item.workItemId)}`, silent: true };
 
-    notice.onclick = () => {
-      window.focus();
-      notice.close();
-      show(item.workItemId);
-    };
+    try {
+      const notice = new Notice('Volant Code', options);
+
+      notice.onclick = () => {
+        window.focus();
+        notice.close();
+        show(item.workItemId);
+      };
+    } catch {
+      void navigator.serviceWorker?.ready.then((worker) => worker.showNotification('Volant Code', { ...options, data: { url: urlOf(item.workItemId) } })).catch(() => {});
+    }
   }
 }
 
-/** Whether the browser lets the page show notifications. */
-export function notificationsAllowed(): boolean {
-  return (globalThis as { Notification?: typeof Notification }).Notification?.permission === 'granted';
+/** Whether this device shows system notifications: turned on, and allowed by the browser now. */
+export function notifying(alerts: DeviceAlerts): boolean {
+  return alerts.notify && (globalThis as { Notification?: typeof Notification }).Notification?.permission === 'granted';
 }
 
-/**
- * Asks once to show notifications, on the operator's first press in the page, since a browser asks only after a user gesture; `answered` runs
- * once the operator answered.
- */
-export function askForNotifications(target: EventTarget, answered: () => void): void {
+/** This device's alert switches, kept in its local storage for its tabs and installed app: the in-page toast, the chime, and system notifications. */
+export interface DeviceAlerts {
+  inApp: boolean;
+  sound: boolean;
+  notify: boolean;
+}
+
+const DEVICE_ALERTS = 'volant.alerts';
+
+/** This device's alert switches: in-app alerts and the sound on, system notifications off, until the operator changes one. */
+export function deviceAlerts(storage: Pick<DeviceStorage, 'readJson'>): DeviceAlerts {
+  const kept = storage.readJson(DEVICE_ALERTS) as Partial<DeviceAlerts> | undefined;
+  const on = (key: keyof DeviceAlerts, fallback: boolean): boolean => (typeof kept?.[key] === 'boolean' ? kept[key] : fallback);
+
+  return { inApp: on('inApp', true), sound: on('sound', true), notify: on('notify', false) };
+}
+
+/** Keeps this device's alert switches. */
+export function keepDeviceAlerts(storage: Pick<DeviceStorage, 'writeJson'>, alerts: DeviceAlerts): void {
+  storage.writeJson(DEVICE_ALERTS, alerts);
+}
+
+/** Why this device cannot show system notifications; null while the browser allows them. */
+export function notificationsRefused(): string | null {
+  const Notice = (globalThis as { Notification?: typeof Notification }).Notification;
+
+  return Notice === undefined ? NO_NOTIFICATIONS : Notice.permission === 'denied' ? NOTIFICATIONS_BLOCKED : null;
+}
+
+export const NO_NOTIFICATIONS = 'This browser shows no notifications here. On an iPhone or iPad, add Volant Code to the Home Screen first.';
+export const NOTIFICATIONS_BLOCKED = 'Blocked by the browser: allow notifications for this site in its settings.';
+
+/** Asks the browser to show notifications, in the press that turns them on: null once allowed, else why not. */
+export async function allowNotifications(): Promise<string | null> {
   const Notice = (globalThis as { Notification?: typeof Notification }).Notification;
 
   if (Notice?.permission === 'default') {
-    target.addEventListener('pointerdown', () => void Notice.requestPermission().then(answered, () => {}), { once: true });
+    await Notice.requestPermission().catch(() => 'denied');
   }
+
+  return Notice?.permission === 'granted' ? null : (notificationsRefused() ?? NOTIFICATIONS_BLOCKED);
 }

@@ -10,7 +10,7 @@ import type { StreamCaller } from './routeHandler.js';
 /** What the page's streams open on and tell. */
 export interface PageStreamsDeps {
   /** Registers a page's stream and returns its page key, as `PageRoutes.opened`. */
-  opened(installed: boolean, remote: boolean, signIn: string | null): string;
+  opened(remote: boolean, signIn: string | null): string;
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
   conversation?(key: string, write: (frame: string) => void): { close(): void } | null;
   /** Opens a page's console on a session, as `PageRoutes.console`. */
@@ -114,9 +114,9 @@ export class PageStreams {
   }
 
   /** A page's own stream, which opens its page key, held by this sign-in from where it signed in until the stream closes. */
-  openPage(caller: StreamCaller, { installed }: { installed?: string }): void {
+  openPage(caller: StreamCaller): void {
     const { request, response, origin } = caller;
-    let key: string | null = this.deps.opened(installed === '1', origin.host !== null, caller.signIn);
+    let key: string | null = this.deps.opened(origin.host !== null, caller.signIn);
 
     this.keyOrigins.set(key, originOf(origin));
     this.keySignIns.set(key, caller.signIn);

@@ -507,7 +507,7 @@ it('opens a row menu whose first row is a write with nothing chosen, so Enter al
   expect(el('.row-menu .menu-row').dataset['id']).toBe('mark-done');
   expect(document.activeElement).toBe(el('.row-menu'));
   await key(document.activeElement as HTMLElement, 'Enter');
-  expect(posts.filter((post) => !post.url.endsWith('/page-focus'))).toEqual([]);
+  expect(posts).toEqual([]);
   expect(root.querySelector('.row-menu')).not.toBeNull();
   await key(document.activeElement as HTMLElement, 'ArrowUp');
   expect(document.activeElement).toBe([...root.querySelectorAll('.row-menu .menu-row')].at(-1));

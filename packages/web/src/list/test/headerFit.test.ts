@@ -87,8 +87,8 @@ describe("the list header's fit", () => {
   const headerClass = () => root.querySelector('.list-header')!.className;
   /** The More menu's source rows the stylesheet shows. */
   const shownSourceRows = () => [...root.querySelectorAll('.more-menu .more-source .menu-row')].filter((row) => getComputedStyle(row.parentElement!).display !== 'none').map((row) => row.textContent);
-  // The default header's items: the sources (two kinds), the switch, the separator, Search, New session and More actions, without gaps.
-  const need = 2 * ITEM + ITEM + SEPARATOR + 3 * ITEM;
+  // The default header's items: the sources (two kinds), the switch, the separator, the bell, Search, New session and More actions, without gaps.
+  const need = 2 * ITEM + ITEM + SEPARATOR + 4 * ITEM;
   const withoutSources = need - 2 * ITEM - SEPARATOR;
 
   it('keeps one row that never wraps', async () => {

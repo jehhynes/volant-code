@@ -172,6 +172,35 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("counts the extension host's focus as the page's for seen marks, only from its own extension", async () => {
+    vi.useFakeTimers();
+
+    let now = 10_000;
+    const parentWindow = extensionHost();
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
+    });
+
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+    const hostFocus = async (origin: string) => {
+      window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin, data: { type: 'volant-iframe-focus', focused: true } }));
+      now += 1_100;
+      await vi.advanceTimersByTimeAsync(300);
+      await rendered();
+    };
+
+    await hello(FakeSource.last!);
+    await hostFocus('https://github.com');
+    expect(posts.some((post) => post.url.endsWith('/seen'))).toBe(false);
+    await hostFocus('chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
+    await hostFocus('chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
+    expect(posts.find((post) => post.url.endsWith('/seen'))?.body).toMatchObject({ sessionId: 's', ids: ['r1'] });
+    page.close();
+  });
+
   it('marks a state seen on History, and again when its body changes under the same ID', async () => {
     vi.useFakeTimers();
 

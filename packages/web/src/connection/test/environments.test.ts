@@ -30,7 +30,7 @@ class FakeSource {
   close(): void {}
 }
 
-function build(installed = false, reads: (environment: Environment) => boolean = () => true, ping: Record<string, unknown> = { build: '', signedIn: true, protocol: PROTOCOL }, other: Environment = OTHER) {
+function build(reads: (environment: Environment) => boolean = () => true, ping: Record<string, unknown> = { build: '', signedIn: true, protocol: PROTOCOL }, other: Environment = OTHER) {
   FakeSource.opened = [];
   const ended = new AbortController();
   const events: Array<{ environment: Environment; type: string }> = [];
@@ -42,7 +42,6 @@ function build(installed = false, reads: (environment: Environment) => boolean =
   const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
   const environments = pageEnvironments(new Store(), [OWN, other], {
     EventSource: FakeSource as unknown as typeof EventSource,
-    installed: () => installed,
     requests: { fetch, ...timers },
     events: ['hello'],
     event: (environment, type) => {
@@ -85,18 +84,13 @@ describe("the page's environments (environments.ts)", () => {
   });
 
   it("goes live on an environment's hello only when the page could read it", async () => {
-    const { environments } = build(false, (environment) => environment !== OTHER);
+    const { environments } = build((environment) => environment !== OTHER);
 
     environments.start();
     await vi.waitFor(() => expect(FakeSource.opened).toHaveLength(2));
     FakeSource.opened[0]!.emit('hello', { key: 'k1' });
     FakeSource.opened[1]!.emit('hello', { key: 'k2' });
     expect([environments.own.link.state(), environments.of(OTHER.address)!.link.state()]).toEqual(['live', 'connecting']);
-  });
-
-  it('says the installed app in its streams', () => {
-    build(true).environments.start();
-    expect(FakeSource.opened[0]!.url).toBe('/v1/conversation/events?page=1&installed=1');
   });
 
   it("posts each environment's commands to it with its own page key", async () => {
@@ -118,17 +112,17 @@ describe("the page's environments (environments.ts)", () => {
 
   it('opens no stream to an address that answers with another environment\'s ID, or with a protocol outside the window, and says which computer to update', async () => {
     const paired = otherEnvironment('https://laptop.example.ts.net', 'id-1');
-    const wrong = build(false, () => true, { build: '', signedIn: true, environment: 'id-2', protocol: PROTOCOL }, paired);
+    const wrong = build(() => true, { build: '', signedIn: true, environment: 'id-2', protocol: PROTOCOL }, paired);
 
     wrong.environments.start();
     await vi.waitFor(() => expect(wrong.environments.of(paired.address)!.link.state()).toBe('otherEnvironment'));
 
-    const older = build(false, () => true, { build: '', signedIn: true, environment: 'id-1', protocol: { version: PROTOCOL.oldest - 1, oldest: 0, capabilities: [] } }, paired);
+    const older = build(() => true, { build: '', signedIn: true, environment: 'id-1', protocol: { version: PROTOCOL.oldest - 1, oldest: 0, capabilities: [] } }, paired);
 
     older.environments.start();
     await vi.waitFor(() => expect(older.environments.of(paired.address)!.link.view()).toMatchObject({ state: 'incompatible', outdated: 'environment' }));
 
-    const newer = build(false, () => true, { build: '', signedIn: true, environment: 'id-1', protocol: { version: PROTOCOL.version + 5, oldest: PROTOCOL.version + 1, capabilities: [] } }, paired);
+    const newer = build(() => true, { build: '', signedIn: true, environment: 'id-1', protocol: { version: PROTOCOL.version + 5, oldest: PROTOCOL.version + 1, capabilities: [] } }, paired);
 
     newer.environments.start();
     await vi.waitFor(() => expect(newer.environments.of(paired.address)!.link.view()).toMatchObject({ state: 'incompatible', outdated: 'page' }));
@@ -153,7 +147,7 @@ describe("the page's environments (environments.ts)", () => {
 
   it("takes no command for another environment before its handshake fits, or once it named another ID, and reads a server older than the check as incompatible", async () => {
     const paired = otherEnvironment('https://laptop.example.ts.net', 'id-1');
-    const legacy = build(false, () => true, { build: 'b0', signedIn: true }, paired);
+    const legacy = build(() => true, { build: 'b0', signedIn: true }, paired);
     const client = legacy.environments.of(paired.address)!;
 
     // Before its hello, a command waits for nothing and says the environment is still connecting.

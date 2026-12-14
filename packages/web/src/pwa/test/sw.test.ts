@@ -137,4 +137,28 @@ describe('the service worker', () => {
     expect(worker.clients.claim).toHaveBeenCalled();
   });
 
+  it("brings the open page forward at a needs-you notification's address on its click, or opens one", async () => {
+    const listeners = new Map<string, (event: never) => void>();
+    const navigated: string[] = [];
+    const client = { focus: vi.fn(async () => client), navigate: vi.fn(async (url: string) => void navigated.push(url)) };
+    let open: (typeof client)[] = [client];
+    const worker = { location: { origin: ORIGIN }, clients: { claim: async () => {}, matchAll: async () => open, openWindow: vi.fn(async () => null) }, addEventListener: (type: string, listener: (event: never) => void) => void listeners.set(type, listener) };
+    const click = async (data: unknown) => {
+      const waits: Array<Promise<unknown>> = [];
+      const close = vi.fn();
+
+      listeners.get('notificationclick')!({ notification: { data, close }, waitUntil: (work: Promise<unknown>) => waits.push(work) } as never);
+      await Promise.all(waits);
+      expect(close).toHaveBeenCalled();
+    };
+
+    startWorker(worker as never, {} as CacheStorage, async () => new Response(''));
+    await click({ url: `${ORIGIN}/page/#w=4` });
+    expect(client.focus).toHaveBeenCalled();
+    expect(navigated).toEqual([`${ORIGIN}/page/#w=4`]);
+    open = [];
+    await click(null);
+    expect(worker.clients.openWindow).toHaveBeenCalledWith(`${ORIGIN}/page/`);
+  });
+
 });
