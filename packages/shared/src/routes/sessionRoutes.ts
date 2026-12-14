@@ -81,14 +81,9 @@ export interface SessionModelView {
   readonly pending: { readonly model?: Readonly<ModelRef>; readonly effort?: string | null; readonly speed?: string | null } | null;
 }
 
-/**
- * A session's modes as the page uses them: the modes active now, which decide its Console tab, Interrupt and cards; the mode it can switch to,
- * for a harness whose modes switch, else null; and why it cannot switch now, or null.
- */
+/** A session's modes as the page uses them: the modes active now, which decide its Console tab, Interrupt, cards and the words of a restart. */
 export interface SessionModesView {
   readonly active: readonly SessionMode[];
-  readonly switchTo: SessionMode | null;
-  readonly switchRefusal: string | null;
 }
 
 /** A question or approval a session asks through its harness's own protocol, answered with the `answer` command. */
@@ -140,10 +135,10 @@ const interaction: Schema<Interaction> = {
   parse: (value) => ((value as { shape?: unknown } | null)?.shape === 'terminal-prompt' ? terminalPrompt.parse(value) : request.parse(value)),
 };
 
-const modes = objectOf<SessionModesView>({ active: arrayOf(sessionModeSchema), switchTo: nullOr(sessionModeSchema), switchRefusal: nullOr(stringSchema) });
+const modes = objectOf<SessionModesView>({ active: arrayOf(sessionModeSchema) });
 
 /** The modes of a session from a server older than session modes: none known, so the page offers no mode's controls. */
-const NO_MODES: SessionModesView = { active: [], switchTo: null, switchRefusal: null };
+const NO_MODES: SessionModesView = { active: [] };
 
 const sessionView = viewOf<SessionView>({
   id: stringSchema,

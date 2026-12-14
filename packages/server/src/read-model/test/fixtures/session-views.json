@@ -22,9 +22,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -94,9 +92,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "The session is starting."
+          ]
         }
       },
       "state": {
@@ -157,9 +153,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
+          ]
         }
       },
       "state": {
@@ -234,9 +228,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
+          ]
         }
       },
       "state": {
@@ -311,9 +303,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
+          ]
         }
       },
       "state": {
@@ -383,9 +373,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
+          ]
         }
       },
       "state": {
@@ -455,9 +443,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -535,9 +521,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -607,9 +591,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "The session has ended; send a message or Resume to start it first."
+          ]
         }
       },
       "state": {
@@ -679,9 +661,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Volant Code did not hold this session in its terminal host, so it cannot reach it."
+          ]
         }
       },
       "state": {
@@ -730,9 +710,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Volant Code did not hold this session in its terminal host, so it cannot reach it."
+          ]
         }
       },
       "state": {
@@ -781,9 +759,7 @@
         "modes": {
           "active": [
             "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Volant Code did not hold this session in its terminal host, so it cannot reach it."
+          ]
         }
       },
       "state": {
@@ -833,9 +809,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -885,9 +859,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -944,9 +916,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -996,9 +966,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1048,9 +1016,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1100,9 +1066,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1181,9 +1145,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1233,9 +1195,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1306,9 +1266,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1358,9 +1316,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {
@@ -1410,9 +1366,7 @@
           "active": [
             "terminal",
             "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
+          ]
         }
       },
       "state": {

@@ -268,7 +268,7 @@ describe("ModelPicker as a running session's chip", () => {
   it('asks before a pick the host asks about, at the list foot, applying it only on the go button; Cancel drops it', () => {
     const asked: unknown[] = [];
 
-    show({ ...chip, runsAs: { mode: 'structured', default: 'structured', refusal: null, set: () => undefined }, confirm: (pick) => (asked.push(pick), 'choice' in pick && pick.choice.harness === 'codex' ? { text: 'This stops this Claude session. Continue?', go: 'Stop and continue in Codex' } : null) });
+    show({ ...chip, confirm: (next) => (asked.push(next), next.harness === 'codex' ? { text: 'This stops this Claude session. Continue?', go: 'Stop and continue in Codex' } : null) });
     open();
     click('.mp-tabs [data-harness="codex"]');
     click('.mp-row[data-model="cx-opus"]');
@@ -276,7 +276,7 @@ describe("ModelPicker as a running session's chip", () => {
     expect(changes).toEqual([]);
     expect(host.querySelector('.mp-confirm p')?.textContent).toBe('This stops this Claude session. Continue?');
     expect(host.querySelector('.mp-confirm [data-action="mp-go"]')?.className).toBe('dialog-button primary danger');
-    // The pick shows as chosen while it waits, with its levels, which leave out the session's Runs as.
+    // The pick shows as chosen while it waits, with its levels.
     expect(rows()).toEqual([['gpt-6.2', false, true], ['cx-opus', true, false]]);
     expect(strip()).toEqual(['Effort (Default)']);
     click(button('Cancel'));
@@ -303,31 +303,5 @@ describe("ModelPicker as a running session's chip", () => {
     words = 'This interrupts the turn, stops this session and resumes it in the terminal. Continue?';
     show({ ...chip, confirm });
     expect(host.querySelector('.mp-confirm p')?.textContent).toBe(words);
-  });
-
-  it('shows Runs as where the host passes it, asking first where it says so, and disables it with why it cannot switch', () => {
-    const modes: string[] = [];
-    const runsAs = (refusal: string | null = null) => ({ mode: 'structured' as const, default: 'structured' as const, refusal, set: (mode: string) => void modes.push(mode) });
-
-    show(chip);
-    open();
-    expect(strip()).toEqual(['Effort (High)', 'Speed (Standard)']);
-
-    show({ ...chip, runsAs: runsAs(), confirm: (pick) => ('mode' in pick ? { text: 'This stops this session and resumes it in the terminal. Continue?', go: 'Stop and resume' } : null) });
-    expect(strip()).toEqual(['Effort (High)', 'Speed (Standard)', 'Runs as (Structured)']);
-    expect(segments('Runs as')).toEqual([['Structured', 'true'], ['Terminal', 'false']]);
-    click(button('Terminal'));
-    expect(modes).toEqual([]);
-    expect(segments('Runs as')).toEqual([['Structured', 'false'], ['Terminal', 'true']]);
-    click(button('Stop and resume'));
-    expect(modes).toEqual(['terminal']);
-
-    show({ ...chip, runsAs: runsAs('Claude waits on a request; answer it first.') });
-    open();
-    expect(host.querySelector('.mp-dots[aria-label="Runs as"]')?.getAttribute('aria-disabled')).toBe('true');
-    expect(host.querySelector('.mp-level[data-level="mode"]')?.getAttribute('title')).toBe('Claude waits on a request; answer it first.');
-    // Pressed, it changes nothing and says why under its row, as a phone shows no tooltip.
-    click(button('Terminal'));
-    expect([modes, host.querySelector('.mp-level[data-level="mode"] + .mp-why')?.textContent]).toEqual([['terminal'], 'Claude waits on a request; answer it first.']);
   });
 });

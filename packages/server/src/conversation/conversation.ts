@@ -144,8 +144,6 @@ export function sessionView(session: Session, shown: HarnessSessionView, current
     background: backgroundCounts(session),
     modes: {
       active: activeModes(shown.modes),
-      switchTo: shown.modes.run === 'switch' ? (shown.modes.mode === 'terminal' ? 'structured' : 'terminal') : null,
-      switchRefusal: shown.modes.run === 'switch' ? shown.modes.switchRefusal : null,
     },
   };
 }

@@ -25,7 +25,7 @@ export type StartTicket = {
   guidance: string | null;
   /** The harness and model chosen for this start (absent fields inherited); sent only to an environment that names `start-choice`. */
   model?: ModelPreference | null;
-  /** The mode Runs as chose for this start; an environment on an earlier build drops it and runs its harness's setting. */
+  /** The mode an earlier page chose for this start; the page no longer sends one. An environment on an earlier build drops it and runs its harness's setting. */
   mode?: SessionMode | null;
 };
 

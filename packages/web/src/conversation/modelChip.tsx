@@ -1,6 +1,6 @@
 // The running session's model chip in the composer's toolbar: the Harness and model selector over every harness the page lists. A pick in the
 // session's harness switches its model, effort and speed within the session (`switch-model`), at once or with the next message, Undo then
-// taking it back; a terminal Claude session's switch, and Runs as (`switch-mode`), stop the session and resume it, and a pick in another
+// taking it back; a terminal Claude session's switch stops the session and resumes it, and a pick in another
 // harness hands the conversation to a new session there (`handoff`), each asked once in the list first. Its lists come from `HARNESS_LIST`,
 // read once for each connection that shows a session with a model, and another harness's fit from `handoff-preview` once its segment opens.
 // The `modelChip` slice holds the lists read, the request on its way, the last refusal and the preview; only this module writes it.
@@ -11,12 +11,11 @@ import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
-import { SWITCH_MODE, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
+import { SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
 import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
-import type { SessionMode } from '@volant/shared/sessionMode';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { PageKey } from '../connection/environment.js';
-import type { Confirmation, ModelPicker, Picking } from '../models/modelPicker.js';
+import type { Confirmation, ModelPicker } from '../models/modelPicker.js';
 import { choiceText, effortLabel, modelOf } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -36,13 +35,12 @@ export interface ModelChipState {
   readonly preview: { readonly sessionId: string; readonly answer: HandoffPreview | null; readonly error: string | null } | null;
 }
 
-/** What the chip keeps of the harness lists: the harnesses' marks, their model lists, their statuses and warnings, and the mode each starts in. */
+/** What the chip keeps of the harness lists: the harnesses' marks, their model lists, their statuses and warnings. */
 interface Listed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly statuses: Readonly<NonNullable<HarnessList['statuses']>>;
   readonly warnings: Readonly<NonNullable<HarnessList['warnings']>>;
-  readonly modes: Readonly<HarnessList['modes']>;
 }
 
 type Shown = NonNullable<ReturnType<SessionSlice['session']>>;
@@ -121,15 +119,6 @@ export function modelChip(
         return 'value' in answer ? null : failed(answer, 'The session did not switch.');
       },
       () => void send(to, consent),
-    );
-  const switchMode = (to: SessionMode, consent: Restart): Promise<void> =>
-    run(
-      async (shown) => {
-        const answer = await server.callRoute(SWITCH_MODE, { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: shown.id, to, ...consent });
-
-        return 'value' in answer ? null : failed(answer, 'The session was not switched.');
-      },
-      () => void switchMode(to, consent),
     );
   /** Hands the conversation to a new session on `next`'s harness and `model`, the reply's text as its note; the page then shows that session. */
   const handoff = (next: ModelPreference, model: string): Promise<void> =>
@@ -210,7 +199,7 @@ export function modelChip(
       set({ lists: { key, answer: null } });
       void server.callRoute(HARNESS_LIST, {}).then((answer) => {
         if (slice.get().lists?.key !== key) return;
-        set({ lists: { key, answer: 'value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {}, modes: answer.value.modes } : null } });
+        set({ lists: { key, answer: 'value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {} } : null } });
       });
     },
     /** The chip for the session shown, null for one with no model to show. */
@@ -242,14 +231,9 @@ export function modelChip(
       const running = nameOf({ harness: own, model: view.requested ?? (view.model === null ? 'default' : { id: view.model }) });
       const refused = last !== null && last.sessionId === shown.id && last.launch === shown.launch ? last : null;
       const waiting = view.pending === null ? null : choiceText(value, harnesses);
-      const switchTo = shown.modes.switchTo;
       const { words, ...consent } = consentOf(shown);
       /** What a pick does that cannot apply in place, asked first; null for one that applies at once. */
-      const confirm = (pick: Picking): Confirmation | null => {
-        if ('mode' in pick) return { text: `${words} this session and resumes it ${pick.mode === 'terminal' ? 'in the terminal' : 'structured'}. Continue?`, go: 'Stop and resume' };
-
-        const next = pick.choice;
-
+      const confirm = (next: ModelPreference): Confirmation | null => {
         if (next.harness !== undefined && next.harness !== own) {
           const target = mark(next.harness).label;
           const model = modelOf(next.model, answer?.lists[next.harness]?.models ?? [])?.label ?? nameOf(next);
@@ -264,7 +248,7 @@ export function modelChip(
 
         const what = [to.model === undefined ? null : nameOf({ harness: own, model: to.model }), to.effort == null ? null : `${effortLabel(to.effort)} effort`].filter((one) => one !== null).join(' at ');
 
-        return { text: `${words} this session and resumes it ${switchTo === 'terminal' ? 'structured' : 'in the terminal'}${what === '' ? '' : ` with ${what}`}. Continue?`, go: 'Stop and resume' };
+        return { text: `${words} this session and resumes it ${shown.modes.active.includes('terminal') ? 'in the terminal' : 'structured'}${what === '' ? '' : ` with ${what}`}. Continue?`, go: 'Stop and resume' };
       };
       const note =
         busy === shown.id ? (
@@ -293,7 +277,6 @@ export function modelChip(
             </button>
           </>
         ) : null;
-      const mode: SessionMode | null = switchTo === null ? null : switchTo === 'terminal' ? 'structured' : 'terminal';
 
       return {
         harnesses,
@@ -305,7 +288,6 @@ export function modelChip(
         ...(session.scope()?.earlier === true ? { readOnly: `A reply resumes this session on ${running}.` } : view.readOnly === null ? {} : { readOnly: view.readOnly }),
         ...(view.pending === null ? {} : { before: running }),
         ...(refused === null ? {} : { warning: refused.error }),
-        runsAs: mode === null || shown.conversation === 'none' ? undefined : { mode, default: answer?.modes[own]?.default ?? mode, refusal: busy === shown.id ? 'Switching…' : shown.modes.switchRefusal, set: (to) => void switchMode(to, consent) },
         note,
         confirm,
         onTab: (harness) => harness !== own && preview(shown),

@@ -71,7 +71,7 @@ describe("a running session's model chip", () => {
     expect(calls.filter(([path]) => path.endsWith('/harnesses'))).toHaveLength(1);
     expect(chip.chip()).toMatchObject({ variant: 'chip', inherited: null, value: { model: { id: 'gpt-a' }, effort: 'high' } });
     expect(chip.chip()!.harnesses.map((one) => one.id)).toEqual(['codex', 'claude']);
-    expect(chip.chip()!.confirm!({ choice: { harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' } })).toBeNull();
+    expect(chip.chip()!.confirm!({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' })).toBeNull();
     chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
     // While the request is on its way, another pick is not sent.
     chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high', speed: 'priority' });
@@ -122,7 +122,7 @@ describe("a running session's model chip", () => {
     await flush();
     expect(sentTo('/handoff-preview')).toEqual([{ scopeGen: 3 }]);
     expect(chip.chip()!.harnesses[1]!.refuses).toEqual({ sonnet: 'About 900 tokens; Sonnet 5.5 takes 200.' });
-    expect(chip.chip()!.confirm!({ choice: { harness: 'claude', model: { id: 'opus' } } })).toEqual({
+    expect(chip.chip()!.confirm!({ harness: 'claude', model: { id: 'opus' } })).toEqual({
       text: 'This stops this Codex session and starts a Claude session on Opus 5.5 from its messages. Your message goes with it. Continue?',
       go: 'Stop and continue in Claude',
     });
@@ -143,12 +143,12 @@ describe("a running session's model chip", () => {
   });
 
   it("stops and resumes a terminal session for a model or effort, saying so first, with the turn it interrupts or the background work it ends", async () => {
-    const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const], switchTo: 'structured' as const, switchRefusal: null } };
+    const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const] } };
     const quiet = start(terminal, [{ value: { switched: 'confirmed' } }], claudeTerminal);
 
     quiet.chip.follow();
     await flush();
-    const asks = (one: ReturnType<typeof start>, choice: object) => one.chip.chip()!.confirm!({ choice: { harness: 'claude', ...choice } })?.text;
+    const asks = (one: ReturnType<typeof start>, choice: object) => one.chip.chip()!.confirm!({ harness: 'claude', ...choice })?.text;
 
     expect(asks(quiet, { model: { id: 'sonnet' } })).toBe('This stops this session and resumes it in the terminal with Sonnet 5.5. Continue?');
     expect(asks(quiet, { model: { id: 'opus' }, effort: 'high' })).toBe('This stops this session and resumes it in the terminal with High effort. Continue?');
@@ -171,27 +171,5 @@ describe("a running session's model chip", () => {
     background.chip.follow();
     await flush();
     expect(asks(background, { model: { id: 'sonnet' } })).toBe('This ends its background work (1 shell), stops this session and resumes it in the terminal with Sonnet 5.5. Continue?');
-  });
-
-  it('switches Runs as after asking, with the consent the question named, and disables it with the refusal the session gives', async () => {
-    expect(start(running).chip.chip()!.runsAs).toBeUndefined();
-
-    const structured = { harness: 'claude', modes: { active: ['structured' as const], switchTo: 'terminal' as const, switchRefusal: null }, background: { agents: 2, shells: 0, other: 0 }, state: 'running' as const };
-    const { chip, sentTo } = start(terminal, [{ failed: { status: 409, body: { error: 'Claude waits on a request; answer it first.' } } }], structured);
-
-    chip.follow();
-    await flush();
-    // Claude starts its sessions in the terminal, so a structured one runs away from its default.
-    expect(chip.chip()!.runsAs).toMatchObject({ mode: 'structured', default: 'terminal', refusal: null });
-    expect(chip.chip()!.confirm!({ mode: 'terminal' })).toEqual({ text: 'This ends its background work (2 agents), stops this session and resumes it in the terminal. Continue?', go: 'Stop and resume' });
-    chip.chip()!.runsAs!.set('terminal');
-    expect(chip.chip()!.runsAs!.refusal).toBe('Switching…');
-    await flush();
-    expect(sentTo('/switch-mode')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', to: 'terminal', endsBackgroundWork: true }]);
-    expect(chip.chip()!.warning).toBe('Claude waits on a request; answer it first.');
-
-    const refused = start(running, [], { modes: { active: ['structured'], switchTo: 'terminal', switchRefusal: 'The session is starting.' } });
-
-    expect(refused.chip.chip()!.runsAs).toMatchObject({ mode: 'structured', refusal: 'The session is starting.' });
   });
 });

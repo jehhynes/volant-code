@@ -64,7 +64,7 @@ export function startTicket(records: StartTicketRecords, event: StartTicketEvent
   const guidance = textOf(event.guidance);
   const choice = event.choice == null || Object.keys(event.choice).length === 0 ? null : event.choice;
   const fact: AssignmentFact = { type: 'started-here', playbook: chosen, guidance, ...(choice === null ? {} : { choice }) };
-  // The mode Runs as chose for this start, which the task session's start reads and clears; none runs the harness's setting.
+  // The mode an earlier page chose for this start, which the task session's start reads and clears; none runs the harness's setting.
   const mode = event.mode == null ? {} : { mode: event.mode };
   const existing = open[0];
 

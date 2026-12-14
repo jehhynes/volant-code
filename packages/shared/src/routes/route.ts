@@ -97,8 +97,6 @@ export const REFUSAL = {
   autoPairOff: 'auto-pair-off',
   /** Another environment whose protocol does not fit this one's (409); the text names the computer to update. */
   incompatible: 'incompatible',
-  /** A switch of a session's mode that would end background work the operator has not agreed to end (409); the text names the work. */
-  backgroundWork: 'background-work',
 } as const;
 
 export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];

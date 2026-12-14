@@ -1,12 +1,11 @@
 // The Harness and model selector: a field, or a bar's chip, that opens a list headed by a segment per harness, then that harness's shown models,
-// the one the field runs checked and its default marked, then a one-line row each for Effort, Speed and Runs as where they apply, its value in
+// the one the field runs checked and its default marked, then a one-line row each for Effort and Speed where they apply, its value in
 // parentheses and its control at the right. A pick the host must ask about first shows its question at the list's foot. On a phone it opens as
 // a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Harnesses and
 // models, whose Models switches add it to the list.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
-import type { SessionMode } from '@volant/shared/sessionMode';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { isPhone } from '../shell/layout.js';
@@ -20,17 +19,6 @@ export interface Inherited {
   readonly label: string;
   readonly choice: ModelPreference;
 }
-
-/** Runs as, for a harness whose modes switch: the mode, the one it runs in unless chosen, why it cannot switch now (null when it can), and a pick. */
-export interface RunsAs {
-  readonly mode: SessionMode;
-  readonly default: SessionMode;
-  readonly refusal: string | null;
-  set(mode: SessionMode): void;
-}
-
-/** A pick the host may ask about before it applies: a model choice, or Runs as. */
-export type Picking = { readonly choice: ModelPreference } | { readonly mode: SessionMode };
 
 /** What the list asks before a pick applies: one sentence, and its go button's label. */
 export interface Confirmation {
@@ -62,10 +50,8 @@ export interface ModelPickerProps {
   readonly readOnly?: string | undefined;
   /** A problem the closed field marks, with its text as the mark's title, such as a refused switch. */
   readonly warning?: string | undefined;
-  /** Runs as: Structured | Terminal, for a harness whose modes switch. */
-  readonly runsAs?: RunsAs | undefined;
-  /** What to ask before `pick` applies, as a choice that stops a session; null applies it at once. */
-  confirm?(pick: Picking): Confirmation | null;
+  /** What to ask before `next` applies, as a choice that stops a session; null applies it at once. */
+  confirm?(next: ModelPreference): Confirmation | null;
   /** Hears the harness whose models the list shows, once the operator opens its segment. */
   onTab?(harness: string): void;
   onChange(next: ModelPreference): void;
@@ -183,12 +169,11 @@ export function ModelPicker(props: ModelPickerProps) {
   );
 }
 
-/** A row under the models: Effort, Speed or Runs as, its value, its choices, and why it cannot change now (null when it can). */
+/** A row under the models: Effort or Speed, its value and its choices. */
 interface Level {
-  readonly key: 'effort' | 'speed' | 'mode';
+  readonly key: 'effort' | 'speed';
   readonly label: string;
   readonly value: string;
-  readonly refusal: string | null;
   readonly choices: readonly { readonly value: string; readonly text: string }[];
   readonly chosen: string;
   pick(value: string): void;
@@ -200,12 +185,8 @@ interface Level {
  */
 function LevelRow({ level }: { level: Level }) {
   const at = level.choices.findIndex((one) => one.value === level.chosen);
-  const disabled = level.refusal !== null;
-  // Why it cannot change, under the row once pressed: a phone shows no tooltip.
-  const [said, setSaid] = useState(false);
   const press = (value: string): void => {
-    if (disabled) setSaid(true);
-    else if (value !== level.chosen) level.pick(value);
+    if (value !== level.chosen) level.pick(value);
   };
   const toggle = level.key === 'speed' && level.choices.length === 2;
   // Left and Right step; every other key, Tab and Esc among them, goes on to the menu.
@@ -220,8 +201,7 @@ function LevelRow({ level }: { level: Level }) {
   };
 
   return (
-    <>
-    <div class="mp-level" data-level={level.key} title={level.refusal ?? undefined}>
+    <div class="mp-level" data-level={level.key}>
       <span class="mp-level-label">
         {level.label} <span class="mp-level-value">({level.value})</span>
       </span>
@@ -233,27 +213,24 @@ function LevelRow({ level }: { level: Level }) {
           aria-checked={at === 1}
           aria-label={`${level.label}: ${level.choices[1]!.text}`}
           tabIndex={0}
-          aria-disabled={disabled ? 'true' : undefined}
           onClick={() => press(level.choices[at === 1 ? 0 : 1]!.value)}
         ></button>
       ) : (
-        <span class="mp-dots" role="radiogroup" aria-label={level.label} tabIndex={0} aria-disabled={disabled ? 'true' : undefined} onKeyDown={step}>
+        <span class="mp-dots" role="radiogroup" aria-label={level.label} tabIndex={0} onKeyDown={step}>
           {level.choices.map((one) => (
             <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} title={one.text} tabIndex={-1} data-value={one.value} onClick={() => press(one.value)}></button>
           ))}
         </span>
       )}
     </div>
-    {said && level.refusal !== null ? <p class="mp-note mp-why">{level.refusal}</p> : null}
-    </>
   );
 }
 
-/** The list: the harness segments, the harness's shown models, the Effort, Speed and Runs as rows, and the question a pick asks. */
+/** The list: the harness segments, the harness's shown models, the Effort and Speed rows, and the question a pick asks. */
 function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: () => void; asking?: (on: boolean) => void }) {
-  const { harnesses, value, inherited, scope, runsAs, defaults = {} } = props;
-  const [pending, setAsked] = useState<{ pick: Picking; asks: Confirmation } | null>(null);
-  const setPending = (next: { pick: Picking; asks: Confirmation } | null): void => {
+  const { harnesses, value, inherited, scope, defaults = {} } = props;
+  const [pending, setAsked] = useState<{ next: ModelPreference; asks: Confirmation } | null>(null);
+  const setPending = (next: { next: ModelPreference; asks: Confirmation } | null): void => {
     setAsked(next);
     asking?.(next !== null);
   };
@@ -266,10 +243,9 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   useLayoutEffect(() => showMessage(question.current), [pending]);
   useLayoutEffect(() => showMessage(lead.current), [props.warning]);
   // The question is asked again on each draw, so its words always say what its go button sends now, as once a turn has started.
-  const asks = pending === null ? null : (props.confirm?.(pending.pick) ?? pending.asks);
+  const asks = pending === null ? null : (props.confirm?.(pending.next) ?? pending.asks);
   // The choice the list shows: a pick waiting on its question, else the field's.
-  const current = pending !== null && 'choice' in pending.pick ? pending.pick.choice : value;
-  const mode = pending !== null && 'mode' in pending.pick ? pending.pick.mode : runsAs?.mode;
+  const current = pending?.next ?? value;
   const shown = effective(current, inherited, scope, defaults);
   const running = effective(value, inherited, scope, defaults);
   const segments = scope === undefined ? harnesses : harnesses.filter((one) => one.id === scope);
@@ -289,17 +265,16 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
   const unlisted = here && current.model !== undefined && (checked === undefined ? current.model !== 'default' : !checked.shown) ? choiceText(shown, harnesses) : null;
 
-  const apply = (pick: Picking, done: boolean): void => {
-    if ('mode' in pick) runsAs?.set(pick.mode);
-    else props.onChange(pick.choice);
+  const apply = (next: ModelPreference, done: boolean): void => {
+    props.onChange(next);
     if (done) close();
   };
   /** Applies a pick, or asks first where the host says so; `done` closes the list once it applies. */
-  const choose = (pick: Picking, done: boolean): void => {
-    const asks = props.confirm?.(pick) ?? null;
+  const choose = (next: ModelPreference, done: boolean): void => {
+    const asks = props.confirm?.(next) ?? null;
 
-    setPending(asks === null ? null : { pick, asks });
-    if (asks === null) apply(pick, done);
+    setPending(asks === null ? null : { next, asks });
+    if (asks === null) apply(next, done);
   };
   /** A model row's pick: the model the tab's harness runs while nothing is set in it stores nothing, so the default it inherits holds. */
   const pickModel = (model: ShownModel, ref: ModelRef): void => {
@@ -317,7 +292,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
       if (tab === inheritedHarness) delete next.harness;
     }
 
-    choose({ choice: next }, true);
+    choose(next, true);
   };
   const setLevel = (key: 'effort' | 'speed', level: string, own: string | undefined): void => {
     const next: ModelPreference = { ...current, harness: tab };
@@ -326,7 +301,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
     if (level === own || level === '') delete next[key];
     else next[key] = level;
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
-    choose({ choice: next }, false);
+    choose(next, false);
   };
 
   // The checked model's levels, each default being what the tab's harness gives while the value sets none.
@@ -336,17 +311,12 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   const speed = shown.speed ?? ownSpeed;
   const showsEffort = checked !== undefined && checked.efforts.length > 0;
   const showsSpeed = checked !== undefined && checked.speeds.length > 1 && props.speeds !== false && speed !== undefined;
-  // Runs as belongs to the harness the field runs in, never to one a pick waiting on its question names.
-  const runsHere = runsAs !== undefined && here && running.harness === tab && mode !== undefined;
 
   const levels: Level[] = [
     showsEffort
-      ? { key: 'effort' as const, label: 'Effort', value: effort === undefined ? 'Default' : effortLabel(effort), refusal: null, choices: [...(ownEffort === undefined ? [{ value: '', text: 'Default' }] : []), ...checked!.efforts.map((one) => ({ value: one, text: effortLabel(one) }))], chosen: effort ?? '', pick: (level: string) => setLevel('effort', level, ownEffort) }
+      ? { key: 'effort' as const, label: 'Effort', value: effort === undefined ? 'Default' : effortLabel(effort), choices: [...(ownEffort === undefined ? [{ value: '', text: 'Default' }] : []), ...checked!.efforts.map((one) => ({ value: one, text: effortLabel(one) }))], chosen: effort ?? '', pick: (level: string) => setLevel('effort', level, ownEffort) }
       : null,
-    showsSpeed ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed!, checked), refusal: null, choices: checked!.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed!, pick: (level: string) => setLevel('speed', level, ownSpeed) } : null,
-    runsHere
-      ? { key: 'mode' as const, label: 'Runs as', value: mode === 'structured' ? 'Structured' : 'Terminal', refusal: runsAs.refusal, choices: [{ value: 'structured', text: 'Structured' }, { value: 'terminal', text: 'Terminal' }], chosen: mode, pick: (one: string) => choose({ mode: one as SessionMode }, false) }
-      : null,
+    showsSpeed ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed!, checked), choices: checked!.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed!, pick: (level: string) => setLevel('speed', level, ownSpeed) } : null,
   ].filter((one) => one !== null);
   return (
     <div class="mp-body">
@@ -433,7 +403,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
             <button type="button" class="dialog-button" onClick={() => setPending(null)}>
               Cancel
             </button>
-            <button type="button" class="dialog-button primary danger" data-action="mp-go" onClick={() => apply(pending.pick, true)}>
+            <button type="button" class="dialog-button primary danger" data-action="mp-go" onClick={() => apply(pending.next, true)}>
               {asks.go}
             </button>
           </div>

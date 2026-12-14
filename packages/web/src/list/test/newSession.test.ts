@@ -269,18 +269,16 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it("offers Runs as in the model chip for a harness whose sessions switch, and sends a mode only when another is chosen", async () => {
+  it("offers no Runs as and sends no mode: a new session runs in its harness's mode setting", async () => {
     const { page } = await open();
-    const runsAs = () => root.querySelector('.mp-dots[aria-label="Runs as"] [aria-checked="true"]')?.getAttribute('data-value') ?? null;
 
     answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, modes: { claude: { default: 'terminal' }, codex: null } } };
     await click('[data-action="list-new-session"]');
     await click('#composer [data-action="model-picker"]');
-    expect(runsAs()).toBe('terminal');
-    await click('.mp-dots[aria-label="Runs as"] [data-value="structured"]');
+    expect(root.querySelector('.mp-level[data-level="mode"]')).toBeNull();
     await click('#composer [data-action="model-picker"]');
     await click('#composer .send');
-    expect(sent('page-new-session')[0]).toMatchObject({ harness: 'claude', mode: 'structured' });
+    expect(sent('page-new-session')[0]).not.toHaveProperty('mode');
     page.close();
   });
 

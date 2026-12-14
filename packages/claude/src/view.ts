@@ -30,7 +30,7 @@ export function claudeView(session: Session): HarnessSessionView {
 
   return {
     displayId: session.shortId,
-    // A structured leg has no terminal, so no Console tab; Runs as in its model chip switches it to the terminal.
+    // A structured leg has no terminal, so no Console tab.
     ...(held && !structured ? { console: { ...CLAUDE_TERMINAL, session: { mode } } } : {}),
     // A message to an ended held session resumes it in the terminal holder first; one its start never gave an ID has nothing to resume.
     messageResumes: held && session.nativeSessionId !== null,

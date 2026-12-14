@@ -1,5 +1,5 @@
 // The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
-// checked, Environment, Folder and, while the project has schedules, Run as with each schedule's Run now; in the composer Harness and model with Runs as; the note says what stops
+// checked, Environment, Folder and, while the project has schedules, Run as with each schedule's Run now; in the composer Harness and model; the note says what stops
 // the draft, warns, or how its send is going.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
@@ -212,7 +212,6 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
   const listed = form.listed;
   const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, ...(listed?.warnings[mark.id] === undefined ? {} : { warning: listed.warnings[mark.id] }), list: listed?.lists[mark.id] ?? null }));
   const base = listed?.base ?? '';
-  const modes = listed?.modes[session.harnessOf(form)];
 
   return {
     harnesses,
@@ -222,7 +221,6 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     variant: 'chip',
     speeds: true,
     disabled: frozen || listed === null,
-    ...(modes == null ? {} : { runsAs: { mode: form.mode === '' ? modes.default : form.mode, default: modes.default, refusal: null, set: session.setMode } }),
     onChange: session.setChoice,
   };
 }

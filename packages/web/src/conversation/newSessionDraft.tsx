@@ -1,14 +1,12 @@
 // New session in this work item…: a draft of the `new-session` kind (kindDrafts.ts) in the shown work item, whose composer types the new
-// session's first message, with the Harness and model chip (selector B) in the composer and its Runs as line where the harness's modes switch;
-// nothing starts until that message is sent. Choosing a session in the header's dropdown, the one shown too, or another work item leaves it.
-// The text and model choice are kept over a reload, the mode only for this start. The `newDraft` slice holds its choices; only this module
-// writes it.
+// session's first message, with the Harness and model chip (selector B) in the composer; nothing starts until that message is sent, in its
+// harness's mode setting. Choosing a session in the header's dropdown, the one shown too, or another work item leaves it. The text and model
+// choice are kept over a reload. The `newDraft` slice holds its choices; only this module writes it.
 import type { ComponentProps } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
-import type { SessionMode } from '@volant/shared/sessionMode';
 import { transient } from '../connection/request.js';
-import { chosenMode, harnessChoice, NO_HARNESS, withMode } from '../list/newSession.js';
+import { harnessChoice, NO_HARNESS } from '../list/newSession.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
@@ -61,7 +59,7 @@ export function newSessionDraft(
       drafts.keepFields();
     }
   };
-  /** Reads the harnesses the server offers, with their models, defaults and modes. */
+  /** Reads the harnesses the server offers, with their models and defaults. */
   const askHarnesses = async (): Promise<void> => {
     const draft = made;
     const answer = await server.callRoute(HARNESS_LIST, {});
@@ -71,7 +69,7 @@ export function newSessionDraft(
     }
 
     if (!('value' in answer)) {
-      update({ listed: { harnesses: [], base: '', baseNote: null, lists: {}, defaults: {}, modes: {}, warnings: {}, error: String(answer.failed.body['error'] ?? 'The server did not list its harnesses.') } });
+      update({ listed: { harnesses: [], base: '', baseNote: null, lists: {}, defaults: {}, warnings: {}, error: String(answer.failed.body['error'] ?? 'The server did not list its harnesses.') } });
       return;
     }
 
@@ -79,7 +77,7 @@ export function newSessionDraft(
     const preset = slice.get()!.preset;
     const base = harnessChoice(preset === '' ? value.defaultHarness : preset, value.defaultHarness, value.harnesses, value.statuses ?? {}, value.unavailable ?? {});
 
-    update({ listed: { harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, modes: value.modes, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
+    update({ listed: { harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
   };
 
   const spec: DraftKindSpec = {
@@ -128,7 +126,6 @@ export function newSessionDraft(
             ...(model === undefined || model === 'default' ? {} : { modelRef: model, model: 'id' in model ? model.id : null }),
             ...(effort === undefined ? {} : { effort }),
             ...(speed === undefined ? {} : { speed }),
-            ...withMode(chosenMode(draft.mode, draft.listed?.modes[harness])),
             text,
           }),
         ITEM_SESSION_STOP_MS + SEND_RETRY_MS,
@@ -158,7 +155,7 @@ export function newSessionDraft(
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
-      slice.set({ workItemId: shown.target.item, preset, listed: null, choice: choiceOf(kept), mode: '' });
+      slice.set({ workItemId: shown.target.item, preset, listed: null, choice: choiceOf(kept) });
       void askHarnesses();
     },
     fields: () => {
@@ -181,7 +178,6 @@ export function newSessionDraft(
     const base = listed?.base ?? '';
     const label = listed?.harnesses.find((one) => one.id === base)?.label ?? 'The harness';
     const inherited = base === '' ? null : { label: `${label}'s default`, choice: { ...(listed?.defaults[base] ?? {}), harness: base } };
-    const modes = listed?.modes[harnessOf(draft)];
 
     return {
       harnesses,
@@ -191,11 +187,7 @@ export function newSessionDraft(
       variant: 'chip',
       speeds: true,
       disabled: frozen || listed === null,
-      ...(modes == null ? {} : { runsAs: { mode: draft.mode === '' ? modes.default : draft.mode, default: modes.default, refusal: null, set: (mode) => choose({ mode }) } }),
-      onChange: (choice) => {
-        // Another harness, whose modes differ, starts at its own mode; a pick within the harness keeps the mode chosen.
-        choose({ choice, ...((choice.harness ?? base) !== harnessOf(draft) ? { mode: '' as const } : {}) });
-      },
+      onChange: (choice) => choose({ choice }),
     };
   }
 
@@ -206,8 +198,6 @@ export function newSessionDraft(
     subscribe: slice.subscribe,
     /** The model chip's choice, as the chip sets it. */
     choose: (choice: ModelPreference): void => choose({ choice }),
-    /** Runs as: the mode the draft's session starts in. */
-    mode: (mode: SessionMode): void => choose({ mode }),
   };
 }
 

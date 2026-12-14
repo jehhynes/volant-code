@@ -18,7 +18,7 @@ const older = {
   limit: null,
   context: null,
   background: null,
-  modes: { active: ['terminal'], switchTo: 'structured', switchRefusal: null },
+  modes: { active: ['terminal'] },
 } satisfies Omit<SessionView, 'permissions'>;
 
 const card: PermissionCard = {
@@ -48,7 +48,7 @@ describe('the session event', () => {
 
   it("takes a session from a server older than session modes as one with none, in a hello's list too", () => {
     const { modes: _modes, ...beforeModes } = older;
-    const none = { active: [], switchTo: null, switchRefusal: null };
+    const none = { active: [] };
 
     expect(decoded(beforeModes)).toEqual({ value: { type: 'session', session: { ...beforeModes, modes: none } } });
 

@@ -67,7 +67,7 @@
           "terminal",
           "structured"
         ],
-        "help": "New Claude sessions run in this mode. A session keeps its mode until you switch it with Runs as in its Harness and model chip."
+        "help": "New Claude sessions run in this mode, and each keeps the mode it started in."
       },
       {
         "key": "enabled",

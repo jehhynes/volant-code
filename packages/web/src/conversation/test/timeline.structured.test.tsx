@@ -4,7 +4,7 @@ import type { NativeRequest, SessionView } from '@volant/shared/routes/sessionRo
 import { cardHandlers, NOTHING, scope, session, timelineHandlers, timelineUi } from '../../test/pageFixtures.js';
 import { renderTimeline } from '../timeline.js';
 
-const STRUCTURED = { active: ['structured'], switchTo: 'terminal', switchRefusal: null } as const;
+const STRUCTURED = { active: ['structured'] } as const;
 
 /** Draws the timeline of `shown` with `values` typed in its requests; gives the host and the actions it calls. */
 function drawn(shown: SessionView, values: ReadonlyMap<string, string> = new Map()) {

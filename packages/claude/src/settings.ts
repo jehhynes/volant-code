@@ -14,7 +14,7 @@ export const CLAUDE_SETTINGS: HarnessSettings = {
     ...modelFields(),
     { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
     // `terminal` stays the default until a real usage limit is observed in structured mode (gate G-L).
-    { key: 'mode', label: 'Mode', type: 'select', default: 'terminal', options: SESSION_MODES, help: 'New Claude sessions run in this mode. A session keeps its mode until you switch it with Runs as in its Harness and model chip.' },
+    { key: 'mode', label: 'Mode', type: 'select', default: 'terminal', options: SESSION_MODES, help: 'New Claude sessions run in this mode, and each keeps the mode it started in.' },
     ...programFields('Claude Code'),
     {
       key: 'codeMode',

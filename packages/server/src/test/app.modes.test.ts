@@ -7,10 +7,9 @@ import type { Session } from '@volant/domain/model';
 import { NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
-import { ANSWER, INTERRUPT, SWITCH_MODE, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, INTERRUPT, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
 import { operationKey } from '../routes/operations.js';
 import { OUTCOME_UNKNOWN } from '../routes/repeats.js';
-import { REFUSAL } from '@volant/shared/routes/route';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { decodePageEvent } from '@volant/shared/routes/pageEvents';
@@ -318,82 +317,44 @@ describe('switching and interrupting from the page', () => {
     return { page, scopeGen, sessionId };
   }
 
-  it("switches a session of a harness that switches through its three steps, once per opId, and moves it to the new launch", async () => {
+  /** A server with a harness `swap` whose model switch restarts its sessions in their own mode, its view refusing with `refusal`. */
+  async function restarting(calls: Calls, refusal: string | null = null) {
+    const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2'), listed('m-1')];
+
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+
+    return serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: refusal }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
+  }
+
+  it('refuses a restart whose harness became unavailable before its first step, so the old process keeps running', async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
-    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
-    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
-    const before = app.store.sessions.session(sessionId)!.launchId;
-    const ask = (opId: string, to: string, more: object = {}) => routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId, sessionId, to, ...more });
-
-    expect((await ask('same', 'structured')).body).toEqual({ error: 'This session does not switch modes.' });
-
-    const switched = await ask('one', 'terminal');
-
-    expect(switched).toMatchObject({ status: 200, body: { switched: true } });
-    // A repeat of the same request answers the first result and switches nothing more.
-    expect(await ask('one', 'terminal')).toMatchObject({ status: 200 });
-    expect(await ask('one', 'structured')).toMatchObject({ status: 409 });
-    expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
-
-    const after = app.store.sessions.session(sessionId)!;
-
-    expect(after.launchId).not.toBe(before);
-    expect(after.harnessRecord).toEqual({ version: 1, data: { mode: 'terminal' } });
-  });
-
-  it("refuses a switch the harness refuses, with the background code when only the operator's consent is missing, and passes the consent", async () => {
-    const calls: Calls = { closed: [], answers: [], asked: [], switchAnswer: { error: 'One background shell runs; end it to switch.', background: true } };
-    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
-    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
-
-    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, to: 'terminal' })).toMatchObject({ status: 409, body: { error: 'One background shell runs; end it to switch.', code: REFUSAL.backgroundWork } });
-
-    calls.switchAnswer = null;
-    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'b', sessionId, to: 'terminal', endsBackgroundWork: true })).toMatchObject({ status: 200 });
-    expect(calls.asked).toEqual([`switch ${sessionId} terminal false`, `switch ${sessionId} terminal true`]);
-  });
-
-  it('refuses a switch whose harness became unavailable before its first step, so the old process keeps running', async () => {
-    const calls: Calls = { closed: [], answers: [], asked: [] };
-    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
-    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
+    const app = await restarting(calls);
     const { page, scopeGen, sessionId } = await opened(app, 'swap');
     const before = app.store.sessions.session(sessionId)!;
 
-    // Admitted while Ready; the program is gone by the time the switch would end the old process.
+    // Admitted while Ready; the program is gone by the time the restart would end the old process.
     calls.beforeBegin = () => void vi.spyOn(app.services.detection, 'status').mockReturnValue('not-found');
 
-    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, to: 'terminal' })).toMatchObject({ status: 409, body: { error: 'Swap is not installed.' } });
+    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, launch: before.launchId ?? null, to: { model: { id: 'm-2' } } })).toMatchObject({ status: 409, body: { error: 'Swap is not installed.' } });
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
     expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord, state: before.state });
   });
 
-  it('refuses a switch while its harness is Checking, since the new leg would run a program detection has not found', async () => {
+  it("refuses a restart while its harness is Checking, or while the session's view refuses one", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
-    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
-    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), adapter, calls, modeSettings('swap', 'structured'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const checking = await restarting(calls);
+    const one = await opened(checking, 'swap');
 
-    vi.spyOn(app.services.detection, 'status').mockReturnValue('checking');
+    vi.spyOn(checking.services.detection, 'status').mockReturnValue('checking');
+    expect(await routeOf(checking, SWITCH_MODEL.path)({ pageKey: one.page, scopeGen: one.scopeGen, opId: 'a', sessionId: one.sessionId, launch: checking.store.sessions.session(one.sessionId)!.launchId ?? null, to: { model: { id: 'm-2' } } })).toMatchObject({ status: 409, body: { error: 'Checking Swap.' } });
+    vi.restoreAllMocks();
 
-    expect(await routeOf(app, SWITCH_MODE.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, to: 'terminal' })).toMatchObject({ status: 409, body: { error: 'Checking Swap.' } });
-    expect(calls.asked).toEqual([]);
-  });
+    const busy = await restarting(calls, 'A turn runs.');
+    const two = await opened(busy, 'swap');
 
-  it("refuses a switch while the session's view refuses one, and for a harness that does not switch", async () => {
-    const calls: Calls = { closed: [], answers: [], asked: [] };
-    const adapter = { requests: () => [], answer: async () => {}, interrupt: async () => null };
-    const app = await serverWith([
-      madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: 'A turn runs.' }), adapter, calls, modeSettings('swap', 'structured')),
-      madeUp('kite', { run: 'together' }, { run: 'together' }, adapter, calls),
-    ]);
-    const swap = await opened(app, 'swap');
-    const kite = await opened(app, 'kite');
-
-    expect((await routeOf(app, SWITCH_MODE.path)({ pageKey: swap.page, scopeGen: swap.scopeGen, opId: 'a', sessionId: swap.sessionId, to: 'terminal' })).body).toEqual({ error: 'A turn runs.' });
-    expect((await routeOf(app, SWITCH_MODE.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId: 'b', sessionId: kite.sessionId, to: 'terminal' })).body).toEqual({ error: 'This session does not switch modes.' });
+    expect((await routeOf(busy, SWITCH_MODEL.path)({ pageKey: two.page, scopeGen: two.scopeGen, opId: 'b', sessionId: two.sessionId, launch: busy.store.sessions.session(two.sessionId)!.launchId ?? null, to: { model: { id: 'm-2' } } })).body).toEqual({ error: 'A turn runs.' });
     expect(calls.asked).toEqual([]);
   });
 

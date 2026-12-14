@@ -1,7 +1,7 @@
 // The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), shown in the conversation's place while the
 // `newSessionCover` slice names it; its text goes when it closes, its project, environment, folder, model choice and schedule stay for this page
 // only (operator decision 2026-12-12). Its chips (newSessionChips.tsx) choose the project while several are checked, which starts empty,
-// the environment, the folder, the harness and model with Runs as, and Run as with each schedule's Run now; its button starts an interactive session or runs the schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
+// the environment, the folder, the harness and model, and Run as with each schedule's Run now; its button starts an interactive session or runs the schedule. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
 // folder browser over it; only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
@@ -9,7 +9,6 @@ import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
-import type { SessionMode } from '@volant/shared/sessionMode';
 import { h } from 'preact';
 import type { VNode } from 'preact';
 import { call } from '../connection/call.js';
@@ -50,15 +49,6 @@ export function harnessChoice(
   return { harness: chosen?.id ?? '', note: reason === undefined || chosen === undefined || chosen.id === wanted ? null : `${reason} Using ${chosen.label} instead.` };
 }
 
-/** The mode a start sends: none while the operator kept the harness's default, else the one Runs as chose. */
-export function chosenMode(mode: SessionMode | '', offered: { default: SessionMode } | null | undefined): SessionMode | undefined {
-  return offered == null || mode === '' || mode === offered.default ? undefined : mode;
-}
-
-/** A request's `mode` field: none for the harness's default. */
-export function withMode(mode: SessionMode | undefined): { mode?: SessionMode } {
-  return mode === undefined ? {} : { mode };
-}
 
 /** The folder browser over the draft: a folder's subfolders, or the starting places while `path` is null. */
 export interface FolderBrowser {
@@ -70,13 +60,11 @@ export interface FolderBrowser {
   readonly error: string | null;
 }
 
-/** What the chosen environment lists for a new session: its harnesses with their models, defaults, modes and warnings. */
+/** What the chosen environment lists for a new session: its harnesses with their models, defaults and warnings. */
 export interface NewSessionListed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly defaults: Readonly<Record<string, ModelPreference>>;
-  /** For each harness whose modes switch, the mode its setting gives a new session; null for any other. */
-  readonly modes: HarnessList['modes'];
   readonly warnings: Readonly<Record<string, string>>;
   readonly unavailable: Readonly<Record<string, string>>;
   /** The harness the draft inherits: the default, or the first Ready one when the default is not offered (`harnessChoice`). */
@@ -98,8 +86,6 @@ export interface NewSessionForm {
   readonly folderError: string | null;
   /** The Harness and model chip's choice, its harness among it; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
-  /** The mode Runs as chose for this start, never kept; '' for the harness's default. */
-  readonly mode: SessionMode | '';
   /** The schedule Run now runs, or '' for none. */
   readonly schedule: string;
   /** The folders the environment lists; null while they load. */
@@ -112,7 +98,7 @@ export interface NewSessionForm {
   readonly failed: string | null;
 }
 
-const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
+const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
 const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
@@ -123,7 +109,6 @@ interface Chosen {
   readonly environment: string | null;
   readonly folder: string;
   readonly choice: Readonly<ModelPreference>;
-  readonly mode: SessionMode | '';
   readonly schedule: string;
 }
 
@@ -243,7 +228,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   const remember = (): void => {
     const form = slice.get();
 
-    if (cover.isNew() && form !== null) chosen = { project: form.project, readFor, environment: form.environment, folder: form.folder, choice: form.choice, mode: form.mode, schedule: form.schedule };
+    if (cover.isNew() && form !== null) chosen = { project: form.project, readFor, environment: form.environment, folder: form.folder, choice: form.choice, schedule: form.schedule };
   };
   /** Changes the draft's choices for this page; not while its send is on its way or waits for an answer, whose choices are the ones sent. */
   const choose = (change: Partial<NewSessionForm>): void => {
@@ -294,8 +279,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
   /**
    * Reads the draft's environment's harnesses and folders; a draft with no folder starts at the first repository, else the most recent folder.
-   * A mode chosen for a harness whose modes do not switch there goes. After a change of environment (`moved`), a harness chosen that it does not
-   * offer goes for its default, and the note says so.
+   * After a change of environment (`moved`), a harness chosen that it does not offer goes for its default, and the note says so.
    */
   const read = async (moved: { label: string } | null = null): Promise<void> => {
     const form = slice.get();
@@ -321,7 +305,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const post = where.post(address);
 
     if (post === null) {
-      update({ listed: { harnesses: [], lists: {}, defaults: {}, modes: {}, warnings: {}, unavailable: {}, base: '', baseNote: null, error: `${nameOf(address)} is not reached now. Choose another environment.` }, places: NO_PLACES });
+      update({ listed: { harnesses: [], lists: {}, defaults: {}, warnings: {}, unavailable: {}, base: '', baseNote: null, error: `${nameOf(address)} is not reached now. Choose another environment.` }, places: NO_PLACES });
       return;
     }
 
@@ -345,7 +329,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const now = slice.get()!;
     // The project's folders as the server lists them, so a project with none leaves Folder empty.
     const folder = now.folder === '' ? (listedPlaces?.repos[0]?.folder ?? listedPlaces?.recent[0] ?? '') : now.folder;
-    const modes = offered?.modes ?? {};
     const gone = moved !== null && now.choice.harness !== undefined && !installed.some((one) => one.id === now.choice.harness) ? now.choice.harness : null;
     const choice = gone === null ? now.choice : {};
 
@@ -354,12 +337,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       folder,
       choice,
       ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using its default, ${installed.find((one) => one.id === base.harness)?.label ?? base.harness}.`].filter((one) => one !== undefined).join(' ') }),
-      ...(modes[choice.harness ?? base.harness] == null ? { mode: '' as const } : {}),
       listed: {
         harnesses: installed,
         lists: offered?.lists ?? {},
         defaults: offered?.defaults ?? {},
-        modes,
         warnings: offered?.warnings ?? {},
         unavailable: offered?.unavailable ?? {},
         base: base.harness,
@@ -452,7 +433,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
     const answer = scheduled
       ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
-      : await call(post!, NEW_SESSION, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), ...withMode(chosenMode(form.mode, form.listed?.modes[harness])) });
+      : await call(post!, NEW_SESSION, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }) });
 
     if ('failed' in answer) {
       const error = String(answer.failed.body['error'] ?? 'The server did not answer.');
@@ -592,14 +573,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       choose({ folder: folder.trim(), folderError: null });
       checkFolder();
     },
-    /** The Harness and model chosen: another harness starts at its own mode. */
-    setChoice: (next: ModelPreference): void => {
-      const form = slice.get();
-
-      if (form === null) return;
-      choose({ choice: next, notice: null, ...((next.harness ?? form.listed?.base) === harnessOf(form) ? {} : { mode: '' as const }) });
-    },
-    setMode: (mode: SessionMode): void => choose({ mode }),
+    /** The Harness and model chosen. */
+    setChoice: (next: ModelPreference): void => choose({ choice: next, notice: null }),
     /** Run as: a schedule's Run now, or '' for an interactive session. */
     setSchedule: (schedule: string): void => choose({ schedule }),
     /** Cancel, on a draft sent with no answer: it goes from the conversation's place, which shows what it covered. */

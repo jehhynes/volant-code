@@ -327,17 +327,14 @@ describe('a page that reaches two environments', () => {
       await rendered();
       expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['Not on laptop: Codex was not found.', true]);
 
-      // One it runs goes with the start, with the mode Runs as chose from the laptop's list.
-      // The laptop offers Claude alone, so its list shows no harness segments.
+      // One it runs goes with the start. The laptop offers Claude alone, so its list shows no harness segments.
       await click('#composer [data-action="model-picker"]');
       await click('.mp-row[data-model="opus-9"]');
-      await click('#composer [data-action="model-picker"]');
-      await click('.mp-dots[aria-label="Runs as"] [data-value="structured"]');
-      await click('#composer [data-action="model-picker"]');
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
       await click('#composer .send');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
-      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' } }, mode: 'structured' });
+      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' } } });
+      expect(starts()[0]!.body).not.toHaveProperty('mode');
       page.close();
     });
 

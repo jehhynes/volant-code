@@ -100,7 +100,7 @@ describe('New session in this work item…', () => {
     expect(choices.get()).toBeNull();
   });
 
-  it("sends the mode Runs as chose with the first message, none while the harness's setting stands, and keeps it only for this start", async () => {
+  it("sends no mode with the first message: a new session runs in its harness's mode setting", async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const { drafts, choices, open } = draftOver({
       callRoute: async () => ({ value: { ...ONE_HARNESS.value, modes: { claude: { default: 'terminal' } } } }),
@@ -108,18 +108,9 @@ describe('New session in this work item…', () => {
     });
 
     open();
-    await vi.waitFor(() => expect(choices.get()?.listed?.modes).toEqual({ claude: { default: 'terminal' } }));
+    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     await drafts.send('Hello');
     expect(bodies[0]).not.toHaveProperty('mode');
-
-    open();
-    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
-    drafts.keep('Hello');
-    choices.mode('structured');
-    // Not kept over a reload: the device keeps the text and model choice only.
-    expect(keptDraft(TARGET)?.fields).not.toHaveProperty('mode');
-    await drafts.send('Hello');
-    expect(bodies[1]).toMatchObject({ harness: 'claude', mode: 'structured' });
   });
 
   it('sends nothing for an empty box', async () => {
@@ -163,9 +154,7 @@ describe('New session in this work item…', () => {
     expect(drafts.get()).toMatchObject({ phase: 'unknown' });
     expect(drafts.frozen()).toBe(true);
     drafts.keep('Edited after');
-    choices.mode('structured');
     expect(await drafts.send('Edited after')).toBe(false);
-    expect(choices.get()?.mode).toBe('');
     expect(keptDraft(TARGET)).toMatchObject({ text: 'Why did it fail?', sent: true });
     expect(drafts.spec()!.cancel(drafts.get()!, controls)).toMatchObject({ disabled: false });
 
@@ -271,21 +260,5 @@ describe('New session in this work item…', () => {
     choices.choose({ harness: 'claude', model: { id: 'opus-9' }, effort: 'high' });
     await drafts.send('Hello');
     expect(bodies[0]).toMatchObject({ harness: 'claude', model: 'opus-9', modelRef: { id: 'opus-9' }, effort: 'high', text: 'Hello' });
-  });
-
-  it("offers Runs as in the chip for a harness whose modes switch, keeps it for a model in the same harness, and resets it for another", async () => {
-    const { drafts, choices, open } = draftOver({ callRoute: async () => ({ value: { ...ONE_HARNESS.value, harnesses: [...ONE_HARNESS.value.harnesses, { id: 'beta', label: 'Beta', icon: 'beta' }], modes: { claude: { default: 'terminal' }, beta: null } } }), callRetrying: async () => ({ value: {} }) }, 'claude');
-    const props = () => drafts.spec()!.model!(drafts.get()!)!;
-
-    open();
-    await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
-    expect(props().runsAs).toMatchObject({ mode: 'terminal' });
-    props().runsAs!.set('structured');
-    expect(props().runsAs).toMatchObject({ mode: 'structured' });
-    props().onChange({ harness: 'claude', model: { id: 'opus-9' } });
-    expect(choices.get()?.mode).toBe('structured');
-    props().onChange({ harness: 'beta' });
-    expect(choices.get()?.mode).toBe('');
-    expect(props().runsAs).toBeUndefined();
   });
 });

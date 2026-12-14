@@ -84,26 +84,6 @@ export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
  */
 export type Restart = { endsBackgroundWork?: boolean; interruptsTurn?: boolean };
 
-/** A switch of the page's session to the other mode of a harness whose modes switch. */
-export type SwitchMode = { scopeGen: number; opId: string; sessionId: string; to: SessionMode } & Restart;
-
-/**
- * Switches the page's session to `to`: ends its process at a quiet point and resumes it in the other mode. 409 with why not; when the session
- * runs background work, the refusal has the code `REFUSAL.backgroundWork` and names it, and the page asks before it sends `endsBackgroundWork`. A repeated `opId`
- * answers the first result.
- */
-export const SWITCH_MODE: Route<SwitchMode, { switched: true }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}switch-mode`,
-  input: expecting(
-    'Expected {pageKey, scopeGen, opId, sessionId, to, endsBackgroundWork?, interruptsTurn?}.',
-    objectOf<SwitchMode>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, to: sessionModeSchema, endsBackgroundWork: absentOr(booleanSchema), interruptsTurn: absentOr(booleanSchema) }),
-  ),
-  response: objectOf<{ switched: true }>({ switched: trueSchema }),
-  access: { localOnly: false, scope: 'session' },
-  timeoutMs: SWITCH_MS,
-};
-
 export type SwitchModel = { scopeGen: number; opId: string; sessionId: string; launch: string | null; to: SwitchRequest | null } & Restart;
 
 /**
