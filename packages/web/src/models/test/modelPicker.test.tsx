@@ -129,22 +129,24 @@ describe('ModelPicker', () => {
     expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
   });
 
-  it('picks a model, following its family while it is the newest, and stays open on it; picking the inherited model stores it', () => {
+  it('picks a model, following its family while it is the newest, and closes, as a chat app\'s model menu does; picking the inherited model stores it', () => {
     show();
     open();
     click('.mp-row[data-model="claude-opus-5-5"]');
     // The inherited model is an actual pick: it stores.
     expect(changes).toEqual([{ harness: 'claude', model: { follow: 'opus' } }]);
+    expect(menu()).toBeNull();
+    open();
     click('.mp-row[data-model="claude-sonnet-5"]');
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'sonnet' } });
-    // The list stays open, the check on the new model, so its Effort can be set next.
-    expect(menu()).not.toBeNull();
+    expect(menu()).toBeNull();
     expect(field()).toBe('Sonnet 5 in Claude');
+    open();
     expect(rows()).toEqual([['claude-opus-5-5', false], ['claude-sonnet-5', true]]);
-    // The model already stored changes nothing and leaves the list open.
+    // The model already stored changes nothing and closes the list.
     click('.mp-row[data-model="claude-sonnet-5"]');
     expect(changes).toHaveLength(2);
-    expect(menu()).not.toBeNull();
+    expect(menu()).toBeNull();
   });
 
   it("shows another harness's models on its segment and picks there, storing the harness and model", () => {
@@ -162,6 +164,7 @@ describe('ModelPicker', () => {
     click('.mp-row[data-model="gpt-6.2"]');
     expect(changes).toEqual([{ harness: 'codex', model: { follow: 'gpt' } }]);
     expect(field()).toBe('GPT 6.2 in Codex');
+    open();
     click('.mp-row[data-model="cx-opus"]');
     expect(changes.at(-1)).toEqual({ harness: 'codex', model: { follow: 'opus' } });
   });
@@ -223,6 +226,7 @@ describe('ModelPicker', () => {
     open();
     expect(host.querySelector('.mp-lead')?.textContent).toBe('From Harnesses and models');
     click('.mp-row[data-model="claude-sonnet-5"]');
+    open();
     expect(host.querySelector('.mp-lead')?.textContent).toBe('Your choiceReset');
     click('[data-action="model-reset"]');
     expect(changes.at(-1)).toEqual({});
@@ -241,7 +245,7 @@ describe('ModelPicker', () => {
     expect(field()).toBe('GPT 6.2');
   });
 
-  it('opens as a sheet on a phone, which Done closes and a pick leaves open', () => {
+  it('opens as a sheet on a phone, which Done closes', () => {
     vi.stubGlobal('screen', { width: 390, height: 844 });
     window.innerWidth = 390;
     show();
@@ -255,8 +259,7 @@ describe('ModelPicker', () => {
     open();
     click('.mp-row[data-model="claude-sonnet-5"]');
     expect(changes).toEqual([{ harness: 'claude', model: { follow: 'sonnet' } }]);
-    // A pick leaves the sheet open, as it leaves the list open.
-    expect(host.querySelector('.mp-sheet')).not.toBeNull();
+    expect(host.querySelector('.mp-sheet')).toBeNull();
   });
 
   it("hides the sheet's Done while a question waits, its Cancel and go button being the ways out", () => {
@@ -339,9 +342,9 @@ describe("ModelPicker as a running session's chip", () => {
     click('.mp-row[data-model="cx-opus"]');
     click(button('Stop and continue in Codex'));
     expect(changes).toEqual([{ harness: 'codex', model: { follow: 'opus' } }]);
-    expect(host.querySelector('.mp-confirm')).toBeNull();
-    expect(menu()).not.toBeNull();
+    expect(menu()).toBeNull();
     // A pick in the session's own harness applies at once.
+    open();
     click('.mp-tabs [data-harness="claude"]');
     click('.mp-row[data-model="claude-sonnet-5"]');
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'sonnet' } });

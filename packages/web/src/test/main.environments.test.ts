@@ -321,8 +321,6 @@ describe('a page that reaches two environments', () => {
       await click('#composer [data-action="model-picker"]');
       await click('.mp-tabs [data-harness="codex"]');
       await click('.mp-row[data-model="gpt-9"]');
-      // The page is phone-sized, so the selector is a sheet, which a pick leaves open and Done closes.
-      await click('.mp-sheet .dialog-button.primary');
       await click('#composer [data-action="start-environment"]');
       await click('.start-choice-menu [data-value="env-b"]');
       await vi.waitFor(() => expect(posts.some((one) => one.url === `${LAPTOP}/v1/conversation/harnesses`)).toBe(true));

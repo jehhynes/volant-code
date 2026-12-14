@@ -143,14 +143,14 @@ export function ModelPicker(props: ModelPickerProps) {
       chevron={variant !== 'chip'}
       sheet={{ title: label, class: 'mp-sheet', buttons: (close) => (asking ? undefined : <button type="button" class="dialog-button primary" onClick={close}>Done</button>) }}
     >
-      {(_close, inSheet) =>
+      {(close, inSheet) =>
         inSheet ? (
-          <PickerBody props={props} asking={setAsking} />
+          <PickerBody props={props} close={close} asking={setAsking} />
         ) : (
           // Its right edge lines up with the field's, so it stays put while a pick changes the field's width; the composer's chip opens its
           // list above it, so the list stays over the conversation (`opens-up`).
           <div class={`menu glass mp-menu ${variant === 'chip' ? 'opens-up' : 'aligns-right'}`} role="menu" aria-label={label}>
-            <PickerBody props={props} />
+            <PickerBody props={props} close={() => close(true)} />
           </div>
         )
       }
@@ -214,13 +214,13 @@ function LevelRow({ level }: { level: Level }) {
 }
 
 /**
- * The list: the harness segments, the harness's shown models, the Effort and Speed rows, and the question a pick asks. A pick leaves the list
- * open, so the new model's Effort can be set next; tapping outside, Escape, the field again or the sheet's Done closes it.
+ * The list: the harness segments, the harness's shown models, the Effort and Speed rows, and the question a pick asks. A model pick closes the
+ * list, as a chat app's model menu does; an Effort or Speed pick leaves it open (operator decision 2026-12-14).
  */
-function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: boolean) => void }) {
+function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: () => void; asking?: (on: boolean) => void }) {
   const { harnesses, value, base: inherited, scope, bases = {} } = props;
-  const [pending, setAsked] = useState<{ next: ModelPreference; asks: Confirmation } | null>(null);
-  const setPending = (next: { next: ModelPreference; asks: Confirmation } | null): void => {
+  const [pending, setAsked] = useState<{ next: ModelPreference; asks: Confirmation; done: boolean } | null>(null);
+  const setPending = (next: { next: ModelPreference; asks: Confirmation; done: boolean } | null): void => {
     setAsked(next);
     asking?.(next !== null);
   };
@@ -250,21 +250,25 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
   // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
   const unlisted = here && shown.model !== undefined && (checked === undefined || !checked.shown) ? choiceText(shown, harnesses) : null;
 
-  /** Applies a pick, or asks first where the host says so. */
-  const choose = (next: ModelPreference): void => {
+  /** Applies a pick, or asks first where the host says so; `done` closes the list once it applies. */
+  const choose = (next: ModelPreference, done: boolean): void => {
     const asks = props.confirm?.(next) ?? null;
 
-    setPending(asks === null ? null : { next, asks });
-    if (asks === null) props.onChange(next);
+    setPending(asks === null ? null : { next, asks, done });
+    if (asks === null) {
+      props.onChange(next);
+      if (done) close();
+    }
   };
   /** A model row's pick, stored even where it is the model inherited; one the value already sets drops a question waiting and changes nothing. */
   const pickModel = (model: ShownModel, ref: ModelRef): void => {
     if (running.harness === tab && value.model !== undefined && modelOf(value.model, models)?.id === model.id) {
       setPending(null);
+      close();
       return;
     }
 
-    choose(picked(running.harness === tab ? value : current, tab, ref, model));
+    choose(picked(running.harness === tab ? value : current, tab, ref, model), true);
   };
   /** A level's pick, stored even where it is the level inherited; one the value already sets changes nothing. */
   const setLevel = (key: 'effort' | 'speed', level: string): void => {
@@ -274,7 +278,7 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
 
     // A level set beside an inherited model keeps following the inherited harness.
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
-    choose(next);
+    choose(next, false);
   };
 
   // The checked model's levels as it runs at them: the one shown where it takes it, else its listed one.
@@ -377,6 +381,7 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
             <button type="button" class="dialog-button primary danger" data-action="mp-go" onClick={() => {
                 props.onChange(pending.next);
                 setPending(null);
+                if (pending.done) close();
               }}>
               {asks.go}
             </button>

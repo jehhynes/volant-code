@@ -115,7 +115,7 @@ describe('Settings on the web page', () => {
   };
   /** The Harness and model selector's field in the row at `path`. */
   const picker = (path: string) => host.querySelector<HTMLButtonElement>(`[data-path="${path}"] [data-action="model-picker"]`);
-  /** Opens the selector at `path`, unless it is open, and presses `selector` in its list. */
+  /** Opens the selector at `path`, unless it is open, as an Effort pick leaves it, and presses `selector` in its list. */
   const choose = async (path: string, selector: string) => {
     if (host.querySelector(`[data-path="${path}"] .mp-menu`) === null) picker(path)!.click();
     await settle();
