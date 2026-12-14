@@ -18,8 +18,8 @@ export function replyFades(root: HTMLElement, timeline: Pick<TimelineView, 'open
           const short = entries.map((entry) => entry.target.parentElement).filter((fade): fade is HTMLElement => fade?.classList.contains('reply-fade') === true && !fitFade(fade));
 
           if (short.length > 0) {
-            // A fade with the focus gives it to its reply, as a click on it does, rather than leaving it to the page.
-            const focused = short.find((fade) => fade === document.activeElement)?.dataset['reply'];
+            // A Show more with the focus, which goes with the fade, gives it to its reply rather than leaving it to the page.
+            const focused = short.find((fade) => document.activeElement?.matches('.reply-toggle') === true && fade.closest('li.reply')?.contains(document.activeElement) === true)?.dataset['reply'];
 
             timeline.open(short.map((fade) => `short:${fade.dataset['reply']}`));
             if (focused !== undefined) {

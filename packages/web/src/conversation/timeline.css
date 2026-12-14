@@ -53,14 +53,9 @@
     @container conversation (max-width: 600px) { left: 4px; }
   }
   &.aside { color: var(--vc-muted); font-size: var(--vc-em-detail); }
-  /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it opens it. */
-  &.folded > .body { cursor: pointer; border-radius: var(--vc-radius-control);
-    &:has(.reply-fade:focus-visible) { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
-    @media (hover: hover) {
-      /* The highlight reaches a little past the text without moving it. */
-      &:hover { background: var(--vc-hover); box-shadow: 0 0 0 4px var(--vc-hover); }
-    }
-  }
+  /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it
+     opens it, as Show more does. */
+  &.folded > .body { cursor: pointer; }
 }
 .note { text-align: center; color: var(--vc-muted); font-size: var(--vc-em-detail); }
 .working { display: flex; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); font-weight: var(--vc-weight-medium);
@@ -70,10 +65,15 @@
    reply moves none of its lines. The box holds its details' margins and its first block has none, so the fade starts on text. The page measures
    the lines drawn (replyFade.ts) and sets where the first two end (--vc-fade-solid); 2lh holds until then. */
 .reply-more { display: flow-root; }
-/* Show less, after an opened reply's details: a link that folds it again. */
-.reply-less { display: block; min-height: var(--vc-target, auto); margin-top: var(--vc-space); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-em-meta); cursor: pointer;
+/* A folded reply's meta line: its marks, then Show more or Show less centred between short muted lines, as a divider, then its time. */
+.meta:has(> .reply-toggle) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  & > .meta-marks { grid-column: 1; }
+  & > .stamp { grid-column: 3; justify-self: end; }
+}
+.reply-toggle { grid-column: 2; display: flex; align-items: center; gap: calc(var(--vc-space) * 2); min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  &::before, &::after { content: ""; width: calc(var(--vc-space) * 6); height: 1px; background: currentColor; opacity: 0.5; }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
-  @media (hover: hover) { &:hover { text-decoration: underline; } }
+  @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
 }
 .reply-more-text > .reply-details:first-child > :first-child { margin-top: 0; }
 .reply-more-text > .reply-details:last-child > :last-child { margin-bottom: 0; }
@@ -82,7 +82,7 @@
    text above them yet still show that more follows. The stops are measured from the end of the solid lines. A mask reads only its colours'
    alpha, so its black is no colour of the theme's. */
 /* stylelint-disable-next-line color-no-hex, function-disallowed-list */
-.reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; outline: none; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
+.reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }
 .fold > summary { cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); }
 .earlier-items { display: block; margin: 0 auto var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto);

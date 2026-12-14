@@ -95,13 +95,8 @@ export function timelineView(
     { capture: true, signal },
   );
 
-  /** Opens or folds a reply; the reply takes the focus its control had, rather than leaving it to the page. */
-  const foldReply = (id: string, open: boolean): void => {
-    setFold([`more:${id}`], open);
-    [...panel.querySelectorAll<HTMLElement>('li.reply')].find((reply) => reply.dataset['id'] === id)?.focus();
-  };
-  const openReply = (id: string): void => foldReply(id, true);
-  const closeReply = (id: string): void => foldReply(id, false);
+  const openReply = (id: string): void => setFold([`more:${id}`], true);
+  const closeReply = (id: string): void => setFold([`more:${id}`], false);
   /** The question cards' controls, with links to another card or to the message that answered one. */
   const cardActions: CardActions = {
     ...asked.cards,

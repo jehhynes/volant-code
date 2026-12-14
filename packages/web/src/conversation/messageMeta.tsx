@@ -34,13 +34,14 @@ export function stamped(timed: boolean, details: boolean, divider: boolean): boo
   return timed && (details || divider);
 }
 
-/** The line: its marks on the left and, when `shown`, its time at the right. Nothing with neither. */
-export function MetaLine({ marks, at, shown }: { marks: readonly (VNode | null)[]; at: number; shown: boolean }) {
+/** The line: its marks on the left, a reply's Show more or Show less centred, and, when `shown`, its time at the right. Nothing with none. */
+export function MetaLine({ marks, center = null, at, shown }: { marks: readonly (VNode | null)[]; center?: VNode | null; at: number; shown: boolean }) {
   const left = marks.filter((mark) => mark !== null);
 
-  return left.length === 0 && !shown ? null : (
+  return left.length === 0 && center === null && !shown ? null : (
     <div class="meta">
       {left.length === 0 ? null : <span class="meta-marks">{left}</span>}
+      {center}
       {shown ? <StampTime at={at} /> : null}
     </div>
   );

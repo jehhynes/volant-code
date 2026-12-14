@@ -2,7 +2,7 @@
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import { Component } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
-import { useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark } from './messageMeta.js';
@@ -122,6 +122,24 @@ function replyMarkdown(text: string, place: ReplyPlace | null) {
 
 function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, place, ...asked }: ReplyProps) {
   const actions = TimelineActionsContext.use();
+  const reply = useRef<HTMLLIElement>(null);
+  // Show less pressed: once folded, the reply's top comes back into view if it was scrolled above it. The scroll event goes at once, as the
+  // operator's own scroll, so a conversation that followed its end stops following it rather than going back there after this draw.
+  const folding = useRef(false);
+
+  useLayoutEffect(() => {
+    const scroller = folding.current ? reply.current?.closest<HTMLElement>('.scroll') : null;
+
+    folding.current = false;
+    if (scroller != null) {
+      const above = reply.current!.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+
+      if (above < 0) {
+        scroller.scrollTop += above;
+        scroller.dispatchEvent(new Event('scroll'));
+      }
+    }
+  });
   const card = asked.card === null ? null : <QuestionCard card={asked.card} draft={asked.draft} render={{ canAnswer: asked.canAnswer, note: asked.note, sending: asked.sending, error: asked.error, mic: asked.mic }} />;
 
   if (item.kind === 'note') {
@@ -133,7 +151,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
   }
 
   // Focused mode, with Fold reply details on: a reply shows its primary response first, then the first lines of its details fading out, and a
-  // click or a tap on it, or Enter or Space on the fade, opens it. The newest reply shows whole until a newer one comes. The primary response
+  // click or a tap on it, or Show more on its meta line, opens it. The newest reply shows whole until a newer one comes. The primary response
   // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
   const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? stripQuestionMarkup(item.primaryResponse) : null;
@@ -173,16 +191,18 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
       actions.openReply(item.id);
     }
   };
-  // A folded reply's fade is a button: Enter or Space opens the reply.
-  const fadeKey = (event: KeyboardEvent): void => {
-    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ') && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
-      event.preventDefault();
-      actions.openReply(item.id);
-    }
-  };
+  // Show more opens a folded reply and Show less folds it again, centred on its meta line; it keeps the focus as it turns.
+  const toggle = !more || (expanded && !reopenable) ? null : (
+    <button type="button" class="reply-toggle" aria-expanded={expanded} onClick={() => {
+      folding.current = expanded;
+      (expanded ? actions.closeReply : actions.openReply)(item.id);
+    }}>
+      {expanded ? 'Show less' : 'Show more'}
+    </button>
+  );
 
   return (
-    <li class={`reply${item.kind === 'reply' ? '' : ` ${item.kind}`}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
+    <li ref={reply} class={`reply${item.kind === 'reply' ? '' : ` ${item.kind}`}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <span class="dot"></span>
       <MarkdownBody class="body" onClick={click}>
         {passage === null ? part(false)(opening, true) : <ReplyBody opening={opening} primary={passage} folded={!expanded || trailing} markdown={part(false)} />}
@@ -191,16 +211,11 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
             <div class="reply-more-text">
               <DetailsPreview opening={opening} primary={passage!} markdown={part(false)} />
             </div>
-            {!reopenable ? null : (
-              <button type="button" class="reply-less" aria-expanded="true" onClick={() => actions.closeReply(item.id)}>
-                Show less
-              </button>
-            )}
           </div>
         ) : (
-          // The fade is the reply's control, with no visible text: the fade alone says more follows. Its text is a glimpse hidden from screen
-          // readers, whose links and controls a click still reaches but the keyboard skips, since the control opens the reply for them.
-          <div class="reply-more reply-fade" role="button" tabIndex={0} aria-expanded="false" aria-label="Show the rest of this reply" data-reply={item.id} onKeyDown={fadeKey}>
+          // The fade's text is a glimpse hidden from screen readers, whose links and controls a click still reaches but the keyboard skips,
+          // since Show more opens the reply for them.
+          <div class="reply-more reply-fade" data-reply={item.id}>
             <div class="reply-more-text reply-fade-text" aria-hidden="true">
               <DetailsPreview opening={opening} primary={passage!} markdown={part(true)} />
             </div>
@@ -209,6 +224,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
       </MarkdownBody>
       <MetaLine
         marks={item.provisional ? [] : [<CopyButton class="copy" label="Copy reply" name="Copy reply to clipboard" onCopy={() => actions.copyReply(item)} />, shown ? null : <HoverTime at={item.at} />]}
+        center={toggle}
         at={item.at}
         shown={shown}
       />

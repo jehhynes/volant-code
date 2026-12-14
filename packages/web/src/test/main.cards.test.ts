@@ -1535,7 +1535,7 @@ describe('the page in use', () => {
     await click('li[data-id="r2"] .reply-fade');
     expect(observed).toEqual([]);
 
-    // A focused fade that a wider page makes too short to fade gives the focus to its reply as it opens.
+    // A focused Show more that a wider page makes too short to fade gives the focus to its reply as it opens.
     source.emit('reply', { reply: reply('r3', 5, { opening: `Wide.\n\n${paragraphs(5)}`, primaryResponse: 'Wide.' }) });
     await rendered();
     expect(observed).toEqual([]);
@@ -1545,7 +1545,7 @@ describe('the page in use', () => {
     fit!(observed.map((target) => ({ target })));
     await rendered();
     expect(root.querySelector('li[data-id="r3"]')!.classList.contains('folded')).toBe(true);
-    wide.focus();
+    root.querySelector<HTMLElement>('li[data-id="r3"] .reply-toggle')!.focus();
     await rendered();
     wide.querySelectorAll('p')[4]!.remove();
     wide.querySelectorAll('p')[3]!.remove();
@@ -1594,26 +1594,32 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens a folded reply on a click on its fade, and Show less folds it again', async () => {
+  it('opens a folded reply with Show more, which turns to Show less and keeps the focus, and Show less folds it with its top in view', async () => {
     const { page, source } = start();
+    const toggle = () => root.querySelector<HTMLButtonElement>('li[data-id="r1"] > .meta > .reply-toggle')!;
 
     await hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
-    root.querySelector<HTMLElement>('li[data-id="r1"] .reply-fade')!.focus();
-    await rendered();
-    await click('li[data-id="r1"] .reply-fade');
+    toggle().focus();
+    await click('li[data-id="r1"] .reply-toggle');
     expect(root.querySelector('li[data-id="r1"] .reply-details')!.closest('.reply-fade')).toBeNull();
-    expect(root.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     expect(root.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(false);
-    // The fade goes, and the reply takes its focus rather than leaving it to the page.
-    expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r1"]'));
+    expect([toggle().textContent, toggle().getAttribute('aria-expanded')]).toEqual(['Show less', 'true']);
+    expect(document.activeElement).toBe(toggle());
     // The reply stays open as the state changes.
     source.emit('reply', { reply: reply('r2', 4, { opening: 'Next.', primaryResponse: 'Next.' }) });
     await rendered();
     expect(root.querySelector('#panel')!.textContent).toContain('Whole reply.');
-    // Show less folds it again, and the reply keeps the focus.
-    await click('li[data-id="r1"] .reply-less');
+    // Scrolled past its top, Show less folds it and scrolls back to its top, the focus staying on the control.
+    const panel = root.querySelector<HTMLElement>('#panel')!;
+    const li = root.querySelector<HTMLElement>('li[data-id="r1"]')!;
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 800, 600));
+    vi.spyOn(li, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 800, 80));
+    panel.scrollTop = 500;
+    await click('li[data-id="r1"] .reply-toggle');
     expect(root.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(true);
-    expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r1"]'));
+    expect(panel.scrollTop).toBe(440);
+    expect([toggle().textContent, toggle().getAttribute('aria-expanded')]).toEqual(['Show more', 'false']);
+    expect(document.activeElement).toBe(toggle());
     page.close();
   });
 
@@ -1658,16 +1664,10 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('opens a folded reply on a click on its text or Enter or Space on its fade, but not on a click on a link, a selection or a modified key', async () => {
+  it('opens a folded reply on a click on its text, but not on a click on a link or one that ends a selection', async () => {
     const { page, source } = start();
     const folded = (id: string) => root.querySelector(`li[data-id="${id}"]`)!.classList.contains('folded');
-    const keyOn = async (target: Element, init: KeyboardEventInit) => {
-      const result = target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
-
-      await rendered();
-      return result;
-    };
-    const items = ['r1', 'r2', 'r3', 'r4'].map((id, index) => reply(id, index + 1, { opening: `See [the PR](https://example.com/${id}).\n\nDetails of ${id}.`, primaryResponse: `See [the PR](https://example.com/${id}).` }));
+    const items = ['r1', 'r2'].map((id, index) => reply(id, index + 1, { opening: `See [the PR](https://example.com/${id}).\n\nDetails of ${id}.`, primaryResponse: `See [the PR](https://example.com/${id}).` }));
 
     await hello(source, { items: [...items, reply('n1', 5, { opening: 'Next.' })], settings: { foldReplyDetails: true } });
     // A link in the primary response opens as a link and leaves the reply folded.
@@ -1688,18 +1688,9 @@ describe('the page in use', () => {
     await click('li[data-id="r2"] .reply-primary p');
     expect(folded('r2')).toBe(true);
     document.getSelection()!.removeAllRanges();
-    // Enter and Space on the fade open the reply and move the focus to it; a key with Ctrl does not.
-    const fade3 = root.querySelector<HTMLElement>('li[data-id="r3"] .reply-fade')!;
-    fade3.focus();
-    await rendered();
-    expect((await keyOn(fade3, { key: 'Enter', ctrlKey: true }))).toBe(true);
-    expect(folded('r3')).toBe(true);
-    expect((await keyOn(fade3, { key: 'Enter' }))).toBe(false);
-    expect(folded('r3')).toBe(false);
-    expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r3"]'));
-    const fade4 = root.querySelector<HTMLElement>('li[data-id="r4"] .reply-fade')!;
-    expect((await keyOn(fade4, { key: ' ' }))).toBe(false);
-    expect(folded('r4')).toBe(false);
+    // A click on an opened reply's text leaves it open.
+    await click('li[data-id="r1"] .reply-details p');
+    expect(folded('r1')).toBe(false);
     page.close();
   });
 

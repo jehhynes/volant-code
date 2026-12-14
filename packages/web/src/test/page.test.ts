@@ -295,7 +295,7 @@ describe('drawing', () => {
     expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['dot', 'body', 'meta']);
   });
 
-  it('fades the start of a folded reply\'s details under its primary response, as a control with no visible text that a screen reader reaches by name', () => {
+  it('fades the start of a folded reply\'s details under its primary response, hidden from screen readers, with Show more on its meta line', () => {
     const host = document.createElement('div');
 
     host.innerHTML = html(timelineOf(pageState([reply('r1', 1, { opening: 'Fixed it, see [the PR](https://example.com/pr).\n\nThe test was flaky.\n\n- one\n- [two](https://example.com/two)', primaryResponse: 'Fixed it, see [the PR](https://example.com/pr).' }), reply('r2', 2)]), timelineUi()));
@@ -303,8 +303,11 @@ describe('drawing', () => {
     const fade = li.querySelector('.body > .reply-fade')!;
 
     expect(li.classList.contains('folded')).toBe(true);
-    expect([fade.getAttribute('role'), fade.getAttribute('tabindex'), fade.getAttribute('aria-expanded'), fade.getAttribute('aria-label')]).toEqual(['button', '0', 'false', 'Show the rest of this reply']);
+    // The fade is no control: Show more, a button centred on the meta line between the copy button and the time, opens the reply.
+    expect([fade.getAttribute('role'), fade.getAttribute('tabindex')]).toEqual([null, null]);
     expect(fade.textContent).not.toMatch(/Show (more|the rest)/);
+    const toggle = li.querySelector<HTMLButtonElement>(':scope > .meta > button.reply-toggle')!;
+    expect([toggle.textContent, toggle.getAttribute('aria-expanded'), toggle.previousElementSibling?.className]).toEqual(['Show more', 'false', 'meta-marks']);
     // The details show in order after the primary response, hidden from screen readers; a link in them takes a click but no keyboard focus.
     const glimpse = fade.querySelector('.reply-fade-text')!;
     expect(glimpse.getAttribute('aria-hidden')).toBe('true');
