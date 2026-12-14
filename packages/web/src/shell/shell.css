@@ -163,6 +163,10 @@ body:has([data-menu][data-open], .dialog-backdrop) .sash { pointer-events: none;
 @media (hover: hover) { button.icon:hover, a.icon:hover { background: var(--vc-toolbar-hover); } }
 /* A row's controls, kept together: beside the row's text while they fit, else wrapped below it as one group, never split. */
 .control-group { display: inline-flex; flex: none; align-items: center; gap: inherit; }
+/* A touch draws no tap highlight on a button whose fill is inset in its target, since the browser paints that over the whole box: a menu button,
+   whose press takes the open fill (menu.css), a tab strip's More and maximize, whose fill is inset in the cell (tabs.css), and the phone
+   header's main control, a fill inside a 44 px target (header.css). Each one's press draws its own fill. */
+:is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }
 button.icon, a.icon { display: inline-flex; align-items: center; border: none; background: transparent; color: var(--vc-muted); padding: var(--vc-space); border-radius: var(--vc-radius-control); cursor: pointer; }
 /* Button classes (docs/product.md, Design rules): none is the quiet default, a grey outline; primary is the blue fill; emphasis the blue
    outline; danger turns red on hover, focus or press; emphasis danger is red at rest; primary danger is the red fill. Each base rule reads

@@ -8,7 +8,7 @@
   & button.icon { justify-content: center; min-width: var(--vc-control-height-compact); height: var(--vc-control-height-compact); }
   /* The selected work item's row actions: the row's main control as a small button and the rest under an ellipsis. */
   & > button.row-main { flex: none; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button); color: var(--vc-button-foreground); cursor: pointer; white-space: nowrap; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto);
-    @media (hover: hover) { &:hover { background: var(--vc-button-hover); } }
+    @media (hover: hover) { &:hover { background-color: var(--vc-button-hover); } }
     &:disabled { opacity: 0.5; cursor: default; }
   }
 }
@@ -19,9 +19,10 @@
    gives the left edge its space, so the bar adds no more there than on the right. */
 :where(html.phone) .header { padding: 0 calc(var(--vc-space) * 1.5);
   /* On a phone the main control is its icon alone, its label its tooltip and accessible name, so the title keeps the rest of the header: a
-     28 px fill inside a 44 px target, the transparent border taking the difference. Approve is not in the header, but in the approval note
-     above the composer and in Actions. */
+     28 px fill inside a 44 px target, the transparent border taking the difference; hover and a press set only the fill's colour, so they keep
+     its shape. Approve is not in the header, but in the approval note above the composer and in Actions. */
   & > button.row-main { position: relative; justify-content: center; box-sizing: border-box; width: var(--vc-target, 44px); height: var(--vc-target, 44px); min-width: 0; min-height: 0; padding: 0; border: 8px solid transparent; background-clip: padding-box;
+    &:active:not(:disabled) { background-color: var(--vc-button-hover); }
     & > .row-main-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     &[data-id="approve"] { display: none; }
   }

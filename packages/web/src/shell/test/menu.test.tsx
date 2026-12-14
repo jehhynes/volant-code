@@ -58,10 +58,9 @@ describe('MenuButton', () => {
     expect(PAGE_ASSETS['page.css']!.body).toContain(`:is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "${up}"; }`);
   });
 
-  it("draws no tap highlight on a menu button or a tab strip's cell button, whose press fill is the open fill's inset shape", () => {
+  it("draws no tap highlight on a menu button, a tab strip's cell button or the phone header's main control, whose press fill is inset", () => {
     const css = PAGE_ASSETS['page.css']!.body;
 
-    expect(css).toContain(':is(button, [role="button"])[aria-haspopup] { -webkit-tap-highlight-color: transparent; }');
-    expect(css).toMatch(/\.tab:is\(\.tab-more-button, \.panel-max\) \{ isolation: isolate; -webkit-tap-highlight-color: transparent;/);
+    expect(css).toContain(':is(button, [role="button"])[aria-haspopup], .tab:is(.tab-more-button, .panel-max), :where(html.phone) .header > button.row-main { -webkit-tap-highlight-color: transparent; }');
   });
 });
