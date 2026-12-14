@@ -552,7 +552,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
   composerSized?.observe(hosts.composer);
   composerSized?.observe(hosts.note);
   signal.addEventListener('abort', () => composerSized?.disconnect());
-  // On a phone the toast stays clear of the bottom navigation bar, whatever its height, and 0 while a work item hides it (toast.css).
+  // On a phone the toast stays clear of the bottom navigation bar, whatever its height, and 0 while a work item hides it (shell.css).
   const phoneBarSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => root.style.setProperty('--vc-phone-bar-height', `${hosts.phoneBar.offsetHeight}px`)) : null;
 
   phoneBarSized?.observe(hosts.phoneBar);

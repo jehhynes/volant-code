@@ -99,6 +99,11 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    is the bottom (its footer's buttons move in from the rounded corners instead, below). */
 :root { --vc-end: env(safe-area-inset-bottom); }
 .main:has(#composer:not([hidden])) { --vc-end: 0px; }
+/* What lies across the screen's bottom, which the toast and Update ready keep above (--vc-bottom-bars): the phone's bottom bar (measured by
+   pageTree.tsx, 0 while hidden), the console's keys (console.ts), the hold-to-talk zone (composer.css), Settings' Save bar (connection.css)
+   and the home indicator. --vc-bottom-room adds the composer and the note over it (pageTree.tsx, 0 while hidden), which a wide page shows
+   in the conversation's column only. */
+#root { --vc-bottom-bars: max(var(--vc-phone-bar-height, 0px), var(--vc-console-keys-top, 0px), var(--vc-hold-talk-top, 0px), var(--vc-settings-bar-top, 0px), env(safe-area-inset-bottom)); --vc-bottom-room: max(var(--vc-bottom-bars), var(--vc-composer-height, 0px)); }
 .codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
 /* Every box stuck to the top of a scroller (the list's group heads, History's toolbar, Server's table head; the diffs' file headers in
    viewer.ts) paints its fill one hairline above itself. At a fractional scale, such as 125% or 150%, Chrome snaps the scrolled content and the

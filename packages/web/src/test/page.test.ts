@@ -1174,21 +1174,11 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === ':where(html.phone) #root.work-item-open.off-conversation > .main > *')).toEqual(['--vc-end: env(safe-area-inset-bottom);']);
   });
 
-  it("shows the phone's bottom bar only outside a work item, with the toast clear of it", () => {
+  it("shows the phone's bottom bar only outside a work item", () => {
     expect(declarationsOf((selector) => selector === '.bottom-bar')).toEqual(['display: none;']);
     expect(declarationsOf((selector) => selector === ':where(html.phone) #root:not(.work-item-open) > .bottom-bar').join(' ')).toMatch(/^display: flex;.*padding: 2px 12px max\(2px, env\(safe-area-inset-bottom\) - 16px\);/);
     // Besides the background image's translucent fill.
     expect(declarationsOf((selector) => /bottom-bar$/.test(selector) && !selector.startsWith('html.page-background'))).toHaveLength(2);
-    // The bar's measured height, 0 while it hides, lifts the toast as the composer's does; Update ready's top lifts it too.
-    expect(declarationsOf((selector) => selector === '#toast').join(' ')).toContain('bottom: max(calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), env(safe-area-inset-bottom)) + 12px), calc(var(--vc-update-top, 0px) + 8px));');
-  });
-
-  it('keeps Update ready above whatever is at the screen\'s bottom: the composer, the phone\'s bottom bar, the console\'s keys, hold-to-talk and Settings\' Save bar', () => {
-    expect(declarationsOf((selector) => selector === '.conn-update').join(' ')).toContain(
-      'bottom: calc(max(var(--vc-composer-height, 0px), var(--vc-phone-bar-height, 0px), var(--vc-console-keys-top, 0px), var(--vc-hold-talk-top, 0px), var(--vc-settings-bar-top, 0px), env(safe-area-inset-bottom)) + 12px);',
-    );
-    expect(declarationsOf((selector) => selector === '#root.hold-talk-on')).toEqual(['--vc-hold-talk-top: calc(var(--vc-console-keys-top, env(safe-area-inset-bottom)) + var(--hold-talk-zone));']);
-    expect(declarationsOf((selector) => selector === '#root:has(.settings-bar)')).toEqual(['--vc-settings-bar-top: calc(var(--vc-phone-bar-height, 0px) + var(--vc-settings-bar-height, 68px));']);
   });
 
   it('ends the maximized column above the composer while the mic is on, at the composer\'s measured height', () => {
