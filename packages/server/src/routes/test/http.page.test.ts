@@ -1831,7 +1831,7 @@ describe('the web page routes', () => {
     const get = async (path: string, headers: Record<string, string>) => {
       const answer = await send(http.port, 'GET', path, headers);
 
-      return [answer.status, answer.status === 200 ? answer.body : JSON.parse(answer.body)];
+      return [answer.status, answer.status === 200 || answer.headers['content-type'] === 'text/plain; charset=utf-8' ? answer.body : JSON.parse(answer.body)];
     };
 
     // The handlers get the target or the decoded name, and the page key and place the router checked.
@@ -1861,12 +1861,12 @@ describe('the web page routes', () => {
 
     // An artifact takes no cookie, so its key must be held by a page from the same place: another place, or a key no page holds, finds nothing.
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
-    expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, ts)).toEqual([404, { error: 'No such artifact here.' }]);
-    expect(await get(`${ARTIFACT.path}page-9/chat/page.html`, {})).toEqual([404, { error: 'No such artifact here.' }]);
+    expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, ts)).toEqual([404, 'No such artifact here.']);
+    expect(await get(`${ARTIFACT.path}page-9/chat/page.html`, {})).toEqual([404, 'No such artifact here.']);
     expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, { Host: 'evil.example' })).toMatchObject([403, { code: REFUSAL.address }]);
     expect(reads).toEqual([]);
     // A name the handler does not serve is the same 404.
-    expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, { error: 'No such artifact here.' }]);
+    expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, 'No such artifact here.']);
     expect(reads.splice(0)).toEqual([{ artifact: 'chat/missing.html', key: 'page-1' }]);
     stream.destroy();
     await until(() => (http.clients() === 0 ? true : null));

@@ -71,8 +71,8 @@ export interface ArtifactRequest {
 
 /**
  * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox with a
- * `connect-src` of its page key's files; `NO_ARTIFACT` for none. The file comes open, checked as the file listed, and is read from that handle, at most its
- * checked size.
+ * `connect-src` of its page key's files; for none, `NO_ARTIFACT`'s error as plain text, which the frame that asked shows as a line. The file
+ * comes open, checked as the file listed, and is read from that handle, at most its checked size.
  *
  * A sandboxed page has the opaque origin `null`, and the browser fetches its fonts and its scripts' `fetch()` in CORS mode, so they need
  * `Access-Control-Allow-Origin: null`. It goes only to a request whose `Origin` is `null`, never with credentials, which this route does not
@@ -81,8 +81,8 @@ export interface ArtifactRequest {
  */
 export function sendArtifact(response: ServerResponse, file: ArtifactFile | null, asked: ArtifactRequest): void {
   if (file === null) {
-    response.writeHead(NO_ARTIFACT.status, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify(NO_ARTIFACT.body));
+    response.writeHead(NO_ARTIFACT.status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end(NO_ARTIFACT.body.error);
     return;
   }
 

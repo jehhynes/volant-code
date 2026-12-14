@@ -17,8 +17,7 @@ import { FileViewer } from './fileView.js';
 import type { FileViews } from './fileView.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, shownPath } from './localLinks.js';
 import type { PageKey } from '../connection/environment.js';
-import { credentialsOf } from '../connection/environment.js';
-import { keyText } from '../connection/environment.js';
+import { credentialsOf, keyText, selectedKey } from '../connection/environment.js';
 
 /** How many opened artifacts' drawn HTML the page keeps for its current scope (`ArtifactReader`). */
 export const ARTIFACT_DOCS_KEPT = 8;
@@ -26,7 +25,8 @@ export const ARTIFACT_DOCS_KEPT = 8;
 export interface ArtifactReader {
   /**
    * The Artifacts tab's pane for a work item: the chosen artifact in the file viewer, its document back at the place it was left in; a note
-   * before the page has a key. The tab shows only while an artifact is chosen (`artifactsKind`), so none chosen draws nothing.
+   * before the page has a key. Its files load by the key the work item was selected on (`selectedKey`). The tab shows only while an artifact is
+   * chosen (`artifactsKind`), so none chosen draws nothing.
    */
   Pane(props: { chosen: ArtifactView | undefined; workItemId: number | null }): ComponentChild;
   /** Whether an artifact shows as code: text, data and code, or Markdown showing its source. */
@@ -58,7 +58,7 @@ export function artifactReader(
   const docKey = (path: string): string => {
     const scope = session.scope();
 
-    return `${keyText(link.key())} ${scope?.workItemId ?? ''} ${scope?.scopeGen ?? ''} ${path}`;
+    return `${keyText(selectedKey(link.key(), scope))} ${scope?.workItemId ?? ''} ${scope?.scopeGen ?? ''} ${path}`;
   };
   /** The entries kept for the page key, work item and scope generation shown. */
   const current = (): Array<[string, Doc]> => {
@@ -138,7 +138,7 @@ export function artifactReader(
     const kept = useSlice(docs);
 
     useSlice(views.choices);
-    const key = link.key();
+    const key = selectedKey(link.key(), session.scope());
     const doc = chosen === undefined ? undefined : kept.get(docKey(chosen.path));
     const current = chosen !== undefined && doc?.updatedAt === chosen.updatedAt;
     const asCode = chosen !== undefined && code(chosen);

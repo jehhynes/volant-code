@@ -4,6 +4,7 @@ import { createPortal, h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { Post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { keyText, selectedKey } from '../connection/environment.js';
 import type { Answer } from '../connection/request.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Documents } from '../documents/documents.js';
@@ -142,15 +143,15 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
   };
   let place: ReplyPlace | null = null;
   /**
-   * Where a state's pictures are read, as the conversation reads its replies' (timelineView.ts): the page key and the shown session and its
+   * Where a state's pictures are read, as the conversation reads its replies' (timelineView.ts): the page key the work item is selected on and the shown session and its
    * folder, which the server reads them in; the same object while they stay, so a body is not rendered again.
    */
   const placeNow = (): ReplyPlace | null => {
-    const key = owners.connection.key();
     const scope = session.scope();
+    const key = selectedKey(owners.connection.key(), scope);
     const next = key === null || scope === null ? null : { key, sessionId: scope.sessionId, cwd: scope.cwd ?? scope.folder };
 
-    if (next === null || place === null || next.key !== place.key || next.sessionId !== place.sessionId || next.cwd !== place.cwd) {
+    if (next === null || place === null || keyText(next.key) !== keyText(place.key) || next.sessionId !== place.sessionId || next.cwd !== place.cwd) {
       place = next;
     }
 

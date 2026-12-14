@@ -19,6 +19,7 @@ import type { CardActions } from './questionCard.js';
 import type { SessionSlice } from './sessionSlice.js';
 import { askerOf, renderTimeline } from './timeline.js';
 import type { ReplyPlace } from '../files/localLinks.js';
+import { keyText, selectedKey } from '../connection/environment.js';
 import type { TimelineActions, TimelineData } from './timeline.js';
 
 /** What the timeline is given from outside the page's state. */
@@ -127,14 +128,15 @@ export function timelineView(
   };
   let place: ReplyPlace | null = null;
   /**
-   * Where the replies' pictures are read: the page key, and the shown session and its folder, which the server resolves a reply's relative
-   * paths against; the same object while they stay, so a scope change that moves none of them draws no reply again.
+   * Where the replies' pictures are read: the page key the work item is selected on (`selectedKey`), and the shown session and its folder, which
+   * the server resolves a reply's relative paths against; the same object while they stay, so a scope change that moves none of them draws no
+   * reply again.
    */
   const placeOf = (scope: TimelineData['scope']): ReplyPlace | null => {
-    const key = connection.key();
+    const key = selectedKey(connection.key(), scope);
     const next = key === null || scope === null ? null : { key, sessionId: scope.sessionId, cwd: scope.cwd ?? scope.folder };
 
-    if (next === null || place === null || next.key !== place.key || next.sessionId !== place.sessionId || next.cwd !== place.cwd) {
+    if (next === null || place === null || keyText(next.key) !== keyText(place.key) || next.sessionId !== place.sessionId || next.cwd !== place.cwd) {
       place = next;
     }
 

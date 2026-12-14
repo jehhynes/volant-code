@@ -12,6 +12,7 @@ import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { selectedKey } from '../connection/environment.js';
 import { Confirm } from '../dialogs/confirm.js';
 import { mount } from '../shell/island.js';
 import type { PageLayoutSlice } from '../shell/pageLayout.js';
@@ -508,7 +509,7 @@ export function composerFeature(
           chip: cards.chip(),
           sent,
           menu: list.shown(),
-          files: previewed(shownFiles(), connection.key()),
+          files: previewed(shownFiles(), selectedKey(connection.key(), session.scope())),
           text: off === null ? typed : '',
           live,
           placeholder: off ?? placeholder(full),

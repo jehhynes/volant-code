@@ -18,7 +18,7 @@ import type { ViewKind } from './fileRenderers.js';
 import type { ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { Readable, Store } from '../shell/store.js';
 import type { PageKey } from '../connection/environment.js';
-import { keyText } from '../connection/environment.js';
+import { keyText, selectedKey } from '../connection/environment.js';
 
 type LocalEntry = { readonly state: 'loading' } | { readonly state: 'ok'; readonly data: Readonly<LocalFileData>; readonly version: string; readonly etag: string | null } | { readonly state: 'error'; readonly error: string };
 
@@ -399,10 +399,13 @@ export class LocalFiles {
     this.tabs.closeTab(`file:${filePath(tab)}`);
   }
 
-  /** The tab shown as the file viewer shows it; null with none, or before the page has a key. */
+  /**
+   * The tab shown as the file viewer shows it, its files loaded by the key the work item was selected on (`selectedKey`); null with none, or before
+   * the page has a key.
+   */
   spec(): FileSpec | null {
     const tab = this.shown();
-    const key = this.link.key();
+    const key = selectedKey(this.link.key(), this.session.scope());
 
     if (tab === null || key === null) {
       return null;

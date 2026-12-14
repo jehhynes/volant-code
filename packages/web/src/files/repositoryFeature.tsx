@@ -9,6 +9,7 @@ import { viewedTicks } from '../changes/viewedTicks.js';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { selectedKey } from '../connection/environment.js';
 import type { Answer, RequestDeps } from '../connection/request.js';
 import type { ComposerFeature } from '../conversation/composerFeature.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
@@ -143,7 +144,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
   const panePorts: PanePorts = {
     key,
     loadDiff,
-    place: () => ({ key: key(), wt: repo.get().wt ?? '', route: ITEM_ROUTES.fileRaw }),
+    place: () => ({ key: selectedKey(key(), session.scope()), wt: repo.get().wt ?? '', route: ITEM_ROUTES.fileRaw }),
     worktrees: () => {
       const rows = list.get().rows;
 

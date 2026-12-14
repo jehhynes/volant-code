@@ -18,7 +18,7 @@ import type { ConsoleOptions, MountedConsole } from './console.js';
 import { consoleKind } from './consoleTab.js';
 import { copyText } from '../shell/clipboard.js';
 import type { PageKey } from '../connection/environment.js';
-import { environmentUrl, keyText, streamInit } from '../connection/environment.js';
+import { environmentUrl, keyText, selectedKey, streamInit } from '../connection/environment.js';
 
 /** What the console's script, `console.js`, offers once loaded. */
 export interface ConsoleModule {
@@ -173,7 +173,8 @@ export function consoleFeature(
   /** The Console tab's pane: the held session the page shows, current or earlier, or why it has none. */
   const Pane = () => {
     const current = session.session();
-    const key = connection.key();
+    // The console reads the work item's session, so it opens by the key the work item was selected on.
+    const key = selectedKey(connection.key(), session.scope());
     const why = consoleNote(current);
 
     if (why !== null || current === null || key === null) {

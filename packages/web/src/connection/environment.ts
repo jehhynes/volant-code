@@ -62,6 +62,15 @@ export function environmentName(environment: Pick<Environment, 'address'>): stri
   return LOOPBACK.has(host) ? 'This computer' : (host.split('.')[0] ?? host);
 }
 
+/**
+ * The page key the work item shown loads its files by: the key its scope came on. A new stream's key reads the work item's files only once the
+ * page selected it there, and the page keeps the scope of the key before until then (streamEvents.ts), so what that key loaded stays, and a frame
+ * or picture loads by the new key only once it is selected, then by a new address, which a refusal before would otherwise keep.
+ */
+export function selectedKey(key: PageKey | null, scope: { readonly key: string } | null | undefined): PageKey | null {
+  return key === null || scope == null || scope.key === key.value ? key : { environment: key.environment, value: scope.key };
+}
+
 /** A page key as text, for a cache or freshness key: the environment's address with the key, since two environments may give the same key. */
 export function keyText(key: PageKey | null): string {
   return key === null ? '' : `${key.environment.address} ${key.value}`;

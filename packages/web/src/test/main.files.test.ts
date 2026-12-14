@@ -7,6 +7,7 @@ import { closeTabKey } from '../tabs/closeTabShortcut.js';
 import { rendered } from './rendered.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, NO_FILE_POLL, serverAnswer } from './pageFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
+import { BACKOFF_MS, JITTER } from '../connection/connection.js';
 import { resetFileIcons } from '../files/fileIcons.js';
 
 describe('the page in use', () => {
@@ -209,6 +210,39 @@ describe('the page in use', () => {
     await flush();
     await click('.artifact-doc a[data-path="chat/p.html"]');
     expect(root.querySelector('iframe')!.getAttribute('src')).toBe('/v1/conversation/artifact/pk/chat/p.html?v=1500');
+    page.close();
+  });
+
+  it("loads an HTML artifact's frame by a reconnect's new key only once the work item is selected on it", async () => {
+    vi.useFakeTimers();
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+    const frames = () => [...root.querySelectorAll('iframe')].map((frame) => frame.getAttribute('src'));
+
+    await hello(source);
+    await click('#head .artifact-tab[data-path="chat/p.html"]');
+    expect(frames()).toEqual(['/v1/conversation/artifact/pk/chat/p.html?v=1500']);
+
+    source.emit('error', {});
+    await rendered();
+    await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
+    await rendered();
+
+    const next = FakeSource.last!;
+
+    // The new key reads none of the work item's files until the page has selected it there: the frame keeps what it loaded meanwhile.
+    next.emit('hello', { key: 'pk2', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await rendered();
+    expect(frames()).toEqual(['/v1/conversation/artifact/pk/chat/p.html?v=1500']);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ pageKey: 'pk2', workItemId: 1 });
+
+    const bound = { ...scope, key: 'pk2', scopeGen: 4 };
+
+    next.emit('scope', { scope: bound });
+    await hello(next, { key: 'pk2', scope: bound });
+    expect(frames()).toEqual(['/v1/conversation/artifact/pk2/chat/p.html?v=1500']);
     page.close();
   });
 
@@ -626,7 +660,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Fresh', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
     source.emit('hello', { key: 'pk9', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
-    await hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
+    await hello(source, { key: 'pk9', scope: { ...scope, key: 'pk9', scopeGen: 6 }, items });
     await flush();
     await flush();
     // A tab is read once at a time, so the new stream's read waits for the earlier one.
@@ -651,7 +685,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Current', tooLarge: false, size: 9, entries: null, more: false, modified: 1_000 } };
     source.emit('hello', { key: 'pk10', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
-    await hello(source, { key: 'pk10', scope: { ...scope, scopeGen: 7 }, items });
+    await hello(source, { key: 'pk10', scope: { ...scope, key: 'pk10', scopeGen: 7 }, items });
     await flush();
     expect(reads()).toBe(3);
     expect(text()).toBe('Fresh');
@@ -870,7 +904,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     source.emit('hello', { key: 'pk9', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await rendered();
     expect(reads()).toBe(3);
-    await hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
+    await hello(source, { key: 'pk9', scope: { ...scope, key: 'pk9', scopeGen: 6 }, items });
     await settle();
     expect(reads()).toBe(4);
     expect(text()).toBe('Three');

@@ -99,6 +99,27 @@ describe('the Console feature (consoleFeature.ts)', () => {
     expect([own.mounts[0]!.options.url, own.mounts[0]!.options.init]).toEqual(['/v1/conversation/console?pageKey=pk&sessionId=s', undefined]);
   });
 
+  it("opens a reconnect's console by its new key only once the work item is selected on it, of the same scope generation too", async () => {
+    const options: { key: PageKey } = { key: pageKey('pk') };
+    const { mounts, now, pane, draw } = build(options);
+    const one = pane();
+
+    draw(one);
+    await tick();
+    options.key = pageKey('pk2');
+    draw(one);
+    await tick();
+    expect(mounts.map((mounted) => mounted.options.url)).toEqual(['/v1/conversation/console?pageKey=pk&sessionId=s']);
+
+    now.scope = { ...scope, key: 'pk2' };
+    draw(one);
+    await tick();
+    expect(mounts.map((mounted) => [mounted.options.url, mounted.disposed])).toEqual([
+      ['/v1/conversation/console?pageKey=pk&sessionId=s', true],
+      ['/v1/conversation/console?pageKey=pk2&sessionId=s', false],
+    ]);
+  });
+
   it('ends the console once no pane shows it, and with the panes', async () => {
     const { mounts, pane, draw, tree } = build();
     const one = pane();
