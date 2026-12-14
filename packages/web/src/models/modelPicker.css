@@ -50,11 +50,14 @@
 /* Effort, Speed and Runs as under the models, after a separator: a line each, the label and its value in parentheses at the left, its control
    at the right: a dot per choice, the chosen one filled and larger, or Speed's switch, drawn as Settings' switches are. */
 .mp-level-rows { margin: var(--vc-space) 0 0; padding-top: var(--vc-space); border-top: 1px solid var(--vc-menu-separator); }
-.mp-level { display: flex; align-items: center; justify-content: space-between; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 6 + var(--vc-gap-inline));
+.mp-level { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 6 + var(--vc-gap-inline));
   /* One line: the label keeps its words together, and the dots give way first. */
   & .mp-level-label { flex: none; white-space: nowrap; }
   & .mp-level-value { color: var(--vc-muted); }
+  /* A level on its way spins in the models' tick column, so nothing in the row moves. */
+  & > .mp-spin { position: absolute; top: 0; bottom: 0; left: 0; }
 }
+.mp-spin { color: var(--vc-muted); }
 .mp-dots { display: inline-flex; align-items: center; gap: calc(var(--vc-space) / 2); padding: calc(var(--vc-space) / 2) var(--vc-space); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent);
   &:focus-visible { outline: 1px solid var(--vc-focus); }
   &[aria-disabled="true"] { opacity: 0.5; }

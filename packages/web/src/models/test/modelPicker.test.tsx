@@ -314,6 +314,40 @@ describe("ModelPicker as a running session's chip", () => {
     expect(host.querySelector('.mp-lead .waits')?.textContent).toBe('Switching from the next turn.');
   });
 
+  it('shows a pick on its way in place, a spinner on the level or model it changes, no line above the list, and takes no other pick', () => {
+    const effort = { ...chip, start: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'high' } };
+
+    show({ ...effort, switching: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'low' } });
+    open();
+    expect(host.querySelector('.mp-lead')).toBeNull();
+    expect(strip()).toEqual(['Effort (Low)', 'Speed (Standard)']);
+    expect(host.querySelector('[data-level="effort"] .mp-spin .codicon-modifier-spin')).not.toBeNull();
+    expect(host.querySelector('[data-level="speed"] .mp-spin')).toBeNull();
+    expect(host.querySelector('.mp-dots')?.getAttribute('aria-disabled')).toBe('true');
+    expect(host.querySelector('.mp-row[data-model="claude-sonnet-5"]')?.getAttribute('aria-disabled')).toBe('true');
+    click(button('High'));
+    click('.mp-switch');
+    click('.mp-row[data-model="claude-sonnet-5"]');
+    expect(changes).toEqual([]);
+    // The field keeps what the session runs until the host confirms the switch.
+    expect(field()).toBe('Opus 5.5 · High');
+    show({ ...effort, switching: { harness: 'claude', model: { id: 'claude-sonnet-5' } } });
+    expect(host.querySelector('.mp-row[data-model="claude-sonnet-5"] .mp-tick .mp-spin')).not.toBeNull();
+    expect(host.querySelector('.mp-row .codicon-check')).toBeNull();
+  });
+
+  it('drops a question that waits once a pick is on its way, as a Retry, showing that pick', () => {
+    const asks = { confirm: (next: ModelPreference) => (JSON.stringify(next.model).includes('sonnet') ? { text: 'This stops this session. Continue?', go: 'Stop and resume' } : null) };
+
+    show({ ...chip, ...asks });
+    open();
+    click('.mp-row[data-model="claude-sonnet-5"]');
+    expect(host.querySelector('.mp-confirm')).not.toBeNull();
+    show({ ...chip, ...asks, switching: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'low' } });
+    expect(host.querySelector('.mp-confirm')).toBeNull();
+    expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
+  });
+
   it('is a plain label while nothing can be chosen, its reason the tooltip, opening nothing', () => {
     show({ ...chip, readOnly: 'A reply resumes this session on Opus 5.5.', warning: 'Refused.' });
     expect(host.querySelector('button[data-action="model-picker"]')).toBeNull();

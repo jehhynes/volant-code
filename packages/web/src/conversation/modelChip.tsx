@@ -27,8 +27,8 @@ import type { SessionSlice } from './sessionSlice.js';
 export interface ModelChipState {
   /** The harness lists read for a connection's page key; null before the first read and while one is on its way. */
   readonly lists: { readonly key: PageKey | null; readonly answer: Listed | null } | null;
-  /** The session whose switch, restart or handoff is on its way. */
-  readonly busy: string | null;
+  /** The session whose switch, restart or handoff is on its way, with the pick it sends; null for Undo. */
+  readonly busy: { readonly sessionId: string; readonly to: Readonly<ModelPreference> | null } | null;
   /** The last refusal, kept for its session and launch, with what Retry sends again. */
   readonly refused: { readonly sessionId: string; readonly launch: string | null; readonly error: string; readonly retry: (() => void) | null } | null;
   /** The handoff preview asked for a session: its answer, or why none came; neither while it is on its way. */
@@ -104,27 +104,28 @@ export function modelChip(
   const slice = store.own<'modelChip', ModelChipState>('modelChip', EMPTY);
   const set = (change: Partial<ModelChipState>): void => slice.set({ ...slice.get(), ...change });
   const failed = (answer: { failed: { body: Record<string, unknown> } }, otherwise: string): string => String(answer.failed.body['error'] ?? otherwise);
-  /** Runs `request` for the session shown, one at a time, keeping its refusal with `retry`, which runs it again. */
-  const run = async (request: (shown: Shown) => Promise<string | null>, retry: (() => void) | null): Promise<void> => {
+  /** Runs `request` for the session shown, one at a time, keeping its refusal with `retry`, which runs it again; `to` is the pick it sends. */
+  const run = async (request: (shown: Shown) => Promise<string | null>, retry: (() => void) | null, to: ModelPreference | null): Promise<void> => {
     const shown = session.session();
 
     if (shown === null || slice.get().busy !== null || !connection.connected()) return;
 
-    set({ busy: shown.id, refused: null });
+    set({ busy: { sessionId: shown.id, to }, refused: null });
 
     const error = await request(shown);
 
     set({ busy: null, refused: error === null ? null : { sessionId: shown.id, launch: shown.launch, error, retry } });
   };
-  /** Switches the model, effort or speed within the session, or stops and resumes it on them with `consent`; `to` null drops a switch kept for the next message. */
-  const send = (to: SwitchRequest | null, consent: Restart = {}): Promise<void> =>
+  /** Switches the model, effort or speed within the session to `next`, or stops and resumes it on them with `consent`; `to` null drops a switch kept for the next message. */
+  const send = (to: SwitchRequest | null, consent: Restart = {}, next: ModelPreference | null = null): Promise<void> =>
     run(
       async (shown) => {
         const answer = await server.callRoute(SWITCH_MODEL, { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, to, ...consent });
 
         return 'value' in answer ? null : failed(answer, 'The session did not switch.');
       },
-      () => void send(to, consent),
+      () => void send(to, consent, next),
+      next,
     );
   /** Hands the conversation to a new session on `next`'s harness and `model`, the reply's text as its note; the page then shows that session. */
   const handoff = (next: ModelPreference, model: string): Promise<void> =>
@@ -164,7 +165,7 @@ export function modelChip(
       // The server shows the new session, unless the operator chose another session or work item while it was sent.
       if (selection.wanted() !== null && keyOf(selection.wanted()!) === item && selection.latest(chosenBefore)) selection.followCurrent();
       return null;
-    }, null);
+    }, null, next);
   /** Asks the handoff preview for the session shown, once per session, for the fit of each model of another harness. */
   const preview = (shown: Shown): void => {
     const scope = session.scope();
@@ -258,13 +259,9 @@ export function modelChip(
 
         return { text: `${words} this session and resumes it ${shown.modes.active.includes('terminal') ? 'in the terminal' : 'structured'} with ${what}. Continue?`, go: 'Stop and resume' };
       };
+      // A pick on its way shows in place, in the list, so no line above it moves the list.
       const note =
-        busy === shown.id ? (
-          <>
-            <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
-            <span>Switching…</span>
-          </>
-        ) : refused !== null ? (
+        refused !== null ? (
           <>
             <span class="codicon codicon-warning mp-warn" aria-hidden="true"></span>
             <span>{refused.error}</span>
@@ -280,7 +277,7 @@ export function modelChip(
             <span>
               Switching to <b>{[waiting.model, waiting.levels].filter((one) => one !== '').join(' · ')}</b> from the next turn. It goes with your next message.
             </span>
-            <button type="button" class="mp-link" onClick={() => void send(null)}>
+            <button type="button" class="mp-link" disabled={busy !== null} onClick={() => void send(null)}>
               Undo
             </button>
           </>
@@ -298,6 +295,7 @@ export function modelChip(
         ...(running === null ? { unresolved: NOT_REPORTED } : {}),
         ...(refused === null ? {} : { warning: refused.error }),
         note,
+        ...(busy?.sessionId === shown.id && busy.to !== null ? { switching: busy.to } : {}),
         confirm,
         onTab: (harness) => harness !== own && preview(shown),
         onChange: (next) => {
@@ -313,7 +311,7 @@ export function modelChip(
 
           const to = switchOf(value, next);
 
-          if (to !== null) void send(to, view.switches?.restarts === true && to.model !== undefined ? consent : {});
+          if (to !== null) void send(to, view.switches?.restarts === true && to.model !== undefined ? consent : {}, next);
         },
       };
     },

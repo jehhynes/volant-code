@@ -76,9 +76,11 @@ describe("a running session's model chip", () => {
     expect(chip.chip()!.harnesses.map((one) => one.id)).toEqual(['codex', 'claude']);
     expect(chip.chip()!.confirm!({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' })).toBeNull();
     chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
-    // While the request is on its way, another pick is not sent.
+    // While the request is on its way, the list shows the pick in place, with no line above it, and another pick is not sent.
+    expect(chip.chip()).toMatchObject({ switching: { harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' }, note: null });
     chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high', speed: 'priority' });
     await flush();
+    expect(chip.chip()!.switching).toBeUndefined();
     expect(sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { effort: 'low' } }]);
   });
 
@@ -95,6 +97,8 @@ describe("a running session's model chip", () => {
     refused.chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'max' });
     await flush();
     expect(refused.chip.chip()).toMatchObject({ warning: 'GPT A takes no effort max.' });
+    expect(refused.chip.chip()!.note).not.toBeNull();
+    expect(refused.chip.chip()!.switching).toBeUndefined();
     // Another session shown does not show it.
     refused.page.state = { ...refused.page.state, session: session({ id: 's2', harness: 'codex', model: running }) };
     expect(refused.chip.chip()!.warning).toBeUndefined();

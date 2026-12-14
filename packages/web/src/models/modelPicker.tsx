@@ -40,6 +40,8 @@ export interface ModelPickerProps {
   readonly before?: string | undefined;
   /** The open list's first line, as a switch that waits or a refusal, with its actions. */
   readonly note?: ComponentChildren;
+  /** The pick on its way, as a running session's switch: the list shows it, a spinner on what it changes, and takes no pick until it ends. */
+  readonly switching?: ModelPreference | undefined;
   /** Why nothing can be chosen, as an earlier session: the field is a plain label with this as its tooltip, and opens no list. */
   readonly readOnly?: string | undefined;
   /** A problem the closed field marks, with its text as the mark's title, such as a refused switch. */
@@ -165,6 +167,9 @@ interface Level {
   readonly value: string;
   readonly choices: readonly { readonly value: string; readonly text: string }[];
   readonly chosen: string;
+  /** Whether a pick on its way changes it, and whether the row takes no pick until it ends. */
+  readonly changing: boolean;
+  readonly blocked: boolean;
   /** Takes the chosen one too, which stores a level inherited; a pick the value already holds changes nothing. */
   pick(value: string): void;
 }
@@ -189,6 +194,11 @@ function LevelRow({ level }: { level: Level }) {
 
   return (
     <div class="mp-level" data-level={level.key}>
+      {level.changing ? (
+        <span class="mp-tick mp-spin">
+          <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
+        </span>
+      ) : null}
       <span class="mp-level-label">
         {level.label} <span class="mp-level-value">({level.value})</span>
       </span>
@@ -199,11 +209,12 @@ function LevelRow({ level }: { level: Level }) {
           role="switch"
           aria-checked={at === 1}
           aria-label={`${level.label}: ${level.choices[1]!.text}`}
+          aria-disabled={level.blocked ? 'true' : undefined}
           tabIndex={0}
           onClick={() => level.pick(level.choices[at === 1 ? 0 : 1]!.value)}
         ></button>
       ) : (
-        <span class="mp-dots" role="radiogroup" aria-label={level.label} tabIndex={0} onKeyDown={step}>
+        <span class="mp-dots" role="radiogroup" aria-label={level.label} aria-disabled={level.blocked ? 'true' : undefined} tabIndex={0} onKeyDown={step}>
           {level.choices.map((one) => (
             <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} data-tip={one.text} tabIndex={-1} data-value={one.value} onClick={() => level.pick(one.value)}></button>
           ))}
@@ -232,8 +243,14 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
 
   // The question is asked again on each draw, so its words always say what its go button sends now, as once a turn has started.
   const asks = pending === null ? null : (props.confirm?.(pending.next) ?? pending.asks);
-  // The choice the list shows: a pick waiting on its question, else the field's.
-  const current = pending?.next ?? value;
+  // The choice the list shows: one on its way, else a pick waiting on its question, else the field's.
+  const current = props.switching ?? pending?.next ?? value;
+  const blocked = props.switching !== undefined;
+
+  // A pick on its way, as a Retry, drops a question that waits: its go button could not apply.
+  useEffect(() => {
+    if (blocked) setPending(null);
+  }, [blocked]);
   const shown = effective(current, inherited, scope, bases);
   const running = effective(value, inherited, scope, bases);
   const segments = scope === undefined ? harnesses : harnesses.filter((one) => one.id === scope);
@@ -252,6 +269,8 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
 
   /** Applies a pick, or asks first where the host says so; `done` closes the list once it applies. */
   const choose = (next: ModelPreference, done: boolean): void => {
+    if (blocked) return;
+
     const asks = props.confirm?.(next) ?? null;
 
     setPending(asks === null ? null : { next, asks, done });
@@ -286,10 +305,10 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   const speed = levelOn('speed', shown.speed, checked, harness?.list ?? null);
   const levels: Level[] = [
     checked !== undefined && effort !== null
-      ? { key: 'effort' as const, label: 'Effort', value: effortLabel(effort), choices: checked.efforts.map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, pick: (level: string) => setLevel('effort', level) }
+      ? { key: 'effort' as const, label: 'Effort', value: effortLabel(effort), choices: checked.efforts.map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, changing: blocked && shown.effort !== running.effort, blocked, pick: (level: string) => setLevel('effort', level) }
       : null,
     checked !== undefined && speed !== null && props.speeds !== false
-      ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, pick: (level: string) => setLevel('speed', level) }
+      ? { key: 'speed' as const, label: 'Speed', value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, changing: blocked && shown.speed !== running.speed, blocked, pick: (level: string) => setLevel('speed', level) }
       : null,
   ].filter((one) => one !== null);
   return (
@@ -337,6 +356,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
           {group.provider === null ? null : <div class="menu-head mp-head">{group.provider.label}</div>}
           {group.rows.map(({ model, ref }) => {
             const on = checked?.id === model.id && unlisted === null;
+            const changing = on && blocked && (running.harness !== tab || modelOf(running.model, models)?.id !== model.id);
             const refused = harness?.refuses?.[model.id];
             const press = (): void => {
               if (refused === undefined) pickModel(model, ref);
@@ -347,14 +367,14 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
                 class={`mp-row${on ? ' chosen' : ''}`}
                 role="menuitemradio"
                 aria-checked={on}
-                aria-disabled={refused === undefined ? undefined : 'true'}
+                aria-disabled={refused === undefined && !blocked ? undefined : 'true'}
                 data-tip={refused ?? model.label}
                 tabIndex={-1}
                 data-model={model.id}
                 onClick={press}
                 onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), press())}
               >
-                <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
+                <span class="mp-tick">{on ? <span class={`codicon ${changing ? 'codicon-loading codicon-modifier-spin mp-spin' : 'codicon-check'}`} aria-hidden="true"></span> : null}</span>
                 <span class="mp-name">{model.label}</span>
                 <span class="mp-sub">{windowOf(model)}</span>
               </div>
