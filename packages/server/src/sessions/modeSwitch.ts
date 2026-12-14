@@ -32,7 +32,7 @@ export interface ModeSwitchDeps {
 
 /**
  * Restarts a session on its harness's `switchMode` into the mode it runs in, so the resume starts on the model and effort its record names (a
- * terminal Claude session's model or effort): checks the session's view and state now (rule 14), then runs in the session's lane, reporting
+ * terminal Claude session's model): checks the session's view and state now (rule 14), then runs in the session's lane, reporting
  * each step to the flow. A Stop takes the lane from it, and its deadline invalidates it, as for a resume.
  */
 export class ModeSwitch {

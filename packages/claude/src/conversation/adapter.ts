@@ -10,7 +10,8 @@ import type { ConversationAdapter, ConversationChanged, ConversationPorts, Conve
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { ContextView, HarnessContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
-import type { InputSteps } from '../terminal/input.js';
+import type { InputSteps, InterruptIo } from '../terminal/input.js';
+import { switchEffort } from '../terminal/effort.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
@@ -102,7 +103,7 @@ export interface ClaudeConversationDeps {
   /** Terminal launches' permission requests (design §5), whose ends it notes through `permissionEnded`. */
   terminalPermissions?: TerminalPermissions;
   permissionEnded?: ConversationPorts['permissionEnded'];
-  /** A switch of a structured session's model or effort that Claude took: the server records it. */
+  /** A switch of a session's model or effort that Claude took: the server records it. */
   modelSwitched?: ConversationPorts['modelSwitched'];
   log(line: string, level?: LogLevel): void;
 }
@@ -234,19 +235,24 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   /** A structured leg ends its turn with an `interrupt` control request; a terminal one with one Esc (`interruptTurn`). */
   interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
     if (isStructured(session)) return this.deps.structured === undefined ? Promise.resolve('This session has no turn to interrupt.') : this.deps.structured.input.interrupt(session, guard);
-    return interruptTurn({
+    return interruptTurn(this.#keys(session, guard));
+  }
+  /** What writes keys to a terminal session under the server's input reservation: its screen and the holder's revision-checked write. */
+  #keys(session: Session, guard: ResolveGuard): InterruptIo {
+    return {
       snapshot: () => this.deps.screen(session.id, 0).catch(() => null),
       write: (data, rev) => this.deps.input.write(session.id, data, rev),
       check: () => guard.check(),
       reserve: () => guard.reserve(),
       now: this.deps.now,
       sleep: (ms) => this.#sleep(ms),
-    });
+    };
   }
   /**
-   * A structured session switches its model and effort at once with control requests (M192). A terminal one switches only by typing /model,
-   * which also rewrites the operator's settings, so Volant Code never types it: the server stops the session and resumes it in the terminal on
-   * the choice (`restarts`), which a resume passes as flags. Claude has no speed to switch.
+   * A structured session switches its model and effort at once with control requests (M192). A terminal one switches its effort in place through
+   * the effort picker, for this session only (`switchEffort`, M196), and its model only by typing /model, which also rewrites the operator's
+   * settings, so Volant Code never types it: the server stops the session and resumes it in the terminal on the choice (`restarts`), which a
+   * resume passes as flags. Claude has no speed to switch.
    */
   readonly models: ModelSwitching = {
     switches: (session) => (isStructured(session) ? { model: true, effort: true, speed: false } : { model: true, effort: true, speed: false, restarts: true }),
@@ -262,8 +268,17 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       return { model: ran.model, effort: session.effort ?? ran.effort, speed: null };
     },
     switch: async (session, to, guard) => {
-      if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Only a structured session switches its model in place.');
-      await this.deps.structured.input.switchModel(session, to, guard, (applied, resolved) => this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, resolved));
+      if (isStructured(session)) {
+        if (this.deps.structured === undefined) throw new Error('This session switches no model here.');
+        await this.deps.structured.input.switchModel(session, to, guard, (applied, resolved) => this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, resolved));
+        return 'confirmed';
+      }
+
+      if (to.model !== undefined || typeof to.effort !== 'string') throw new Error('A terminal session switches only its effort in place.');
+      const why = await switchEffort(to.effort, this.#keys(session, guard));
+
+      if (why !== null) throw new Error(why);
+      this.deps.modelSwitched?.(session.id, session.launchId ?? null, { effort: to.effort }, null);
       return 'confirmed';
     },
   };

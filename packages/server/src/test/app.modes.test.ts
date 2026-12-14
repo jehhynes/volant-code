@@ -480,6 +480,30 @@ describe('switching and interrupting from the page', () => {
     expect(after.launchId).not.toBe(before);
   });
 
+  it('switches the effort alone of a session its harness restarts for a model in place, without stopping it', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2'), listed('m-1')];
+
+    const models = {
+      switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }),
+      running: () => null,
+      switch: async (session: Session, to: ModelSwitch) => {
+        calls.asked!.push(`in place ${JSON.stringify(to)}`);
+        calls.ports!.modelSwitched(session.id, session.launchId ?? null, to, null);
+        return 'confirmed' as const;
+      },
+    };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const launch = app.store.sessions.session(sessionId)!.launchId ?? null;
+
+    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'e', sessionId, launch, to: { effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(calls.asked).toEqual(['in place {"effort":"high"}']);
+    await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: launch, effort: 'high' }));
+  });
+
   it("writes the effort an older build's session runs at with a model switch, since its record names none", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });

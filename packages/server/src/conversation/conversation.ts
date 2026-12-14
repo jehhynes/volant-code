@@ -310,7 +310,7 @@ export interface ConversationServiceDeps {
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
   models?(harness: string): { label: string; list: HarnessModels | null };
   /**
-   * For a harness whose switch restarts the session (`SwitchFields.restarts`): records `to` on the session's `launch` once the stop has begun, and
+   * For a harness whose model switch restarts the session (`SwitchFields.restarts`): records `to` on the session's `launch` once the stop has begun, and
    * stops its process and resumes it in its mode, ending what `consent` agreed to; why not, or null.
    */
   restart?(sessionId: string, launch: string | null, to: ModelSwitch, consent: Restart, recheck: () => string | null): Promise<{ error: string } | null>;
@@ -629,7 +629,7 @@ export class ConversationService {
     // An older build's session records no effort: a model switch writes the one it runs at, which its record would otherwise lose.
     const target = checked.model !== undefined && checked.effort === undefined && fields.effort && session.effort == null && running.effort !== null ? { ...checked, effort: running.effort } : checked;
 
-    if (fields.restarts === true) {
+    if (fields.restarts === true && target.model !== undefined) {
       const refused = this.deps.restart === undefined ? { error: 'This session switches no model here.' } : await this.deps.restart(sessionId, launch, target, consent, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
 
       this.sessionsChanged();

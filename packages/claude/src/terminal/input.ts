@@ -288,8 +288,21 @@ export interface InputScreen {
   turn: boolean;
 }
 
-/** Replays a snapshot and reads its visible rows: as drawn, and with dim cells blanked, which hides the input box's placeholder. */
+/** Replays a snapshot and reads what typing sees of its visible rows. */
 export async function readInputScreen(snapshot: { data: string; cols: number; rows: number }): Promise<InputScreen> {
+  return inputScreen(await screenLines(snapshot));
+}
+
+/** What typing sees of the visible rows. */
+export function inputScreen({ drawn, undimmed }: { drawn: readonly string[]; undimmed: readonly string[] }): InputScreen {
+  const shown = undimmed.join('\n');
+  const plain = drawn.join('\n');
+
+  return { menu: screenState.menu(plain), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(plain) };
+}
+
+/** Replays a snapshot and reads its visible rows: as drawn, and with dim cells blanked, which hides the input box's placeholder. */
+export async function screenLines(snapshot: { data: string; cols: number; rows: number }): Promise<{ drawn: string[]; undimmed: string[] }> {
   const term = new headless.Terminal({ cols: snapshot.cols, rows: snapshot.rows, scrollback: snapshot.rows, allowProposedApi: true });
 
   try {
@@ -325,10 +338,7 @@ export async function readInputScreen(snapshot: { data: string; cols: number; ro
       undimmed.push(text.trimEnd());
     }
 
-    const shown = undimmed.join('\n');
-    const drawn = plain.join('\n');
-
-    return { menu: screenState.menu(drawn), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(drawn) };
+    return { drawn: plain, undimmed };
   } finally {
     term.dispose();
   }

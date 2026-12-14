@@ -198,7 +198,10 @@ export function storedModelRef(ref: ModelRef): string | { follow: string } {
   return 'id' in ref ? ref.id : { follow: ref.follow };
 }
 
-/** The fields a running session can switch, each on its own; `restarts` when a switch stops the session's process and resumes it on the choice. */
+/**
+ * The fields a running session can switch, each on its own; `restarts` when a switch of its model stops the session's process and resumes it on
+ * the choice, while its effort and speed still switch in place.
+ */
 export interface SwitchFields {
   model: boolean;
   effort: boolean;

@@ -253,8 +253,8 @@ export interface ModelSwitch {
 /** A harness's switch of a running session's model, effort and speed within the session, from its next turn. */
 export interface ModelSwitching {
   /**
-   * The fields the session can switch now, or why it can switch none. With `restarts` the server never calls `switch`: it records the choice and
-   * stops the session's process and resumes it in its mode, as a mode switch does, which starts it on the recorded choice.
+   * The fields the session can switch now, or why it can switch none. With `restarts` the server never calls `switch` for a model: it records the
+   * choice and stops the session's process and resumes it in its mode, as a mode switch does, which starts it on the recorded choice.
    */
   switches(session: Session): SwitchFields | { readOnly: string };
   /**

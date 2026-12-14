@@ -156,7 +156,7 @@ describe("a running session's model chip", () => {
     expect(typing.reply.sent).toBe(0);
   });
 
-  it("stops and resumes a terminal session for a model or effort, saying so first, with the turn it interrupts or the background work it ends", async () => {
+  it("stops and resumes a terminal session for a model, saying so first, with the turn it interrupts or the background work it ends, and switches its effort alone in place", async () => {
     const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const] } };
     const quiet = start(terminal, [{ value: { switched: 'confirmed' } }], claudeTerminal);
 
@@ -165,7 +165,8 @@ describe("a running session's model chip", () => {
     const asks = (one: ReturnType<typeof start>, choice: object) => one.chip.chip()!.confirm!({ harness: 'claude', ...choice })?.text;
 
     expect(asks(quiet, { model: { id: 'sonnet' } })).toBe('This stops this session and resumes it in the terminal with Sonnet 5.5. Continue?');
-    expect(asks(quiet, { model: { id: 'opus' }, effort: 'high' })).toBe('This stops this session and resumes it in the terminal with High effort. Continue?');
+    // An effort alone switches in place, asking nothing and passing no consent.
+    expect(asks(quiet, { model: { id: 'opus' }, effort: 'high' })).toBeUndefined();
     expect(asks(quiet, { model: { id: 'sonnet' }, effort: 'high' })).toBe('This stops this session and resumes it in the terminal with Sonnet 5.5 at High effort. Continue?');
     quiet.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' } });
     await flush();
@@ -179,6 +180,9 @@ describe("a running session's model chip", () => {
     turn.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' } });
     await flush();
     expect(turn.sentTo('/switch-model')).toEqual([expect.objectContaining({ interruptsTurn: true })]);
+    turn.chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
+    await flush();
+    expect(turn.sentTo('/switch-model').at(-1)).toEqual({ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { effort: 'high' } });
 
     const background = start(terminal, [], { ...claudeTerminal, state: 'running', background: { agents: 0, shells: 1, other: 0 } });
 

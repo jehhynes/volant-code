@@ -240,7 +240,7 @@ export function modelChip(
       const refused = last !== null && last.sessionId === shown.id && last.launch === shown.launch ? last : null;
       const waiting = view.pending === null ? null : choiceText(value, harnesses);
       const { words, ...consent } = consentOf(shown);
-      /** What a pick does that cannot apply in place, asked first; null for one that applies at once. */
+      /** What a pick does that cannot apply in place, asked first: another harness, or a model where a model switch restarts; null for one that applies at once. */
       const confirm = (next: ModelPreference): Confirmation | null => {
         if (next.harness !== undefined && next.harness !== own) {
           const target = mark(next.harness).label;
@@ -252,11 +252,11 @@ export function modelChip(
 
         const to = switchOf(value, next);
 
-        if (view.switches?.restarts !== true || to === null) return null;
+        if (view.switches?.restarts !== true || to?.model === undefined) return null;
 
-        const what = [to.model === undefined ? null : nameOf({ harness: own, model: to.model }), to.effort == null ? null : `${effortLabel(to.effort)} effort`].filter((one) => one !== null).join(' at ');
+        const what = [nameOf({ harness: own, model: to.model }), ...(to.effort == null ? [] : [`${effortLabel(to.effort)} effort`])].join(' at ');
 
-        return { text: `${words} this session and resumes it ${shown.modes.active.includes('terminal') ? 'in the terminal' : 'structured'}${what === '' ? '' : ` with ${what}`}. Continue?`, go: 'Stop and resume' };
+        return { text: `${words} this session and resumes it ${shown.modes.active.includes('terminal') ? 'in the terminal' : 'structured'} with ${what}. Continue?`, go: 'Stop and resume' };
       };
       const note =
         busy === shown.id ? (
@@ -313,7 +313,7 @@ export function modelChip(
 
           const to = switchOf(value, next);
 
-          if (to !== null) void send(to, view.switches?.restarts === true ? consent : {});
+          if (to !== null) void send(to, view.switches?.restarts === true && to.model !== undefined ? consent : {});
         },
       };
     },
