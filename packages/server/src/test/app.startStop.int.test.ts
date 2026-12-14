@@ -29,7 +29,8 @@ type Harness = 'claude' | 'codex';
  * ran it: the start is accepted, the page selects the work item, and Stop arrives while the start has not answered.
  */
 async function heldStart(harness: Harness, phase: Phase) {
-  writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
+  // Every start names its model, and these fake harnesses list none, so Settings pins one for each.
+  writeSettings({ repos: [{ name: 'home', folder: temp.home }], harnesses: { claude: { model: 'claude-opus-5-5' }, codex: { model: 'gpt-6.2' } } });
 
   const hold = deferred();
   const reached = deferred();
@@ -214,7 +215,8 @@ function codexDaemon(refusals: number) {
 
 /** A Codex New session start through the page against `daemon`, selected, with Stop pressed 30 ms after the start was accepted, as the live check did. */
 async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
-  writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
+  // Every start names its model, and these fake harnesses list none, so Settings pins one for each.
+  writeSettings({ repos: [{ name: 'home', folder: temp.home }], harnesses: { claude: { model: 'claude-opus-5-5' }, codex: { model: 'gpt-6.2' } } });
 
   const logs: string[] = [];
   const { script, contributions } = await testRoot('builtInRoot.mjs');
