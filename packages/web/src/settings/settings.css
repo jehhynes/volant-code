@@ -6,9 +6,11 @@
 .pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--vc-gap-stack); max-width: 100%; margin: 0 0 calc(var(--vc-space) * 3); }
 .pair-code { margin: 0 0 var(--vc-gap-stack); font: var(--vc-weight-strong) var(--vc-text-display) var(--vc-code-font, monospace); letter-spacing: 2px; user-select: all; }
 .device-list { list-style: none; margin: 0 0 calc(var(--vc-space) * 3); padding: 0; }
-.device { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-stack); padding: calc(var(--vc-space) * 1.5) 0; border-top: 1px solid var(--vc-raised-border, transparent); }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-stack); padding: calc(var(--vc-space) * 1.5) 0; }
+.device + .device { border-top: 1px solid var(--vc-raised-border, transparent); }
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
+:where(html.phone) .device-text { flex-basis: 100%; }
 .device-detail { color: var(--vc-muted); overflow-wrap: break-word; }
 /* Text kept for screen readers and the focus alone, such as a page's heading, which the bar shows, or why a switch is off limits. */
 .settings-hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -72,12 +74,15 @@
 .settings-nav-heading { margin: var(--vc-space) 0 var(--vc-space) calc(var(--vc-space) * 2); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-bold); letter-spacing: 0.04em; text-transform: uppercase; color: var(--vc-muted); }
 /* The project section is headed by its project picker, the chip's text aligned with the entries' labels; on a paired device with one project,
    by the project's tile and name. */
-.settings-nav-project { display: flex; margin: 0 0 var(--vc-space);
+.settings-nav-project { position: relative; display: flex; margin: 0 0 var(--vc-space);
   & .quiet-chip { max-width: 100%; font-weight: var(--vc-weight-strong); }
+  /* Its menu takes the section's width, not the chip's, so a long name ellipsizes inside the navigation, which clips what passes its edge. */
+  & .menu-anchor { position: static; }
+  & .menu { right: 0; width: auto; }
 }
 .settings-nav-project-name { display: flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; margin: 0 0 var(--vc-space); padding: 0 calc(var(--vc-space) * 2); font-size: var(--vc-text-body); font-weight: var(--vc-weight-strong); }
 .settings-nav-children { margin-left: calc(var(--vc-space) * 4); padding-left: calc(var(--vc-space) * 1.5); border-left: 1px solid var(--vc-border); }
-.settings-nav-twisty { flex: none; margin-left: calc(-1 * var(--vc-space)); color: var(--vc-muted); }
+.settings-nav-twisty { flex: none; order: 1; color: var(--vc-muted); }
 .settings-nav-count { flex: none; font-size: var(--vc-text-caption); color: var(--vc-muted); }
 .settings-nav-entry { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-control-height); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; text-align: left; cursor: pointer;
   &[aria-expanded="true"] > :is(.settings-nav-count, .settings-group-mark) { display: none; }
@@ -103,6 +108,7 @@
 .settings-note { margin: var(--vc-space) 0; color: var(--vc-warning); }
 .settings-error, .settings-field-error { margin: var(--vc-space) 0; color: var(--vc-error); }
 .settings-field-error { display: block; margin: 0; }
+.settings-card > .settings-error { margin: 0; padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x); }
 .settings-message { margin: calc(var(--vc-space) * 2) 0; }
 .settings-nav-message { display: none; }
 /* Three levels: the page's title, a section's heading over its card, and a setting's label with its help under it. */
@@ -154,7 +160,8 @@
 }
 /* Repositories: a row per entry, its name, folder and base side by side with Remove repository, under a head of each column's label and help; on
    a phone each input takes its own line, its label over it, and the head goes. */
-.settings-row.repo { grid-template-columns: minmax(8em, 1fr) minmax(12em, 2fr) auto;
+.settings-card:has(> .settings-row.repo) { display: grid; grid-template-columns: minmax(7em, 1fr) minmax(11em, 1.6fr) minmax(9em, 1fr) auto; }
+.settings-row.repo { grid-column: 1 / -1; grid-template-columns: subgrid;
   & .settings-text { width: 100%; }
   &.heading { padding-bottom: 0; }
 }
@@ -164,10 +171,9 @@
 :where(html.phone) .repo-cell { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); }
 :where(html.phone) .repo-cell-label { display: block; font-size: var(--vc-text-body); }
 :where(html.phone) .settings-row.repo .dialog-button.danger { justify-self: start; }
-.settings-row.repo.with-base { grid-template-columns: minmax(7em, 1fr) minmax(11em, 1.6fr) minmax(9em, 1fr) auto; }
 /* A base this clone lacks: a warning under its row, which never refuses a save. */
 .settings-row.repo .field-warning { grid-column: 1 / -1; display: flex; gap: calc(var(--vc-space) * 1.5); align-items: center; color: var(--vc-warning); font-size: var(--vc-text-secondary); }
-:where(html.phone) .settings-row.repo, :where(html.phone) .settings-row.repo.with-base { grid-template-columns: minmax(0, 1fr); }
+:where(html.phone) .settings-card:has(> .settings-row.repo) { grid-template-columns: minmax(0, 1fr); }
 .settings-caption { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 0.5); min-width: 0; overflow-wrap: break-word; font-size: var(--vc-text-body); }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: var(--vc-space); min-width: 0; }
 .settings-help { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);
@@ -251,7 +257,7 @@ textarea.settings-text { resize: vertical;
 .settings-label { font-size: var(--vc-text-body); }
 .settings-required { margin-left: calc(var(--vc-space) * 1.5); padding: 0 var(--vc-space); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-mark); font-size: var(--vc-text-caption); color: var(--vc-muted); }
 .settings-with-unit { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); }
-.settings-unit { min-width: 2.2em; color: var(--vc-muted); }
+.settings-unit { color: var(--vc-muted); }
 /* The Devices page's paired devices and Pair a device. */
 .settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x);
   & .device-list { align-self: stretch; margin-bottom: var(--vc-space); }
@@ -259,7 +265,7 @@ textarea.settings-text { resize: vertical;
 /* Devices' paired environments and Pair an environment, and a project's pairing with its managing environment. */
 .settings-links { display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 2) var(--vc-card-padding-x);
   & .device-list { align-self: stretch; margin-bottom: var(--vc-space); }
-  & .pair { align-self: stretch; margin-top: calc(var(--vc-space) * 2); }
+  & .pair { align-self: stretch; align-items: flex-start; margin-top: calc(var(--vc-space) * 2); text-align: start; }
   & .settings-subheading { margin: calc(var(--vc-space) * 3) 0 0; font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); }
   /* Pair with an environment…: the address and code, then Cancel and Pair, wrapping on a phone. */
   & .pair-at { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline);
@@ -311,8 +317,11 @@ textarea.settings-text { resize: vertical;
 /* On a phone a switch, a number, a tile's letter or a value stays on its label's row; a select, a text or key field, a Harness and model picker,
    colour swatches and This environment go under it at the row's width. */
 :where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model, .settings-row.color, .settings-row.environment-row, .settings-row.value-row:has(.copy-value)) { grid-template-columns: minmax(0, 1fr); }
-:where(html.phone) :is(.settings-row.color, .settings-row.environment-row, .settings-row.value-row:has(.copy-value)) .settings-input { align-items: flex-start; justify-content: flex-start; }
-:where(html.phone) .settings-row.value-row .copy-value { display: flex; flex-wrap: nowrap; width: 100%; }
+:where(html.phone) :is(.settings-row.color, .settings-row.value-row:has(.copy-value)) .settings-input { align-items: flex-start; justify-content: flex-start; }
+:where(html.phone) .settings-input.environment-row-value { justify-content: flex-start; }
+:where(html.phone) .settings-row.value-row .copy-value { display: flex; width: 100%;
+  & > .copy-value-text { flex-basis: auto; }
+}
 :where(html.phone) :is(.settings-row.text, .settings-row.select, .settings-row.key, .settings-row.model) .settings-input { align-items: stretch; }
 :where(html.phone) :is(.settings-row.text, .settings-row.key) .settings-text, :where(html.phone) .settings-select:not(.environment-icon) { width: 100%; }
 /* On a phone a new playbook's namespace and name share the row, the name taking the room the namespace leaves. */
