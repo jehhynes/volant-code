@@ -228,22 +228,22 @@ export function noticesOf(snapshot: Snapshot, now: number): { notices: Notice[];
 export const NOTICE_LATE_MS = 10 * 60_000;
 
 /**
- * The link's notices: a project this environment runs and another manages, with no pairing that covers it, so its notices wait; and one whose
- * oldest notice got no answer for `NOTICE_LATE_MS`, with how long and why.
+ * The link's notices, one per environment that manages a project this one runs: not paired with it, so work started here is not reported to
+ * it; or its oldest notice got no answer for `NOTICE_LATE_MS`, with how long and why.
  */
 export function linkNotices(snapshot: Pick<Snapshot, 'link'>, now: number): Notice[] {
-  return (snapshot.link ?? []).flatMap((peer): Notice[] => {
-    const where = peer.address === null ? 'its managing environment' : new URL(peer.address).hostname.split('.')[0]!;
-    const title = `Environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
+  return (snapshot.link ?? []).flatMap((one): Notice[] => {
+    const machine = one.machine ?? `environment ${one.manager}`;
+    const title = `Environment ${one.manager}.`;
 
-    if (!peer.paired) {
-      return [{ id: `link:unpaired:${peer.project}:${peer.manager}`, class: 'action', text: `${peer.name} is not paired with ${where}.`, title: `${title}. Work in ${peer.name} here is not reported until it is.`, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: `project:${peer.project}` } }];
+    if (!one.paired) {
+      return [{ id: `link:unpaired:${one.manager}`, class: 'action', text: `Not paired with ${machine}: work started here is not reported to it.`, title, dismiss: null, action: { kind: 'settings', label: 'Pair…', page: `project:${one.project}` } }];
     }
 
-    const minutes = peer.waitingSince === null ? 0 : Math.floor((now - peer.waitingSince) / 60_000);
+    const minutes = one.waitingSince === null ? 0 : Math.floor((now - one.waitingSince) / 60_000);
 
-    return peer.waitingSince !== null && now - peer.waitingSince >= NOTICE_LATE_MS
-      ? [{ id: `link:waiting:${peer.project}:${peer.manager}`, class: 'transient', text: `${plural(peer.waiting, 'notice', 'notices')} of work started here in ${peer.name} ${peer.waiting === 1 ? 'has' : 'have'} waited ${String(minutes)} minutes for ${where}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`, title: `${title}.`, dismiss: 'memory' }]
+    return one.waitingSince !== null && now - one.waitingSince >= NOTICE_LATE_MS
+      ? [{ id: `link:waiting:${one.manager}`, class: 'transient', text: `${plural(one.waiting, 'notice', 'notices')} of work started here ${one.waiting === 1 ? 'has' : 'have'} waited ${String(minutes)} minutes for ${machine}${one.lastError === null ? '.' : `: ${one.lastError}`}`, title, dismiss: 'memory' }]
       : [];
   });
 }

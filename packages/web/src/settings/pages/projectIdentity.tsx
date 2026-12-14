@@ -1,9 +1,10 @@
-// The project's General page's Identity card: its key with Rename…, its managing environment with Use this environment while `managedBy`
-// leaves it out or names it wrongly, and for a project another environment manages, this environment's pairing with it.
+// The project's General page's Identity card: its key with Rename…, and its managing environment with Use this environment while `managedBy`
+// leaves it out or names it wrongly, and, while another environment manages it and this one is not paired with it, the code that pairs them.
 import { ValueRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import { fieldMessage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
+import { CodeEntry, codeFrom, ErrorLine, pairedWith } from './links.js';
 import type { LinkState } from './links.js';
 import { managerOf } from './projects.js';
 
@@ -12,6 +13,7 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
   const environment = state.config.environment;
   const path = `projects.${project}.managedBy`;
   const errors = state.errors.filter((issue) => issue.path === path || issue.path.startsWith(`${path}.`)).map(fieldMessage);
+  const unpaired = manager.other && environment !== undefined && pairedWith(links, manager.id) === false;
 
   return (
     <>
@@ -26,77 +28,27 @@ export function ProjectIdentityBlock({ state, links, project, on }: { state: Edi
           Rename…
         </button>
       </ValueRow>
-      <ValueRow id="settings-project-manager" label="Managing environment" help={manager.help} value={manager.value} errors={errors}>
+      <ValueRow
+        id="settings-project-manager"
+        label="Managing environment"
+        help={unpaired ? `${manager.help} Work started here still runs; it is reported to ${manager.value} once they are paired.` : manager.help}
+        value={manager.value}
+        errors={errors}
+      >
         {environment === undefined || !manager.stale ? null : (
           <button type="button" class="dialog-button" data-command="manage-here" title="Name this environment's ID and address as the project's managing environment." onClick={() => on.button({ command: 'manage-here', label: 'Use this environment', argument: project })}>
             Use this environment
           </button>
         )}
-      </ValueRow>
-      {manager.other && environment !== undefined ? <PairingRow links={links} project={project} dirty={state.dirty} on={on} /> : null}
-    </>
-  );
-}
-
-/** Whether this environment is paired with the environment that manages the project, its notices waiting, and Pair by code or Forget pairing. */
-function PairingRow({ links, project, dirty, on }: { links: LinkState; project: string; dirty: boolean; on: Handlers }) {
-  const peer = links.view?.peers.find((one) => one.project === project) ?? null;
-  const typed = links.typed[project] ?? '';
-  const error = links.error === null ? null : (
-    <p class="settings-error" role="alert">
-      {links.error}
-    </p>
-  );
-
-  if (links.view === null) {
-    return (
-      <ValueRow id="settings-project-pairing" label="Pairing" help="" value={links.error === null ? 'Loading…' : null}>
-        {error}
-        {links.error === null ? null : (
+        {unpaired ? <span class="settings-value-text warning">Not paired</span> : null}
+        {unpaired && manager.address !== null ? <CodeEntry label={codeFrom(manager.value)} value={links.typed[project] ?? ''} busy={links.busy} go="Pair" type={(text) => on.typeLinkCode(project, text)} press={() => on.pairManager(project)} /> : null}
+        {unpaired || (manager.other && links.view === null) ? <ErrorLine error={links.error} /> : null}
+        {manager.other && links.view === null && links.error !== null ? (
           <button type="button" class="dialog-button" disabled={links.busy} onClick={on.reloadLinks}>
             Try again
           </button>
-        )}
+        ) : null}
       </ValueRow>
-    );
-  }
-
-  // A managing environment not saved yet has no pairing: Pair saves it first.
-  const at = peer === null ? 'The managing environment' : `Environment ${peer.manager}${peer.address === null ? '' : ` at ${peer.address}`}`;
-  const saves = dirty ? ' Pair saves your changes first.' : '';
-  const paired = peer?.paired === true;
-  const waiting = peer === null || peer.waiting === 0 ? null : `${peer.waiting === 1 ? '1 notice waits' : `${peer.waiting} notices wait`}${peer.lastError === null ? '.' : `: ${peer.lastError}`}`;
-
-  return (
-    <ValueRow
-      id="settings-project-pairing"
-      label="Pairing"
-      help={paired ? `${at}, which is told of the work started here.` : `${at}. Work started here still runs; the notices that tell it wait for the pairing.${saves}`}
-      value={paired ? 'Paired' : 'Not paired'}
-      warning={!paired}
-    >
-      {paired ? (
-        <button type="button" class="dialog-button danger" title="Forget this pairing; pair again with a new code" disabled={links.busy} onClick={() => on.forgetPairing(project)}>
-          Forget pairing
-        </button>
-      ) : (
-        <span class="pair-code-entry">
-          <input
-            class="settings-text"
-            aria-label="Code from the managing environment"
-            placeholder="ABCD-EFGH"
-            autocomplete="one-time-code"
-            spellcheck={false}
-            value={typed}
-            onInput={(event) => on.typeLinkCode(project, (event.currentTarget as HTMLInputElement).value)}
-          />
-          <button type="button" class="dialog-button emphasis" title="Pair with the managing environment by the code from Pair an environment… in its Settings › Devices" disabled={links.busy || typed.trim() === ''} onClick={() => on.pairWith(project)}>
-            Pair
-          </button>
-        </span>
-      )}
-      {waiting === null ? null : <span class="settings-value-text warning">{waiting}</span>}
-      {error}
-    </ValueRow>
+    </>
   );
 }

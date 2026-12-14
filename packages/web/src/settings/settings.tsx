@@ -17,11 +17,11 @@ import { type Field, getAt, isObject, readField, setAt, withoutEmptyHarnesses } 
 import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
-import { NO_LINKS } from './pages/links.js';
-import { LINK_CODE, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { NO_LINKS, pairedWith } from './pages/links.js';
+import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
-import { managedHere, type ProjectJoin } from './pages/projects.js';
+import { managedHere, managerOf, type ProjectJoin } from './pages/projects.js';
 import type { ProjectLook } from '../list/listState.js';
 import { COMMON_SOURCE_KEYS, sourceKind } from './pages/sources.js';
 import { createEntry, EditorState, generalPage, nav, pageForProject, typeNewName } from './settingsModel.js';
@@ -137,8 +137,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   // Whether Devices listed the devices since Settings opened, and each devices request, so an answer a close overtook is dropped.
   let devicesAsked = false;
   let remoteSeq = 0;
-  // Whether the links were listed since Settings opened, and each links request, so an answer a close or a newer request overtook is dropped.
-  let linksAsked = false;
+  // The page the pairings were last listed for, so each visit to a page that shows them lists them again, as the other side's Forget changes
+  // them; and each links request, so an answer a close or a newer request overtook is dropped.
+  let linksAsked: string | null = null;
   let linksSeq = 0;
   // Whether Harnesses and models read the harnesses' status since Settings opened, and each read, so only the latest answer shows.
   let harnessesAsked = false;
@@ -214,10 +215,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
-  /**
-   * The environments paired with this one and the pairings of projects others manage: lists them, after `act` when given, a link command whose
-   * answer is a link code or the links themselves.
-   */
+  /** The environments paired with this one: lists them, after `act` when given, a link command whose answer is a link code or the pairings. */
   const links = async (act?: () => Promise<Called<unknown>>, code = false): Promise<void> => {
     const shown = view.links;
 
@@ -242,10 +240,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     shown.view = 'value' in listed ? listed.value : shown.view;
     shown.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Volant Code did not list the paired environments.');
 
-    if (acted !== null && 'failed' in acted) {
+    if (code && shown.panel !== null && acted !== null) {
+      // A refused code, as while remote access is off, shows in the code's half; the other half still pairs.
+      shown.panel = 'failed' in acted ? { ...shown.panel, code: null, codeError: String(acted.failed.body['error'] ?? 'No code was given.') } : { ...shown.panel, code: acted.value as LinkCode, codeError: null };
+    } else if (acted !== null && 'failed' in acted) {
       shown.error = String(acted.failed.body['error'] ?? 'That did not work.');
-    } else if (code && acted !== null) {
-      shown.code = acted.value as LinkCode;
     }
 
     draw();
@@ -357,9 +356,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       void harnessStatus('stale');
     }
 
-    // Devices and a project's page list the links when one first shows.
-    if (isLocal() && (state?.page === 'devices' || state?.page.startsWith('project:') === true) && !linksAsked) {
-      linksAsked = true;
+    // Devices, New project and a project's page list the pairings each time one shows.
+    if (isLocal() && state !== null && (state.page === 'devices' || state.page === 'new-project' || state.page.startsWith('project:')) && linksAsked !== state.page) {
+      linksAsked = state.page;
       void links();
     }
 
@@ -809,6 +808,32 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     }
   };
 
+  /** Copies a project another environment runs into the draft, naming its managing environment, and shows its page. */
+  const joinProject = (key: string): void => {
+    const value = state?.value ?? null;
+    const join = state?.catalog().find((one) => one.key === key);
+
+    // A key in another form, or one the file holds, is not joined.
+    if (value !== null && join !== undefined && state?.entryNameError('projects', join.key) === null) {
+      const { color, abbreviation } = join;
+
+      change(setAt(value, `projects.${join.key}`, { name: join.name, ...(color === undefined ? {} : { color }), ...(abbreviation === undefined ? {} : { abbreviation }), managedBy: { ...join.managedBy } }), `project:${join.key}`);
+    }
+  };
+
+  /** Pairs with the environment `manager` at `address` by the code typed for `key`, then runs `then`. */
+  const pairTyped = (key: string, address: string, manager: string, then?: () => void): void =>
+    void links(async () => {
+      const paired = await call(deps.post, LINK_PAIR_AT, { address, code: (view.links.typed[key] ?? '').trim(), manager });
+
+      if ('value' in paired) {
+        view.links.typed = { ...view.links.typed, [key]: '' };
+        then?.();
+      }
+
+      return paired;
+    });
+
   /** A page's header button: Create, or the remove of the page's own entry, which only changes the draft. */
   const button = (pressed: PageButton): void => {
     const value = state?.value ?? null;
@@ -831,11 +856,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       case 'join-project': {
         const join = state?.catalog().find((one) => one.key === pressed.argument);
 
-        // A key in another form, or one the file holds, is not joined.
-        if (join !== undefined && state?.entryNameError('projects', join.key) === null) {
-          const { color, abbreviation } = join;
-
-          change(setAt(value, `projects.${join.key}`, { name: join.name, ...(color === undefined ? {} : { color }), ...(abbreviation === undefined ? {} : { abbreviation }), managedBy: { ...join.managedBy } }), `project:${join.key}`);
+        // A managing environment this one is not paired with at an address the page reaches is paired first, in the row.
+        if (join !== undefined && join.managedBy.address !== undefined && pairedWith(view.links, join.managedBy.id) === false) {
+          view.links.joining = join.key;
+          view.links.error = null;
+          draw();
+          focusLater(() => host.querySelector<HTMLInputElement>(`.join-row[data-key="${join.key}"] input`));
+        } else {
+          joinProject(pressed.argument!);
         }
         break;
       }
@@ -1010,7 +1038,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     harnessRefresh = null;
     remoteSeq++;
     view.remote = NO_REMOTE();
-    linksAsked = false;
+    linksAsked = null;
     linksSeq++;
     view.links = NO_LINKS();
     loads++;
@@ -1224,76 +1252,70 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       draw();
       focusLater(() => document.querySelector<HTMLButtonElement>('.settings-devices .device-pair'));
     },
-    pairEnvironment: () => void links(() => call(deps.post, LINK_CODE, {}), true),
-    revokeEnvironment: (environment) => void links(() => call(deps.post, LINK_REVOKE, { environment })),
-    typeLinkCode: (project, text) => {
-      view.links.typed = { ...view.links.typed, [project]: text };
-      draw();
-    },
-    pairWith: async (project) => {
-      const code = (view.links.typed[project] ?? '').trim();
-
-      // The pairing names the saved managing environment, so unsaved changes are saved first, as the row says.
-      if (state?.dirty === true) {
-        view.links.busy = true;
-        draw();
-
-        const saved = await save();
-
-        view.links.busy = false;
-
-        if (!saved) {
-          draw();
-          return;
-        }
+    pairEnvironment: () => {
+      if (view.links.panel !== null) {
+        handlers.closePair();
+        return;
       }
 
-      void links(async () => {
-        const paired = await call(deps.post, LINK_PAIR_WITH, { project, code });
-
-        if ('value' in paired) {
-          view.links.typed = { ...view.links.typed, [project]: '' };
-        }
-
-        return paired;
-      });
+      view.links.panel = { code: null, codeError: null, address: '', typed: '' };
+      void links(() => call(deps.post, LINK_CODE, {}), true);
     },
-    forgetPairing: (project) => void links(() => call(deps.post, LINK_FORGET, { project })),
-    reloadLinks: () => void links(),
-    openPairAt: () => {
-      view.links.pairAt = { address: '', code: '' };
+    newLinkCode: () => void links(() => call(deps.post, LINK_CODE, {}), true),
+    closePair: () => {
+      view.links.panel = null;
       draw();
-      focusLater(() => document.querySelector<HTMLInputElement>('.pair-at input'));
+      focusLater(() => document.querySelector<HTMLButtonElement>('[data-action="pair-environment"]'));
     },
-    typePairAt: (field, text) => {
-      if (view.links.pairAt !== null) {
-        view.links.pairAt = { ...view.links.pairAt, [field]: text };
+    typePair: (field, text) => {
+      if (view.links.panel !== null) {
+        view.links.panel = field === 'address' ? { ...view.links.panel, address: text } : { ...view.links.panel, typed: text };
         draw();
       }
     },
     pairAt: () => {
-      const typed = view.links.pairAt;
+      const panel = view.links.panel;
 
-      if (typed === null) return;
+      if (panel === null) return;
 
       void links(async () => {
-        const paired = await call(deps.post, LINK_PAIR_AT, { address: typed.address.trim(), code: typed.code.trim() });
+        const paired = await call(deps.post, LINK_PAIR_AT, { address: panel.address.trim(), code: panel.typed.trim() });
 
         if ('value' in paired) {
-          view.links.pairAt = null;
+          view.links.panel = null;
         }
 
         return paired;
       });
     },
-    cancelPairAt: () => {
-      view.links.pairAt = null;
+    typeLinkCode: (project, text) => {
+      view.links.typed = { ...view.links.typed, [project]: text };
       draw();
     },
-    closeLinkCode: () => {
-      view.links.code = null;
-      draw();
+    pairManager: (project) => {
+      const manager = state === null ? null : managerOf(state, project);
+
+      if (manager?.address != null) pairTyped(project, manager.address, manager.id);
     },
+    pairAndJoin: (key) => {
+      const join = state?.catalog().find((one) => one.key === key);
+
+      if (join?.managedBy.address === undefined) return;
+
+      pairTyped(key, join.managedBy.address, join.managedBy.id, () => {
+        view.links.joining = null;
+        joinProject(key);
+      });
+    },
+    cancelJoin: () => {
+      const key = view.links.joining;
+
+      view.links.joining = null;
+      view.links.error = null;
+      draw();
+      focusLater(() => host.querySelector<HTMLButtonElement>(`.join-row[data-key="${key ?? ''}"] [data-action="join-project"]`));
+    },
+    reloadLinks: () => void links(),
     forgetEnvironment: (environment) => void links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
     // A relayed device pairs here again through its environment while auto pairing is on, so its sign-out asks first.
     signOut: (id) => {

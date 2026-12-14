@@ -549,7 +549,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page's events, which every feature sends through.
   const pageEvents = new PageEvents({ isPage: (key) => scopes.isPage(key), now });
   const notices = new Notices({ now, ...keptDismissals(store.pageState), pages: () => pageEvents.pages(), signIn: (key) => scopes.signInOf(key), send: (key, notice) => pageEvents.notify(key, NOTICE, { notice }) });
-  // The link between environments: the projects this environment manages, the grants it gives other environments and the notices it sends
+  // The link between environments: the projects this environment manages, its pairings with other environments and the notices it sends
   // the environments that manage its other projects.
   const managed = (): string[] => {
     const { projects } = settings();
@@ -560,16 +560,20 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The page's sign-ins, which auto pairing's relayed codes and its hourly device check also reach; the router ends their open pages.
   const pageAccess = newPageAccess({ access: store.access, now, scopes, pageEvents });
   let endSignIn: (signIn: string) => void = () => {};
+  const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: () => builder.schedule(), track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
   const linkDevices = new LinkDevices({
     access: pageAccess,
-    grantFor: (sender) => linkAccess.grantFor(sender),
-    environment: () => environment.id,
+    ask: (id, ids) => linkSender.devices(id, ids),
     endSignIn: (signIn) => endSignIn(signIn),
     log,
     track: (work) => activity.run('relayed devices are being checked', work),
-    ...(options.linkPost === undefined ? {} : { post: options.linkPost }),
   });
-  const linkSender = new LinkSender({ store: store.link, environment: () => environment.id, projects: () => settings().projects, now, log, changed: () => builder.schedule(), track: (work) => activity.run('notices are being sent', work), ...(options.linkPost === undefined ? {} : { post: options.linkPost }) });
+  // The machine name of a paired environment that relayed sign-ins here; null once the pairing is gone.
+  const relayedBy = (id: string): string | null => {
+    const pair = store.link.pair(environment.id, id);
+
+    return pair === null ? null : shortName(pair.machine);
+  };
   const link = linkRoutes({
     access: linkAccess,
     environment: () => environment.id,
@@ -584,7 +588,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     pageAccess: () => pageAccess,
     autoPair: () => settings().web.autoPair,
-    peer: (id) => store.link.peer(environment.id, id),
+    changed: () => builder.schedule(),
   });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
   const linkStates = new LinkStates({
@@ -596,7 +600,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     log,
   });
   const builder = new SnapshotBuilder({
-    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.view() }),
+    inputs: () => ({ ...services.snapshotInputs(), linkStates: linkStates.entries(), link: linkSender.reports() }),
     defect,
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, registered.all(), defect);
@@ -755,8 +759,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   pageEvents.register(questions);
   // Each stream's `hello` names this environment, so a page keeps its work items under its ID, gives its icon, and lists the environments it
-  // holds a pairing with, which its own page also reaches.
-  pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: one.address })) }) });
+  // is paired with, which its own page also reaches.
+  pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: `https://${one.machine}` })) }) });
   // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
   const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects) });
 
@@ -819,7 +823,17 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
-    ...linkCommands({ access: linkAccess, sender: linkSender, remote: () => remote.current(), managed, signInOf: (key) => scopes.signInOf(key) }),
+    ...linkCommands({
+      access: linkAccess,
+      sender: linkSender,
+      remote: () => remote.current(),
+      signInOf: (key) => scopes.signInOf(key),
+      relayedThrough: (signIn) => {
+        const via = store.access.pageSession(signIn)?.via ?? null;
+
+        return via === null ? null : (relayedBy(via.environment) ?? `environment ${via.environment}`);
+      },
+    }),
     ...newSessionRoutes({
       harnesses: () => registered.all().map(([id, { label, modes }]) => ({ id, label, switches: modes.run === 'switch' })),
       folderRoots: (project) => {
@@ -934,7 +948,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...pageApp({
       access: store.access,
       pageAccess,
-      relayedBy: (id) => shortName(linkAccess.grantFor(id)?.machine ?? id),
+      relayedBy,
       attachEndSignIn: (end) => (endSignIn = end),
       link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,

@@ -13,7 +13,7 @@ export interface Protocol {
 }
 
 /** This build's protocol, the page's and the server's alike. */
-export const PROTOCOL: Protocol = { version: 4, oldest: 4, capabilities: ['notice', 'start-elsewhere', 'start-choice', 'projects', 'auto-pair', 'plugins'] };
+export const PROTOCOL: Protocol = { version: 4, oldest: 4, capabilities: ['notice', 'start-elsewhere', 'start-choice', 'projects', 'auto-pair', 'plugins', 'pair-both'] };
 
 export const protocolSchema: Schema<Protocol> = objectOf<Protocol>({ version: integerSchema, oldest: integerSchema, capabilities: arrayOf(stringSchema) });
 

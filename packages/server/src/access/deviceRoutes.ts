@@ -18,8 +18,11 @@ export interface DeviceRoutesDeps {
   signInOf(key: string): string | null;
   /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
   endSignIn(signIn?: string): void;
-  /** The machine name, such as `desktop`, of the paired environment with this ID, whose relay gave a sign-in; its ID when it has no grant. */
-  relayedBy?(environment: string): string;
+  /**
+   * The machine name, such as `desktop`, of the paired environment with this ID, whose relay gave a sign-in; null once this environment holds
+   * no pairing with it, since nothing checks that device any more and this environment's own Devices list decides it.
+   */
+  relayedBy?(environment: string): string | null;
 }
 
 /**
@@ -70,10 +73,11 @@ export function deviceRoutes({ access, remote, signInOf, endSignIn, relayedBy = 
       }
 
       const via = access.devices().find((one) => one.id === deviceId(hash))?.via ?? null;
+      const relayed = via === null ? null : relayedBy(via.environment);
 
-      // A relayed device follows the Devices list of the environment that relayed it.
-      if (via !== null) {
-        return { status: 409, body: { error: relayedSwitch(relayedBy(via.environment)) } };
+      // A relayed device follows the Devices list of the paired environment that relayed it.
+      if (relayed !== null) {
+        return { status: 409, body: { error: relayedSwitch(relayed) } };
       }
 
       if (!enabled && hash === signInOf(key)) {

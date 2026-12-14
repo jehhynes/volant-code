@@ -4,25 +4,31 @@ import { CopyValue } from '../../dialogs/copyValue.js';
 import type { Handlers } from '../settingsView.js';
 
 /**
- * The link between environments as Settings shows it (docs/multi-environment.md § The link between servers): the environments paired with this
- * one, listed in Devices, and the pairing of a project that another environment manages, on that project's General page.
+ * The pairings between environments as Settings shows them (docs/multi-environment.md § The link between servers): one list in Devices, Pair
+ * an environment…'s panel, and the code a project's Managing environment row or a Join row takes for an environment not paired yet.
  */
 export interface LinkState {
-  /** The links as the server last listed them, or null before Settings asked. */
+  /** The pairings as the server last listed them, or null before Settings asked. */
   view: LinksView | null;
-  /** The link code Pair an environment… shows, or null. */
-  code: LinkCode | null;
-  /** The code typed on each project's page, by project. */
+  /** Pair an environment…'s panel while it shows: this side's code, or why it has none, and the other side's address and code as typed. */
+  panel: { code: LinkCode | null; codeError: string | null; address: string; typed: string } | null;
+  /** The code typed in a Managing environment row or a Join row, by project key. */
   typed: Record<string, string>;
-  /** Pair with an environment…'s address and code as typed, while its form shows; null while it does not. */
-  pairAt: { address: string; code: string } | null;
+  /** The project whose Join row asks for a code, its managing environment not being paired; null for none. */
+  joining: string | null;
   busy: boolean;
   error: string | null;
 }
 
-export const NO_LINKS = (): LinkState => ({ view: null, code: null, typed: {}, pairAt: null, busy: false, error: null });
+export const NO_LINKS = (): LinkState => ({ view: null, panel: null, typed: {}, joining: null, busy: false, error: null });
 
-function ErrorLine({ error }: { error: string | null }) {
+/** Whether this environment is paired with the environment `id`; null while the pairings are not listed. */
+export const pairedWith = (links: LinkState, id: string): boolean | null => (links.view === null ? null : links.view.paired.some((one) => one.environment === id));
+
+/** What a code field for `machine` asks for. */
+export const codeFrom = (machine: string): string => `Code from ${machine}'s Settings › Devices › Pair an environment…`;
+
+export function ErrorLine({ error }: { error: string | null }) {
   return error === null ? null : (
     <p class="settings-error" role="alert">
       {error}
@@ -30,99 +36,104 @@ function ErrorLine({ error }: { error: string | null }) {
   );
 }
 
+/** A code field and its button, which Enter presses; Escape runs `cancel` where given, as its Cancel does. */
+export function CodeEntry({ label, value, busy, go, type, press, cancel }: { label: string; value: string; busy: boolean; go: string; type(text: string): void; press(): void; cancel?: () => void }) {
+  return (
+    <span class="pair-code-entry" onKeyDown={(event) => (event.key === 'Enter' && value.trim() !== '' ? (event.preventDefault(), press()) : event.key === 'Escape' && cancel !== undefined ? (event.preventDefault(), event.stopPropagation(), cancel()) : undefined)}>
+      <input class="settings-text" aria-label={label} title={label} placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={value} onInput={(event) => type((event.currentTarget as HTMLInputElement).value)} />
+      {cancel === undefined ? null : (
+        <button type="button" class="dialog-button" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+      )}
+      <button type="button" class="dialog-button emphasis" disabled={busy || value.trim() === ''} onClick={press}>
+        {go}
+      </button>
+    </span>
+  );
+}
+
 /**
- * Devices' environments that reach this one: each with its machine, its projects and when it last used its pairing, and Revoke; then Pair an
- * environment…. Then the environments this one reaches, each with Forget, and Pair with an environment…, by address and code. Each row's
- * environment ID is its tooltip, since its machine heads it. `name` gives a project's name by its key.
+ * Devices' Environments: each paired environment by its machine, when it was paired and last used, its ID as its tooltip, and Forget, which
+ * ends the pairing on both sides. Then Pair an environment…, whose panel shows this side's address and code and takes the other side's.
  */
-export function LinksBlock({ links, on, name }: { links: LinkState; on: Handlers; name: (key: string) => string }) {
-  const code = links.code;
-  const minutes = code === null ? 0 : Math.max(0, Math.ceil((code.expiresAt - Date.now()) / 60_000));
-  const grants = links.view?.grants ?? null;
+export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
   const paired = links.view?.paired ?? null;
-  const pairAt = links.pairAt;
+  const panel = links.panel;
 
   return (
     <div class="settings-links" data-key="settings-links">
-      {grants === null ? (
-        <p class="settings-help">Loading…</p>
-      ) : grants.length === 0 ? (
-        <p class="settings-help">No other environment is paired with this one.</p>
-      ) : (
-        <ul class="device-list">
-          {grants.map((one) => (
-            <li class="device" data-key={`link-${one.environment}`} title={`Environment ${one.environment}`}>
-              <span class="device-text">
-                <span class="device-name">{one.machine}</span>
-                <span class="device-detail">
-                  As {one.login}
-                  {one.projects.length === 0 ? '' : ` · ${one.projects.map(name).join(', ')}`} · last used {timeAt(one.usedAt, Date.now())}
-                </span>
-              </span>
-              <button type="button" class="dialog-button danger" title="End this environment's pairing, so its notices are refused" disabled={links.busy} onClick={() => on.revokeEnvironment(one.environment)}>
-                Revoke
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <button type="button" class="dialog-button emphasis" title="Show a one-time code another environment pairs with, for the projects this environment manages." disabled={links.busy} onClick={on.pairEnvironment}>
-        {code === null ? 'Pair an environment…' : 'New code'}
-      </button>
-      {code === null ? null : (
-        // Done or Esc hides the code; Esc there never closes Settings.
-        <div class="pair" data-key="link-code" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.closeLinkCode())}>
-          <p class="settings-help">
-            On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter this address and code
-            {code.projects.length === 0 ? '' : `, or enter the code on the General page of ${code.projects.map(name).join(', ')} in its Settings`}:
-          </p>
-          <CopyValue value={`https://${code.host}`} label="the address" />
-          <p class="pair-code">{code.code}</p>
-          <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
-          <button type="button" class="dialog-button" data-action="link-code-done" onClick={on.closeLinkCode}>
-            Done
+      {paired === null ? (
+        links.error === null ? (
+          <p class="settings-help">Loading…</p>
+        ) : (
+          <button type="button" class="dialog-button" disabled={links.busy} onClick={on.reloadLinks}>
+            Try again
           </button>
-        </div>
-      )}
-      <h4 class="settings-subheading">Environments this one reaches</h4>
-      {paired === null ? null : paired.length === 0 ? (
-        <p class="settings-help">No other environment.</p>
+        )
+      ) : paired.length === 0 ? (
+        <p class="settings-help">No environment is paired with this one.</p>
       ) : (
         <ul class="device-list">
           {paired.map((one) => (
             <li class="device" data-key={`paired-${one.environment}`} title={`Environment ${one.environment}`}>
               <span class="device-text">
-                <span class="device-name">{new URL(one.address).hostname.split('.')[0]}</span>
+                <span class="device-name">{one.machine.split('.')[0]}</span>
                 <span class="device-detail">
-                  {one.address}
-                  {one.projects.length === 0 ? '' : ` · ${one.projects.map(name).join(', ')}`} · paired {timeAt(one.pairedAt, Date.now())}
+                  paired {timeAt(one.pairedAt, Date.now())} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
               </span>
-              <button type="button" class="dialog-button danger" title="Forget this pairing: this environment no longer relays pairing codes from it or sends it notices" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
+              <button type="button" class="dialog-button danger" title="End this pairing on both environments" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
                 Forget
               </button>
             </li>
           ))}
         </ul>
       )}
-      {pairAt === null ? (
-        <button type="button" class="dialog-button emphasis" data-action="pair-at" title="Pair with another environment by its address and a code from Pair an environment… in its Settings › Devices" disabled={links.busy} onClick={on.openPairAt}>
-          Pair with an environment…
-        </button>
-      ) : (
-        // Esc cancels the form, as Cancel does, rather than closing Settings.
-        <div class="pair-at" data-key="pair-at" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.cancelPairAt())}>
-          <input class="settings-text" aria-label="Address of the other environment" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={pairAt.address} onInput={(event) => on.typePairAt('address', (event.currentTarget as HTMLInputElement).value)} />
-          <input class="settings-text" aria-label="Code from the other environment" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={pairAt.code} onInput={(event) => on.typePairAt('code', (event.currentTarget as HTMLInputElement).value)} />
-          <button type="button" class="dialog-button" disabled={links.busy} onClick={on.cancelPairAt}>
-            Cancel
-          </button>
-          <button type="button" class="dialog-button emphasis" disabled={links.busy || pairAt.address.trim() === '' || pairAt.code.trim() === ''} onClick={on.pairAt}>
-            Pair
-          </button>
-        </div>
-      )}
+      <button type="button" class="dialog-button emphasis" data-action="pair-environment" aria-expanded={panel !== null} title="Pair this environment with another, once, for both directions" disabled={links.busy && panel === null} onClick={on.pairEnvironment}>
+        Pair an environment…
+      </button>
+      {panel === null ? null : <PairPanel panel={panel} busy={links.busy} on={on} />}
       <ErrorLine error={links.error} />
+    </div>
+  );
+}
+
+/** Pair an environment…'s two halves: this side's address and code for the other computer, or why there is none; and the other side's. Escape closes it. */
+function PairPanel({ panel, busy, on }: { panel: NonNullable<LinkState['panel']>; busy: boolean; on: Handlers }) {
+  const code = panel.code;
+  const minutes = code === null ? 0 : Math.max(0, Math.ceil((code.expiresAt - Date.now()) / 60_000));
+
+  return (
+    <div class="pair-panel" data-key="pair-panel" onKeyDown={(event) => event.key === 'Escape' && (event.preventDefault(), event.stopPropagation(), on.closePair())}>
+      <section class="pair" data-key="link-code">
+        <h4 class="settings-subheading">On the other computer, enter this address and code</h4>
+        {code === null ? (
+          <p class="settings-help">{panel.codeError ?? 'Loading…'}</p>
+        ) : (
+          <>
+            <CopyValue value={`https://${code.host}`} label="the address" />
+            <p class="pair-code">{code.code}</p>
+            <p class="settings-help">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired.'}</p>
+            {minutes > 0 ? null : (
+              <button type="button" class="dialog-button emphasis" disabled={busy} onClick={on.newLinkCode}>
+                New code
+              </button>
+            )}
+          </>
+        )}
+      </section>
+      <section class="pair-at" data-key="pair-at">
+        <h4 class="settings-subheading">Or enter the other computer's address and code</h4>
+        <input class="settings-text" aria-label="Address of the other computer" placeholder="https://laptop.example.ts.net" type="url" spellcheck={false} value={panel.address} onInput={(event) => on.typePair('address', (event.currentTarget as HTMLInputElement).value)} />
+        <input class="settings-text" aria-label="Code from the other computer" placeholder="ABCD-EFGH" autocomplete="one-time-code" spellcheck={false} value={panel.typed} onInput={(event) => on.typePair('code', (event.currentTarget as HTMLInputElement).value)} />
+        <button type="button" class="dialog-button emphasis" disabled={busy || panel.address.trim() === '' || panel.typed.trim() === ''} onClick={on.pairAt}>
+          Pair
+        </button>
+      </section>
+      <button type="button" class="dialog-button" data-action="pair-done" onClick={on.closePair}>
+        Done
+      </button>
     </div>
   );
 }

@@ -1,37 +1,24 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import { json, number, optionalNumber, optionalText, readRow, text } from './columns.js';
+import { number, optionalNumber, optionalText, readRow, text } from './columns.js';
 import type { Columns } from './columns.js';
 
-// The link between environments (docs/multi-environment.md § The link between servers): on a managing environment, the grants it gave other
-// environments and where each ticket was last worked; on another, its pairings with managing environments and the notices it queues for them.
+// The link between environments (docs/multi-environment.md § The link between servers): one row per paired environment, the notices this
+// environment queues for the environments that manage its other projects, and where each ticket was last worked.
 
-/** A grant this environment gave another environment at pairing: the token's SHA-256, the sender's ID and machine, its projects and the secret. */
-export interface LinkGrant {
-  tokenHash: string;
-  /** The environment that gave it, so a copy of this store, which takes another ID, holds none of the original's grants. */
-  issuer: string;
-  /** The sending environment's ID. */
-  sender: string;
-  /** The sender's machine name, as `tailscale whois` named it when it paired. */
-  machine: string;
-  /** The Tailscale login it paired through. */
-  login: string;
-  projects: string[];
-  /** The pairing's secret, hex, which proves this environment to the sender. */
-  secret: string;
-  createdAt: number;
-  usedAt: number;
-}
-
-/** A pairing this environment (`self`) holds with a managing environment: where it reached it, the token and secret it was given. */
-export interface LinkPeer {
+/** This environment's (`self`) pairing with another environment (`peer`), one row each side. */
+export interface LinkPair {
   self: string;
-  manager: string;
-  address: string;
+  peer: string;
+  /** The peer's tailnet name: it is reached at `https://<machine>` and its calls must come from that machine. */
+  machine: string;
+  /** The token this side presents to the peer. */
   token: string;
+  /** The SHA-256 of the token the peer presents here. */
+  tokenHash: string;
+  /** The pairing's secret, hex, which both sides hold. */
   secret: string;
-  projects: string[];
   pairedAt: number;
+  usedAt: number;
 }
 
 /** What a notice says, as the sender queues it. */
@@ -55,10 +42,7 @@ export interface LinkNotice extends NoticeFields {
   lastError: string | null;
 }
 
-const projectList = json((value): value is string[] => Array.isArray(value) && value.every((one) => typeof one === 'string'), 'a list of project keys');
-
-const GRANT: Columns<LinkGrant> = { tokenHash: text, issuer: text, sender: text, machine: text, login: text, projects: projectList, secret: text, createdAt: number, usedAt: number };
-const PEER: Columns<LinkPeer> = { self: text, manager: text, address: text, token: text, secret: text, projects: projectList, pairedAt: number };
+const PAIR: Columns<LinkPair> = { self: text, peer: text, machine: text, token: text, tokenHash: text, secret: text, pairedAt: number, usedAt: number };
 const NOTICE: Columns<LinkNotice> = {
   requestId: text,
   self: text,
@@ -76,43 +60,35 @@ const NOTICE: Columns<LinkNotice> = {
 
 /** The link's tables. */
 export class LinkQueries {
-  readonly #grant: StatementSync;
-  readonly #grants: StatementSync;
-  readonly #saveGrant: StatementSync;
-  readonly #useGrant: StatementSync;
-  readonly #dropGrant: StatementSync;
-  readonly #peer: StatementSync;
-  readonly #peers: StatementSync;
-  readonly #savePeer: StatementSync;
-  readonly #dropPeer: StatementSync;
+  readonly #pair: StatementSync;
+  readonly #pairs: StatementSync;
+  readonly #holding: StatementSync;
+  readonly #savePair: StatementSync;
+  readonly #usePair: StatementSync;
+  readonly #dropPair: StatementSync;
+  readonly #dropHeld: StatementSync;
   readonly #enqueue: StatementSync;
   readonly #waiting: StatementSync;
+  readonly #waitingFor: StatementSync;
   readonly #notice: StatementSync;
   readonly #settle: StatementSync;
   readonly #attempt: StatementSync;
   readonly #setWork: StatementSync;
   readonly #work: StatementSync;
-  readonly #linked: StatementSync;
 
   constructor(db: DatabaseSync) {
-    this.#linked = db.prepare(`SELECT
-      EXISTS (SELECT 1 FROM linkGrants, json_each(linkGrants.projects) WHERE issuer = :self AND json_each.value = :project) AS grants,
-      EXISTS (SELECT 1 FROM linkPeers, json_each(linkPeers.projects) WHERE self = :self AND json_each.value = :project) AS peers,
-      EXISTS (SELECT 1 FROM linkNotices WHERE self = :self AND project = :project AND answer IS NULL) AS notices`);
-    this.#grant = db.prepare('SELECT * FROM linkGrants WHERE tokenHash = ? AND issuer = ?');
-    this.#grants = db.prepare('SELECT * FROM linkGrants WHERE issuer = ? ORDER BY usedAt DESC, createdAt DESC');
-    this.#saveGrant = db.prepare(`INSERT INTO linkGrants (tokenHash, issuer, sender, machine, login, projects, secret, createdAt, usedAt)
-      VALUES (:tokenHash, :issuer, :sender, :machine, :login, :projects, :secret, :createdAt, :usedAt)`);
-    this.#useGrant = db.prepare('UPDATE linkGrants SET usedAt = ? WHERE tokenHash = ?');
-    this.#dropGrant = db.prepare('DELETE FROM linkGrants WHERE issuer = ? AND sender = ?');
-    this.#peer = db.prepare('SELECT * FROM linkPeers WHERE self = ? AND manager = ?');
-    this.#peers = db.prepare('SELECT * FROM linkPeers WHERE self = ? ORDER BY pairedAt');
-    this.#savePeer = db.prepare(`INSERT INTO linkPeers (self, manager, address, token, secret, projects, pairedAt) VALUES (:self, :manager, :address, :token, :secret, :projects, :pairedAt)
-      ON CONFLICT (self, manager) DO UPDATE SET address = excluded.address, token = excluded.token, secret = excluded.secret, projects = excluded.projects, pairedAt = excluded.pairedAt`);
-    this.#dropPeer = db.prepare('DELETE FROM linkPeers WHERE self = :self AND manager = :manager AND (:token IS NULL OR token = :token)');
+    this.#pair = db.prepare('SELECT * FROM linkPairs WHERE self = ? AND peer = ?');
+    this.#pairs = db.prepare('SELECT * FROM linkPairs WHERE self = ? ORDER BY pairedAt');
+    this.#holding = db.prepare('SELECT * FROM linkPairs WHERE self = ? AND tokenHash = ?');
+    this.#savePair = db.prepare(`INSERT INTO linkPairs (self, peer, machine, token, tokenHash, secret, pairedAt, usedAt) VALUES (:self, :peer, :machine, :token, :tokenHash, :secret, :pairedAt, :usedAt)
+      ON CONFLICT (self, peer) DO UPDATE SET machine = excluded.machine, token = excluded.token, tokenHash = excluded.tokenHash, secret = excluded.secret, pairedAt = excluded.pairedAt, usedAt = excluded.usedAt`);
+    this.#usePair = db.prepare('UPDATE linkPairs SET usedAt = ? WHERE self = ? AND peer = ?');
+    this.#dropPair = db.prepare('DELETE FROM linkPairs WHERE self = :self AND peer = :peer AND (:token IS NULL OR token = :token)');
+    this.#dropHeld = db.prepare('DELETE FROM linkPairs WHERE self = ? AND tokenHash = ? AND machine = ?');
     this.#enqueue = db.prepare(`INSERT INTO linkNotices (requestId, self, project, source, sourceKey, url, key, createdAt)
       VALUES (:requestId, :self, :project, :source, :sourceKey, :url, :key, :createdAt)`);
     this.#waiting = db.prepare('SELECT * FROM linkNotices WHERE self = ? AND answer IS NULL ORDER BY createdAt, requestId');
+    this.#waitingFor = db.prepare('SELECT EXISTS (SELECT 1 FROM linkNotices WHERE self = ? AND project = ? AND answer IS NULL) AS waiting');
     this.#notice = db.prepare('SELECT * FROM linkNotices WHERE requestId = ?');
     this.#settle = db.prepare('UPDATE linkNotices SET answer = ?, answeredAt = ?, lastError = NULL WHERE requestId = ? AND answer IS NULL');
     this.#attempt = db.prepare('UPDATE linkNotices SET attempts = attempts + 1, lastError = ? WHERE requestId = ? AND answer IS NULL');
@@ -120,63 +96,47 @@ export class LinkQueries {
     this.#work = db.prepare('SELECT environment FROM ticketWork WHERE ticketId = ?');
   }
 
-  /** The grant `issuer` gave whose token has this SHA-256, or null. */
-  /**
-   * Which of environment `self`'s link rows name `project`: a grant or a pairing that covers it, or a notice for it still waiting for its
-   * answer; rows a copied store keeps under the original's ID do not count.
-   */
-  naming(self: string, project: string): ('grants' | 'peers' | 'notices')[] {
-    const row = this.#linked.get({ self, project }) as Record<'grants' | 'peers' | 'notices', number>;
-
-    return (['grants', 'peers', 'notices'] as const).filter((kind) => row[kind] === 1);
+  /** Whether a notice of environment `self` for `project` still waits for its answer; notices a copied store keeps under the original's ID do not count. */
+  noticeWaits(self: string, project: string): boolean {
+    return (this.#waitingFor.get(self, project) as { waiting: number }).waiting === 1;
   }
 
-  grant(issuer: string, tokenHash: string): LinkGrant | null {
-    const row = this.#grant.get(tokenHash, issuer);
+  /** `self`'s pairing with `peer`, or null. */
+  pair(self: string, peer: string): LinkPair | null {
+    const row = this.#pair.get(self, peer);
 
-    return row === undefined ? null : readRow('linkGrants', GRANT, row);
-  }
-
-  /** Every grant `issuer` gave, the one used last first. */
-  grants(issuer: string): LinkGrant[] {
-    return this.#grants.all(issuer).map((row) => readRow('linkGrants', GRANT, row));
-  }
-
-  /** Stores a grant, replacing the sender's earlier one, so a new pairing ends the old token. */
-  saveGrant(grant: LinkGrant): void {
-    this.#dropGrant.run(grant.issuer, grant.sender);
-    this.#saveGrant.run({ ...grant, projects: JSON.stringify(grant.projects) });
-  }
-
-  useGrant(tokenHash: string, at: number): void {
-    this.#useGrant.run(at, tokenHash);
-  }
-
-  /** Forgets the grant `issuer` gave the sender; answers whether it had one. */
-  dropGrant(issuer: string, sender: string): boolean {
-    return Number(this.#dropGrant.run(issuer, sender).changes) > 0;
-  }
-
-  /** `self`'s pairing with the managing environment `manager`, or null. */
-  peer(self: string, manager: string): LinkPeer | null {
-    const row = this.#peer.get(self, manager);
-
-    return row === undefined ? null : readRow('linkPeers', PEER, row);
+    return row === undefined ? null : readRow('linkPairs', PAIR, row);
   }
 
   /** `self`'s pairings, oldest first. */
-  peers(self: string): LinkPeer[] {
-    return this.#peers.all(self).map((row) => readRow('linkPeers', PEER, row));
+  pairs(self: string): LinkPair[] {
+    return this.#pairs.all(self).map((row) => readRow('linkPairs', PAIR, row));
   }
 
-  /** Keeps a pairing, replacing an earlier one with the same managing environment. */
-  savePeer(peer: LinkPeer): void {
-    this.#savePeer.run({ ...peer, projects: JSON.stringify(peer.projects) });
+  /** `self`'s pairing whose peer presents the token with this SHA-256, or null. */
+  holding(self: string, tokenHash: string): LinkPair | null {
+    const row = this.#holding.get(self, tokenHash);
+
+    return row === undefined ? null : readRow('linkPairs', PAIR, row);
   }
 
-  /** Forgets `self`'s pairing with `manager`; with `token`, only while the pairing still holds that token, so a newer pairing stays. */
-  dropPeer(self: string, manager: string, token: string | null = null): boolean {
-    return Number(this.#dropPeer.run({ self, manager, token }).changes) > 0;
+  /** Keeps a pairing, replacing an earlier one with the same peer, so a new pairing ends the old tokens. */
+  savePair(pair: LinkPair): void {
+    this.#savePair.run({ ...pair });
+  }
+
+  usePair(self: string, peer: string, at: number): void {
+    this.#usePair.run(at, self, peer);
+  }
+
+  /** Forgets `self`'s pairing with `peer`; with `token`, only while the pairing still holds that token, so a newer pairing stays. */
+  dropPair(self: string, peer: string, token: string | null = null): boolean {
+    return Number(this.#dropPair.run({ self, peer, token }).changes) > 0;
+  }
+
+  /** Forgets the pairing whose peer presents the token with this SHA-256 from `machine`; answers whether there was one. */
+  dropHeld(self: string, tokenHash: string, machine: string): boolean {
+    return Number(this.#dropHeld.run(self, tokenHash, machine).changes) > 0;
   }
 
   /** Queues a notice of `self` under its request ID. */

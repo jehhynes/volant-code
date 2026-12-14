@@ -13,7 +13,7 @@ import type { Handlers } from '../settingsView.js';
 function devicesFields(): Section[] {
   return [
     { heading: 'Paired devices', block: 'devices', fields: [] },
-    { heading: 'Environments that reach this one', block: 'links', fields: [] },
+    { heading: 'Environments', block: 'links', fields: [] },
     { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale'), declaredAt(WEB_FIELDS, 'web', 'autoPair')] },
     { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'allowedHosts'), declaredAt(WEB_FIELDS, 'web', 'allowedLogins')] },
   ];

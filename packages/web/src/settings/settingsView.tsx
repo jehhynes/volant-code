@@ -13,7 +13,7 @@ import { BrowserBlock } from './pages/browser.js';
 import { HARNESSES_PAGE, HarnessCard, HarnessHead } from './pages/harnesses.js';
 import { isPhone } from '../shell/layout.js';
 import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
-import { LinksBlock, type LinkState } from './pages/links.js';
+import { CodeEntry, codeFrom, ErrorLine, LinksBlock, type LinkState } from './pages/links.js';
 import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
 import { PluginsBlock } from './pages/plugins.js';
@@ -98,26 +98,24 @@ export interface Handlers {
   cancelDeviceName(): void;
   /** Turns a device on or off, by its ID. */
   enableDevice(id: string, enabled: boolean): void;
-  /** Devices' Pair an environment…: a new link code. */
+  /** Devices' Pair an environment…: shows its panel with a new link code, or hides it. */
   pairEnvironment(): void;
-  /** Hides the link code Pair an environment… showed. */
-  closeLinkCode(): void;
-  /** Ends another environment's pairing, by its ID. */
-  revokeEnvironment(environment: string): void;
-  /** The link code typed on a project's page. */
-  typeLinkCode(project: string, text: string): void;
-  /** Pairs with the environment that manages the project, by the code typed. */
-  pairWith(project: string): void;
-  forgetPairing(project: string): void;
-  /** Lists the links again, after a read that failed. */
-  reloadLinks(): void;
-  /** Shows Pair with an environment…'s address and code. */
-  openPairAt(): void;
-  typePairAt(field: 'address' | 'code', text: string): void;
-  /** Pairs with the environment at the address typed, by the code typed. */
+  /** A new link code in Pair an environment…'s panel, after the last expired. */
+  newLinkCode(): void;
+  closePair(): void;
+  typePair(field: 'address' | 'code', text: string): void;
+  /** Pairs with the environment at the address typed in the panel, by the code typed. */
   pairAt(): void;
-  cancelPairAt(): void;
-  /** Forgets this environment's pairing with another, by its ID. */
+  /** The code typed in a project's Managing environment row or Join row. */
+  typeLinkCode(project: string, text: string): void;
+  /** Pairs with the project's managing environment, at the address `managedBy` names, by the code typed. */
+  pairManager(project: string): void;
+  /** Pairs with a joinable project's managing environment by the code typed, then joins the project. */
+  pairAndJoin(project: string): void;
+  cancelJoin(): void;
+  /** Lists the pairings again, after a read that failed. */
+  reloadLinks(): void;
+  /** Ends this environment's pairing with another, by its ID, on both sides. */
   forgetEnvironment(environment: string): void;
   /** Makes a file a colour scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
@@ -604,8 +602,11 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
   );
 }
 
-/** New project's Join: each project another environment runs, its key and managing machine, and Join, which names that machine as its manager. */
-function JoinBlock({ joins, on }: { joins: readonly ProjectJoin[]; on: Handlers }) {
+/**
+ * New project's Join: each project another environment runs, its key and managing machine, and Join, which names that machine as its manager.
+ * While this environment is not paired with that machine, Join opens the code that pairs them in the row, and Pair and join does both.
+ */
+function JoinBlock({ joins, links, on }: { joins: readonly ProjectJoin[]; links: LinkState; on: Handlers }) {
   return (
     <>
       {joins.map((one) => (
@@ -616,9 +617,16 @@ function JoinBlock({ joins, on }: { joins: readonly ProjectJoin[]; on: Handlers 
               <code>{one.key}</code>, managed by {one.machine}
             </span>
           </div>
-          <button type="button" class="dialog-button" data-action="join-project" onClick={() => on.button({ command: 'join-project', label: 'Join', argument: one.key })}>
-            Join
-          </button>
+          {links.joining === one.key ? (
+            <div class="join-row-pair">
+              <CodeEntry label={codeFrom(one.machine)} value={links.typed[one.key] ?? ''} busy={links.busy} go="Pair and join" type={(text) => on.typeLinkCode(one.key, text)} press={() => on.pairAndJoin(one.key)} cancel={on.cancelJoin} />
+              <ErrorLine error={links.error} />
+            </div>
+          ) : (
+            <button type="button" class="dialog-button" data-action="join-project" disabled={links.busy} onClick={() => on.button({ command: 'join-project', label: 'Join', argument: one.key })}>
+              Join
+            </button>
+          )}
         </div>
       ))}
     </>
@@ -651,9 +659,9 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
         <div class="settings-card">
           {rows}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} relays={(view.links.view?.paired.length ?? 0) > 0} on={on} /> : null}
-          {section.block === 'links' ? <LinksBlock links={view.links} on={on} name={(key) => projectLook(state, key).name} /> : null}
+          {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
-          {section.block === 'join' ? <JoinBlock joins={joinable(state)} on={on} /> : null}
+          {section.block === 'join' ? <JoinBlock joins={joinable(state)} links={view.links} on={on} /> : null}
           {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}

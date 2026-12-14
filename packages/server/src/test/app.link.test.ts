@@ -4,7 +4,7 @@ import { request } from 'node:http';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Exec } from '@volant/domain/contract/harness';
-import { LINK_CODE, LINK_PAIR_AT, LINK_PAIR_WITH, LINK_REVOKE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import { DEVICE_ENABLE } from '@volant/shared/routes/deviceRoutes';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import { deviceRoutes } from '../access/deviceRoutes.js';
@@ -28,19 +28,30 @@ const URL7 = 'https://github.com/o/r/issues/7';
 const KEY = 'I:A';
 const TICKET = { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: URL7 };
 
-/** Answers the server's Node.js check and `tailscale whois` on the laptop's address. */
-const withWhois: Exec = async (file, args, options) =>
-  file.endsWith('tailscale') && args.join(' ') === 'whois --json 100.64.0.2'
-    ? { code: 0, stdout: JSON.stringify({ Node: { Name: 'laptop.example.ts.net.', Tags: [] }, UserProfile: { LoginName: 'alex@example.com' } }), stderr: '', missing: false, timedOut: false }
-    : noCli(file, args, options);
+/** Answers the server's Node.js check and `tailscale whois` on the laptop's address (100.64.0.2) and the desk's (100.64.0.5). */
+const withWhois: Exec = async (file, args, options) => {
+  const machine = file.endsWith('tailscale') ? { 'whois --json 100.64.0.2': 'laptop', 'whois --json 100.64.0.5': 'desk' }[args.join(' ')] : undefined;
 
-/** Posts as `tailscale serve` on the desk would deliver a call from the laptop, to the managing environment's page port. */
-function servePost(port: () => number): LinkPost {
+  return machine === undefined ? noCli(file, args, options) : { code: 0, stdout: JSON.stringify({ Node: { Name: `${machine}.example.ts.net.`, Tags: [] }, UserProfile: { LoginName: 'alex@example.com' } }), stderr: '', missing: false, timedOut: false };
+};
+
+/**
+ * Posts as `tailscale serve` on the machine a URL names would deliver a call from `from`'s address: to that machine's page port, which
+ * `ports` gives by host. A host it does not give cannot be reached.
+ */
+function servePost(ports: Record<string, () => number>, from = '100.64.0.2'): LinkPost {
   return (url, body) =>
     new Promise<LinkResponse>((resolve, reject) => {
       const target = new URL(url);
+      const port = ports[target.host];
+
+      if (port === undefined) {
+        reject(new Error(`connect ECONNREFUSED ${target.host}`));
+        return;
+      }
+
       const outgoing = request(
-        { host: '127.0.0.1', port: port(), method: 'POST', path: target.pathname, headers: { Host: target.host, 'Content-Type': 'application/json', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'X-Forwarded-Host': target.host, 'Tailscale-User-Login': 'alex@example.com' } },
+        { host: '127.0.0.1', port: port(), method: 'POST', path: target.pathname, headers: { Host: target.host, 'Content-Type': 'application/json', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': from, 'X-Forwarded-Host': target.host, 'Tailscale-User-Login': 'alex@example.com' } },
         (response) => {
           let text = '';
 
@@ -56,19 +67,22 @@ function servePost(port: () => number): LinkPost {
 }
 
 describe('two environments', () => {
-  it('pair through the page commands, and a notice from the laptop removes the desk work item that never started', async () => {
+  it('pair once, call each other both ways, and Forget on either side ends the pairing on both, the other side offline too', async () => {
     const source = (assigned: boolean) => ({ name: 'github', poll: async () => ({ tickets: assigned ? [{ ...TICKET, sourceId: null, assigned: true, pool: false, sortAt: null, enteredAt: null }] : [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { ...TICKET, open: true }, assignmentKey: KEY, assigned: true }) });
+    // Which machines' serve answers: a machine left out is offline.
+    const ports: Record<string, () => number> = {};
 
     // The desk manages the project and polls issue #7, which is assigned.
     writeSettings({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
-    const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(true) }) } });
+    const desk = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(true) }) }, linkPost: servePost(ports, '100.64.0.5') });
 
     closers.push(() => desk.close());
 
-    const http = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: desk.routes, page: desk.page!, conversation: desk.conversation!, windowClosed: desk.windowClosed! });
+    const deskHttp = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: desk.routes, page: desk.page!, conversation: desk.conversation!, windowClosed: desk.windowClosed! });
 
-    closers.push(() => http.close());
+    closers.push(() => deskHttp.close());
+    ports['desk.example.ts.net'] = () => deskHttp.port;
     await toggleSource(desk, { name: 'github', enabled: true });
 
     const deskId = desk.store.environment.get()!.id;
@@ -76,42 +90,66 @@ describe('two environments', () => {
 
     await until(() => (desk.store.work.workItemsForTicket(ticketId).length === 1 ? true : null));
 
-    // The laptop runs the project, which the desk manages.
+    // The laptop runs the project, which the desk manages, and gives pairing codes to the environments paired with it.
     const laptopHome = tempHome();
 
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } }, web: { allowedHosts: ['laptop.example.ts.net'], allowedLogins: ['alex@example.com'], autoPair: true } }));
 
-    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
+    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(ports) });
 
     closers.push(() => laptop.close());
+
+    const laptopHttp = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: laptop.routes, page: laptop.page!, conversation: laptop.conversation!, windowClosed: laptop.windowClosed! });
+
+    closers.push(() => laptopHttp.close());
+    ports['laptop.example.ts.net'] = () => laptopHttp.port;
 
     const laptopId = laptop.store.environment.get()!.id;
 
     expect(laptopId).not.toBe(deskId);
-    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { grants: [], peers: [{ project: 'acme', name: 'ACME', manager: deskId, address: 'https://desk.example.ts.net', paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } });
+    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { paired: [] } });
 
     // A notice queued before the pairing waits for it.
     const requestId = 'r-7';
 
     laptop.store.link.enqueue({ requestId, self: laptopId, project: 'acme', source: 'github', sourceKey: '7', url: URL7, key: KEY, createdAt: Date.now() });
 
+    // One code from the desk pairs both ways.
     const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string } };
 
     expect(code.status).toBe(200);
-    expect(await routeOf(laptop, LINK_PAIR_WITH.path)({ project: 'acme', code: code.body.code })).toMatchObject({ status: 200, body: { peers: [expect.objectContaining({ project: 'acme', manager: deskId, paired: true })] } });
+    expect(await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code, manager: deskId })).toMatchObject({ status: 200, body: { paired: [{ environment: deskId, machine: 'desk.example.ts.net' }] } });
+    expect(await routeOf(desk, LINKS.path)({})).toMatchObject({ status: 200, body: { paired: [{ environment: laptopId, machine: 'laptop.example.ts.net' }] } });
 
-    // Pairing sends the waiting notice, which the desk applies.
+    // The laptop calls the desk: pairing sends the waiting notice, which the desk applies.
     await until(() => laptop.store.link.notice(requestId)?.answer ?? null);
     expect(JSON.parse(laptop.store.link.notice(requestId)!.answer!)).toEqual({ answer: 'applied' });
     expect([desk.store.work.workItemsForTicket(ticketId), desk.store.link.ticketWork(ticketId), desk.store.work.ticket(ticketId)?.claimKey]).toEqual([[], laptopId, KEY]);
 
-    // The desk lists the laptop's grant beside its devices and revokes it.
-    expect(await routeOf(desk, LINKS.path)({})).toMatchObject({ status: 200, body: { grants: [expect.objectContaining({ environment: laptopId, machine: 'laptop.example.ts.net' })] } });
-    expect(await routeOf(desk, LINK_REVOKE.path)({ environment: laptopId })).toEqual({ status: 200, body: { revoked: 1 } });
-    expect(await routeOf(desk, LINKS.path)({})).toMatchObject({ status: 200, body: { grants: [] } });
+    // The desk calls the laptop: a page signed in to the desk gets a pairing code from the laptop for its device.
+    const at = { host: 'desk.example.ts.net', login: 'alex@example.com', origin: 'https://desk.example.ts.net' } as const;
+    const phone = desk.page!.access.exchangeCode(desk.page!.access.pair('desk.example.ts.net').code, undefined, at, 'Android · Chrome')!;
+    const pageKey = desk.page!.opened(true, createHash('sha256').update(phone).digest('hex'));
+
+    expect(await routeOf(desk, PAGE_PAIR_CODE.path)({ pageKey, environment: laptopId })).toEqual({ status: 200, body: { code: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/) } });
+
+    // Forget on the desk ends the pairing on both sides.
+    expect(await routeOf(desk, LINK_FORGET_ENVIRONMENT.path)({ environment: laptopId })).toEqual({ status: 200, body: { paired: [] } });
+    expect(await routeOf(laptop, LINKS.path)({})).toEqual({ status: 200, body: { paired: [] } });
+
+    // Paired again, Forget on the laptop while the desk is offline ends the laptop's side; the desk drops its own at its next call.
+    const again = (await routeOf(desk, LINK_CODE.path)({})) as { body: { code: string } };
+
+    expect((await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: again.body.code })).status).toBe(200);
+    delete ports['desk.example.ts.net'];
+    expect(await routeOf(laptop, LINK_FORGET_ENVIRONMENT.path)({ environment: deskId })).toEqual({ status: 200, body: { paired: [] } });
+    expect(desk.store.link.pairs(deskId)).toHaveLength(1);
+    ports['desk.example.ts.net'] = () => deskHttp.port;
+    expect(await routeOf(desk, PAGE_PAIR_CODE.path)({ pageKey, environment: laptopId })).toEqual({ status: 409, body: { error: 'This environment holds no pairing with that environment. Pair again.' } });
+    expect(await routeOf(desk, LINKS.path)({})).toEqual({ status: 200, body: { paired: [] } });
   });
 
   it("start a desk ticket on the laptop through the page's start-ticket, whose notice removes the desk work item, answer a repeat with the same work item, and hold the desk's automatic start when the ticket returns", async () => {
@@ -160,7 +198,7 @@ describe('two environments', () => {
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
     writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
-    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
+    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost({ 'desk.example.ts.net': () => http.port }) });
 
     closers.push(() => laptop.close());
     await toggleSource(laptop, { name: 'github', enabled: true });
@@ -168,7 +206,7 @@ describe('two environments', () => {
     const laptopId = laptop.store.environment.get()!.id;
     const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string } };
 
-    expect((await routeOf(laptop, LINK_PAIR_WITH.path)({ project: 'acme', code: code.body.code })).status).toBe(200);
+    expect((await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code, manager: deskId })).status).toBe(200);
 
     // The page sends the laptop the desk row's ticket with the playbook chosen; the laptop makes its work item and tells the desk.
     const start = { opId: 'r-1', project: 'acme', source: 'github', kind: 'github', sourceKey: '7', url: URL7, shown: 'dev:develop', playbook: 'dev:develop', guidance: 'Mind the cache' };
@@ -227,17 +265,16 @@ describe('two environments', () => {
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
     writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({}));
 
-    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli }, linkPost: servePost(() => http.port) });
+    const laptop = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli }, linkPost: servePost({ 'desk.example.ts.net': () => http.port }) });
 
     closers.push(() => laptop.close());
 
     const laptopId = laptop.store.environment.get()!.id;
 
-    // The laptop pairs with the desk by its address, outside any project.
-    const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string; projects: string[] } };
+    // The laptop pairs with the desk by its address.
+    const code = (await routeOf(desk, LINK_CODE.path)({})) as { status: number; body: { code: string } };
 
-    expect(code).toMatchObject({ status: 200, body: { projects: [] } });
-    expect(await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code })).toMatchObject({ status: 200, body: { paired: [{ environment: deskId, address: 'https://desk.example.ts.net', projects: [] }] } });
+    expect(await routeOf(laptop, LINK_PAIR_AT.path)({ address: 'desk.example.ts.net', code: code.body.code })).toMatchObject({ status: 200, body: { paired: [{ environment: deskId, machine: 'desk.example.ts.net' }] } });
 
     // A phone signed in to the laptop's page asks the laptop for a code from the desk.
     const at = { host: 'laptop.example.ts.net', login: 'alex@example.com', origin: 'https://laptop.example.ts.net' } as const;
@@ -298,5 +335,14 @@ describe('two environments', () => {
     expect(desk.store.access.pageSession(signIn)?.enabled).toBe(false);
     expect((await pairPage({ code: desk.page!.access.pair('desk.example.ts.net').code }, paired.cookie)).status).toBe(200);
     expect(desk.store.access.pageSession(signIn)).toBeNull();
+
+    // Another relayed sign-in, then Forget on the laptop: nothing checks that device any more, so the desk's own switch decides it.
+    const kept = await pairPage({ code: await relayed() });
+    const keptId = createHash('sha256').update(kept.cookie.split('=')[1]!).digest('hex').slice(0, 8);
+
+    expect(await enable.answer({ id: keptId, enabled: false }, { key: 'k', remote: false })).toMatchObject({ status: 409 });
+    expect(await routeOf(laptop, LINK_FORGET_ENVIRONMENT.path)({ environment: deskId })).toEqual({ status: 200, body: { paired: [] } });
+    expect(desk.store.link.pairs(deskId)).toEqual([]);
+    expect(await enable.answer({ id: keptId, enabled: false }, { key: 'k', remote: false })).toEqual({ status: 200, body: { enabled: false } });
   });
 });

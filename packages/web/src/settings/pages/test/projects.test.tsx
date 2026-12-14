@@ -309,69 +309,110 @@ describe("Settings › a project's General page", () => {
     expect(texts('.settings-nav-entry .settings-nav-label')).not.toContain('General');
   });
 
-  it('pairs a project managed elsewhere by a code from its managing environment, shows its waiting notices, and forgets the pairing', async () => {
-    const peer = { project: 'acme-storefront', name: 'ACME Storefront', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 2, waitingSince: null, lastError: null };
+  it('shows Not paired on the Managing environment row while this environment is not paired with it, and pairs there by its code', async () => {
+    const pairing = { environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 1, usedAt: 1 };
 
-    links['links'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
+    links['links'] = { status: 200, body: { paired: [] } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
     await projectPage('acme-storefront');
 
-    const block = () => host.querySelector('[data-key="settings-project-pairing"]')!;
+    const row = () => host.querySelector('[data-key="settings-project-manager"]')!;
 
     expect(posts.filter((one) => one.name === 'links')).toHaveLength(1);
-    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Identity');
-    // Not paired and the waiting notices ask for action, in the warning colour; the address is the row's help.
-    expect([...block().querySelectorAll('.settings-value-text.warning')].map((one) => one.textContent)).toEqual(['Not paired', '2 notices wait.']);
-    expect(help('settings-project-pairing')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. Work started here still runs; the notices that tell it wait for the pairing.`);
+    // Not paired asks for action, in the warning colour, with the code from that machine.
+    expect([...row().querySelectorAll('.settings-value-text.warning')].map((one) => one.textContent)).toEqual(['Not paired']);
+    expect(row().querySelector('input')?.getAttribute('aria-label')).toBe("Code from laptop's Settings › Devices › Pair an environment…");
+    expect(host.querySelector('[data-key="settings-project-pairing"]')).toBeNull();
 
     // A refused code says why and keeps what was typed.
-    const box = block().querySelector<HTMLInputElement>('input')!;
+    const box = row().querySelector<HTMLInputElement>('input')!;
 
     box.value = 'abcd-efgh';
     box.dispatchEvent(new Event('input', { bubbles: true }));
-    links['link-pair'] = { status: 409, body: { error: 'That code is wrong or has expired.' } };
+    links['link-pair-at'] = { status: 409, body: { error: 'That code is wrong or has expired.' } };
     press('Pair');
     await vi.advanceTimersByTimeAsync(0);
-    expect(posts.filter((one) => one.name === 'link-pair').map((one) => one.body)).toEqual([{ project: 'acme-storefront', code: 'abcd-efgh' }]);
-    expect(block().querySelector('.settings-error')?.textContent).toBe('That code is wrong or has expired.');
-    expect(block().querySelector<HTMLInputElement>('input')?.value).toBe('abcd-efgh');
+    expect(posts.filter((one) => one.name === 'link-pair-at').map((one) => one.body)).toEqual([{ address: OTHER.address, code: 'abcd-efgh', manager: OTHER.id }]);
+    expect(row().querySelector('.settings-error')?.textContent).toBe('That code is wrong or has expired.');
+    expect(row().querySelector<HTMLInputElement>('input')?.value).toBe('abcd-efgh');
 
-    links['link-pair'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }], paired: [] } };
-    links['links'] = { status: 200, body: { grants: [], peers: [{ ...peer, paired: true, waiting: 0 }], paired: [] } };
+    links['link-pair-at'] = { status: 200, body: { paired: [pairing] } };
+    links['links'] = { status: 200, body: { paired: [pairing] } };
     press('Pair');
     await vi.advanceTimersByTimeAsync(0);
-    expect([value('settings-project-pairing'), help('settings-project-pairing'), block().querySelector('.warning')]).toEqual(['Paired', `Environment ${OTHER.id} at ${OTHER.address}, which is told of the work started here.`, null]);
-    expect(block().querySelector('.settings-error')).toBeNull();
+    expect([value('settings-project-manager'), row().querySelector('.warning'), row().querySelector('input'), row().querySelector('.settings-error')]).toEqual(['laptop', null, null, null]);
     // Pairing changes nothing in settings.json.
     expect(host.querySelector('.settings-bar')).toBeNull();
 
-    links['link-forget'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
-    links['links'] = { status: 200, body: { grants: [], peers: [peer], paired: [] } };
-    press('Forget pairing');
+    // The other side's Forget shows on the next visit, which lists the pairings again.
+    links['links'] = { status: 200, body: { paired: [] } };
+    shown!.open('devices');
     await vi.advanceTimersByTimeAsync(0);
-    expect(posts.filter((one) => one.name === 'link-forget').map((one) => one.body)).toEqual([{ project: 'acme-storefront' }]);
-    expect(block().querySelector('input')).not.toBeNull();
+    await projectPage('acme-storefront');
+    expect([...row().querySelectorAll('.settings-value-text.warning')].map((one) => one.textContent)).toEqual(['Not paired']);
   });
 
   it('shows no pairing on a project this environment manages', async () => {
+    links['links'] = { status: 200, body: { paired: [] } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: HERE.id } } } });
     await projectPage('acme-storefront');
 
-    expect(host.querySelector('[data-key="settings-project-pairing"]')).toBeNull();
+    expect(host.querySelector('[data-key="settings-project-manager"] .warning')).toBeNull();
   });
 
-  it('says why the pairing could not be read and reads it again on Try again', async () => {
+  it('says why the pairings could not be read and reads them again on Try again', async () => {
     links['links'] = { status: 500, body: { error: 'The store is busy.' } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
     await projectPage('acme-storefront');
 
-    const block = () => host.querySelector('[data-key="settings-project-pairing"]')!;
+    const row = () => host.querySelector('[data-key="settings-project-manager"]')!;
 
-    expect(block().querySelector('.settings-error')?.textContent).toBe('The store is busy.');
-    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme-storefront', name: 'ACME Storefront', manager: OTHER.id, address: OTHER.address, paired: true, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
+    expect(row().querySelector('.settings-error')?.textContent).toBe('The store is busy.');
+    links['links'] = { status: 200, body: { paired: [] } };
     press('Try again');
     await vi.advanceTimersByTimeAsync(0);
-    expect(value('settings-project-pairing')).toBe('Paired');
+    expect([...row().querySelectorAll('.warning')].map((one) => one.textContent)).toEqual(['Not paired']);
+  });
+
+  it('joins a project whose managing environment is paired at once, and pairs first in the Join row when it is not', async () => {
+    const reached = (address: string, id: string, own = false) => ({ environment: { address, own }, link: { id: () => id, connected: () => true } });
+    const header = (key: string, name: string) => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: { key, name, managedBy: null } });
+    const headers: Record<string, ReturnType<typeof header>> = { [OTHER.address]: header('acme-storefront', 'ACME Storefront'), 'https://desk.example.ts.net': header('harbor', 'Harbor') };
+    const catalog = projectJoins({ all: () => [reached(HERE.address, HERE.id, true), reached(OTHER.address, OTHER.id), reached('https://desk.example.ts.net', 'desk-id')] }, (address) => headers[address] ?? null);
+
+    links['links'] = { status: 200, body: { paired: [{ environment: 'desk-id', machine: 'desk.example.ts.net', pairedAt: 1, usedAt: 1 }] } };
+    await open({}, HERE, true, [], { catalog: () => catalog });
+    entry('+ New project').click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const join = (key: string) => host.querySelector(`.join-row[data-key="${key}"]`)!;
+
+    // The laptop is not paired: Join asks for its code in the row, and Cancel puts Join back.
+    join('acme-storefront').querySelector<HTMLButtonElement>('[data-action="join-project"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(join('acme-storefront').querySelector('input')?.getAttribute('aria-label')).toBe("Code from laptop's Settings › Devices › Pair an environment…");
+    press('Cancel');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(join('acme-storefront').querySelector('input')).toBeNull();
+    join('acme-storefront').querySelector<HTMLButtonElement>('[data-action="join-project"]')!.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    // A code for another environment is refused, and the row stays open, joining nothing.
+    const box = join('acme-storefront').querySelector<HTMLInputElement>('input')!;
+
+    box.value = 'ABCD-EFGH';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    links['link-pair-at'] = { status: 409, body: { error: `laptop.example.ts.net is environment desk-id, not ${OTHER.id}.` } };
+    press('Pair and join');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(posts.filter((one) => one.name === 'link-pair-at').map((one) => one.body)).toEqual([{ address: OTHER.address, code: 'ABCD-EFGH', manager: OTHER.id }]);
+    expect([join('acme-storefront').querySelector('.settings-error')?.textContent, host.querySelector('.settings-bar')]).toEqual([`laptop.example.ts.net is environment desk-id, not ${OTHER.id}.`, null]);
+
+    links['link-pair-at'] = { status: 200, body: { paired: [{ environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 2, usedAt: 2 }] } };
+    press('Pair and join');
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: OTHER.id, address: OTHER.address } } });
+    expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
   });
 
   it("gives a new repository and a new playbook the project, and keeps a playbook's project through an edit", async () => {
@@ -509,35 +550,6 @@ describe("Settings › a project's General page", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(posts.map((one) => one.name)).toContain('page-settings-save');
     expect(posts.map((one) => one.name)).not.toContain('settings-project-remove');
-  });
-
-  it("saves unsaved changes before Pair, and says why nothing paired when the save is refused", async () => {
-    links['links'] = { status: 200, body: { grants: [], peers: [{ project: 'acme', name: 'ACME', manager: OTHER.id, address: OTHER.address, paired: false, waiting: 0, waitingSince: null, lastError: null }], paired: [] } };
-    await open({ projects: { acme: { name: 'ACME', managedBy: OTHER } } });
-    await projectPage('acme');
-
-    const name = host.querySelector<HTMLInputElement>('[data-path="projects.acme.name"] input')!;
-
-    name.value = 'ACME Shop';
-    name.dispatchEvent(new Event('input', { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(host.querySelector('[data-key="settings-project-pairing"] .settings-help-popover')?.textContent).toContain('Pair saves your changes first.');
-
-    const code = host.querySelector<HTMLInputElement>('[data-key="settings-project-pairing"] input')!;
-
-    code.value = 'ABCD-EFGH';
-    code.dispatchEvent(new Event('input', { bubbles: true }));
-    links['page-settings-save'] = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } };
-    press('Pair');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(posts.map((one) => one.name)).not.toContain('link-pair');
-    expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after the editor read it. Discard your changes to load it.']);
-
-    links['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
-    links['link-pair'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
-    press('Pair');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(posts.map((one) => one.name).filter((one) => one === 'page-settings-save' || one === 'link-pair')).toEqual(['page-settings-save', 'page-settings-save', 'link-pair']);
   });
 
   describe("Settings' project picker", () => {

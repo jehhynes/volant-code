@@ -18,7 +18,7 @@ export interface PageAppDeps {
   /** The page's sign-ins, when the caller made them (`newPageAccess`); made here without. */
   pageAccess?: PageAccess;
   /** The machine name of the environment whose relay gave a sign-in, which Devices names. */
-  relayedBy?(environment: string): string;
+  relayedBy?(environment: string): string | null;
   /** Takes the router's way to end a sign-in's open pages, for sign-ins ended outside a page route. */
   attachEndSignIn?(end: (signIn: string) => void): void;
   /** The link routes other environments call; none without it. */

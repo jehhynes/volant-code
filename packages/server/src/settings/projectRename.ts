@@ -36,7 +36,6 @@ export function renamedSettings(value: Json, from: string, to: string): Json {
 }
 
 /** What each kind of link row is called in a refusal. */
-const LINK_ROWS = { grants: 'a pairing another machine made with this one', peers: "this machine's pairing with the project's managing machine", notices: 'a notice still waiting to be sent' } as const;
 
 export interface ProjectRenameDeps {
   configDir: string;
@@ -75,10 +74,8 @@ export function renameProject(deps: ProjectRenameDeps, plugins: PluginSet, from:
     return refused(`Settings already has a project with the key ${to}.`);
   }
 
-  const linked = deps.store.link.naming(deps.environment(), from);
-
-  if (linked.length > 0) {
-    return refused(`${linked.map((kind) => LINK_ROWS[kind]).join(', and ')} names ${from}, so its key cannot change. Forget the pairing in Devices, or let the notice be answered, then rename it.`.replace(/^./, (first) => first.toUpperCase()));
+  if (deps.store.link.noticeWaits(deps.environment(), from)) {
+    return refused(`A notice still waiting to be sent names ${from}, so its key cannot change. Let the notice be answered, then rename it.`);
   }
 
   try {

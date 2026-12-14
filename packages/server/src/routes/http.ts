@@ -85,7 +85,7 @@ export interface PageRoutes {
   /** The link routes other environments call through `tailscale serve`, answered before the page's sign-in; none without it. */
   link?: { answer(request: IncomingMessage, response: ServerResponse, path: string): void };
   /** The machine name of the environment whose relay gave a sign-in, which Devices names. */
-  relayedBy?(environment: string): string;
+  relayedBy?(environment: string): string | null;
   /** Takes the router's way to end a sign-in's open pages, for sign-ins ended outside a page route, as by the relayed device check. */
   attachEndSignIn?(end: (signIn: string) => void): void;
 }

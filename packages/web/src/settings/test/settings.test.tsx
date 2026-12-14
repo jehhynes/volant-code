@@ -177,7 +177,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
-    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments that reach this one', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
+    expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
     expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Settings file'], labels: ['Node.js path'] });
     // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
@@ -657,77 +657,72 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.device-name-input')).toBeNull();
   });
 
-  it('lists the paired environments on Devices, revokes one, and gives a link code for the projects this environment manages', async () => {
+  it('lists the paired environments on Devices in one list, pairs from one panel either way, and forgets one', async () => {
     const now = Date.now();
-    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', login: 'alex@example.com', projects: ['acme'], createdAt: now, usedAt: now };
+    const laptop = { environment: 'b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.tail.ts.net', pairedAt: now, usedAt: now };
 
     answers['page-devices'] = { status: 200, body: { devices: [] } };
-    answers['links'] = { status: 200, body: { grants: [laptop], peers: [], paired: [] } };
-    answers['link-code'] = { status: 409, body: { error: 'This environment manages no project, so no other environment sends it notices.' } };
+    answers['links'] = { status: 200, body: { paired: [laptop] } };
+    answers['link-code'] = { status: 409, body: { error: 'Pairing an environment needs remote access.' } };
     await opened();
     await go('devices');
 
     const block = () => host.querySelector('[data-key="settings-links"]')!;
+    const panel = () => block().querySelector('[data-key="pair-panel"]');
 
     expect(named('links')).toHaveLength(1);
-    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Environments that reach this one');
-    expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop.tail.ts.net']);
+    expect(block().closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Environments');
+    expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop']);
     // The machine heads the row, so its environment's ID is the row's tooltip.
-    expect(block().querySelector('.device-detail')?.textContent).toMatch(/^As alex@example.com · acme · last used /);
-    expect(block().querySelector('[data-key="link-b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b"]')?.getAttribute('title')).toBe('Environment b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b');
+    expect(block().querySelector('.device-detail')?.textContent).toMatch(/^paired .* · last used /);
+    expect(block().querySelector(`[data-key="paired-${laptop.environment}"]`)?.getAttribute('title')).toBe(`Environment ${laptop.environment}`);
+
+    // While remote access is off the code's half says why, and the other half still pairs.
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(panel()?.querySelector('[data-key="link-code"] .settings-help')?.textContent).toBe('Pairing an environment needs remote access.');
+    expect(panel()?.querySelectorAll('[data-key="pair-at"] input')).toHaveLength(2);
+
+    // Pressed again, or Done, it closes; Esc in it closes it alone, and Settings stays open.
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(panel()).toBeNull();
+
+    answers['link-code'] = { status: 200, body: { code: 'WXYZ-2345', host: 'pc.tail.ts.net', expiresAt: now + 5 * 60_000 } };
+    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
+    await settle();
+    expect(panel()?.querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
+    expect(panel()?.querySelector('.copy-value-text')?.textContent).toBe('https://pc.tail.ts.net');
+    expect([...panel()!.querySelectorAll('.settings-subheading')].map((one) => one.textContent)).toEqual(['On the other computer, enter this address and code', "Or enter the other computer's address and code"]);
+    panel()!.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle();
+    expect([panel(), host.querySelector('.settings-page') !== null]).toEqual([null, true]);
+
+    // The other half pairs this one with another by its address and code.
+    const desktop = { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', machine: 'desktop.tail.ts.net', pairedAt: now, usedAt: now };
 
     buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
     await settle();
-    expect(block().querySelector('.settings-error')?.textContent).toBe('This environment manages no project, so no other environment sends it notices.');
 
-    answers['link-code'] = { status: 200, body: { code: 'WXYZ-2345', host: 'pc.tail.ts.net', projects: ['acme'], expiresAt: now + 5 * 60_000 } };
-    buttonIn('[data-key="settings-links"]', 'Pair an environment…').click();
-    await settle();
-    expect(block().querySelector('.pair-code')?.textContent).toBe('WXYZ-2345');
-    expect(block().querySelector('.pair .settings-help')?.textContent).toBe("On the other environment's own computer, open Settings › Devices › Pair with an environment… and enter this address and code, or enter the code on the General page of acme in its Settings:");
-    expect(block().querySelector('.pair .copy-value-text')?.textContent).toBe('https://pc.tail.ts.net');
-    // Done hides the code, and Pair an environment… shows a new one.
-    buttonIn('.pair', 'Done').click();
-    await settle();
-    expect(block().querySelector('.pair')).toBeNull();
-
-    answers['link-revoke'] = { status: 200, body: { revoked: 1 } };
-    answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
-    buttonIn('[data-key="link-b2e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b"]', 'Revoke').click();
-    await settle();
-    expect(named('link-revoke').map((one) => one.body)).toEqual([{ environment: laptop.environment }]);
-    expect(block().querySelector('.settings-help')?.textContent).toBe('No other environment is paired with this one.');
-
-    // Pair with an environment… pairs this one with another by its address and code, outside any project, and Forget ends it.
-    const desktop = { environment: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://desktop.tail.ts.net', projects: [], pairedAt: now };
-
-    buttonIn('[data-key="settings-links"]', 'Pair with an environment…').click();
-    await settle();
-    // Esc in the form cancels it alone; Settings stays open.
-    block().querySelector('.pair-at input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    await settle();
-    expect([block().querySelector('.pair-at'), host.querySelector('.settings-page') !== null]).toEqual([null, true]);
-    buttonIn('[data-key="settings-links"]', 'Pair with an environment…').click();
-    await settle();
-
-    const [address, code] = [...block().querySelectorAll<HTMLInputElement>('.pair-at input')];
+    const [address, code] = [...panel()!.querySelectorAll<HTMLInputElement>('[data-key="pair-at"] input')];
 
     address!.value = 'desktop.tail.ts.net';
     address!.dispatchEvent(new Event('input', { bubbles: true }));
     code!.value = 'ABCD-EFGH';
     code!.dispatchEvent(new Event('input', { bubbles: true }));
-    answers['link-pair-at'] = { status: 200, body: { grants: [], peers: [], paired: [desktop] } };
-    answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [desktop] } };
-    buttonIn('.pair-at', 'Pair').click();
+    answers['link-pair-at'] = { status: 200, body: { paired: [laptop, desktop] } };
+    answers['links'] = { status: 200, body: { paired: [laptop, desktop] } };
+    buttonIn('[data-key="pair-at"]', 'Pair').click();
     await settle();
     expect(named('link-pair-at').map((one) => one.body)).toEqual([{ address: 'desktop.tail.ts.net', code: 'ABCD-EFGH' }]);
-    expect([block().querySelector('.pair-at'), block().querySelector(`[data-key="paired-${desktop.environment}"] .device-name`)?.textContent]).toEqual([null, 'desktop']);
+    expect([panel(), block().querySelector(`[data-key="paired-${desktop.environment}"] .device-name`)?.textContent]).toEqual([null, 'desktop']);
 
-    answers['link-forget-environment'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
-    answers['links'] = { status: 200, body: { grants: [], peers: [], paired: [] } };
+    answers['link-forget-environment'] = { status: 200, body: { paired: [laptop] } };
+    answers['links'] = { status: 200, body: { paired: [laptop] } };
     buttonIn(`[data-key="paired-${desktop.environment}"]`, 'Forget').click();
     await settle();
     expect(named('link-forget-environment').map((one) => one.body)).toEqual([{ environment: desktop.environment }]);
+    expect([...block().querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['laptop']);
   });
 
   it('keeps what was typed in a field while the draft holds its reading, and keeps a key the page has no field for', async () => {

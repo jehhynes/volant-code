@@ -1,10 +1,10 @@
-// The link between environments (docs/multi-environment.md § The link between servers): the routes one server calls on another through
-// `tailscale serve`, and the page's local-only commands that pair environments, list the links and end them.
+// The link between environments (docs/multi-environment.md § The link between servers): the routes either side of a pairing calls on the other through
+// `tailscale serve`, and the page's local-only commands that pair environments, list the pairings and end them.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { protocolSchema } from './pageRoutes.js';
 import type { Protocol } from './pageRoutes.js';
-import { absentOr, arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** An environment's page address as the operator typed it, as an origin: `https://` and a host name with no port, path or query; null otherwise. */
@@ -29,16 +29,17 @@ const id = textOf(100);
 const hex64: Schema<string> = { parse: (value) => (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value) ? { value } : { error: 'Expected 64 hex characters.' }) };
 
 /**
- * `POST /v1/link/pair`: another environment exchanges a link code this environment gave out for a token and a secret. A pairing by address
- * names no project and no managing environment, and keeps the ID this environment answers.
+ * `POST /v1/link/pair`: another environment exchanges a link code this environment gave out for one pairing that works both ways. It sends the
+ * token this environment will present to it; the answer carries the token it will present here and the pairing's secret.
  */
 export interface LinkPairInput {
   code: string;
   /** The pairing environment's ID. */
   environment: string;
-  /** The ID of the managing environment it means to pair with, as its settings' `managedBy` names it; absent for a pairing by address. */
+  /** The ID of the environment it expects to pair with, such as a project's `managedBy.id`; absent for any. */
   manager?: string | undefined;
-  project?: string | undefined;
+  /** The token this environment will present to the caller; absent from a build before `pair-both`, which is refused. */
+  token?: string | undefined;
   protocol: Protocol;
 }
 
@@ -47,22 +48,23 @@ export interface LinkPaired {
   protocol: Protocol;
   token: string;
   secret: string;
-  projects: string[];
 }
 
 export const LINK_PAIR = {
   method: 'POST',
   path: '/v1/link/pair',
-  input: objectOf<LinkPairInput>({ code: textOf(20), environment: id, manager: absentOr(id), project: absentOr(textOf(100)), protocol: protocolSchema }),
-  response: objectOf<LinkPaired>({ environment: stringSchema, protocol: protocolSchema, token: hex64, secret: hex64, projects: arrayOf(stringSchema) }),
+  input: objectOf<LinkPairInput>({ code: textOf(20), environment: id, manager: absentOr(id), token: absentOr(hex64), protocol: protocolSchema }),
+  response: objectOf<LinkPaired>({ environment: stringSchema, protocol: protocolSchema, token: hex64, secret: hex64 }),
   // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
   access: { scope: 'none', localOnly: false },
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkPairInput, LinkPaired, 'POST'>;
 
-/** `POST /v1/link/challenge`: the sender asks the managing environment to prove it holds the pairing's secret, before it sends its token. */
+/** `POST /v1/link/challenge`: one side of a pairing asks the other to prove it holds the pairing's secret, before it sends its token. */
 export interface LinkChallengeInput {
+  /** The environment that asks. */
   environment: string;
+  /** The environment asked to prove, the one that answers. The names date from one-way pairing; the proof keeps them in this order. */
   manager: string;
   /** 32 random bytes, hex, new for each challenge. */
   nonce: string;
@@ -155,16 +157,11 @@ export const LINK_PAIR_CODE = {
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkPairCodeInput, { code: string; expiresAt: number }, 'POST'>;
 
-/**
- * `POST /v1/link/devices`: an environment that gave sign-ins through this one's relay asks whether each of those devices is still on here.
- * `proof` is `devicesProof` under the pairing's secret.
- */
+/** `POST /v1/link/devices`: an environment that gave sign-ins through this one's relay asks whether each of those devices is still on here. */
 export interface LinkDevicesInput {
-  /** The asking environment's ID. */
-  environment: string;
+  token: string;
   /** Device IDs in this environment's Devices. */
   devices: string[];
-  proof: string;
   protocol: Protocol;
 }
 
@@ -178,136 +175,92 @@ export interface LinkDevicesAnswer {
 export const LINK_DEVICES = {
   method: 'POST',
   path: '/v1/link/devices',
-  input: objectOf<LinkDevicesInput>({ environment: id, devices: arrayOf(deviceId), proof: hex64, protocol: protocolSchema }),
+  input: objectOf<LinkDevicesInput>({ token: hex64, devices: arrayOf(deviceId), protocol: protocolSchema }),
   response: objectOf<LinkDevicesAnswer>({ devices: arrayOf(objectOf<{ id: string; state: RelayedDeviceState }>({ id: deviceId, state: oneOf('on', 'off', 'gone') })) }),
-  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, and the proof the pairing.
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
   access: { scope: 'none', localOnly: false },
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkDevicesInput, LinkDevicesAnswer, 'POST'>;
 
-/** The paths of the link routes, which the page port answers before a page's sign-in. */
-export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path];
+/** `POST /v1/link/forget`: the other side of a pairing ended it, so this side drops its own row of it and changes nothing else. */
+export interface LinkForgetInput {
+  token: string;
+  protocol: Protocol;
+}
 
-/** A link code for another environment: the code, the host it pairs through, the projects it covers and when it stops working. */
+export const LINK_FORGET = {
+  method: 'POST',
+  path: '/v1/link/forget',
+  input: objectOf<LinkForgetInput>({ token: hex64, protocol: protocolSchema }),
+  response: objectOf<{ forgotten: boolean }>({ forgotten: booleanSchema }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkForgetInput, { forgotten: boolean }, 'POST'>;
+
+/** The paths of the link routes, which the page port answers before a page's sign-in. */
+export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path];
+
+/** A link code for another environment: the code, the host it pairs through and when it stops working. */
 export interface LinkCode {
   code: string;
   host: string;
-  projects: string[];
   expiresAt: number;
 }
 
-/** A grant this environment gave another environment, as Devices lists it. */
-export interface LinkGrantView {
+/** An environment this one is paired with: its ID, its machine, and when the pairing was made and last used. */
+export interface LinkPairingView {
   environment: string;
   machine: string;
-  login: string;
-  projects: string[];
-  createdAt: number;
+  pairedAt: number;
   usedAt: number;
 }
 
-/** A project this environment runs and another environment manages, with its pairing and its notices. */
-export interface LinkPeerView {
-  project: string;
-  /** The project's name. */
-  name: string;
-  manager: string;
-  /** Where the manager is reached: `managedBy.address`, else the address it paired at; null with neither. */
-  address: string | null;
-  paired: boolean;
-  /** Notices waiting for an answer, and why the latest send got none. */
-  waiting: number;
-  /** When the oldest waiting notice was queued; null with none. */
-  waitingSince: number | null;
-  lastError: string | null;
-}
-
-/** An environment this environment holds a pairing with, for a project's notices or by address: its ID, address and projects. */
-export interface LinkPairingView {
-  environment: string;
-  address: string;
-  projects: string[];
-  pairedAt: number;
-}
-
 export interface LinksView {
-  grants: LinkGrantView[];
-  peers: LinkPeerView[];
   paired: LinkPairingView[];
 }
 
 const nothing: Schema<Record<string, never>> = { parse: () => ({ value: {} }) };
 
-/** A new link code, covering the projects this environment manages, none or more; 409 while remote access is off. */
+/** A new link code; 409 while remote access is off. */
 export const LINK_CODE: Route<Record<string, never>, LinkCode> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}link-code`,
   input: nothing,
-  response: objectOf<LinkCode>({ code: stringSchema, host: stringSchema, projects: arrayOf(stringSchema), expiresAt: numberSchema }),
+  response: objectOf<LinkCode>({ code: stringSchema, host: stringSchema, expiresAt: numberSchema }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
-/** The grants this environment gave, and its pairings with the environments that manage its projects. */
+/** The environments this one is paired with. */
 export const LINKS: Route<Record<string, never>, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}links`,
   input: nothing,
-  response: objectOf<LinksView>({
-    grants: arrayOf(objectOf<LinkGrantView>({ environment: stringSchema, machine: stringSchema, login: stringSchema, projects: arrayOf(stringSchema), createdAt: numberSchema, usedAt: numberSchema })),
-    peers: arrayOf(objectOf<LinkPeerView>({ project: stringSchema, name: stringSchema, manager: stringSchema, address: nullOr(stringSchema), paired: booleanSchema, waiting: numberSchema, waitingSince: nullOr(numberSchema), lastError: nullOr(stringSchema) })),
-    paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, address: stringSchema, projects: arrayOf(stringSchema), pairedAt: numberSchema })),
-  }),
+  response: objectOf<LinksView>({ paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, machine: stringSchema, pairedAt: numberSchema, usedAt: numberSchema })) }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
 
-/** Ends another environment's grant by its ID; 404 when it has none. */
-export const LINK_REVOKE: Route<{ environment: string }, { revoked: number }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}link-revoke`,
-  input: expecting('Expected {pageKey, environment}.', objectOf<{ environment: string }>({ environment: id })),
-  response: objectOf<{ revoked: number }>({ revoked: numberSchema }),
-  access: { localOnly: true, scope: 'page', project: 'machine' },
-  timeoutMs: COMMAND_MS,
-};
-
-/** Pairs this environment with the environment that manages `project`, by a link code from that environment's Devices. */
-export const LINK_PAIR_WITH: Route<{ project: string; code: string }, LinksView> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}link-pair`,
-  input: expecting('Expected {pageKey, project, code}.', objectOf<{ project: string; code: string }>({ project: textOf(100), code: textOf(20) })),
-  response: LINKS.response,
-  access: { localOnly: true, scope: 'page', project: 'machine' },
-  timeoutMs: 2 * COMMAND_MS,
-};
-
-/** Forgets this environment's pairing with the environment that manages `project`. */
-export const LINK_FORGET: Route<{ project: string }, LinksView> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}link-forget`,
-  input: expecting('Expected {pageKey, project}.', objectOf<{ project: string }>({ project: textOf(100) })),
-  response: LINKS.response,
-  access: { localOnly: true, scope: 'page', project: 'machine' },
-  timeoutMs: COMMAND_MS,
-};
-
-/** Pairs this environment with the environment at `address`, outside any project, by a link code from that environment's Devices. */
-export const LINK_PAIR_AT: Route<{ address: string; code: string }, LinksView> = {
+/**
+ * Pairs this environment with the environment at `address` by a link code from that environment's Devices; with `manager`, only when that
+ * environment is the one it names.
+ */
+export const LINK_PAIR_AT: Route<{ address: string; code: string; manager?: string | undefined }, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}link-pair-at`,
-  input: expecting('Expected {pageKey, address, code}.', objectOf<{ address: string; code: string }>({ address: textOf(300), code: textOf(20) })),
+  input: expecting('Expected {pageKey, address, code}.', objectOf<{ address: string; code: string; manager?: string | undefined }>({ address: textOf(300), code: textOf(20), manager: absentOr(id) })),
   response: LINKS.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: 2 * COMMAND_MS,
 };
 
-/** Forgets this environment's pairing with the environment `environment`, whatever it was made for. */
+/** Ends this environment's pairing with the environment `environment`, on both sides when the other answers. */
 export const LINK_FORGET_ENVIRONMENT: Route<{ environment: string }, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}link-forget-environment`,
   input: expecting('Expected {pageKey, environment}.', objectOf<{ environment: string }>({ environment: id })),
   response: LINKS.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
-  timeoutMs: COMMAND_MS,
+  timeoutMs: 2 * COMMAND_MS,
 };

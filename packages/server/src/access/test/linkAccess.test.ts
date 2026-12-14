@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { Store } from '../../db/store.js';
-import { LinkAccess, linkProof, proofHolds, tokenHash } from '../linkAccess.js';
+import { LinkAccess, linkProof, proofHolds } from '../linkAccess.js';
 import { PageAccess, PAIR_CODE_TRIES, PAIR_MS } from '../pageAccess.js';
 
 const HOST = 'desk.example.ts.net';
@@ -27,60 +27,58 @@ afterEach(() => {
 });
 
 describe('LinkAccess', () => {
-  it('gives a code for its host and projects that works once, in any case and without its dash, until it expires', () => {
+  it('gives a code for its host that works once, in any case and without its dash, until it expires', () => {
     const access = new LinkAccess(store.link, () => ISSUER, () => now);
-    const given = access.code(HOST, ['acme']);
+    const given = access.code(HOST);
 
-    expect(given).toEqual({ code: expect.stringMatching(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/), host: HOST, projects: ['acme'], expiresAt: now + PAIR_MS });
-    expect(access.use(given.code.replace('-', '').toLowerCase(), 'other.example.ts.net')).toBeNull();
-    expect(access.use(given.code.replace('-', '').toLowerCase(), HOST)).toEqual(['acme']);
-    expect(access.use(given.code, HOST)).toBeNull();
+    expect(given).toEqual({ code: expect.stringMatching(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/), host: HOST, expiresAt: now + PAIR_MS });
+    expect(access.use(given.code.replace('-', '').toLowerCase(), 'other.example.ts.net')).toBe(false);
+    expect(access.use(given.code.replace('-', '').toLowerCase(), HOST)).toBe(true);
+    expect(access.use(given.code, HOST)).toBe(false);
 
-    const late = access.code(HOST, ['acme']);
+    const late = access.code(HOST);
 
     now += PAIR_MS + 1;
-    expect(access.use(late.code, HOST)).toBeNull();
+    expect(access.use(late.code, HOST)).toBe(false);
   });
 
   it(`drops every code after ${PAIR_CODE_TRIES} wrong ones`, () => {
     const access = new LinkAccess(store.link, () => ISSUER, () => now);
-    const given = access.code(HOST, ['acme']);
+    const given = access.code(HOST);
 
     for (let index = 0; index < PAIR_CODE_TRIES; index++) {
-      expect(access.use('AAAA-AAAA', HOST)).toBeNull();
+      expect(access.use('AAAA-AAAA', HOST)).toBe(false);
     }
 
-    expect(access.use(given.code, HOST)).toBeNull();
+    expect(access.use(given.code, HOST)).toBe(false);
   });
 
   it("does not take a device's pairing code, and a link code signs no page in", () => {
     const access = new LinkAccess(store.link, () => ISSUER, () => now);
     const page = new PageAccess(store.access, () => now);
     const device = page.pair(HOST);
-    const link = access.code(HOST, ['acme']);
+    const link = access.code(HOST);
     const origin = { host: HOST, login: 'alex@example.com', origin: `https://${HOST}` };
 
-    expect(access.use(device.code, HOST)).toBeNull();
+    expect(access.use(device.code, HOST)).toBe(false);
     expect(page.exchangeCode(link.code, undefined, origin, 'Laptop')).toBeNull();
   });
 
-  it('keeps one grant per sender, held only from the machine it was given to', () => {
+  it("keeps one pairing per peer, held only from its machine, and drops it only by its token from that machine", () => {
     const access = new LinkAccess(store.link, () => ISSUER, () => now);
-    const first = access.grant('env-b', LAPTOP, ['acme']);
-    const second = access.grant('env-b', LAPTOP, ['acme']);
+    const first = access.pair('env-b', LAPTOP, 'aa'.repeat(32));
+    const second = access.pair('env-b', LAPTOP, 'bb'.repeat(32));
+    const phone = { ...LAPTOP, machine: 'phone.example.ts.net' };
 
-    expect(store.link.grant(ISSUER, tokenHash(first.token))).toBeNull();
-    expect(access.holder(second.token, LAPTOP)?.sender).toBe('env-b');
-    expect(access.holder(second.token, { ...LAPTOP, machine: 'other.example.ts.net' })).toBeNull();
-    expect(access.holder(second.token, { ...LAPTOP, login: 'sam@example.com' })).toBeNull();
-    expect(access.grantOf('env-b', LAPTOP)?.secret).toBe(second.grant.secret);
-    expect(access.grantOf('env-b', { ...LAPTOP, machine: 'other.example.ts.net' })).toBeNull();
-    // The token is stored as its hash only.
-    expect(JSON.stringify(store.link.grants(ISSUER))).not.toContain(second.token);
+    expect(access.holding(first.token, LAPTOP)).toBeNull();
+    expect(access.holding(second.token, LAPTOP)).toMatchObject({ peer: 'env-b', machine: LAPTOP.machine, token: 'bb'.repeat(32), secret: second.secret });
+    expect(access.holding(second.token, phone)).toEqual({ refused: `Paired with env-b on ${LAPTOP.machine}, not phone.example.ts.net. Forget and pair again.` });
+    // The token this side takes is stored as its hash only.
+    expect(JSON.stringify(store.link.pairs(ISSUER))).not.toContain(second.token);
 
-    expect(access.revoke('env-b')).toBe(true);
-    expect(access.holder(second.token, LAPTOP)).toBeNull();
-    expect(access.revoke('env-b')).toBe(false);
+    expect(access.forgetHeld(second.token, phone)).toBe(false);
+    expect(access.forgetHeld(second.token, LAPTOP)).toBe(true);
+    expect(access.pairing('env-b')).toBeNull();
   });
 });
 

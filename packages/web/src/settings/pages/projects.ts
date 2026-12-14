@@ -96,13 +96,15 @@ export function managedHere(environment: EnvironmentInfo): JsonObject {
 
 /**
  * The project's managing environment as its row shows it: its value and help, whether Use this environment would change `managedBy` (left out,
- * another ID, or this ID at an old address), and whether another environment manages it, so its pairing shows.
+ * another ID, or this ID at an old address), and whether another environment manages it, with its ID and address, so its pairing shows.
  */
 export interface Manager {
   value: string;
   help: string;
   stale: boolean;
   other: boolean;
+  id: string;
+  address: string | null;
 }
 
 export function managerOf(state: EditorState, key: string): Manager {
@@ -110,7 +112,7 @@ export function managerOf(state: EditorState, key: string): Manager {
   const environment = state.config.environment;
 
   if (!isObject(by)) {
-    return { value: 'This environment (not named)', help: 'No managing environment is named, so this environment manages the project. Name one before another environment runs the project.', stale: true, other: false };
+    return { value: 'This environment (not named)', help: 'No managing environment is named, so this environment manages the project. Name one before another environment runs the project.', stale: true, other: false, id: '', address: null };
   }
 
   const id = typeof by['id'] === 'string' ? by['id'] : '';
@@ -119,7 +121,7 @@ export function managerOf(state: EditorState, key: string): Manager {
   if (environment !== undefined && id === environment.id) {
     const old = environment.address !== null && address !== environment.address;
 
-    return { value: old ? 'This environment, old address' : 'This environment', help: old ? `It is named at ${address ?? 'no address'}; Use this environment names its address now.` : `Environment ${id}.`, stale: old, other: false };
+    return { value: old ? 'This environment, old address' : 'This environment', help: old ? `It is named at ${address ?? 'no address'}; Use this environment names its address now.` : `Environment ${id}.`, stale: old, other: false, id, address };
   }
 
   return {
@@ -127,6 +129,8 @@ export function managerOf(state: EditorState, key: string): Manager {
     help: `Environment ${id}${address === null ? '' : ` at ${address}`}. It polls the project's sources and starts its work by itself; this environment starts only what you start here.`,
     stale: true,
     other: true,
+    id,
+    address,
   };
 }
 

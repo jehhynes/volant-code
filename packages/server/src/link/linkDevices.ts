@@ -2,24 +2,16 @@
 // it sign-ins whether each of those devices is still on in that environment's Devices list, and follows the answer. M is the one place a
 // relayed device is turned on or off.
 import type { LogLevel } from '@volant/domain/contract/log';
-import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
-import { LINK_DEVICES } from '@volant/shared/routes/linkRoutes';
-import { devicesProof } from '../access/linkAccess.js';
+import type { LinkDevicesAnswer } from '@volant/shared/routes/linkRoutes';
 import type { PageAccess } from '../access/pageAccess.js';
-import type { LinkGrant } from '../db/link.js';
-import { errorOf, fetchPost } from './linkSender.js';
-import type { LinkPost, LinkResponse } from './linkSender.js';
 
 /** How often the relayed devices are checked. */
 export const DEVICE_CHECK_MS = 60 * 60_000;
 
 export interface LinkDevicesDeps {
   access: Pick<PageAccess, 'vias' | 'applyVia'>;
-  /** The grant this environment gave the environment `sender`, which holds its machine and the pairing's secret; null for none. */
-  grantFor(sender: string): LinkGrant | null;
-  /** This environment's ID. */
-  environment(): string;
-  post?: LinkPost;
+  /** Asks the paired environment `environment` about its devices `ids`, after it proves the pairing (`LinkSender.devices`). */
+  ask(environment: string, ids: string[]): Promise<LinkDevicesAnswer | { error: string }>;
   /** Ends the open pages of a sign-in, by its stored key. */
   endSignIn(signIn: string): void;
   log(line: string, level?: LogLevel): void;
@@ -33,15 +25,12 @@ export interface LinkDevicesDeps {
  * reached, or refuses, changes nothing until the next check, and its failure is logged once until a check of it succeeds.
  */
 export class LinkDevices {
-  readonly #post: LinkPost;
   readonly #failing = new Set<string>();
   #timer: ReturnType<typeof setInterval> | null = null;
   #checking: Promise<void> | null = null;
   #stopped = false;
 
-  constructor(private readonly deps: LinkDevicesDeps) {
-    this.#post = deps.post ?? fetchPost;
-  }
+  constructor(private readonly deps: LinkDevicesDeps) {}
 
   start(): void {
     this.#timer = setInterval(() => void this.check(), this.deps.everyMs ?? DEVICE_CHECK_MS);
@@ -103,38 +92,17 @@ export class LinkDevices {
 
   /** Asks `environment` about its devices `ids` and follows its answer; answers why not, or null. */
   async #ask(environment: string, ids: string[]): Promise<string | null> {
-    const self = this.deps.environment();
-    const grant = this.deps.grantFor(environment);
-
-    if (grant === null) {
-      return 'this environment no longer holds its pairing.';
-    }
-
-    const origin = `https://${grant.machine}`;
-    const proof = devicesProof(grant.secret, { issuer: self, sender: environment, origin, devices: ids });
-    let response: LinkResponse;
-
-    try {
-      response = await this.#post(`${origin}${LINK_DEVICES.path}`, { environment: self, devices: ids, proof, protocol: PROTOCOL });
-    } catch (error) {
-      return `${grant.machine} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
-    }
+    const answer = await this.deps.ask(environment, ids);
 
     if (this.#stopped) {
       return null;
     }
 
-    if (response.status !== 200) {
-      return errorOf(response);
-    }
-
-    const answer = LINK_DEVICES.response.parse(response.body);
-
     if ('error' in answer) {
-      return `${grant.machine} answered in another form.`;
+      return answer.error;
     }
 
-    for (const { id, state } of answer.value.devices) {
+    for (const { id, state } of answer.devices) {
       if (ids.includes(id)) {
         this.deps.access.applyVia({ environment, device: id }, state).forEach((signIn) => this.deps.endSignIn(signIn));
       }

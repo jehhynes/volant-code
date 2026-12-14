@@ -425,7 +425,7 @@ function heldFor(store: Store, context: Pick<FlowContext, 'environment'>, ticket
     return null;
   }
 
-  return store.link.grants(own).find((grant) => grant.sender === worked)?.machine ?? `environment ${worked}`;
+  return store.link.pair(own, worked)?.machine ?? `environment ${worked}`;
 }
 
 /** Refuses the event with a transition's refusal, if it has one. */

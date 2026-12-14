@@ -1,4 +1,4 @@
-import type { LinkPeerView } from '@volant/shared/routes/linkRoutes';
+import type { LinkReport } from '../link/linkSender.js';
 import type { HarnessDeclarations, HarnessSessionView } from '@volant/domain/contract/harness';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { Approval, Comment, Link, Harness, QueueWait, Session, Ticket, Triage, WorkItem, Worktree } from '@volant/domain/model';
@@ -32,7 +32,7 @@ import type { KeyLabels, RepoKeys } from './rows.js';
 export interface SnapshotInputs {
   settings: Settings;
   /** The projects this environment runs and another environment manages, with their pairings and waiting notices. */
-  link?: LinkPeerView[];
+  link?: LinkReport[];
   playbooks: Array<[string, Playbook]>;
   settingsError: string | null;
   playbookErrors: Array<{ name: string; error: string }>;
@@ -175,7 +175,7 @@ export interface Snapshot {
   /** The folder holding settings.json. */
   configDir: string;
   /** The projects this environment runs and another environment manages, with their pairings and waiting notices; absent with none. */
-  link?: LinkPeerView[];
+  link?: LinkReport[];
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
   /** How rows shorten other repositories' keys. */
   repoKeys: RepoKeys;

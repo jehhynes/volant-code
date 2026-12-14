@@ -85,25 +85,17 @@ describe('renameProject', () => {
     expect(store.work.ticket(id)?.project).toBe('default');
   });
 
-  it("refuses while a grant or a pairing names the key, or a notice for it waits, and not once the notice is answered or for an original's rows a copy keeps", () => {
+  it("refuses while a notice for the key waits, and not once it is answered, for a pairing, or for an original's notice a copy keeps", () => {
     const version = write(SETTINGS);
     const refused = () => rename('default', 'acme-shop', version).errors;
 
-    // Rows kept under the ID of the environment this store was copied from block nothing here.
-    store.link.saveGrant({ tokenHash: 'o', issuer: 'env-original', sender: 'env-b', machine: 'laptop', login: 'someone@example.com', projects: ['default'], secret: 's', createdAt: 1, usedAt: 1 });
+    // A notice kept under the ID of the environment this store was copied from blocks nothing here, and a pairing names no project.
     store.link.enqueue({ requestId: 'r0', self: 'env-original', createdAt: 1, project: 'default', source: 'board', sourceKey: '1', url: 'u1', key: 'k' });
-    expect(store.link.naming('env-a', 'default')).toEqual([]);
+    store.link.savePair({ self: 'env-a', peer: 'env-c', machine: 'desk.example.ts.net', token: 't', tokenHash: 'h', secret: 's', pairedAt: 1, usedAt: 1 });
+    expect(store.link.noticeWaits('env-a', 'default')).toBe(false);
 
-    store.link.saveGrant({ tokenHash: 'h', issuer: 'env-a', sender: 'env-b', machine: 'laptop', login: 'someone@example.com', projects: ['home-lab', 'default'], secret: 's', createdAt: 1, usedAt: 1 });
-    expect(refused()).toEqual(['A pairing another machine made with this one names default, so its key cannot change. Forget the pairing in Devices, or let the notice be answered, then rename it.']);
-    store.link.dropGrant('env-a', 'env-b');
-
-    store.link.savePeer({ self: 'env-a', manager: 'env-c', address: 'https://desk.example.ts.net', token: 't', secret: 's', projects: ['default'], pairedAt: 1 });
     store.link.enqueue({ requestId: 'r1', self: 'env-a', createdAt: 1, project: 'default', source: 'board', sourceKey: '1', url: 'u1', key: 'k' });
-    expect(refused()).toEqual([
-      "This machine's pairing with the project's managing machine, and a notice still waiting to be sent names default, so its key cannot change. Forget the pairing in Devices, or let the notice be answered, then rename it.",
-    ]);
-    store.link.dropPeer('env-a', 'env-c');
+    expect(refused()).toEqual(['A notice still waiting to be sent names default, so its key cannot change. Let the notice be answered, then rename it.']);
     store.link.settle('r1', '{"answer":"applied"}', 2);
     expect(refused()).toEqual([]);
   });

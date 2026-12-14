@@ -194,6 +194,22 @@ export const MIGRATIONS: readonly string[] = [
   'ALTER TABLE pageSessions ADD COLUMN via TEXT;',
   // 134: tagged machines may no longer pair, so the grants given to one, which have no login, go.
   'DELETE FROM linkGrants WHERE login IS NULL;',
+  // 135: one pairing per paired environment, which works both ways, in place of the one-way grants and peers; their rows are not carried over,
+  // since a grant and a peer for the same two environments hold different secrets, so each pairing is made again once.
+  `CREATE TABLE linkPairs (
+    self TEXT NOT NULL,
+    peer TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    token TEXT NOT NULL,
+    tokenHash TEXT NOT NULL,
+    secret TEXT NOT NULL,
+    pairedAt INTEGER NOT NULL,
+    usedAt INTEGER NOT NULL,
+    PRIMARY KEY (self, peer),
+    UNIQUE (self, tokenHash)
+  );
+  DROP TABLE linkGrants;
+  DROP TABLE linkPeers;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -603,28 +619,17 @@ export const SCHEMA = `
     icon TEXT
   );
 
-  CREATE TABLE linkGrants (
-    tokenHash TEXT PRIMARY KEY,
-    issuer TEXT NOT NULL,
-    sender TEXT NOT NULL,
-    machine TEXT NOT NULL,
-    login TEXT,
-    projects TEXT NOT NULL,
-    secret TEXT NOT NULL,
-    createdAt INTEGER NOT NULL,
-    usedAt INTEGER NOT NULL,
-    UNIQUE (issuer, sender)
-  );
-
-  CREATE TABLE linkPeers (
+  CREATE TABLE linkPairs (
     self TEXT NOT NULL,
-    manager TEXT NOT NULL,
-    address TEXT NOT NULL,
+    peer TEXT NOT NULL,
+    machine TEXT NOT NULL,
     token TEXT NOT NULL,
+    tokenHash TEXT NOT NULL,
     secret TEXT NOT NULL,
-    projects TEXT NOT NULL,
     pairedAt INTEGER NOT NULL,
-    PRIMARY KEY (self, manager)
+    usedAt INTEGER NOT NULL,
+    PRIMARY KEY (self, peer),
+    UNIQUE (self, tokenHash)
   );
 
   CREATE TABLE linkNotices (
