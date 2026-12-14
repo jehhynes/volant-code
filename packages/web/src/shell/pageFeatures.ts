@@ -875,7 +875,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       session,
       connection: own.link,
       selection, rowControl, search, layout: shownLayout, links, selecting, documents, opened, history: historyTab, cards, toast: toastBox, settings: settingsPane, held, worktrees: worktreeView,
-      newSession: { row: sessionForm.row, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()) } },
+      newSession: { isNew: cover.isNew, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()), mayLeave: (go) => composer.mayLeave(go) } },
   );
 
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];

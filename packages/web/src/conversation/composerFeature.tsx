@@ -1326,11 +1326,11 @@ export function composerFeature(
     },
     leave,
     /**
-     * Whether the page can choose another work item or session now: not while New session in this work item…'s draft, which goes then, holds a
-     * message, which the operator is asked to discard first; Discard drops it and runs `go`, the choice again.
+     * Whether the page can choose another work item or session now: not while a New session draft, the list header's or in this work item…,
+     * which goes then, holds a message, which the operator is asked to discard first; Discard drops it and runs `go`, the choice again.
      */
     mayLeave(go: () => void): boolean {
-      if (other()?.kind !== 'new-session' || kinds.frozen() || text().trim() === '') return true;
+      if ((other()?.kind !== 'new-session' && other()?.kind !== 'new-work-item') || kinds.frozen() || text().trim() === '') return true;
 
       asking.set(go);
       return false;

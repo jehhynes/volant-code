@@ -210,19 +210,18 @@ describe('the page', () => {
     });
     await rendered();
 
-    // Back: the list, with the draft's row, which leads back to it.
+    // Back: the list, with no row for the draft; + leads back to it.
     act(() => root.querySelector<HTMLElement>('.new-session-head [data-action="back"]')!.click());
     await vi.waitFor(() => expect(history.state).toBeNull());
     await rendered();
-    expect([listing(), root.querySelector('.draft-row')?.textContent]).toEqual([true, 'New sessionDefault folderDraft']);
-    act(() => root.querySelector<HTMLElement>('.draft-row')!.click());
+    expect([listing(), root.querySelector('.draft-row')]).toEqual([true, null]);
+    act(() => root.querySelector<HTMLElement>('[data-action="list-new-session"]')!.click());
     await flush();
     expect([listing(), root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual([false, 'Later.']);
 
     // The browser's back does the same.
     history.back();
     await vi.waitFor(() => expect(listing()).toBe(true));
-    expect(root.querySelector('.draft-row')).not.toBeNull();
     page.close();
   });
 

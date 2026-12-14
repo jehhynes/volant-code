@@ -80,7 +80,7 @@ export function ModalFrame({ title, subtitle, titleId, dismiss, buttons, close =
             </button>
           ) : null}
         </div>
-        <div class="dialog-body">{children}</div>
+        {children === undefined || children === null ? null : <div class="dialog-body">{children}</div>}
         {buttons === undefined ? null : <div class="dialog-foot">{buttons}</div>}
       </div>
     </div>

@@ -77,7 +77,6 @@ describe("the list header's New session draft", () => {
   const button = () => root.querySelector<HTMLButtonElement>('#composer .send');
   const note = () => [...root.querySelectorAll('#note .new-session-note .session-note-text')].map((one) => one.textContent);
   const sent = (command: string) => posts.filter((post) => post.url.endsWith(`/${command}`)).map((post) => post.body);
-  const draftRow = () => root.querySelector('.draft-row');
   /** The chips in the row above the composer, and the model chip in the composer. */
   const chips = () => [...root.querySelectorAll('#composer .draft-chips .start-chip')].map((one) => one.textContent);
   const model = () => root.querySelector('#composer .composer-controls [data-action="model-picker"]')?.textContent ?? null;
@@ -95,25 +94,24 @@ describe("the list header's New session draft", () => {
     return { page, source };
   };
 
-  it('opens from + in the conversation\'s place with its row, on the first repository, and starts from the button, not from Enter, with an empty box', async () => {
+  it('opens from + in the conversation\'s place, on the first repository, and starts from the button, not from Enter, with an empty box', async () => {
     const { page } = await open();
 
     await click('[data-action="list-new-session"]');
     expect(root.querySelector('.new-session-head .title')?.textContent).toBe('New session');
-    // Nothing to warn of: no note; Cancel ends the row of chips above the composer.
-    expect(note()).toEqual([]);
-    expect([draftRow()?.textContent, draftRow()?.classList.contains('selected')]).toEqual(['New sessionwidgetsDraft', true]);
+    // Nothing to warn of: no note, no Cancel, and no row in the list.
+    expect([note(), root.querySelector('[data-action="draft-cancel"]'), root.querySelector('.draft-row')]).toEqual([[], null, null]);
     // One environment: nothing to choose, so no Environment chip; the model chip is in the composer, as a reply's is.
-    expect([chips(), model(), root.querySelector('#composer .draft-choices > [data-action="draft-cancel"]')?.textContent]).toEqual([['widgets', 'Interactive'], 'Default: Sonnet 5', 'Cancel']);
+    expect([chips(), model()]).toEqual([['widgets', 'Interactive'], 'Default: Sonnet 5']);
     expect([box().placeholder, button()?.textContent, button()?.disabled]).toEqual(['First message…', 'Start', false]);
 
     await enter();
     expect(sent('page-new-session')).toEqual([]);
     await click('#composer .send');
     expect(sent('page-new-session')).toEqual([{ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: null, run: 'now' }]);
-    // The work item it made opens in its place, and the draft and its row go.
+    // The work item it made opens in its place, and the draft goes.
     expect(sent('select').at(-1)?.['workItemId']).toBe(11);
-    expect([draftRow(), root.querySelector('.new-session-head'), localStorage.getItem('volant.composerDrafts')]).toEqual([null, null, '{}']);
+    expect([root.querySelector('.new-session-head'), localStorage.getItem('volant.composerDrafts')]).toEqual([null, '{}']);
     // The next draft starts at the defaults again.
     await click('[data-action="list-new-session"]');
     expect(chips()[0]).toBe('widgets');
@@ -162,51 +160,34 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it('keeps its text on the device and its choices in the page: a work item opened keeps both, a reload only the text', async () => {
+  it('asks before a work item chosen discards its message, goes at once when empty, and keeps only its choices, in the page', async () => {
     const first = await open();
 
     await click('[data-action="list-new-session"]');
     await click('#composer [data-action="new-folder"]');
     await click('[data-action="new-folder-pick"][data-path="D:/git/support"]');
     await type('Look at the logs.');
-    // A work item chosen ends the draft's place; its row stays, and leads back to its text and folder.
+    // A work item chosen asks first, as New session in this work item… does: Keep stays, Discard leaves.
     await click('.row[data-work-item="1"]');
-    expect([root.querySelector('.new-session-head'), draftRow()?.classList.contains('selected')]).toEqual([null, false]);
-    await click('.draft-row');
-    expect([box().value, chips()[0]]).toEqual(['Look at the logs.', 'support']);
-    // Nothing but the text is on the device.
-    expect(JSON.stringify(JSON.parse(localStorage.getItem('volant.composerDrafts')!))).not.toContain('support');
+    await click('[data-action="leave-keep"]');
+    expect([root.querySelector('.new-session-head') === null, box().value]).toEqual([false, 'Look at the logs.']);
+    await click('.row[data-work-item="1"]');
+    await click('[data-action="leave-discard"]');
+    expect(root.querySelector('.new-session-head')).toBeNull();
+    // Opened again, it starts empty, in the folder chosen in this page; an empty box leaves at once.
+    await click('[data-action="list-new-session"]');
+    expect([box().value, chips()[0]]).toEqual(['', 'support']);
+    await click('.row[data-work-item="1"]');
+    expect([root.querySelector('.new-session-head'), root.querySelector('[data-action="leave-discard"]')]).toEqual([null, null]);
+    await click('[data-action="list-new-session"]');
+    await type('Gone on reload.');
     first.page.close();
 
     const second = await open();
 
-    expect(draftRow()?.textContent).toBe('New sessionDefault folderDraft');
-    await click('.draft-row');
-    expect([box().value, chips()[0]]).toEqual(['Look at the logs.', 'widgets']);
-    // Its message counts at once: Cancel asks first.
-    await click('[data-action="draft-cancel"]');
-    expect(note()).toEqual(['Discard this draft and its message?']);
+    await click('[data-action="list-new-session"]');
+    expect([box().value, chips()[0]]).toEqual(['', 'widgets']);
     second.page.close();
-  });
-
-  it('asks before Cancel drops a draft with a message, and drops one without at once', async () => {
-    const { page } = await open();
-
-    await click('[data-action="list-new-session"]');
-    await type('Keep this?');
-    await click('[data-action="draft-cancel"]');
-    expect(note()).toEqual(['Discard this draft and its message?']);
-    await click('[data-action="new-keep"]');
-    expect(box().value).toBe('Keep this?');
-    await click('[data-action="draft-cancel"]');
-    await click('[data-action="new-discard"]');
-    expect([draftRow(), root.querySelector('.new-session-head')]).toEqual([null, null]);
-
-    await click('[data-action="list-new-session"]');
-    expect(box().value).toBe('');
-    await click('[data-action="draft-cancel"]');
-    expect(draftRow()).toBeNull();
-    page.close();
   });
 
   it('takes a typed folder, which the server checks, and one chosen in the folder browser', async () => {
@@ -295,10 +276,9 @@ describe("the list header's New session draft", () => {
     expect([note()[0], button(), sent('select')]).toEqual(['That did not work. Try again. It may have been made; the list shows whether it was.', null, []]);
     await enter();
     expect(sent('page-new-session')).toHaveLength(3);
-    // Cancel asks first, as the message may not have been made.
+    // Cancel, offered only now, drops it, as the list shows whether it was made.
     await click('[data-action="draft-cancel"]');
-    await click('[data-action="new-keep"]');
-    expect(box().value).toBe('Go.');
+    expect(root.querySelector('.new-session-head')).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/page-new-session answered in another form: workItemId: /));
     page.close();
   });
@@ -319,14 +299,14 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it('keeps its row in a project with no work items, and keeps its choices when a list is not read, with Retry', async () => {
+  it('keeps its choices when a list is not read, with Retry', async () => {
     const { page, source } = await open();
 
     source.emit('list', { groups: [listGroup('progress', [])], header: header() });
     await flush();
     answers[HARNESS_LIST.path] = { status: 503, body: { error: 'The server is restarting.' } };
     await click('[data-action="list-new-session"]');
-    expect([draftRow()?.textContent, note()[0], button()?.disabled]).toEqual(['New sessionDefault folderDraft', 'This computer did not list its harnesses: The server is restarting. Try again in a moment.', true]);
+    expect([note()[0], button()?.disabled]).toEqual(['This computer did not list its harnesses: The server is restarting. Try again in a moment.', true]);
     answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER };
     await click('[data-action="new-retry"]');
     expect([note(), chips()[0], button()?.disabled]).toEqual([[], 'widgets', false]);

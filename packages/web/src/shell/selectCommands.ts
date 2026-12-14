@@ -88,7 +88,7 @@ export function selectCommands({ history, toast, routeId }: SelectingPorts, { se
       const same = session.scope()?.workItemId === workItemId && at === selection.wantedEnvironment();
       const hash = workHash(workItemId, routeId(at));
 
-      // A message in New session in this work item…'s draft is discarded only once the operator says so, which chooses again. A row's control
+      // A message in a New session draft, the list header's or in this work item…, is discarded only once the operator says so, which chooses again. A row's control
       // waiting for this choice is dropped meanwhile, so a later opening of its work item never runs it unasked.
       if (!parts().composer.mayLeave(() => void commands.select(workItemId, sessionId, behind, environment))) {
         rowControl.take();

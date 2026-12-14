@@ -1,6 +1,6 @@
-// The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), one per device, its text kept on the device and
-// its project, environment, folder, model choice and Run as in this page only (operator decision 2026-12-12), shown in the conversation's place
-// while the `newSessionCover` slice names it. Its chips (newSessionChips.tsx) choose the project while several are checked, which starts empty,
+// The list header's New session: a composer draft of the `new-work-item` kind (kindDrafts.ts), shown in the conversation's place while the
+// `newSessionCover` slice names it; its text goes when it closes, its project, environment, folder, model choice and Run as stay for this page
+// only (operator decision 2026-12-12). Its chips (newSessionChips.tsx) choose the project while several are checked, which starts empty,
 // the environment, the folder, the harness and model with Runs as, and Run as, with each schedule's Run now; its button starts, queues, adds or runs. The `newSession` slice holds the shown draft's choices and what its environment listed for it, and the
 // folder browser over it; only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
@@ -15,7 +15,7 @@ import type { VNode } from 'preact';
 import { call } from '../connection/call.js';
 import { failureOf } from '../connection/request.js';
 import type { Post } from '../connection/call.js';
-import { keepKindDraft, keptDraft, NEW_WORK_OWNER, poolOwner } from '../conversation/drafts.js';
+import { keepKindDraft, NEW_WORK_OWNER, poolOwner } from '../conversation/drafts.js';
 import type { DraftKindSpec, DraftOutcome, ShownDraft } from '../conversation/kindDrafts.js';
 import { recentChoices } from '../models/recentChoices.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
@@ -113,11 +113,9 @@ export interface NewSessionForm {
   readonly notice: string | null;
   /** Why the environment's harnesses or folders were not read, which Retry reads again; null while they are, or were. */
   readonly failed: string | null;
-  /** Whether Cancel asks to discard the draft and its message. */
-  readonly asking: boolean;
 }
 
-const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', run: 'now', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null, asking: false };
+const BLANK: NewSessionForm = { project: null, environment: null, folder: '', folderError: null, choice: {}, mode: '', run: 'now', schedule: '', places: null, listed: null, browser: null, notice: null, failed: null };
 const NO_PLACES: FolderPlaces = { recent: [], repos: [], worktrees: [], computer: [] };
 
 /** The choices of the draft that this page remembers: kept in the page only, never on the device (operator decision 2026-12-12). */
@@ -170,7 +168,7 @@ export function newSessionCover(store: Store) {
       keepKindDraft({ item: poolOwner(row), kind: 'pool-start' }, null);
       slice.set({ pool: row });
     },
-    /** The draft no longer shows: the New session's stays kept; a pool ticket's goes. */
+    /** The draft no longer shows, and goes. */
     end: (): void => {
       if (slice.get() === null) return;
       dropPool();
@@ -505,8 +503,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     note: (draft) => (slice.get() === null ? null : (h(NewSessionNote, { session: api, form: slice.get()!, draft }) as VNode)),
     chips: (draft) => (slice.get() === null ? null : (h(NewSessionChips, { session: api, form: slice.get()!, frozen: draft.phase !== 'editing', text: typed }) as VNode)),
     model: (draft) => (slice.get() === null ? null : newSessionModel(api, slice.get()!, draft.phase !== 'editing')),
-    // Cancel asks first while the box holds a message; it waits while the send is on its way.
-    cancel: (draft) => ({ disabled: draft.phase === 'sending', press: () => (typed.trim() === '' ? api.discard() : update({ asking: true })) }),
+    // Choosing a work item leaves the draft (`ComposerFeature.mayLeave`); only one sent with no answer offers Cancel.
+    cancel: (draft) => (draft.phase === 'unknown' ? { disabled: false, press: api.discard } : null),
     dictates: true,
     emptyByButton: true,
     off: () => (slice.get()?.schedule ? 'The schedule runs its own prompt.' : null),
@@ -516,7 +514,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       return form !== null && (form.schedule !== '' || (form.listed !== null && form.places !== null)) && problem(form) === null;
     },
     send,
-    dropsOnLeave: false,
+    dropsOnLeave: true,
     typed: (text) => {
       typed = text;
       // Run as and the button follow the box: Queue and Wait for me need a message.
@@ -535,9 +533,10 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       remember();
       void read();
     },
-    // Only the box's text is kept on the device.
     fields: () => null,
+    // Nothing is kept once it closes: the next draft starts empty, as after a reload.
     closed: () => {
+      keepKindDraft({ item: NEW_WORK_OWNER, kind: 'new-work-item' }, null);
       reads++;
       folderCheck++;
       stopCheck();
@@ -627,12 +626,8 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     setMode: (mode: SessionMode): void => choose({ mode }),
     /** Run as: how a message runs, or with null a schedule's Run now. */
     setRun: (run: RunAs | null, schedule = ''): void => choose(run === null ? { schedule } : { run, schedule: '' }),
-    /** Keep: Cancel's question goes, and the draft stays. */
-    keep: (): void => update({ asking: false }),
-    /** Cancel: the draft goes from the device and from the conversation's place, which shows what it covered. Not while it is on its way. */
+    /** Cancel, on a draft sent with no answer: it goes from the conversation's place, which shows what it covered. */
     discard: (): void => {
-      if (!cover.isNew() || shown()?.phase === 'sending') return;
-      keepKindDraft({ item: NEW_WORK_OWNER, kind: 'new-work-item' }, null);
       chosen = null;
       cover.end();
     },
@@ -666,32 +661,20 @@ export function newSession(store: Store, owners: NewSessionOwners) {
   };
 
   drafts.register(spec, slice.subscribe);
+  // A draft kept before a reload, or by a page of an earlier build, does not show again.
+  keepKindDraft({ item: NEW_WORK_OWNER, kind: 'new-work-item' }, null);
 
   return {
     ...api,
-    /** The + button and the draft row: the draft in the conversation's place, its box focused. */
+    /** The + button: the draft in the conversation's place, its box focused. */
     open: (): void => {
       if (list.checked().length === 0) return;
       cover.showNew();
       owners.show();
-    },
-    /** The draft row: its folder's label, while a draft is kept or shows; null otherwise. */
-    row: (): { label: string; title: string; selected: boolean } | null => {
-      const selected = cover.isNew();
-      const kept = keptDraft({ item: NEW_WORK_OWNER, kind: 'new-work-item' });
-
-      if (!selected && kept === undefined) return null;
-
-      const form = selected ? slice.get() : null;
-      const before = chosen ?? undefined;
-      const folder = form?.folder ?? before?.folder ?? '';
-      const address = form === null ? (before?.environment ?? where.places(projectOf(before ?? BLANK))[0]?.address ?? owners.own()) : addressOf(form);
-
-      return { label: folder === '' ? 'Default folder' : folderLabel(folder, list.headerOf(address)?.repos ?? []), title: folder, selected };
     },
   };
 }
 
 export type NewSession = ReturnType<typeof newSession>;
 /** What the chips and the note read and command. */
-export type NewSessionApi = Omit<NewSession, 'open' | 'row'>;
+export type NewSessionApi = Omit<NewSession, 'open'>;

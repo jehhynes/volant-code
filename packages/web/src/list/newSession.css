@@ -5,7 +5,6 @@
   /* A repository's folder gives way to its name, ending in its last parts. */
   & .menu-row .menu-note { flex: 1 1 auto; min-width: 0; margin-left: calc(var(--vc-space) * 4); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: right; }
 }
-.draft-row .row-source { color: var(--vc-muted); }
 .new-session-pane .empty { max-width: 36em; }
 .folder-browser { list-style: none; }
 .folder-group { padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }

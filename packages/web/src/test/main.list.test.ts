@@ -386,6 +386,37 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/row-action')).some((post) => 'label' in post.body)).toBe(false);
     page.close();
   });
+  it("asks before Start with options… on a pool ticket discards the list header's New session message, and opens the pool draft on Discard", async () => {
+    const { page, source } = start();
+    const actions = [{ id: 'start' as const, label: 'Start', icon: 'play', group: 'main' as const, form: null }];
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'gh 9', url: 'https://github.com/o/r/issues/9', actions, main: 'Start', playbook: 'dev:fix', playbooks: ['dev:fix'] });
+    const options = async () => {
+      act(() => root.querySelector<HTMLElement>('#list [data-action="pool-menu"][data-row="ticket:9"]')!.click());
+      await rendered();
+      await click('#list .row-menu [data-action="start-options"]');
+      await flush();
+    };
+
+    await hello(source, { groups: [listGroup('unstarted', [pool])] });
+    await click('[data-action="list-new-session"]');
+    act(() => {
+      const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
+
+      box.value = 'Keep me?';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await rendered();
+    // Keep stays on the draft; Discard opens the pool ticket's start draft in its place.
+    await options();
+    await click('[data-action="leave-keep"]');
+    expect([root.querySelector('.new-session-head .title')?.textContent, root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value]).toEqual(['New session', 'Keep me?']);
+    await options();
+    await click('[data-action="leave-discard"]');
+    await flush();
+    expect(root.querySelector('.new-session-head .title')?.textContent).toBe('Pool ticket');
+    page.close();
+  });
+
   it("lists a pool ticket with a menu under its row instead of a conversation, and runs its Start, Start with options' draft and Snooze through pool-action", async () => {
     const { page, source, opened } = start();
     const actions = [

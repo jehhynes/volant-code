@@ -32,7 +32,6 @@ import { listDrawer } from './drawer.js';
 import type { DrawerHosts } from './drawer.js';
 import { isPinned, pinnedEntries, StatusIconStrip, unpinnedRows } from './iconStrip.js';
 import { ListActionsContext, pinnedGroup, placeAtRow, renderList, renderListPane } from './list.js';
-import type { DraftRow } from './list.js';
 import type { ListActions } from './list.js';
 import { listGroups } from './listGroups.js';
 import type { ListSearch } from './search.js';
@@ -96,7 +95,7 @@ export interface ListOwners {
    * The drafts in the conversation's place: the list header's New session draft, its row, which shows it, and a pool ticket's start draft, by its
    * row's key, which Start with options… on a pool row opens; a pool ticket shown ends either.
    */
-  newSession?: { row(): DraftRow | null; open(): void; end(): void; pool(): string | null; openPool(key: string): void };
+  newSession?: { isNew(): boolean; open(): void; end(): void; pool(): string | null; openPool(key: string): void; mayLeave(go: () => void): boolean };
 }
 
 /** The list as the page composes it, with what the page runs of it. */
@@ -301,7 +300,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
    * drawer closes. False where it does not show. The link tabs' change draws the page.
    */
   const showPool = (key: string, url: string | null = null): boolean => {
-    if (!pool.show(key, url)) {
+    // A typed message in a New session draft goes only once the operator discards it, which shows the pool ticket again.
+    if (!pool.show(key, url, () => newSession?.mayLeave(() => showPool(key, url)) !== false)) {
       return false;
     }
 
@@ -357,7 +357,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
    * The row the list draws selected: the pool ticket shown, or whose start draft shows, else none while New session's draft shows, else the work
    * item opening or open.
    */
-  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (newSession?.pool() ?? (newSession?.row()?.selected === true ? null : openRowKey())));
+  const listSelected = (): number | string | null => (pool.row() !== null ? pool.shown() : (newSession?.pool() ?? (newSession?.isNew() === true ? null : openRowKey())));
 
   type Draft = Parameters<RowMenuActions['report']>[1];
   /**
@@ -408,7 +408,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       // A work item's Start goes through its start draft, decided at the press, before the row is selected.
       if (id === 'change-start' && starting?.changeStart !== undefined) {
         // Change start…, on a queued work item, is a composer draft: the row's work item shows, its composer focused; it takes the conversation's
-        // place from a draft there.
+        // place from a draft there, once a typed message in it is discarded.
+        if (newSession?.mayLeave(() => rowMenuActions.act(key, id, list)) === false) return;
         newSession?.end();
         forRow(key, () => starting.changeStart!(), true);
       } else if (id === 'start' && item !== null) {
@@ -432,7 +433,8 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       return `${machine === null ? 'Start' : `Start in ${machine}`}${startOpens(row!, item, list) ? '…' : ''}`;
     },
     // A pool ticket's start draft shows in the conversation's place, as it has no work item to open.
-    startWithOptions: (key) => (rowOf(key)?.workItemId === null ? newSession?.openPool(key) : draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true)),
+    startWithOptions: (key) =>
+      rowOf(key)?.workItemId === null ? (newSession?.mayLeave(() => rowMenuActions.startWithOptions(key)) === false ? undefined : newSession?.openPool(key)) : draftKey(rowOf(key)) === null ? undefined : forRow(key, () => starting!.draft.show(), true),
     command: (key) => forRow(key, () => void rowAction.runCommand()),
     report: (key, draft) =>
       forRow(
@@ -475,7 +477,6 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     openLink: (key, which, external) => openLink(key, which, external),
     group: groups.toggleGroup,
     band: groups.toggleBand,
-    draft: () => newSession?.open(),
   };
   const dialogActions: DialogActions = { current: () => ({ dialog: rowAction.dialog(), acting: rowAction.acting() }), cancel: rowAction.cancel, go: rowAction.go, enter: rowAction.enter, pick: rowAction.pick };
   /**
@@ -579,7 +580,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     const pinned = pinnedGroup(shown.groups);
     const listedGroups = pinned === null ? shown.groups : [pinned, ...shown.groups];
 
-    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, newSession?.row() ?? null, projectBadges.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
+    return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, projectBadges.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /** The left vertical icon strip, drawn into its host by the page's tree; it shows the pinned work items' icons whether or not the list is pinned. */
   const IconStrip = (): ComponentChild => {

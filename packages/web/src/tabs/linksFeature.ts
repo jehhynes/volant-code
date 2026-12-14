@@ -100,10 +100,10 @@ export interface Pool {
   /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the server has shown the page no other work item since. */
   row(): PageRow | null;
   /**
-   * Shows a pool ticket's ticket, at `url` for one of its links, else at the tab it last showed; false where a pool ticket's click or link does
+   * Shows a pool ticket's ticket, at `url` for one of its links, else at the tab it last showed, once `may` allows; false where a pool ticket's click or link does
    * not show it. The caller draws the page.
    */
-  show(key: string, url?: string | null): boolean;
+  show(key: string, url?: string | null, may?: () => boolean): boolean;
   /** A work item, one of its sessions or a tab was chosen: the work item shows again. */
   end(): void;
   /** The pool ticket's strip: its link tabs alone. */
@@ -258,10 +258,10 @@ export function linksFeature(ports: LinksPorts, owners: LinksOwners): Links {
    * Shows a pool ticket's ticket in the Browser pane, at `url` for one of its links, else at the tab it last showed. The conversation it
    * covers keeps its place for when its row is chosen again.
    */
-  const showPool = (key: string, url: string | null = null): boolean => {
+  const showPool = (key: string, url: string | null = null, may = (): boolean => true): boolean => {
     const row = owners.list.rowByKey(key);
 
-    if (row === null || !poolOpens(row) || (url !== null && !frameUrl(url))) {
+    if (row === null || !poolOpens(row) || (url !== null && !frameUrl(url)) || !may()) {
       return false;
     }
 

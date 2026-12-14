@@ -1,6 +1,6 @@
 // The list header's New session draft's chips, model chip and note (newSession.ts): in the row above the composer Project while several are
 // checked, Environment, Folder and Run as with each schedule's Run now; in the composer Harness and model with Runs as; the note says what stops
-// the draft, warns, asks before Cancel discards a message, or how its send is going.
+// the draft, warns, or how its send is going.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
@@ -252,7 +252,7 @@ function NoteLine({ icon, spin = false, tone = 'muted', children, buttons = null
 }
 
 /**
- * The note above the composer, only with something to say: Cancel's question while the box has text, how its send is going, the harnesses and
+ * The note above the composer, only with something to say: how its send is going, the harnesses and
  * folders being read, or what stops the draft or warns.
  */
 export function NewSessionNote({ session, form, draft }: { session: NewSessionApi; form: NewSessionForm; draft: ShownDraft }) {
@@ -260,27 +260,6 @@ export function NewSessionNote({ session, form, draft }: { session: NewSessionAp
   const chosen = session.projectOf(form) !== null;
 
   if (draft.phase === 'sending') return <NoteLine icon="loading" spin>{form.schedule === '' ? 'Starting…' : 'Running…'}</NoteLine>;
-  if (form.asking) {
-    return (
-      <NoteLine
-        icon="warning"
-        tone="attention"
-        buttons={
-          <>
-            <button type="button" class="session-resume emphasis danger" data-action="new-discard" onClick={() => session.discard()}>
-              Discard
-            </button>
-            <button type="button" class="session-resume" data-action="new-keep" onClick={() => session.keep()}>
-              Keep
-            </button>
-          </>
-        }
-      >
-        Discard this draft and its message?
-      </NoteLine>
-    );
-  }
-
   if (draft.phase === 'unknown') return <NoteLine icon="warning" tone="attention">{draft.error ?? 'No answer: it may have been made.'}</NoteLine>;
 
   const problem = draft.error ?? (form.schedule === '' ? form.failed : null) ?? (session.problem(form) || null);

@@ -1161,6 +1161,8 @@ describe('New session in this work item…', () => {
     // The choice waits for the question; Keep keeps the draft and its message, and makes no choice.
     expect(composer.mayLeave(go)).toBe(false);
     expect(dialog.querySelector('[role="alertdialog"]')!.textContent).toContain("Discard the new session's first message?");
+    // A question with no detail draws no empty body between its title and its buttons.
+    expect(dialog.querySelector('.dialog-body')).toBeNull();
     dialog.querySelector<HTMLElement>('[data-action="leave-keep"]')!.click();
     expect(dialog.textContent).toBe('');
     expect(go).not.toHaveBeenCalled();
