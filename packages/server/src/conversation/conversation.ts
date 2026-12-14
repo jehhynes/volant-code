@@ -121,26 +121,16 @@ function sessionType(kind: Session['kind'], interactive: boolean): string {
   return kind === 'setup' ? 'Worktree setup session' : interactive ? 'Interactive session' : 'Task session';
 }
 
-/**
- * `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it; `tracked`: the server follows its turns now
- * (`HarnessKind.followsTurns`).
- */
-export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, tracked: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
+/** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it. */
+export function sessionView(session: Session, shown: HarnessSessionView, current: boolean, interactive = false): Omit<SessionView, 'context' | 'interactions'> {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = shown.waitsOn;
   // A message to an ended session resumes it first when its harness can (`messageResumes`).
   const resumable = shown.messageResumes;
   // An ended session its start never gave an ID has nothing to resume, so the page offers no Resume.
   const noMessages = shown.noMessages ?? (session.state === 'ended' && session.nativeSessionId === null ? NEVER_STARTED : null);
-  const conversation = noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || !tracked ? 'read-only' : 'full';
-  const reason =
-    noMessages !== null
-      ? noMessages
-      : session.state === 'ended' && !resumable
-        ? SESSION_ENDED
-        : conversation === 'read-only'
-          ? 'Volant Code cannot track this session while Install hooks is off.'
-          : null;
+  const conversation = noMessages !== null ? 'none' : session.state === 'ended' && !resumable ? 'read-only' : 'full';
+  const reason = noMessages ?? (conversation === 'read-only' ? SESSION_ENDED : null);
 
   return {
     harness: session.harness,
@@ -302,8 +292,6 @@ export interface ConversationServiceDeps {
   /** Each harness's reader of the names its CLI gives sessions, by the harness's ID. */
   titles: ReadonlyMap<string, TitleReader>;
   input: HeldInput;
-  /** Whether the server follows the session's turns now (`HarnessKind.followsTurns`). */
-  tracked(session: Session): boolean;
   now(): number;
   newId(): string;
   /** A state was stored from a reply, which the list row shows. */
@@ -572,7 +560,7 @@ export class ConversationService {
     const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const model = this.#modelView(session, adapter);
-    const view = { ...sessionView(session, shown, true, this.deps.tracked(session), interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -1806,7 +1794,7 @@ const SLASH_COMMAND = /^\/[\w:.-]+(?: [^\n]*)?$/;
 
 /** An earlier session as a page's dropdown lists it, under the name `#sessionName` gives it. */
 function sessionEntry(session: Session, title: string, shown: HarnessSessionView): SessionEntry {
-  const view = sessionView(session, shown, false, true);
+  const view = sessionView(session, shown, false);
 
   return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, harness: session.harness };
 }

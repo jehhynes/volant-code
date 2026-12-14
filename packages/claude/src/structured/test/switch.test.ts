@@ -178,7 +178,7 @@ describe("a switch of a Claude session's mode (§10)", () => {
     expect(await prompted.run()).toBeNull();
     expect(prompted.steps.at(-1)).toMatchObject({ step: 'done', launchId: 'L2', startPrompt: START_PROMPT });
 
-    // A leg that marks its launch has started; so has one with neither a marker nor a prompt past the start-prompt wait, as with hooks off.
+    // A leg that marks its launch has started; so has one with neither a marker nor a prompt past the start-prompt wait.
     const marked = await setup();
 
     expect(await marked.run()).toBeNull();
@@ -224,15 +224,6 @@ describe("a switch of a Claude session's mode (§10)", () => {
     } }) as never;
     expect(await stopped.run()).toEqual({ error: expect.stringMatching(/was cancelled/) });
     expect(stopped.host.killed).toEqual(['L1', 'L2']);
-  });
-
-  it('takes a terminal leg as started at once with hooks off, since no marker would say its prompt was answered', async () => {
-    const off = await setup({}, { unmarked: true });
-
-    (off.switches as unknown as { ports: { hooks: () => boolean } }).ports.hooks = () => false;
-    off.host.screen = 'Enter to confirm · Esc to cancel';
-    expect(await off.run()).toBeNull();
-    expect(off.steps.at(-1)).not.toHaveProperty('startPrompt');
   });
 
   it('refuses while a turn runs, and with background work, until the operator agrees to end it (D4)', async () => {
@@ -379,7 +370,7 @@ describe('a switch whose outcome or quiet point moves while it runs (G-S)', () =
 
   it('leaves a session in a switch unobserved by a roster read, also while neither leg runs or when the switch began during the read', async () => {
     const between = session({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });
-    const terminal = new CodeModeRunner({ launch: () => ({ file: 'claude', args: [], program: 'claude' }), volantFolder: 'C:/v', hooks: () => true, holder: async () => ({ holder: { list: async () => [] } as never }), now: () => 0, sleep: async () => {} });
+    const terminal = new CodeModeRunner({ launch: () => ({ file: 'claude', args: [], program: 'claude' }), volantFolder: 'C:/v', holder: async () => ({ holder: { list: async () => [] } as never }), now: () => 0, sleep: async () => {} });
 
     expect(await terminal.observe([between])).toMatchObject({ sessions: [], unobserved: ['s1'] });
 

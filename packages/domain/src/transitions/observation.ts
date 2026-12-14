@@ -386,9 +386,8 @@ export function sessionEnded({ session, item, approval }: EndRecords, event: Ext
 }
 
 /**
- * The idle limit ends a session its harness found idle past it: one whose turn ended, or one in any state whose turns it cannot
- * follow, as while Install hooks is off; never while the session waits on its usage limit, keeping its process, which may be waiting for the reset
- * itself.
+ * The idle limit ends a session its harness found idle past it, one whose turn ended; never while the session waits on its usage limit, keeping
+ * its process, which may be waiting for the reset itself.
  */
 export function idleRelease(session: Session | null): SessionStep[] {
   if (session === null || session.state === 'starting' || session.state === 'ended' || waitsOnLimit(session)) {

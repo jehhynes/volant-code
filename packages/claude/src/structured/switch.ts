@@ -30,8 +30,6 @@ export interface ClaudeSwitchPorts {
   /** What a resume of the session starts with; null when no work item holds it. */
   launch(session: Session): ResumeLaunch | null;
   roster: Roster;
-  /** Whether Install hooks is on, so a terminal leg's marker says it started; without it only a prompt on screen is read. */
-  hooks?(): boolean;
   /** Tells the flow a step a recovery settles. */
   send(event: Extract<HarnessEvent, { type: 'mode-switch' }>): void;
   now(): number;
@@ -295,11 +293,6 @@ export class ClaudeSwitch {
    */
   async #startOf(holder: HolderAccess, leg: Session, operation: SessionOperation | null): Promise<'ready' | 'prompt' | 'gone' | 'unknown'> {
     const until = this.ports.now() + START_PROMPT_MS;
-
-    // With hooks off no marker comes, and a prompt shown would never be seen answered, so the leg counts as started.
-    if (this.ports.hooks?.() === false) {
-      return 'ready';
-    }
 
     for (;;) {
       if (leg.nativeSessionId !== null && this.ports.runner.markers([leg]).has(leg.nativeSessionId)) {

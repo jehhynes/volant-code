@@ -63,7 +63,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     const paired = new EditorState(state.config, false);
     expect(pageSections(paired, 'harness:acme')[0]!.fields.map((field) => field.path)).toEqual(['harnesses.acme.model', 'harnesses.acme.mode', 'harnesses.acme.retries']);
     expect(pageSections(state, 'sessions')[1]!.fields.map((field) => field.path)).toEqual(['sessions.concurrency', 'sessions.autoStart', 'sessions.artifactsFolder']);
-    expect(pageSections(state, 'advanced')[0]!.fields.map((field) => field.path)).toEqual(['sessions.nodePath', 'sessions.installHooks']);
+    expect(pageSections(state, 'advanced')[0]!.fields.map((field) => field.path)).toEqual(['sessions.nodePath']);
 
     const fields = playbookFields(state, EMPTY_PLAYBOOK);
     // The harness, model, effort and speed are one Harness and model selector, its companions carrying their errors to it.
@@ -239,7 +239,7 @@ describe('the Settings model (settingsModel.ts)', () => {
 
 describe("a draft's empty harness objects", () => {
   it('read as no change and are not saved, while an empty source keeps its defaults', () => {
-    const file = { sources: { board: {} }, sessions: { installHooks: false } };
+    const file = { sources: { board: {} }, sessions: { nodePath: 'node' } };
     const state = new EditorState(parseConfig({ settings: { path: 'settings.json', version: 'v1', value: file }, configDir: 'C:/config' }));
 
     state.setDraft(setAt(setAt(file, 'harnesses.claude.model', 'opus'), 'harnesses.claude.model', undefined));

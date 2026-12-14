@@ -70,7 +70,6 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
     launch: () => deps.launch(),
     values: () => harnessValues(harnesses(), id),
     nodePath: () => sessions().nodePath,
-    hooks: () => sessions().installHooks,
     artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, sessions().artifactsFolder),
     running: () => deps.run.running(),
     idleMs: deps.idleMs,

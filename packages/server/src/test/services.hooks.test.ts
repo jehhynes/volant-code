@@ -73,9 +73,9 @@ describe('Services', () => {
     expect(logs).toContain(`stop of deleted session ${session!.id} (${session!.shortId}) failed; it may still be running: Session s1 could not be ended: Access is denied.`);
   });
 
-  it('reconciles at startup and installs hooks when enabled', async () => {
+  it('reconciles at startup and installs hooks', async () => {
     let now = T0;
-    const { store, services, activity, holder } = setup(config({ installHooks: true }), () => now);
+    const { store, services, activity, holder } = setup(config(), () => now);
     store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
     services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
     await activity.settled();
@@ -99,7 +99,7 @@ describe('Services', () => {
 
   it("installs both agents' hooks at startup and shows each failure", async () => {
     const codex = new FakeCodex();
-    const { services } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { services } = setup(config(), () => T0, undefined, codex);
 
     codex.trustError = "Codex did not trust Volant Code's hooks: no app-server";
     await services.startup();
@@ -112,13 +112,13 @@ describe('Services', () => {
     const first = join(home, 'missing', 'codex');
     const second = join(home, 'other', 'codex');
     // The services's own Codex runner; neither path exists, so no Codex process starts.
-    const { services, activity, logs } = setup(config({ installHooks: true, harnesses: { codex: { path: first } } }), () => T0, undefined, null);
+    const { services, activity, logs } = setup(config({ harnesses: { codex: { path: first } } }), () => T0, undefined, null);
 
     await services.startup();
     expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
     expect(logs).toContain(`hooks: Codex was not found at ${first}`);
 
-    services.config.apply(config({ installHooks: true, harnesses: { codex: { path: second } } }));
+    services.config.apply(config({ harnesses: { codex: { path: second } } }));
     await activity.settled();
     expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
     expect(logs).toContain(`hooks: Codex was not found at ${second}`);
@@ -126,17 +126,17 @@ describe('Services', () => {
 
   it('clears the Codex hook error when a new harnesses.codex.path is trusted, and keeps it on a reload that leaves the path', async () => {
     const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { services, activity } = setup(config(), () => T0, undefined, codex);
 
     codex.trustError = 'Codex was not found. Install it or set its path in Settings.';
     await services.startup();
     codex.trustError = null;
 
-    services.config.apply(config({ installHooks: true, concurrency: 1 }));
+    services.config.apply(config({ concurrency: 1 }));
     await activity.settled();
     expect(services.snapshot().errors.hooks).toBe('Codex was not found. Install it or set its path in Settings.');
 
-    services.config.apply(config({ installHooks: true, harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
+    services.config.apply(config({ harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
     await activity.settled();
     expect(services.snapshot().errors.hooks).toBeNull();
   });
@@ -163,14 +163,14 @@ describe('Services', () => {
 
   it('runs a Codex hook install a reload asks for after the one in flight, so the older result cannot replace it', async () => {
     const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { services, activity } = setup(config(), () => T0, undefined, codex);
     const held: ((answer: string | null) => void)[] = [];
 
     codex.heldTrust = held;
     const startup = services.startup();
     await vi.waitFor(() => expect(held).toHaveLength(1));
 
-    services.config.apply(config({ installHooks: true, harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
+    services.config.apply(config({ harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
     await new Promise((done) => setImmediate(done));
     expect(held).toHaveLength(1);
 
@@ -185,7 +185,7 @@ describe('Services', () => {
 
   it("keeps Claude's hook error when a path change installs Codex's hooks again", async () => {
     const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { services, activity } = setup(config(), () => T0, undefined, codex);
 
     mkdirSync(join(home, '.claude'), { recursive: true });
     writeFileSync(join(home, '.claude', 'settings.json'), '[]');
@@ -197,7 +197,7 @@ describe('Services', () => {
     expect(claude).not.toBe('');
 
     codex.trustError = null;
-    services.config.apply(config({ installHooks: true, harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
+    services.config.apply(config({ harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
     await activity.settled();
 
     expect(services.snapshot().errors.hooks).toBe(claude);
@@ -267,7 +267,7 @@ describe('Services', () => {
 
   it("writes a new sessions.nodePath into both agents' hooks and the report command on reload", async () => {
     const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { services, activity } = setup(config(), () => T0, undefined, codex);
     const node = 'C:/nodejs/node.exe';
     const claudeCommands = () => [...new Set(Object.values(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks as { hooks: { command: string }[] }[][]).flat().flatMap((group) => group.hooks.map((hook) => hook.command)))];
 
@@ -275,7 +275,7 @@ describe('Services', () => {
     expect(claudeCommands()).toEqual(['node']);
     expect(codex.trustCalls).toBe(1);
 
-    services.config.apply(config({ installHooks: true, nodePath: node }));
+    services.config.apply(config({ nodePath: node }));
     await activity.settled();
 
     expect(claudeCommands()).toEqual([node]);
@@ -284,7 +284,7 @@ describe('Services', () => {
   });
 
   it("removes the hook entries it installed from both agents' settings when it stops for good, keeping the other entries", async () => {
-    const { services, logs } = setup(config({ installHooks: true }));
+    const { services, logs } = setup(config());
     const claudeSettings = join(home, '.claude', 'settings.json');
     const codexHooks = join(home, '.codex', 'hooks.json');
     const theirs = { hooks: [{ type: 'command', command: 'my-tool --log' }] };
@@ -302,85 +302,20 @@ describe('Services', () => {
   });
 
   it('logs a hook install error once, as well as showing it', async () => {
-    const { services, logs, activity } = setup(config({ installHooks: true }));
+    const { services, logs, activity } = setup(config());
 
     mkdirSync(join(home, '.claude'), { recursive: true });
     writeFileSync(join(home, '.claude', 'settings.json'), '{ broken');
     await services.startup();
-    services.config.apply(config({ installHooks: true, nodePath: '/opt/node/bin/node' }));
+    services.config.apply(config({ nodePath: '/opt/node/bin/node' }));
     await activity.settled();
 
     expect(services.snapshot().errors.hooks).toContain('Claude settings.json is not valid JSON, so Volant Code did not add its hooks.');
     expect(logs.filter((line) => line === 'hooks: Claude settings.json is not valid JSON, so Volant Code did not add its hooks.')).toHaveLength(1);
   });
 
-  it('leaves the agents\' settings alone when it stops for good without having installed hooks', async () => {
-    const { services } = setup(config({ installHooks: false }));
-    const claudeSettings = join(home, '.claude', 'settings.json');
-    const earlier = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'node', args: [`${join(home, '.volant', 'hook.mjs').replaceAll('\\', '/')}`] }] }] } });
-
-    mkdirSync(join(home, '.claude'), { recursive: true });
-    writeFileSync(claudeSettings, earlier);
-    await services.startup();
-    await services.removeHooks();
-
-    expect(readFileSync(claudeSettings, 'utf8')).toBe(earlier);
-  });
-
-  it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {
-    const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);
-
-    await services.startup();
-    expect(existsSync(join(home, '.claude', 'settings.json'))).toBe(false);
-    expect(codex.trustCalls).toBe(0);
-
-    codex.trustError = 'Codex did not trust Volant Code\'s hooks: no app-server';
-    services.config.apply(config({ installHooks: true }));
-    await activity.settled();
-    expect(Object.keys(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks)).toHaveLength(13);
-    expect(codex.trustCalls).toBe(1);
-    expect(services.snapshot().errors.hooks).toBe("Codex did not trust Volant Code's hooks: no app-server");
-
-    services.config.apply(config({ installHooks: true, concurrency: 1 }));
-    await activity.settled();
-    expect(codex.trustCalls).toBe(1);
-
-    services.config.apply(config({ installHooks: false }));
-    await activity.settled();
-    expect(services.snapshot().errors.hooks).toBeNull();
-  });
-
-  it('clears the hook error of an install still running when sessions.installHooks turns off', async () => {
-    const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);
-    const held: ((answer: string | null) => void)[] = [];
-
-    await services.startup();
-    codex.heldTrust = held;
-    services.config.apply(config({ installHooks: true }));
-    await vi.waitFor(() => expect(held).toHaveLength(1));
-    services.config.apply(config({ installHooks: false }));
-    held[0]!("Codex did not trust Volant Code's hooks: no app-server");
-    await activity.settled();
-
-    expect(services.snapshot().errors.hooks).toBeNull();
-  });
-
-  it('does not install hooks on a path change while sessions.installHooks is off', async () => {
-    const codex = new FakeCodex();
-    const { services, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);
-
-    codex.trustError = 'should not run';
-    services.config.apply(config({ installHooks: false, harnesses: { codex: { path: '/usr/local/bin/codex' } } }));
-    await activity.settled();
-
-    expect(services.snapshot().errors.hooks).toBeNull();
-    expect(existsSync(join(home, '.codex', 'hooks.json'))).toBe(false);
-  });
-
   it('shows a failed hook install instead of failing startup', async () => {
-    const { services } = setup(config({ installHooks: true }));
+    const { services } = setup(config());
     mkdirSync(join(home, '.claude', 'settings.json'), { recursive: true });
 
     await services.startup();

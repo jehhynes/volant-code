@@ -48,7 +48,6 @@ export const SESSIONS_FIELDS: readonly Field[] = [
     default: true,
   },
   { key: 'nodePath', label: 'Node.js path', type: 'path', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', default: 'node' },
-  { key: 'installHooks', label: 'Install hooks', type: 'boolean', help: 'Add Volant Code’s hooks to each agent’s settings, so the list shows when a session waits for you.', default: true },
   {
     key: 'artifactsFolder',
     label: 'Artifact folder',

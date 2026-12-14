@@ -2,7 +2,7 @@ import type { HarnessDeclarations, HarnessKind, HarnessProgram, HarnessSessionVi
 import type { Session } from '../../model.js';
 // Domain cannot depend on the harness packages, which depend on it, so domain's tests take the built-in harnesses' real declarations, launches
 // and instructions from their source files, imported here only; the server's flow and store tests use the same set.
-import { CLAUDE, claudeLaunch, claudeStopTarget, NEEDS_HOOKS } from '../../../../claude/src/harness.js';
+import { CLAUDE, claudeLaunch, claudeStopTarget } from '../../../../claude/src/harness.js';
 import { CODEX, codexLaunch, codexStopTarget } from '../../../../codex/src/harness.js';
 import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
 import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
@@ -13,16 +13,11 @@ export const HARNESSES: HarnessDeclarations = [
   ['codex', { ...CODEX, icon: '' }],
 ];
 
-/**
- * What Claude and Codex choose for a new session, tell it, stop it by and refuse, as the server registers them; Claude reads Install hooks through
- * `installHooks`, as its harness reads its runner's port.
- */
-export function builtInSessions(installHooks: () => boolean): Record<string, Pick<HarnessKind, 'prepare' | 'instructions' | 'stopTarget' | 'interactiveRefusal' | 'modes'>> {
-  return {
-    claude: { modes: CLAUDE.modes, prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget, interactiveRefusal: () => (installHooks() ? null : NEEDS_HOOKS) },
-    codex: { modes: CODEX.modes, prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget, interactiveRefusal: () => null },
-  };
-}
+/** What Claude and Codex choose for a new session, tell it and stop it by, as the server registers them. */
+export const BUILT_IN_SESSIONS: Record<string, Pick<HarnessKind, 'prepare' | 'instructions' | 'stopTarget' | 'modes'>> = {
+  claude: { modes: CLAUDE.modes, prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS, stopTarget: claudeStopTarget },
+  codex: { modes: CODEX.modes, prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS, stopTarget: codexStopTarget },
+};
 
 /** A harness's settings by ID. */
 export const harnessSettings = (id: string) => HARNESSES.find(([one]) => one === id)?.[1].settings;

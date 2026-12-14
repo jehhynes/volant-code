@@ -94,8 +94,6 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     start: async (action) => ({ shortId: `${id}-short`, nativeSessionId: `${id}-native`, startPrompt: 'waiting', launchId: action.launchId! }),
     reconcile: async () => [],
     installHooks: async () => null,
-    interactiveRefusal: () => null,
-    followsTurns: () => true,
     instructions: { questionReport: false, ask: 'Ask in your reply.', rules: { view: '', ask: '' } },
     restore: () => null,
     exportConversation: async () => [],

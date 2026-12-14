@@ -381,7 +381,6 @@ export class FlowRunner {
           return startAllowed(this.deps.detection.status(harness), kind) ? null : this.deps.detection.reason(harness);
         },
         harnessWaits: this.deps.detection.waits(),
-        interactiveRefusal: (harness) => harnesses.get(harness)?.interactiveRefusal() ?? null,
         stopTarget: (session) => harnesses.get(session.harness)?.stopTarget(session) ?? null,
         view: (session) => sessionViewOf(harnesses.all(), session),
         refusesMessages: (session) => {

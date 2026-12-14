@@ -74,8 +74,6 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     },
     reconcile: async () => [],
     installHooks: async () => null,
-    interactiveRefusal: () => null,
-    followsTurns: () => true,
     instructions: { questionReport: false, ask: 'Ask the operator in your reply.', rules: { view: '', ask: '' } },
     restore: () => null,
     exportConversation: async () => [],

@@ -4,10 +4,10 @@ import { ValueRow } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import { fixedPage } from '../settingsPage.js';
 
-/** The Advanced page: the Node.js hooks run with, the hooks' install, and where settings.json is. */
+/** The Advanced page: the Node.js hooks run with, and where settings.json is. */
 function advancedFields(): Section[] {
   return [
-    { heading: '', fields: [declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath'), declaredAt(SESSIONS_FIELDS, 'sessions', 'installHooks')] },
+    { heading: '', fields: [declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath')] },
     { heading: 'Settings file', block: 'file', fields: [] },
   ];
 }

@@ -6,7 +6,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import { HookInstalls } from '../hookInstalls.js';
 
 /** Hook installs over Acme and Beta, whose launches the test sets, with every tracked run collected so the test can wait for it. */
-function setup(installHooks: boolean) {
+function setup() {
   const launches = new Map<string, Launch | null>([
     ['acme', { file: 'acme', args: [], program: 'acme' }],
     ['beta', { file: 'beta', args: [], program: 'beta' }],
@@ -22,7 +22,7 @@ function setup(installHooks: boolean) {
   const runs: Promise<void>[] = [];
   const hooks = new HookInstalls({
     harnesses,
-    settings: () => ({ sessions: { installHooks, nodePath: 'node' }, harnesses: {} }) as unknown as Pick<Settings, 'sessions' | 'harnesses'>,
+    settings: () => ({ sessions: { nodePath: 'node' }, harnesses: {} }) as unknown as Pick<Settings, 'sessions' | 'harnesses'>,
     exec,
     launch: (id) => launches.get(id)!,
     track: (_reason, work) => void runs.push(work()),
@@ -45,7 +45,7 @@ function firstPathFolders(exec: ReturnType<typeof setup>['exec']): string[] {
 
 describe('HookInstalls when detection finds a new launch', () => {
   it("checks Node.js on the PATH the harness's sessions now get, and installs only that harness's hooks again", async () => {
-    const h = setup(true);
+    const h = setup();
     const program = resolve('/opt/acme/bin/acme');
 
     await h.hooks.startup();
@@ -61,7 +61,7 @@ describe('HookInstalls when detection finds a new launch', () => {
   });
 
   it("leaves a harness's hooks and its Node.js check until detection finds its program, then runs them", async () => {
-    const h = setup(true);
+    const h = setup();
     const program = resolve('/opt/acme/bin/acme');
 
     h.launches.set('acme', null);
@@ -80,7 +80,7 @@ describe('HookInstalls when detection finds a new launch', () => {
   });
 
   it('checks Node.js for no harness detection has not found', async () => {
-    const h = setup(true);
+    const h = setup();
 
     h.launches.set('acme', null);
     h.launches.set('beta', null);
@@ -88,15 +88,5 @@ describe('HookInstalls when detection finds a new launch', () => {
 
     expect(h.exec).not.toHaveBeenCalled();
     expect(h.hooks.errors().nodeError).toBeNull();
-  });
-
-  it('installs no hooks when Install hooks is off', async () => {
-    const h = setup(false);
-
-    h.hooks.launchChanged('acme');
-    await h.settled();
-
-    expect(h.exec).toHaveBeenCalled();
-    expect(h.installs.acme).not.toHaveBeenCalled();
   });
 });

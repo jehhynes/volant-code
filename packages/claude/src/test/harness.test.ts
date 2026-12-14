@@ -61,26 +61,6 @@ describe('claudeHarness', () => {
   });
 });
 
-describe('a new interactive Claude session', () => {
-  it('is refused while Install hooks is off, as the harness reads it at each check', () => {
-    let hooks = false;
-    const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
-
-    expect(harness.interactiveRefusal()).toContain('Install hooks turned on in Settings › Advanced');
-    hooks = true;
-    expect(harness.interactiveRefusal()).toBeNull();
-  });
-
-  it("has its turns followed by the server only while Install hooks is on, as the harness reads it at each check", () => {
-    let hooks = false;
-    const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: { ...runners(), hooks: () => hooks } as ClaudeRunnerPorts });
-
-    expect(harness.followsTurns()).toBe(false);
-    hooks = true;
-    expect(harness.followsTurns()).toBe(true);
-  });
-});
-
 describe('a new Claude session', () => {
   it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
     const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
@@ -109,7 +89,6 @@ describe("a Claude session's operations", () => {
       launch: unused,
       lanes: { resumeInFlight: () => false, resume: (_id, work) => work({ current: () => true }) },
       runner: { leftovers: unused, resumeHeld: unused, newLaunchId: unused, stop: unused },
-      hooks: () => true,
       guard: () => {},
       readRoster: unused,
       send: (event) => void sent.push(event),

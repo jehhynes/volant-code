@@ -73,10 +73,10 @@ describe('sessions.codeMode', () => {
     const h = new Rig({ settings: settings({ harnesses: { claude: { codeMode: true } } }) });
     const start = adhoc(h);
 
-    h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'Code Mode sessions need sessions.installHooks.' });
+    h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'Claude could not start.' });
 
     expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', harnessRecord: heldRecord(true), nativeSessionId: null, launchId: null, shortId: null });
-    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Code Mode sessions need sessions.installHooks.' });
+    expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Claude could not start.' });
   });
 
   it('starts Codex through app-server independently of Claude Code Mode', () => {

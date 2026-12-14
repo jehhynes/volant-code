@@ -136,9 +136,6 @@ export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'req
     conversation: (ports) => new CodexConversationAdapter({ ...ports, ...deps.conversation }),
     start: (action) => thread.start(action),
     reconcile: (sessions) => codexReconcile(sessions, thread),
-    // A thread's state comes from the app-server, not from its hooks, so hooks being off refuses nothing.
-    interactiveRefusal: () => null,
-    followsTurns: () => true,
     // Leaves the daemon and its threads running.
     close: () => deps.appServer.close(),
     titles: deps.titles,

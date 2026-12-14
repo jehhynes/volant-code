@@ -22,7 +22,7 @@ describe('Codex app-server sessions', () => {
     expect(h.item(1).error).toBe(error);h.store.close();
   });
   it('keeps an idle task available for follow-ups and releases it when its work item is done', () => {
-    const h = new Rig({settings:settings({harness:'codex',sessions:{installHooks:false}})});
+    const h = new Rig({settings:settings({harness:'codex'})});
     const action = start(h);
     expect(action).toMatchObject({harness:'codex',harnessRecord: threadRecord(null)});
     expect(h.store.sessions.session('s1')).toMatchObject({harnessRecord:threadRecord(null),launchId:'uuid-1'});
@@ -34,7 +34,7 @@ describe('Codex app-server sessions', () => {
     h.store.close();
   });
   it('releases a thread its harness finds idle past the limit, never while it waits on a usage limit', () => {
-    const h = new Rig({settings:settings({harness:'codex',sessions:{installHooks:false}})}); start(h);
+    const h = new Rig({settings:settings({harness:'codex'})}); start(h);
     h.act({type:'state-observed',sessionId:'s1',state:'failed',detail:'rate_limit',limit:{kind:'usage',window:null,resetsAt:h.now+3_600_000,exact:true,cli:false,message:null}});
     expect(h.act({type:'idle-release',sessionId:'s1'})).toEqual([]);
     h.act({type:'state-observed',sessionId:'s1',state:'running',detail:null});
@@ -44,7 +44,7 @@ describe('Codex app-server sessions', () => {
     h.store.close();
   });
   it('starts standalone Codex sessions without Code Mode or hooks, and counts slots only during a turn', () => {
-    const h = new Rig({settings:settings({harness:'codex',sessions:{installHooks:false},harnesses:{claude:{codeMode:false}}})});
+    const h = new Rig({settings:settings({harness:'codex',harnesses:{claude:{codeMode:false}}})});
     const action = h.act({type:'new-session',repoRoot:'D:/folder'})[0] as Extract<FlowAction,{type:'start-session'}>;
     expect(action).toMatchObject({harness:'codex',harnessRecord: threadRecord(null),prompt:''});
     expect(action.contract).not.toContain(' report done ');

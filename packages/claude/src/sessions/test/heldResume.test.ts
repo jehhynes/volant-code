@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import type { HarnessEvent, SessionRunner, ResumeLaunch } from '@volant/domain/contract/harness';
 import type { HolderLookup, SessionEntry } from '@volant/holder';
-import { HOOKS_REQUIRED } from '../codeMode.js';
 import { HeldResume } from '../heldResume.js';
 import type { HeldResumePorts } from '../heldResume.js';
 import { NOT_HELD } from '../../view.js';
@@ -74,7 +73,6 @@ function ports(stored: Session | null, patch: Partial<HeldResumePorts> = {}) {
       },
     },
     runner,
-    hooks: () => true,
     guard: (id, pids) => guarded.set(id, pids),
     send: (event) => {
       events.push(event);
@@ -166,7 +164,6 @@ describe('HeldResume resume', () => {
     gone.holderIs({ error: 'The terminal host holds its lock but does not answer.' });
     expect(await new HeldResume(gone.ports).resume('s1')).toEqual('The terminal host holds its lock but does not answer.');
 
-    expect(await new HeldResume(ports(session(), { hooks: () => false }).ports).resume('s1')).toEqual(HOOKS_REQUIRED);
     expect(await new HeldResume(ports(session(), { launch: () => null }).ports).resume('s1')).toEqual('No work item holds session native-1.');
   });
 

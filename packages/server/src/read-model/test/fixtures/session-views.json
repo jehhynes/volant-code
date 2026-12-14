@@ -6,7 +6,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -17,27 +17,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "running",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -99,7 +78,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -110,27 +89,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "The session is starting."
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session s1",
-        "state": "starting",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -183,7 +141,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -194,27 +152,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "waiting",
-        "waitingFor": "start-prompt",
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -281,7 +218,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -292,27 +229,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "waiting",
-        "waitingFor": "permission",
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -379,7 +295,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -390,27 +306,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "waiting",
-        "waitingFor": "permission",
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -472,7 +367,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -483,27 +378,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Claude waits on a prompt in its terminal; answer it first."
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "waiting",
-        "waitingFor": "question",
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -565,7 +439,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -576,27 +450,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "idle",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -663,7 +516,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -674,30 +527,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": {
-          "until": 1795093200000,
-          "retry": false
-        },
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "idle",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": {
           "until": 1795093200000,
           "retry": false
@@ -762,7 +591,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -773,27 +602,6 @@
         "current": true,
         "conversation": "full",
         "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "The session has ended; send a message or Resume to start it first."
-        }
-      },
-      "withoutHooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "read-only",
-        "reason": "Volant Code cannot track this session while Install hooks is off.",
         "limit": null,
         "background": null,
         "modes": {
@@ -855,28 +663,7 @@
     },
     "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
     "conversation": {
-      "hooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "running",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Volant Code did not hold this session in its terminal host, so it cannot reach it."
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -927,28 +714,7 @@
     },
     "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
     "conversation": {
-      "hooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Volant Code did not hold this session in its terminal host, so it cannot reach it."
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -999,28 +765,7 @@
     },
     "console": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
     "conversation": {
-      "hooks": {
-        "harness": "claude",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session aaaa1111",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "Volant Code did not hold this session in its terminal host, so it cannot reach it.",
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal"
-          ],
-          "switchTo": "structured",
-          "switchRefusal": "Volant Code did not hold this session in its terminal host, so it cannot reach it."
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "claude",
         "id": "s1",
         "kind": "task",
@@ -1071,29 +816,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "running",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1145,29 +868,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session s1",
-        "state": "starting",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1226,29 +927,7 @@
     },
     "console": "This Codex session has no thread yet, so it has no console.",
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session s1",
-        "state": "starting",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1300,29 +979,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "waiting",
-        "waitingFor": "permission",
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1374,29 +1031,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "waiting",
-        "waitingFor": "question",
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1448,29 +1083,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "idle",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1548,32 +1161,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "idle",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": {
-          "until": 1795093200000,
-          "retry": false
-        },
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1628,29 +1216,7 @@
     },
     "console": null,
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "full",
-        "reason": null,
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1723,29 +1289,7 @@
     },
     "console": "This Codex session has no thread yet, so it has no console.",
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session s1",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "The session never started.",
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1797,29 +1341,7 @@
     },
     "console": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "running",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",
@@ -1871,29 +1393,7 @@
     },
     "console": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
     "conversation": {
-      "hooks": {
-        "harness": "codex",
-        "id": "s1",
-        "kind": "task",
-        "title": "Task session 019a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8",
-        "state": "ended",
-        "waitingFor": null,
-        "launch": null,
-        "current": true,
-        "conversation": "none",
-        "reason": "Volant Code did not run this session as a thread of its Codex app-server, so it cannot reach it.",
-        "limit": null,
-        "background": null,
-        "modes": {
-          "active": [
-            "terminal",
-            "structured"
-          ],
-          "switchTo": null,
-          "switchRefusal": null
-        }
-      },
-      "withoutHooks": {
+      "view": {
         "harness": "codex",
         "id": "s1",
         "kind": "task",

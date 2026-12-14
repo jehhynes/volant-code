@@ -130,8 +130,6 @@ export interface QuestionsDeps {
   pageEvents: Pick<PageEvents, 'isOpen' | 'changedKeys' | 'notify' | 'remember'>;
   /** A session as its harness shows it. */
   harnessView(session: Session): HarnessSessionView;
-  /** Whether the server follows the session's turns now (`HarnessKind.followsTurns`). */
-  tracked(session: Session): boolean;
   /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
   actor(key: string): string | null;
   now(): number;
@@ -187,7 +185,7 @@ export class Questions implements HelloPart, ConversationQuestions {
     const answerable = (id: string): Session | null => {
       const session = this.deps.sessions.session(id);
 
-      return session !== null && sessionView(session, this.deps.harnessView(session), true, this.deps.tracked(session)).conversation === 'full' ? session : null;
+      return session !== null && sessionView(session, this.deps.harnessView(session), true).conversation === 'full' ? session : null;
     };
     const latest = item.sessions.at(-1);
     const current = latest === undefined ? null : answerable(latest.id);

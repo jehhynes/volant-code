@@ -100,8 +100,6 @@ export interface FlowContext extends StartConfig {
    * not take, such as Not found; null when it may start.
    */
   harnessRefusal(harness: Harness, kind?: StartKind): string | null;
-  /** Why an interactive session cannot start in `harness` now (HarnessKind.interactiveRefusal); null when it can. */
-  interactiveRefusal(harness: Harness): string | null;
   /** How the session's harness holds it and what the session waits on (HarnessKind.view). */
   view(session: Session): FlowView;
   /** What stops `session`, from its harness (HarnessKind.stopTarget); null for none or an unknown harness. */
@@ -312,7 +310,7 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? context.interactiveRefusal(harness), now));
+        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness), now));
         startSession(store, writes, store.work.workItem(this.made!.workItemId)!);
         return;
       }
@@ -323,7 +321,6 @@ class Flow {
             {
               ...writes,
               harnessRefusal: (harness, kind) => context.harnessRefusal(harness, kind),
-              interactiveRefusal: (harness) => context.interactiveRefusal(harness),
               stop: (stop) => applyStop(store, writes, stop, { resuming: (sessionId) => context.resuming?.(sessionId) === true, guarded: (sessionId) => context.guarded?.(sessionId) === true }),
             },
             event,

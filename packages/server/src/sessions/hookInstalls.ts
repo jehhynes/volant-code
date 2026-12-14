@@ -9,7 +9,7 @@ import type { Track } from '../activity.js';
 /** How long `<sessions.nodePath> --version` may take. */
 const NODE_CHECK_TIMEOUT_MS = 10_000;
 
-/** What hook installs read: the Node.js and hooks switch, and each harness's program path. */
+/** What hook installs read: the Node.js and each harness's program path. */
 type HookSettings = Pick<Settings, 'sessions' | 'harnesses'>;
 
 /** What checking Node.js and installing the harnesses' hooks reach. */
@@ -49,29 +49,16 @@ export class HookInstalls {
 
   async startup(): Promise<void> {
     await this.checkNode();
-
-    if (this.deps.settings().sessions.installHooks) {
-      await this.install();
-    }
+    await this.install();
   }
 
-  /** Hook commands name the Node.js, and a harness's trust may need its CLI; each change, and turning hooks on or off, applies without a server restart. */
+  /** Hook commands name the Node.js, and a harness's trust may need its CLI; each change applies without a server restart. */
   reload(before: HookSettings): void {
-    const after = this.deps.settings();
     const programs = ({ sessions, harnesses }: HookSettings) => JSON.stringify([sessions.nodePath, ...this.deps.harnesses.all().map(([id, kind]) => harnessValues(harnesses, id)[PATH_KEY])]);
-    const paths = programs(after) !== programs(before);
 
-    if (paths) {
+    if (programs(this.deps.settings()) !== programs(before)) {
       this.deps.track('Node.js is being checked', () => this.checkNode());
-    }
-
-    if (after.sessions.installHooks) {
-      if (!before.sessions.installHooks || paths) {
-        this.deps.track('hooks are being installed', () => this.install());
-      }
-    } else if (before.sessions.installHooks) {
-      // The hooks stay installed but their markers are no longer read, so an install error no longer applies.
-      this.deps.track('hooks are being installed', () => this.clear());
+      this.deps.track('hooks are being installed', () => this.install());
     }
   }
 
@@ -81,10 +68,7 @@ export class HookInstalls {
    */
   launchChanged(harness: string): void {
     this.deps.track('Node.js is being checked', () => this.checkNode());
-
-    if (this.deps.settings().sessions.installHooks) {
-      this.deps.track('hooks are being installed', () => this.install(harness));
-    }
+    this.deps.track('hooks are being installed', () => this.install(harness));
   }
 
   /**
@@ -155,21 +139,6 @@ export class HookInstalls {
         this.deps.log(`hooks: could not remove ${kind.program.name}'s hook entries: ${(error as Error).message}`, 'warn');
       }
     }
-  }
-
-  /** Clears each harness's hook error after any install in flight, so that install cannot bring its error back. */
-  private async clear(): Promise<void> {
-    await Promise.all(
-      this.deps.harnesses.all().map(([harness]) => {
-        const clear = (this.installs.get(harness) ?? Promise.resolve()).then(() => {
-          delete this.hookErrors[harness];
-          this.deps.changed();
-        });
-
-        this.installs.set(harness, clear);
-        return clear;
-      }),
-    );
   }
 
   /** Installs the hooks of each harness whose program detection found, or only `only`'s; `launchChanged` installs another's once found. */

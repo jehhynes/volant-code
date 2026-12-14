@@ -27,7 +27,7 @@ function setup({ permissionCards = false } = {}) {
   const held = new FakeHeld();
   const pageEvents = pageEventsOf(scopes);
   const harnessView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_HARNESSES, session);
-  const service = claudeService({ harnessView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, tracked: () => true, now: () => NOW, newId: () => 'id', log: () => {} });
+  const service = claudeService({ harnessView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, now: () => NOW, newId: () => 'id', log: () => {} });
   const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), harnessView, prompts: (session) => {
     const read = service.prompts(session);
 

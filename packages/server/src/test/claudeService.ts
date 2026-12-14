@@ -20,7 +20,7 @@ export type ClaudeServiceDeps = Omit<ConversationServiceDeps, 'titles' | 'questi
   Pick<ClaudeConversationDeps, 'claudeConfig' | 'screen' | 'claudeUsage' | 'harnessTitle' | 'sleep'> & { projectsDir: string; transcriptReadBytes?: number; questions?: Questions } & Partial<Pick<QuestionsDeps, 'actor'>>;
 
 /** The sessions' questions over a conversation service's deps, as the server makes them; without `actor`, no page has a sign-in. */
-export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes' | 'pageEvents' | 'harnessView' | 'tracked' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled'>>): Questions {
+export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes' | 'pageEvents' | 'harnessView' | 'now' | 'listChanged'> & Partial<Pick<QuestionsDeps, 'actor' | 'questionsSettled'>>): Questions {
   const { store, pageScopes, listChanged, questionsSettled } = deps;
 
   return new Questions({
@@ -32,7 +32,6 @@ export function questionsOf(deps: Pick<ClaudeServiceDeps, 'store' | 'pageScopes'
     pageScopes,
     pageEvents: deps.pageEvents,
     harnessView: deps.harnessView,
-    tracked: deps.tracked,
     actor: deps.actor ?? (() => null),
     now: deps.now,
     ...(listChanged === undefined ? {} : { listChanged }),

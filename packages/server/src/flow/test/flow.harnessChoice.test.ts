@@ -15,9 +15,8 @@ describe('session harness choice', () => {
   });
 
   it('checks the chosen harness prerequisites and refuses invalid input before creating work', () => {
-    const h = new Rig({ settings: settings({ harness: 'codex', sessions: { installHooks: false }, harnesses: { claude: { codeMode: false } } }) });
+    const h = new Rig({ settings: settings({ harness: 'codex', harnesses: { claude: { codeMode: false } } }) });
     const event = { type: 'new-session', repoRoot: 'D:/folder' } as const;
-    expect(h.send({ ...event, harness: 'claude' }).refused).toBe('Claude sessions need Install hooks turned on in Settings › Advanced.');
     expect(h.send({ ...event, harness: 'other' } as unknown as FlowEvent).refused).toBe('Choose Claude or Codex.');
     expect(h.store.sessions.activeSessions()).toHaveLength(0);
     expect(h.act({ ...event, harness: 'codex' })).toMatchObject([{ harness: 'codex', harnessRecord: threadRecord(null) }]);

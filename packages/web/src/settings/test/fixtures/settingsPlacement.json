@@ -116,7 +116,7 @@
   {
     "name": "invalid sessions",
     "value": {
-      "sessions": {"nodePath": "C:/Program Files/node.exe", "installHooks": "y", "concurrency": 11},
+      "sessions": {"nodePath": "C:/Program Files/node.exe", "concurrency": 11},
       "models": {"default": {"harness": "gemini"}},
       "harnesses": {"claude": {"codeMode": 1, "path": "", "permissionMode": "yolo", "model": 3}, "codex": "x"}
     },
@@ -127,7 +127,6 @@
         "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
         "scope": "file"
       },
-      {"path": "sessions.installHooks", "message": "sessions.installHooks must be true or false.", "scope": "file"},
       {"path": "models.default.harness", "message": "models.default.harness must be one of claude, codex.", "scope": "file"},
       {"path": "harnesses.claude.model", "message": "harnesses.claude.model must be a string.", "scope": "file"},
       {
@@ -146,7 +145,6 @@
         "field": "sessions.nodePath",
         "page": "advanced"
       },
-      {"message": "sessions.installHooks must be true or false.", "field": "sessions.installHooks", "page": "advanced"},
       {"message": "models.default.harness must be one of claude, codex.", "field": "models.default.harness", "page": "harnesses"},
       {"message": "harnesses.claude.model must be a string.", "field": "harnesses.claude.model", "page": "harnesses"},
       {
@@ -658,7 +656,7 @@
     "name": "valid everything",
     "value": {
       "plugins": ["D:/plugins/forum.js"],
-      "sessions": {"concurrency": 3, "installHooks": false},
+      "sessions": {"concurrency": 3},
       "models": {"default": {"harness": "codex"}},
       "harnesses": {
                      "claude": {"model": "opus", "permissionMode": "plan", "path": "C:/bin/claude.exe", "codeMode": true},

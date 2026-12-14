@@ -82,7 +82,7 @@ describe('createServerApp', () => {
     const settingsError = (app: Awaited<ReturnType<typeof createServerApp>>) => (app.services.snapshot() as { errors: { settings: string | null } }).errors.settings;
 
     it('loads settings while a plugin is missing at startup, and puts it in force once it has been built', async () => {
-      const value = inProject({ plugins: ['~/plugins/later.mjs'], sessions: { installHooks: false }, sources: { later: { userId: '1' } } });
+      const value = inProject({ plugins: ['~/plugins/later.mjs'], sources: { later: { userId: '1' } } });
       writeSettings(value);
       const app = await start();
 
@@ -100,11 +100,11 @@ describe('createServerApp', () => {
 
     it('keeps the plugins in force when the reloaded file is rejected', async () => {
       const forum = writePlugin('forum', 'forum');
-      writeSettings({ plugins: [forum], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
+      writeSettings({ plugins: [forum], sources: { forum: { userId: '1' } } });
       const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
-      writeSettings({ plugins: [], sessions: { installHooks: false }, sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
+      writeSettings({ plugins: [], sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
       await until(() => settingsError(app));
 
       expect(settingsError(app)).toContain('sources.zoho: zoho is a source kind');
@@ -115,13 +115,13 @@ describe('createServerApp', () => {
       const slow = writePlugin('slow', 'slow');
       const fast = writePlugin('fast', 'fast');
       const release = gate('slow');
-      writeSettings({ sessions: { installHooks: false } });
+      writeSettings({});
       const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
 
-      writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
+      writeSettings({ plugins: [slow], sources: { slow: { userId: '1' } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
-      writeSettings({ plugins: [fast], sessions: { installHooks: false }, sources: { fast: { userId: '1' } } });
+      writeSettings({ plugins: [fast], sources: { fast: { userId: '1' } } });
       await until(async () => ((await kinds(app)).includes('fast') ? true : null));
       release();
       await until(() => (stage('slow') === 'imported' ? true : null));
@@ -137,17 +137,17 @@ describe('createServerApp', () => {
       const release = gate('slow');
       const logs: string[] = [];
       const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
-      writeSettings({ sessions: { installHooks: false } });
+      writeSettings({});
       const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: noCli } });
       closers.push(() => app.close());
       const frames: string[] = [];
       const sources = () => (app.services.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name);
 
       app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
-      writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+      writeSettings({ plugins: [slow], sources: { slow: { userId: '1' } }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
       await until(() => (stage('slow') === 'importing' ? true : null));
       // The next file names no plugin; its own reload waits for the watcher's quiet time, so the first one's import ends before it.
-      writeSettings({ sessions: { installHooks: false }, playbooks: { 'dev:triage': triage } });
+      writeSettings({ playbooks: { 'dev:triage': triage } });
       release();
       await until(() => (stage('slow') === 'imported' ? true : null));
       await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
@@ -163,12 +163,12 @@ describe('createServerApp', () => {
     it('checks a save against the sources that are on once the draft plugin has imported', async () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
-      writeSettings({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } });
+      writeSettings({ sources: { zoho: { orgId: '1' } } });
       const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
 
-      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: inProject({ plugins: [slow], sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } }), version });
+      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: inProject({ plugins: [slow], sources: { zoho: { orgId: '1' } } }), version });
       await until(() => (stage('slow') === 'importing' ? true : null));
       expect(await toggleSource(app, { name: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
       release();
@@ -180,8 +180,8 @@ describe('createServerApp', () => {
   it('reads, reloads and writes settings and playbooks in a configDir outside the Volant Code folder', async () => {
     const configDir = join(temp.home, 'repo', 'volant');
     mkdirSync(configDir, { recursive: true });
-    writeFileSync(join(configDir, 'settings.json'), JSON.stringify(inProject({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } })));
-    writeSettings({ sessions: { installHooks: false } });
+    writeFileSync(join(configDir, 'settings.json'), JSON.stringify(inProject({ sources: { zoho: { orgId: '1' } } })));
+    writeSettings({});
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
@@ -190,24 +190,24 @@ describe('createServerApp', () => {
 
     writeFileSync(
       join(configDir, 'settings.json'),
-      JSON.stringify(inProject({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } })),
+      JSON.stringify(inProject({ sources: { zoho: { orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } })),
     );
     await until(() => ((app.services.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect((app.services.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', project: 'p', kind: 'zoho', label: 'Zoho Desk', icon: zohoPlugin.icon, enabled: true }]);
-    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({});
   });
 
   it("writes the list header auto-start switch to the project's autoStart in settings.json, keeping its other keys, and puts it in force", async () => {
-    writeSettings({ sessions: { installHooks: false }, triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } });
+    writeSettings({ triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name } } });
     const app = await start();
     const autoStart = () => (app.services.snapshot() as Snapshot).autoStart;
     const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
 
     expect(autoStart()).toBe(true);
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
-    expect(file()).toEqual({ sessions: { installHooks: false }, triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } });
+    expect(file()).toEqual({ triage: { concurrency: 1 }, projects: { [TEST_PROJECT.key]: { name: TEST_PROJECT.name, autoStart: false } } });
     await until(() => (autoStart() === false ? true : null));
 
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -215,19 +215,19 @@ describe('createServerApp', () => {
   });
 
   it('writes the auto-start switch to sessions.autoStart while settings.json names no project', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
     const file = () => JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
 
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 200, body: { done: true } });
-    expect(file()).toEqual({ sessions: { installHooks: false, autoStart: false } });
+    expect(file()).toEqual({ sessions: { autoStart: false } });
     await until(() => ((app.services.snapshot() as Snapshot).autoStart === false ? true : null));
   });
 
   it('refuses the auto-start switch while settings.json cannot be saved, and leaves the file as it was', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
-    const text = '{ "sessions": { "installHooks": false, "concurrency": 99 } }';
+    const text = '{ "sessions": { "concurrency": 99 } }';
 
     writeSettings(text);
     expect(await routeOf(app, AUTO_START_SET.path)({ enabled: false })).toEqual({ status: 409, body: { error: 'sessions.concurrency must be a whole number from 1 to 10.' } });
@@ -242,7 +242,7 @@ describe('createServerApp', () => {
   });
 
   it('lists the URLs of tickets snoozed now, leaving out woken, unsnoozed and URL-less tickets', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const store = Store.open(join(temp.home, '.volant', 'volant.db'));
     const ticket = (sourceKey: string, url: string, snoozed: boolean, snoozedUntil: number | null) =>
       store.work.insertTicket({ project: 'p', source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url, assigned: true, pool: false, snoozed, snoozedUntil, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
@@ -261,7 +261,7 @@ describe('createServerApp', () => {
   });
 
   it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the extension port", async () => {
-    writeSettings({ sessions: { installHooks: false }, web: { iframeBrowser: true, port: 4321 } });
+    writeSettings({ web: { iframeBrowser: true, port: 4321 } });
     const app = await start();
 
     expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:4321', 'http://localhost:4321'] } });
@@ -282,7 +282,7 @@ describe('createServerApp', () => {
 
     mkdirSync(join(manifest, '..'), { recursive: true });
     writeFileSync(manifest, JSON.stringify({ name: 'Volant Code', externally_connectable: { matches: ['http://127.0.0.1/*', 'http://localhost/*', 'https://old-name.example.ts.net/*'] } }));
-    writeSettings({ sessions: { installHooks: false }, web: { iframeBrowser: true, port: 4321, tailscale: true } });
+    writeSettings({ web: { iframeBrowser: true, port: 4321, tailscale: true } });
 
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => logs.push(line), deps: { exec: tailscale } });
 
@@ -294,32 +294,32 @@ describe('createServerApp', () => {
   });
 
   it("tells every page's Settings to read again when settings.json changes", async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
     const pageFrames: string[] = [];
 
     app.conversation!(app.page!.opened(false), (frame) => pageFrames.push(frame));
-    writeSettings({ sessions: { installHooks: false, concurrency: 3 } });
+    writeSettings({ sessions: { concurrency: 3 } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     // The page's view reads the settings again too.
-    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, web: { foldReplyDetails: true } });
+    writeSettings({ sessions: { concurrency: 3 }, web: { foldReplyDetails: true } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"foldReplyDetails":true')) ? true : null));
   });
 
   it("sends a page's views the web settings in its hello, and again as settings to an open stream when they change", async () => {
-    writeSettings({ sessions: { installHooks: false }, web: { foldReplyDetails: true } });
+    writeSettings({ web: { foldReplyDetails: true } });
     const app = await start();
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
     app.conversation!(app.page!.opened(false), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
     expect(frames[0]).toMatchObject({ type: 'hello', settings: { foldReplyDetails: true } });
-    writeSettings({ sessions: { installHooks: false }, web: { foldReplyDetails: false } });
+    writeSettings({ web: { foldReplyDetails: false } });
     await until(() => (frames.some((frame) => frame.type === 'settings') ? true : null));
     expect(frames.find((frame) => frame.type === 'settings')).toMatchObject({ settings: { foldReplyDetails: false } });
   });
 
   it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
     const playbook = { description: 'Build it', reports: ['done'], template: 'Build {{ticket.title}}.' };
     const read = async () => (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string | null; value: unknown }; sourceKinds: string[]; inUse: Record<string, number> };
@@ -327,7 +327,7 @@ describe('createServerApp', () => {
 
     const first = await read();
 
-    expect(first.settings.value).toEqual({ sessions: { installHooks: false } });
+    expect(first.settings.value).toEqual({});
     expect('playbooks' in first).toBe(false);
     expect(first.sourceKinds).toEqual(['github', 'zoho']);
     expect((first as unknown as { sourceLabels: unknown }).sourceLabels).toEqual({ github: 'GitHub', zoho: 'Zoho Desk' });
@@ -346,11 +346,11 @@ describe('createServerApp', () => {
     });
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings, shape?}.', code: 'invalid-input' } });
 
-    const value = inProject({ sessions: { installHooks: false, concurrency: 3 }, playbooks: { 'dev:develop': playbook } });
+    const value = inProject({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': playbook } });
 
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: { ...value, playbooks: { 'dev:develop': { ...playbook, projectKey: TEST_PROJECT.key, reports: ['nope'] } } }, version: first.settings.version })).toMatchObject({ status: 409 });
-    expect(file()).toEqual({ sessions: { installHooks: false } });
+    expect(file()).toEqual({});
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
     expect(file()).toEqual(value);
     await until(() => ((app.services.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
@@ -369,7 +369,7 @@ describe('createServerApp', () => {
   });
 
   it("names this environment's ID, its icon and its project in the page stream's hello, and the icon in the ping", async () => {
-    writeSettings({ sessions: { installHooks: false }, projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
+    writeSettings({ projects: { 'acme-storefront': { name: 'ACME Storefront' } } });
     const app = await start();
     let hello: { environment?: string; icon?: string; header?: { project?: unknown } } | null = null;
     const http = await listenHttp({
@@ -402,7 +402,7 @@ describe('createServerApp', () => {
   });
 
   it("answers the page's Settings routes over HTTP with the server's own handlers, for the page that owns its key", async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
     let key = '';
     const http = await listenHttp({
@@ -433,18 +433,18 @@ describe('createServerApp', () => {
     const config = SETTINGS_READ.response.parse(read.body);
 
     expect(read.status).toBe(200);
-    expect(config).toMatchObject({ value: { settings: { value: { sessions: { installHooks: false } } }, configDir: join(temp.home, '.volant') } });
+    expect(config).toMatchObject({ value: { settings: { value: {} }, configDir: join(temp.home, '.volant') } });
 
     const version = 'value' in config ? config.value.settings.version : null;
 
     expect(await post(SETTINGS_CHECK.path, { settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { issues: [{ path: 'sessions.concurrency', scope: 'file' }] } });
-    expect(await post(SETTINGS_SAVE.path, { value: { sessions: { installHooks: false, concurrency: 3 } }, version })).toMatchObject({ status: 200, body: { saved: true } });
-    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false, concurrency: 3 } });
+    expect(await post(SETTINGS_SAVE.path, { value: { sessions: { concurrency: 3 } }, version })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({ sessions: { concurrency: 3 } });
     expect(await post(SETTINGS_SAVE.path, { value: {}, version: 'stale' })).toMatchObject({ status: 409, body: { errors: [expect.stringContaining('changed on disk')] } });
   });
 
   it('does not serve removed voice and display commands', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
 
     for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona', '/v1/conversation/speak-replies', '/v1/conversation/stop-speaking', '/v1/conversation/replay', '/v1/conversation/mic', '/v1/conversation/mic-timing', '/v1/conversation/composer', '/v1/conversation/page-voice-enroll', '/v1/conversation/page-voice-computer']) {
@@ -457,7 +457,7 @@ describe('createServerApp', () => {
   it('filters remote SETTINGS_READ, refuses disallowed keys on remote check/save, never resolves remote plugins, and preserves local-only keys when saving {}', async () => {
     // Include valid local-only keys plus extra/unknown keys on disk to prove read filters them out and check/save never leak or erase them.
     writeSettings({
-      sessions: { installHooks: false, nodePath: 'node', concurrency: 2 },
+      sessions: { nodePath: 'node', concurrency: 2 },
       alerts: { needsYouSound: true },
       web: { port: 47616, tailscale: false, iframeBrowser: false, bind: '127.0.0.1' },
       hooks: { preStart: 'echo hi' },
@@ -469,7 +469,7 @@ describe('createServerApp', () => {
     const checkRoute = pageRoute(app.routes, SETTINGS_CHECK.path);
     const saveRoute = pageRoute(app.routes, SETTINGS_SAVE.path);
 
-    // 1. Remote SETTINGS_READ omits hooks, remote, plugins, web.bind, web.port, web.tailscale, sessions.nodePath, sessions.installHooks, and unknown keys.
+    // 1. Remote SETTINGS_READ omits hooks, remote, plugins, web.bind, web.port, web.tailscale, sessions.nodePath, and unknown keys.
     const remoteRead = await readRoute.answer({}, { key: 'page-2', remote: true });
 
     expect(remoteRead.status).toBe(200);
@@ -488,7 +488,7 @@ describe('createServerApp', () => {
       extra: 'keep-local',
     });
 
-    // 2. Remote SETTINGS_CHECK refuses any non-allowlisted key (including plugins, hooks, remote, web.bind, web.port, web.tailscale, sessions.nodePath, sessions.installHooks, unknown keys, or non-object scoped sections) with 403 local-only.
+    // 2. Remote SETTINGS_CHECK refuses any non-allowlisted key (including plugins, hooks, remote, web.bind, web.port, web.tailscale, sessions.nodePath, unknown keys, or non-object scoped sections) with 403 local-only.
     const disallowedDrafts: unknown[] = [
       { plugins: ['/tmp/evil-plugin.mjs'] },
       { hooks: { preStart: 'pwn' } },
@@ -498,7 +498,7 @@ describe('createServerApp', () => {
       { web: { bind: '0.0.0.0' } },
       { web: { tailscale: true } },
       { web: 'not-an-object' },
-      { sessions: { installHooks: true } },
+      { sessions: { other: true } },
       { sessions: { nodePath: '/custom/node' } },
       { sessions: 'not-an-object' },
     ];
@@ -511,9 +511,9 @@ describe('createServerApp', () => {
     }
 
     // 3. Remote SETTINGS_SAVE preserves all local-only keys on disk even when saving `{}` or editing allowed keys.
-    // Use a valid settings file with local-only keys (port, tailscale, nodePath, installHooks) so saveSettings writes it cleanly.
+    // Use a valid settings file with local-only keys (port, tailscale, nodePath) so saveSettings writes it cleanly.
     writeSettings({
-      sessions: { installHooks: false, nodePath: 'node', concurrency: 2 },
+      sessions: { nodePath: 'node', concurrency: 2 },
       alerts: { needsYouSound: true },
       web: { port: 47616, tailscale: false, iframeBrowser: false },
     });
@@ -534,17 +534,17 @@ describe('createServerApp', () => {
 
     expect(saved1).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({
-      sessions: { installHooks: false, nodePath: 'node', concurrency: 4 },
+      sessions: { nodePath: 'node', concurrency: 4 },
       web: { port: 47616, tailscale: false, iframeBrowser: true },
     });
 
-    // Saving `{}` from a paired device preserves every local-only key (never erases web.port, web.tailscale, sessions.nodePath, sessions.installHooks).
+    // Saving `{}` from a paired device preserves every local-only key (never erases web.port, web.tailscale, sessions.nodePath).
     const version2 = (saved1.body as { version: string }).version;
     const savedEmpty = await saveRoute.answer({ value: {}, version: version2 }, { key: 'page-2', remote: true });
 
     expect(savedEmpty).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).toEqual({
-      sessions: { installHooks: false, nodePath: 'node' },
+      sessions: { nodePath: 'node' },
       web: { port: 47616, tailscale: false },
     });
 

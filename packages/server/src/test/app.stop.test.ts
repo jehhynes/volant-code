@@ -77,13 +77,14 @@ function closing(app: { close(): Promise<void> | void }) {
 
 describe('stopping the server', () => {
   it('waits for a running source poll before it closes the store', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
+    writeSettings({ sources: { github: {} } });
     const lines: string[] = [];
     const poll = deferred();
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
 
-    // Detection, which runs at startup, has ended, so the poll is the operation the stop waits for.
+    // Detection, which runs at startup, and the hook installs it starts have ended, so the poll is the operation the stop waits for.
     await app.services.detection.all();
+    await app.activity.settled();
     await toggleSource(app, { name: 'github', enabled: true });
     expect(busyWith(app.activity)).toEqual(['a source is being read']);
 
@@ -103,7 +104,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running conversation read before it closes the store, and stops at its limit naming one that does not end', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const lines: string[] = [];
     const read = deferred();
     const poll = vi.spyOn(ClaudeConversationAdapter.prototype, 'poll').mockImplementation(() => read.promise);
@@ -156,7 +157,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running triage, which the next server runs again', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { triagePlaybook: 'triage:github' } }, playbooks: { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Build it', template: 'Build.' } } });
+    writeSettings({ sources: { github: { triagePlaybook: 'triage:github' } }, playbooks: { 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': { description: 'Build it', template: 'Build.' } } });
     const context = deferred();
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: gatedSource(Promise.resolve(), context.promise) }) } });
 
@@ -184,7 +185,7 @@ describe('stopping the server', () => {
   });
 
   it('waits for a running session start and records the started session', async () => {
-    writeSettings({ sessions: { installHooks: true }, repos: [{ name: 'home', folder: temp.home }] });
+    writeSettings({ repos: [{ name: 'home', folder: temp.home }] });
     const started = deferred();
     const runner = fakeRunner({
       start: async (action) => {
@@ -217,7 +218,7 @@ describe('stopping the server', () => {
   });
 
   it('applies no settings reload whose plugin import was running when the stop began, and reads no store after the close', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const gate = deferred();
     const shared = globalThis as { acmeImporting?: boolean; acmeGate?: Promise<void> };
@@ -225,7 +226,7 @@ describe('stopping the server', () => {
     shared.acmeGate = gate.promise;
     mkdirSync(join(temp.home, 'plugins'), { recursive: true });
     writeFileSync(join(temp.home, 'plugins', 'slow.mjs'), 'globalThis.acmeImporting = true; await globalThis.acmeGate; export default {};');
-    writeSettings({ plugins: ['~/plugins/slow.mjs'], sessions: { installHooks: false } });
+    writeSettings({ plugins: ['~/plugins/slow.mjs'] });
 
     try {
       await until(() => (shared.acmeImporting === true ? true : null));
@@ -241,13 +242,14 @@ describe('stopping the server', () => {
   });
 
   it('stops 30 seconds into a stop whose operation has not ended, naming it, and closes the store once it ends', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
+    writeSettings({ sources: { github: {} } });
     const lines: string[] = [];
     const poll = deferred();
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli, makeSource: () => ({ source: gatedSource(poll.promise, new Promise(() => {})) }) } });
 
-    // Detection, which runs at startup, has ended, so the poll is the operation the stop waits for.
+    // Detection, which runs at startup, and the hook installs it starts have ended, so the poll is the operation the stop waits for.
     await app.services.detection.all();
+    await app.activity.settled();
     await toggleSource(app, { name: 'github', enabled: true });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 

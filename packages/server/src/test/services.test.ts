@@ -657,7 +657,7 @@ describe('Services', () => {
   });
 
   it("observes markers and the holder's list, keeps a held session after its turn, and ends a session whose process exits", async () => {
-    const { store, holder, source, services, activity } = setup(config({ installHooks: true }));
+    const { store, holder, source, services, activity } = setup(config());
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
@@ -681,7 +681,7 @@ describe('Services', () => {
   });
 
   it('deletes week-old markers of sessions the store does not hold when the server is built, and logs how many', async () => {
-    const { store, source, services, activity } = setup(config({ installHooks: true }));
+    const { store, source, services, activity } = setup(config());
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
@@ -697,14 +697,14 @@ describe('Services', () => {
     writeFileSync(join(dir, 'fresh.json'), JSON.stringify({ sessionId: 'fresh', event: 'Stop' }));
 
     // A server built on the same store prunes as it registers Claude.
-    const { logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { store });
+    const { logs } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { store });
 
     // The session's launch also has its permission log there, which this prune keeps.
     expect(readdirSync(dir).filter((file) => file.endsWith('.json')).sort()).toEqual([`${native}.json`, 'fresh.json'].sort());
     expect(logs).toContain('removed 2 activity markers a week old of sessions the store does not hold');
 
     // Nothing to remove logs nothing.
-    const again = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { store });
+    const again = setup(config(), () => T0, undefined, new FakeCodex(), {}, { store });
     expect(again.logs.filter((line) => line.startsWith('removed'))).toEqual([]);
   });
 
@@ -712,7 +712,7 @@ describe('Services', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     try {
       // A prune every second, so the second passes run no 5 s marker or 30 s roster timer.
-      const { services, logs } = setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { harnesses: testHarnesses({}, new FakeCodex(), 1_000) });
+      const { services, logs } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: testHarnesses({}, new FakeCodex(), 1_000) });
       const dir = join(home, '.volant', 'activity');
       const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
       const stale = (id: string) => {
@@ -739,7 +739,7 @@ describe('Services', () => {
   });
 
   it('reads a marker as soon as the hook writes it, before the marker timer fires', async () => {
-    const { store, source, services, activity } = setup(config({ installHooks: true }));
+    const { store, source, services, activity } = setup(config());
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
@@ -757,7 +757,7 @@ describe('Services', () => {
   });
 
   it('takes no marker change before it starts or once it stops, so the startup recovers only work an earlier server left', async () => {
-    const { store, source, services, activity } = setup(config({ installHooks: true }));
+    const { store, source, services, activity } = setup(config());
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
@@ -790,7 +790,7 @@ describe('Services', () => {
       } }] as const;
     const [claude, codex] = testHarnesses();
 
-    expect(() => setup(config({ installHooks: true }), () => T0, undefined, new FakeCodex(), {}, { harnesses: [recorded(claude!), recorded(codex!), recorded(claude!)], store })).toThrow('The harness claude is registered twice.');
+    expect(() => setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: [recorded(claude!), recorded(codex!), recorded(claude!)], store })).toThrow('The harness claude is registered twice.');
     expect(closed).toEqual(['claude', 'codex']);
     expect([...store.enabledSources()]).toEqual(['retired']);
   });
@@ -814,7 +814,7 @@ describe('Services', () => {
   });
 
   it('watches the activity folder again after it is removed', async () => {
-    const { store, source, services, activity, logs } = setup(config({ installHooks: true }));
+    const { store, source, services, activity, logs } = setup(config());
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
@@ -841,7 +841,7 @@ describe('Services', () => {
   }, MARKER_MS + MARKER_WATCH_RETRY_MS * 4 + 2_000);
 
   it('takes in the hook markers after worktree discovery, so a marker written during it is not overwritten', async () => {
-    const cfg = config({ installHooks: true });
+    const cfg = config();
     cfg.settings.sources['github']!.setupPrompt = '/init-worktree {{ticket.sourceKey}}';
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('dev:develop', { description: 'Build it', autoStart: true, requiresWorktree: true, template: 'Build.' })]);
     const { services, activity, store, cli, source } = setup(cfg);
@@ -910,21 +910,6 @@ describe('Services', () => {
     gate.resolve();
     await read;
     expect(store.sessions.session('s2')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
-  });
-
-  it('ignores markers when hooks are off', async () => {
-    const { store, source, services, activity } = setup();
-    source.result = { tickets: [issue('8')] };
-    await services.sources.poll('github');
-    await activity.settled();
-
-    services.config.apply(config({ installHooks: false }));
-    await activity.settled();
-    writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
-    readMarkersOf(services);
-    await services.roster.read();
-
-    expect(store.sessions.session('s1')?.state).toBe('running');
   });
 
   it('links a setup worktree by branch name before the setup session ends', async () => {

@@ -43,7 +43,7 @@ describe("Settings › a project's General page", () => {
 
   const open = async (file: Record<string, unknown>, environment: Record<string, unknown> = HERE, local = true, issues: unknown[] = [], extra: Partial<SettingsDeps> = {}) => {
     const answers: Record<string, Answer> = {
-      'page-settings-read': { status: 200, body: config({ sessions: { installHooks: false }, ...file }, local ? { environment } : {}) },
+      'page-settings-read': { status: 200, body: config({ sessions: { nodePath: 'node' }, ...file }, local ? { environment } : {}) },
       'page-settings-check': { status: 200, body: { issues } },
     };
     const ended = new AbortController();
@@ -463,7 +463,7 @@ describe("Settings › a project's General page", () => {
   });
 
   it("shows the project's own Auto-start on General, following Sessions' Default auto-start while it sets none, and writes the project's key", async () => {
-    await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso', autoStart: true } }, sessions: { installHooks: false, autoStart: false } });
+    await open({ projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso', autoStart: true } }, sessions: { nodePath: 'node', autoStart: false } });
     const box = (key: string) => host.querySelector<HTMLInputElement>(`[data-path="projects.${key}.autoStart"] input`)!;
 
     await projectPage('acme');

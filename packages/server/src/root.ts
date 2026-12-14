@@ -116,7 +116,7 @@ import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
 import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
-import { followsTurns, harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
+import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
 import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
 import { projectPreflight } from './settings/preflight.js';
@@ -688,7 +688,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageScopes: scopes,
     pageEvents,
     harnessView,
-    tracked: (session) => followsTurns(registered, session),
     actor: (key) => scopes.signInOf(key),
     now,
     listChanged: () => listStream.changed(),
@@ -726,7 +725,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     },
     titles: new Map(registered.all().map(([id, kind]) => [id, kind.titles])),
     input,
-    tracked: (session) => followsTurns(registered, session),
     now,
     newId: randomUUID,
     resume: services.resumes.message,

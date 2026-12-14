@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { HarnessEvent, SessionRunner, ResumeLaunch, SessionLanesPort, SessionOperation } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { HOOKS_REQUIRED } from './codeMode.js';
 import { NOT_HELD } from '../view.js';
 import type { HolderLookup } from '@volant/holder';
 import { isHeld } from './record.js';
@@ -17,7 +16,6 @@ export interface HeldResumePorts {
   lanes: Pick<SessionLanesPort, 'resume' | 'resumeInFlight'>;
   /** The Code Mode runner, which resumes, checks leftovers and ends held processes. */
   runner: Pick<SessionRunner, 'leftovers' | 'resumeHeld' | 'newLaunchId' | 'stop'>;
-  hooks(): boolean;
   /** Records the leftover pids a resume was refused for, or clears them with null. */
   guard(sessionId: string, pids: number[] | null): void;
   /** Reads every session's state again, which ends a session the holder no longer runs. */
@@ -142,10 +140,6 @@ export class HeldResume {
       // Roster reads leave a session out while its resume runs, so `resume` reads the roster once the lane has answered.
       if (session.state !== 'ended') {
         return { unsettled: session.state === 'starting' ? 'starting' : 'ending' };
-      }
-
-      if (!this.ports.hooks()) {
-        return HOOKS_REQUIRED;
       }
 
       const left = (await this.ports.runner.leftovers?.(session.lastTree ?? [])) ?? [];

@@ -27,7 +27,7 @@ describe('the snapshot worker', () => {
   it("shows the composition root's harnesses, link kinds and work item actions, as the main thread does", async () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
-    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { path: claude } } });
+    writeSettings({ harnesses: { claude: { path: claude } } });
     const requests: SnapshotRequest[] = [];
     const replies: SnapshotReply[] = [];
     const post = Worker.prototype.postMessage;

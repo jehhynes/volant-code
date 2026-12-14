@@ -175,7 +175,7 @@ describe('session harness metadata', () => {
     const claude = join(temp.home, 'claude.exe');
     // Executable, as Linux requires of a CLI.
     writeFileSync(claude, '', { mode: 0o755 });
-    writeSettings({ sessions: { installHooks: false }, models: { default: { harness: 'codex' } }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
+    writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     await app.services.detection.all();
@@ -188,7 +188,7 @@ describe('session harness metadata', () => {
   it('registers the harnesses the composition root gives, in its order', async () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
-    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
+    writeSettings({ harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
     const [claudeDeclaration, codexDeclaration] = BUILT_IN_HARNESSES.map(([, declaration]) => declaration);
     const harnesses = [['codex', { ...codexDeclaration!, label: 'Codex here' }], ['claude', { ...claudeDeclaration!, label: 'Claude here' }]] as const;
     const app = await createServerApp({ notifier, contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
@@ -207,7 +207,7 @@ describe('session harness metadata', () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({
-      sessions: { installHooks: false }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } },
+      harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } },
       triage: { model: 'claude-triage' },
       playbooks: {
         'triage:github': { description: 'Triage', kind: 'triage', model: 'claude-triage-only', template: 'Classify.' },
@@ -231,7 +231,7 @@ describe('session harness metadata', () => {
     const claude = join(temp.home, 'claude.exe');
     writeFileSync(claude, '', { mode: 0o755 });
     writeSettings({
-      sessions: { installHooks: false }, harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } },
+      harnesses: { claude: { path: claude }, codex: { path: join(temp.home, 'missing', 'codex.exe') } },
       triage: { model: ' gpt-5 ' },
       playbooks: { 'dev:develop': { description: 'Develop', model: 'gpt-5.1-codex', template: 'Develop.' }, 'dev:review': { description: 'Review', model: 'claude-review', template: 'Review.' } },
     });
@@ -246,7 +246,7 @@ describe('session harness metadata', () => {
   });
 
   it('says which harnesses it looked for when it finds none', async () => {
-    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { path: join(temp.home, 'missing', 'claude.exe') }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
+    writeSettings({ harnesses: { claude: { path: join(temp.home, 'missing', 'claude.exe') }, codex: { path: join(temp.home, 'missing', 'codex.exe') } } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
@@ -282,7 +282,7 @@ describe('loadConfig', () => {
 
 describe('createServerApp', () => {
   it("fails a start whose folder was deleted, naming no path on the work item or in server.log, and does not make the folder again", async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const gone = join(temp.home, 'deleted');
     const lines: string[] = [];
     const app = await start((line) => lines.push(line));
@@ -301,7 +301,7 @@ describe('createServerApp', () => {
     { label: 'without a marker', contents: null },
     { label: 'with an old marker', contents: '{"cleanSince":"2026-11-30T12:00:00Z"}' },
   ])('serves the active log after startup $label', async ({ contents }) => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const folder = join(temp.home, '.volant');
     const active = 'Current log line\n';
     const previous = 'Rotated log line\n';
@@ -318,7 +318,7 @@ describe('createServerApp', () => {
   });
 
   it('serves actions and reports, refusing what does not apply', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await start();
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
@@ -344,8 +344,9 @@ describe('createServerApp', () => {
   });
 
   it('handles session reports as operations a restart waits for, and refuses each while the server is paused', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
+    await app.activity.settled();
     const report = routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' });
     const before = app.pause!();
 
@@ -364,7 +365,7 @@ describe('createServerApp', () => {
   });
 
   it('serves the web page to the remote hosts and logins of its settings, adding Tailscale\'s once it answers, and logs why not', async () => {
-    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
 
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
     const lines: string[] = [];
@@ -378,7 +379,7 @@ describe('createServerApp', () => {
     expect(lines.join('\n')).not.toContain('alex@example.com');
     await app.close();
 
-    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'] } });
+    writeSettings({ web: { allowedHosts: ['extra.example.net'] } });
 
     const unset: string[] = [];
     const plain = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: (line) => unset.push(line), deps: { exec: noCli } });
@@ -389,7 +390,7 @@ describe('createServerApp', () => {
   });
 
   it('reads the remote hosts, logins and web.tailscale again when settings.json changes, and has the server end the remote pages they no longer allow', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
 
     const status = JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'pc.tail1.ts.net.', UserID: 7 }, User: { '7': { LoginName: 'Alex@Example.com' } } });
     const lines: string[] = [];
@@ -402,13 +403,13 @@ describe('createServerApp', () => {
     app.attachRemote!(() => changed++);
     expect(app.page!.remote!()).toEqual({ hosts: [], logins: [] });
 
-    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'] } });
+    writeSettings({ web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'] } });
     await until(() => (app.page!.remote!().hosts.length === 1 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['extra.example.net'], logins: ['a@example.com'] });
     expect(changed).toBe(1);
     expect(asked).toBe(0);
 
-    writeSettings({ sessions: { installHooks: false }, web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ web: { allowedHosts: ['extra.example.net'], allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (app.page!.remote!().hosts.length === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net', 'extra.example.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
     expect(lines).toContain('page: served to other devices as https://pc.tail1.ts.net through tailscale serve');
@@ -416,7 +417,7 @@ describe('createServerApp', () => {
     expect(lines.join('\n')).not.toContain('alex@example.com');
 
     // A change of the lists with web.tailscale still on keeps Tailscale's name and owner while it asks again.
-    writeSettings({ sessions: { installHooks: false }, web: { allowedLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ web: { allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (asked === 2 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: ['pc.tail1.ts.net'], logins: ['a@example.com', 'alex@example.com'], machine: { host: 'pc.tail1.ts.net', addresses: [] } });
 
@@ -425,12 +426,12 @@ describe('createServerApp', () => {
     const frames: string[] = [];
 
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
-    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, web: { allowedLogins: ['a@example.com'], tailscale: true } });
+    writeSettings({ sessions: { concurrency: 3 }, web: { allowedLogins: ['a@example.com'], tailscale: true } });
     await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
     expect(changed).toBe(before);
     expect(asked).toBe(2);
 
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     await until(() => (app.page!.remote!().hosts.length === 0 ? true : null));
     expect(app.page!.remote!()).toEqual({ hosts: [], logins: [] });
     expect(lines).toContain('page: not served to other devices');
@@ -438,7 +439,7 @@ describe('createServerApp', () => {
   });
 
   it('retires native pane commands even with an old setting', async () => {
-    writeSettings({ sessions: { installHooks: false }, web: { chromePane: true } });
+    writeSettings({ web: { chromePane: true } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     for (const command of ['pane-pair', 'pane-open', 'pane-rect']) expect(app.routes.find((one) => one.route.path === `/v1/conversation/${command}`)).toBeUndefined();
@@ -446,7 +447,7 @@ describe('createServerApp', () => {
 
   it('logs an ignored task key, warns in Settings and allows saving', async () => {
     const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
-    const settings = inProject({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+    const settings = inProject({ playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
     const path = 'playbooks.dev:triage.autoStart';
     const message = `${path} is ignored on a triage playbook and can be removed.`;
     const logs: string[] = [];
@@ -466,7 +467,7 @@ describe('createServerApp', () => {
   });
 
   it('reports no warning for a triage playbook with only triage keys', async () => {
-    const settings = inProject({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { description: 'Triage', kind: 'triage', rates: true, template: 'Classify.' } } });
+    const settings = inProject({ playbooks: { 'dev:triage': { description: 'Triage', kind: 'triage', rates: true, template: 'Classify.' } } });
     const logs: string[] = [];
 
     writeSettings(settings);
@@ -478,25 +479,24 @@ describe('createServerApp', () => {
 
   it('stops logging the warning when a reload removes an ignored task key', async () => {
     const triage = { description: 'Triage', kind: 'triage', template: 'Classify.' };
-    const sessions = { installHooks: false };
     const logs: string[] = [];
     const frames: string[] = [];
     const settingsLogs = () => logs.filter((line) => line.startsWith('settings: '));
 
-    writeSettings({ sessions, playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
+    writeSettings({ playbooks: { 'dev:triage': { ...triage, autoStart: true } } });
     const app = await start((line) => logs.push(line));
     expect(settingsLogs()).toEqual(['settings: settings.json: playbooks.dev:triage.autoStart is ignored on a triage playbook and can be removed.']);
     logs.length = 0;
 
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
-    writeSettings({ sessions, playbooks: { 'dev:triage': triage } });
+    writeSettings({ playbooks: { 'dev:triage': triage } });
     await until(() => (frames.some((frame) => frame.includes('\nevent: settings-reloaded\n')) ? true : null));
 
     expect(settingsLogs()).toEqual([]);
   });
 
   it('has no route for VS Code windows or the dock, which no longer connect: no open, window command, Claude background session, Open in Volant Code, window History, Expand replies, action, source toggle or poll', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
 
     for (const route of ['/open', '/open/withdraw', '/window', '/window/withdraw', '/background', '/background/check', '/open-url', '/history', '/v1/conversation/open-file', '/v1/conversation/new-conversation', '/v1/conversation/expand-replies', '/action', '/sources', '/poll']) {
@@ -506,7 +506,7 @@ describe('createServerApp', () => {
     expect(existsSync(join(temp.home, '.volant', 'window-queue.json'))).toBe(false);
   });
   it("answers a held session's contract after a compaction, and serves no ticket route", async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
@@ -519,7 +519,7 @@ describe('createServerApp', () => {
   });
 
   it('claims and releases an assignment through the HTTP route, refusing bad requests', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
+    writeSettings({ sources: { github: {} } });
     const url = 'https://github.com/o/r/issues/7';
     const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
@@ -537,10 +537,10 @@ describe('createServerApp', () => {
   });
 
   it('reloads settings and playbooks when settings.json changes', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
 
-    writeSettings({ sessions: { installHooks: false }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } });
+    writeSettings({ playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } });
 
     await until(() => ((app.services.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 
@@ -549,7 +549,7 @@ describe('createServerApp', () => {
   });
 
   it("polls the sources that are on at the page's Refresh sources, and refuses when none is", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
+    writeSettings({ sources: { github: {} } });
     let polls = 0;
     const makeSource = () => ({ source: { name: 'github', poll: async () => (polls++, { tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }) } });
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource } });
@@ -568,7 +568,7 @@ describe('createServerApp', () => {
   });
 
   it('polls an enabled source without asking the code host about a linked pull request', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {} } });
+    writeSettings({ sources: { github: {} } });
     const poll = vi.fn(async () => ({ tickets: [] }));
     const makeSource = () => ({ source: { name: 'github', poll, keyOfBranch: () => null, context: async () => ({ context: '' }) } });
     const gh = vi.fn(async () => ({ error: 'Unexpected code host request' }));
@@ -588,7 +588,7 @@ describe('createServerApp', () => {
   });
 
   it('turns a source on and off in the store, leaving settings.json alone, and refuses an unknown source', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'support', folder: 'D:/support' }], sources: { zoho: { repository: 'support', orgId: '1' } } });
+    writeSettings({ repos: [{ name: 'support', folder: 'D:/support' }], sources: { zoho: { repository: 'support', orgId: '1' } } });
     const text = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     const app = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.services.snapshot() as { sourceStates: unknown }).sourceStates;
@@ -614,7 +614,7 @@ describe('createServerApp', () => {
   });
 
   it("tells an open page's Settings to read again after a toggle, and not after a refused one", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { zoho: {} } });
+    writeSettings({ sources: { zoho: {} } });
     const app = await start();
     const frames: string[] = [];
     const configs = () => frames.filter((frame) => frame.includes('\nevent: settings-reloaded\n')).length;
@@ -627,7 +627,7 @@ describe('createServerApp', () => {
   });
 
   it('gives each source error with the settings path it names: a GitHub or Zoho key, a claimed board and a setup prompt', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { github: {}, zoho: {} } });
+    writeSettings({ sources: { github: {}, zoho: {} } });
     const app = await start();
     expect(await toggleSource(app, { name: 'github', kind: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -648,7 +648,7 @@ describe('createServerApp', () => {
   });
 
   it('checks an enabled source\'s own keys only while it is on, and refuses an enabled key in settings.json', async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { zoho: {} } });
+    writeSettings({ sources: { zoho: {} } });
     const app = await start();
     const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
 
@@ -668,7 +668,7 @@ describe('createServerApp', () => {
       `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }) };`;
     writeFileSync(join(plugins, 'forum.mjs'), module('forum'));
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
-    writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
+    writeSettings({ plugins: ['~/plugins/forum.mjs'], sources: { forum: { userId: '1' } } });
     const app = await start();
     const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; harnessSettings: unknown };
 
@@ -718,7 +718,7 @@ describe('createServerApp', () => {
     );
     const folder = join(temp.home, 'app').replaceAll('\\', '/');
     mkdirSync(join(folder, '.git'), { recursive: true });
-    const value = inProject({ plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
+    const value = inProject({ plugins: ['~/plugins/board.mjs'], repos: [{ name: 'acme/app', folder }], sources: { board: { defaultRepository: 'acme/app', board: 'acme/1' } } });
     writeSettings(value);
     const app = await start();
     const check = async (settings: Record<string, unknown>) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: inProject(settings) })).body as { issues: Issue[] }).issues.map((issue) => issue.message);
@@ -751,7 +751,7 @@ describe('createServerApp', () => {
         `return { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
         `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) }; } };`,
     );
-    writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: {} } });
+    writeSettings({ plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } });
     const app = await start();
 
     expect(await toggleSource(app, { name: 'forum', enabled: true })).toEqual({ status: 200, body: { done: true } });

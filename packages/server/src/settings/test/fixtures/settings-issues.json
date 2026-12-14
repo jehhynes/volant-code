@@ -8,7 +8,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -100,7 +99,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -195,7 +193,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -296,7 +293,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -402,7 +398,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -537,7 +532,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -664,7 +658,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -799,7 +792,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -907,7 +899,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1030,7 +1021,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1105,7 +1095,7 @@
           }
         }
       },
-      "settingsError": "sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. sessions.installHooks must be true or false. models.default.harness must be one of claude, codex. harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.codeMode must be true or false. harnesses.codex must be an object.",
+      "settingsError": "sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. models.default.harness must be one of claude, codex. harnesses.claude.model must be a model ID, \"default\", or {\"follow\": family}. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.codeMode must be true or false. harnesses.codex must be an object.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1119,11 +1109,6 @@
       {
         "path": "sessions.nodePath",
         "message": "sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.",
-        "scope": "file"
-      },
-      {
-        "path": "sessions.installHooks",
-        "message": "sessions.installHooks must be true or false.",
         "scope": "file"
       },
       {
@@ -1173,7 +1158,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1285,7 +1269,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1388,7 +1371,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "C:/tools/node.exe",
-          "installHooks": false,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1484,7 +1466,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1584,7 +1565,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1713,7 +1693,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1830,7 +1809,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -1961,7 +1939,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -2122,7 +2099,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -2270,7 +2246,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -2418,7 +2393,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -2560,7 +2534,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -2830,7 +2803,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3000,7 +2972,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3144,7 +3115,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3311,7 +3281,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3453,7 +3422,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3589,7 +3557,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3719,7 +3686,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -3837,7 +3803,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -4036,7 +4001,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -4276,7 +4240,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -4509,7 +4472,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -4828,7 +4790,6 @@
         "sessions": {
           "concurrency": 3,
           "nodePath": "node",
-          "installHooks": false,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -5238,7 +5199,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },
@@ -5566,7 +5526,6 @@
         "sessions": {
           "concurrency": 2,
           "nodePath": "node",
-          "installHooks": true,
           "artifactsFolder": "",
           "autoStart": true
         },

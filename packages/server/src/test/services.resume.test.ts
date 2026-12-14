@@ -53,7 +53,7 @@ describe('Code Mode sessions', () => {
     }
 
     /** A held Code Mode session s1 and a holder whose list the test sets; `now` is settable. */
-    async function holding(codeMode: SessionRunner, cfg = config({ installHooks: true }), extra: Partial<ServiceParts> = {}) {
+    async function holding(codeMode: SessionRunner, cfg = config(), extra: Partial<ServiceParts> = {}) {
       const clock = { now: T0 };
       const entries: SessionEntry[] = [held('s1')];
       const kills: string[] = [];
@@ -128,7 +128,7 @@ describe('Code Mode sessions', () => {
     });
 
     it('refuses with the holder lookup failure', async () => {
-      const { services, activity, store } = setup(config({ installHooks: true }), () => T0, { codeMode: resumer() }, new FakeCodex(), {}, { holder: { connect: async () => Promise.reject(new Error('refused')), lockHeld: async () => true } });
+      const { services, activity, store } = setup(config(), () => T0, { codeMode: resumer() }, new FakeCodex(), {}, { holder: { connect: async () => Promise.reject(new Error('refused')), lockHeld: async () => true } });
 
       services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await activity.settled();
@@ -142,7 +142,7 @@ describe('Code Mode sessions', () => {
 
     it("resumes an ended session with its work item's mode and a label as its start had, and no model, so the CLI keeps the session's", async () => {
       const codeMode = resumer();
-      const context = await holding(codeMode, config({ installHooks: true, harnesses: { claude: { permissionMode: 'auto', model: 'haiku' } } }));
+      const context = await holding(codeMode, config({ harnesses: { claude: { permissionMode: 'auto', model: 'haiku' } } }));
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
@@ -470,16 +470,6 @@ describe('Code Mode sessions', () => {
       context.services.stop();
     });
 
-    it('refuses a resume with hooks off', async () => {
-      const codeMode = resumer();
-      const context = await holding(codeMode, config({ installHooks: false }));
-
-      endIt(context);
-      expect(await resumeOf(context, 's1')).toEqual('Claude sessions need Install hooks turned on in Settings › Advanced.');
-      expect(codeMode.resumes).toEqual([]);
-      context.services.stop();
-    });
-
     it('refuses a resume while processes of the last run still run, or when they cannot be checked', async () => {
       let left: Awaited<ReturnType<NonNullable<SessionRunner['leftovers']>>> = [{ pid: 100, created: '1' }, { pid: 101, created: '2' }];
       const trees: unknown[] = [];
@@ -686,7 +676,7 @@ describe('Code Mode sessions', () => {
       const spawn = deferred();
       const codeMode = resumer();
       const resumeHeld = codeMode.resumeHeld!;
-      const context = await holding(codeMode, config({ installHooks: true }), { deadlines: { resume: 5 } });
+      const context = await holding(codeMode, config(), { deadlines: { resume: 5 } });
 
       codeMode.resumeHeld = async (...args) => {
         await spawn.promise;
@@ -711,7 +701,7 @@ describe('Code Mode sessions', () => {
       const spawn = deferred();
       const codeMode = resumer();
       const resumeHeld = codeMode.resumeHeld!;
-      const context = await holding(codeMode, config({ installHooks: true }), { deadlines: { resume: 5 } });
+      const context = await holding(codeMode, config(), { deadlines: { resume: 5 } });
 
       codeMode.resumeHeld = async (...args) => {
         await spawn.promise;

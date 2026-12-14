@@ -2,7 +2,6 @@ import { UNREAD_LIMIT } from '@volant/domain/model';
 import type { ModelRef } from '@volant/shared/models';
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { NEEDS_HOOKS } from '../../../../claude/src/harness.js';
 import { Rig, issue, playbooks, settings } from './flowRig.js';
 import { IN_TURN_AGAIN, ITEM_SESSION_STATUS } from '../../../../domain/src/transitions/workItemCommands.js';
 import { heldRecord, threadRecord } from '../../../../domain/src/harnesses/test/harnesses.js';
@@ -154,11 +153,11 @@ describe("New session in this work item… in a work item", () => {
   });
 
   it('checks its other refusals before it stops a session in a turn, and then stops nothing', () => {
-    const off = new Rig({ settings: settings({ sessions: { installHooks: false } }) });
+    const off = new Rig({ settings: settings({}) });
     const { task: running } = developed(off);
 
     off.act({ type: 'state-observed', sessionId: running, state: 'running', detail: null });
-    expect(off.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', harness: 'claude' })).toEqual({ actions: [], refused: NEEDS_HOOKS });
+    expect(off.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', harness: 'other' })).toEqual({ actions: [], refused: 'Choose Claude or Codex.' });
     expect(off.store.sessions.session(running)!.state).toBe('running');
   });
 
@@ -353,11 +352,11 @@ describe("New session in this work item… in a work item", () => {
     expect(h.send({ type: 'item-session', workItemId: 3, prompt: 'Hi' })).toEqual({ actions: [], refused: ITEM_SESSION_STATUS });
     expect(h.item(3).status).toBe('queued');
 
-    const off = new Rig({ settings: settings({ harness: 'codex', sessions: { installHooks: false } }) });
+    const off = new Rig({ settings: settings({ harness: 'codex' }) });
 
     only(off.act({ type: 'new-session', repoRoot: 'D:/scratch', harness: 'codex' }), 'start-session');
     off.store.sessions.updateSession('s1', { state: 'idle' });
-    expect(off.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', harness: 'claude' }).refused).toBe(NEEDS_HOOKS);
+    expect(off.send({ type: 'item-session', workItemId: 1, prompt: 'Hi', harness: 'other' }).refused).toBe('Choose Claude or Codex.');
     expect(off.store.sessions.sessionsFor(1)).toHaveLength(1);
   });
 });

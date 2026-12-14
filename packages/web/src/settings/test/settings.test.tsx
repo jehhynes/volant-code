@@ -44,7 +44,7 @@ describe('Settings on the web page', () => {
     window.innerWidth = 1280;
     vi.useFakeTimers();
     posts = [];
-    answers = { 'page-settings-read': { status: 200, body: config({ sessions: { installHooks: false } }) }, 'page-settings-check': { status: 200, body: { issues: [] } }, 'page-devices': { status: 200, body: { devices: [] } } };
+    answers = { 'page-settings-read': { status: 200, body: config({ sessions: { nodePath: 'node' } }) }, 'page-settings-check': { status: 200, body: { issues: [] } }, 'page-devices': { status: 200, body: { devices: [] } } };
     host = document.createElement('div');
     document.body.replaceChildren(host);
   });
@@ -180,9 +180,7 @@ describe('Settings on the web page', () => {
     expect(field<HTMLSelectElement>('web.appearance.scheme').value).toBe('system');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Environments that reach this one', 'Remote access', 'Advanced'], labels: ['Tailscale', 'Auto pairing'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
-    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Settings file'], labels: ['Node.js path', 'Install hooks'] });
-    // Install hooks shows the file's false over its default true.
-    expect(field<HTMLInputElement>('sessions.installHooks').checked).toBe(false);
+    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Settings file'], labels: ['Node.js path'] });
     // The server keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
     expect(texts('[data-key="settings-file"] .settings-value-text')).toEqual(['C:/home/.volant/settings.json']);
     expect(texts('[data-key="settings-config-folder"] .settings-value-text')).toEqual(['C:/home/.volant']);
@@ -231,7 +229,6 @@ describe('Settings on the web page', () => {
       ['harnesses', 'harnesses.claude.path', 'C:/claude', 'C:/claude'],
       ['harnesses', 'harnesses.codex.path', 'C:/codex', 'C:/codex'],
       ['advanced', 'sessions.nodePath', 'C:/node', 'C:/node'],
-      ['advanced', 'sessions.installHooks', true, true],
     ];
 
     for (const [page, path, input, value] of moved) {
@@ -299,7 +296,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
     await settle(1);
     expect(named('page-settings-check')).toHaveLength(1);
-    expect(named('page-settings-check')[0]!.body['settings']).toEqual({ sessions: { installHooks: false, concurrency: 11 } });
+    expect(named('page-settings-check')[0]!.body['settings']).toEqual({ sessions: { nodePath: 'node', concurrency: 11 } });
     expect(host.querySelector('[data-path="sessions.concurrency"] .settings-field-error')?.textContent).toBe('sessions.concurrency must be a whole number from 1 to 10.');
     expect(host.querySelector('.settings-nav-entry .settings-errors')).not.toBeNull();
     expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes · 1 error');
@@ -318,7 +315,7 @@ describe('Settings on the web page', () => {
     const warning = 'playbooks.dev:triage.harness is ignored on a triage playbook and can be removed.';
 
     answers['page-settings-check'] = (body) => ({ status: 200, body: { issues: getAt(body['settings'] as never, 'playbooks.dev:triage.harness') === undefined ? [] : [{ path: 'playbooks.dev:triage.harness', message: warning, scope: 'warning' }] } });
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage', harness: 'codex' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, playbooks: { 'dev:triage': { kind: 'triage', harness: 'codex' } } }) };
     await opened();
 
     expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
@@ -360,13 +357,13 @@ describe('Settings on the web page', () => {
     const warning = 'playbooks.dev:triage.harness is ignored on a triage playbook and can be removed.';
 
     answers['page-settings-check'] = { status: 200, body: { issues: [{ path: 'playbooks.dev:triage.harness', message: warning, scope: 'warning' }] } };
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage', harness: 'codex' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, playbooks: { 'dev:triage': { kind: 'triage', harness: 'codex' } } }) };
     const { pane } = await opened();
 
     expect(texts('.settings-bar .settings-warning')).toEqual([warning]);
 
     answers['page-settings-check'] = { status: 503, body: { error: 'Volant Code is restarting.' } };
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, playbooks: { 'dev:triage': { kind: 'triage' } } }) };
     await pane.reload();
     await settle();
 
@@ -378,7 +375,7 @@ describe('Settings on the web page', () => {
     const warning = 'playbooks.dev:triage.harness is ignored on a triage playbook and can be removed.';
     let answerCheck: (answer: Answer) => void = () => {};
 
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:triage': { kind: 'triage', harness: 'codex' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, playbooks: { 'dev:triage': { kind: 'triage', harness: 'codex' } } }) };
     answers['page-settings-check'] = () => new Promise<Answer>((resolve) => (answerCheck = resolve)) as never;
     const { pane } = await opened();
 
@@ -404,13 +401,13 @@ describe('Settings on the web page', () => {
     type('web.allowedHosts', 'pc.tail.ts.net\nhttps://pc');
     type('web.allowedLogins', ' Alex@Example.com \n\n');
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, allowedHosts: ['pc.tail.ts.net', 'https://pc'], allowedLogins: ['Alex@Example.com'] } });
+    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, web: { tailscale: true, allowedHosts: ['pc.tail.ts.net', 'https://pc'], allowedLogins: ['Alex@Example.com'] } });
     expect(host.querySelector('[data-path="web.allowedHosts"] .settings-field-error')?.textContent).toBe('web.allowedHosts must be a list of host names such as pc.tailnet.ts.net, without a port.');
 
     // Emptying a list removes its key.
     type('web.allowedHosts', '');
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, web: { tailscale: true, allowedLogins: ['Alex@Example.com'] } });
+    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, web: { tailscale: true, allowedLogins: ['Alex@Example.com'] } });
   });
 
   it("shows a relayed device as via the environment it came through, its switch read-only, and asks before signing it out while auto pairing is on", async () => {
@@ -418,7 +415,7 @@ describe('Settings on the web page', () => {
     const relayed = { id: '0123abcd', label: 'Android · Chrome', host: 'laptop.tail.ts.net', login: 'alex@example.com', pageOrigin: 'https://desktop.tail.ts.net', via: 'desktop', createdAt: now, usedAt: now, current: false, name: null, enabled: false };
     const switchOf = () => host.querySelector<HTMLInputElement>('[data-key="device-0123abcd"] input[role="switch"]')!;
 
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, web: { autoPair: true } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, web: { autoPair: true } }) };
     answers['page-devices'] = { status: 200, body: { devices: [relayed] } };
     await opened();
     await go('devices');
@@ -724,18 +721,18 @@ describe('Settings on the web page', () => {
   });
 
   it('keeps what was typed in a field while the draft holds its reading, and keeps a key the page has no field for', async () => {
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } }) };
     await opened();
 
     type('sessions.concurrency', '3 ');
     await settle(CHECK_DELAY_MS);
     expect(field<HTMLInputElement>('sessions.concurrency').value).toBe('3 ');
-    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false, concurrency: 3 }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } });
+    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node', concurrency: 3 }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } });
 
     // Emptying a field removes its key, so the default applies.
     type('sessions.concurrency', '');
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } });
+    expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } });
     expect(host.querySelector('.settings-bar')).toBeNull();
   });
 
@@ -751,7 +748,7 @@ describe('Settings on the web page', () => {
     await settle();
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
     await settle();
-    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } } }, version: 'v1', configDir: 'C:/home/.volant', shape: SETTINGS_SHAPE } }]);
+    expect(named('page-settings-save')).toEqual([{ name: 'page-settings-save', body: { value: { sessions: { nodePath: 'node' }, harnesses: { claude: { codeMode: true } } }, version: 'v1', configDir: 'C:/home/.volant', shape: SETTINGS_SHAPE } }]);
     expect(pane.isOpen()).toBe(true);
     expect(host.querySelector('.settings-status')?.textContent).toBe('Saved');
 
@@ -761,7 +758,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-nav-entry.current .settings-dirty')).not.toBeNull();
     button('Save').click();
     await settle();
-    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } }, alerts: { surface: 'system' } }, version: 'v2' });
+    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { nodePath: 'node' }, harnesses: { claude: { codeMode: true } }, alerts: { surface: 'system' } }, version: 'v2' });
     // Save keeps the page; Settings closes only by leaving it.
     expect(pane.isOpen()).toBe(true);
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Alerts and display');
@@ -779,10 +776,10 @@ describe('Settings on the web page', () => {
     await settle();
     expect(pane.isOpen()).toBe(true);
     expect(texts('.settings-bar .settings-error')).toEqual(['settings.json changed on disk after the editor read it. Discard your changes to load it.']);
-    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false }, triage: { harness: 'claude', model: 'haiku' } });
+    expect(pane.state()?.draft).toEqual({ sessions: { nodePath: 'node' }, triage: { harness: 'claude', model: 'haiku' } });
 
     // The page reads the file again when it comes back into view; another version under the draft turns Save off.
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v9', value: { sessions: { installHooks: true } }, error: null } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { settings: { path: 'p', version: 'v9', value: { sessions: { nodePath: 'node' } }, error: null } }) };
     await pane.reload();
     await settle();
     expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
@@ -802,7 +799,7 @@ describe('Settings on the web page', () => {
 
     const reads = named('page-settings-read').length;
 
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v7', value: { sessions: { installHooks: true } }, error: null } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { settings: { path: 'p', version: 'v7', value: { sessions: { nodePath: 'node' } }, error: null } }) };
     await pane.reload();
     expect(named('page-settings-read')).toHaveLength(reads);
     release({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes to load it.'] } });
@@ -860,17 +857,17 @@ describe('Settings on the web page', () => {
     type('sessions.artifactsFolder', 'sonnet');
     release({ status: 200, body: { saved: true, version: 'v2' } });
     await settle();
-    expect(named('page-settings-save')[0]!.body['value']).toEqual({ sessions: { installHooks: false, artifactsFolder: 'opus' } });
+    expect(named('page-settings-save')[0]!.body['value']).toEqual({ sessions: { nodePath: 'node', artifactsFolder: 'opus' } });
     expect(pane.isOpen()).toBe(true);
     expect(closed).not.toHaveBeenCalled();
-    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, artifactsFolder: 'sonnet' } });
+    expect(pane.state()?.draft).toEqual({ sessions: { nodePath: 'node', artifactsFolder: 'sonnet' } });
     expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
 
     // Closing again still asks, and its Save writes the edit and closes.
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
     host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     await settle(CHECK_DELAY_MS);
-    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { installHooks: false, artifactsFolder: 'sonnet' } }, version: 'v2' });
+    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { nodePath: 'node', artifactsFolder: 'sonnet' } }, version: 'v2' });
     release({ status: 200, body: { saved: true, version: 'v3' } });
     await settle();
     expect(pane.isOpen()).toBe(false);
@@ -901,7 +898,7 @@ describe('Settings on the web page', () => {
     releases[0]!({ status: 200, body: { saved: true, version: 'v2' } });
     await settle(CHECK_DELAY_MS);
     expect(pane.isOpen()).toBe(true);
-    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false, artifactsFolder: 'opus' } }, { sessions: { installHooks: false } }]);
+    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { nodePath: 'node', artifactsFolder: 'opus' } }, { sessions: { nodePath: 'node' } }]);
     expect(named('page-settings-save')[1]!.body['version']).toBe('v2');
     releases[1]!({ status: 200, body: { saved: true, version: 'v3' } });
     await settle();
@@ -925,7 +922,7 @@ describe('Settings on the web page', () => {
 
     if (readDue) {
       // A config event while the save runs reads the file once the refusal comes.
-      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v7', value: { sessions: { installHooks: true } }, error: null } }) };
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { settings: { path: 'p', version: 'v7', value: { sessions: { nodePath: 'node' } }, error: null } }) };
       await pane.reload();
     }
 
@@ -937,7 +934,7 @@ describe('Settings on the web page', () => {
     expect(pane.isOpen()).toBe(true);
     expect(closed).not.toHaveBeenCalled();
     expect(texts('.settings-bar .settings-error')).toEqual([refusal]);
-    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, artifactsFolder: 'opus' } });
+    expect(pane.state()?.draft).toEqual({ sessions: { nodePath: 'node', artifactsFolder: 'opus' } });
     // Save turns off only once the read shows the file changed on disk.
     expect(button('Save').disabled).toBe(readDue);
   });
@@ -949,7 +946,7 @@ describe('Settings on the web page', () => {
     answers['page-settings-read'] = { status: 200, body: config({}, { configDir: 'D:/other' }) };
     await pane.reload();
     await settle();
-    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, artifactsFolder: 'opus' } });
+    expect(pane.state()?.draft).toEqual({ sessions: { nodePath: 'node', artifactsFolder: 'opus' } });
     expect(host.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them to load it.');
     expect(button('Save').disabled).toBe(true);
     expect(button('Discard').disabled).toBe(false);
@@ -1024,7 +1021,7 @@ describe('Settings on the web page', () => {
   });
 
   it("Discard drops every unsaved change and reads the file again, keeping the page, or showing General for a page the change made", async () => {
-    answers['page-settings-read'] = { status: 200, body: config({ projects: { acme: { name: 'ACME' } }, sessions: { installHooks: false } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ projects: { acme: { name: 'ACME' } }, sessions: { nodePath: 'node' } }) };
     const { pane } = await opened();
 
     type('sessions.artifactsFolder', 'opus');
@@ -1102,7 +1099,7 @@ describe('Settings on the web page', () => {
   });
 
   it("leaves a playbook's errors off General, shows a null value as empty, and shows a failed read in the navigation for a phone", async () => {
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false, artifactsFolder: null }, playbooks: { 'dev:x': { description: 'X', template: '{{nope}}' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node', artifactsFolder: null }, playbooks: { 'dev:x': { description: 'X', template: '{{nope}}' } } }) };
     answers['page-settings-check'] = { status: 200, body: { issues: [{ path: 'playbooks.dev:x.template', message: 'playbooks.dev:x: Unknown template variable: nope.', scope: 'playbook' }] } };
     await opened();
 
@@ -1156,7 +1153,7 @@ describe('Settings on the web page', () => {
     });
 
     it('shows Signed out with its sign-in command, Outdated with its update, an unknown sign-in, and the default harness that is not offered', async () => {
-      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, models: { default: { harness: 'codex' } } }) };
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, models: { default: { harness: 'codex' } } }) };
       answers['harnesses/status'] = { status: 200, body: { harnesses: [
         harness('claude', { status: 'signed-out', reason: 'Claude is signed out.', detected: 'signed-out', signIn: null, signedIn: false }),
         harness('codex', { status: 'outdated', reason: 'Codex 1.0.0 is older than 2.0.0.', detected: 'outdated', detectedReason: 'Codex 1.0.0 is older than 2.0.0.', version: '1.0.0' }),
@@ -1184,7 +1181,7 @@ describe('Settings on the web page', () => {
     });
 
     it('follows the draft switch: Off shows the head alone before Save, and On shows what detection found though the file says off', async () => {
-      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { enabled: false } } }) };
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { enabled: false } } }) };
       answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', { status: 'off', reason: 'Codex is off in Settings.', detected: 'error', detectedReason: 'Codex did not answer --version.' })] } };
       await opened();
       await go('harnesses');
@@ -1227,7 +1224,7 @@ describe('Settings on the web page', () => {
     });
 
     it('leaves a harness ready after a save that only writes a setting at its default, and lets Refresh win over a background read', async () => {
-      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { claude: { permissionMode: 'auto' } } }) };
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { claude: { permissionMode: 'auto' } } }) };
       answers['page-settings-save'] = (body) => {
         answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
         return { status: 200, body: { saved: true, version: 'v2' } };
@@ -1272,7 +1269,7 @@ describe('Settings on the web page', () => {
       const save = () => host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
 
       it('lists the models ungrouped with one provider, noting the default, older generations and the endpoint', async () => {
-        answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-5.0': 'shown' } } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', listed([
           model('gpt', { alias: true, family: 'gpt' }),
           model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', isDefault: true, provider: 'openai' }),
@@ -1339,7 +1336,7 @@ describe('Settings on the web page', () => {
       });
 
       it('writes the whole models map for a dotted ID, removes a switch set back to its rule, and a save of switches alone leaves the card Ready', async () => {
-        answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-5.0': 'hidden' } } } }) };
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-5.0': 'hidden' } } } }) };
         answers['page-settings-save'] = (body) => {
           answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.volant/settings.json', version: 'v2', value: body['value'], error: null } }) };
           return { status: 200, body: { saved: true, version: 'v2' } };
@@ -1367,7 +1364,7 @@ describe('Settings on the web page', () => {
 
         save();
         await settle();
-        expect(named('page-settings-save').at(-1)!.body['value']).toEqual({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-6.0-sol': 'shown' } } } });
+        expect(named('page-settings-save').at(-1)!.body['value']).toEqual({ sessions: { nodePath: 'node' }, harnesses: { codex: { models: { 'gpt-6.0-sol': 'shown' } } } });
         expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
         expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).toBeNull();
 
@@ -1376,12 +1373,12 @@ describe('Settings on the web page', () => {
         await settle(CHECK_DELAY_MS);
         save();
         await settle();
-        expect(named('page-settings-save').at(-1)!.body['value']).toEqual({ sessions: { installHooks: false } });
+        expect(named('page-settings-save').at(-1)!.body['value']).toEqual({ sessions: { nodePath: 'node' } });
         expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Ready');
       });
 
       it("offers the model's efforts and speeds in its card's selector, keeping a saved value no model takes, and shows a failed read", async () => {
-        answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { effort: 'turbo' } } }) };
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { effort: 'turbo' } } }) };
         answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', listed([], [], { error: 'model/list did not answer.' })), harness('codex', { mark: { label: 'Codex', icon: 'M0 0' }, ...listed([
           model('a', { label: 'A', provider: 'openai', efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: true }),
           model('b', { label: 'B', provider: 'openai', efforts: ['medium', 'high'] }),
@@ -1433,7 +1430,7 @@ describe('Settings on the web page', () => {
         const drafted = (path: string) => getAt(named('page-settings-check').at(-1)!.body['settings'] as never, path);
 
         it("writes the head's default harness with that harness's own model, effort and speed, keeping the other harness's", async () => {
-          answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, models: { default: { harness: 'claude' } }, harnesses: { claude: { model: { follow: 'opus' }, effort: 'high' } } }) };
+          answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, models: { default: { harness: 'claude' } }, harnesses: { claude: { model: { follow: 'opus' }, effort: 'high' } } }) };
           answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
           await opened();
           await go('harnesses');
@@ -1461,7 +1458,7 @@ describe('Settings on the web page', () => {
           expect(card('codex').querySelector('.mp-tabs')).toBeNull();
           host.querySelector<HTMLElement>('[data-path="harnesses.codex.model"] .mp-row[data-model="gpt-6.1"]')!.click();
           await settle(CHECK_DELAY_MS);
-          expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { installHooks: false }, harnesses: { codex: { model: 'gpt-6.1' } } });
+          expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, harnesses: { codex: { model: 'gpt-6.1' } } });
 
           // The newest follows its family; the default model, which the card inherits, removes the key.
           await choose('harnesses.codex.model', '.mp-row[data-model="gpt-6.2"]');
@@ -1524,7 +1521,7 @@ describe('Settings on the web page', () => {
     });
 
     it('shows a saved path that finds no program as the path field\'s value, so it can be fixed', async () => {
-      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { path: 'C:/old/codex.exe' } } }) };
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { path: 'C:/old/codex.exe' } } }) };
       answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', { status: 'not-found', detected: 'not-found', version: null, found: null, path: undefined, override: true, missing: 'Not found at C:/old/codex.exe.' })] } };
       await opened();
       await go('harnesses');
@@ -1534,7 +1531,7 @@ describe('Settings on the web page', () => {
     });
 
     it('shows a path error on an Off harness, so Save can be fixed', async () => {
-      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { enabled: false, path: 'relative/codex' } } }) };
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, harnesses: { codex: { enabled: false, path: 'relative/codex' } } }) };
       answers['page-settings-check'] = { status: 200, body: { issues: [issue('harnesses.codex.path', 'harnesses.codex.path must be a full path.')] } };
       answers['harnesses/status'] = { status: 200, body: { harnesses: [harness('claude', {}), harness('codex', { status: 'off', detected: 'not-found' })] } };
       await opened();
@@ -1587,7 +1584,7 @@ describe('Settings on the web page', () => {
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
-    answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } }) };
+    answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, playbooks: { 'dev:x': { description: 'X', template: 'Do' } } }) };
     await opened(true, null);
 
     const settingsBox = host.querySelector('.settings')!;
@@ -1882,7 +1879,7 @@ describe('Settings on the web page', () => {
     answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
     button('Save').click();
     await settle();
-    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false }, web: { background: { dark: { dim: 30 }, light: { blur: 40 } } } }]);
+    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { nodePath: 'node' }, web: { background: { dark: { dim: 30 }, light: { blur: 40 } } } }]);
   });
 
   it('marks Appearance unsaved while either scheme\'s Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {

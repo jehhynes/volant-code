@@ -14,7 +14,7 @@ afterEach(() => {
 
 describe('stopping the server', () => {
   it('closes the store only once the read-model worker has ended', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const events: string[] = [];
     const terminate = Worker.prototype.terminate;
     const close = Store.prototype.close;

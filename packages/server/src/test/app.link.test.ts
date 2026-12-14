@@ -60,7 +60,7 @@ describe('two environments', () => {
     const source = (assigned: boolean) => ({ name: 'github', poll: async () => ({ tickets: assigned ? [{ ...TICKET, sourceId: null, assigned: true, pool: false, sortAt: null, enteredAt: null }] : [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { ...TICKET, open: true }, assignmentKey: KEY, assigned: true }) });
 
     // The desk manages the project and polls issue #7, which is assigned.
-    writeSettings({ sessions: { installHooks: false }, sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
+    writeSettings({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
     const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: withWhois, makeSource: () => ({ source: source(true) }) } });
 
@@ -82,7 +82,7 @@ describe('two environments', () => {
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources: { github: { projectKey: 'acme' } }, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
     const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
 
@@ -135,7 +135,7 @@ describe('two environments', () => {
     const classify: Exec = async (file, args, options) => (args[0] === '-p' ? { code: 0, stdout: JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }), stderr: '', missing: false, timedOut: false } : withWhois(file, args, options));
 
     // Auto-start is off at first, so the desk's own work item waits for Start.
-    writeSettings({ sessions: { installHooks: false, autoStart: false }, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
+    writeSettings({ sessions: { autoStart: false }, sources, playbooks, projects: { acme: { name: 'ACME' } }, web: { allowedHosts: ['desk.example.ts.net'], allowedLogins: ['alex@example.com'] } });
 
     const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: classify, makeSource: () => ({ source: source(true) }) } });
 
@@ -158,7 +158,7 @@ describe('two environments', () => {
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sources, playbooks, projects: { acme: { name: 'ACME', managedBy: { id: deskId, address: 'https://desk.example.ts.net' } } } }));
 
     const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source: source(false) }) }, linkPost: servePost(() => http.port) });
 
@@ -208,7 +208,7 @@ describe('two environments', () => {
         ? { code: 0, stdout: JSON.stringify({ BackendState: 'Running', Self: { DNSName: 'desk.example.ts.net.', UserID: 1, TailscaleIPs: ['100.64.0.1'] }, User: { '1': { LoginName: 'alex@example.com' } } }), stderr: '', missing: false, timedOut: false }
         : withWhois(file, args, options);
 
-    writeSettings({ sessions: { installHooks: false }, web: { tailscale: true, autoPair: true, allowedLogins: ['alex@example.com'] } });
+    writeSettings({ web: { tailscale: true, autoPair: true, allowedLogins: ['alex@example.com'] } });
 
     const desk = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: tailscale } });
 
@@ -225,7 +225,7 @@ describe('two environments', () => {
     closers.push(() => laptopHome.remove());
     mkdirSync(join(laptopHome.home, '.volant'), { recursive: true });
     migrated.write(join(laptopHome.home, '.volant', 'volant.db'));
-    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({ sessions: { installHooks: false } }));
+    writeFileSync(join(laptopHome.home, '.volant', 'settings.json'), JSON.stringify({}));
 
     const laptop = await createServerApp({ notifier, contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: laptopHome.home, log: () => {}, deps: { exec: noCli }, linkPost: servePost(() => http.port) });
 

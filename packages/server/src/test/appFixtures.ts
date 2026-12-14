@@ -182,7 +182,7 @@ export function writeSettings(settings: unknown): void {
 
 
 export async function start(log: (line: string) => void = () => {}) {
-  // A settings file the server cannot use leaves the default installHooks on, so the Codex hooks' trust exchange is stubbed too.
+  // The server installs hooks at its start, so the Codex hooks' trust exchange is stubbed too.
   const app = await createServerApp({ notifier, contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log, deps: { exec: noCli } });
   closers.push(() => app.close());
   // Detection, which startup runs, has found the fake programs.

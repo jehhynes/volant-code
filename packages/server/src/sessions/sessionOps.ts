@@ -18,11 +18,6 @@ export function resumeOf(ops: SessionOps, session: Session, checkFolder: (path: 
   return ops.resume === undefined ? undefined : (async () => checkFolder(session.cwd) ?? ops.resume!())();
 }
 
-/** Whether the server follows the session's turns now; a session of a harness not registered is followed. */
-export function followsTurns(harnesses: Pick<Registry<Pick<HarnessKind, 'followsTurns'>>, 'get'>, session: Session): boolean {
-  return harnesses.get(session.harness)?.followsTurns() ?? true;
-}
-
 /** The folders the session's harness keeps its files in, such as its scratchpad; none for a harness not registered or with no such folders. */
 export function harnessRoots(harnesses: Pick<Registry<Pick<HarnessKind, 'localRoots'>>, 'get'>, session: Session): Promise<readonly string[]> {
   return harnesses.get(session.harness)?.localRoots?.(session) ?? Promise.resolve([]);

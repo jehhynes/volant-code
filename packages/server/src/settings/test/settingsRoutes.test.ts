@@ -67,7 +67,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
   it('never calls plugins.resolve on remote-supplied plugin paths and resolves only locally stored plugins', async () => {
     const { resolve, read, check, save } = setup({
       plugins: ['/local/approved-plugin.mjs'],
-      sessions: { installHooks: false, nodePath: 'node', concurrency: 2 },
+      sessions: { nodePath: 'node', concurrency: 2 },
       web: { port: 47616, tailscale: false, iframeBrowser: false },
     });
 
@@ -149,7 +149,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
   it('preserves local-only keys on remote save while filtering them from remote read', async () => {
     const { configDir, read, save } = setup({
       plugins: ['/local/approved-plugin.mjs'],
-      sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 2 },
+      sessions: { nodePath: '/opt/node', concurrency: 2 },
       web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: false, appearance: { scheme: 'dark' }, background: { dark: { dim: 70 } } },
     });
 
@@ -167,7 +167,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });
     expect(JSON.parse(readFileSync(join(configDir, 'settings.json'), 'utf8'))).toEqual({
       plugins: ['/local/approved-plugin.mjs'],
-      sessions: { installHooks: false, nodePath: '/opt/node', concurrency: 5 },
+      sessions: { nodePath: '/opt/node', concurrency: 5 },
       web: { port: 47616, tailscale: true, allowedHosts: ['pc.tail.ts.net'], iframeBrowser: true, appearance: { scheme: 'light' }, background: { light: { dim: 80 }, dark: { dim: 40, blur: 12 } } },
     });
   });

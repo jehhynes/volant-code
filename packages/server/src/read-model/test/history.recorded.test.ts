@@ -59,7 +59,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, harnessWaits: {}, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, interactiveRefusal: () => null, isFolder: () => true, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, harnessWaits: {}, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, isFolder: () => true, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }
@@ -430,7 +430,7 @@ function observationRun(): Run {
 
 /** A claim whose reporting work item ends, a release refused, a worktree found twice, and conversations. */
 function claimReleaseRun(): Run {
-  const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+  const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
   run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
@@ -490,7 +490,7 @@ describe('History of recorded runs', () => {
     expect(runs.flatMap(facts).filter((fact) => fact.includes(': -'))).toEqual([]);
 
     // The events whose changes are their whole record: New session, a harness's title, and New session in this work item… and its refusal.
-    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
@@ -520,7 +520,7 @@ describe('History of recorded runs', () => {
   });
 
   it('shows New session in this work item… on a done work item as its return to In progress', () => {
-    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
@@ -532,7 +532,7 @@ describe('History of recorded runs', () => {
   });
 
   it('shows New session in this work item… beside a session in a turn as the stop it asks for, then the stop and the new start', () => {
-    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });

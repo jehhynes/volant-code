@@ -420,7 +420,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('refuses a malformed command, another window, a forged session, a stale scope, an empty or long text, and a session that cannot take it', async () => {
-    const { service, held, open, body, view, store, setHooks } = setupSend();
+    const { service, held, open, body, view, store } = setupSend();
     const { key } = open(2);
     const other = open(3).key;
     const refused = (patch: Record<string, unknown>, window = key) => sendVia(service, body(window, patch));
@@ -436,9 +436,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     held.cannotType_ = 'The terminal host is from an older build and cannot type. To switch to this build, run server.js holder stop --all.';
     expect(await refused({})).toEqual({ status: 409, body: { error: held.cannotType_ } });
     held.cannotType_ = null;
-    setHooks(false);
-    expect(await refused({})).toEqual({ status: 409, body: { error: 'Volant Code cannot track this session while Install hooks is off.' } });
-    setHooks(true);
 
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
     expect(held.writes).toEqual([]);

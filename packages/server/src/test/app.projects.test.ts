@@ -11,7 +11,6 @@ useAppHome();
 
 /** Settings with two projects, acme first, and a repository each. */
 const TWO = {
-  sessions: { installHooks: false },
   projects: { acme: { name: 'ACME' }, contoso: { name: 'Contoso' } },
   repos: [
     { name: 'acme-app', folder: 'D:/acme', projectKey: 'acme' },

@@ -30,7 +30,7 @@ useAppHome();
 
 describe('createServerApp', () => {
   it('shows each needs-you message on one surface: the installed page used last, else a system notification, sounding there', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const app = await start();
     const frames: string[] = [];
     const needing = needingIn(app);
@@ -64,7 +64,7 @@ describe('createServerApp', () => {
   });
 
   it('shows needs-you messages for the retired alerts.surface dock as for auto, and as system notifications for system even with a page that may notify', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'dock' } });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'dock' } });
     const listApp = await start();
     const listFrames: string[] = [];
 
@@ -89,7 +89,7 @@ describe('createServerApp', () => {
     closers.pop();
     await listApp.close();
 
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'system' } });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], alerts: { surface: 'system' } });
     const app = await start();
     const frames: string[] = [];
     const installed = app.page!.opened(true);
@@ -106,20 +106,8 @@ describe('createServerApp', () => {
     expect(frames.some((frame) => frame.includes('event: needs\n'))).toBe(false);
   });
 
-  it("passes the flow's refusal of the page's New session on", async () => {
-    writeSettings({ sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
-    const app = await start(() => {});
-
-    app.services.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
-    await app.activity.settled();
-
-    const page = app.page!.opened(false, false, 'sign-in-a');
-
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, folder: temp.home, opId: 'd1', harness: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
-    expect(app.services.snapshot().workItems).toHaveLength(1);
-  });
   it('shows no mic mark or voice notice and serves no voice routes when retired voice is enabled', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }], voice: { enabled: true } });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }], voice: { enabled: true } });
     const app = await start(() => {});
 
     app.services.flow.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
@@ -139,7 +127,7 @@ describe('createServerApp', () => {
   });
 
   it("sends the bell's notices with their times, and refuses to dismiss an error, a notice that is gone, and a bad body", async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start(() => {});
     const key = app.page!.opened();
     const frames: string[] = [];
@@ -160,7 +148,7 @@ describe('createServerApp', () => {
   });
 
   it('lists and stops held sessions through the server, refusing a request without the token, a bad body and an unknown ID', async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const kills: string[] = [];
     const entry = { session: 'orphan-1', label: 'volant · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
@@ -215,7 +203,7 @@ describe('createServerApp', () => {
   });
 
   it("answers Held sessions' page routes as the holder routes do, listing only the rows, and refuses a stale or malformed restart confirmation", async () => {
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
+    writeSettings({ repos: [{ name: 'scratch', folder: 'D:/scratch' }] });
     const kills: string[] = [];
     const entry = { session: 'orphan-1', label: 'volant · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: { session: 'orphan-1', workItemId: 9, key: 'adhoc 9', nativeSessionId: '9273f594-1111', role: 'agent' }, starting: false };
     const connection = {
@@ -265,7 +253,7 @@ describe('createServerApp', () => {
   });
 
   it('answers posts through the server', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
     const socketServer = await listenHttp({ identity: { server: 'volant', protocol: 1, version: 't', pid: 1 }, onShutdown: () => {}, routes: app.routes });
     closers.push(() => socketServer.close());

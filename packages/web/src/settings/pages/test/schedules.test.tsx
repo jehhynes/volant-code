@@ -22,7 +22,7 @@ describe('Settings schedules', () => {
   let host: HTMLElement;
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   const file = {
-    sessions: { installHooks: false },
+    sessions: { nodePath: 'node' },
     schedules: { weekly: { playbook: 'dev:clean', repo: 'r', every: 'week', day: 'fri', at: '09:00' }, adhoc: { playbook: 'dev:gone', repo: 'r' } },
     playbooks: { 'dev:clean': { description: 'Clean', template: 'x' }, 'dev:triage': { description: 'T', kind: 'triage', template: 'x' } },
   };

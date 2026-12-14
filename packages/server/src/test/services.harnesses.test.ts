@@ -392,7 +392,6 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
       claudeConfig: join(home, '.claude.json'),
       screen: async () => null,
       input: { reserve: async () => ({ refused: 'unused' }), write: async () => ({ rev: 0 }), cannotType: () => null },
-      tracked: () => true,
       now: () => T0,
       newId: () => 'n',
       log: () => {},

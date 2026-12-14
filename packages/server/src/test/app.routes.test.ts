@@ -32,7 +32,7 @@ async function declaredRoutes(): Promise<Map<string, { path: string; access?: { 
 
 describe('createServerApp', () => {
   it('answers every declared route: the root registers a handler for each that the router does not answer itself', async () => {
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await start();
     const root = new Set([...app.routes, ...(app.extensionRoutes ?? [])].map((one) => one.route.path));
     const declared = await declaredRoutes();

@@ -279,10 +279,6 @@ export interface HarnessKind extends HarnessDeclaration {
    * folder is the user's own `~/.volant`; logs what it removed, or why it left the file alone.
    */
   removeHooks?(): void;
-  /** Why an interactive session cannot start in it now, such as while Install hooks is off; null when it can. */
-  interactiveRefusal(): string | null;
-  /** Whether the server follows its sessions' turns now, without which their conversation is read-only, as Claude's while Install hooks is off. */
-  followsTurns(): boolean;
   instructions: HarnessInstructions;
   /**
    * What its session-start hook gives `session`, the session of it the hook's native ID names, again after a compaction or a resume;
@@ -609,8 +605,6 @@ export interface HarnessPorts<Holder> {
   launch(): Launch;
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
-  /** Whether Install hooks is on. */
-  hooks(): boolean;
   /** A work item's artifact folder for a session in `cwd`, from `sessions.artifactsFolder` (`artifactsDir`); null while that is empty. */
   artifactsDir(cwd: string, workItemId: number): string | null;
   /** Whether the server has finished its startup and not begun to stop; a harness's timers and watches act only then. */

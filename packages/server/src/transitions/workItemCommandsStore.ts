@@ -195,7 +195,6 @@ export function applyMarkDone(store: StatusStore, context: StatusContext, event:
 /** What New session in this work item… asks of the harnesses: why the chosen harness cannot take an interactive session now, or null. */
 export interface HarnessRefusals {
   harnessRefusal(harness: Harness, kind?: StartKind): string | null;
-  interactiveRefusal(harness: Harness): string | null;
 }
 
 /** Stop as the page sends it, for a session in a turn New session in this work item… ends first: asks its harness to stop it, or why not. */
@@ -229,7 +228,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
 
   const { prompt, harness, model, effort, speed, mode, reopened, approval, stop } = outcome.changes;
   // A handoff to another harness stops a working session first, so it takes only a Ready harness.
-  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? context.interactiveRefusal(harness) ?? freshRefusal(store, context, item!);
+  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? freshRefusal(store, context, item!);
 
   if (refused !== null) {
     return { refused };

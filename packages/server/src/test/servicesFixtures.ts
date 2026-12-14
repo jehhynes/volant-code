@@ -108,7 +108,7 @@ export function config({ harness, harnesses, ...sessions }: Partial<Settings['se
   return {
     settings: {
       ...DEFAULT_SETTINGS,
-      sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: true, ...sessions },
+      sessions: { ...DEFAULT_SETTINGS.sessions, ...sessions },
       models: { default: { harness: harness ?? DEFAULT_SETTINGS.models.default.harness }, generations: DEFAULT_SETTINGS.models.generations },
       harnesses: Object.fromEntries(Object.entries(DEFAULT_SETTINGS.harnesses).map(([id, values]) => [id, { ...values, ...harnesses?.[id] }])),
       repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets' }],
@@ -585,7 +585,6 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,
     input: { reserve: async () => ({ refused: 'unused' }), write: async () => ({ rev: 0 }), cannotType: () => null },
-    tracked: () => true,
     now: () => T0,
     sleep: async (ms) => { sleeps.push(ms); await new Promise((resolve) => setImmediate(resolve)); },
     newId: () => String(++ids),

@@ -10,7 +10,7 @@ import { FakeRecognition } from '../../test/fakeRecognition.js';
 
 describe('Settings in app panes', () => {
   const withSettings = () => {
-    answers['/page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false } }) };
+    answers['/page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }) };
     answers['/page-settings-check'] = { status: 200, body: { issues: [] } };
     answers['/page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
     answers['/page-devices'] = { status: 200, body: { devices: [] } };

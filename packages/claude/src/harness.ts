@@ -56,9 +56,6 @@ export function claudeLaunch(settings: HarnessValues, newUuid: () => string, mod
   return { nativeSessionId: newUuid(), launchId: newUuid(), harnessRecord: heldRecord(claudeSettings(settings).codeMode, mode) };
 }
 
-/** Why an interactive Claude session is refused while hooks are off: a held session's state comes only from its hook markers. */
-export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
-
 /**
  * What the server can do with a Claude session: each refuses a report from a copy that is not its own, and a held one resumes in the
  * terminal holder, where its Console shows the session's own process; one an earlier server did not hold takes nothing else.
@@ -90,7 +87,7 @@ export const CLAUDE_MODES = { run: 'switch' } as const satisfies ModeSupport;
 export const CLAUDE: HarnessDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: CLAUDE_PROGRAM, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE], ownProvider: ANTHROPIC.id };
 
 /** What Claude's Code Mode runner is built from. */
-export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'launch' | 'volantFolder' | 'hooks' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey' | 'artifactsDir'> {
+export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'launch' | 'volantFolder' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey' | 'artifactsDir'> {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   /** Logs the hook entries an install or a removal took out. */
@@ -183,7 +180,7 @@ export function claudeHarness(deps: {
   const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId));
   const held = new HeldResume({ ...deps.held, runner });
 
-  const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, hooks: holder.hooks, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });
+  const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });
 
   const reports = new ClaudeReports(deps.reports);
   const stops = new ClaudeStop({
@@ -227,9 +224,6 @@ export function claudeHarness(deps: {
       }
     },
     removeHooks: () => removeHooks(holder.volantFolder, deps.settingsPath, hooksLog),
-    interactiveRefusal: () => (holder.hooks() ? null : NEEDS_HOOKS),
-    // Its turns are read from its hooks' markers.
-    followsTurns: () => holder.hooks(),
     instructions: CLAUDE_INSTRUCTIONS,
     restore: (session, source) => reports.restore(session, source),
     exportConversation: (session) => exportClaude(deps.conversation.projectsDir, session),
@@ -275,7 +269,7 @@ function claudePorts(ports: HarnessPorts<HolderLookup>, options: ClaudeOptions):
   return {
     exec: ports.exec,
     settingsPath,
-    held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, hooks: ports.hooks, guard: ports.guard, readRoster: ports.readRoster, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
+    held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, guard: ports.guard, readRoster: ports.readRoster, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
     markers: { volantFolder: ports.volantFolder, nativeSessionIds: sessions.nativeIds, launches: () => new Set(sessions.active().flatMap((one) => (one.launchId == null ? [] : [one.launchId]))), active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
@@ -285,7 +279,6 @@ function claudePorts(ports: HarnessPorts<HolderLookup>, options: ClaudeOptions):
       nodePath: ports.nodePath,
       log: ports.log,
       volantFolder: ports.volantFolder,
-      hooks: ports.hooks,
       holder: ports.holder,
       workItemKey: ports.workItemKey,
       artifactsDir: ports.artifactsDir,

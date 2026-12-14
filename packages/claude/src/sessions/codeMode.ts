@@ -39,7 +39,6 @@ const ROWS = 40;
 /** Why a structured leg does not start on a terminal host of protocol 3, which has no pipe programs (§13.2). */
 export const NO_PIPES = 'Structured sessions start once the terminal host restarts, after its last session ends.';
 
-export const HOOKS_REQUIRED ='Claude sessions need Install hooks turned on in Settings › Advanced.';
 /** The credential variables only Code Mode must drop. */
 const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY)$/i;
 /** The variable that turns Code Mode on. */
@@ -247,8 +246,6 @@ export interface CodeModeRunnerDeps {
   launch(): Launch;
   /** The Volant Code folder, which holds the activity markers. */
   volantFolder: string;
-  /** Whether hook markers are written (`sessions.installHooks`); held sessions need them. */
-  hooks(): boolean;
   /** The running holder; with `start`, one is started when none runs. */
   holder(start: boolean): Promise<HolderLookup>;
   now(): number;
@@ -366,7 +363,7 @@ export function heldState(marker: Marker, promptless = false): { state: LiveStat
 
 /**
  * When a held session's idle time starts: its start, its last input, and the time of its marker when that marker is a turn end.
- * Output counts only without such a marker, as with hooks off or after a compaction, because an idle Claude repaints its status line on its
+ * Output counts only without such a marker, as after a compaction, because an idle Claude repaints its status line on its
  * own, such as for its update check, often enough that no observed idle session reached the limit. `state` is the state the session's marker shows, as
  * its permission requests decide it.
  */
@@ -397,14 +394,10 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   private markerMap(): Map<string, Marker> {
-    return this.deps.hooks() ? readMarkers(this.deps.volantFolder) : new Map();
+    return readMarkers(this.deps.volantFolder);
   }
 
   async start(action: StartAction): Promise<StartResult> {
-    if (!this.deps.hooks()) {
-      return { error: HOOKS_REQUIRED };
-    }
-
     const nativeSessionId = action.nativeSessionId ?? this.newId();
     const launchId = action.launchId ?? this.newId();
     const codeMode = heldOf(action)?.codeMode !== false;
@@ -499,7 +492,7 @@ export class CodeModeRunner implements SessionRunner {
 
     // A terminal launch's permission log exists before its first hook, which only appends to one that does; a launch without it keeps the
     // marker's state rule.
-    if (io === 'pty' && this.deps.hooks()) {
+    if (io === 'pty') {
       try {
         createPermissionLog(this.deps.volantFolder, launchId);
       } catch {
@@ -720,10 +713,8 @@ export class CodeModeRunner implements SessionRunner {
       observed.push({ sessionId: session.id, ...(state ?? { state: session.state === 'starting' || session.state === 'ended' ? 'running' : session.state, detail: session.stateDetail }), ...(state !== null && marker?.event === 'SessionStart' ? { started: true as const } : {}), ...tree });
     }
 
-    // The idle limit ends a session after its turn; with hooks off no marker says whether a turn runs, so it ends one in any state. The
-    // turn end must be one the flow has applied, since a limit it reads first keeps the session, and one this read moved to a new ID waits for the
-    // next read, whose state is the new ID's.
-    const tracked = this.deps.hooks();
+    // The idle limit ends a session after its turn, which must be one the flow has applied, since a limit it reads first keeps the session, and
+    // one this read moved to a new ID waits for the next read, whose state is the new ID's.
     const ended = (state: string | undefined) => state === 'idle' || state === 'failed';
     const turnEnded = (sessionId: string) =>
       ended(sessions.find((one) => one.id === sessionId)?.state) && ended(observed.find((one) => one.sessionId === sessionId)?.state) && !identities.some((change) => change.sessionId === sessionId);
@@ -731,7 +722,7 @@ export class CodeModeRunner implements SessionRunner {
     // A structured session's idle time already waited for its stream's quiet point.
     const structured = (sessionId: string) => sessions.some((one) => one.id === sessionId && heldOf(one)?.mode === 'structured');
 
-    return { sessions: observed, identities, idle: idle.filter((sessionId) => structured(sessionId) || !tracked || turnEnded(sessionId)), idleSince: idleSinces, unobserved };
+    return { sessions: observed, identities, idle: idle.filter((sessionId) => structured(sessionId) || turnEnded(sessionId)), idleSince: idleSinces, unobserved };
   }
 
   /**

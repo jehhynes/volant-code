@@ -78,12 +78,9 @@ describe('standalone interactive sessions', () => {
     expect(h.store.work.adhocKeys()).toHaveLength(0);
   });
 
-  it('holds Claude without Code Mode while it is off, and refuses it without hooks before creating an item', () => {
+  it('holds Claude without Code Mode while it is off', () => {
     const h = new Rig();
     expect(h.act({ type: 'new-session', repoRoot: 'D:/git/widgets-app', harness: 'claude' })).toMatchObject([{ type: 'start-session', harnessRecord: heldRecord(false) }]);
-    const hooks = new Rig({ settings: settings({ sessions: { installHooks: false }, harnesses: { claude: { codeMode: true } } }) });
-    expect(hooks.send({ type: 'new-session', repoRoot: 'D:/git/widgets-app', harness: 'claude' }).refused).toContain('Install hooks');
-    expect(hooks.store.work.workItemsWithStatus('running')).toHaveLength(0);
   });
 
   it('stays in progress while idle and after the process ends, releasing its slot', () => {

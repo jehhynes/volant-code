@@ -23,7 +23,7 @@ describe('Settings playbooks', () => {
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)>;
   const file = {
-    sessions: { installHooks: false }, models: { default: { harness: 'claude' } }, harnesses: { codex: { permissionMode: 'default' } },
+    sessions: { nodePath: 'node' }, models: { default: { harness: 'claude' } }, harnesses: { codex: { permissionMode: 'default' } },
     playbooks: {
       'dev:build': { description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done', 'approval'], approvalSends: true, template: 'Build {{ticket.title}}.' },
       'dev:triage': { description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' },

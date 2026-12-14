@@ -182,7 +182,6 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   const projects = join(dir, 'projects');
   const logs: string[] = [];
   let id = 0;
-  let hooks = true;
   const activity = new Activity();
   /** A service with its own `PageEvents`, as a new server makes them. */
   const make = (pageEvents = pageEventsOf(scopes, () => held.clock)) => {
@@ -197,7 +196,6 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
       input: held,
-      tracked: (session) => hooks || session.harness !== 'claude',
       now: () => held.clock,
       sleep: async (ms) => {
         held.clock += ms;
@@ -235,7 +233,7 @@ export function setupSend(held = new FakeHeld(), { questionsSettled, ...extra }:
   };
   const body = (key: string, patch: Record<string, unknown> = {}) => ({ pageKey: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
 
-  return { store, view, service, questions, pageEvents, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
+  return { store, view, service, questions, pageEvents, held, logs, open, body, make, scopes, activity };
 }
 
 /** `run` for the page's work item once the router's scope check passes, or null when it refuses. */

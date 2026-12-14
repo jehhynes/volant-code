@@ -115,13 +115,6 @@ describe('a new Codex session', () => {
     expect(harness.prepare(settings(''), () => 'uuid-1', 'structured')).toEqual({ launchId: 'uuid-1', harnessRecord: threadRecord(null) });
     expect(codexLaunch(() => 'uuid-2')).toEqual({ launchId: 'uuid-2', harnessRecord: threadRecord(null) });
   });
-
-  it('starts, and has its turns followed from the app-server, without Volant Code hooks', () => {
-    const harness = codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, instructions, runners: runners(), titles: { title: () => null } });
-
-    expect(harness.interactiveRefusal()).toBeNull();
-    expect(harness.followsTurns()).toBe(true);
-  });
 });
 
 describe('a Codex thread record', () => {

@@ -11,7 +11,6 @@ import type { HolderAccess, HolderLookup, SessionEntry, SpawnRequest } from '@vo
 import {
   CODE_MODE_IDLE_MS,
   CodeModeRunner,
-  HOOKS_REQUIRED,
   LINK_PROMPT,
   PANEL_PROMPT,
   codeModeEnvironment,
@@ -398,7 +397,6 @@ let volantFolder: string;
 let clock: number;
 let holder: FakeHolder;
 let lookup: HolderLookup;
-let hooks: boolean;
 let onSleep: ((now: number) => void) | null;
 let roster: Array<{ sessionId: string; pid?: number }>;
 let made: string[];
@@ -412,7 +410,6 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
   return new CodeModeRunner({
     launch: () => ({ file: 'claude', args: [], program: 'claude' }),
     volantFolder,
-    hooks: () => hooks,
     holder: () => Promise.resolve(lookup),
     now: () => clock,
     sleep: (ms) => {
@@ -436,7 +433,6 @@ beforeEach(() => {
   clock = 1_000;
   holder = new FakeHolder();
   lookup = { holder };
-  hooks = true;
   onSleep = null;
   roster = [];
   made = [];
@@ -554,13 +550,6 @@ describe('CodeModeRunner.start', () => {
     };
 
     expect(await runner().start(ACTION)).toEqual({ error: 'Claude exited with code 3 before the session started: Claude Code v2.1.327\nError: something broke' });
-  });
-
-  it('refuses a start with hooks off, and spawns nothing', async () => {
-    hooks = false;
-
-    expect(await runner().start(ACTION)).toEqual({ error: HOOKS_REQUIRED });
-    expect(holder.spawned).toEqual([]);
   });
 
   it('looks again after a holder read fails, and ends the process when the deadline passes without an answer', async () => {
@@ -831,16 +820,7 @@ describe('CodeModeRunner.observe', () => {
     }
   });
 
-  it('counts output with hooks off, which leave no markers', async () => {
-    hooks = false;
-    clock = CODE_MODE_IDLE_MS + 10_000;
-    marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
-    holder.entries = [{ ...entry('vc-1'), lastOutputAt: clock - 1_000 }];
-
-    expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: [] });
-  });
-
-  it('names a session idle past the limit only after a turn end the flow applied while hooks are on, and in any state while they are off', async () => {
+  it('names a session idle past the limit only after a turn end the flow applied', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     holder.entries = [{ ...entry('vc-1'), lastOutputAt: 1_000 }];
     marker(NATIVE, { event: 'PostToolBatch', launch: LAUNCH, at: 1_000 });
@@ -851,9 +831,6 @@ describe('CodeModeRunner.observe', () => {
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: 1_000 });
     expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ sessions: [{ state: 'idle' }], idle: [] });
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['vc-1'] });
-
-    hooks = false;
-    expect(await runner().observe([session({ state: 'running' })])).toMatchObject({ idle: ['vc-1'] });
   });
 
   it('reads the terminals attached to a held session and its last input, none for an exited one or a gone holder, and fails a failed read', async () => {
@@ -869,7 +846,7 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().heldActivity('vc-1')).toEqual({ error: 'The terminal host holds its lock but does not answer.' });
   });
 
-  it('reads markers of its sessions\' own launches only, and none with hooks off', () => {
+  it('reads markers of its sessions\' own launches only', () => {
     marker(NATIVE, { event: 'PermissionRequest', toolName: 'Bash', launch: LAUNCH, at: 42 });
     marker('other', { event: 'Stop', launch: 'x' });
 
@@ -878,9 +855,6 @@ describe('CodeModeRunner.observe', () => {
 
     marker(NATIVE, { event: 'SessionStart', source: 'compact', launch: LAUNCH, at: 43 });
     expect(runner().markers([session()]).get(NATIVE)).toEqual({ at: 43, observed: null, compacted: true });
-
-    hooks = false;
-    expect(runner().markers([session()]).size).toBe(0);
   });
 
   it("lets a terminal launch's permission requests decide the state its marker shows, for the marker read and the release guard alike", () => {

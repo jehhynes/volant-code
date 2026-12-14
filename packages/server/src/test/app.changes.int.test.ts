@@ -135,7 +135,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
       },
     };
 
-    writeSettings({ sessions: { installHooks: false } });
+    writeSettings({});
     const app = await createServerApp({ notifier, home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, deps: { exec: noCli } });
     closers.push(() => app.close());
     runningSession(app, repo.root);
@@ -160,7 +160,7 @@ describe("the server's worktree browser routes", { timeout: process.platform ===
     repo.git('worktree', 'add', '-q', '-b', 'side', worktree);
     writeFileSync(join(worktree, 'a.txt'), 'side\n');
     other.write('b.txt', 'changed\n');
-    writeSettings({ sessions: { installHooks: false }, repos: [{ name: 'acme/app', folder: repo.root }] });
+    writeSettings({ repos: [{ name: 'acme/app', folder: repo.root }] });
 
     const app = await start();
     const page = app.page!.opened();

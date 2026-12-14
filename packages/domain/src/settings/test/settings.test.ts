@@ -25,7 +25,7 @@ describe('parseSettings', () => {
     expect(read({})).toEqual({
       harness: 'acme',
       harnesses: { acme: { path: 'acme', mode: 'careful', fast: false, model: '' }, beta: { mode: 'careful' } },
-      sessions: { concurrency: 2, nodePath: 'node', installHooks: true, artifactsFolder: '', autoStart: true },
+      sessions: { concurrency: 2, nodePath: 'node', artifactsFolder: '', autoStart: true },
     });
     // Two harnesses declare `mode`; each keeps its own.
     expect(read({ models: { default: { harness: 'beta' } }, harnesses: { acme: { path: '/opt/acme', mode: 'bold', fast: true, model: 'acme-2' }, beta: { mode: 'careful' } } })).toMatchObject({
@@ -83,7 +83,7 @@ describe('parseSettings', () => {
     expect(parseSettings('{}', HARNESSES)).toEqual({
       settings: {
         plugins: [],
-        sessions: { concurrency: 2, nodePath: 'node', installHooks: true, artifactsFolder: '', autoStart: true },
+        sessions: { concurrency: 2, nodePath: 'node', artifactsFolder: '', autoStart: true },
         models: { default: { harness: 'claude' }, generations: 'newest' },
         harnesses: { claude: { model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto', mode: 'terminal', enabled: true, path: '', codeMode: false }, codex: { enabled: true, path: '', model: '', effort: '', speed: '', providers: {}, models: {}, permissionMode: 'auto' } },
         triage: { harness: '', model: '', effort: '', concurrency: 2, timeoutSeconds: 180 },
@@ -112,7 +112,7 @@ describe('parseSettings', () => {
     const result = parseSettings(
       JSON.stringify({
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js', 'D:/plugins/desk.js'],
-        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
+        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
@@ -129,7 +129,7 @@ describe('parseSettings', () => {
     expect(result).toEqual({
       settings: {
         plugins: ['~/plugins/forum.js', 'D:/plugins/desk.js', '/opt/plugins/desk.js'],
-        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', installHooks: false, artifactsFolder: '.wip/artifacts', autoStart: false },
+        sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' }, generations: 'every' },
         harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
         triage: { harness: '', model: 'claude-sonnet-5', effort: '', concurrency: 1, timeoutSeconds: 60 },
@@ -358,7 +358,7 @@ describe('parseSettings', () => {
     expect(parseSettings('[]', HARNESSES)).toEqual({ errors: ['settings.json must contain an object.'] });
   });
 
-  it('lists every invalid value', () => {
+  it('lists every invalid value, and ignores the retired sessions.installHooks', () => {
     const result = parseSettings(
       JSON.stringify({
         extra: 1,
@@ -377,7 +377,6 @@ describe('parseSettings', () => {
         'sessions.other is not a setting.',
         'sessions.concurrency must be a whole number from 1 to 10.',
         'sessions.nodePath must be a path.',
-        'sessions.installHooks must be true or false.',
         'sessions.autoStart must be true or false.',
         // Each harness's settings, in the order it declares them, follow the shared ones.
         'harnesses.claude.model must be a model ID, "default", or {"follow": family}.',

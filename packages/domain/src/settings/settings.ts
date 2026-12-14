@@ -20,7 +20,6 @@ export interface SessionSettings {
   concurrency: number;
   /** The Node.js that Volant Code's hooks and session reports run; a bare name is looked up on the running agent's PATH. */
   nodePath: string;
-  installHooks: boolean;
   /** Where a session writes an artifact nobody gave a place (`artifactsDir`); empty for none. */
   artifactsFolder: string;
   /**
@@ -712,12 +711,12 @@ const declared = (fields: readonly Field[], key: string): Field => fields.find((
 
 /** The `sessions` object: the settings every harness shares. */
 function parseSessions(read: Reader, sessionsIn: Json): SessionSettings {
-  read.unknown(sessionsIn, SESSIONS_FIELDS.map((field) => field.key), 'sessions');
+  // `installHooks` is a retired setting, ignored so a settings.json that still holds it loads.
+  read.unknown(sessionsIn, [...SESSIONS_FIELDS.map((field) => field.key), 'installHooks'], 'sessions');
 
   return {
     concurrency: fieldValue(read, sessionsIn, 'concurrency', 'sessions', declared(SESSIONS_FIELDS, 'concurrency')),
     nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', fieldDefault(declared(SESSIONS_FIELDS, 'nodePath')) as string),
-    installHooks: fieldValue(read, sessionsIn, 'installHooks', 'sessions', declared(SESSIONS_FIELDS, 'installHooks')),
     artifactsFolder: fieldValue(read, sessionsIn, 'artifactsFolder', 'sessions', declared(SESSIONS_FIELDS, 'artifactsFolder')),
     autoStart: fieldValue(read, sessionsIn, 'autoStart', 'sessions', declared(SESSIONS_FIELDS, 'autoStart')),
   } as SessionSettings;
