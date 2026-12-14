@@ -4,7 +4,7 @@
 // a sheet. Each host passes the harnesses and lists it has; the selector never fetches. Every other model lives in Settings › Harnesses and
 // models, whose Models switches add it to the list.
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { HarnessMark } from '../shell/harnessIcons.js';
@@ -12,7 +12,6 @@ import { isPhone } from '../shell/layout.js';
 import { Menu } from '../shell/menu.js';
 import { choiceText, effortLabel, modelOf, pickerGroups, picked, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
-import { showMessage } from '../shell/showMessage.js';
 
 /** What a field that sets nothing runs with, and how the closed field names that: "From the default", "Codex's default". */
 export interface Inherited {
@@ -234,14 +233,9 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
     setAsked(next);
     asking?.(next !== null);
   };
-  // The question a pick asks, and a refusal the host shows at the top, are brought into view, so neither waits out of sight.
-  const question = useRef<HTMLDivElement>(null);
-  const lead = useRef<HTMLDivElement>(null);
   // Why a harness that cannot be chosen cannot, once its segment is pressed, under the segments: a phone shows no tooltip.
   const [why, setWhy] = useState<string | null>(null);
 
-  useLayoutEffect(() => showMessage(question.current), [pending]);
-  useLayoutEffect(() => showMessage(lead.current), [props.warning]);
   // The question is asked again on each draw, so its words always say what its go button sends now, as once a turn has started.
   const asks = pending === null ? null : (props.confirm?.(pending.next) ?? pending.asks);
   // The choice the list shows: a pick waiting on its question, else the field's.
@@ -320,7 +314,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   ].filter((one) => one !== null);
   return (
     <div class="mp-body">
-      {props.note === undefined || props.note === null ? null : <div class="mp-note mp-lead" ref={lead}>{props.note}</div>}
+      {props.note === undefined || props.note === null ? null : <div class="mp-note mp-lead" role={props.warning === undefined ? undefined : 'alert'}>{props.note}</div>}
       {segments.length < 2 ? null : (
         <div class="mp-tabs" role="group" aria-label="Harness">
           {segments.map((one) => (
@@ -397,7 +391,7 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
         </div>
       )}
       {pending === null || asks === null ? null : (
-        <div class="mp-confirm" role="alertdialog" aria-label={asks.text} ref={question}>
+        <div class="mp-confirm" role="alertdialog" aria-label={asks.text}>
           <p>{asks.text}</p>
           <div class="mp-confirm-buttons">
             <button type="button" class="dialog-button" onClick={() => setPending(null)}>

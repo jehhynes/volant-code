@@ -90,6 +90,7 @@ import { worktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import { EVENTS } from './streamEvents.js';
 import { toast } from './toast.js';
 import { holdViewport } from './viewportHold.js';
+import { showMessages } from './showMessage.js';
 import { workItemTabs } from './workItemTabs.js';
 
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
@@ -917,6 +918,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   };
 
   signal.addEventListener('abort', holdViewport(window));
+  showMessages(window, signal);
   signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Interactions (interactions.ts): question cards, a harness's requests and prompts in the terminal ----
