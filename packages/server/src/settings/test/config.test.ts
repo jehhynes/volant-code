@@ -125,11 +125,11 @@ describe('checkSettings', () => {
     ]);
   });
 
-  it('warns of each plugin that failed to load, and disables a source of the kind it would have given', () => {
+  it('warns of each plugin that failed to load, and of a source of the kind it would have given, which stays off', () => {
     const plugins = pluginSet([['D:/plugins/broken.js', { error: 'it could not be loaded: Cannot find module.' }], ['D:/plugins/forum2.js', { plugin: FORUM }]], BUILT_IN_PLUGINS);
 
     expect(checkIssues(inProject({ sources: { jira: {} } }), BUILT_IN_HARNESSES, new Set(['jira']), {}, plugins)).toEqual([
-      { path: 'sources.jira', message: 'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'source' },
+      { path: 'sources.jira', message: 'sources.jira: Volant Code has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'warning' },
       { path: 'plugins', message: 'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.', scope: 'warning' },
     ]);
   });
@@ -266,8 +266,13 @@ describe('loadConfig', () => {
         expect(Object.keys(config.settings.sources)).toEqual(['work', 'board']);
       }
 
-      expect(checkSettings(settings, BUILT_IN_HARNESSES, new Set(['work', 'board']), {}, plugins)).toEqual([`sources.board: ${['Volant Code has no source kind board.', ...plugins.errors].join(' ')}`]);
+      expect(checkSettings(settings, BUILT_IN_HARNESSES, new Set(['work', 'board']), {}, plugins)).toEqual([]);
+      expect(sourceIssues('board', 'board', {}, plugins)).toEqual([{ path: 'sources.board', message: `sources.board: ${['Volant Code has no source kind board.', ...plugins.errors].join(' ')}`, scope: 'warning' }]);
     }
+
+    // So a save goes through on a computer that cannot load the plugin.
+    const saved = saveSettings(configDir(), { ...settings, sessions: { concurrency: 5 } }, fileVersion(JSON.stringify(settings)), BUILT_IN_HARNESSES, new Set(['work', 'board']), {}, cases[0]);
+    expect(saved).toEqual({ errors: [], version: expect.any(String) });
   });
 
   it('reads the playbooks from settings.json and leaves out invalid ones', () => {

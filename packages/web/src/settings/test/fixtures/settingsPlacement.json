@@ -438,16 +438,10 @@
       {
         "path": "sources.forum",
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "scope": "source"
+        "scope": "warning"
       }
     ],
-    "placed": [
-      {
-        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "field": "sources.forum.repository",
-        "page": "source:forum"
-      }
-    ]
+    "placed": []
   },
   {
     "name": "source named for another kind",

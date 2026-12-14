@@ -159,6 +159,16 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(withCurrent([{ value: 'a', label: 'A' }], 'b')).toEqual([{ value: 'a', label: 'A' }, { value: 'b', label: 'b (missing)' }]);
   });
 
+  it('shows a plugin that failed to load, and a source of its kind, in the bar as warnings that leave Save on', () => {
+    const state = new EditorState(parseConfig(config({ sources: { forum: {} } })));
+    const failed = 'plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.';
+    const source = `sources.forum: Volant Code has no source kind forum. ${failed}`;
+
+    state.setDraft({ sources: { forum: {} }, sessions: { concurrency: 3 } });
+    state.issues = [{ path: 'sources.forum', message: source, scope: 'warning' }, { path: 'plugins', message: failed, scope: 'warning' }];
+    expect(bar(state)).toMatchObject({ status: 'Unsaved changes', warnings: [source, failed], errors: [], canSave: true });
+  });
+
   it('says Saved only after a save since Settings opened, Unsaved changes while a draft differs, and the errors alone otherwise', () => {
     const state = new EditorState(parseConfig(config({ sessions: { concurrency: 2 } })));
 

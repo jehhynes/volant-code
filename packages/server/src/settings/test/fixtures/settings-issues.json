@@ -3414,19 +3414,13 @@
       "playbooks": [],
       "playbookErrors": []
     },
-    "check": [
-      {
-        "path": "sources.forum",
-        "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "scope": "source"
-      }
-    ],
+    "check": [],
     "disabled": [
       {
         "name": "forum",
         "path": "sources.forum",
         "message": "sources.forum: Volant Code has no source kind forum. plugins: D:/plugins/forum.js: it could not be loaded: Cannot find module.",
-        "scope": "source"
+        "scope": "warning"
       }
     ]
   },
