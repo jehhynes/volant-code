@@ -244,7 +244,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={view.stop ? actions.stop : actions.send}
             >
-              {view.button === null ? <span class={`codicon codicon-${view.stop ? 'debug-stop' : 'arrow-up'}`}></span> : view.button.label}
+              {view.button === null ? view.stop ? <span class="stop-square" aria-hidden="true"></span> : <span class="codicon codicon-arrow-up"></span> : view.button.label}
             </button>}
           </div>
         </div>

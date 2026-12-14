@@ -263,9 +263,9 @@ describe('the composer', () => {
 
   it("shows Send as Stop while the session's turn runs and the box is empty, which interrupts the turn, and as Send again once the box holds text", async () => {
     const { type, send, page, calls, pending, error } = start({ session: session({ state: 'running' }) }, { hold: /^interrupt$/ });
-    const look = () => ({ label: send().getAttribute('aria-label'), tip: send().dataset['tip'], icon: send().querySelector('.codicon')!.className, disabled: send().disabled });
+    const look = () => ({ label: send().getAttribute('aria-label'), tip: send().dataset['tip'], icon: send().querySelector('.codicon, .stop-square')!.className, disabled: send().disabled });
 
-    expect(look()).toEqual({ label: 'Stop', tip: 'Stop', icon: 'codicon codicon-debug-stop', disabled: false });
+    expect(look()).toEqual({ label: 'Stop', tip: 'Stop', icon: 'stop-square', disabled: false });
     send().click();
     expect(pending.map((one) => [one.route, one.body])).toEqual([['interrupt', { scopeGen: 3, opId: 'op-1', sessionId: 's' }]]);
     // A second press while the first is on its way sends none.

@@ -26,6 +26,8 @@
 }
 .composer-tool:disabled, .composer .send:disabled { cursor: not-allowed; opacity: 0.4; }
 .composer-tool .codicon, .composer .send .codicon { font-size: var(--vc-icon-large); }
+/* Stop's filled square, as chat apps draw it; codicon has only an outlined stop. */
+.composer .send .stop-square { width: calc(var(--vc-icon-large) * 0.55); height: calc(var(--vc-icon-large) * 0.55); border-radius: var(--vc-radius-small); background: currentColor; }
 /* A draft whose button is named for what it does (Start, Continue, Save) shows that name, not the arrow. */
 .composer .send.send-text { width: auto; padding: 0 calc(var(--vc-space) * 3); font: inherit; }
 
