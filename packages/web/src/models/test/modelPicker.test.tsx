@@ -347,6 +347,24 @@ describe("ModelPicker as a running session's chip", () => {
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'sonnet' } });
   });
 
+  it("drops a waiting question once another harness's segment shows, either way, and keeps it on its own harness's segment", () => {
+    show({ ...chip, confirm: (next) => ({ text: `Continue in ${next.harness}?`, go: 'Go' }) });
+    open();
+    click('.mp-tabs [data-harness="codex"]');
+    click('.mp-row[data-model="cx-opus"]');
+    click('.mp-tabs [data-harness="codex"]');
+    expect(host.querySelector('.mp-confirm p')?.textContent).toBe('Continue in codex?');
+    click('.mp-tabs [data-harness="claude"]');
+    expect(host.querySelector('.mp-confirm')).toBeNull();
+    expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
+    click('.mp-row[data-model="claude-sonnet-5"]');
+    expect(host.querySelector('.mp-confirm p')?.textContent).toBe('Continue in claude?');
+    click('.mp-tabs [data-harness="codex"]');
+    expect(host.querySelector('.mp-confirm')).toBeNull();
+    expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', false]]);
+    expect(changes).toEqual([]);
+  });
+
   it("asks its question again on each draw, so its words follow what the go button sends now", () => {
     let words = 'This stops this session and resumes it in the terminal. Continue?';
     const confirm = () => ({ text: words, go: 'Stop and resume' });

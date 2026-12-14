@@ -303,6 +303,8 @@ function PickerBody({ props, asking }: { props: ModelPickerProps; asking?: (on: 
               onClick={() => {
                 setWhy(one.unavailable ?? null);
                 if (one.unavailable !== undefined) return;
+                // A question about a pick in another harness than the one now shown goes, as Cancel does.
+                if (pending !== null && shown.harness !== one.id) setPending(null);
                 setTab(one.id);
                 props.onTab?.(one.id);
               }}
