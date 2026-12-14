@@ -42,7 +42,8 @@ export interface ClaudeSwitchPorts {
 type Settle = (step: SwitchStep) => Promise<string | null>;
 
 /**
- * Switches a Claude session between its terminal and structured legs at an observed quiet point (§10): a durable sequence of steps, each stored
+ * Switches a Claude session between its terminal and structured legs, or restarts it in its own mode so a resume takes the model and effort its
+ * record names, at an observed quiet point (§10): a durable sequence of steps, each stored
  * with the record and launch by the flow only while the session is still on the switch's old launch and record (G-S). The old leg is ended
  * under its own launch, its process tree is checked for leftovers, and the other mode's leg resumes under the switch's new launch. A restarted
  * server's recovery settles a switch it finds in the record and never starts a process.
@@ -82,10 +83,6 @@ export class ClaudeSwitch {
 
     if (record.switching !== undefined || session.launchId !== action.launchId || session.launchId == null || session.nativeSessionId === null) {
       return { error: 'The session changed; try again.' };
-    }
-
-    if (record.mode === action.to) {
-      return { error: `The session already runs in ${WORDS[action.to]}.` };
     }
 
     const found = await this.ports.holder(false);
@@ -218,8 +215,9 @@ export class ClaudeSwitch {
       return fail(Array.isArray(left) ? `Earlier processes of this session still run (pids ${left.map((one) => one.pid).join(', ')}).` : left.error);
     }
 
-    const launch = this.ports.launch(session);
+    // Read again: a restart recorded its model and effort once it began, which a fresh start of a promptless session takes from the launch.
     const now = this.ports.session(session.id);
+    const launch = now === null ? null : this.ports.launch(now);
 
     if (launch === null || now === null || now.launchId !== from || !operation.current()) {
       return fail(`The switch to ${WORDS[action.to]} was cancelled; send a message or Resume to start the session.`);
@@ -273,7 +271,7 @@ export class ClaudeSwitch {
 
     const startPrompt = start === 'prompt';
 
-    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, harnessRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}) });
+    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, harnessRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}), ...(record.mode === action.to ? { restart: true as const } : {}) });
 
     if (refusedDone !== null) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
@@ -364,8 +362,8 @@ export class ClaudeSwitch {
   }
 
   /**
-   * Structured → terminal (§10.1): the stream shows no turn, request, queued message or unsettled interrupt, with no lines missed, and a fresh
-   * `initialize` shows `idle`, nothing pending and no background work, unless the operator agreed to end it.
+   * Out of structured (§10.1): the stream shows no turn, request, queued message or unsettled interrupt, with no lines missed, and a fresh
+   * `initialize` shows `idle`, nothing pending and no background work, less the turn and the background work the operator agreed to end.
    */
   async #structuredQuiet(session: Session, action: SwitchAction): Promise<{ error: string; background?: true } | null> {
     const live = this.ports.sessions.live(session.id);
@@ -374,7 +372,7 @@ export class ClaudeSwitch {
       return { error: 'Volant Code is not following this session yet; try again in a moment.' };
     }
 
-    const busy = live.reader.busy();
+    const busy = live.reader.busy(action.interruptsTurn);
 
     if (busy !== null) {
       return { error: busy };
@@ -394,7 +392,7 @@ export class ClaudeSwitch {
       return { error: 'Claude did not say what it is doing; try again.' };
     }
 
-    if (work.state !== 'idle' || work.pending.length > 0) {
+    if ((work.state !== 'idle' && !action.interruptsTurn) || work.pending.length > 0) {
       return { error: 'A turn runs.' };
     }
 
@@ -406,8 +404,8 @@ export class ClaudeSwitch {
   }
 
   /**
-   * Terminal → structured (§10.1): the session's marker shows a turn end, no console typed in the last minute, and no background work its Stop
-   * marker listed, unless the operator agreed to end it.
+   * Out of the terminal (§10.1): the session's marker shows a turn end, no console typed in the last minute, and no background work its Stop
+   * marker listed, less the turn and the background work the operator agreed to end.
    */
   async #terminalQuiet(session: Session, action: SwitchAction): Promise<{ error: string; background?: true } | null> {
     const reading: MarkerReading | undefined = session.nativeSessionId === null ? undefined : this.ports.runner.markers([session]).get(session.nativeSessionId);
@@ -415,7 +413,7 @@ export class ClaudeSwitch {
     // A turn that ended with background work still running reads `running` with that work as its detail: it asks for consent below.
     const marked = reading?.observed == null ? session : { ...session, state: reading.observed.state, stateDetail: reading.observed.detail };
 
-    if (reading?.observed != null && reading.observed.state !== 'idle' && reading.observed.state !== 'failed' && backgroundCounts(marked) === null) {
+    if (reading?.observed != null && reading.observed.state !== 'idle' && reading.observed.state !== 'failed' && backgroundCounts(marked) === null && !action.interruptsTurn) {
       return { error: 'A turn runs.' };
     }
 
@@ -491,7 +489,7 @@ export class ClaudeSwitch {
       }
 
       if (entry !== undefined && launch === switching.next && start !== 'gone') {
-        step({ ...base, step: 'done', launchId: switching.next, harnessRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}) });
+        step({ ...base, step: 'done', launchId: switching.next, harnessRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}), ...(record.mode === switching.to ? { restart: true as const } : {}) });
         continue;
       }
 

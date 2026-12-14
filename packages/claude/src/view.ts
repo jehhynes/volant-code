@@ -2,7 +2,6 @@ import { CLAUDE_TERMINAL } from './sessions/terminal.js';
 import type { Session } from '@volant/domain/model';
 import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { heldOf } from './sessions/record.js';
-import { backgroundCounts } from '@volant/domain/list/group';
 
 /** The state detail of a `waiting` session that waits on a prompt before it starts, such as approving the project's MCP servers. */
 export const START_PROMPT = 'start-prompt';
@@ -49,7 +48,7 @@ export function claudeView(session: Session): HarnessSessionView {
 
 /**
  * Why the session cannot switch modes now, from what the server stores; null when it may try. `switchMode` checks again with the stream and a
- * fresh `initialize` (§10.1), and background work is asked about only then.
+ * fresh `initialize` (§10.1), refusing a turn or background work the operator did not agree to end.
  */
 export function switchRefusal(session: Session): string | null {
   const record = heldOf(session);
@@ -68,8 +67,8 @@ export function switchRefusal(session: Session): string | null {
     case 'ended':
       return 'The session has ended; send a message or Resume to start it first.';
     case 'running':
-      // Only background work runs after a turn: the switch asks whether to end it.
-      return backgroundCounts(session) !== null ? null : 'A turn runs; wait for it to end, or interrupt it.';
+      // The page asks before a switch ends the running turn or the background work after it.
+      return null;
     case 'waiting':
       return record.mode === 'structured' ? 'Claude waits on a request; answer it first.' : 'Claude waits on a prompt in its terminal; answer it first.';
     default:

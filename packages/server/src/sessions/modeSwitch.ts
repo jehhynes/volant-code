@@ -3,7 +3,7 @@ import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain
 import type { Session, SessionMode } from '@volant/domain/model';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { INTERRUPT, SWITCH_MODE, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
-import type { Interrupt, SwitchMode, SwitchModel } from '@volant/shared/routes/sessionInputRoutes';
+import type { Interrupt, Restart, SwitchMode, SwitchModel } from '@volant/shared/routes/sessionInputRoutes';
 import type { SwitchRequest } from '@volant/shared/models';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { SessionScope } from '../access/pageScopes.js';
@@ -43,8 +43,24 @@ export class ModeSwitch {
    * `recheck`: why the page no longer shows the session, or null; checked again in the lane with the launch the request was admitted against, so
    * a queued switch never switches a session the page moved from or one relaunched meanwhile.
    */
-  async switch(sessionId: string, to: SessionMode, endsBackgroundWork: boolean, recheck: () => string | null = () => null): Promise<{ error: string; background?: true } | null> {
-    const refused = this.#refusal(sessionId, to);
+  switch(sessionId: string, to: SessionMode, consent: Restart, recheck: () => string | null = () => null): Promise<{ error: string; background?: true } | null> {
+    return this.#run(sessionId, to, consent, recheck, null);
+  }
+
+  /**
+   * Stops the session's process and resumes it in its own mode, as a switch does, so the resume starts on the model and effort its record names:
+   * `record` writes the choice once the switch has begun, before the old process ends.
+   */
+  restart(sessionId: string, consent: Restart, recheck: () => string | null, record: () => void): Promise<{ error: string; background?: true } | null> {
+    const session = this.deps.session(sessionId);
+    const modes = session === null ? null : this.deps.harnessView(session).modes;
+
+    return modes?.run !== 'switch' ? Promise.resolve({ error: session === null ? 'The session is gone.' : NO_SWITCH }) : this.#run(sessionId, modes.mode, consent, recheck, record);
+  }
+
+  async #run(sessionId: string, to: SessionMode, consent: Restart, recheck: () => string | null, record: (() => void) | null): Promise<{ error: string; background?: true } | null> {
+    const restarts = record !== null;
+    const refused = this.#refusal(sessionId, to, restarts);
 
     if (refused !== null) {
       return { error: refused };
@@ -60,7 +76,7 @@ export class ModeSwitch {
       async (operation) => {
         // Checked again in the lane: an operation before it may have changed the session.
         const session = this.deps.session(sessionId);
-        const again = this.#refusal(sessionId, to);
+        const again = this.#refusal(sessionId, to, restarts);
 
         if (again !== null || session === null) {
           return { error: again ?? 'The session is gone.' };
@@ -74,9 +90,14 @@ export class ModeSwitch {
 
         const kind = this.deps.harness(session)!;
         const answer = await kind.switchMode!(
-          { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork },
-          // The harness may have become unavailable while the switch read its state: refused here, the old process keeps running.
-          async (step) => (step.step === 'begun' ? this.deps.harnessRefusal(session.harness) : null) ?? this.deps.step(sessionId, step),
+          { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork: consent.endsBackgroundWork === true, interruptsTurn: consent.interruptsTurn === true },
+          async (step) => {
+            // The harness may have become unavailable while the switch read its state: refused here, the old process keeps running.
+            const stepRefused = (step.step === 'begun' ? this.deps.harnessRefusal(session.harness) : null) ?? this.deps.step(sessionId, step);
+
+            if (stepRefused === null && step.step === 'begun') record?.();
+            return stepRefused;
+          },
           { current: () => operation.current() && !late.late },
         );
 
@@ -95,8 +116,8 @@ export class ModeSwitch {
     );
   }
 
-  /** Why the session cannot switch to `to` now, from its stored state and its harness's view; null when it may try. */
-  #refusal(sessionId: string, to: SessionMode): string | null {
+  /** Why the session cannot switch to `to`, or restart in it, now, from its stored state and its harness's view; null when it may try. */
+  #refusal(sessionId: string, to: SessionMode, restarts: boolean): string | null {
     const session = this.deps.session(sessionId);
 
     if (session === null) {
@@ -105,7 +126,7 @@ export class ModeSwitch {
 
     const view = this.deps.harnessView(session);
 
-    if (view.modes.run !== 'switch' || this.deps.harness(session)?.switchMode === undefined || view.modes.mode === to) {
+    if (view.modes.run !== 'switch' || this.deps.harness(session)?.switchMode === undefined || (view.modes.mode === to) !== restarts) {
       return NO_SWITCH;
     }
 
@@ -119,8 +140,8 @@ export function switchModeRoute(modes: Pick<ModeSwitch, 'switch'>, ports: Repeat
   const repeats = new Repeats<{ switched: true }>('switch-mode', ports);
 
   return handleSessionRoute(SWITCH_MODE, (input: SwitchMode, scope: SessionScope) =>
-    repeats.run(scope.key, input.opId, [input.sessionId, input.to, input.endsBackgroundWork === true], async () => {
-      const refused = await modes.switch(scope.sessionId, input.to, input.endsBackgroundWork === true, () => {
+    repeats.run(scope.key, input.opId, [input.sessionId, input.to, input.endsBackgroundWork === true, input.interruptsTurn === true], async () => {
+      const refused = await modes.switch(scope.sessionId, input.to, { endsBackgroundWork: input.endsBackgroundWork === true, interruptsTurn: input.interruptsTurn === true }, () => {
         const moved = scope.recheck();
 
         return moved === null ? null : String((moved.body as { error?: unknown }).error ?? 'The page shows another conversation now.');
@@ -145,14 +166,14 @@ export function interruptRoute(interrupt: (scope: SessionScope) => Promise<strin
 }
 /** The page's `switch-model` route: the conversation service's `switchModel` for the page's session. */
 export function switchModelRoute(
-  switchModel: (scope: SessionScope, launch: string | null, to: SwitchRequest | null) => Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }>,
+  switchModel: (scope: SessionScope, launch: string | null, to: SwitchRequest | null, consent: Restart) => Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }>,
   ports: RepeatPorts,
 ): RouteHandler {
   const repeats = new Repeats<{ switched: 'confirmed' | 'pending' | 'undone' }>('switch-model', ports);
 
   return handleSessionRoute(SWITCH_MODEL, (input: SwitchModel, scope: SessionScope) =>
-    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, JSON.stringify(input.to)], async () => {
-      const result = await switchModel(scope, input.launch, input.to);
+    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, JSON.stringify(input.to), input.endsBackgroundWork === true, input.interruptsTurn === true], async () => {
+      const result = await switchModel(scope, input.launch, input.to, { endsBackgroundWork: input.endsBackgroundWork === true, interruptsTurn: input.interruptsTurn === true });
 
       return 'error' in result ? { status: 409, body: { error: result.error } } : { status: 200, body: result };
     }),

@@ -4,7 +4,7 @@ import type { ConversationMessage, ConversationReply, ConversationState, Message
 import type { Harness, Session } from '@volant/domain/model';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
-import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { activeModes, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
@@ -28,7 +28,7 @@ import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
 import type { ConversationHistoryRequest, MessageHold, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
-import type { RequestAnswer, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
+import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
@@ -326,6 +326,11 @@ export interface ConversationServiceDeps {
   artifactTagged?(cwd: string, real: string): void;
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
   models?(harness: string): { label: string; list: HarnessModels | null };
+  /**
+   * For a harness whose switch restarts the session (`SwitchFields.restarts`): records `to` on the session's `launch` once the stop has begun, and
+   * stops its process and resumes it in its mode, ending what `consent` agreed to; why not, or null.
+   */
+  restart?(sessionId: string, launch: string | null, to: ModelSwitch, consent: Restart, recheck: () => string | null): Promise<{ error: string } | null>;
   log(line: string, level?: LogLevel): void;
 }
 
@@ -605,7 +610,7 @@ export class ConversationService {
    * list and against a switch it keeps for the next message merged over what runs; the harness takes it at once or with the next message.
    * `to` null drops the kept switch. Answers what happened, or why not.
    */
-  async switchModel(scope: SessionScope, launch: string | null, to: SwitchRequest | null): Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }> {
+  async switchModel(scope: SessionScope, launch: string | null, to: SwitchRequest | null, consent: Restart = {}): Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }> {
     const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
     const models = session === null ? undefined : this.#adapter(session)?.models;
@@ -638,6 +643,13 @@ export class ConversationService {
     const target = switchTarget(to, running, fields, harness.list, harness.label);
 
     if ('error' in target) return target;
+
+    if (fields.restarts === true) {
+      const refused = this.deps.restart === undefined ? { error: 'This session switches no model here.' } : await this.deps.restart(sessionId, launch, target, consent, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
+
+      this.sessionsChanged();
+      return refused ?? { switched: 'confirmed' };
+    }
 
     try {
       const switched = await models.switch(session, target, {

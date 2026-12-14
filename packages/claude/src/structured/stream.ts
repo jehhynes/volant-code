@@ -392,8 +392,11 @@ export class StreamReader {
     return Math.max(this.acked, below);
   }
 
-  /** Why the launch is not at a quiet point a switch may end it at (§10.1), from its lines alone; null at one. */
-  busy(): string | null {
+  /**
+   * Why the launch is not at a quiet point a switch may end it at (§10.1), from its lines alone; null at one. `turnEnds`: the operator agreed to
+   * end a running turn, whose messages end with it.
+   */
+  busy(turnEnds = false): string | null {
     if (this.needsEvidence) {
       return 'Volant Code may have missed part of the session’s output; wait for its next turn to end.';
     }
@@ -406,8 +409,13 @@ export class StreamReader {
       return 'Claude waits on a request, or a tool call it allowed still runs.';
     }
 
+    // A message queued behind the running turn would end with it unsent, so it holds the switch even with consent.
+    if (this.#inTurn && turnEnds && this.unfinished().some(([uuid]) => uuid !== this.#running)) {
+      return 'A message is still queued.';
+    }
+
     if (this.#inTurn) {
-      return 'A turn runs.';
+      return turnEnds ? null : 'A turn runs.';
     }
 
     if (this.unfinished().length > 0) {

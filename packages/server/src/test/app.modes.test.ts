@@ -105,7 +105,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
       ? {
           // Reports the three steps of a switch, each on the record the step before it stored.
           switchMode: async (action: SwitchAction, settle: (step: SwitchStep) => Promise<string | null>) => {
-            calls.asked?.push(`switch ${action.sessionId} ${action.to} ${String(action.endsBackgroundWork)}`);
+            calls.asked?.push(`switch ${action.sessionId} ${action.to} ${String(action.endsBackgroundWork)}${action.interruptsTurn ? ' interrupts' : ''}`);
 
             if (calls.switchAnswer != null) {
               return calls.switchAnswer;
@@ -492,6 +492,30 @@ describe('switching and interrupting from the page', () => {
     const switches = app.store.ticketHistory(ticketId)!.events.flatMap((event) => (event.fact.type === 'model-switched' ? [event.fact] : []));
 
     expect(switches).toEqual([{ type: 'model-switched', model: 'm-2-0001', effort: 'high' }]);
+  });
+
+  it('switches the model of a session its harness restarts for it: records the choice once the stop began, then resumes it in its own mode, with the consent passed', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2'), listed('m-1')];
+
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const before = app.store.sessions.session(sessionId)!.launchId ?? null;
+    const recorded: unknown[] = [];
+
+    calls.beforeBegin = () => recorded.push(app.store.sessions.session(sessionId)!.launched ?? null);
+    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch: before, to: { model: { id: 'm-2' }, effort: 'low' }, interruptsTurn: true })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(calls.asked).toEqual([`switch ${sessionId} terminal false interrupts`]);
+    // Nothing is recorded before the stop begins, so a refused restart leaves the session's choice as it was.
+    expect(recorded).toEqual([null]);
+
+    const after = app.store.sessions.session(sessionId)!;
+
+    expect(after).toMatchObject({ requested: { id: 'm-2' }, launched: 'm-2', effort: 'low', harnessRecord: { version: 1, data: { mode: 'terminal' } } });
+    expect(after.launchId).not.toBe(before);
   });
 
   it("takes a New session mode only for a harness that switches, keeping it for that session's start", async () => {

@@ -237,7 +237,7 @@ export interface HarnessKind extends HarnessDeclaration {
    */
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
   /**
-   * `run: 'switch'` only: ends the session's process at its quiet point and starts it in the other mode under `nextLaunchId`, reporting each
+   * `run: 'switch'` only: ends the session's process at its quiet point and starts it in `to`, the other mode or its own, under `nextLaunchId`, reporting each
    * step to the flow through `settle`, which answers why the flow refused it, or null. `operation` is its place in the session's lane, which
    * a Stop, Delete or the lane's deadline invalidates. Why not, or null once switched; `background` when only background work the operator
    * has not agreed to end refused it.
@@ -291,7 +291,7 @@ export interface HarnessKind extends HarnessDeclaration {
   restore(session: Session, source: 'compact' | 'resume'): Restored | null;
   /**
    * The user and assistant messages and the tool calls of a session of it, oldest first, as text, read from its CLI's own transcript, for
-   * Continue in another harness…; none for a session that never started; why not when the transcript cannot be read.
+   * a handoff to another harness; none for a session that never started; why not when the transcript cannot be read.
    */
   exportConversation(session: Session): Promise<CarriedEntry[] | { error: string }>;
   /** The context window of its model `model`, in tokens, as its CLI gives it; null when it gives none. */
@@ -391,7 +391,7 @@ export type StartAction = {
   mode: SessionMode;
 } & SessionLaunch;
 
-/** A switch of one session's mode, which travels like `StopAction`. */
+/** A switch of one session's mode, or with `to` its mode now a restart in it, which travels like `StopAction`. */
 export interface SwitchAction {
   sessionId: string;
   to: SessionMode;
@@ -401,6 +401,8 @@ export interface SwitchAction {
   nextLaunchId: string;
   /** The operator agreed, in the authorized request, to end the background work the session runs (§10.1). */
   endsBackgroundWork: boolean;
+  /** The operator agreed, in the authorized request, to end the turn the session runs. */
+  interruptsTurn: boolean;
 }
 
 /**
@@ -412,7 +414,8 @@ export type SwitchStep =
   | { step: 'begun'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; harnessRecord: HarnessRecord }
   | { step: 'ended-old'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; harnessRecord: HarnessRecord }
   /** `startPrompt`: the new leg waits on a prompt before it starts; the session waits with this state detail, as a start's `startPrompt`. */
-  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; launchId: string; harnessRecord: HarnessRecord; startPrompt?: string }
+  /** `restart`: the session resumed in the mode it ran in, so no mode changed. */
+  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; launchId: string; harnessRecord: HarnessRecord; startPrompt?: string; restart?: true }
   | { step: 'failed'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; error: string; ended?: true; harnessRecord: HarnessRecord };
 
 export type StopReason = 'operator' | 'release';

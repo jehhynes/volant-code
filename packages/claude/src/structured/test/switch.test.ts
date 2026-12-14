@@ -82,7 +82,7 @@ class Host {
   }
 }
 
-const ACTION: SwitchAction = { sessionId: 's1', to: 'terminal', launchId: 'L1', nextLaunchId: 'L2', endsBackgroundWork: false };
+const ACTION: SwitchAction = { sessionId: 's1', to: 'terminal', launchId: 'L1', nextLaunchId: 'L2', endsBackgroundWork: false, interruptsTurn: false };
 
 /**
  * A switch over session s1 stored as `patch` says, with the flow's step check (launch and record) applied to it as the flow applies it, and a
@@ -235,12 +235,22 @@ describe("a switch of a Claude session's mode (§10)", () => {
     expect(off.steps.at(-1)).not.toHaveProperty('startPrompt');
   });
 
-  it('refuses while a turn runs, and with background work until the operator agrees to end it (D4)', async () => {
+  it('refuses while a turn runs, and with background work, until the operator agrees to end it (D4)', async () => {
     const busy = await setup();
 
     busy.host.emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
     expect(await busy.run()).toEqual({ error: 'A turn runs.' });
     expect(busy.steps).toEqual([]);
+    expect(await busy.run({ interruptsTurn: true })).toBeNull();
+    expect(busy.host.killed).toEqual(['L1']);
+
+    // A message queued behind the turn would end unsent with it, so consent to end the turn does not cover it.
+    const queued = await setup();
+
+    queued.host.emit({ type: 'command_lifecycle', command_uuid: 'u1', state: 'started' });
+    queued.host.emit({ type: 'command_lifecycle', command_uuid: 'u2', state: 'queued' });
+    expect(await queued.run({ interruptsTurn: true })).toEqual({ error: 'A message is still queued.' });
+    expect(queued.host.killed).toEqual([]);
 
     const background = await setup();
 
@@ -255,12 +265,30 @@ describe("a switch of a Claude session's mode (§10)", () => {
     expect(await (await setup({}, { roster: { error: 'claude agents failed' } })).run()).toEqual({ error: 'Volant Code could not check that no other Claude process runs this session: claude agents failed' });
   });
 
-  it('refuses a session that is not live, or already runs in the asked mode', async () => {
+  it('refuses a session that is not live, and restarts one in the mode it runs in, so the resume takes its recorded model', async () => {
     const ended = await setup({ harnessRecord: heldRecord(false, 'terminal') });
 
     ended.host.launch = null;
     expect(await ended.run({ to: 'structured' })).toEqual({ error: 'The session has ended; send a message or Resume to start it first.' });
-    expect(await (await setup()).run({ to: 'structured' })).toEqual({ error: 'The session already runs in structured mode.' });
+
+    const terminal = await setup({ harnessRecord: heldRecord(false, 'terminal') });
+
+    expect(await terminal.run({ to: 'terminal' })).toBeNull();
+    expect(terminal.steps.map((one) => one.step)).toEqual(['begun', 'ended-old', 'done']);
+    expect(terminal.host.killed).toEqual(['L1']);
+    expect(terminal.resumes).toEqual([{ mode: 'terminal', launch: 'L2' }]);
+    expect(terminal.stored()).toMatchObject({ launchId: 'L2', harnessRecord: heldRecord(false, 'terminal') });
+  });
+
+  it("refuses a terminal session's running turn until the operator agrees to end it", async () => {
+    const one = await setup({ harnessRecord: heldRecord(false, 'terminal'), state: 'running' });
+
+    one.runner.markers = () => new Map([['native-1', { at: 1, observed: { state: 'running', detail: null } }]]);
+    expect(await one.run({ to: 'terminal' })).toEqual({ error: 'A turn runs.' });
+    expect(one.steps).toEqual([]);
+    one.runner.markers = (legs) => new Map(legs.filter((leg) => leg.launchId === 'L1').map((leg) => [leg.nativeSessionId!, { at: 1, observed: { state: 'running' as const, detail: null } }]));
+    expect(await one.run({ to: 'terminal', interruptsTurn: true })).toBeNull();
+    expect(one.host.killed).toEqual(['L1']);
   });
 
   it("fails and leaves the session ended in the new mode when processes of the old leg's tree still run", async () => {
@@ -619,6 +647,18 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
 
     expect(await one.run()).toBeNull();
     expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1', model: null });
+  });
+
+  it('starts a promptless session restarted in its mode on the model recorded once the restart began, and notes no mode switch', async () => {
+    const one = await setup({ promptless: true, harnessRecord: heldRecord(false, 'terminal') });
+    const ports = (one.switches as unknown as { ports: { session: (id: string) => Session | null; launch: (session: Session) => unknown } }).ports;
+
+    // The record names the new model from the begun step on, as the server's `model-switched` writes it then.
+    ports.session = () => (one.steps.length === 0 ? one.stored() : { ...one.stored()!, launched: 'claude-sonnet-5' });
+    ports.launch = (session) => ({ permissionMode: 'auto', model: session.launched ?? null, label: 'Task 1', contract: 'Report.', name: 'Task 1' });
+    expect(await one.run({ to: 'terminal' })).toBeNull();
+    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1', model: 'claude-sonnet-5' });
+    expect(one.steps.at(-1)).toMatchObject({ step: 'done', restart: true });
   });
 
   it('leaves the switch to recovery when the new leg is still starting past the wait, or the holder is gone after the spawn', async () => {

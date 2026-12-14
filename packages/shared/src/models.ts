@@ -198,11 +198,12 @@ export function storedModelRef(ref: ModelRef): string | { follow: string } {
   return ref === 'default' ? 'default' : 'id' in ref ? ref.id : { follow: ref.follow };
 }
 
-/** The fields a running session can switch, each on its own. */
+/** The fields a running session can switch, each on its own; `restarts` when a switch stops the session's process and resumes it on the choice. */
 export interface SwitchFields {
   model: boolean;
   effort: boolean;
   speed: boolean;
+  restarts?: true;
 }
 
 /** What a running session's model, effort and speed are: an ID (null for the harness's default), and null for the model's own effort or speed. */

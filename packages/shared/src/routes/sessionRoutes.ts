@@ -169,7 +169,7 @@ const sessionView = viewOf<SessionView>({
       effort: nullOr(stringSchema),
       speed: nullOr(stringSchema),
       requested: nullOr(modelRefSchema),
-      switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema })),
+      switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema, restarts: absentOr(trueSchema) })),
       readOnly: nullOr(stringSchema),
       pending: nullOr(viewOf<NonNullable<SessionModelView['pending']>>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(stringSchema)), speed: absentOr(nullOr(stringSchema)) })),
     }),

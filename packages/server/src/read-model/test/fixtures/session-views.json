@@ -24,7 +24,7 @@
             "terminal"
           ],
           "switchTo": "structured",
-          "switchRefusal": "A turn runs; wait for it to end, or interrupt it."
+          "switchRefusal": null
         }
       },
       "withoutHooks": {
@@ -45,7 +45,7 @@
             "terminal"
           ],
           "switchTo": "structured",
-          "switchRefusal": "A turn runs; wait for it to end, or interrupt it."
+          "switchRefusal": null
         }
       },
       "state": {

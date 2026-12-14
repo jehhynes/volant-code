@@ -79,10 +79,13 @@ export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
 };
 
 /**
- * A switch of the page's session to the other mode of a harness whose modes switch. `endsBackgroundWork`: the operator agreed to end the
- * background work the session runs, which a switch otherwise refuses.
+ * What the operator agreed to end in a switch that stops the session's process and resumes it: `endsBackgroundWork`, the background work it
+ * runs, and `interruptsTurn`, its running turn, each of which such a switch otherwise refuses.
  */
-export type SwitchMode = { scopeGen: number; opId: string; sessionId: string; to: SessionMode; endsBackgroundWork?: boolean };
+export type Restart = { endsBackgroundWork?: boolean; interruptsTurn?: boolean };
+
+/** A switch of the page's session to the other mode of a harness whose modes switch. */
+export type SwitchMode = { scopeGen: number; opId: string; sessionId: string; to: SessionMode } & Restart;
 
 /**
  * Switches the page's session to `to`: ends its process at a quiet point and resumes it in the other mode. 409 with why not; when the session
@@ -93,28 +96,28 @@ export const SWITCH_MODE: Route<SwitchMode, { switched: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}switch-mode`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, sessionId, to, endsBackgroundWork?}.',
-    objectOf<SwitchMode>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, to: sessionModeSchema, endsBackgroundWork: absentOr(booleanSchema) }),
+    'Expected {pageKey, scopeGen, opId, sessionId, to, endsBackgroundWork?, interruptsTurn?}.',
+    objectOf<SwitchMode>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, to: sessionModeSchema, endsBackgroundWork: absentOr(booleanSchema), interruptsTurn: absentOr(booleanSchema) }),
   ),
   response: objectOf<{ switched: true }>({ switched: trueSchema }),
   access: { localOnly: false, scope: 'session' },
   timeoutMs: SWITCH_MS,
 };
 
-export type SwitchModel = { scopeGen: number; opId: string; sessionId: string; launch: string | null; to: SwitchRequest | null };
+export type SwitchModel = { scopeGen: number; opId: string; sessionId: string; launch: string | null; to: SwitchRequest | null } & Restart;
 
 /**
  * Switches the page's session's model, effort or speed within the session (`to`'s fields; a null effort or speed is the model's own), or with
- * `to` null drops the switch its harness keeps for the next message. `confirmed`: the harness took it; `pending`: it goes with the next message;
- * `undone`. 409 with why not, such as a session in a mode that switches nothing here, another launch, or an effort the model does not take. A
- * repeated `opId` answers the first result.
+ * `to` null drops the switch its harness keeps for the next message. `confirmed`: the harness took it, or stopped the session and resumed it on
+ * it, as a terminal Claude session, with what `Restart` agreed to end; `pending`: it goes with the next message; `undone`. 409 with why not,
+ * such as another launch or an effort the model does not take. A repeated `opId` answers the first result.
  */
 export const SWITCH_MODEL: Route<SwitchModel, { switched: 'confirmed' | 'pending' | 'undone' }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}switch-model`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, sessionId, launch, to}.',
-    objectOf<SwitchModel>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), to: nullOr(switchRequestSchema) }),
+    'Expected {pageKey, scopeGen, opId, sessionId, launch, to, endsBackgroundWork?, interruptsTurn?}.',
+    objectOf<SwitchModel>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), to: nullOr(switchRequestSchema), endsBackgroundWork: absentOr(booleanSchema), interruptsTurn: absentOr(booleanSchema) }),
   ),
   response: objectOf<{ switched: 'confirmed' | 'pending' | 'undone' }>({ switched: oneOf('confirmed', 'pending', 'undone') }),
   access: { localOnly: false, scope: 'session' },

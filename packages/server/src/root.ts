@@ -735,9 +735,20 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ending: (sessionId) => (services.lanes.pending(sessionId, ENDS) ? services.lanes.enter(sessionId, 'send').then((hold) => hold.release()) : null),
     harnessView,
     models: (harness) => ({ label: registered.get(harness)?.label ?? harness, list: services.detection.modelList(harness) }),
+    restart: (sessionId, launchId, to, consent, recheck) => modes.restart(sessionId, consent, recheck, () => flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null })),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,
+    log,
+  });
+  const modes = new ModeSwitch({
+    session: (id) => store.sessions.session(id),
+    harness: (session) => registered.get(session.harness),
+    harnessView,
+    harnessRefusal: (harness) => services.detection.resumeRefusal(harness),
+    lanes: services.lanes,
+    step: (sessionId, step) => flow.send({ type: 'mode-switch', sessionId, step }).refused,
+    sessionsChanged: () => conversation.sessionsChanged(),
     log,
   });
   // Every harness and its adapter must have the members its declared modes need before the server takes a request or starts a timer.
@@ -864,20 +875,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     pageSessionStopRoute((workItemId, sessionId) => flow.send({ type: 'stop', workItemId, sessionId }).refused),
     interruptRoute((scope) => conversation.interrupt(scope), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
-    switchModelRoute((scope, launch, to) => conversation.switchModel(scope, launch, to), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
-    switchModeRoute(
-      new ModeSwitch({
-        session: (id) => store.sessions.session(id),
-        harness: (session) => registered.get(session.harness),
-        harnessView,
-        harnessRefusal: (harness) => services.detection.resumeRefusal(harness),
-        lanes: services.lanes,
-        step: (sessionId, step) => flow.send({ type: 'mode-switch', sessionId, step }).refused,
-        sessionsChanged: () => conversation.sessionsChanged(),
-        log,
-      }),
-      { operations: store.operations, actor: (key) => scopes.signInOf(key), now },
-    ),
+    switchModelRoute((scope, launch, to, consent) => conversation.switchModel(scope, launch, to, consent), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
+    switchModeRoute(modes, { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
     ...permissionAnswerRoutes(
       new PermissionAnswers({
         session: (id) => store.sessions.session(id),

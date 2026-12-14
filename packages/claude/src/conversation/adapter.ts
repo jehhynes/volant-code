@@ -107,9 +107,6 @@ export interface ClaudeConversationDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Why a terminal session's chip switches nothing (M192). */
-export const TERMINAL_SWITCH = 'Claude Code switches models in its terminal only with /model, which also changes your default for every session. Switch this session to structured to switch it here.';
-
 /** Why a queued message a structured leg cancelled before Claude took it was not sent (G-D). */
 export const DROPPED = 'Claude dropped this message before reading it, as a Stop does with queued messages. Send it again.';
 
@@ -238,15 +235,17 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return this.deps.structured === undefined || !isStructured(session) ? Promise.resolve('Only a structured session takes Interrupt; press Esc in its console.') : this.deps.structured.input.interrupt(session, guard);
   }
   /**
-   * A structured session switches its model and effort at once with control requests (M192); a terminal one only by typing /model, which also
-   * rewrites the operator's settings, so its chip only shows the model its transcript reports. Claude has no speed to switch.
+   * A structured session switches its model and effort at once with control requests (M192). A terminal one switches only by typing /model,
+   * which also rewrites the operator's settings, so Volant Code never types it: the server stops the session and resumes it in the terminal on
+   * the choice (`restarts`), which a resume passes as flags. Claude has no speed to switch.
    */
   readonly models: ModelSwitching = {
-    switches: (session) => (this.deps.structured !== undefined && isStructured(session) ? { model: true, effort: true, speed: false } : { readOnly: TERMINAL_SWITCH }),
-    // Nothing but Volant Code switches a structured session, whose transcript shows a switch only after the next turn: its record holds.
-    running: (session) => (isStructured(session) ? null : { model: this.context(session)?.model ?? null, effort: null, speed: null }),
+    switches: (session) => (isStructured(session) ? { model: true, effort: true, speed: false } : { model: true, effort: true, speed: false, restarts: true }),
+    // A transcript shows a switch only after the next turn, so the record holds where it names a model; a terminal session started on the
+    // harness's default reads the model from its transcript.
+    running: (session) => (isStructured(session) || (session.requested != null && session.requested !== 'default') ? null : { model: this.context(session)?.model ?? null, effort: null, speed: null }),
     switch: async (session, to, guard) => {
-      if (this.deps.structured === undefined || !isStructured(session)) throw new Error(TERMINAL_SWITCH);
+      if (this.deps.structured === undefined || !isStructured(session)) throw new Error('Only a structured session switches its model in place.');
       await this.deps.structured.input.switchModel(session, to, guard, (applied, resolved) => this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, resolved));
       return 'confirmed';
     },

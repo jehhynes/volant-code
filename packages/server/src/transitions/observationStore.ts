@@ -299,7 +299,8 @@ export function applyModeSwitch(store: ObservationStore, context: ObservationCon
     write(store, context, sessionEnded({ session: current, item, approval: item === null ? null : store.work.approval(item.id) }, { type: 'session-ended', sessionId: current.id, cause: step.error }, now));
   }
 
-  return { fact: step.step === 'done' ? { type: 'mode-switched', to: step.to } : step.step === 'failed' ? { type: 'mode-switch-failed', to: step.to, message: step.error } : null };
+  // A restart in the mode the session ran in is no mode switch: its History fact is the model switch recorded as it began.
+  return { fact: step.step === 'done' ? (step.restart === true ? null : { type: 'mode-switched', to: step.to }) : step.step === 'failed' ? { type: 'mode-switch-failed', to: step.to, message: step.error } : null };
 }
 
 /** Applies a switch of a session's model, effort or speed its harness took (`modelSwitched`); returns its History fact. */
