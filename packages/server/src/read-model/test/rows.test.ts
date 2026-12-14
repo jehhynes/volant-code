@@ -118,10 +118,10 @@ describe('the built-in work item actions', () => {
   it('shows only the controls that apply, with no session controls and no Change playbook', () => {
     expect(labels(item(1, { status: 'unstarted' }))).toEqual(['Start', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'awaiting-approval' }))).toEqual(['Approve', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ harnessRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ harnessRecord: heldRecord(true) })] }))).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { sessions: [session({ state: 'starting', shortId: null })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'finished', sessions: [session({ state: 'ended' })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed' }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', triage: triage({ error: 'Timed out.' }) }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     // A failed work item whose setup session the operator reopened resumes in that session.
@@ -129,17 +129,16 @@ describe('the built-in work item actions', () => {
     expect(offers(item(7, { status: 'failed' }))[0]).toMatchObject({ id: 'retry', icon: 'refresh' });
     expect(sends(rowOf(item(7, { status: 'failed' })), 'retry')).toEqual({ type: 'retry', workItemId: 7 });
     expect(labels(item(1, { status: 'triaging' }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Continue in another harness…', 'Reopen', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'done', sessions: [session({ state: 'ended' })] }))).toEqual(['Reopen', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(sends(rowOf(item(7, { status: 'done' })), 'reopen')).toEqual({ type: 'reopen', workItemId: 7 });
     expect(labels(item(1, { status: 'done', reopenable: false }))).toEqual(['Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'adhoc' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     expect(labels(item(1, { status: 'failed', ticket: { ...item(1).ticket, source: 'schedule' } }))).toEqual(['Retry', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
-    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Continue in another harness…', 'Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
+    expect(labels(item(1, { status: 'blocked', sessions: [session({ released: true })] }))).toEqual(['Mark done', 'Snooze…', 'Customize…', 'Pin', 'Add comment…', 'Delete']);
     const held = item(7, { sessions: [session({ harnessRecord: heldRecord(true) })] });
 
     expect(offers(held).map((offer) => [offer.id, sends(rowOf(held), offer.id, { text: 'Note' })])).toEqual([
       ['stop', { type: 'stop', workItemId: 7 }],
-      ['continue', 'Continue in another harness… runs from the composer. Reload the page to use it.'],
       ['mark-done', { type: 'mark-done', workItemId: 7 }],
       ['snooze', { type: 'snooze', ticketId: 7, until: null }],
       ['customize', { type: 'customize', workItemId: 7, name: 'Note' }],

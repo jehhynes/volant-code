@@ -55,13 +55,6 @@
               }
             },
             {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -255,13 +248,6 @@
           "dim": false,
           "actions": [
             {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -440,13 +426,6 @@
               "label": "Approve",
               "icon": "check",
               "group": "main",
-              "form": null
-            },
-            {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
               "form": null
             },
             {
@@ -828,13 +807,6 @@
               }
             },
             {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -1022,13 +994,6 @@
                 "question": "Stop the session for gh 115?",
                 "action": "Stop session"
               }
-            },
-            {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
             },
             {
               "id": "mark-done",

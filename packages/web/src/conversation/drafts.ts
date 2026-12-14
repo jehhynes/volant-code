@@ -13,11 +13,11 @@ const DICTATED = 'volant.dictated';
 export const COMPOSER_DRAFTS = 'volant.composerDrafts';
 
 /**
- * The kinds of composer draft: a work item's reply, New session in this work item…, a not-started work item's start, Continue in another
- * harness…, the list header's New session, which makes a work item, Change start… on a queued work item, and a pool ticket's start. A kind
+ * The kinds of composer draft: a work item's reply, New session in this work item…, a not-started work item's start, the list header's New
+ * session, which makes a work item, Change start… on a queued work item, and a pool ticket's start. A kind
  * added later is kept by its owner and its name beside these (`KeptOwner`), so the kept drafts need no change.
  */
-export type DraftKind = 'reply' | 'new-session' | 'start' | 'continue' | 'new-work-item' | 'change-start' | 'pool-start';
+export type DraftKind = 'reply' | 'new-session' | 'start' | 'new-work-item' | 'change-start' | 'pool-start';
 /**
  * What a composer draft of a kind other than the reply is for: a work item's, by its key (`itemKey`), the New session (`NEW_WORK_OWNER`),
  * or a pool ticket's start (`poolOwner`).
@@ -44,7 +44,7 @@ export interface KeptOwner {
   drafts: Partial<Record<DraftKind, KeptDraft>>;
 }
 
-const KINDS: readonly DraftKind[] = ['new-session', 'start', 'continue', 'new-work-item', 'change-start', 'pool-start'];
+const KINDS: readonly DraftKind[] = ['new-session', 'start', 'new-work-item', 'change-start', 'pool-start'];
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** A kept draft read back; undefined for a malformed one. */

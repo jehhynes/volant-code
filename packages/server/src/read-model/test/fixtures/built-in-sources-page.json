@@ -66,13 +66,6 @@
               }
             },
             {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -263,13 +256,6 @@
                 "question": "Stop the session for schedule cleanup?",
                 "action": "Stop session"
               }
-            },
-            {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
             },
             {
               "id": "mark-done",
@@ -463,13 +449,6 @@
                 "question": "Stop the session for scratch 3?",
                 "action": "Stop session"
               }
-            },
-            {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
             },
             {
               "id": "mark-done",

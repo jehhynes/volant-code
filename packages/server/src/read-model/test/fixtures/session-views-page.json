@@ -54,13 +54,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -271,13 +264,6 @@
               "question": "Stop the session for gh 7?",
               "action": "Stop session"
             }
-          },
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
           },
           {
             "id": "mark-done",
@@ -492,13 +478,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -709,13 +688,6 @@
               "question": "Stop the session for gh 7?",
               "action": "Stop session"
             }
-          },
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
           },
           {
             "id": "mark-done",
@@ -930,13 +902,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -1147,13 +1112,6 @@
               "question": "Stop the session for gh 7?",
               "action": "Stop session"
             }
-          },
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
           },
           {
             "id": "mark-done",
@@ -1368,13 +1326,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -1587,13 +1538,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -1791,13 +1735,6 @@
         "stripe": "warning",
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "mark-done",
             "label": "Mark done",
@@ -2011,13 +1948,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -2216,13 +2146,6 @@
         "dim": false,
         "actions": [
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -2420,13 +2343,6 @@
         "stripe": "warning",
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "mark-done",
             "label": "Mark done",
@@ -2640,13 +2556,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -2857,13 +2766,6 @@
               "question": "Stop the session for gh 7?",
               "action": "Stop session"
             }
-          },
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
           },
           {
             "id": "mark-done",
@@ -3290,13 +3192,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -3507,13 +3402,6 @@
               "question": "Stop the session for gh 7?",
               "action": "Stop session"
             }
-          },
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
           },
           {
             "id": "mark-done",
@@ -3728,13 +3616,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -3947,13 +3828,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -4151,13 +4025,6 @@
         "stripe": "warning",
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "mark-done",
             "label": "Mark done",
@@ -4569,13 +4436,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -4773,13 +4633,6 @@
         "stripe": "warning",
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "mark-done",
             "label": "Mark done",

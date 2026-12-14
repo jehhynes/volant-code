@@ -327,6 +327,7 @@ describe('a page that reaches two environments', () => {
 
       // A model that only this computer runs cannot start in the laptop, which does not offer its harness.
       await click('#composer [data-action="model-picker"]');
+      await click('.mp-tabs [data-harness="codex"]');
       await click('.mp-row[data-model="gpt-9"]');
       await click('#composer [data-action="start-environment"]');
       await click('.start-choice-menu [data-value="env-b"]');
@@ -335,10 +336,12 @@ describe('a page that reaches two environments', () => {
       expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['Not on laptop: Codex was not found.', true]);
 
       // One it runs goes with the start, with the mode Runs as chose from the laptop's list.
+      // The laptop offers Claude alone, so its list shows no harness segments.
       await click('#composer [data-action="model-picker"]');
       await click('.mp-row[data-model="opus-9"]');
       await click('#composer [data-action="model-picker"]');
-      await click('.mp-runs-as [data-value="structured"]');
+      await click('.mp-options');
+      await click('.mp-seg[aria-label="Runs as"] [data-value="structured"]');
       await click('#composer [data-action="model-picker"]');
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
       await click('#composer .send');
@@ -394,9 +397,7 @@ describe('a page that reaches two environments', () => {
       await both(own, laptop);
       await click('#list .row[data-row="item:1"]');
       await shows(own, 'Fix the cache');
-      await click('#composer [data-action="model-picker"]');
-      expect(root.querySelector('.mp-body')?.textContent).toContain('laptop needs a newer Volant Code to choose a model.');
-      await click('#composer [data-action="model-picker"]');
+      expect(root.querySelector('#composer [data-action="model-picker"]')?.getAttribute('title')).toBe('laptop needs a newer Volant Code to choose a model.');
 
       // A snoozed ticket starts only in its managing environment: nothing to choose, so no Environment chip.
       const { startElsewhere: _gone, ...snoozed } = waiting;
@@ -492,7 +493,8 @@ describe('a page that reaches two environments', () => {
 
   it("starts the list header's New session in the environment its first chip chooses, with that environment's folders and harnesses", async () => {
     const { page, own, laptop } = await start();
-    const harnesses = (ids: string[]) => ({ status: 200, body: { defaultHarness: ids[0], harnesses: ids.map((id) => ({ id, label: id === 'claude' ? 'Claude' : 'Codex', icon: id })), models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {}, unavailable: ids.includes('codex') ? {} : { codex: 'Codex is not installed.' } } });
+    const gpt = { harness: 'codex', id: 'gpt-9', label: 'GPT 9', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' };
+    const harnesses = (ids: string[]) => ({ status: 200, body: { defaultHarness: ids[0], harnesses: ids.map((id) => ({ id, label: id === 'claude' ? 'Claude' : 'Codex', icon: id })), models: {}, modelChoices: {}, modes: {}, lists: ids.includes('codex') ? { codex: { providers: [], models: [gpt] } } : {}, defaults: {}, unavailable: ids.includes('codex') ? {} : { codex: 'Codex is not installed.' } } });
     const places = (folder: string) => ({ status: 200, body: { recent: [], repos: [{ name: folder.split('/').at(-1), folder }], worktrees: [], computer: [] } });
 
     answer = (url) =>
@@ -507,7 +509,8 @@ describe('a page that reaches two environments', () => {
     await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('desk-app'));
     // Codex, which only this computer offers, then laptop.
     await click('#composer [data-action="model-picker"]');
-    await click('[data-default] .mp-chip[data-harness="codex"]');
+    await click('.mp-tabs [data-harness="codex"]');
+    await click('.mp-row[data-model="gpt-9"]');
     await click('#composer [data-action="new-environment"]');
     expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['This computer', 'laptop']);
     await click(`.start-choice-menu [data-value="${LAPTOP}"]`);
@@ -664,8 +667,8 @@ describe('a page that reaches two environments', () => {
     await click('#list .row-menu [data-action="start-options"]');
     // The model chip lists laptop's harness, which picks the ticket.
     await click('#composer [data-action="model-picker"]');
-    await vi.waitFor(() => expect([...root.querySelectorAll('.mp-chip[data-harness]')].map((one) => one.getAttribute('data-harness'))).toContain('codex'));
-    expect(root.querySelector('.mp-chip[data-harness="claude"]')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector('.mp-other input, .mp-foot [title="A model ID Codex takes, as typed"]')).not.toBeNull());
+    expect(root.querySelector('.mp-tabs')).toBeNull();
     act(() => void root.querySelector<HTMLElement>('#composer [data-action="model-picker"]')!.click());
     await rendered();
     await click('#composer .send');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelProvider, ShownModel } from '@volant/shared/models';
-import { choiceText, modelOf, pickerGroups, picked, refOf, rowHarness } from '../pickerRows.js';
+import { choiceText, modelOf, pickerGroups, picked, refOf } from '../pickerRows.js';
 import type { PickerHarness } from '../pickerRows.js';
 
 const model = (harness: string, id: string, patch: Partial<ShownModel> = {}): ShownModel => ({
@@ -10,7 +10,7 @@ const anthropic: ModelProvider = { id: 'anthropic', label: 'Anthropic' };
 const openai: ModelProvider = { id: 'openai', label: 'OpenAI' };
 const harness = (id: string, label: string, providers: ModelProvider[], models: ShownModel[], patch: Partial<PickerHarness> = {}): PickerHarness => ({ id, mark: { id, label, icon: '' }, list: { providers, models }, ...patch });
 
-// Claude lists its alias, Opus 5.5 (its default, which Codex runs too), an older Opus and Sonnet.
+// Claude lists its alias, Opus 5.5 (its default), an older Opus and Sonnet.
 const claude = harness('claude', 'Claude', [anthropic], [
   model('claude', 'opus', { label: 'Opus', family: 'opus', alias: true, shown: false, rule: 'alias' }),
   model('claude', 'claude-opus-5-5', { label: 'Opus 5.5', family: 'opus', provider: 'anthropic', model: 'opus-5.5', efforts: ['low', 'high'], speeds: ['standard', 'fast'], speedLabels: { fast: 'Fast' }, isDefault: true }),
@@ -30,53 +30,27 @@ const codex = harness('codex', 'Codex', [openai, anthropic], [
   model('codex', 'secret', { provider: 'openai', hidden: true, shown: false, rule: 'harness-hidden' }),
 ]);
 
-const ids = (groups: ReturnType<typeof pickerGroups>) => groups.flatMap((group) => group.rows.flatMap((row) => row.models.map((one) => one.model.id)));
+const ids = (groups: ReturnType<typeof pickerGroups>) => groups.flatMap((group) => group.rows.map((row) => row.model.id));
 
 describe('pickerGroups', () => {
-  it('lists the shown models under no heading while they span one model provider, and under each provider once they span two', () => {
-    expect(pickerGroups([claude])).toEqual([{ provider: null, rows: [expect.objectContaining({ label: 'Opus 5.5' }), expect.objectContaining({ label: 'Sonnet 5' })] }]);
-
-    const groups = pickerGroups([claude, codex]);
-
-    expect(groups.map((group) => [group.provider, group.rows.map((row) => row.label)])).toEqual([
-      [{ id: 'anthropic', label: 'Anthropic' }, ['Opus 5.5', 'Sonnet 5']],
+  it("lists a harness's shown models under no heading while they span one model provider, and under each provider once they span two, each with what picking it stores", () => {
+    expect(pickerGroups(claude)).toEqual([{ provider: null, rows: [{ model: claude.list!.models[1], ref: { follow: 'opus' } }, { model: claude.list!.models[3], ref: { follow: 'sonnet' } }] }]);
+    expect(pickerGroups(codex).map((group) => [group.provider, group.rows.map((row) => row.model.label)])).toEqual([
       [{ id: 'openai', label: 'OpenAI' }, ['GPT 6.2']],
+      [{ id: 'anthropic', label: 'Anthropic' }, ['Opus 5.5']],
     ]);
-  });
-
-  it('joins the same model in several harnesses on one row by its shared key, each with what picking it stores', () => {
-    const opus = pickerGroups([claude, codex])[0]!.rows[0]!;
-
-    expect(opus.key).toBe('opus-5.5');
-    expect(opus.models.map((one) => [one.harness, one.model.id, one.ref])).toEqual([
-      ['claude', 'claude-opus-5-5', { follow: 'opus' }],
-      ['codex', 'cx-opus', { follow: 'opus' }],
-    ]);
-    // A model with no shared key is its harness's own row.
-    expect(pickerGroups([claude, codex])[1]!.rows[0]!.key).toBe('codex/gpt-6.2');
   });
 
   it('adds with Show all what the operator, the endpoint or the generation rule hides, never an alias, a model not for coding or one its harness hides', () => {
-    expect(ids(pickerGroups([codex]))).toEqual(['gpt-6.2', 'cx-opus']);
-    expect(ids(pickerGroups([codex], { all: true }))).toEqual(['gpt-6.2', 'gpt-6.1', 'mine', 'theirs', 'routed', 'cx-opus']);
+    expect(ids(pickerGroups(codex))).toEqual(['gpt-6.2', 'cx-opus']);
+    expect(ids(pickerGroups(codex, { all: true }))).toEqual(['gpt-6.2', 'gpt-6.1', 'mine', 'theirs', 'routed', 'cx-opus']);
   });
 
-  it('filters by every word typed, over the model, its family, its model provider and its harnesses, and lists nothing of a harness that cannot run', () => {
-    expect(ids(pickerGroups([claude, codex], { query: 'opus codex' }))).toEqual(['claude-opus-5-5', 'cx-opus']);
-    expect(ids(pickerGroups([claude, codex], { query: 'OpenAI' }))).toEqual(['gpt-6.2']);
-    expect(pickerGroups([claude], { query: 'gemini' })).toEqual([]);
-    expect(ids(pickerGroups([claude, { ...codex, unavailable: 'Codex is not installed.' }]))).toEqual(['claude-opus-5-5', 'claude-sonnet-5']);
-  });
-});
-
-describe('rowHarness', () => {
-  const [opus, sonnet] = pickerGroups([claude, codex])[0]!.rows;
-
-  it('keeps the current harness where it runs the model, takes the only harness that does, and else asks', () => {
-    expect(rowHarness(opus!, 'codex')).toBe('codex');
-    expect(rowHarness(sonnet!, 'codex')).toBe('claude');
-    expect(rowHarness(opus!, undefined)).toBeNull();
-    expect(rowHarness(opus!, 'gemini')).toBeNull();
+  it('filters by every word typed, over the model, its family and its model provider, and lists nothing of a harness that cannot run', () => {
+    expect(ids(pickerGroups(codex, { query: 'opus anthropic' }))).toEqual(['cx-opus']);
+    expect(ids(pickerGroups(codex, { query: 'OpenAI' }))).toEqual(['gpt-6.2']);
+    expect(pickerGroups(claude, { query: 'gemini' })).toEqual([]);
+    expect(pickerGroups({ ...codex, unavailable: 'Codex is not installed.' })).toEqual([]);
   });
 });
 
@@ -92,7 +66,7 @@ describe('refOf and modelOf', () => {
     const hiddenNewest = [model('codex', 'gpt-6.3', { family: 'gpt', shown: false, rule: 'you' }), model('codex', 'gpt-6.2', { family: 'gpt' })];
 
     expect(refOf(hiddenNewest[1]!, hiddenNewest)).toEqual({ id: 'gpt-6.2' });
-    expect(pickerGroups([harness('codex', 'Codex', [], hiddenNewest)])[0]!.rows[0]!.models[0]!.ref).toEqual({ id: 'gpt-6.2' });
+    expect(pickerGroups(harness('codex', 'Codex', [], hiddenNewest))[0]!.rows[0]!.ref).toEqual({ id: 'gpt-6.2' });
   });
 
   it("finds the model a reference runs: its ID, an alias's family's newest, the family's newest, or the harness's default", () => {
@@ -127,10 +101,11 @@ describe('choiceText', () => {
     return { harness: shown.harness?.id, model: shown.model, levels: shown.levels, note: shown.note };
   };
 
-  it('names a followed family by its newest, a pinned ID by its label, the default by the harness, and each level by its label', () => {
+  it('names a followed family by its newest, a pinned ID by its label, the default by its model, and each level by its label', () => {
     expect(text({ harness: 'claude', model: { follow: 'opus' }, effort: 'high', speed: 'fast' })).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: 'High · Fast', note: null });
     expect(text({ harness: 'claude', model: { id: 'claude-sonnet-5' }, speed: 'standard' })).toEqual({ harness: 'claude', model: 'Sonnet 5', levels: 'Standard', note: null });
-    expect(text({ harness: 'codex', model: 'default' })).toEqual({ harness: 'codex', model: "Codex's default", levels: '', note: null });
+    // The default names the model it resolves to; with no list, the harness.
+    expect(text({ harness: 'codex', model: 'default' })).toEqual({ harness: 'codex', model: 'GPT 6.2', levels: '', note: null });
     // No model chosen names the harness's default model; the fallback names the harness.
     expect(text({}, 'claude')).toEqual({ harness: 'claude', model: 'Opus 5.5', levels: '', note: null });
     // An alias runs its family's newest, which shows.

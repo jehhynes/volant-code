@@ -229,7 +229,7 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     speeds: true,
     disabled: frozen || listed === null,
     recent: session.recent(),
-    ...(modes == null ? {} : { runsAs: { mode: form.mode === '' ? modes.default : form.mode, refusal: null, set: session.setMode } }),
+    ...(modes == null ? {} : { runsAs: { mode: form.mode === '' ? modes.default : form.mode, default: modes.default, refusal: null, set: session.setMode } }),
     onChange: session.setChoice,
   };
 }

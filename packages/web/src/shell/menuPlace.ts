@@ -1,7 +1,9 @@
 /**
  * Where a menu opens, for the web page: under the element that holds it, their left
  * edges lined up, so it extends right and down as a desktop menu does; lined up with that element's right edge instead only when it would pass
- * the viewport's right edge and has more room that way, and above it only when it would pass the bottom and has more room above.
+ * the viewport's right edge and has more room that way, and above it only when it would pass the bottom and has more room above. A menu that
+ * opens up (`opens-up`, as the composer's model chip's) is the other way round: above its element, right edges lined up, unless it would pass
+ * the viewport's top or left edge and has more room the other way.
  */
 
 /** The least room a menu leaves to the viewport's edge, and its narrowest and widest unless it sets its own. */
@@ -29,17 +31,18 @@ export interface MenuPlace {
 
 /**
  * Where a menu opens from `anchor` in a viewport of `view`, given `menu` as drawn in its default place: its offset from the anchor's left edge
- * and from its bottom (the gap, or a menu's own inset) is kept on the side it flips to. `widest` is the most it may take, as its CSS allows.
+ * and from its bottom (the gap, or a menu's own inset) is kept on the side it flips to. `widest` is the most it may take, as its CSS allows;
+ * `up` makes above and to the left the sides it opens to while they have the room.
  */
-export function menuPlace(anchor: Box, menu: Box & { width: number; height: number }, view: { width: number; height: number }, widest = MENU_MAX_WIDTH): MenuPlace {
+export function menuPlace(anchor: Box, menu: Box & { width: number; height: number }, view: { width: number; height: number }, widest = MENU_MAX_WIDTH, up = false): MenuPlace {
   const inset = menu.left - anchor.left;
   const gap = menu.top - anchor.bottom;
   const right = view.width - menu.left - MARGIN;
   const left = anchor.right - inset - MARGIN;
   const below = view.height - menu.top - MARGIN;
   const above = anchor.top - gap - MARGIN;
-  const flipX = menu.width > right && left > right;
-  const flipY = menu.height > below && above > below;
+  const flipX = up ? !(menu.width > left && right > left) : menu.width > right && left > right;
+  const flipY = up ? !(menu.height > above && below > above) : menu.height > below && above > below;
 
   return {
     flipX,
@@ -55,8 +58,10 @@ export function menuPlace(anchor: Box, menu: Box & { width: number; height: numb
 export interface MenuElement {
   parentElement: { getBoundingClientRect(): Box } | null;
   getBoundingClientRect(): Box & { width: number; height: number };
-  classList: { remove(...names: string[]): void; toggle(name: string, on: boolean): boolean };
-  style: { maxWidth: string; maxHeight: string };
+  classList: { contains(name: string): boolean; remove(...names: string[]): void; toggle(name: string, on: boolean): boolean };
+  style: { maxWidth: string; maxHeight: string; top: string; bottom: string };
+  /** An open `opens-up` menu keeps the top it was first placed at, from its anchor's top (`data-top`). */
+  dataset: { top?: string | undefined };
   scrollTop: number;
   scrollHeight: number;
   clientHeight: number;
@@ -66,7 +71,7 @@ export interface MenuElement {
  * Marks a menu that scrolls with `more-above` and `more-below` while it has rows past its top or bottom edge, which menu.css draws as a fade
  * with a chevron on that edge, so a cut-off menu shows that it scrolls. Run after placing it and on its own scroll.
  */
-export function markScroll(menu: Pick<MenuElement, 'classList' | 'scrollTop' | 'scrollHeight' | 'clientHeight'>): void {
+export function markScroll(menu: Pick<MenuElement, 'scrollTop' | 'scrollHeight' | 'clientHeight'> & { classList: Pick<MenuElement['classList'], 'toggle'> }): void {
   menu.classList.toggle('more-above', menu.scrollTop > 1);
   menu.classList.toggle('more-below', menu.scrollHeight - menu.clientHeight - menu.scrollTop > 1);
 }
@@ -75,7 +80,8 @@ export function markScroll(menu: Pick<MenuElement, 'classList' | 'scrollTop' | '
  * Places each open `.menu` under `root` (`menuPlace`), measured from its default place under its parent, the element it opens from, and marks
  * the edges it has rows past (`markScroll`); nothing before the viewport has a size, as in a test's DOM. Run after each draw, a resize and a scroll, which moves a menu's anchor. `widest` reads a
  * menu's own widest, as its CSS `max-width` sets it, once its size from the last draw is cleared. A menu that a box clips places itself in that
- * box (`placed-in-box`), as a tree's search options do, and is left alone here.
+ * box (`placed-in-box`), as a tree's search options do, and is left alone here. An `opens-up` menu that opened above keeps its top edge while
+ * it stays open, so rows do not move under the pointer as it grows; it grows downward, then scrolls.
  */
 export function placeMenus(root: { querySelectorAll(selector: string): Iterable<MenuElement> }, view: { width: number; height: number }, widest: (menu: MenuElement) => number = () => MENU_MAX_WIDTH): void {
   if (view.width === 0 || view.height === 0) {
@@ -89,14 +95,29 @@ export function placeMenus(root: { querySelectorAll(selector: string): Iterable<
     menu.classList.remove('flip-x', 'flip-y');
     menu.style.maxWidth = '';
     menu.style.maxHeight = '';
+    menu.style.top = '';
+    menu.style.bottom = '';
 
     const anchor = (menu.parentElement ?? menu).getBoundingClientRect();
-    const place = menuPlace(anchor, menu.getBoundingClientRect(), view, widest(menu));
+    const up = menu.classList.contains('opens-up');
+    const place = menuPlace(anchor, menu.getBoundingClientRect(), view, widest(menu), up);
+    const kept = up ? menu.dataset.top : undefined;
 
     menu.classList.toggle('flip-x', place.flipX);
-    menu.classList.toggle('flip-y', place.flipY);
     menu.style.maxWidth = `${place.maxWidth}px`;
-    menu.style.maxHeight = `${place.maxHeight}px`;
+
+    if (kept !== undefined) {
+      // Never past the view's top, as after the window got shorter.
+      const top = Math.max(Number(kept), MARGIN - anchor.top);
+
+      menu.style.top = `${top}px`;
+      menu.style.bottom = 'auto';
+      menu.style.maxHeight = `${Math.max(0, Math.floor(view.height - anchor.top - top - MARGIN))}px`;
+    } else {
+      menu.classList.toggle('flip-y', place.flipY);
+      menu.style.maxHeight = `${place.maxHeight}px`;
+      if (up && place.flipY) menu.dataset.top = String(Math.round(menu.getBoundingClientRect().top - anchor.top));
+    }
     menu.scrollTop = scrolled;
     markScroll(menu);
   }

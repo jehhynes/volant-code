@@ -580,13 +580,6 @@
               }
             },
             {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -810,13 +803,6 @@
               }
             },
             {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
-              "group": "work",
-              "form": null
-            },
-            {
               "id": "mark-done",
               "label": "Mark done",
               "icon": "pass",
@@ -998,13 +984,6 @@
               "id": "approve",
               "label": "Approve",
               "icon": "check",
-              "group": "work",
-              "form": null
-            },
-            {
-              "id": "continue",
-              "label": "Continue in another harness…",
-              "icon": "arrow-swap",
               "group": "work",
               "form": null
             },
@@ -2867,13 +2846,6 @@
         "stripe": null,
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "reopen",
             "label": "Reopen",

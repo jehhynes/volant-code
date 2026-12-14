@@ -194,7 +194,7 @@ export function newSessionDraft(
       speeds: true,
       disabled: frozen || listed === null,
       ...(recent === null ? {} : { recent: { choices: recent.choices, environment: recent.environment() } }),
-      ...(modes == null ? {} : { runsAs: { mode: draft.mode === '' ? modes.default : draft.mode, refusal: null, set: (mode) => choose({ mode }) } }),
+      ...(modes == null ? {} : { runsAs: { mode: draft.mode === '' ? modes.default : draft.mode, default: modes.default, refusal: null, set: (mode) => choose({ mode }) } }),
       onChange: (choice) => {
         // Another harness, whose modes differ, starts at its own mode; a pick within the harness keeps the mode chosen.
         choose({ choice, ...((choice.harness ?? base) !== harnessOf(draft) ? { mode: '' as const } : {}) });

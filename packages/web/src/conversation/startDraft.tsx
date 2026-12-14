@@ -30,7 +30,7 @@ import { effective } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { Inherited } from '../models/modelPicker.js';
 import { choiceText } from '../models/pickerRows.js';
-import type { PickerHarness } from '../models/pickerRows.js';
+import type { ChoiceText, PickerHarness } from '../models/pickerRows.js';
 import type { RecentChoices } from '../models/recentChoices.js';
 import type { Store } from '../shell/store.js';
 import { ChoiceChip } from './choiceChip.js';
@@ -94,6 +94,9 @@ const NONE: Choices = { environment: null, playbook: null, model: {}, mode: null
 const empty = (model: ModelPreference): boolean => Object.keys(model).length === 0;
 
 /** Whether a row offers Start: a work item's, not started, with no start out for it. */
+/** A start's model as its line and note name it: "Opus 5.5 · High in Claude". */
+const runsText = (text: ChoiceText): string => `${[text.model, text.levels].filter((one) => one !== '').join(' · ')}${text.harness === undefined ? '' : ` in ${text.harness.mark.label}`}`;
+
 export const offersStart = (row: Pick<ListRow, 'workItemId' | 'actions'> | null): boolean => row !== null && row.workItemId !== null && row.actions.some((one) => one.id === 'start');
 
 /** The owners the start draft reads. */
@@ -629,6 +632,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     );
   }
 
+  /** The mode a start runs in unless chosen: the one read for it in this environment, else its harness's setting. */
+  const ownMode = (item: string, machine: string | null, setting: SessionMode): SessionMode => (machine === null && !changing(item) ? readFor(item)?.mode : null) ?? setting;
   /**
    * The Harness and model chip before the start: selector B across the harnesses of the environment the start goes to. In another environment the
    * inherited value stays unresolved, since that environment's playbook settings decide it; one that does not name `start-choice` keeps it read-only.
@@ -653,6 +658,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     // destination's own list; a harness the page does not know yet offers none.
     const harness = harnessOf(item, row)?.id;
     const modes = harness === undefined ? null : lists?.modes[harness];
+    // The model the default resolves to, where this environment's list names it: "fix-bug's default: Opus 5.5 in Claude".
+    const resolved = inherited?.choice.harness === undefined ? null : choiceText(effective({}, inherited, undefined, lists?.defaults ?? {}), harnesses);
+    const runs = resolved === null ? null : runsText(resolved);
 
     return {
       harnesses,
@@ -665,7 +673,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
       recent: { choices: recent, environment: poolOf(item) !== null ? (row.environment ?? environment()) : machine === null ? environment() : placeOf(item, row)!.id },
       note: empty(value) ? (
-        <span>{source}</span>
+        <span>{source}{runs === null ? '' : `: ${runs}`}</span>
       ) : (
         <>
           <span>Your choice</span>
@@ -674,7 +682,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           </button>
         </>
       ),
-      ...(modes == null ? {} : { runsAs: { mode: choicesOf(item).mode ?? (machine === null && !changing(item) ? readFor(item)?.mode : null) ?? modes.default, refusal: null, set: (mode) => choose(item, { mode }) } }),
+      ...(modes == null ? {} : { runsAs: { mode: choicesOf(item).mode ?? ownMode(item, machine, modes.default), default: ownMode(item, machine, modes.default), refusal: null, set: (mode) => choose(item, { mode }) } }),
       // Another harness, whose modes differ, starts at its own mode; a pick that names no harness, as an effort, keeps the inherited one.
       onChange: (next) => choose(item, { model: next, ...((next.harness ?? inherited?.choice.harness) === harness ? {} : { mode: null }) }),
     };
@@ -873,7 +881,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       const inherited = inheritedOf(item, row, lists);
       const harnesses = pickerHarnesses(lists);
       const runs = inherited === null ? null : choiceText(effective(choicesOf(item).model, inherited, undefined, lists?.defaults ?? {}), harnesses);
-      const model = runs === null ? '' : ` with ${[runs.model, runs.levels].filter((one) => one !== '').join(' · ')}${runs.harness === undefined ? '' : ` in ${runs.harness.mark.label}`}`;
+      const model = runs === null ? '' : ` with ${runsText(runs)}`;
 
       return adhoc(row) ? `Not started. Start runs its prompt${model}. Review it below, or press Start.` : `Not started. Start runs ${name ?? 'its playbook'}${model}. Add guidance below, or press Start.`;
     },

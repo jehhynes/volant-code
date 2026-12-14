@@ -1,6 +1,5 @@
 /* The Harness and model selector (modelPicker.tsx): a form field or a bar's chip, and the list it opens, a menu on a desktop and a sheet on a
-   phone. Rows are 28 px with a mouse and a 44 px target on touch; a row ends in its harnesses' chips, the chosen one framed in the selected
-   colour; the chosen row's strip holds its efforts, its speeds and Pin. */
+   phone: a segment per harness, then its models in 28 px rows (a 44 px target on touch), Options with its values, and a pick's question. */
 .mp-anchor { display: inline-flex; min-width: 0; max-width: 100%; }
 .mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
   & > .codicon-chevron-down, & > .codicon-chevron-up { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
@@ -11,17 +10,18 @@
 }
 .mp-levels, .mp-in { color: var(--vc-muted); }
 /* The composer's chip: the harness's mark and plain text, a chosen model in the text colour and an inherited one muted, with no border, fill or
-   chevron; it keeps a bar dropdown's size and touch target. Hover, a press and its open menu or sheet give it the toolbar's hover fill and
-   brighten all its text, as the paper clip's hover does. */
+   chevron; it keeps a bar dropdown's size and touch target. Hover takes the toolbar's hover fill, and the shared open fill (menu.css) a press and
+   its open menu or sheet; each brightens all its text, as the paper clip's hover does. */
 .bar-dropdown.mp-chip-field { border-color: transparent; background: transparent;
-  &:is(:active, .open, [aria-expanded="true"]) { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } }
+  &[aria-expanded="true"] :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } } }
 }
 /* On a phone the composer's chip leaves out an inherited value's "<harness>'s default: "; its muted text marks it inherited, and the sheet names it. */
 :where(html.phone) .mp-chip-field .mp-from { display: none; }
 .mp-warn { flex: none; color: var(--vc-warning); }
 .mp-before { color: var(--vc-muted); }
-.mp-lock { flex: none; font-size: var(--vc-icon-small); color: var(--vc-muted); }
+/* A field that opens nothing, as an earlier session's model: its text alone. */
+.mp-label { cursor: default; }
 .mp-menu { width: 420px; max-width: min(420px, calc(100vw - 16px)); }
 .mp-search { display: flex; align-items: center; gap: var(--vc-gap-icon); height: var(--vc-control-height); margin: 0 0 var(--vc-space); padding: 0 var(--vc-field-padding-x); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-placeholder);
   &:focus-within { border-color: var(--vc-focus); }
@@ -30,45 +30,63 @@
 .mp-head { display: flex; align-items: center; gap: var(--vc-gap-icon); text-transform: uppercase; }
 .mp-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); margin: 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:focus { outline: none; background: var(--vc-menu-selection); }
+  /* The chosen row keeps its fill, so the keyboard's row is outlined too. */
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
   @media (hover: hover) { &:hover { background: var(--vc-menu-selection); } }
   &.chosen { background: var(--vc-menu-selection); }
   &.mp-unlisted { cursor: default; }
 }
 .mp-tick { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; }
-.mp-name { flex: none; white-space: nowrap; }
-.mp-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-muted);
-  &.warn { color: var(--vc-warning); }
+/* A long name gives way, its full text in the row's tooltip, so its context window stays in view. */
+.mp-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-sub { flex: none; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-muted);
+  &.warn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vc-warning); }
 }
-.mp-chips { display: inline-flex; flex: none; gap: calc(var(--vc-space) * 0.75); margin-left: auto; }
-.mp-chip { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); height: 20px; padding: 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-text-caption); white-space: nowrap; cursor: pointer;
-  &:focus-visible { outline: 1px solid var(--vc-focus); }
-  @media (hover: hover) { &:hover { background: var(--vc-hover); color: var(--vc-foreground); } }
-  &.on { border-color: var(--vc-selected); background: var(--vc-selected-background); color: var(--vc-foreground); }
-  &.only { border-color: transparent; }
-  & .harness { color: var(--harness-color, var(--vc-foreground)); }
+/* The harness segments, as wide as the list, the shown one framed in the selected colour. */
+.mp-tabs { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; margin: 0 0 var(--vc-space); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); overflow: hidden;
+  & button { display: inline-flex; align-items: center; justify-content: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 calc(var(--vc-space) * 2); border: none; border-left: 1px solid var(--vc-dropdown-border); background: transparent; color: var(--vc-muted); font: inherit; white-space: nowrap; cursor: pointer;
+    &:first-child { border-left: none; }
+    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+    @media (hover: hover) { &:hover:not([aria-disabled="true"]) { color: var(--vc-foreground); } }
+    &.on { background: var(--vc-selected-background); color: var(--vc-foreground); box-shadow: inset 0 0 0 1px var(--vc-selected); }
+    &[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+    & .harness { color: var(--harness-color, var(--vc-foreground)); }
+  }
 }
-.mp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6); padding: calc(var(--vc-space) * 1.5) 0 var(--vc-space); }
+.mp-row[aria-disabled="true"] { cursor: default; color: var(--vc-muted); }
+/* Why the pressed harness cannot be chosen, under the segments. */
+.mp-why { margin-left: 0; }
+/* Options: its values closed, each muted while it is the default; open, its segments on a grid under it. */
+.mp-options { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); margin: var(--vc-space) 0 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-top: 1px solid var(--vc-menu-separator); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+  @media (hover: hover) { &:hover { background: var(--vc-menu-selection); } }
+  & .codicon { font-size: var(--vc-icon-small); color: var(--vc-muted); }
+  & .mp-set { color: var(--vc-foreground); }
+  & .mp-name { flex: none; }
+  & .mp-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+.mp-strip { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; gap: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6 + var(--vc-gap-inline)); padding: var(--vc-space) 0; }
 .mp-strip-label { font-size: var(--vc-text-caption); color: var(--vc-muted); }
-.mp-seg { display: inline-flex; border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); overflow: hidden;
+.mp-seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; box-sizing: border-box; border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); overflow: hidden;
   & button { min-height: var(--vc-target, 22px); padding: 0 calc(var(--vc-space) * 2); border: none; border-left: 1px solid var(--vc-dropdown-border); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-text-secondary); white-space: nowrap; cursor: pointer;
     &:first-child { border-left: none; }
     &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
     &.on { background: var(--vc-selected-background); color: var(--vc-foreground); box-shadow: inset 0 0 0 1px var(--vc-selected); }
-    &.def::after { content: ' \2022'; color: var(--vc-muted); }
+    &:disabled { cursor: default; opacity: 0.6; }
   }
 }
-/* Runs as, for a harness whose modes switch, above the search; a refusal or a refused switch wraps under it. */
-.mp-runs-as { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 2); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5);
-  & .mp-seg button:disabled { cursor: default; opacity: 0.6; }
+/* A pick that stops a session asks here, at the list's foot, on the raised card of the app's other confirms, with Cancel and its red go button. */
+.mp-confirm { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); margin: var(--vc-space) 0 0; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-control); background: var(--vc-raised, transparent); white-space: normal;
+  & p { margin: 0; }
 }
-.mp-runs-as-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); flex-basis: 100%; font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
+.mp-confirm-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vc-gap-inline); }
 .mp-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-secondary); cursor: pointer;
   &:disabled { color: var(--vc-muted); cursor: default; }
   &:focus-visible { outline: 1px solid var(--vc-focus); }
 }
 .mp-note { margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6); font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
-/* A running session's switch that waits, or a refusal, above the list, with its Undo or Retry. */
-.mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-control); background: var(--vc-selected-background); color: var(--vc-foreground);
+/* A running session's switch that waits, a refusal, or a start's default, above the list in muted text, with its Undo, Retry or Reset. */
+.mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) 0; color: var(--vc-muted);
   & .mp-link { margin-left: auto; }
 }
 .mp-foot { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) var(--vc-space); border-top: 1px solid var(--vc-menu-separator);
@@ -77,9 +95,16 @@
 .mp-other { display: flex; align-items: center; gap: var(--vc-gap-icon);
   & input { width: 180px; height: var(--vc-control-height-compact); padding: 0 var(--vc-field-padding-x); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-input); color: var(--vc-foreground); font: inherit; }
 }
-/* On a phone the chips show marks only, and the sheet's rows take the full width. */
+/* On a phone the sheet's rows take the full width, Options' values wrap, and each label sits over its segments, which share the sheet's width, so
+   the narrowest phone keeps every segment in view. */
 .mp-sheet {
-  & .mp-chip-name { display: none; }
-  & .mp-row { min-height: var(--vc-target, 44px); }
+  & .mp-options .mp-sub { white-space: normal; }
+  & .mp-strip { grid-template-columns: minmax(0, 1fr); justify-items: stretch; margin-left: 0; }
+  & .mp-strip > span:empty { display: none; }
+  & .mp-seg { display: flex; }
+  & .mp-seg button { flex: 1 1 auto; padding: 0 var(--vc-space); }
+  & .mp-strip .mp-link { justify-self: start; }
+  & .mp-confirm-buttons > * { flex: 1 1 auto; }
+  & .mp-row, & .mp-options { min-height: var(--vc-target, 44px); }
   & .mp-search input { font-size: var(--vc-text-field-touch); }
 }

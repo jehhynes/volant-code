@@ -174,13 +174,16 @@ describe("a not-started work item's start draft", () => {
 
   it("offers Runs as for a harness whose modes switch, starting at its setting's mode, and keeps it over an effort, sending both with Start", async () => {
     const { page, source } = start();
-    const runsAs = () => root.querySelector('.mp-sheet .mp-runs-as')?.getAttribute('data-runs-as') ?? null;
+    const runsAs = () => root.querySelector('.mp-sheet .mp-seg[aria-label="Runs as"] [aria-pressed="true"]')?.getAttribute('data-value') ?? null;
 
     modes = { claude: { default: 'terminal' } };
     await open(source);
     await click('#composer [data-action="model-picker"]');
+    // The list's first line names what the start inherits, by its model.
+    expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe("dev:build's default: Opus 9 · High in Claude");
+    await click('.mp-sheet .mp-options');
     expect(runsAs()).toBe('terminal');
-    await click('.mp-sheet .mp-runs-as [data-value="structured"]');
+    await click('.mp-sheet .mp-seg[aria-label="Runs as"] [data-value="structured"]');
     expect(runsAs()).toBe('structured');
     // An effort names no harness, so the inherited one, and its mode, stay.
     await click('.mp-sheet .mp-seg[aria-label="Effort"] [data-value="low"]');
@@ -268,17 +271,6 @@ describe("a not-started work item's start draft", () => {
     expect([...root.querySelectorAll('.actions-menu .menu-row .title')].map((one) => one.textContent).slice(0, 2)).toEqual(['Start', 'Start with options…']);
     await click('.actions-menu [data-id="start"]');
     expect(starts()).toEqual([expect.objectContaining({ id: 'start', text: 'Mind the cache.' })]);
-    page.close();
-  });
-
-  it("leaves Continue in another harness… out of the work item's actions menu, the model chip's last row being its one place", async () => {
-    const { page, source } = start();
-    const CONTINUE = { id: 'continue', label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' as const, form: null };
-
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it', actions: [CONTINUE] })])], scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    await flush();
-    await click('.conversation-head .actions, [data-action="actions"]');
-    expect(root.querySelector('.actions-menu [data-id="continue"]')).toBeNull();
     page.close();
   });
 

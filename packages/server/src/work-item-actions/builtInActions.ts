@@ -3,7 +3,6 @@ import { activeSession, groupOf, ownPrompt, retries, retryOffered } from '@volan
 import { startAllowed } from '@volant/domain/harnesses/detection';
 import { shownTitle } from '@volant/domain/model';
 import { MAX_NAME_CHARS } from '@volant/domain/transitions/operatorActions';
-import { NO_ITEM_SESSION } from '@volant/domain/transitions/workItemCommands';
 import { workIconShapes } from '../read-model/workIcons.js';
 import type { WorkItemView } from '../read-model/snapshot.js';
 import { deleteConfirm, isStoppableSession, waitsInTerminal } from '../read-model/rows.js';
@@ -155,14 +154,6 @@ function retryInForm(item: WorkItemView): ActionForm | null {
   });
 }
 
-/**
- * Whether the work item offers Continue in another harness…: a session of it started, another harness is Ready, and the work item is not
- * triaging, queued or setting up; a done one only when it can be reopened. A session in any state carries, stopped, ended or failed included.
- */
-function continues(item: WorkItemView): boolean {
-  return item.sessions.some((one) => one.nativeSessionId !== null) && Object.keys(item.harnessLabels).some((id) => id !== item.latestHarness && item.harnessStatuses[id] === 'ready') && !NO_ITEM_SESSION.has(item.status) && (item.status !== 'done' || item.reopenable);
-}
-
 const snoozeForm = (title: string): ActionForm => form({ question: 'Snooze', subtitle: title, action: 'Snooze', fields: [{ kind: 'wake', key: 'until', sets: 'until', label: 'Snooze until' }] });
 
 /** Whether a pool ticket's row offers Start: once triage chose a playbook, unless triage failed. */
@@ -262,18 +253,6 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
 
       return ports.send({ type: 'retry', workItemId: item.id, ...(harness === undefined ? {} : { harness }) });
     },
-  }),
-  // Continues the work item's conversation in another harness, as when its own is at a usage limit: the page opens the composer's Continue
-  // draft, which sizes the conversation against each harness and model (`handoff-preview`) and sends to `handoff`, which stops the session
-  // and starts the new one.
-  workAction<null>('continue', {
-    offer: (row) => {
-      const item = itemOf(row);
-
-      return item === null || !continues(item) ? null : { label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work', main: false };
-    },
-    input: () => ({ value: null }),
-    run: () => 'Continue in another harness… runs from the composer. Reload the page to use it.',
   }),
   // A pool ticket's triage again, after a failed triage.
   flowAction('triage-again', (row) => (mainOf(row) === 'triage-again' ? { label: 'Triage again', icon: 'search', group: 'work' } : null), (row) => ({ type: 'retriage-pool', ticketId: ticketOf(row).id })),

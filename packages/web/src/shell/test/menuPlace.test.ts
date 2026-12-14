@@ -59,18 +59,28 @@ describe('where a menu opens', () => {
 
 class FakeMenu implements MenuElement {
   readonly classes = new Set<string>(['menu', 'flip-y']);
-  readonly style = { maxWidth: '200px', maxHeight: '100px' };
+  readonly style = { maxWidth: '200px', maxHeight: '100px', top: '', bottom: '' };
+  readonly dataset: { top?: string } = {};
   scrollTop = 0;
   readonly classList = {
+    contains: (name: string) => this.classes.has(name),
     remove: (...names: string[]) => names.forEach((name) => this.classes.delete(name)),
     toggle: (name: string, on: boolean) => (on ? this.classes.add(name) : this.classes.delete(name), on),
   };
-  measured: string | null = null;
+  /** How it looked at each measure; the first is the one placing reads. */
+  readonly measures: string[] = [];
+
+  get measured(): string | null {
+    return this.measures[0] ?? null;
+  }
 
   constructor(
     readonly parentElement: { getBoundingClientRect(): Box },
     private readonly size: { width: number; height: number },
-  ) {}
+    own: readonly string[] = [],
+  ) {
+    own.forEach((name) => this.classes.add(name));
+  }
 
   get scrollHeight(): number {
     return this.size.height;
@@ -83,12 +93,39 @@ class FakeMenu implements MenuElement {
 
   getBoundingClientRect(): Box & { width: number; height: number } {
     // Measured from its default place: no flip and no size of its own left from the last draw.
-    this.measured = [...this.classes].join(' ') + (this.style.maxWidth === '' && this.style.maxHeight === '' ? '' : ' sized');
+    this.measures.push([...this.classes].join(' ') + (this.style.maxWidth === '' && this.style.maxHeight === '' ? '' : ' sized'));
     // Unsized, it is as tall as its rows, so a browser clamps its scroll to nothing.
     this.scrollTop = 0;
-    return under(this.parentElement.getBoundingClientRect(), this.size.width, this.size.height);
+
+    const anchor = this.parentElement.getBoundingClientRect();
+    const placed = under(anchor, this.size.width, this.size.height);
+
+    // Opened above, 2 px over its anchor; at a top of its own, there.
+    if (this.style.top !== '') return { ...placed, top: anchor.top + parseFloat(this.style.top), bottom: anchor.top + parseFloat(this.style.top) + this.size.height };
+    return this.classes.has('flip-y') ? { ...placed, top: anchor.top - 2 - this.size.height, bottom: anchor.top - 2 } : placed;
   }
 }
+
+describe('where a menu that opens up opens', () => {
+  it("opens above its button, right edges lined up, with the room above and to the left as its largest", () => {
+    // A chip at the right of a composer at the foot of the view, with room to the right as well.
+    const chip = box(500, 550, 100, 24);
+
+    expect(menuPlace(chip, under(chip, 420, 200), VIEW, 480, true)).toEqual({ flipX: true, flipY: true, maxWidth: 480, maxHeight: 540 });
+    // A chip high in the view still opens above while its menu fits there.
+    const high = box(500, 250, 100, 24);
+
+    expect(menuPlace(high, under(high, 420, 200), VIEW, 480, true)).toMatchObject({ flipX: true, flipY: true, maxHeight: 240 });
+  });
+
+  it('opens below or to the right only when it would pass the top or left edge and has more room that way', () => {
+    const top = box(500, 40, 100, 24);
+    const left = box(10, 550, 100, 24);
+
+    expect(menuPlace(top, under(top, 420, 200), VIEW, 480, true)).toMatchObject({ flipY: false, maxHeight: 526 });
+    expect(menuPlace(left, under(left, 420, 200), VIEW, 480, true)).toMatchObject({ flipX: false, maxWidth: 480 });
+  });
+});
 
 describe('placing the open menus', () => {
   it('measures each menu from its default place, then sets its flips and its largest size', () => {
@@ -98,9 +135,32 @@ describe('placing the open menus', () => {
     placeMenus({ querySelectorAll: () => [right, left] }, VIEW);
     expect(right.measured).toBe('menu');
     expect([...right.classes]).toEqual(['menu', 'flip-x']);
-    expect(right.style).toEqual({ maxWidth: '360px', maxHeight: '560px' });
+    expect(right.style).toMatchObject({ maxWidth: '360px', maxHeight: '560px' });
     expect([...left.classes]).toEqual(['menu']);
     expect(left.style.maxWidth).toBe('360px');
+  });
+
+  it('opens a menu marked opens-up above its button and lined up with its right edge', () => {
+    const up = new FakeMenu({ getBoundingClientRect: () => box(500, 550, 100, 24) }, { width: 420, height: 200 }, ['opens-up']);
+
+    placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
+    expect(up.measured).toBe('menu opens-up');
+    expect([...up.classes]).toEqual(['menu', 'opens-up', 'flip-x', 'flip-y']);
+    expect(up.style).toMatchObject({ maxWidth: '480px', maxHeight: '540px' });
+  });
+
+  it('keeps the top edge it first opened at while it stays open, growing downward and scrolling past the bottom', () => {
+    const size = { width: 420, height: 200 };
+    const up = new FakeMenu({ getBoundingClientRect: () => box(500, 550, 100, 24) }, size, ['opens-up']);
+
+    placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
+    expect(up.dataset.top).toBe('-202');
+    // A question appears at its foot: its top stays at 348, and it may reach the view's bottom margin.
+    size.height = 266;
+    placeMenus({ querySelectorAll: () => [up] }, VIEW, () => 480);
+    expect([...up.classes]).toEqual(['menu', 'opens-up', 'flip-x', 'more-below']);
+    expect(up.style).toEqual({ maxWidth: '480px', maxHeight: '244px', top: '-202px', bottom: 'auto' });
+    expect(up.getBoundingClientRect().top).toBe(348);
   });
 
   it("takes a menu's own widest in place of the default, still within the room", () => {
@@ -132,7 +192,7 @@ describe('placing the open menus', () => {
 
     placeMenus({ querySelectorAll: () => [menu] }, { width: 0, height: 0 });
     expect(menu.measured).toBeNull();
-    expect(menu.style).toEqual({ maxWidth: '200px', maxHeight: '100px' });
+    expect(menu.style).toMatchObject({ maxWidth: '200px', maxHeight: '100px' });
   });
 
   it('marks a menu taller than its room as scrolling, and keeps where it was scrolled to', () => {

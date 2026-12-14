@@ -1,5 +1,5 @@
-// What the Harness and model selector lists: its rows across harnesses, grouped by model provider where they span more than one, and how a pick
-// becomes a model choice. Pure, so the component only draws it.
+// What the Harness and model selector lists: a harness's rows, grouped by model provider where they span more than one, and how a pick becomes a
+// model choice. Pure, so the component only draws it.
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '@volant/shared/models';
@@ -12,26 +12,17 @@ export interface PickerHarness {
   readonly status?: HarnessStatus;
   /** Shown under the field while it is chosen, such as a Signed out harness's. */
   readonly warning?: string;
-  /** Why it cannot be chosen; a harness with one is listed only for a value that names it. */
+  /** Why it cannot be chosen: its segment shows disabled, with this as its tooltip. */
   readonly unavailable?: string;
+  /** Why a model of it cannot be chosen here, by model ID, such as a conversation too large for its window. */
+  readonly refuses?: Readonly<Record<string, string>>;
   readonly list: { readonly ownProvider?: string; readonly providers: readonly ModelProvider[]; readonly models: readonly ShownModel[] } | null;
 }
 
-/** A harness model on a row: its harness, its entry, and what picking it stores. */
-export interface RowModel {
-  readonly harness: string;
-  readonly model: ShownModel;
-  /** `{ follow }` for its family's newest, else `{ id }`. */
-  readonly ref: ModelRef;
-}
-
-/** One model, as one or more harnesses run it. */
+/** A model on a row: its entry, and what picking it stores, `{ follow }` for its family's newest, else `{ id }`. */
 export interface PickerRow {
-  /** The module's shared model key, else the harness and ID. */
-  readonly key: string;
-  readonly label: string;
-  readonly provider: string | undefined;
-  readonly models: readonly RowModel[];
+  readonly model: ShownModel;
+  readonly ref: ModelRef;
 }
 
 export interface PickerGroup {
@@ -76,53 +67,30 @@ export function modelOf(ref: ModelRef | undefined, models: readonly ShownModel[]
 const words = (query: string): string[] => query.toLocaleLowerCase().split(/\s+/).filter((one) => one !== '');
 
 /**
- * The selector's rows: the shown models of `harnesses` (all models with `all`), each model once with a chip per harness that runs it, joined by
- * the module's shared key; filtered by `query` over the model's label, family, model provider and harness names; grouped under their model
- * provider only where the rows span more than one. Harnesses with a reason they cannot be chosen list nothing.
+ * The selector's rows for one harness: its shown models (all models with `all`), filtered by `query` over the model's label, family, ID and
+ * model provider, and grouped under their model provider only where they span more than one. A harness that cannot be chosen lists nothing.
  */
-export function pickerGroups(harnesses: readonly PickerHarness[], { query = '', all = false }: { query?: string; all?: boolean } = {}): PickerGroup[] {
-  const rows = new Map<string, { key: string; label: string; provider: string | undefined; models: RowModel[] }>();
-  const providers = new Map<string, string>();
+export function pickerGroups(harness: PickerHarness, { query = '', all = false }: { query?: string; all?: boolean } = {}): PickerGroup[] {
+  if (harness.unavailable !== undefined || harness.list === null) return [];
 
-  for (const harness of harnesses) {
-    if (harness.unavailable !== undefined || harness.list === null) continue;
-
-    for (const provider of harness.list.providers) providers.set(provider.id, provider.label);
-    for (const model of harness.list.models) {
-      if (model.alias === true || (!model.shown && !(all && SHOWN_BY_ALL.has(model.rule)))) continue;
-
-      const key = model.model ?? `${harness.id}/${model.id}`;
-      const row = rows.get(key) ?? { key, label: model.label, provider: model.provider, models: [] };
-
-      row.models.push({ harness: harness.id, model, ref: refOf(model, harness.list.models) });
-      rows.set(key, row);
-    }
-  }
-
+  const { list } = harness;
+  const providers = new Map(list.providers.map((one) => [one.id, one.label]));
   const sought = words(query);
-  const label = (harness: string) => harnesses.find((one) => one.id === harness)?.mark.label ?? harness;
-  const matches = (row: PickerRow): boolean => {
-    const text = [row.label, row.provider === undefined ? 'other' : (providers.get(row.provider) ?? row.provider), ...row.models.flatMap(({ harness, model }) => [label(harness), model.family ?? '', model.id])].join(' ').toLocaleLowerCase();
+  const rows = list.models
+    .filter((model) => model.alias !== true && (model.shown || (all && SHOWN_BY_ALL.has(model.rule))))
+    .filter((model) => {
+      const text = [model.label, model.provider === undefined ? 'other' : (providers.get(model.provider) ?? model.provider), model.family ?? '', model.id].join(' ').toLocaleLowerCase();
 
-    return sought.every((word) => text.includes(word));
-  };
-  const kept = [...rows.values()].filter(matches);
-  const order = [...new Set(kept.map((row) => row.provider ?? 'other'))];
+      return sought.every((word) => text.includes(word));
+    })
+    .map((model) => ({ model, ref: refOf(model, list.models) }));
+  const order = [...new Set(rows.map((row) => row.model.provider ?? 'other'))];
 
-  if (order.length <= 1) return kept.length === 0 ? [] : [{ provider: null, rows: kept }];
+  if (order.length <= 1) return rows.length === 0 ? [] : [{ provider: null, rows }];
 
   // Model providers in the order their models first appear; models no module could place last.
   order.sort((one, two) => (one === 'other' ? 1 : two === 'other' ? -1 : 0));
-  return order.map((id) => ({ provider: { id, label: id === 'other' ? 'Other' : (providers.get(id) ?? id) }, rows: kept.filter((row) => (row.provider ?? 'other') === id) }));
-}
-
-/**
- * The harness a press on a row picks: the current one when it runs the model, the only one when one does; null when the row must ask which.
- */
-export function rowHarness(row: PickerRow, current: string | undefined): string | null {
-  if (current !== undefined && row.models.some((one) => one.harness === current)) return current;
-
-  return row.models.length === 1 ? row.models[0]!.harness : null;
+  return order.map((id) => ({ provider: { id, label: id === 'other' ? 'Other' : (providers.get(id) ?? id) }, rows: rows.filter((row) => (row.model.provider ?? 'other') === id) }));
 }
 
 /**
@@ -168,9 +136,10 @@ export function choiceText(value: ModelPreference, harnesses: readonly PickerHar
   const ref = value.model;
   const model = modelOf(ref, models);
   const name = harness?.mark.label ?? id ?? '';
+  // A harness's default reads as the model it resolves to, where the list names one.
   const label =
     ref === undefined || ref === 'default'
-      ? ref === 'default' || model === undefined
+      ? model === undefined
         ? `${name}'s default`
         : model.label
       : 'follow' in ref

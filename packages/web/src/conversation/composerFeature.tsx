@@ -39,7 +39,6 @@ import { messageSends } from './messageSends.js';
 import type { SendOutcome } from './messageSends.js';
 import { newSessionDraft } from './newSessionDraft.js';
 import { startDraft } from './startDraft.js';
-import { continueDraft } from './continueDraft.js';
 import type { StartDraftOwners } from './startDraft.js';
 import { recentChoices } from '../models/recentChoices.js';
 import { quietVoice } from './pageVoice.js';
@@ -204,7 +203,6 @@ export function composerFeature(
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const kinds = kindDrafts(store, server.newOp, connection);
   const recent = recentChoices();
-  const continuing = continueDraft(store, server, session, selection, kinds, keyOf);
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf, { choices: recent, environment: starting?.environment ?? (() => '') });
   const start = startDraft(
     store,
@@ -277,7 +275,15 @@ export function composerFeature(
   const replies = (): boolean => talks() && other() === null;
   const list = composerList(store, server, session, connection, selection, editing);
   const meter = contextMenu(store, server, session, connection, meterHost, signal);
-  const models = modelChip(store, server, session, connection);
+  // A handoff to another harness takes the reply's text as its note, and empties the box once it goes.
+  const models = modelChip(store, server, session, connection, selection, keyOf, {
+    text,
+    sent: () => {
+      set({ text: '' });
+      editing.changed('');
+      keep();
+    },
+  });
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
@@ -374,9 +380,6 @@ export function composerFeature(
       box.current?.focus();
     },
   };
-  /** The running session's model chip with Continue in another harness… as its last row while the selected row offers Continue. */
-  const withContinue = (chip: ReturnType<typeof models.chip>): ReturnType<typeof models.chip> =>
-    chip === null || starting?.row()?.actions.some((one) => one.id === 'continue') !== true ? chip : { ...chip, last: { label: 'Continue in another harness…', icon: 'arrow-swap', run: () => openDraft('continue') } };
   /**
    * Opens an empty draft of a kind in the shown work item, its composer focused, in place of the reply, which stays kept for when the draft
    * goes; nothing is sent until the draft is. Not while a draft shown is on its way or waits for an answer.
@@ -478,7 +481,7 @@ export function composerFeature(
           attach: replies(),
           send: canSend(),
           meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
-          model: spec === null ? withContinue(models.chip()) : (spec.model?.(draft!) ?? null),
+          model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec?.label ?? 'Message',
@@ -1100,7 +1103,7 @@ export function composerFeature(
   connection.subscribe(() => start.follow());
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => start.follow(true)));
   // A draft's choices, such as New session in this work item…'s model, decide whether Send can go.
-  for (const one of [slice, list, meter, models, files, cards, newSession, start, continuing]) one.subscribe(() => draw());
+  for (const one of [slice, list, meter, models, files, cards, newSession, start]) one.subscribe(() => draw());
   // Leaving the conversation for the phone's list (Back, a swipe right or the browser's back) leaves the work item, so dictation stops, its words
   // kept, unless its Stop already turned the mic off and the last words are still to come.
   let listing = layout.listing();
@@ -1282,11 +1285,6 @@ export function composerFeature(
      * message is sent. The work item's own draft is kept for when the page goes back to its session.
      */
     newSession: (): void => openDraft('new-session'),
-    /** Continue in another harness…: its draft in the shown work item, its composer focused; nothing goes until it is sent. */
-    continueIn: (): void => {
-      openDraft('continue');
-      showComposer();
-    },
     /** Change start… on the queued work item shown: its draft, its composer focused; nothing changes until it is saved. */
     changeStart: (): void => {
       openDraft('change-start');

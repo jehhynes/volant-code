@@ -243,31 +243,4 @@ describe('pageActions', () => {
     expect(ids(item(1, { status: 'failed', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry-in');
     expect(ids(item(1, { status: 'blocked', sessions: [setup({ kind: 'task' })] }))).not.toContain('retry');
   });
-  it('offers Continue in another harness… once a session of the work item has started, with no form, since the composer runs it', () => {
-    const started = (patch: Parameters<typeof session>[0] = {}) => session({ id: 's1', workItemId: 1, kind: 'task', state: 'idle', nativeSessionId: 'n1', ...patch });
-    const ids = (one: ReturnType<typeof item>) => rowOf(one).actions.map((action) => action.id);
-    const finished = item(1, { status: 'finished', sessions: [started()] });
-    const offer = rowOf(finished).actions.find((one) => one.id === 'continue');
-
-    expect(offer).toMatchObject({ label: 'Continue in another harness…', icon: 'arrow-swap', group: 'work' });
-    expect(offer!.form).toBeNull();
-    expect(sendsOn(finished, 'continue', { until: null })).toEqual({ refused: 'Continue in another harness… runs from the composer. Reload the page to use it.' });
-
-    for (const status of ['running', 'awaiting-approval', 'blocked', 'failed', 'done'] as const) {
-      expect(ids(item(1, { status, sessions: [started()] }))).toContain('continue');
-    }
-
-    // Whatever state its session is in: stopped, failed or finished its turn.
-    for (const [status, state] of [['blocked', 'ended'], ['failed', 'failed'], ['finished', 'idle'], ['failed', 'ended']] as const) {
-      expect(ids(item(1, { status, sessions: [started({ state })] }))).toContain('continue');
-    }
-
-    // Not before a session started, or while the server runs the work item's setup or triage.
-    expect(ids(item(1, { status: 'finished', sessions: [started({ nativeSessionId: null })] }))).not.toContain('continue');
-    expect(ids(item(1, { status: 'unstarted' }))).not.toContain('continue');
-
-    for (const status of ['triaging', 'queued', 'setup'] as const) {
-      expect(ids(item(1, { status, sessions: [started()] }))).not.toContain('continue');
-    }
-  });
 });

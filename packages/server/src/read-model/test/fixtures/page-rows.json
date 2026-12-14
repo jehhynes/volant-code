@@ -911,13 +911,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -1106,13 +1099,6 @@
               "question": "Stop the session for gh 134?",
               "action": "Stop session"
             }
-          },
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
           },
           {
             "id": "mark-done",
@@ -1483,13 +1469,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -1679,13 +1658,6 @@
             }
           },
           {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
-          {
             "id": "mark-done",
             "label": "Mark done",
             "icon": "pass",
@@ -1859,13 +1831,6 @@
         "stripe": null,
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "mark-done",
             "label": "Mark done",
@@ -2832,13 +2797,6 @@
         "stripe": null,
         "dim": false,
         "actions": [
-          {
-            "id": "continue",
-            "label": "Continue in another harness…",
-            "icon": "arrow-swap",
-            "group": "work",
-            "form": null
-          },
           {
             "id": "reopen",
             "label": "Reopen",

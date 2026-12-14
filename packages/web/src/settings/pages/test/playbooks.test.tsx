@@ -161,6 +161,14 @@ describe('Settings playbooks', () => {
   });
 
   it("draws a task playbook's page: Start and Reports rows, Approve sends while Approval is on, the agent's modes, and the template's variables", async () => {
+    const opus = { harness: 'claude', id: 'claude-opus-5-5', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'catalog', hidden: false, via: 'sign-in', shown: true, rule: 'newest' };
+    const ready = (id: string, models: unknown[]) => ({
+      id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
+      mark: { label: id === 'codex' ? 'Codex' : 'Claude', icon: 'M0 0' }, program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },
+      models: { from: 'listed', at: 1_000, providers: [], models },
+    });
+
+    answers['harnesses/status'] = { status: 200, body: { harnesses: [ready('claude', [opus]), ready('codex', [])] } };
     await open();
     entry('build').click();
     await settle();
@@ -174,18 +182,27 @@ describe('Settings playbooks', () => {
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
     // One Harness and model selector, which names what it inherits: the default harness and that harness's own default.
-    expect(chooser().textContent).toBe("From the default: Claude's default in Claude");
+    expect(chooser().textContent).toBe("From the default: Opus 5.5 in Claude");
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
-    // Codex offers its own modes and its sessions setting.
-    await choose('[data-default] .mp-chip[data-harness="codex"]');
+    // Codex offers its own modes and its sessions setting: its segment's model ID chooses it.
+    await choose('.mp-tabs [data-harness="codex"]');
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-foot .mp-link')!.click();
+    await settle();
+    const box = host.querySelector<HTMLInputElement>('[data-path="playbook.model"] .mp-other input')!;
+
+    box.value = 'gpt-9';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    host.querySelector<HTMLFormElement>('[data-path="playbook.model"] .mp-other')!.requestSubmit();
+    await settle();
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From the default: default', 'default', 'bypassPermissions']);
 
     // Unchecking Approval drops Approve sends with it.
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(host.querySelector('[data-path="approvalSends"]')).toBeNull();
-    expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done'], harness: 'codex', template: 'Build {{ticket.title}}.' });
+    expect(checked().playbooks['dev:build']).toEqual({ description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done'], harness: 'codex', model: 'gpt-9', template: 'Build {{ticket.title}}.' });
     expect(entry('build').querySelector('.settings-dirty')).not.toBeNull();
     expect(entry('dev').querySelector('.settings-dirty')).not.toBeNull();
 
@@ -193,8 +210,10 @@ describe('Settings playbooks', () => {
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();
     await settle();
     host.querySelector<HTMLInputElement>('#settings-field-approvalSends')!.click();
-    // The inherited row removes the playbook's harness and model.
-    await choose('[data-inherit]');
+    // The model it inherits, Claude's default, removes the playbook's harness and model.
+    await choose('.mp-tabs [data-harness="claude"]');
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="claude-opus-5-5"]')!.click();
+    await settle();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
     expect(entry('build').querySelector('.settings-dirty')).toBeNull();
@@ -259,7 +278,7 @@ describe('Settings playbooks', () => {
     expect(chooser().textContent).toBe("From the default: Claude's default in Claude");
   });
 
-  it("writes a playbook's harness, model, effort and speed from its Harness and model selector, and its inherited row removes them", async () => {
+  it("writes a playbook's harness, model, effort and speed from its Harness and model selector, and says how to name a model where a harness lists none", async () => {
     const model = (id: string, patch: Record<string, unknown>) => ({ harness: 'codex', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
     const state = (id: string, models: unknown[]) => ({
       id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
@@ -274,11 +293,14 @@ describe('Settings playbooks', () => {
     // The page reads the harnesses' models when it first shows.
     expect(posts.filter((one) => one.name === 'harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
 
-    // GPT 6.2 runs only in Codex, so a press on it chooses Codex, following GPT's newest; its strip sets the effort.
-    await choose('.mp-row[data-model="gpt-6.2"]');
-    await choose('.mp-seg[aria-label="Effort"] button[data-value="high"]');
+    // GPT 6.2 on Codex's segment is Codex's own default, so it chooses Codex alone; Options set the effort.
+    await choose('.mp-tabs [data-harness="codex"]');
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-6.2"]')!.click();
+    await settle();
+    await choose('.mp-options');
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-seg[aria-label="Effort"] button[data-value="high"]')!.click();
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], harness: 'codex', model: { follow: 'gpt' }, effort: 'high' });
+    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], harness: 'codex', effort: 'high' });
     expect(chooser().textContent).toBe('GPT 6.2 · High in Codex');
 
     // An older one, shown with Show all, pins its ID.
@@ -288,9 +310,13 @@ describe('Settings playbooks', () => {
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().playbooks['dev:build']).toMatchObject({ harness: 'codex', model: 'gpt-6.1' });
 
-    await choose('[data-inherit]');
-    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
-    expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
+    // The list opens on the harness the playbook chose; Claude, which lists no models here, says how to name one.
+    chooser().click();
+    await settle();
+    expect(host.querySelector('[data-path="playbook.model"] .mp-tabs [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-tabs [data-harness="claude"]')!.click();
+    await settle();
+    expect(host.querySelector('[data-path="playbook.model"] .mp-note')?.textContent).toBe('Claude lists no models yet; Other model ID… takes one by its ID.');
   });
 
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {

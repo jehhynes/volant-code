@@ -1,5 +1,4 @@
-// A composer draft's chip that chooses one value: a menu of radio rows on a desktop, a sheet on a phone (startDraft.tsx, continueDraft.tsx,
-// newSessionChips.tsx).
+// A composer draft's chip that chooses one value: a menu of radio rows on a desktop, a sheet on a phone (startDraft.tsx, newSessionChips.tsx).
 import { useState } from 'preact/hooks';
 import type { VNode } from 'preact';
 import { ModalFrame } from '../dialogs/modalFrame.js';
