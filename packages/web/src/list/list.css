@@ -268,8 +268,8 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   & .row-links-compact { position: absolute; left: 0; top: -18px; display: flex; flex-wrap: wrap; column-gap: var(--vc-space); width: calc(100cqw - var(--vc-space)); height: 18px; overflow: hidden; }
   /* The comment and Returned: right-aligned at the end of line 2, never cut. */
   & .row-line-end { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: var(--vc-gap-inline); }
-  /* Returned indicator: warning-coloured icon (and count when > 1), no pill box. */
-  & .returned { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); height: 18px; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 16 / 13); color: var(--vc-warning);
+  /* Returned indicator: muted icon (and count when > 1), as the comment beside it, no pill box. */
+  & .returned { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.5); height: 18px; font-size: var(--vc-text-secondary); line-height: calc(var(--vc-font-size) * 16 / 13); color: var(--vc-row-muted);
     & .codicon { flex: none; font-size: calc(var(--vc-font-size) * 14 / 13); }
   }
 }
