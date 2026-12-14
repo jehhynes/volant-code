@@ -1273,7 +1273,8 @@ describe('the Changes list', () => {
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 1200 });
     observers.forEach((callback) => callback([{ target: pane }]));
     await rendered();
-    expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
+    // Wrap long lines is on until this device turns it off, at any width.
+    expect(changesMounts[0]!.layouts.at(-1)).toBe('split true');
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 500 });
     observers.forEach((callback) => callback([{ target: pane }]));
     await rendered();
@@ -1294,7 +1295,7 @@ describe('the Changes list', () => {
 
   const wrapButton = () => viewOption(root, 'changes-wrap');
 
-  it("shows automatic wrapping on resize when the device has no choice", async () => {
+  it("wraps long lines at every width while the device has no choice", async () => {
     const observers: Array<(entries: Array<{ target: Element }>) => void> = [];
 
     vi.stubGlobal('ResizeObserver', class {
@@ -1307,7 +1308,7 @@ describe('the Changes list', () => {
     });
     await start();
     await openRow(0);
-    // A phone's width under auto: wrapped, so View options' Wrap long lines shows checked.
+    // No choice kept: wrapped, so View options' Wrap long lines shows checked.
     expect((await wrapButton()).getAttribute('aria-checked')).toBe('true');
     expect((await wrapButton()).textContent).toBe('Wrap long lines');
     expect((await wrapButton()).querySelector('.codicon-check')).not.toBeNull();
@@ -1317,9 +1318,8 @@ describe('the Changes list', () => {
     Object.defineProperty(pane, 'clientWidth', { configurable: true, value: 1200 });
     observers.forEach((callback) => callback([{ target: pane }]));
     await rendered();
-    expect(changesMounts[0]!.layouts.at(-1)).toBe('split false');
-    expect((await wrapButton()).getAttribute('aria-checked')).toBe('false');
-    expect((await wrapButton()).querySelector('.codicon-check')).toBeNull();
+    expect(changesMounts[0]!.layouts.at(-1)).toBe('split true');
+    expect((await wrapButton()).getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('volant.diffWrap')).toBeNull();
     vi.unstubAllGlobals();
   });
@@ -1365,7 +1365,7 @@ describe('the Changes list', () => {
     localStorage.setItem('volant.diffLayoutChoice', 'split');
     await start();
     await openRow(0);
-    expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: false });
+    expect(changesMounts[0]).toMatchObject({ layout: 'split', wrap: true });
   });
 
   it("starts the next page with the stored wrap choice", async () => {
@@ -1377,7 +1377,7 @@ describe('the Changes list', () => {
     expect((await wrapButton()).getAttribute('aria-checked')).toBe('false');
   });
 
-  it("uses automatic wrapping when the stored choice is unknown", async () => {
+  it("wraps long lines when the stored choice is unknown", async () => {
     localStorage.setItem('volant.diffWrap', 'sometimes');
     await start();
     await openRow(0);

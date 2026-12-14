@@ -48,7 +48,7 @@ export const pinnedIn = (pane: HTMLElement): boolean => treePinned(widthOf(pane)
 export function shownIn(pane: HTMLElement): Shown {
   const diffs = pane.querySelector<HTMLElement>('.diff-view.tree-pinned > .diff-host')?.clientWidth || 0;
 
-  return diffLayout(storedLayout() ?? 'auto', storedWrap() ?? 'auto', diffs || widthOf(pane));
+  return diffLayout(storedLayout() ?? 'auto', storedWrap() ?? 'on', diffs || widthOf(pane));
 }
 
 export interface RepositoryPaneProps {

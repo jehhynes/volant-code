@@ -603,25 +603,25 @@ describe('local file tabs', () => {
 
     const wrap = () => root.querySelector<HTMLElement>('.file-viewer [data-action="viewer-wrap"]')!;
 
-    // A wide pane leaves long lines unwrapped by default.
-    expect(wraps[0]).toBe(false);
-    expect(wrap().getAttribute('aria-pressed')).toBe('false');
+    // Long lines wrap by default, a wide pane included.
+    expect(wraps[0]).toBe(true);
+    expect(wrap().getAttribute('aria-pressed')).toBe('true');
 
     wrap().click();
     await rendered();
-    expect(localStorage.getItem('volant.diffWrap')).toBe('on');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('off');
     // The viewer draws again with the choice before the next paint.
     await Promise.resolve();
-    expect(wraps.at(-1)).toBe(true);
-    expect(wrap().getAttribute('aria-pressed')).toBe('true');
+    expect(wraps.at(-1)).toBe(false);
+    expect(wrap().getAttribute('aria-pressed')).toBe('false');
     // The view is the one drawn at first, not a new one.
     expect(files).toHaveLength(1);
 
     wrap().click();
     await rendered();
-    expect(localStorage.getItem('volant.diffWrap')).toBe('off');
+    expect(localStorage.getItem('volant.diffWrap')).toBe('on');
     await Promise.resolve();
-    expect(wraps.at(-1)).toBe(false);
+    expect(wraps.at(-1)).toBe(true);
   });
 
   it('opens a file: URI link in a file tab at its line, asking the server for the decoded path', async () => {

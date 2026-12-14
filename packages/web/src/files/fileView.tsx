@@ -294,7 +294,7 @@ interface ViewChoices {
 const ownChoices = (store: Store) => store.own<'fileViews', ViewChoices>('fileViews', { source: [], selection: null });
 
 /** Whether code wraps in a pane: this device's Wrap, else by the pane's width. */
-const wrapped = (pane: HTMLElement | null): boolean => diffLayout('auto', storedWrap() ?? 'auto', pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0)).wrap;
+const wrapped = (pane: HTMLElement | null): boolean => diffLayout('auto', storedWrap() ?? 'on', pane?.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0)).wrap;
 
 /**
  * The file tabs' and artifact tabs' viewer, which draws a file as `FileViewer`. Its `fileViews` slice keeps which views show their source and
