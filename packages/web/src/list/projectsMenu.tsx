@@ -32,14 +32,13 @@ export function projectInitials(name: string): string {
 }
 
 /**
- * A project's tile: its abbreviation, else its initials, on its colour, else the one its key hashes to; `label` names it to screen readers, and
- * `part` to a row's card (rowCard.tsx).
+ * A project's tile: its abbreviation, else its initials, on its colour, else the one its key hashes to; `label` names it to screen readers.
  */
-export function ProjectTile({ project, size, label, part }: { project: ProjectLook; size: 'menu' | 'row'; label?: string; part?: string }): VNode {
+export function ProjectTile({ project, size, label }: { project: ProjectLook; size: 'menu' | 'row'; label?: string }): VNode {
   const color = project.color !== undefined && isTileColor(project.color) ? project.color : projectColor(project.key);
 
   return (
-    <span class={`project-tile project-tile-${size} tile-${color}`} role={label === undefined ? undefined : 'img'} aria-hidden={label === undefined ? 'true' : undefined} aria-label={label} data-part={part}>
+    <span class={`project-tile project-tile-${size} tile-${color}`} role={label === undefined ? undefined : 'img'} aria-hidden={label === undefined ? 'true' : undefined} aria-label={label}>
       {project.abbreviation || projectInitials(project.name)}
     </span>
   );

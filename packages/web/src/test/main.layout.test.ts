@@ -156,10 +156,13 @@ describe('the page in use', () => {
     expect(isOpen()).toBe(false);
     expect(document.activeElement).toBe(stripButton());
 
-    // A press inside keeps it; one outside hides it; a press on the icon strip keeps it open.
+    // A press inside keeps it, as does one on its rows' card; one outside hides it; a press on the icon strip keeps it open.
     stripButton().click();
     await rendered();
     side.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await rendered();
+    expect(isOpen()).toBe(true);
+    root.querySelector('#row-card')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await rendered();
     expect(isOpen()).toBe(true);
     stripButton().dispatchEvent(new Event('pointerdown', { bubbles: true }));

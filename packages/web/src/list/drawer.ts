@@ -84,11 +84,11 @@ export function listDrawer(
     focusAfterDraw(() => list.querySelector<HTMLElement>('.row.selected, .wt-item.selected') ?? list.querySelector<HTMLElement>('.row, .wt-item, .wt-filter input'));
   };
 
-  // A press outside the drawer, the icon strip, and its dialogs hides it; strip icons handle their own clicks.
+  // A press outside the drawer, the icon strip, its dialogs and its rows' card hides it; strip icons handle their own clicks.
   document.addEventListener(
     'pointerdown',
     (event) => {
-      const inStrip = event.target instanceof Element && event.target.closest('.icon-strip') !== null;
+      const inStrip = event.target instanceof Element && event.target.closest('.icon-strip, #row-card') !== null;
 
       if (slice.get() !== null && event.target instanceof Node && event.target !== backdrop && !inStrip && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target)) {
         closeDrawer();

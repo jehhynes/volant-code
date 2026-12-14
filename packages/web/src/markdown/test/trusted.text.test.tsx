@@ -49,7 +49,7 @@ describe('text with markup characters', () => {
   it("stays text in a list row's ticket title, and in its card's title, comment and question", () => {
     const row = listRow(1, { title: tricky('ticket'), comment: { glyph: '\ueb51', title: tricky('comment') }, questions: 1, question: tricky('question') });
     const host = drawn(renderList([{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [row] }], null, new Set()));
-    const card = drawn(<RowCard row={row} part={null} context={{ icons: {}, harnesses: [], repos: [], now: AT }} />);
+    const card = drawn(<RowCard row={row} context={{ icons: {}, harnesses: [], repos: [], now: AT }} />);
 
     expect([host.querySelector('img'), card.querySelector('img')]).toEqual([null, null]);
     expect(host.querySelector('.row-title')!.textContent).toBe(tricky('ticket'));

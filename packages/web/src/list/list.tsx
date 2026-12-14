@@ -44,11 +44,11 @@ export const RETURNED_GLYPH = '\u{eae2}';
 /**
  * A borderless inline link on line 2: its icon (a codicon glyph or `logo`), and when item numbers are shown its text; a `label` (such as
  * `gh `) before its number is hidden from view but read with it. When `text` is omitted, `ariaLabel` names it for screen readers. `opens`
- * makes the link clickable; without it, clicks go to the row. `part` names it to the row's card (rowCard.tsx).
+ * makes the link clickable; without it, clicks go to the row.
  */
-function RowLink({ classes, glyph, logo, label, text, ariaLabel, part, opens, style }: { classes: string; glyph?: string | undefined; logo?: VNode | undefined; label?: string | undefined; text?: string | undefined; ariaLabel?: string | undefined; part: string; opens?: Opens | undefined; style?: Record<string, string> | undefined }) {
+function RowLink({ classes, glyph, logo, label, text, ariaLabel, opens, style }: { classes: string; glyph?: string | undefined; logo?: VNode | undefined; label?: string | undefined; text?: string | undefined; ariaLabel?: string | undefined; opens?: Opens | undefined; style?: Record<string, string> | undefined }) {
   return (
-    <span class={`row-link ${classes}`} style={style} data-part={part} aria-label={ariaLabel} role={opens ? 'link' : undefined} tabIndex={opens ? 0 : undefined} {...opens}>
+    <span class={`row-link ${classes}`} style={style} aria-label={ariaLabel} role={opens ? 'link' : undefined} tabIndex={opens ? 0 : undefined} {...opens}>
       {logo ?? (glyph === undefined ? null : <span class="codicon" aria-hidden="true">{glyph}</span>)}
       {text === undefined ? null : (
         <span class="row-link-text">
@@ -76,7 +76,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
  * without its namespace prefix), the comment icon and Returned; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
  * harness's mark right-aligned (`harnesses`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
  * A work item's tile, with its icon or letter, sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
- * The row has no tooltips: its card (rowCard.tsx) says each part in full, and marks the one under the pointer by its `data-part`.
+ * The row has no tooltips: its card (rowCard.tsx) says each part in full.
  */
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, showProjectBadges, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; showProjectBadges: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
   const actions = ListActionsContext.use();
@@ -89,7 +89,6 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
       <span
         class={`codicon codicon-${row.mark.icon ?? MARK_ICONS[kind]} mark${row.mark.icon === undefined && SPINNING_MARKS.has(kind) ? ' codicon-modifier-spin' : ''}${kind === 'failed' || row.mark.tone === 'error' ? ' failed' : row.mark.tone === 'attention' ? ' attention' : row.mark.tone === 'muted' ? ' muted' : ''}`}
         role="img"
-        data-part="mark"
         aria-label={row.mark.title}
       ></span>
     );
@@ -97,7 +96,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   // A stand-in, such as `ad-hoc` or a running triage, is left off the row; search and History still name it.
   const playbook =
     row.playbook === '' || row.standIn === true ? null : (
-      <span class="playbook" data-part="playbook">
+      <span class="playbook">
         {colon === -1 ? row.playbook : row.playbook.slice(colon + 1)}
       </span>
     );
@@ -128,14 +127,14 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   // Line 2's repository: it gives way first, down to its icon and a few letters, with its whole name in the row's card.
   const repo =
     row.repo === undefined ? null : (
-      <span class="row-repo" data-part="repo">
+      <span class="row-repo">
         <span class="codicon codicon-repo" aria-hidden="true"></span>
         <span class="row-repo-name">{row.repo.text}</span>
       </span>
     );
   // The ticket's reference in its source, such as `#18941`, which never shrinks and opens the ticket; its name adds the ticket's key, which names
   // the source, so two sources' `#7` differ.
-  const ref = shownRef === undefined ? null : <RowLink classes="ticket ref" text={shownRef} ariaLabel={row.ticket === shownRef ? shownRef : `${shownRef}, ${row.ticket}`} part="ticket" opens={ticketOpens} />;
+  const ref = shownRef === undefined ? null : <RowLink classes="ticket ref" text={shownRef} ariaLabel={row.ticket === shownRef ? shownRef : `${shownRef}, ${row.ticket}`} opens={ticketOpens} />;
   // Line 2's links, each with its number when `numbered`, or icon-only for the numbered links' `copy`.
   const lineLinks = (numbered: boolean, copy: boolean): VNode[] =>
     row.links.map((link, linkIndex) => {
@@ -152,7 +151,6 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
           label={shown ? linkLabel : undefined}
           text={shown ? link.badge : undefined}
           ariaLabel={shown ? undefined : link.label}
-          part={`link:${linkIndex}`}
           opens={opens(String(linkIndex))}
         />
       );
@@ -179,14 +177,13 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
       <span
         class="returned"
         role="img"
-        data-part="returned"
         aria-label={`Rework: ${row.returned} earlier ${row.returned === 1 ? 'work item' : 'work items'}`}
       >
         <span class="codicon" aria-hidden="true">{RETURNED_GLYPH}</span>
         {row.returned > 1 ? <span class="returned-count">{row.returned}</span> : null}
       </span>
     ) : null;
-  const comment = row.comment === null ? null : <span class="codicon comment" role="img" data-part="comment" aria-label="Comments">{row.comment.glyph}</span>;
+  const comment = row.comment === null ? null : <span class="codicon comment" role="img" aria-label="Comments">{row.comment.glyph}</span>;
   // The comment and Returned end the line, so the repository starts every line 2 at the same place.
   const end =
     comment === null && returned === null ? null : (
@@ -199,7 +196,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const environment = (row as ListRow).environmentName;
   const runsIn =
     environment === undefined ? null : (
-      <span class="row-environment" data-part="environment" aria-label={`Runs in ${environment}`}>
+      <span class="row-environment" aria-label={`Runs in ${environment}`}>
         <MachineIcon icon={(row as ListRow).environmentIcon ?? 'vm'} />
         <span class="row-environment-name">{environment}</span>
       </span>
@@ -209,7 +206,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const hasLine2 = project !== undefined || repo !== null || runsIn !== null || ref !== null || playbook !== null || links !== null || end !== null;
   const details = row.details.map((detail, index) => [
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
-    <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} data-part={`detail:${index}`}>{detail.text}</span>,
+    <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`}>{detail.text}</span>,
   ]);
   // A pool ticket has no conversation to open, so its click shows its ticket in the Browser pane, or without one opens its menu under it (listFeature.ts).
   const workItemId = row.workItemId;
@@ -273,7 +270,6 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
             <span class="row-head">
               <span
                 class={`row-source${ticketOpens !== undefined && !logoLink ? ' clickable' : ''}`}
-                data-part="ticket"
                 aria-label={logoLink ? row.ticket : undefined}
                 role={logoLink ? 'link' : undefined}
                 tabIndex={logoLink ? 0 : undefined}
@@ -281,11 +277,11 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
               >
                 {/* A chosen icon takes the source logo's place, and its link to the ticket. */}
                 {row.tile?.icon == null && row.tile?.letter == null ? <SourceLogo enabled={true} icon={icon} /> : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />}
-                {row.priority === null ? null : <span class="priority" role="img" data-part="priority" aria-label={row.priority}></span>}
+                {row.priority === null ? null : <span class="priority" role="img" aria-label={row.priority}></span>}
               </span>
-              <span class="row-title" data-part="title">{row.title}</span>
+              <span class="row-title">{row.title}</span>
               {!waiting ? null : (
-                <span class="questions needs-you" role="button" tabIndex={-1} aria-label="Questions waiting" aria-description="Opens the work item at its questions" data-part="questions" data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
+                <span class="questions needs-you" role="button" tabIndex={-1} aria-label="Questions waiting" aria-description="Opens the work item at its questions" data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
                     event.stopPropagation();
                     actions.questions(key, row.workItemId!);
                   }}>
@@ -293,11 +289,11 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 </span>
               )}
               {dot ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
-              {row.time === null ? null : <span class="row-time" data-part="time">{row.time.text}</span>}
+              {row.time === null ? null : <span class="row-time">{row.time.text}</span>}
             </span>
             {!hasLine2 ? null : (
               <span class="row-line">
-                {project === undefined ? null : <ProjectTile project={project} size="row" label={project.name} part="project" />}
+                {project === undefined ? null : <ProjectTile project={project} size="row" label={project.name} />}
                 {repo}
                 {runsIn}
                 {ref}
@@ -310,7 +306,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
               <span class="row-line row-details">
                 {mark}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
-                <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} tip={false} part="harness" />
+                <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} tip={false} />
               </span>
             )}
           </div>

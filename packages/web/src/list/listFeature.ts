@@ -136,6 +136,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     rowOf: (key) => rowOf(key),
     context: (row) => ({ icons: listed.iconsOf(row), harnesses: listed.harnessesOf(row), repos: listed.reposOf(row), now: now() }),
     phone: isPhone,
+    openLink: (key, which, external) => openLink(key, which, external),
     signal,
   });
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
