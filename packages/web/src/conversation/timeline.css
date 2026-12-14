@@ -23,6 +23,11 @@
    shows while the item is hovered or holds the focus. */
 .hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
 @media (hover: hover) { :is(.reply, .message):is(:hover, :focus-within) .hover-time { visibility: visible; } }
+/* Show more and Show less show with the time and Copy, on hover or focus; a touch screen, with no hover, always shows them (operator decision
+   2026-12-14). A click on the folded text still opens it. */
+@media (hover: hover) and (pointer: fine) {
+  .reply:not(:hover, :focus-within) .reply-toggle { visibility: hidden; }
+}
 .meta-marks { display: flex; flex: 1 1 auto; align-items: center; gap: calc(var(--vc-space) * 2); min-width: 0; overflow: hidden; }
 .delivery.uncertain { color: var(--vc-warning); }
 /* A held message's reason may be long, so it shortens rather than pushing the time off the line. */
