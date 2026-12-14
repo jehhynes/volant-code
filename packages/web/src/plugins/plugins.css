@@ -8,7 +8,7 @@
 .plugin-empty .error { color: var(--vc-error); }
 /* An app's SVG icon, at a codicon's size in the strip and the bottom bar. */
 .app-icon { width: 1em; height: 1em; font-size: calc(var(--vc-font-size) * 24 / 13); }
-.bottom-bar-button > .app-icon { font-size: calc(var(--vc-font-size) * 26 / 13); }
+.bottom-bar-button > .app-icon { font-size: calc(var(--vc-font-size) * 30 / 13); }
 /* With an app's button the bar holds five: each grows from its label's width, the built-in ones keeping their labels whole, and the app's alone
    shrinks, its name ending in an ellipsis, so they fit a 320 px phone. */
 :where(html.phone) #root:not(.work-item-open) > .bottom-bar:has(> .bottom-bar-app) { gap: 0; padding-inline: var(--vc-space);

@@ -353,13 +353,14 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   }
 }
 .icon-strip-rule { flex: none; width: 24px; height: 1px; margin: calc(var(--vc-space) * 0.5) 0; background: color-mix(in srgb, var(--vc-muted) 35%, transparent); }
-/* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work, a plugin's app, Worktrees, Server and Settings, 26 px icons over 10 px
-   labels. Its row ends 10 px into the home indicator's inset, still clear of the indicator, so the bar takes 15 px less of the page. */
+/* The sticky bottom navigation bar on a phone (iconStrip.tsx): Work, a plugin's app, Worktrees, Server and Settings, 30 px icons over 10 px
+   labels. Its row ends 16 px into the home indicator's inset, still clear of the indicator, and the selected fill is a capsule, so its ends
+   stay inside the screen's rounded corners. */
 .bottom-bar { display: none; }
 /* Inside a work item (#root.work-item-open, pageTree.tsx) it hides, and the work item takes its room down to the screen's bottom. */
-:where(html.phone) #root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2) max(calc(var(--vc-space) * 0.5), env(safe-area-inset-bottom) - var(--vc-space) * 2.5); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
-.bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-hairline); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-container); background: transparent; color: var(--vc-muted); cursor: pointer;
-  & > .codicon { font-size: calc(var(--vc-font-size) * 26 / 13); line-height: 1; }
+:where(html.phone) #root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: var(--vc-space); position: relative; z-index: var(--vc-z-bar); padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 3) max(calc(var(--vc-space) * 0.5), env(safe-area-inset-bottom) - var(--vc-space) * 4); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }
+.bottom-bar-button { position: relative; flex: 1; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--vc-hairline); min-width: var(--vc-target, 44px); min-height: var(--vc-target, 44px); padding: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-capsule); background: transparent; color: var(--vc-muted); cursor: pointer;
+  & > .codicon { font-size: calc(var(--vc-font-size) * 30 / 13); line-height: 1; }
   @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
   &.active { color: var(--vc-selection-foreground); background: color-mix(in srgb, var(--vc-foreground) var(--vc-tint), var(--vc-bar-background)); font-weight: var(--vc-weight-strong); }
 }

@@ -89,7 +89,7 @@ describe('the page on a phone', () => {
     // On a phone, the sticky bottom navigation bar outside a work item ends its row 10 px into the home indicator's inset, and Settings' bar sits
     // directly above it; inside a work item it hides, and the tabs off the Agent tab keep the inset.
     expect(css).toContain('#root.work-item-open.off-conversation > .main > * { --vc-end: env(safe-area-inset-bottom); }');
-    expect(css).toContain('#root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: 4px; position: relative; z-index: var(--vc-z-bar); padding: 2px 8px max(2px, env(safe-area-inset-bottom) - 10px); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }');
+    expect(css).toContain('#root:not(.work-item-open) > .bottom-bar { display: flex; flex: none; align-items: stretch; justify-content: space-around; gap: 4px; position: relative; z-index: var(--vc-z-bar); padding: 2px 12px max(2px, env(safe-area-inset-bottom) - 16px); background: var(--vc-bar-background); border-top: 1px solid var(--vc-border); }');
     expect(css).toContain('.settings-bar { min-height: 52px; padding: 2px 12px; }');
   });
 
