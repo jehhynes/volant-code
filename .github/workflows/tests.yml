@@ -42,6 +42,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # Defender's scan of each new SQLite file and its journal stalled a store test past its 30 s timeout on Windows (41 s, against about 2 s
+      # unscanned), twice on 2026-12-13.
+      - if: runner.os == 'Windows'
+        run: Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:TEMP
+        shell: pwsh
       - uses: actions/setup-node@v7
         with:
           node-version: 26
