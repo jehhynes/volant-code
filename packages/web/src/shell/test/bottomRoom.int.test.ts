@@ -64,8 +64,8 @@ describe('the toast', () => {
     expect(await gaps(1600, { classes: 'wide work-item-open', composer: 135 })).toMatchObject({ toast: 12 });
   });
 
-  it('sits above the composer on a wide touch screen, where it runs across the page, and while the maximized column ends above the composer for dictation', async () => {
-    expect((await gaps(1100, { classes: 'wide work-item-open', composer: 135 }, true)).toast).toBe(147);
+  it('stays at the bottom right on a wide touch screen, clear of the composer, and sits above it while the maximized column ends above it for dictation', async () => {
+    expect((await gaps(1100, { classes: 'wide work-item-open', composer: 135 }, true)).toast).toBe(12);
     expect((await gaps(1300, { classes: 'wide work-item-open maximized dictating', composer: 135 })).toast).toBe(147);
   });
 

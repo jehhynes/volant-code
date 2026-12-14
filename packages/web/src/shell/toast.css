@@ -1,20 +1,19 @@
 /* The toast (toast.tsx): up to three cards at the page's bottom right, newest at the bottom, 12 px above what lies at the screen's bottom
-   (--vc-bottom-room, shell.css); on a touch screen across the page. On a wide page with a mouse the composer is in
+   (--vc-bottom-room, shell.css); on a phone across the page. On a wide page, touch screen or not, the composer is in
    the conversation's column, not under the toast, so only the bars across the screen count (--vc-bottom-bars); not while the maximized
    column ends above the composer for dictation, which leaves the composer free to run under the toast. Above every dialog and Settings,
    so a failure shows whatever is open. The menus' raised surface; a primary or danger card adds a 4 px edge in its button's fill and tints
    its icon (operator decision 2026-12-14). A card slides in from the right (from below
-   on a touch screen), follows a swipe, and leaves the way it is swiped or fades; with reduced motion it only fades. The website frame's holes
+   on a phone), follows a swipe, and leaves the way it is swiped or fades; with reduced motion it only fades. The website frame's holes
    follow it (layers.ts). */
 #toast { --toast-under: var(--vc-bottom-room); position: fixed; right: calc(16px + env(safe-area-inset-right)); bottom: calc(var(--toast-under) + 12px); z-index: var(--vc-z-toast); display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); width: min(360px, calc(100vw - 32px));
   /* The host passes the pointer to the page; only its cards take it. */
   pointer-events: none;
   &:empty { display: none; }
-  @media (hover: none), (pointer: coarse) { right: 8px; left: 8px; width: auto; }
 }
-@media (hover: hover) and (pointer: fine) {
-  :where(html:not(.phone)) #root.wide:not(.maximized.dictating) > #toast { --toast-under: var(--vc-bottom-bars); }
-}
+/* Across the page only in the phone's layout: a touch laptop's or tablet's page keeps it at the bottom right (operator decision 2026-12-14). */
+:where(html.phone) #toast { right: 8px; left: 8px; width: auto; }
+:where(html:not(.phone)) #root.wide:not(.maximized.dictating) > #toast { --toast-under: var(--vc-bottom-bars); }
 .toast { box-sizing: border-box; display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 2.5); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2) calc(var(--vc-space) * 3); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); color: var(--vc-foreground); font-size: var(--vc-text-body); line-height: 1.45; box-shadow: var(--vc-shadow-notice); pointer-events: auto; touch-action: pan-y; transition: transform 0.2s ease-out, opacity 0.2s ease-out; animation: vc-toast-in 0.2s ease-out;
   &.dragging { transition: none; user-select: none; -webkit-user-select: none; }
   &.leaving { opacity: 0; pointer-events: none; }
@@ -25,7 +24,7 @@
   &.toast-danger { --toast-edge: var(--vc-danger); & .codicon.toast-icon { color: var(--vc-error); } }
   /* Width and height, not their least values, so the least values, --vc-target's 44 px, win on a touch screen. */
   & .dismiss { flex: none; justify-content: center; width: var(--vc-control-height-large); height: var(--vc-control-height-large); margin-left: auto; color: inherit; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
-  @media (hover: none), (pointer: coarse) { animation-name: vc-toast-up; }
+  :where(html.phone) & { animation-name: vc-toast-up; }
   @media (prefers-reduced-motion: reduce) { transition: opacity 0.2s ease-out; animation-name: vc-toast-fade; }
 }
 .toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--vc-space) * 2); padding: var(--vc-space) 0; }
