@@ -46,11 +46,23 @@
     & > .hover-time { position: absolute; right: 100%; bottom: 0; margin-right: calc(var(--vc-space) * 2); color: var(--vc-muted); font-size: var(--vc-em-meta); line-height: calc(var(--vc-font-size) * 16 / 13); }
   }
   & .meta-marks { justify-content: flex-end; }
+  /* Where a wide bubble leaves its time no room on the left, as in a narrow pane, the time shows under the bubble's bottom-left corner, over
+     the gap before the next item, so nothing moves. The message is its containing block, so the time overflows it when it does not fit on the
+     left; a browser without anchor positioning keeps it on the left. Unhovered, it has no box, so each hover places it afresh, since a box
+     keeps its last place while that still fits, even after the pane widens. */
+  @supports (position-try-fallbacks: flip-block) {
+    & .bubble { position: static; anchor-name: --bubble;
+      & > .hover-time { right: anchor(--bubble left); bottom: anchor(--bubble bottom); position-try-fallbacks: --under-bubble; }
+    }
+    @media (hover: hover) { &:not(:hover, :focus-within) .bubble > .hover-time { display: none; } }
+  }
   & .box { max-width: 100%; margin: 0; border-radius: var(--vc-radius-bubble) var(--vc-radius-bubble) var(--vc-roundness) var(--vc-radius-bubble); background: var(--vc-message-bubble); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); white-space: pre-wrap; overflow-wrap: anywhere;
     &.command { font-family: var(--vc-code-font); }
   }
   &.provisional .box { opacity: 0.7; }
 }
+/* Its bottom inset reaches a line below the message, so the time fits there. */
+@position-try --under-bubble { top: anchor(--bubble bottom); right: auto; bottom: calc(var(--vc-font-size) * -16 / 13); left: anchor(--bubble left); align-self: start; margin: 0; }
 /* --vc-indent: a reply's text, an artifact and the Still open section's cards start this far in from the timeline's left edge. */
 :where(.reply, .still-open, .timeline > li.artifact) { --vc-indent: 30px; }
 .reply { padding-left: var(--vc-indent);
