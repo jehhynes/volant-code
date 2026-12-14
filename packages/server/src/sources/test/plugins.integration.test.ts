@@ -6,7 +6,7 @@ import type { PolledTicket } from '@volant/domain/contract/source';
 import { createServerApp } from '../../root.js';
 import type { Snapshot } from '../../read-model/snapshot.js';
 import type { PageListGroup } from '../../read-model/readModel.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, toggleSource, writeSettings } from '../../test/appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, toggleSource, writeSettings, notifier } from '../../test/appFixtures.js';
 import { until } from '../../test/helpers.js';
 import { PAGE_LIST } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from '../../test/linkKinds.js';
@@ -54,6 +54,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
   writeSettings(settings);
   const contexts: string[] = [];
   const app = await createServerApp({
+    notifier,
     contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
     codeHosts: () => [],
     home: temp.home, sourcePlugins: [], log: () => {},

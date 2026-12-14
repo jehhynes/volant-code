@@ -10,7 +10,7 @@ import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { PAGE_FOCUS } from '@volant/shared/routes/selectionRoutes';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings, notifier } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { testRoot } from './roots.js';
@@ -38,6 +38,7 @@ describe('Restart and resume, through the page with the snapshot worker', () => 
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
+      notifier,
       contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
@@ -101,6 +102,7 @@ describe('Restart and resume, through the page', () => {
     writeFileSync(recordPath(join(temp.home, '.volant')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
     const app = await createServerApp({
+      notifier,
       contributions: { harnesses: fakeHarnesses(), linkKinds: LINK_KINDS, workActions: WORK_ACTIONS },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,

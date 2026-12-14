@@ -19,7 +19,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
 import { SWITCH_RELAUNCHED } from '../conversation/conversation.js';
 import type { Contributions } from '../contributions.js';
-import { closers, noCli, routeOf, temp, useAppHome } from './appFixtures.js';
+import { closers, noCli, routeOf, temp, useAppHome, notifier } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 // A made-up harness's program is Node.js, which detection finds on every computer.
@@ -142,7 +142,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
 /** Starts a server with `harnesses` and no source, code host or snapshot worker; it logs to `log`. */
 async function serverWith(harnesses: Contributions['harnesses'], log: (line: string) => void = () => {}) {
   let ids = 0;
-  const app = await createServerApp({ contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: [], codeHosts: () => [], home: temp.home, log, deps: { exec: noCli, osHome: temp.home, newSessionId: () => `s${++ids}` } });
+  const app = await createServerApp({ notifier, contributions: { harnesses, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: [], codeHosts: () => [], home: temp.home, log, deps: { exec: noCli, osHome: temp.home, newSessionId: () => `s${++ids}` } });
 
   closers.push(() => app.close());
   return app;

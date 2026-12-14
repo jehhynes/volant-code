@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import type { HolderConnection } from '../sessions/holder.js';
-import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, fakeHarnesses, noCli, routeOf, temp, writeSettings, notifier } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -57,6 +57,7 @@ describe('Stop while a resume runs, through the page with the snapshot worker', 
     // The worker builds the page's views from the composition root, as in production; this thread's Claude resumes through the fake runner.
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
+      notifier,
       contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,
@@ -157,6 +158,7 @@ describe('Stop while a resume checks the session before its spawn, through the p
 
     const { script, contributions } = await testRoot('builtInRoot.mjs');
     const app = await createServerApp({
+      notifier,
       contributions: { ...contributions, harnesses: fakeHarnesses(runner) },
       sourcePlugins: BUILT_IN_PLUGINS,
       codeHosts: BUILT_IN_CODE_HOSTS,

@@ -42,7 +42,6 @@ import { projectsRoute, selectRoute } from './access/select.js';
 import { windowsDir } from './access/workspaces.js';
 import { NeedsAlerts } from './alerts/needsAlerts.js';
 import { PageTargets, pageFocusRoute } from './alerts/pageTargets.js';
-import { systemNotifier } from './alerts/systemAlerts.js';
 import type { SystemNotifier } from './alerts/systemAlerts.js';
 import { changeRoutes } from './changes/changeRoutes.js';
 import { PageChanges } from './changes/changes.js';
@@ -439,8 +438,8 @@ export interface AppOptions {
   snapshotWorker?: string;
   /** What the server starts for the web page, such as the browser for a link; tests replace it. */
   launch?: Launcher;
-  /** Shows needs-you system notifications; tests replace it. */
-  notifier?: SystemNotifier;
+  /** Shows needs-you system notifications: `systemNotifier` in production, a stub in tests, so no test can show a real one by leaving it out. */
+  notifier: SystemNotifier;
   /** How this server posts to another environment's link routes; tests replace it. */
   linkPost?: LinkPost;
 }
@@ -621,7 +620,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     now,
     log,
   });
-  const alerts = new NeedsAlerts({ pages: pageTargets, projectsOf: (key) => scopes.projectsOf(key), pageEvents, isPage: (key) => scopes.isPage(key), notifier: options.notifier ?? systemNotifier(log), settings: () => settings().alerts, pageUrl: () => address.url(), log });
+  const alerts = new NeedsAlerts({ pages: pageTargets, projectsOf: (key) => scopes.projectsOf(key), pageEvents, isPage: (key) => scopes.isPage(key), notifier: options.notifier, settings: () => settings().alerts, pageUrl: () => address.url(), log });
   // The ignored folders the Changes tree's Explore shows, and the file view reads.
   const explorer: ExplorerDeps = {
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), explorerFolders: (root) => store.pageState.explorerFolders(root), addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at) },

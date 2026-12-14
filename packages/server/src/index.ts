@@ -29,6 +29,7 @@ export * from './read-model/snapshotBuilder.js';
 export * from './read-model/snapshotWorker.js';
 export * from './access/pageScopes.js';
 export * from './alerts/needs.js';
+export { systemNotifier } from './alerts/systemAlerts.js';
 export * from './lifecycle/restart.js';
 export * from './lifecycle/supervise.js';
 export * from './install/release.js';

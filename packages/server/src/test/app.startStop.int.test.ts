@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { withinTest } from '../../../../tools/vitest-wait.js';
 import { createServerApp } from '../root.js';
 import { appServerRunner } from './helpers.js';
-import { useAppHome, closers, noCli, routeOf, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, temp, writeSettings, notifier } from './appFixtures.js';
 import { testRoot } from './roots.js';
 import { useServicesHome, deferred, fakeRunner } from './servicesFixtures.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
@@ -71,6 +71,7 @@ async function heldStart(harness: Harness, phase: Phase) {
   };
   const { script, contributions } = await testRoot('builtInRoot.mjs');
   const app = await createServerApp({
+    notifier,
     contributions: {
       ...contributions,
       harnesses: [
@@ -219,6 +220,7 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
   const logs: string[] = [];
   const { script, contributions } = await testRoot('builtInRoot.mjs');
   const app = await createServerApp({
+    notifier,
     contributions: { ...contributions, harnesses: [['claude', claude({ runner: fakeRunner() })], ['codex', codex({ appServer: daemon.appServer, trust: async () => null })]] },
     sourcePlugins: BUILT_IN_PLUGINS,
     codeHosts: BUILT_IN_CODE_HOSTS,

@@ -9,7 +9,7 @@ import type { CodeHost, StackPull } from '@volant/domain/contract/codeHost';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { createServerApp } from '../root.js';
 import { isolateGit, makeRepo, removeRepos } from '../changes/test/gitFixture.js';
-import { useAppHome, closers, noCli, routeOf, runningSession, start, temp, writeSettings } from './appFixtures.js';
+import { useAppHome, closers, noCli, routeOf, runningSession, start, temp, writeSettings, notifier } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 
@@ -136,7 +136,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     };
 
     writeSettings({ sessions: { installHooks: false } });
-    const app = await createServerApp({ home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, deps: { exec: noCli } });
+    const app = await createServerApp({ notifier, home: temp.home, log: () => {}, sourcePlugins: [], codeHosts: () => [host], contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, deps: { exec: noCli } });
     closers.push(() => app.close());
     runningSession(app, repo.root);
     const item = app.services.snapshot().workItems[0]!;
