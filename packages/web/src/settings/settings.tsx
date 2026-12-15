@@ -3,6 +3,7 @@ import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme'
 import { DEVICE_ENABLE, DEVICE_NAME, DEVICE_REVOKE, DEVICES, deviceName, PAIR } from '@volant/shared/routes/deviceRoutes';
 import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
+import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
 import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
@@ -18,6 +19,7 @@ import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
+import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
@@ -128,7 +130,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -380,7 +382,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // While a question is open, the editor behind it takes no focus or clicks.
       for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null);
+        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null);
       }
     }
 
@@ -579,6 +581,83 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /** A field's new input on the current page: its text, or a checkbox's checked state. */
+  /** Closes a theme dialog, the focus going back to the scheme's Import or theme select. */
+  const closeThemeDialog = (dialog: ThemeDialog): void => {
+    view.themeDialog = null;
+    draw();
+    focusLater(() => queryRoot.querySelector<HTMLElement>(`#settings-theme-${dialog.scheme}`));
+  };
+
+  /** Import VS Code theme… and Remove…: each control's step, the import and removal answering into the dialog that asked. */
+  const themeDialog = async (action: ThemeDialogAction): Promise<void> => {
+    const dialog = view.themeDialog;
+
+    if (dialog === null) return;
+    if (action.kind === 'close') {
+      if (!dialog.busy) closeThemeDialog(dialog);
+      return;
+    }
+
+    if (dialog.kind === 'remove') {
+      if (action.kind !== 'remove' || dialog.busy) return;
+      dialog.busy = true;
+      draw();
+      const answer = await call(deps.post, THEME_REMOVE, { id: dialog.id });
+
+      if (view.themeDialog !== dialog) return;
+      dialog.busy = false;
+      if ('failed' in answer) {
+        dialog.error = String(answer.failed.body['error'] ?? `${dialog.label} was not removed.`);
+        draw();
+        return;
+      }
+
+      // A bundled theme of its ID shows in its place; else the scheme goes back to 2026, as Save keeps.
+      if (!answer.value.bundled) edit(THEME_SCHEME_FIELDS[dialog.scheme], '');
+      closeThemeDialog(dialog);
+      return;
+    }
+
+    if (action.kind === 'use' && dialog.result !== null) {
+      edit(THEME_SCHEME_FIELDS[dialog.result.theme.scheme ?? 'dark'], dialog.result.theme.id);
+      closeThemeDialog(dialog);
+      return;
+    }
+
+    if (action.kind === 'import') {
+      const path = dialog.tab === 'vscode' ? dialog.picked : dialog.path.trim();
+
+      if (dialog.busy || dialog.result !== null || path === null || path === '') return;
+      dialog.busy = true;
+      dialog.error = null;
+      draw();
+      const answer = await call(deps.post, THEME_IMPORT, { path, replace: dialog.replace });
+
+      if (view.themeDialog !== dialog) return;
+      dialog.busy = false;
+      if ('value' in answer) dialog.result = answer.value;
+      else if (answer.failed.status === 409) {
+        dialog.replace = true;
+        dialog.error = `${String(answer.failed.body['error'] ?? 'A theme of its name is in the themes folder.')} Replace it?`;
+      } else dialog.error = String(answer.failed.body['error'] ?? 'The theme was not imported.');
+      draw();
+      return;
+    }
+
+    // The source stays as sent while an import runs, so Replace replaces the theme it named; another one asks again.
+    if (dialog.busy) return;
+    if (action.kind === 'tab') dialog.tab = action.tab;
+    else if (action.kind === 'search') dialog.search = action.text;
+    else if (action.kind === 'pick') dialog.picked = action.path;
+    else if (action.kind === 'path') dialog.path = action.text;
+    if (action.kind !== 'search') {
+      dialog.replace = false;
+      dialog.error = null;
+    }
+
+    draw();
+  };
+
   const edit = (field: Field, input: string, checked = false): void => {
     const current = state;
     const value = current?.value ?? null;
@@ -1256,6 +1335,26 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       });
     },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
+    importTheme: (scheme) => {
+      const dialog: ThemeImport = { kind: 'import', scheme, tab: 'vscode', found: null, search: '', picked: null, path: '', busy: false, error: null, replace: false, result: null };
+
+      view.themeDialog = dialog;
+      draw();
+      void call(deps.post, THEME_SOURCES, {}).then((answer) => {
+        if (view.themeDialog !== dialog) return;
+        if ('value' in answer) dialog.found = answer.value;
+        else {
+          dialog.found = { themes: [], searched: [] };
+          dialog.error = String(answer.failed.body['error'] ?? "VS Code's themes were not listed.");
+        }
+        draw();
+      });
+    },
+    removeTheme: (scheme, theme) => {
+      view.themeDialog = { kind: 'remove', scheme, id: theme.id, label: theme.label, path: theme.path ?? theme.id, busy: false, error: null };
+      draw();
+    },
+    themeDialog: (action) => void themeDialog(action),
     copyTheme: (scheme, id) => {
       view.themeError[scheme] = null;
       void deps.copyTheme?.(id).then((error) => {

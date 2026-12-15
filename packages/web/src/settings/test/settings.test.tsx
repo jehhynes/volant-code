@@ -1992,6 +1992,111 @@ describe('Settings on the web page', () => {
     expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { nodePath: 'node' }, web: { background: { dark: { dim: 30 }, light: { blur: 40 } } } }]);
   });
 
+  it("imports a VS Code theme found on the environment's computer or at a path, asks before replacing one, and offers it for its scheme", async () => {
+    const theme = (id: string, label: string, scheme: 'light' | 'dark', preset = false) => ({ id, label, scheme, preset, path: preset ? null : `C:/cfg/themes/${id}.css`, coverage: { set: 39, total: 86 }, error: null, problems: [], tokensProblem: null, contrast: [] });
+    const monokai = { ...theme('monokai', 'Monokai', 'dark'), contrast: [{ label: 'Link', ratio: 3.24, min: 4.5, text: '--vc-link', background: '--vc-content' }] };
+    const found = (label: string, scheme: 'light' | 'dark', group: 'used' | 'installed' | 'built-in', extension: string) => ({ label, path: `C:/vs/${label}.json`, scheme, extension, product: 'VS Code', group });
+
+    answers['page-settings-read'] = { status: 200, body: { ...config({ sessions: { nodePath: 'node' } }), themes: [theme('nord', 'Nord', 'dark', true)], themesFolder: 'C:/cfg/themes' } };
+    answers['theme-sources'] = { status: 200, body: { themes: [found('Solarized Light', 'light', 'used', 'vscode.theme-solarized-light'), found('Night', 'dark', 'installed', 'acme.night'), found('Monokai', 'dark', 'built-in', 'vscode.theme-monokai')], searched: ['C:/vs'] } };
+    await opened(true, 'appearance');
+    buttonIn('[data-path="web.appearance.theme.dark"]', 'Import VS Code theme…').click();
+    await settle();
+
+    const dialog = '.settings-theme-import';
+    const go = () => host.querySelector<HTMLButtonElement>(`${dialog} [data-action="theme-import-go"]`)!;
+
+    expect(texts(`${dialog} .settings-theme-found-group`)).toEqual(['Used in VS Code', 'Installed', 'Built in']);
+    expect(texts(`${dialog} .settings-theme-found-row`)).toEqual(['Solarized Lightlight · vscode.theme-solarized-light', 'Nightacme.night', 'Monokaivscode.theme-monokai']);
+    expect(go().disabled).toBe(true);
+    const search = host.querySelector<HTMLInputElement>(`${dialog} [data-action="theme-import-search"]`)!;
+
+    search.value = 'monokai';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    expect(texts(`${dialog} .settings-theme-found-label`)).toEqual(['Monokai']);
+    host.querySelector<HTMLButtonElement>(`${dialog} .settings-theme-found-row`)!.click();
+    await settle();
+
+    // A theme of its ID in the folder: Import asks, and Replace goes ahead.
+    answers['theme-import'] = (body) => (body['replace'] === true ? { status: 200, body: { theme: monokai, notes: ["Its token colours are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colours."] } } : { status: 409, body: { error: 'C:/cfg/themes/monokai.css is there already.', id: 'monokai' } });
+    go().click();
+    await settle();
+    expect([go().textContent, texts(`${dialog} .dialog-error`)]).toEqual(['Replace', ['C:/cfg/themes/monokai.css is there already. Replace it?']]);
+    go().click();
+    await settle();
+    expect(named('theme-import').map((one) => one.body)).toEqual([{ path: 'C:/vs/Monokai.json', replace: false }, { path: 'C:/vs/Monokai.json', replace: true }]);
+    expect(texts('.dialog-body p')).toEqual([
+      'Imported Monokai as C:/cfg/themes/monokai.css, a dark theme.',
+      "39 of 86 colours; 47 keep 2026 Dark's.",
+      "Its token colours are in ./m.tmTheme, a .tmTheme file, which Import does not read; code shows 2026's colours.",
+      "One pair is under the page's contrast:",
+    ]);
+    expect(texts('.dialog-body li')).toEqual(['Link: 3.2:1, under 4.5:1 (--vc-link on --vc-content)']);
+    button('Use for Dark').click();
+    await settle();
+    expect(host.querySelector('.dialog')).toBeNull();
+    expect(field<HTMLSelectElement>('web.appearance.theme.dark').value).toBe('monokai');
+
+    // From a file: a path typed, and why it was not imported.
+    buttonIn('[data-path="web.appearance.theme.light"]', 'Import VS Code theme…').click();
+    await settle();
+    button('From a file').click();
+    await settle();
+    let answer: (value: Answer) => void = () => {};
+
+    answers['theme-import'] = () => new Promise<Answer>((done) => (answer = done)) as never;
+    const path = () => host.querySelector<HTMLInputElement>('#settings-theme-import-path')!;
+
+    path().value = 'C:/nowhere.json';
+    path().dispatchEvent(new Event('input', { bubbles: true }));
+    path().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    // While it is imported, the path stays the one sent.
+    expect(path().disabled).toBe(true);
+    path().value = 'C:/other.json';
+    path().dispatchEvent(new Event('input', { bubbles: true }));
+    answer({ status: 400, body: { error: 'C:/nowhere.json was not imported: C:/nowhere.json does not exist.' } });
+    await settle();
+    expect([path().value, path().disabled]).toEqual(['C:/nowhere.json', false]);
+    expect(texts(`${dialog} .dialog-error`)).toEqual(['C:/nowhere.json was not imported: C:/nowhere.json does not exist.']);
+    button('Cancel').click();
+    await settle();
+    expect(host.querySelector('.dialog')).toBeNull();
+    answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+    button('Save').click();
+    await settle();
+    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { nodePath: 'node' }, web: { appearance: { theme: { dark: 'monokai' } } } }]);
+  });
+
+  it("removes a themes folder file after asking, and goes back to 2026 for its scheme unless a bundled theme of its ID shows", async () => {
+    const theme = (id: string, preset: boolean) => ({ id, label: id, scheme: 'dark', preset, path: preset ? null : `C:/cfg/themes/${id}.css`, coverage: { set: 39, total: 86 }, error: null, problems: [], tokensProblem: null, contrast: [] });
+
+    answers['page-settings-read'] = { status: 200, body: { ...config({ web: { appearance: { theme: { dark: 'mine', light: 'nord' } } } }), themes: [theme('mine', false), { ...theme('nord', false), scheme: 'light' }], themesFolder: 'C:/cfg/themes' } };
+    answers['theme-remove'] = { status: 500, body: { error: 'mine was not removed from C:/cfg/themes: EBUSY.' } };
+    const { pane } = await opened(true, 'appearance');
+    buttonIn('[data-path="web.appearance.theme.dark"]', 'Remove…').click();
+    await settle();
+    expect(texts('.dialog-detail')).toEqual(['Deletes C:/cfg/themes/mine.css and its token file. A bundled theme of its name shows in its place; else 2026 Dark once you save.']);
+    host.querySelector<HTMLButtonElement>('[data-action="theme-remove-confirm"]')!.click();
+    await settle();
+    expect(texts('.dialog-error')).toEqual(['mine was not removed from C:/cfg/themes: EBUSY.']);
+    answers['theme-remove'] = { status: 200, body: { removed: true, bundled: false } };
+    host.querySelector<HTMLButtonElement>('[data-action="theme-remove-confirm"]')!.click();
+    await settle();
+    expect(named('theme-remove').map((one) => one.body)).toEqual([{ id: 'mine' }, { id: 'mine' }]);
+    expect(host.querySelector('.dialog')).toBeNull();
+    expect(field<HTMLSelectElement>('web.appearance.theme.dark').value).toBe('');
+    // A copy of a bundled theme: the bundled one shows in its place, so the choice stays.
+    answers['theme-remove'] = { status: 200, body: { removed: true, bundled: true } };
+    buttonIn('[data-path="web.appearance.theme.light"]', 'Remove…').click();
+    await settle();
+    host.querySelector<HTMLButtonElement>('[data-action="theme-remove-confirm"]')!.click();
+    await settle();
+    expect(host.querySelector('.dialog')).toBeNull();
+    expect(getAt(pane.state()!.value, 'web.appearance.theme.light')).toBe('nord');
+  });
+
   it('marks Appearance unsaved while either scheme\'s Dim or Blur changes, and shows their errors under their sliders, marking Appearance', async () => {
     answers['page-settings-check'] = { status: 200, body: { issues: [issue('web.background.dark.blur', 'web.background.dark.blur must be a whole number from 0 to 48.')] } };
     await opened();

@@ -424,3 +424,17 @@ button.settings-harness-head { width: 100%; min-height: 44px; border: 0; border-
 .settings-model-provider { border-bottom: 1px solid var(--vc-border); & .settings-model-name { font-weight: var(--vc-weight-strong); } }
 .settings-model-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--vc-space) * 2); min-width: 0; overflow-wrap: anywhere; }
 .settings-model-note { display: inline; }
+/* Import VS Code theme…: the themes found, grouped, in a list that scrolls (.scroll), the picked one selected. */
+.dialog.settings-theme-import { width: min(560px, calc(100vw - var(--vc-space) * 4)); }
+.settings-theme-import .dialog-body { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); }
+.settings-theme-import .file-toggle { align-self: flex-start; }
+.dialog .settings-theme-found { max-height: 260px; padding: calc(var(--vc-space) / 2) 0; border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); }
+.settings-theme-found-group { padding: var(--vc-space) calc(var(--vc-space) * 2) calc(var(--vc-space) / 2); color: var(--vc-muted); font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-medium); text-transform: uppercase; letter-spacing: 0.04em; }
+.settings-theme-found-row { display: flex; width: 100%; gap: calc(var(--vc-space) * 2); align-items: baseline; padding: calc(var(--vc-space) / 2) calc(var(--vc-space) * 2); border: none; background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
+  &[aria-selected="true"] { background: var(--vc-selected-background); }
+  @media (hover: hover) { &:hover:not([aria-selected="true"]) { background: var(--vc-hover); } }
+  @media (hover: none), (pointer: coarse) { min-height: var(--vc-target); align-items: center; }
+}
+.settings-theme-found-label { flex: 1 1 auto; min-width: 0; }
+.settings-theme-found-meta { flex: none; color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+.settings-theme-found-none { margin: calc(var(--vc-space) * 2); }

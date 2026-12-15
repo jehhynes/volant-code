@@ -2,21 +2,25 @@
 // of the same ID, checked and merged into one stylesheet the page links after its own, with each scheme's token file for code. Files are read
 // again when a page loads, by their modified time, so Reload shows a hand edit; nothing watches the folder.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PAGE_THEMES } from '@volant/web';
+import { adaptTheme } from '@volant/domain/theme/adapter';
 import { CONTRAST_PAIRS, contrastFailures, hexColour } from '@volant/domain/theme/colour';
 import { coverage, mergeThemes, parseThemeFile, themeLookup } from '@volant/domain/theme/themeFile';
 import type { ThemeFile } from '@volant/domain/theme/themeFile';
 import type { ThemeMap } from '@volant/domain/theme/themeMap';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
-import { THEME_COPY } from '@volant/shared/routes/themeRoutes';
-import type { PageAppearance, ThemeView } from '@volant/shared/routes/themeRoutes';
+import { THEME_COPY, THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
+import type { PageAppearance, ThemeView, VsCodeThemeView } from '@volant/shared/routes/themeRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
 import type { ReplyTo, RouteHandler } from '../routes/routeHandler.js';
+import { readVsCodeTheme } from './vsCodeThemes.js';
 
 /** A theme file's ID: its name less `.css`. */
 const THEME_ID = /^[A-Za-z0-9][\w.-]*$/;
+/** A theme's name, from the first line of the header the adapter writes: `<name> (<scheme>), from <source>.` */
+const LABEL = /^\/\*\r?\n \* (.+?) \((?:light|dark)\), from /;
 
 /** A theme as read: its file checked, and its token file's text, or why that could not be read. */
 interface Theme {
@@ -37,6 +41,8 @@ export interface AppearanceAsset {
 }
 
 const schemeName = (scheme: BackgroundScheme): string => `2026 ${scheme === 'light' ? 'Light' : 'Dark'}`;
+/** Today's local date as `yyyy-mm-dd`. */
+const today = (now = new Date()): string => [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 const hashOf = (body: string): string => createHash('sha256').update(body).digest('hex').slice(0, 16);
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -100,12 +106,13 @@ export class Appearance {
         if (known?.stamp === stamp) return [known.theme];
         const tokens = stats[1] === null ? null : readFileSync(tokensPath, 'utf8');
         const problem = tokens === null ? null : tokensProblem(tokens);
+        const text = readFileSync(path, 'utf8');
         const theme: Theme = {
           id,
-          label: id,
+          label: LABEL.exec(text)?.[1] ?? id,
           preset: false,
           path,
-          file: parseThemeFile(readFileSync(path, 'utf8'), this.#map),
+          file: parseThemeFile(text, this.#map),
           tokens: problem === null ? tokens : null,
           tokensProblem: problem === null ? null : `${id}.tokens.json could not be read (${problem}); code shows 2026's colours.`,
         };
@@ -235,18 +242,90 @@ export class Appearance {
     writeFileSync(path, preset.css);
     return 'copied';
   }
+
+  /**
+   * Reads the VS Code theme file at `path`, its includes resolved, and writes it through the adapter into the folder as `<id>.css`, with its
+   * token file where it has token colours; `exists` names the file of its ID already there unless `replace`.
+   */
+  importTheme(path: string, replace: boolean): { id: string; notes: string[] } | { id: string; exists: string } {
+    const read = readVsCodeTheme(path);
+    const id = themeId(read.label);
+    const css = join(this.folder, `${id}.css`);
+    const tokens = join(this.folder, `${id}.tokens.json`);
+
+    if (!replace && existsSync(css)) return { id, exists: css };
+    const adapted = adaptTheme({ ...read.theme, displayName: read.label }, this.#map, id, `${read.source}, on ${today()}`);
+
+    mkdirSync(this.folder, { recursive: true });
+    if (read.tokens) writeFileSync(tokens, adapted.tokens);
+    else rmSync(tokens, { force: true });
+    writeFileSync(css, adapted.css);
+    return { id, notes: read.notes };
+  }
+
+  /** Deletes a theme's file and token file from the folder: `bundled` when a bundled theme of its ID shows in its place; `unknown` with no file there. */
+  remove(id: string): 'removed' | 'bundled' | 'unknown' {
+    const css = join(this.folder, `${id}.css`);
+
+    if (!THEME_ID.test(id) || !existsSync(css)) return 'unknown';
+    rmSync(join(this.folder, `${id}.tokens.json`), { force: true });
+    rmSync(css);
+    return Object.hasOwn(PAGE_THEMES.presets, id) ? 'bundled' : 'removed';
+  }
 }
 
-/** Copy to themes folder: a bundled theme becomes a file the operator edits; `copied` tells every page's Settings to read the list again. */
-export function themeRoutes(appearance: Pick<Appearance, 'copy' | 'folder'>, copied: () => void): RouteHandler[] {
+/** A theme's ID from its label: lower case, each run of other characters a hyphen, such as `solarized-light` for Solarized Light. */
+export function themeId(label: string): string {
+  const id = label
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return id === '' ? 'theme' : id;
+}
+
+/**
+ * Copy to themes folder: a bundled theme becomes a file the operator edits; Import VS Code theme… lists VS Code's themes and writes one into
+ * the folder; Remove deletes a folder theme. `changed` tells every page's Settings to read the list again.
+ */
+export function themeRoutes(appearance: Pick<Appearance, 'copy' | 'importTheme' | 'remove' | 'list' | 'folder'>, changed: () => void, find: () => { themes: VsCodeThemeView[]; searched: string[] }): RouteHandler[] {
   return [
+    handleRoute(THEME_SOURCES, async (): Promise<ReplyTo<typeof THEME_SOURCES>> => ({ status: 200, body: find() })),
+    handleRoute(THEME_IMPORT, async ({ path, replace }): Promise<ReplyTo<typeof THEME_IMPORT>> => {
+      let imported: ReturnType<Appearance['importTheme']>;
+
+      try {
+        imported = appearance.importTheme(path, replace);
+      } catch (error) {
+        return { status: 400, body: { error: `${path} was not imported: ${(error as Error).message}` } };
+      }
+
+      if ('exists' in imported) return { status: 409, body: { error: `${imported.exists} is there already.`, id: imported.id } };
+      changed();
+      return { status: 200, body: { theme: appearance.list().find((theme) => theme.id === imported.id)!, notes: imported.notes } };
+    }),
+    handleRoute(THEME_REMOVE, async ({ id }): Promise<ReplyTo<typeof THEME_REMOVE>> => {
+      let removed: ReturnType<Appearance['remove']>;
+
+      try {
+        removed = appearance.remove(id);
+      } catch (error) {
+        return { status: 500, body: { error: `${id} was not removed from ${appearance.folder}: ${(error as Error).message}` } };
+      }
+
+      if (removed === 'unknown') return { status: 404, body: { error: `${id} is not a theme in ${appearance.folder}.` } };
+      changed();
+      return { status: 200, body: { removed: true, bundled: removed === 'bundled' } };
+    }),
     handleRoute(THEME_COPY, async ({ id }): Promise<ReplyTo<typeof THEME_COPY>> => {
       try {
         const result = appearance.copy(id);
 
         if (result === 'unknown') return { status: 404, body: { error: `${id} is not a bundled theme.` } };
         if (result === 'exists') return { status: 409, body: { error: `${join(appearance.folder, `${id}.css`)} is there already; edit it.` } };
-        copied();
+        changed();
         return { status: 200, body: { copied: true } };
       } catch (error) {
         return { status: 500, body: { error: `${id} was not copied to ${appearance.folder}: ${(error as Error).message}` } };

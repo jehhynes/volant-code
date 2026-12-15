@@ -1,5 +1,5 @@
 // The page's themes (Settings' Appearance): what each theme the selects offer is, the stylesheet the page links for the light and the dark
-// theme chosen, and Copy to themes folder, which makes a bundled theme a file the operator edits.
+// theme chosen, Copy to themes folder, which makes a bundled theme a file the operator edits, and Import VS Code theme… and Remove.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema } from './schema.js';
@@ -77,6 +77,58 @@ export const THEME_COPY: Route<{ id: string }, { copied: true }> = {
   path: `${PAGE_COMMAND_PATH}theme-copy`,
   input: expecting('Expected id.', objectOf<{ id: string }>({ id: stringSchema })),
   response: objectOf<{ copied: true }>({ copied: trueSchema }),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** A colour theme found in VS Code's extensions on the environment's computer: what Import VS Code theme… lists. */
+export interface VsCodeThemeView {
+  label: string;
+  /** The theme file's path, which Import reads. */
+  path: string;
+  scheme: BackgroundScheme;
+  /** The extension contributing it, as `<publisher>.<name>`. */
+  extension: string;
+  /** VS Code, VS Code Insiders or VSCodium. */
+  product: string;
+  /** `used` for a theme VS Code's settings choose, `installed` for an extension the operator added, `built-in` for one VS Code ships. */
+  group: 'used' | 'installed' | 'built-in';
+}
+
+/** The themes in VS Code's extensions on the environment's computer, those VS Code uses first, and the folders read. */
+export const THEME_SOURCES: Route<Record<string, never>, { themes: VsCodeThemeView[]; searched: string[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}theme-sources`,
+  input: { parse: () => ({ value: {} }) },
+  response: objectOf<{ themes: VsCodeThemeView[]; searched: string[] }>({
+    themes: arrayOf(
+      objectOf<VsCodeThemeView>({ label: stringSchema, path: stringSchema, scheme: oneOf<BackgroundScheme>(...BACKGROUND_SCHEMES), extension: stringSchema, product: stringSchema, group: oneOf('used', 'installed', 'built-in') }),
+    ),
+    searched: arrayOf(stringSchema),
+  }),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/**
+ * Imports the VS Code theme file at `path` on the environment's computer into the themes folder as `<id>.css` and `<id>.tokens.json`, and
+ * answers the theme as the selects list it, with what the import could not take; 409 when a theme of its ID is there and `replace` is false.
+ */
+export const THEME_IMPORT: Route<{ path: string; replace: boolean }, { theme: ThemeView; notes: string[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}theme-import`,
+  input: expecting('Expected path and replace.', objectOf<{ path: string; replace: boolean }>({ path: stringSchema, replace: booleanSchema })),
+  response: objectOf<{ theme: ThemeView; notes: string[] }>({ theme: themeSchema, notes: arrayOf(stringSchema) }),
+  access: { localOnly: false, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** Deletes a theme's file and token file from the themes folder, `bundled` when a bundled theme of its ID shows in its place; 404 for an ID with no file there. */
+export const THEME_REMOVE: Route<{ id: string }, { removed: true; bundled: boolean }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}theme-remove`,
+  input: expecting('Expected id.', objectOf<{ id: string }>({ id: stringSchema })),
+  response: objectOf<{ removed: true; bundled: boolean }>({ removed: trueSchema, bundled: booleanSchema }),
   access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };

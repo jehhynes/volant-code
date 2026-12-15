@@ -40,7 +40,8 @@
     "@volant/holder": "*",
     "@volant/shared": "*",
     "@volant/web": "*",
-    "@volant/zoho": "*"
+    "@volant/zoho": "*",
+    "jsonc-parser": "^3.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",

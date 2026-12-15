@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS, PAGE_THEMES } from '@volant/web';
-import { Appearance, themeRoutes, withAppearance } from '../appearance.js';
+import { Appearance, themeId, themeRoutes, withAppearance } from '../appearance.js';
 
 let folder: string;
 let chosen: { light: string; dark: string };
@@ -104,7 +104,7 @@ describe('Appearance', () => {
   it('copies a bundled theme and its token file into the folder once, and refuses an unknown ID', async () => {
     const themes = appearance();
     let copied = 0;
-    const [copy] = themeRoutes(themes, () => copied++);
+    const copy = themeRoutes(themes, () => copied++, () => ({ themes: [], searched: [] })).find((route) => route.route.path.endsWith('theme-copy'));
     const answer = (id: string) => copy!.answer({ id }, { key: 'p1', remote: false } as never);
 
     expect(await answer('nord')).toMatchObject({ status: 200, body: { copied: true } });
@@ -118,5 +118,45 @@ describe('Appearance', () => {
     expect(await answer('2026-light')).toMatchObject({ status: 200 });
     expect(await answer('nope')).toMatchObject({ status: 404 });
     expect(copied).toBe(2);
+  });
+
+  it('imports a VS Code theme file into the folder as a theme file and token file, asks before replacing one, and removes it', async () => {
+    const source = join(folder, '..', 'vscode', 'themes');
+    const path = join(source, 'faded-dusk-color-theme.json');
+    const themes = appearance();
+    let changed = 0;
+    const routes = themeRoutes(themes, () => changed++, () => ({ themes: [], searched: [] }));
+    const route = (name: string) => (input: Record<string, unknown>) => routes.find((one) => one.route.path.endsWith(name))!.answer(input, { key: 'p1', remote: false } as never);
+
+    mkdirSync(source, { recursive: true });
+    writeFileSync(path, '// Faded Dusk\n{ "name": "Faded Dusk", "type": "light", "colors": { "sideBar.background": "#f0e8dd", "editor.background": "#fbf6ef", }, "tokenColors": [{ "scope": "comment", "settings": { "foreground": "#8a8170" } }] }');
+
+    const first = await route('theme-import')({ path, replace: false });
+
+    expect(first).toMatchObject({ status: 200, body: { theme: { id: 'faded-dusk', label: 'Faded Dusk', scheme: 'light', preset: false, path: join(folder, 'faded-dusk.css'), error: null, problems: [] }, notes: [] } });
+    const header = readFileSync(join(folder, 'faded-dusk.css'), 'utf8').split('\n')[1]!;
+
+    expect(header.startsWith(` * Faded Dusk (light), from ${path}, on `)).toBe(true);
+    expect(header).toMatch(/, on \d{4}-\d{2}-\d{2}\.$/);
+    expect(readFileSync(join(folder, 'faded-dusk.css'), 'utf8')).toContain('  --vc-chrome: #f0e8dd; /* sideBar.background */\n');
+    expect(JSON.parse(readFileSync(join(folder, 'faded-dusk.tokens.json'), 'utf8')).tokenColors).toEqual([{ scope: 'comment', settings: { foreground: '#8a8170' } }]);
+    expect(await route('theme-import')({ path, replace: false })).toMatchObject({ status: 409, body: { id: 'faded-dusk' } });
+    // Replaced by a version whose token colours are a .tmTheme: the old token file goes, so code shows 2026's colours.
+    writeFileSync(path, '{ "name": "Faded Dusk", "type": "light", "colors": {}, "tokenColors": "./dusk.tmTheme" }');
+    expect(await route('theme-import')({ path, replace: true })).toMatchObject({ status: 200, body: { notes: [expect.stringContaining('.tmTheme')] } });
+    expect(readdirSync(folder)).toEqual(['faded-dusk.css']);
+    expect(await route('theme-import')({ path: join(source, 'none.json'), replace: false })).toMatchObject({ status: 400, body: { error: `${join(source, 'none.json')} was not imported: ${join(source, 'none.json')} does not exist.` } });
+    expect(await route('theme-remove')({ id: 'faded-dusk' })).toEqual({ status: 200, body: { removed: true, bundled: false } });
+    expect(readdirSync(folder)).toEqual([]);
+    expect(await route('theme-remove')({ id: 'monokai' })).toMatchObject({ status: 404 });
+    // A copy of a bundled theme: the bundled one shows in its place.
+    write('nord.css', dark('  --vc-chrome: #101010;'));
+    expect(await route('theme-remove')({ id: 'nord' })).toEqual({ status: 200, body: { removed: true, bundled: true } });
+    expect(themes.list().find((theme) => theme.id === 'nord')).toMatchObject({ preset: true });
+    expect(changed).toBe(4);
+  });
+
+  it("makes a theme's ID from its label", () => {
+    expect(['Solarized Light', 'Rosé Pine Dawn', 'GitHub Dark (Dimmed)', '???'].map(themeId)).toEqual(['solarized-light', 'rose-pine-dawn', 'github-dark-dimmed', 'theme']);
   });
 });

@@ -136,6 +136,7 @@ import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
 import { Appearance, themeRoutes, withAppearance } from './appearance/appearance.js';
+import { findVsCodeThemes } from './appearance/vsCodeThemes.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
@@ -849,7 +850,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       pluginInfos: () => pluginInfos(plugins.current, pluginHost),
       themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
     }),
-    ...themeRoutes(appearance, () => pageSettings.fileChanged()),
+    ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),

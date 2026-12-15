@@ -128,7 +128,8 @@ function copyWebAssets(outdir) {
  */
 function carriedConfigs(outdir, version) {
   const out = path.resolve(outdir);
-  const common = { absWorkingDir: __dirname, bundle: true, format: 'cjs', platform: 'node', target: 'node22', logLevel: 'info' };
+  // jsonc-parser's main, a UMD build, requires its parts at run time, which a bundle cannot follow; its ESM build is bundled instead.
+  const common = { absWorkingDir: __dirname, bundle: true, format: 'cjs', platform: 'node', target: 'node22', logLevel: 'info', alias: { 'jsonc-parser': 'jsonc-parser/lib/esm/main.js' } };
   const holderDir = path.join(out, 'holder');
   const after = (name, done) => ({ name, setup: (build) => build.onEnd((result) => { if (result.errors.length === 0) done(); }) });
   // In watch mode each rebuild rewrites the release manifest, so the folder stays installable.

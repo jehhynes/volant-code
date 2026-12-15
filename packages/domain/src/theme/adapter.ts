@@ -102,7 +102,7 @@ export function adaptTheme(theme: VsCodeTheme, map: ThemeMap, id: string, source
   const header = [
     `${label} (${scheme}), from ${source}.`,
     `${set} of ${total} colours set; a commented-out line keeps ${schemeName}'s colour: uncomment it and change its value to set it.`,
-    `Code colours: ${id}.tokens.json. Fonts and sizes: the last lines, which apply in both schemes; the dark theme's where both set one.`,
+    `Code colours: ${(theme.tokenColors ?? []).length > 0 ? `${id}.tokens.json` : "2026's"}. Fonts and sizes: the last lines, which apply in both schemes; the dark theme's where both set one.`,
     'Reload the page to show an edit.',
   ];
   const tokenColours = Object.fromEntries(TOKEN_COLOURS.flatMap((key) => (hexAt(colors, key) === null ? [] : [[key, hexAt(colors, key)!]])));
