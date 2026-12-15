@@ -28,6 +28,7 @@ function setup(sessions: Session[] = [thread()]) {
   const messages = new Map<string, ConversationMessage>();
   const written: string[] = [];
   const logs: string[] = [];
+  const warnings: string[] = [];
   const titles: string[] = [];
   let changed = 0;
   let now = 1_000;
@@ -74,7 +75,7 @@ function setup(sessions: Session[] = [thread()]) {
     sessionByNativeId: store.sessions.sessionByNativeId,
     sink,
     now: () => now,
-    log: (line) => logs.push(line),
+    log: (line, level) => (logs.push(line), level === 'warn' && warnings.push(line)),
     viewChanged: () => changed++,
     permissionEnded: (sessionId, request, end) => ended.push([sessionId, request, end]),
     harnessTitle: (_workItemId, title) => titles.push(title),
@@ -96,7 +97,7 @@ function setup(sessions: Session[] = [thread()]) {
     appServer.connection = next;
   };
 
-  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, logs, titles, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
+  return { adapter, permissions: adapter.permissions, appServer, runner, stored, messages, written, logs, warnings, titles, message, send, ended, switched, reconnect, changed: () => changed, emit: (event: Json) => receive(event), turns: (value: Json[]) => (turns = value), advance: (ms: number) => (now += ms) };
 }
 
 const userItem = (recorded.user['params'] as Json)['item'] as Json;
@@ -174,6 +175,23 @@ describe("Codex's conversation adapter", () => {
     c.reconnect('c2');
     expect(c.adapter.requests(thread())).toEqual([]);
     expect(c.changed()).toBeGreaterThan(0);
+  });
+
+  it('never answers a request of a thread no session has, which another client may answer, logging it once at warn without its params, and keeps a Console card for one a session shows', () => {
+    const c = setup([thread(), thread({ id: 's2', nativeSessionId: 'thread-2', state: 'ended' })]);
+
+    c.emit({ method: 'account/chatgptAuthTokens/refresh', id: 7, params: { reason: 'unauthorized' } });
+    c.emit({ method: 'item/commandExecution/requestApproval', id: 8, params: { threadId: 'thread-child', command: 'secret' } });
+    c.emit({ method: 'item/commandExecution/requestApproval', id: 9, params: { threadId: 'thread-child', command: 'secret' } });
+    c.emit({ method: 'item/tool/call', id: 10, params: { threadId: 'thread-2', tool: 't' } });
+    c.emit({ method: 'item/tool/call', id: 11, params: { threadId: 'thread-1', tool: 't' } });
+
+    expect(c.appServer.respond).not.toHaveBeenCalled();
+    expect(c.warnings).toEqual([
+      expect.stringMatching(/^Codex .* sent request account\/chatgptAuthTokens\/refresh for no thread, which no session shows; Volant Code leaves it to Codex's other clients$/),
+      expect.stringMatching(/^Codex .* sent request item\/commandExecution\/requestApproval for thread thread-child, which no session shows; Volant Code leaves it to Codex's other clients$/),
+    ]);
+    expect(c.adapter.requests(thread()).map((one) => one.kind)).toEqual(['unsupported']);
   });
 
   it("shows a recorded command approval as a card with Allow once, its execpolicy amendment as a lasting rule, and Deny and stop", async () => {

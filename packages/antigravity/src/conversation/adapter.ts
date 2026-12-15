@@ -4,12 +4,13 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
-import { reverse, splitVariant } from '../models.js';
+import { ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
+import { auditShape } from '@volant/core/shapes';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
 import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
 import { AgyPermissions } from '../sessions/permissions.js';
-import { readSteps, stepId, stepItem, userText } from '../transcript/steps.js';
+import { readSteps, STEP_IGNORED, STEP_READ, stepId, stepItem, userText } from '../transcript/steps.js';
 import type { Step, TranscriptSigns } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
 
@@ -183,6 +184,8 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
     for (const step of read.steps) {
       const item = stepItem(step);
+
+      auditShape(this.ports.log, ANTIGRAVITY_ID, step.type, STEP_READ, STEP_IGNORED);
 
       if (item?.kind === 'message') {
         const match = typed.findIndex((one) => flat(one.text) === flat(item.text) && step.at >= Math.floor(one.at / 1000) * 1000);

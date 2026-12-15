@@ -34,6 +34,7 @@ export function setup(name: string, patch: Partial<Session> = {}) {
   const timers: Array<{ run: () => void; ms: number; live: boolean }> = [];
   const heard: Array<[string, ...unknown[]]> = [];
   const logs: string[] = [];
+  const warnings: string[] = [];
   let ids = 0;
   let clock = 1_000;
   const sessions = new StructuredSessions({
@@ -53,7 +54,7 @@ export function setup(name: string, patch: Partial<Session> = {}) {
       timers.push(timer);
       return { cancel: () => void (timer.live = false) };
     },
-    log: (line) => logs.push(line),
+    log: (line, level) => (logs.push(line), level === 'warn' && warnings.push(line)),
   });
   const listener: StreamListener = {
     accepted: (...args) => heard.push(['accepted', ...args]),
@@ -89,7 +90,7 @@ export function setup(name: string, patch: Partial<Session> = {}) {
     fire(ms);
   };
 
-  return { holder, sessions, input, events, heard, logs, fire, advance, send, stored: () => stored, setStored: (next: Partial<Session>) => (stored = { ...stored, ...next }) };
+  return { holder, sessions, input, events, heard, logs, warnings, fire, advance, send, stored: () => stored, setStored: (next: Partial<Session>) => (stored = { ...stored, ...next }) };
 }
 
 /** The `uuid` the recorded run's `index`-th written message had. */

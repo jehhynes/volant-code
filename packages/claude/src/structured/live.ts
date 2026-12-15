@@ -6,7 +6,8 @@ import type { LiveState, HarnessEvent } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import type { HolderAccess, HolderLookup, PipeTail } from '@volant/holder';
-import { StreamReader } from './stream.js';
+import { auditShape } from '@volant/core/shapes';
+import { STREAM_IGNORED, STREAM_READ, StreamReader } from './stream.js';
 import type { StreamChange, ToolRequest } from './stream.js';
 import { heldOf } from '../sessions/record.js';
 
@@ -484,6 +485,16 @@ export class StructuredSessions {
         for (const listener of this.#listeners) listener.leftCodeMode(live.sessionId, change.text);
         break;
       case 'replayed':
+        break;
+      case 'unknown':
+        auditShape(this.ports.log, 'claude', change.shape, STREAM_READ, STREAM_IGNORED, live.reader.version);
+        break;
+      case 'unsupported':
+        // Answered at once, so the CLI goes on instead of waiting; a request replayed after a restart may get a second answer.
+        this.ports.log(`session ${live.sessionId}: Claude sent control request ${change.subtype}, which Volant Code answers as unsupported`, 'warn');
+        void this.write(live, { type: 'control_response', response: { subtype: 'error', request_id: change.requestId, error: `Unsupported control request subtype: ${change.subtype}` } }).catch((error: unknown) =>
+          this.ports.log(`session ${live.sessionId}: answering its ${change.subtype} control request failed: ${(error as Error).message}`, 'warn'),
+        );
         break;
       case 'ended': {
         const request = live.reader.requests.get(change.requestId);

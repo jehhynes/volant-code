@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { auditShape } from '@volant/core/shapes';
 import type { ConversationMessage, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationChange, ConversationStore, ReplyBlock, SessionLog, Via } from '@volant/domain/contract/conversation';
@@ -13,6 +14,7 @@ import { pasteText } from '../terminal/input.js';
 import type { ScreenRead } from '../terminal/screen.js';
 import { imageLines, imagePasted, parseLine } from '../transcript/transcript.js';
 import type { TranscriptEntry } from '../transcript/transcript.js';
+import { TRANSCRIPT_IGNORED, TRANSCRIPT_READ, transcriptShape } from '../transcript/shapes.js';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
 /** What a Code Mode session's conversation reaches: the store, the server's log of the session, which publishes its replies, and how long a screen copy is held. */
@@ -245,6 +247,8 @@ export class SessionConversation {
     for (const line of lines) {
       const parsed = parseLine(line);
       const { entry, assistantAt, uuid, parent, at, received } = parsed;
+
+      if (line.json !== null) auditShape(this.deps.log, 'claude', transcriptShape(line.json), TRANSCRIPT_READ, TRANSCRIPT_IGNORED, typeof line.json['version'] === 'string' ? line.json['version'] : null);
 
       this.#index(parsed);
 

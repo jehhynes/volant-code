@@ -1,3 +1,4 @@
+import type { Ignored } from '@volant/core/shapes';
 import type { LiveState } from '@volant/domain/contract/harness';
 import type { PermissionEnd } from '@volant/domain/contract/permission';
 import { RATE_LIMITED } from '../usage/limit.js';
@@ -10,6 +11,60 @@ import { PERMISSION_PROMPT } from '../view.js';
  */
 
 type Json = Record<string, unknown>;
+
+/** The stdout shapes the reader reads: a line's `type`, with its `subtype` for a `system` or `result` line or a control request. */
+export const STREAM_READ: ReadonlySet<string> = new Set([
+  'command_lifecycle',
+  'control_request/can_use_tool',
+  'control_cancel_request',
+  'control_response',
+  'user',
+  'stream_event',
+  'assistant',
+  'rate_limit_event',
+  'result/success',
+  'result/error_during_execution',
+  'result/error_max_turns',
+  'result/error_max_budget_usd',
+  'result/error_max_structured_output_retries',
+  'system/status',
+  'system/api_retry',
+  'system/init',
+  'system/task_started',
+  'system/background_tasks_changed',
+  'system/informational',
+]);
+
+/** The stdout shapes the reader does not read, each with why. A control request among them is answered as unsupported. */
+export const STREAM_IGNORED: Ignored = {
+  'system/compact_boundary': 'The context meter reads it from the transcript.',
+  'system/task_updated': 'The background count comes from background_tasks_changed.',
+  'system/task_progress': 'The background count comes from background_tasks_changed.',
+  'system/task_notification': 'Not shown yet: a background task’s summary.',
+  'system/hook_started': 'Hook progress, which the conversation does not show.',
+  'system/hook_progress': 'Hook progress, which the conversation does not show.',
+  'system/hook_response': 'Not shown yet: a hook’s failure.',
+  'system/thinking_tokens': 'An estimate the page does not show.',
+  'system/local_command_output': 'Not shown yet: a slash command’s output.',
+  'system/files_persisted': 'File bookkeeping.',
+  'system/elicitation_complete': 'Follows an elicitation, which Volant Code answers as unsupported.',
+  tool_progress: 'Tool detail, which the conversation does not show.',
+  tool_use_summary: 'Tool detail, which the conversation does not show.',
+  auth_status: 'Sign-in is detected separately; a lapsed sign-in fails the turn.',
+  prompt_suggestion: 'The page offers no suggested prompts.',
+  keep_alive: 'Carries nothing.',
+  'control_request/elicitation': 'Answered unsupported: Volant Code declares no MCP elicitation.',
+  'control_request/request_user_dialog': 'Answered unsupported: Volant Code declares no dialogs.',
+  'control_request/hook_callback': 'Answered unsupported: Volant Code registers no SDK hooks.',
+  'control_request/mcp_message': 'Answered unsupported: Volant Code registers no SDK MCP servers.',
+};
+
+/** A line's shape as `STREAM_READ` names it. */
+function shapeOf(line: Json): string {
+  const subtype = line['type'] === 'system' || line['type'] === 'result' ? line['subtype'] : line['type'] === 'control_request' ? object(line['request'])['subtype'] : undefined;
+
+  return subtype === undefined ? String(line['type']) : `${String(line['type'])}/${String(subtype)}`;
+}
 
 /** A command the CLI saw, by the UUID Volant Code gave its message line. */
 export interface Command {
@@ -98,7 +153,11 @@ export type StreamChange =
   /** The running tool changed (`activity`). */
   | { type: 'activity' }
   /** A permission request ended by Claude's own evidence: cancelled, its result read without an answer, or answered unseen (design §3.3). */
-  | { type: 'ended'; requestId: string; end: PermissionEnd };
+  | { type: 'ended'; requestId: string; end: PermissionEnd }
+  /** A line whose shape is neither in `STREAM_READ` nor in `STREAM_IGNORED`. */
+  | { type: 'unknown'; shape: string }
+  /** A control request other than `can_use_tool`, which the caller answers as unsupported so the CLI does not wait on it. */
+  | { type: 'unsupported'; requestId: string; subtype: string };
 
 /** An interrupt Volant Code sent and the evidence of its settlement (D3). */
 interface Interrupt {
@@ -179,6 +238,8 @@ export class StreamReader {
   readonly agents = new Map<string, string>();
   /** `system/init`'s slash commands and skills, from the latest turn. */
   init: { commands: string[]; skills: string[] } | null = null;
+  /** `system/init`'s Claude Code version. */
+  version: string | null = null;
   /**
    * Lines were lost (`gap`) or the replay started after the floor: no quiet point counts until a fresh `initialize` answers idle with nothing
    * pending, or a `result` follows it.
@@ -217,6 +278,11 @@ export class StreamReader {
     }
 
     const changes: StreamChange[] = [];
+    const shape = shapeOf(line);
+
+    if (!STREAM_READ.has(shape) && !Object.hasOwn(STREAM_IGNORED, shape)) {
+      changes.push({ type: 'unknown', shape });
+    }
 
     switch (line['type']) {
       case 'command_lifecycle':
@@ -504,6 +570,10 @@ export class StreamReader {
     const requestId = text(line['request_id']);
     const request = object(line['request']);
 
+    if (requestId !== null && request['subtype'] !== 'can_use_tool') {
+      changes.push({ type: 'unsupported', requestId, subtype: String(request['subtype']) });
+    }
+
     if (requestId === null || request['subtype'] !== 'can_use_tool' || this.requests.has(requestId)) {
       return;
     }
@@ -579,6 +649,7 @@ export class StreamReader {
 
         break;
       case 'init':
+        this.version = text(line['claude_code_version']) ?? this.version;
         this.init = {
           commands: Array.isArray(line['slash_commands']) ? line['slash_commands'].filter((one): one is string => typeof one === 'string') : [],
           skills: Array.isArray(line['skills']) ? line['skills'].filter((one): one is string => typeof one === 'string') : [],

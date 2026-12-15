@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { toolError, toolLine, toolTarget } from '@volant/domain/conversation/handoff';
 import type { CarriedEntry } from '@volant/domain/conversation/handoff';
+import type { Ignored } from '@volant/core/shapes';
 
 /**
  * One step of a conversation's `transcript_full.jsonl` (AG11): its index, who wrote it, its type and status, when, and its text, tool calls and
@@ -18,6 +19,16 @@ export interface Step {
   model: string | null;
   exitCode: number | null;
 }
+
+/** The step types Volant Code reads: messages and replies for the conversation, tool results for a handoff. */
+export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RESPONSE', 'GENERIC']);
+
+/** The step types Volant Code does not read, each with why. */
+export const STEP_IGNORED: Ignored = {
+  SYSTEM_MESSAGE: 'Not shown yet: background task results and subagent notices.',
+  CHECKPOINT: 'Not shown yet: a compaction.',
+  ERROR_MESSAGE: 'Not shown yet: an API error.',
+};
 
 /** A transcript line as a step; null for a line without the index, type and time every step has (an unrecognized format). */
 export function parseStep(json: Record<string, unknown> | null): Step | null {

@@ -14,7 +14,7 @@ import { threadOf, threadRecord } from '../../sessions/record.js';
 const cleanup: Array<() => void> = [];
 afterEach(() => { for (const close of cleanup.splice(0)) close(); });
 
-function peer(handler: (method: string, params: Json) => unknown = () => ({}), launch = () => ({ file: 'unused', args: [] as string[], program: 'unused' })) {
+function peer(handler: (method: string, params: Json) => unknown = () => ({}), launch = () => ({ file: 'unused', args: [] as string[], program: 'unused' }), log: (line: string) => void = () => {}) {
   let emit = (_message: Json): void => {};
   let disconnect = (_error: string): void => {};
   const sent: Json[] = [];
@@ -31,7 +31,7 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({}), l
       if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }));
     } };
   });
-  const appServer = new AppServer({ launch, codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
+  const appServer = new AppServer({ launch, codexHome: '/test', env: {}, log, connect, timeoutMs: 40 });
   cleanup.push(() => appServer.close());
   return { appServer, connect, close, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
 }
@@ -51,6 +51,16 @@ describe('Codex app-server connection', () => {
     await p.appServer.request('three');
     expect(p.connect).toHaveBeenCalledTimes(2);
     expect(p.connect.mock.calls[1]![2]).toEqual({ file: 'C:/new/codex.exe', args: [], program: 'C:/new/codex.exe' });
+  });
+  it('logs a method it neither reads nor ignores once, without its params', async () => {
+    const logs: string[] = [];
+    const p = peer(undefined, undefined, (line) => logs.push(line));
+    await p.appServer.request('one');
+    p.emit({ method: 'thread/brandNew', params: { text: 'secret' } });
+    p.emit({ method: 'thread/brandNew', params: { text: 'secret' } });
+    p.emit({ method: 'turn/started', params: {} });
+    p.emit({ method: 'warning', params: {} });
+    expect(logs).toEqual([expect.stringMatching(/^codex .* sent thread\/brandNew, which Volant Code neither reads nor ignores$/)]);
   });
   it('accepts a null write callback and distinguishes a closed socket from an unknown write failure', async () => {
     const send = vi.fn((_text: unknown, callback: (error: Error | null) => void) => callback(null));

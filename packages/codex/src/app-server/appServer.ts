@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { Duplex } from 'node:stream';
 import WebSocket from 'ws';
 import { cliEnvironment, executableDirOnPath } from '@volant/core/exec';
+import { auditShape } from '@volant/core/shapes';
+import { CODEX_IGNORED, CODEX_READ } from './shapes.js';
 
 export type Json = Record<string, unknown>;
 export const object = (value: unknown): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
@@ -99,6 +101,7 @@ export class AppServer {
         if (message['error'] !== undefined) pending.reject(new AppServerError(String(object(message['error'])['message'] ?? 'Codex refused the request.'), true));
         else pending.resolve(object(message['result']));
       } else {
+        if (typeof message['method'] === 'string') auditShape(this.deps.log, 'codex', message['method'], CODEX_READ, CODEX_IGNORED);
         for (const listener of this.#listeners) listener(message);
       }
     };

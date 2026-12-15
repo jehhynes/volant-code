@@ -1,4 +1,5 @@
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import { detectedVersion } from '@volant/core/shapes';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
@@ -174,6 +175,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
   #interrupts = new Map<string, () => void>();
   readonly #unlisten: () => void;
+  /** The requests no session shows that were logged, by method and thread, so each is logged once. */
+  readonly #unshown = new Set<string>();
   #closed = false;
   /**
    * A thread switches its model, effort and service tier on a `turn/start`, from that turn on (M193): a switch waits in memory for the session's
@@ -378,7 +381,17 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'thread/name/updated'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
-    if (session === null || !this.supports(session) || session.state === 'ended') return;
+    if (session === null || !this.supports(session) || session.state === 'ended') {
+      // A request of no session's thread, as one with no thread or a sub-agent's, is never answered: the daemon is shared, and another client,
+      // such as the session's terminal, may answer it, which a refusal from Volant Code could beat. An ended session's is left for the daemon
+      // to replay once a resume rejoins its thread.
+      const unshown = `${String(event['method'])} ${String(params['threadId'] ?? 'no thread')}`;
+      if (session === null && event['id'] !== undefined && !this.#unshown.has(unshown)) {
+        this.#unshown.add(unshown);
+        this.deps.log(`Codex ${detectedVersion('codex') ?? '(version unknown)'} sent request ${String(event['method'])} for ${typeof params['threadId'] === 'string' ? `thread ${params['threadId']}` : 'no thread'}, which no session shows; Volant Code leaves it to Codex's other clients`, 'warn');
+      }
+      return;
+    }
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {
       this.deps.harnessTitle?.(session.workItemId, params['threadName'], 'harness-manual');
       return;

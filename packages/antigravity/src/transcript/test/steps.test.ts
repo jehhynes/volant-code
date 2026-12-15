@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { carried, readSteps, stepItem, userText } from '../steps.js';
+import { carried, readSteps, STEP_IGNORED, STEP_READ, stepItem, userText } from '../steps.js';
 import { exportAgy } from '../export.js';
 
 /** A recorded conversation: a command turn, a long reply, an interrupt (CANCELED), /compact (CHECKPOINT), a question, a resume and a subagent. */
@@ -92,5 +92,16 @@ describe('transcript steps', () => {
     expect(exportAgy({ nativeSessionId: 'c1' }, () => join(tmpdir(), 'volant-no-such.jsonl'))).toMatchObject({ error: expect.any(String) });
     expect(userText('no tags')).toBe('no tags');
     expect(readFileSync(RECORDED, 'utf8')).not.toMatch(/@gmail|Users\\\\Jon/);
+  });
+});
+
+describe('the step shape audit', () => {
+  it('reads or ignores every step type of the recorded conversation and ERROR_MESSAGE (agy 1.5.16), and no type is both', () => {
+    const read = readSteps(RECORDED);
+    const types = 'error' in read ? [] : read.steps.map((step) => step.type);
+
+    expect(types.length).toBeGreaterThan(0);
+    expect([...types, 'ERROR_MESSAGE'].filter((type) => !STEP_READ.has(type) && !Object.hasOwn(STEP_IGNORED, type))).toEqual([]);
+    expect([...STEP_READ].filter((type) => Object.hasOwn(STEP_IGNORED, type))).toEqual([]);
   });
 });

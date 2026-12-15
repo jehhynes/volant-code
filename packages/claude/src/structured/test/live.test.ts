@@ -150,6 +150,16 @@ describe('a structured leg followed through the holder', () => {
       expect(holder.writes.filter((line) => line['type'] === 'control_response')).toEqual([]);
     }
   });
+
+  it('answers a control request it does not handle at once with an error, logged at warn', async () => {
+    const { holder, sessions, warnings } = setup('multiturn');
+
+    await sessions.follow('s1', 'L1', holder.access(), true);
+    holder.emit({ type: 'control_request', request_id: 'r1', request: { subtype: 'elicitation', message: 'Pick one' } });
+    await tick();
+    expect(holder.writes.filter((line) => line['type'] === 'control_response')).toEqual([{ type: 'control_response', response: { subtype: 'error', request_id: 'r1', error: 'Unsupported control request subtype: elicitation' } }]);
+    expect(warnings).toContain('session s1: Claude sent control request elicitation, which Volant Code answers as unsupported');
+  });
   it("gives a roster read a structured session's state from its stream, and follows a live one no server follows yet", async () => {
     const { holder, sessions, input, send } = setup('multiturn');
     const live = await sessions.follow('s1', 'L1', holder.access(), true);

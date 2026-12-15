@@ -1,4 +1,5 @@
 import { findProgram, programResolver } from '@volant/core/program';
+import { cliVersion } from '@volant/core/shapes';
 import type { ProgramLookup } from '@volant/core/program';
 import type { Exec, HarnessDeclaration, Launch } from '@volant/domain/contract/harness';
 import type { HarnessValues } from '@volant/domain/contract/harness';
@@ -281,6 +282,7 @@ export class HarnessDetection {
       if (inputs !== inputsOf(this.deps.values(id))) continue;
 
       this.#results.set(id, result);
+      cliVersion(id, 'detection' in result ? result.detection.version : null);
 
       if (read === undefined || !harnessEnabled(this.deps.values(id)) || !LISTED.has(harnessStatus(true, result, declaration.program.minVersion))) break;
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIVITY_INPUT_CHARS, ANSWERED_UNSEEN, initializeAnswer, StreamReader, toolActivity, WITHDRAWN } from '../stream.js';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { ACTIVITY_INPUT_CHARS, ANSWERED_UNSEEN, initializeAnswer, STREAM_IGNORED, STREAM_READ, StreamReader, toolActivity, WITHDRAWN } from '../stream.js';
 import type { StreamChange } from '../stream.js';
 import { recorded, stdout } from './fixtures.js';
 import { PERMISSION_PROMPT } from '../../view.js';
@@ -483,5 +485,51 @@ describe('StreamReader running tool', () => {
     const { changes } = read('multiturn');
 
     expect(changes.filter((change) => change.type === 'block').map((change) => change.type === 'block' && change.text)).toEqual(['Hello there, friend.', 'The first word is "banana".', '1\n2\n3\n4', 'banana']);
+  });
+});
+
+/**
+ * The stdout shapes Claude Code 2.1.347 can send beyond the recorded runs, from the structured-JSON research
+ * (2026-12-15): add a shape here when a new CLI sends it, and read or ignore it.
+ */
+const DOCUMENTED = [
+  'system/task_progress',
+  'system/hook_progress',
+  'system/local_command_output',
+  'system/files_persisted',
+  'system/elicitation_complete',
+  'tool_progress',
+  'tool_use_summary',
+  'auth_status',
+  'prompt_suggestion',
+  'keep_alive',
+  'control_request/elicitation',
+  'control_request/request_user_dialog',
+  'control_request/hook_callback',
+  'control_request/mcp_message',
+];
+
+describe('the stream shape audit', () => {
+  it('reads or ignores every shape of the recorded runs and the documented ones, and no shape is both', () => {
+    const recordedShapes = readdirSync(join(import.meta.dirname, 'fixtures'))
+      .filter((file) => !file.includes('.transcript.'))
+      .flatMap((file) => read(file.replace(/\.jsonl$/, '')).changes.flatMap((change) => (change.type === 'unknown' ? [change.shape] : [])));
+    const documented = DOCUMENTED.filter((shape) => !STREAM_READ.has(shape) && !Object.hasOwn(STREAM_IGNORED, shape));
+
+    expect([...recordedShapes, ...documented]).toEqual([]);
+    expect([...STREAM_READ].filter((shape) => Object.hasOwn(STREAM_IGNORED, shape))).toEqual([]);
+  });
+
+  it('reports a line of an unknown shape, and a control request other than can_use_tool as unsupported', () => {
+    const reader = new StreamReader();
+
+    expect(reader.line(1, JSON.stringify({ type: 'system', subtype: 'brand_new', text: 'secret' }))).toEqual([{ type: 'unknown', shape: 'system/brand_new' }]);
+    expect(reader.line(2, JSON.stringify({ type: 'control_request', request_id: 'r1', request: { subtype: 'hook_callback' } }))).toEqual([{ type: 'unsupported', requestId: 'r1', subtype: 'hook_callback' }]);
+    expect(reader.line(3, JSON.stringify({ type: 'control_request', request_id: 'r2', request: { subtype: 'brand_new' } }))).toEqual([
+      { type: 'unknown', shape: 'control_request/brand_new' },
+      { type: 'unsupported', requestId: 'r2', subtype: 'brand_new' },
+    ]);
+    expect(reader.line(4, JSON.stringify({ type: 'result', subtype: 'error_brand_new', is_error: true }))[0]).toEqual({ type: 'unknown', shape: 'result/error_brand_new' });
+    expect(reader.open()).toEqual([]);
   });
 });
