@@ -1,5 +1,6 @@
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
-import { CLEAR_LINE, GUARD_POLL_MS, inputScreen, screenLines, screenState } from './input.js';
+import { screenLines } from '@volant/core/terminal/screenLines';
+import { CLEAR_LINE, GUARD_POLL_MS, inputScreen, screenState } from './input.js';
 import type { InputScreen, InterruptIo } from './input.js';
 
 /**

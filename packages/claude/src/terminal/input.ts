@@ -13,8 +13,9 @@ import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesse
  * once the transcript has it. A message the transcript does not confirm is settled from the screen: still in the input box, it is cleared from
  * there and not sent; gone from it, it was sent.
  */
-import headless from '@xterm/headless';
-import type { Line } from './screenReader.js';
+import { bracketedPaste, screenLines } from '@volant/core/terminal/screenLines';
+import { escapeOnce } from '@volant/core/terminal/escape';
+import type { InterruptIo } from '@volant/core/terminal/escape';
 import { imagePasted, typedText, unwrapPasted } from '../transcript/transcript.js';
 import type { TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 
@@ -301,49 +302,6 @@ export function inputScreen({ drawn, undimmed }: { drawn: readonly string[]; und
   return { menu: screenState.menu(plain), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(plain) };
 }
 
-/** Replays a snapshot and reads its visible rows: as drawn, and with dim cells blanked, which hides the input box's placeholder. */
-export async function screenLines(snapshot: { data: string; cols: number; rows: number }): Promise<{ drawn: string[]; undimmed: string[] }> {
-  const term = new headless.Terminal({ cols: snapshot.cols, rows: snapshot.rows, scrollback: snapshot.rows, allowProposedApi: true });
-
-  try {
-    await new Promise<void>((resolve) => term.write(snapshot.data, resolve));
-
-    const buffer = term.buffer.active;
-    const plain: string[] = [];
-    const undimmed: string[] = [];
-
-    for (let row = buffer.baseY; row < buffer.baseY + snapshot.rows; row++) {
-      const line = buffer.getLine(row) as unknown as (Line & { translateToString(trim: boolean): string }) | undefined;
-
-      if (line === undefined) {
-        plain.push('');
-        undimmed.push('');
-        continue;
-      }
-
-      plain.push(line.translateToString(true));
-
-      let text = '';
-
-      for (let x = 0; x < line.length; x++) {
-        const cell = line.getCell(x);
-
-        if (cell === undefined || cell.getWidth() === 0) {
-          continue;
-        }
-
-        text += cell.isDim() ? ' ' : cell.getChars() || ' ';
-      }
-
-      undimmed.push(text.trimEnd());
-    }
-
-    return { drawn: plain, undimmed };
-  } finally {
-    term.dispose();
-  }
-}
-
 /** The screen as a paste and its Enter see it. */
 export interface SubmitScreen {
   /** Text is in the input box and no menu is open. */
@@ -383,7 +341,7 @@ export interface SubmitOptions {
 export async function pasteAndSubmit(text: string, io: SubmitIo, options: SubmitOptions = {}): Promise<{ enterAt: number; enterAttempts: number; submitted: boolean }> {
   const { settleMs = PASTE_SETTLE_MS, echoMs = 1_000, checkMs = 400, quietMs = 10_000, attempts: max = 4, sentMs = SENT_POLL_MS } = options;
 
-  await io.write(`\u001b[200~${text}\u001b[201~`);
+  await io.write(bracketedPaste(text));
   await io.wait(settleMs);
 
   let screen = await io.read();
@@ -542,22 +500,8 @@ export function blockedBy(screen: InputScreen, keyAt: number | null, now: number
   return keyAt !== null && now - keyAt < TYPING_PAUSE_MS ? 'a key was typed in a terminal' : null;
 }
 
-/** How long an interrupt waits for Claude Code to stop saying "esc to interrupt" after its Esc. */
-export const INTERRUPT_WAIT_MS = 10_000;
-/** How many fresh screens an interrupt's Esc is tried on, since Claude Code's spinner redraws the screen between a read and a write. */
-export const INTERRUPT_TRIES = 10;
-
-/** What an interrupt reads, writes and holds: the session's screen, the holder's revision-checked write and the session's input lane. */
-export interface InterruptIo {
-  /** The visible screen, or null when the terminal host shows none. */
-  snapshot(): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null } | null>;
-  /** Writes only while the screen is still revision `rev`; rejects with `NotWritten` when nothing was written. */
-  write(data: string, rev: number): Promise<unknown>;
-  check(): string | null;
-  reserve(): Promise<Reservation>;
-  now(): number;
-  sleep(ms: number): Promise<void>;
-}
+export { INTERRUPT_TRIES, INTERRUPT_WAIT_MS } from '@volant/core/terminal/escape';
+export type { InterruptIo } from '@volant/core/terminal/escape';
 
 /**
  * Ends a terminal session's turn as Esc in its console does (Claude Code's `chat:cancel`): one Esc, under the session's input lane, written only on
@@ -565,74 +509,14 @@ export interface InterruptIo {
  * in a terminal in the last `TYPING_PAUSE_MS`. It never sends a second Esc, which on an empty box opens Rewind, and holds the lane until the screen
  * no longer says "esc to interrupt", so another interrupt finds no turn. Resolves why not, or null.
  */
-export async function interruptTurn(io: InterruptIo): Promise<string | null> {
-  const reservation = await io.reserve();
-
-  if ('refused' in reservation) {
-    return reservation.refused;
-  }
-
-  const read = async (): Promise<{ refused: string } | { rev: number; keyAt: number | null; screen: InputScreen }> => {
-    const why = reservation.current() ? io.check() : SUPERSEDED;
-    const snapshot = why === null ? await io.snapshot() : null;
-
-    return why !== null ? { refused: why } : snapshot === null ? { refused: 'The terminal host did not show the screen. Press Esc in the Console.' } : { rev: snapshot.rev, keyAt: snapshot.keyAt, screen: await readInputScreen(snapshot) };
-  };
-
-  try {
-    for (let tries = 1; ; tries++) {
-      const found = await read();
-
-      if ('refused' in found) {
-        return found.refused;
-      }
-
-      const { screen, keyAt } = found;
-      const why = screen.menu ? 'Claude Code shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : screen.draft !== '' ? 'The input box in the Console holds a draft. Press Esc there.' : keyAt !== null && io.now() - keyAt < TYPING_PAUSE_MS ? 'A key was just typed in the terminal. Try again in a moment.' : null;
-
-      if (why !== null) {
-        return why;
-      }
-
-      // A Stop may have taken the lane, or the session ended, while the screen was read.
-      const now = reservation.current() ? io.check() : SUPERSEDED;
-
-      if (now !== null) {
-        return now;
-      }
-
-      try {
-        await io.write('\u001b', found.rev);
-        break;
-      } catch (error) {
-        if (!(error instanceof NotWritten)) {
-          return `Whether Claude Code got the Esc is unknown: ${(error as Error).message}`;
-        }
-
-        if (tries >= INTERRUPT_TRIES) {
-          return 'Claude Code kept redrawing its screen, so no Esc was sent. Press Esc in the Console.';
-        }
-      }
-    }
-
-    for (const until = io.now() + INTERRUPT_WAIT_MS; io.now() < until; ) {
-      await io.sleep(GUARD_POLL_MS);
-
-      const found = await read();
-
-      if ('refused' in found) {
-        return found.refused;
-      }
-
-      if (!found.screen.turn) {
-        return null;
-      }
-    }
-
-    return `Claude Code still said "esc to interrupt" ${INTERRUPT_WAIT_MS / 1000} seconds after the Esc. Check the Console.`;
-  } finally {
-    reservation.release();
-  }
+export function interruptTurn(io: InterruptIo): Promise<string | null> {
+  return escapeOnce(io, {
+    program: 'Claude Code',
+    runningText: 'esc to interrupt',
+    read: readInputScreen,
+    refusal: (screen) => (screen.menu ? 'Claude Code shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : screen.draft !== '' ? 'The input box in the Console holds a draft. Press Esc there.' : null),
+    running: (screen) => screen.turn,
+  });
 }
 
 /**

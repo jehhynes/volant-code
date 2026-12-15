@@ -5,8 +5,8 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import { HeldResume } from './sessions/heldResume.js';
 import type { HeldResumePorts } from './sessions/heldResume.js';
-import { ClaudeStop } from './sessions/heldStop.js';
-import type { ClaudeStopPorts } from './sessions/heldStop.js';
+import { HeldStop } from '@volant/core/sessions/heldStop';
+import type { HeldStopPorts } from '@volant/core/sessions/heldStop';
 import { ClaudeSignals } from './sessions/signals.js';
 import type { ClaudeSignalPorts } from './sessions/signals.js';
 import { MarkerWatch } from './hooks/markerWatch.js';
@@ -128,7 +128,7 @@ export function claudeHarness(deps: {
   exec: Exec;
   settingsPath: string;
   held: Omit<HeldResumePorts, 'runner'>;
-  stops: Omit<ClaudeStopPorts, 'held'>;
+  stops: Omit<HeldStopPorts, 'held'>;
   signals: Omit<ClaudeSignalPorts, 'held' | 'transcripts'>;
   markers: Omit<MarkerWatchPorts, 'read'>;
   reports: ClaudeReportPorts;
@@ -184,7 +184,7 @@ export function claudeHarness(deps: {
   const switches = new ClaudeSwitch({ session: deps.stops.session, holder: holder.holder, sessions: streams, runner, launch: deps.held.launch, roster, send: (event) => deps.switches?.send(event), now: holder.now, sleep: holder.sleep, log });
 
   const reports = new ClaudeReports(deps.reports);
-  const stops = new ClaudeStop({
+  const stops = new HeldStop({
     ...deps.stops,
     held: runner,
     releaseRefusal: async (session) => (isStructured(session) && session.launchId != null ? input.releaseRefusal(session.id, session.launchId) : null),

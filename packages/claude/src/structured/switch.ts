@@ -3,7 +3,7 @@ import { backgroundCounts } from '@volant/domain/list/group';
 import type { HarnessRecord, Session, SessionMode } from '@volant/domain/model';
 import type { HolderAccess, HolderLookup, SessionEntry } from '@volant/holder';
 import type { SessionRunner } from '@volant/domain/contract/harness';
-import { INPUT_SETTLE_MS } from '../sessions/heldStop.js';
+import { INPUT_SETTLE_MS } from '@volant/core/sessions/heldStop';
 import { NO_PIPES, START_PROMPT_MS, showsStartPrompt } from '../sessions/codeMode.js';
 import { heldOf, heldRecord, withRecord } from '../sessions/record.js';
 import type { HeldRecord } from '../sessions/record.js';

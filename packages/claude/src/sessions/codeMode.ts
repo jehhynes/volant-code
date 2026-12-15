@@ -10,6 +10,7 @@ import type { PermissionMode, Session } from '@volant/domain/model';
 import { HolderError, processSystem } from '@volant/holder';
 import type { ProcessSystem } from '@volant/holder';
 import type { HolderAccess, HolderLookup, ProcessRow, SessionEntry, TerminalOwner } from '@volant/holder';
+import { heldActivity, stopHeld } from '@volant/core/sessions/heldHost';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 import { readMarkers } from '../hooks/install.js';
@@ -772,23 +773,7 @@ export class CodeModeRunner implements SessionRunner {
 
   /** The terminals attached to the held session and its last input; none when the holder does not hold it live. */
   async heldActivity(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt: number | null } | { error: string }> {
-    const found = await this.deps.holder(false);
-
-    if ('gone' in found) {
-      return { clients: 0, lastInputAt: null, lastOutputAt: null };
-    }
-
-    if ('error' in found) {
-      return found;
-    }
-
-    try {
-      const entry = (await found.holder.list()).find((one) => one.session === sessionId && one.exitedAt === null);
-
-      return { clients: entry?.clients ?? 0, lastInputAt: entry?.lastInputAt ?? null, lastOutputAt: entry?.lastOutputAt ?? null };
-    } catch (error) {
-      return { error: (error as Error).message };
-    }
+    return heldActivity(await this.deps.holder(false), sessionId);
   }
 
   /** The members of a session's last process tree still running: a pid listed with the same creation time, so a reused pid does not match. */
@@ -817,40 +802,7 @@ export class CodeModeRunner implements SessionRunner {
       return this.endLeftovers(target.lastTree);
     }
 
-    const found = await this.deps.holder(false);
-
-    if ('gone' in found) {
-      return null;
-    }
-
-    if ('error' in found) {
-      return found;
-    }
-
-    try {
-      await found.holder.kill(target.sessionId, target.launchId ?? undefined);
-
-      return null;
-    } catch (error) {
-      const message = (error as Error).message;
-
-      if (message === `No session ${target.sessionId} is held under launch ${target.launchId}.`) {
-        return this.otherLaunch(found.holder, target);
-      }
-
-      return message === `No session ${target.sessionId} is held.` ? null : { error: message };
-    }
-  }
-
-  /** Fails a stop while the holder runs the session's program under another launch than the stop's; nothing runs once it has exited. */
-  private async otherLaunch(holder: HolderAccess, target: SessionTarget): Promise<{ error: string } | null> {
-    try {
-      const runs = (await holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
-
-      return runs ? { error: `The terminal host runs session ${target.sessionId} under another launch than ${target.launchId}, so it was not stopped.` } : null;
-    } catch (error) {
-      return { error: (error as Error).message };
-    }
+    return stopHeld(await this.deps.holder(false), target);
   }
 
   private async endLeftovers(tree: Array<{ pid: number; created: string }>): Promise<{ error: string } | null> {

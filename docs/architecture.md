@@ -27,7 +27,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 |---|---|---|
 | `packages/shared` | `shared` | Browser-safe wire contracts: route/event declarations (`routes/`), schemas, `Registry<T>`, and shared types/descriptors. Imports no other workspace or Node module. |
 | `packages/domain` | `domain` | Pure domain model: types, settings/playbook parsing and rendering, report tools, state transitions, scheduler, link kinds, conversation rules, and plugin contracts (`contract/`). Imports only `shared` (no Node types, no route/event declarations). |
-| `packages/core` | `core` | Shared Node utilities: process runner, logging, Volant Code folder paths, server config, answer lock, icon assets, and a root entry re-exporting the source-plugin contract for external plugins. |
+| `packages/core` | `core` | Shared Node utilities: process runner, logging, Volant Code folder paths, server config, answer lock, icon assets, the mechanics two harnesses share (incremental JSON-lines reading, terminal snapshot rows and one-Esc interrupts, held resume, stop and release), and a root entry re-exporting the source-plugin contract for external plugins. |
 | `packages/claude`, `packages/codex` | `module` | Harness modules: runners, classifiers, conversation adapters, and hooks. |
 | `packages/github`, `packages/zoho` | `module` | Built-in ticket source (and GitHub code host / link kind) implementations. |
 | `packages/holder` | `holder` | Persistent program host: pseudo-terminals (with `node-pty`) and pipe programs, and the native-free client/protocol. |

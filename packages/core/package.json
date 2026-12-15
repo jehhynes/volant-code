@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "@volant/domain": "*",
+    "@xterm/headless": "6.0.0",
     "@volant/shared": "*"
   }
 }
