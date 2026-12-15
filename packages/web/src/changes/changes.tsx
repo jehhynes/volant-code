@@ -28,13 +28,17 @@ export interface ChangesView {
   readonly hideViewed: boolean;
   /** What the list and the tab compare, every change since the base until the operator picks another; it lasts until the page leaves the conversation. */
   readonly range: ChangeRange;
-  /** Whether the diffs ignore whitespace (`ws=ignore`). */
+  /** Whether the diffs ignore whitespace (`ws=ignore`) and blank lines (`ws=blank`). */
   readonly ignoreSpace: boolean;
+  readonly ignoreBlank: boolean;
+  /** Whether the diffs mark moved code, and whether a diff read says the range was too large to look for it. */
+  readonly markMoves: boolean;
+  readonly movesLarge: boolean;
   /** The picker of what to compare a commit or base with, open under the bar: the point chosen first and the picker's filter. */
   readonly compare: { readonly point: string; readonly query: string } | null;
 }
 
-export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, ignoreSpace: false, compare: null });
+export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, ignoreSpace: false, ignoreBlank: false, markMoves: true, movesLarge: false, compare: null });
 
 const STATUS_TITLES: Record<ChangeStatus, string> = { A: 'Added', M: 'Modified', D: 'Deleted', R: 'Renamed', U: 'Untracked', C: 'Conflict' };
 const STAGE_TITLES: Record<ChangeStage, string> = { committed: 'committed', staged: 'staged', working: 'unstaged', untracked: 'untracked' };
@@ -106,6 +110,8 @@ export interface ChangesBarHandlers {
   refresh(): void;
   layout(choice: 'auto' | 'split' | 'stacked'): void;
   whitespace(): void;
+  blankLines(): void;
+  moves(): void;
   commitDate(): void;
   /** The Compare picker closed, its filter changed, and a point was picked in it. */
   compareClose(): void;
@@ -423,12 +429,12 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
 }
 
 /**
- * View options, at the bar's end: Hide viewed files, Wrap long lines, Collapse all and Expand all, the layout, then Ignore whitespace and which
- * date commits show, and Refresh last, as the list reads itself again when the worktree's files change.
+ * View options, at the bar's end: Hide viewed files, Wrap long lines, Collapse all and Expand all, the layout, then Ignore whitespace, Ignore
+ * blank lines, Mark moved code and which date commits show, and Refresh last, as the list reads itself again when the worktree's files change.
  */
 function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean; close: () => void }): VNode {
   const handlers = ChangesBarHandlersContext.use();
-  // Refresh, Ignore whitespace and the commit dates close the menu; the rest leave it open to choose again.
+  // Refresh, the Compare choices and the commit dates close the menu; the rest leave it open to choose again.
   const then = (act: () => void) => () => {
     close();
     act();
@@ -452,6 +458,8 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
       {layout('stacked', 'Stacked')}
       <div class="menu-heading">Compare</div>
       {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace)}
+      {check('changes-blank-lines', then(handlers.blankLines), 'Ignore blank lines', changes.ignoreBlank)}
+      <MenuRow check="box" checked={changes.markMoves} action="changes-moves" label="Mark moved code" note={changes.movesLarge ? 'Not marked: change too large' : undefined} title={changes.movesLarge ? 'Moves not marked: change too large' : undefined} onClick={then(handlers.moves)} />
       {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, 'Unchecked, commits show their author dates, which a rebase or amend keeps')}
       <div class="menu-separator" role="separator"></div>
       <MenuRow action="changes-refresh" title="The list reads itself again when the worktree's files change" disabled={changes.loading} icon={`refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} label="Refresh" onClick={then(handlers.refresh)} />
@@ -475,7 +483,7 @@ export function ChangesBar({ changes, wrapped, tree }: { changes: ChangesView; w
   const handlers = ChangesBarHandlersContext.use();
   const goTo = useRef<HTMLButtonElement>(null);
   // View options' count: its settings on that hide content.
-  const hiding = (changes.hideViewed ? 1 : 0) + (changes.ignoreSpace ? 1 : 0);
+  const hiding = (changes.hideViewed ? 1 : 0) + (changes.ignoreSpace ? 1 : 0) + (changes.ignoreBlank ? 1 : 0) + (changes.markMoves ? 0 : 1);
 
   // A file shown over the diffs keeps only what applies to it: the chip, the way back, then the file viewer's head, as a file tab
   // shows it. The diffs' controls return with the diffs.

@@ -11,7 +11,7 @@ import type { ComparePoint } from './rangeModel.js';
 import { setUseCommitterDate, usesCommitterDate } from './commitDate.js';
 import { device } from '../shell/deviceStorage.js';
 import { quoteText } from '../files/fileView.js';
-import { LAYOUT_KEY } from '../files/wrapPreference.js';
+import { LAYOUT_KEY, MOVES_KEY, storedMoves } from '../files/wrapPreference.js';
 import { ALL_CHANGES, UNCOMMITTED, newChoices, openOf, pointName, sameRange } from '../files/repositoryModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import { newTabView, tabCommands } from '../files/repositoryTab.js';
@@ -23,8 +23,16 @@ import type { LineRange } from '../diff/types.js';
 interface ChangesTabView extends TabView {
   /** Whether the tab leaves out the files ticked viewed. */
   readonly hideViewed: boolean;
-  /** Whether the diffs ignore whitespace (`ws=ignore`). */
+  /** Whether the diffs ignore whitespace (`ws=ignore`) and blank lines (`ws=blank`). */
   readonly ignoreSpace: boolean;
+  readonly ignoreBlank: boolean;
+  /** Whether the diffs mark moved code, this device's choice. */
+  readonly markMoves: boolean;
+  /**
+   * The files whose only changes were ignored, by the content they had, collapsed once so one the operator expanded stays so, until what is
+   * ignored or the file changes.
+   */
+  readonly formattingSeen: ReadonlyMap<string, string>;
   /** The picker of what to compare a commit or base with, open under the bar: the point chosen first and the picker's filter. */
   readonly compare: { readonly point: string; readonly query: string } | null;
   /** The file the operator last went to in the diff, from a row or a line, for the route (route.ts); null for none. */
@@ -45,7 +53,7 @@ interface ChangesTabView extends TabView {
   readonly remoteTicks: ReadonlySet<string>;
 }
 
-const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false, jump: null, tickedTop: null, remoteTicks: new Set() });
+const newView = (): ChangesTabView => ({ ...newTabView(), hideViewed: false, ignoreSpace: false, ignoreBlank: false, markMoves: storedMoves(), formattingSeen: new Map(), compare: null, focusPath: null, collapsed: new Set(), viewedCollapsed: new Set(), largeSeen: new Set(), collapseViewed: false, jump: null, tickedTop: null, remoteTicks: new Set() });
 
 export interface ChangesDeps extends TabDeps {
   /** Shows the Changes tab, in the side column on a wide screen and in the conversation's strip on a narrower one. */
@@ -91,7 +99,24 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     return unseen.length === 0 ? now.collapsed : new Set([...now.collapsed, ...unseen.map((row) => row.path)]);
   };
   /** The diffs read for the rows, kept while the viewer mounts again, as when the tab is chosen again. */
-  const diffs = new DiffScheduler({ ...deps, rows: () => [...rows()], collapsed, ignoreSpace: () => slice.get().ignoreSpace });
+  const query = (): { ws?: string; moves?: string } => {
+    const { ignoreSpace, ignoreBlank, markMoves } = slice.get();
+    const ws = [...(ignoreSpace ? ['ignore'] : []), ...(ignoreBlank ? ['blank'] : [])].join(',');
+
+    return { ...(ws === '' ? {} : { ws }), ...(markMoves ? {} : { moves: '0' }) };
+  };
+  const diffs = new DiffScheduler({ ...deps, rows: () => [...rows()], collapsed, query });
+
+  // A file whose only changes are ignored collapses the first time its diff says so.
+  diffs.subscribe((answer) => {
+    const now = slice.get();
+
+    if (answer !== null && answer.content !== null && 'formatting' in answer.content && !now.formattingSeen.has(answer.path)) {
+      const hash = repository.get().list?.rows.find((row) => row.path === answer.path)?.hash ?? '';
+
+      update({ formattingSeen: new Map([...now.formattingSeen, [answer.path, hash]]), collapsed: set(now.collapsed, answer.path, true) });
+    }
+  });
 
   /** Collapses each binary, generated or large file the first time the list has it, so its diff is read only when it is expanded. */
   const collapseLarge = (): void => {
@@ -122,6 +147,13 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     const now = slice.get();
 
     update({ viewedCollapsed: set(now.viewedCollapsed, path, viewed), collapsed: set(now.collapsed, path, viewed), remoteTicks: set(now.remoteTicks, path, false), ...(viewed ? { tickedTop: { path } } : {}) });
+  };
+
+  /** Ignores whitespace or blank lines, or stops: the files collapsed for being formatting only expand, and are known again from their next read. */
+  const ignoring = (change: Pick<Partial<ChangesTabView>, 'ignoreSpace' | 'ignoreBlank'>): void => {
+    const now = slice.get();
+
+    update({ ...change, formattingSeen: new Map(), collapsed: new Set([...now.collapsed].filter((path) => !now.formattingSeen.has(path))) });
   };
 
   /** This branch's commits newest first. */
@@ -218,10 +250,10 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
     /** The tab as its strip and bar draw it: the repository's list and range, and the tab's own toggles. */
     tabView(): ChangesView {
       const { list, loading, error, for: shownFor, range, switching } = repository.get();
-      const { hideViewed, ignoreSpace, compare, open } = slice.get();
+      const { hideViewed, ignoreSpace, ignoreBlank, markMoves, compare, open } = slice.get();
 
       // Another worktree being read spins Refresh, as a read of this one does.
-      return { hideViewed, ignoreSpace, compare, tab: open, list, loading: loading || switching !== null, error, for: shownFor, range };
+      return { hideViewed, ignoreSpace, ignoreBlank, markMoves, movesLarge: markMoves && diffs.movesLarge(), compare, tab: open, list, loading: loading || switching !== null, error, for: shownFor, range };
     },
 
     /** The conversation changed: the diffs, the tab and its picker go. */
@@ -246,9 +278,16 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
      */
     listRead(): void {
       const list = repository.get().list;
+      const now = slice.get();
+      // A file collapsed as formatting only that changed since is read again, expanded, so a real change never stays hidden under that note.
+      const changed = new Set([...now.formattingSeen].filter(([path, hash]) => list?.rows.find((row) => row.path === path)?.hash !== hash).map(([path]) => path));
+
+      if (changed.size > 0) {
+        update({ formattingSeen: new Map([...now.formattingSeen].filter(([path]) => !changed.has(path))), collapsed: new Set([...now.collapsed].filter((path) => !changed.has(path))) });
+      }
 
       collapseLarge();
-      diffs.keep(new Set(list?.rows.map((row) => row.path) ?? []));
+      diffs.keep(new Set(list?.rows.map((row) => row.path).filter((path) => !changed.has(path)) ?? []));
       diffs.retry();
     },
 
@@ -341,7 +380,19 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     /** Every cached diff was read with the other mode; the diffs read them again for this one. */
     whitespace(): void {
-      update({ ignoreSpace: !slice.get().ignoreSpace });
+      ignoring({ ignoreSpace: !slice.get().ignoreSpace });
+    },
+
+    blankLines(): void {
+      ignoring({ ignoreBlank: !slice.get().ignoreBlank });
+    },
+
+    /** Mark moved code, this device's choice; the diffs are read again with or without their moved blocks. */
+    moves(): void {
+      const markMoves = !slice.get().markMoves;
+
+      device.write(MOVES_KEY, markMoves ? 'on' : 'off');
+      update({ markMoves });
     },
 
     refreshAll(): void {

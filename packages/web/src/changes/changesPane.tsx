@@ -44,6 +44,8 @@ export function ChangesPane({ changes, ticks, ports }: { changes: ChangesSlice; 
       refresh: changes.refreshAll,
       layout: choose(changes.layout),
       whitespace: changes.whitespace,
+      blankLines: changes.blankLines,
+      moves: changes.moves,
       commitDate: choose(changes.commitDate),
       compareClose: changes.compareClose,
       compareFilter: changes.compareFilter,

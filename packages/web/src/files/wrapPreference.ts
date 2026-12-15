@@ -31,6 +31,11 @@ export function storedLayout(): 'split' | 'stacked' | null {
   return kept === 'split' || kept === 'stacked' ? kept : null;
 }
 
+/** Whether the Changes tab's diffs mark moved code, kept as Wrap is: on unless this device turned it off. */
+export const MOVES_KEY = 'volant.diffMoves';
+
+export const storedMoves = (): boolean => device.read(MOVES_KEY) !== 'off';
+
 /** Where the diff's sides go: side by side, one above the other, or by the pane's width (`auto`, stacked and wrapped under {@link SPLIT_MIN_WIDTH}). */
 export type DiffLayout = 'auto' | 'split' | 'stacked';
 /** Whether long lines wrap: always, never, or only while `auto` stacks the sides. */

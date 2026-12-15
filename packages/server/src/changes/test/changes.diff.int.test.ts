@@ -184,6 +184,51 @@ describe('PageChanges.diff', gitTimeout, () => {
     expect((await changes.diff('p1', 'edited.md', null, null, null, 'all')).status).toBe(400);
   });
 
+  it('ignores blank lines when asked, alone or with whitespace', async () => {
+    const repo = makeRepo({ 'a.ts': 'one\ntwo\nthree\n' });
+
+    repo.write('a.ts', 'one\n\ntwo\n  three\n');
+
+    const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
+
+    expect((await changes.diff('p1', 'a.ts', '0', null, null, 'blank')).body).toMatchObject({ patch: expect.stringContaining('+  three') });
+    expect((await changes.diff('p1', 'a.ts', '0', null, null, 'blank')).body).not.toHaveProperty('same');
+    expect((await changes.diff('p1', 'a.ts', '0', null, null, 'ignore')).body).toMatchObject({ patch: expect.stringContaining('+\n') });
+    expect(await changes.diff('p1', 'a.ts', '0', null, null, 'ignore,blank')).toMatchObject({ status: 200, body: { patch: '', same: true } });
+    expect((await changes.diff('p1', 'a.ts', '0', null, null, 'ignore,')).status).toBe(400);
+  });
+
+  it("marks a row's moved blocks from one read of the whole range, an untracked file's included, unless moves is 0", async () => {
+    const block = 'export function total(rows) {\n  return rows.reduce((sum, row) => sum + row.amount, 0);\n}\n';
+    const repo = makeRepo({ 'src/old.ts': `// old\n${block}// end\n` });
+
+    repo.write('src/old.ts', '// old\n// end\n');
+    repo.write('src/new.ts', `// new\n${block}`);
+
+    let reads = 0;
+    const git: Git = (args, cwd, options) => ((reads += args.includes('-M') && args.includes('--src-prefix=a/') ? 1 : 0), nodeGit(args, cwd, options));
+    const changes = keyedChanges({ git, isPage: () => true, scope: () => scope(repo.root) });
+    const added = await changes.diff('p1', 'src/new.ts', '0');
+
+    expect(added.body).toMatchObject({ moves: [{ side: 'additions', start: 2, end: 4, to: { path: 'src/old.ts', start: 2, end: 4 } }] });
+    expect((await changes.diff('p1', 'src/old.ts')).body).toMatchObject({ moves: [{ side: 'deletions', start: 2, end: 4, to: { path: 'src/new.ts', start: 2, end: 4 } }] });
+    expect(reads).toBe(1);
+    expect((await changes.diff('p1', 'src/new.ts', '0', null, null, null, undefined, '0')).body).not.toHaveProperty('moves');
+    expect((await changes.diff('p1', 'src/new.ts', '0', null, null, null, undefined, '1')).status).toBe(400);
+  });
+
+  it('says the moves were not looked for when the whole range is too large, and still answers the diff', async () => {
+    const repo = makeRepo({ 'a.ts': 'one\n' });
+
+    repo.write('a.ts', 'two\n');
+
+    const git: Git = (args, cwd, options) => (args.includes('-M') && args.includes('--src-prefix=a/') ? Promise.resolve({ code: null, stdout: Buffer.alloc(0), stderr: '', tooLarge: true }) : nodeGit(args, cwd, options));
+    const reply = await keyedChanges({ git, isPage: () => true, scope: () => scope(repo.root) }).diff('p1', 'a.ts', '0');
+
+    expect(reply.body).toMatchObject({ patch: expect.stringContaining('+two'), movesLarge: true });
+    expect(reply.body).not.toHaveProperty('moves');
+  });
+
   it('answers the patch alone with its own ETag when sides is zero', async () => {
     const repo = busyRepo();
     const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });

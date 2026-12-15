@@ -276,6 +276,15 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
       // A collapsed file's header clicked, away from its controls: it expands.
       onHeader: (path) => changes.collapsed().has(path) && changes.setCollapsed(path, false),
       onSelect: (path, range) => changes.selectDiff(path, range),
+      // A moved block's other end: its file shows again when hidden as viewed, expands, and its line comes to the top.
+      onMove: (path, line, side) => {
+        if (!changes.rows().some((row) => row.path === path)) {
+          changes.openChanges(path);
+        }
+
+        changes.setCollapsed(path, false);
+        mount.scrollToLine(path, line, side);
+      },
     });
 
     changes.diffsMounted(rows);

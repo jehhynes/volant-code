@@ -591,7 +591,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Show commit dates as committed', 'Refresh']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Ignore blank lines', 'Mark moved code', 'Show commit dates as committed', 'Refresh']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
@@ -710,6 +710,121 @@ describe('the Changes tree', () => {
     await rendered();
     await fixture.flush();
     expect(diffs().at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0&ws=ignore');
+  });
+
+  it('collapses a file whose only changes are ignored, says so, and expands it when the ignoring stops', async () => {
+    fixture.diffExtra = (query) => (query.get('ws') === 'ignore,blank' ? { patch: '', same: true } : {});
+    await fixture.start();
+    await fixture.openTab();
+    await fixture.flush();
+
+    const choose = async (action: string) => {
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+      await rendered();
+      act(() => fixture.root.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click());
+      await rendered();
+      await fixture.flush();
+    };
+
+    fixture.collapses.length = 0;
+    await choose('changes-whitespace');
+    expect(fixture.collapses).toEqual([]);
+    await choose('changes-blank-lines');
+    expect(fixture.gets.at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0&ws=ignore%2Cblank');
+    expect(fixture.collapses).toEqual([['src/match/pool.ts', true]]);
+    expect(fixture.root.querySelector('[data-action="changes-more"]')!.getAttribute('aria-label')).toBe('View options, 2 on');
+    await choose('changes-blank-lines');
+    expect(fixture.collapses).toEqual([['src/match/pool.ts', true], ['src/match/pool.ts', false]]);
+  });
+
+  it('reads a formatting-only file again, expanded, once it changes', async () => {
+    let same = true;
+
+    fixture.diffExtra = (query) => (query.get('ws') === 'ignore,blank' && same ? { patch: '', same: true } : {});
+    await fixture.start();
+    await fixture.openTab();
+    await fixture.flush();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-blank-lines"]')!.click());
+    await rendered();
+    await fixture.flush();
+    fixture.collapses.length = 0;
+    same = false;
+    fixture.changesAnswers.push({ ...LIST, rows: [{ ...LIST.rows[0]!, hash: 'h-pool-2' }] });
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click());
+    await rendered();
+    await fixture.flush();
+    await fixture.flush();
+    expect(fixture.collapses).toEqual([['src/match/pool.ts', false]]);
+  });
+
+  it("reads a shown diff again when another file changes while moved code is marked, since its moved blocks may have", async () => {
+    const other = { ...LIST.rows[0]!, path: 'src/other.ts', hash: 'h-other' };
+    const poolReads = () => fixture.gets.filter((url) => url.startsWith('/v1/conversation/diff') && url.includes('pool.ts')).length;
+    const refresh = async (hash: string) => {
+      fixture.changesAnswers.push({ ...LIST, rows: [LIST.rows[0]!, { ...other, hash }] });
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+      await rendered();
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click());
+      await rendered();
+      await fixture.flush();
+      await fixture.flush();
+    };
+
+    fixture.changesAnswers.push({ ...LIST, rows: [LIST.rows[0]!, other] });
+    await fixture.start();
+    await fixture.openTab();
+    await fixture.flush();
+
+    const first = poolReads();
+
+    await refresh('h-other-2');
+    expect(poolReads()).toBe(first + 1);
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+    await rendered();
+    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-moves"]')!.click());
+    await rendered();
+    await fixture.flush();
+
+    const unmarked = poolReads();
+
+    await refresh('h-other-3');
+    expect(poolReads()).toBe(unmarked);
+  });
+
+  it('marks moved code until this device turns it off, reading the diffs again without it, and says when a change is too large', async () => {
+    fixture.diffExtra = (query) => (query.get('moves') === '0' ? {} : { movesLarge: true });
+    await fixture.start();
+    await fixture.openTab();
+    await fixture.flush();
+
+    const menu = async () => {
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+      await rendered();
+      return fixture.root.querySelector<HTMLElement>('[data-action="changes-moves"]')!;
+    };
+
+    const marked = await menu();
+
+    expect(marked.getAttribute('aria-checked')).toBe('true');
+    expect(marked.textContent).toContain('Not marked: change too large');
+    act(() => marked.click());
+    await rendered();
+    await fixture.flush();
+    expect(localStorage.getItem('volant.diffMoves')).toBe('off');
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/diff')).at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0&moves=0');
+    expect(fixture.root.querySelector('[data-action="changes-more"]')!.getAttribute('aria-label')).toBe('View options, 1 on');
+    const unmarked = await menu();
+
+    expect(unmarked.getAttribute('aria-checked')).toBe('false');
+    expect(unmarked.textContent).not.toContain('Not marked');
   });
 
   it('quotes the lines selected in a diff into the message, with the path, lines, side and revision', async () => {

@@ -93,8 +93,19 @@ export interface DiffData {
   tooLarge: 'sides' | 'patch' | null;
   /** True for the patch alone, asked for with `sides=0`: the sides are read with a full `diff` when an unchanged region is expanded. */
   partial?: true;
-  /** Asked for with `ws=ignore`, and the file differs only in whitespace: the patch is empty. */
+  /** Asked for with `ws`, and the file differs only in whitespace or blank lines: the patch is empty. */
   same?: true;
+  /** The row's moved blocks, left out when it has none or `moves` was `0`; `movesLarge` when the range was too large to look for them. */
+  moves?: readonly MovedBlock[];
+  movesLarge?: true;
+}
+
+/** A moved block on one side of a row's diff, its first and last line, and the other end: the row it went to or came from and its lines there. */
+export interface MovedBlock {
+  readonly side: 'deletions' | 'additions';
+  readonly start: number;
+  readonly end: number;
+  readonly to: { readonly path: string; readonly start: number; readonly end: number };
 }
 
 /** The `file` answer: a file read whole, on disk or at the base. */
@@ -187,7 +198,7 @@ export const RANGE_EXPECTED = 'Expected from base, upstream, auto, HEAD or a com
 
 export const BASE_QUERY_EXPECTED = 'Expected base as a branch git names, such as origin/develop.';
 
-export const DIFF_EXPECTED = 'Expected a path relative to the worktree, sides 0 or 1, and ws ignore or none.';
+export const DIFF_EXPECTED = 'Expected a path relative to the worktree, sides 0 or 1, ws ignore, blank, both or none, and moves 0 or none.';
 
 export const FILE_EXPECTED = 'Expected a path relative to the worktree and a side, disk or base.';
 
@@ -255,15 +266,20 @@ export type DiffQuery = Range & Worktree & {
   path: string;
   /** `0` for the patch alone. */
   sides?: string;
-  /** `ignore` to ignore whitespace. */
+  /** `ignore` to ignore whitespace, `blank` blank lines, `ignore,blank` both. */
   ws?: string;
+  /** `0` to leave the moved blocks out. */
+  moves?: string;
 };
+
+const span = { start: integerSchema, end: integerSchema };
+const movedBlock = viewOf<MovedBlock>({ side: oneOf('deletions', 'additions'), ...span, to: viewOf<MovedBlock['to']>({ path: text, ...span }) });
 
 /** `GET diff`: one change row's patch, and both its sides unless `sides` is `0`. 404 for a path that is no row. */
 export const DIFF: Route<DiffQuery, DiffData, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}diff`,
-  input: expecting(DIFF_EXPECTED, objectOf<DiffQuery>({ wt: text, path: text, sides: optionalText, from: optionalText, to: optionalText, ws: optionalText })),
+  input: expecting(DIFF_EXPECTED, objectOf<DiffQuery>({ wt: text, path: text, sides: optionalText, from: optionalText, to: optionalText, ws: optionalText, moves: optionalText })),
   response: viewOf<DiffData>({
     path: text,
     from: optionalText,
@@ -275,6 +291,8 @@ export const DIFF: Route<DiffQuery, DiffData, 'GET'> = {
     tooLarge: nullOr(oneOf('sides', 'patch')),
     partial: absentOr(trueSchema),
     same: absentOr(trueSchema),
+    moves: absentOr(arrayOf(movedBlock)),
+    movesLarge: absentOr(trueSchema),
   }),
   access: page,
   timeoutMs: READ_MS,

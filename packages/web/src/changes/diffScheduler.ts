@@ -29,7 +29,7 @@ export function diffNote(entry: DiffEntry | undefined, local = true): string | n
   }
 
   if (entry.data.same === true) {
-    return 'Only whitespace changes.';
+    return 'Only whitespace or blank lines change.';
   }
 
   return entry.data.tooLarge === 'patch' || entry.data.patch === null ? `This change is too large to show here.${local ? ' Open it in VS Code.' : ''}` : null;
@@ -46,6 +46,17 @@ function fromRef(list: ChangesList): string {
 /** What a file's diff is read against, for the key a cached diff is kept by: the range's start, and its end when that is a commit. */
 export function listRef(list: ChangesList | null): string | null {
   return list === null ? null : list.to === 'worktree' ? fromRef(list) : `${fromRef(list)}..${list.to === 'HEAD' ? list.head : list.to}`;
+}
+
+/** A short hash of text (FNV-1a), which a cache key holds in place of the text. */
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+
+  for (let index = 0; index < text.length; index++) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+  }
+
+  return (hash >>> 0).toString(16);
 }
 
 /** A file's diff the Changes tab holds: what it was read for, its ETag, how many characters it holds and whether its sides were read too. */
@@ -66,8 +77,8 @@ export interface DiffSchedulerDeps {
   rows(): ChangeRow[];
   /** The files collapsed to their header, whose diffs are not read. */
   collapsed(): ReadonlySet<string>;
-  /** Whether the diffs ignore whitespace (`ws=ignore`). */
-  ignoreSpace(): boolean;
+  /** What every diff read asks for beyond its row: what it ignores (`ws`) and whether its moved blocks are left out (`moves`). */
+  query(): { ws?: string; moves?: string };
   /** Whether the page is this computer's, which can open VS Code. */
   local(): boolean;
 }
@@ -128,16 +139,22 @@ export class DiffScheduler {
     }
   }
 
-  /** The diffs' ignore-whitespace query, part of every diff read and of the key a cached diff is kept by. */
-  #ws(): { ws?: string } {
-    return this.deps.ignoreSpace() ? { ws: 'ignore' } : {};
+  /** Whether a diff held was read with the range too large to look for moved blocks. */
+  movesLarge(): boolean {
+    return [...this.#cached.values()].some((cached) => cached.content !== null && 'data' in cached.content && cached.content.data.movesLarge === true);
   }
 
-  /** What a cached diff was read against: the list's range, and whether whitespace was ignored. */
+  /**
+   * What a cached diff was read against: the list's range, and the diffs' query; with moved code marked, every row's content too, since a
+   * file's moved blocks depend on the files they came from or went to.
+   */
   #ref(): string | null {
-    const ref = listRef(this.deps.repository.get().list);
+    const list = this.deps.repository.get().list;
+    const ref = listRef(list);
+    const { ws = '', moves = '' } = this.deps.query();
+    const contents = moves === '0' ? '' : ` ${fingerprint(list?.rows.map((row) => `${row.path}\0${row.hash}`).join('\n') ?? '')}`;
 
-    return ref === null ? null : `${ref}${this.deps.ignoreSpace() ? ' ws' : ''}`;
+    return ref === null ? null : `${ref} ${ws} ${moves}${contents}`;
   }
 
   /**
@@ -205,7 +222,7 @@ export class DiffScheduler {
     let next: CachedDiff | null = null;
     let failed = false;
 
-    const answered = await readRoute(this.deps.requests, model.routes.diff, pageKey, { wt, path: row.path, sides: '0', ...rangeQuery(model.get().range, model.get().base), ...this.#ws() }, cached?.etag ?? null);
+    const answered = await readRoute(this.deps.requests, model.routes.diff, pageKey, { wt, path: row.path, sides: '0', ...rangeQuery(model.get().range, model.get().base), ...this.deps.query() }, cached?.etag ?? null);
 
     if ('unchanged' in answered) {
       // Only a cached diff's ETag is sent, so an unchanged answer keeps it.
@@ -214,7 +231,7 @@ export class DiffScheduler {
       const data = answered.value;
       const note = diffNote({ state: 'ok', data, version: '' }, this.deps.local());
 
-      next = { key, etag: answered.etag, content: note === null ? { data } : { note }, chars: data.patch?.length ?? 0, hydrated: false };
+      next = { key, etag: answered.etag, content: note === null ? { data } : data.same === true ? { note, formatting: true } : { note }, chars: data.patch?.length ?? 0, hydrated: false };
     } else {
       if (model.staleBack(answered.failed.body, generation)) {
         this.#release(row.path, token);
@@ -276,7 +293,7 @@ export class DiffScheduler {
       return null;
     }
 
-    const answered = await readRoute(this.deps.requests, model.routes.diff, key, { wt, path, ...rangeQuery(model.get().range, model.get().base), ...this.#ws() });
+    const answered = await readRoute(this.deps.requests, model.routes.diff, key, { wt, path, ...rangeQuery(model.get().range, model.get().base), ...this.deps.query() });
 
     if (!('value' in answered)) {
       if ('failed' in answered) {

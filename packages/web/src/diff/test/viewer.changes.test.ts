@@ -321,6 +321,44 @@ describe('mountChanges', () => {
     expect(suffix(-1)).toBe('+3 · −1');
   });
 
+  it("opens each moved block with a row that goes to its other end, and counts the moved lines in the file's header", () => {
+    const onMove = vi.fn();
+    const mount = mountChanges(document.createElement('div'), [row('b.ts'), row('c.ts')], { layout: 'split', wrap: false, loadSides: async () => null, onMove });
+    const view = views.at(-1)!;
+    const moves = [
+      { side: 'additions' as const, start: 1, end: 3, to: { path: 'a.ts', start: 10, end: 12 } },
+      { side: 'deletions' as const, start: 2, end: 2, to: { path: 'c.ts', start: 7, end: 7 } },
+    ];
+
+    mount.setRow('b.ts', { data: { path: 'b.ts', status: 'M', patch, old: null, new: null, binary: false, tooLarge: null, partial: true, moves } });
+
+    const item = view.updates.at(-1)!;
+    const render = view.options['renderAnnotation'] as (annotation: { side: string; lineNumber: number }, diff: unknown) => HTMLElement | undefined;
+
+    // Pierre draws an annotation under its line, so each row sits under the line before its block, line 0 being above the first hunk.
+    expect(item.annotations).toEqual([
+      { side: 'additions', lineNumber: 0 },
+      { side: 'deletions', lineNumber: 1 },
+    ]);
+    expect(render({ side: 'additions', lineNumber: 0 }, item.fileDiff)!.textContent).toBe('Moved from a.ts:10–12');
+    expect(render({ side: 'deletions', lineNumber: 1 }, item.fileDiff)!.textContent).toBe('Moved to c.ts:7');
+    expect(render({ side: 'additions', lineNumber: 1 }, item.fileDiff)).toBeUndefined();
+    render({ side: 'additions', lineNumber: 0 }, item.fileDiff)!.querySelector('button')!.click();
+    expect(onMove).toHaveBeenCalledWith('a.ts', 10, 'deletions');
+    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element)(item.fileDiff).textContent).toBe('⇄ 4 moved');
+
+    mount.setRow('c.ts', { data: { path: 'c.ts', status: 'M', patch: patch.replaceAll('b.ts', 'c.ts'), old: null, new: null, binary: false, tooLarge: null, partial: true } });
+    expect(view.updates.at(-1)!.annotations).toBeUndefined();
+    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element | null)(view.updates.at(-1)!.fileDiff)).toBeNull();
+  });
+
+  it("says a formatting-only file's counts and that it is formatting only in its header", () => {
+    const { mount, view } = mounted();
+
+    mount.setRow('a.ts', { note: 'Only whitespace or blank lines change.', formatting: true });
+    expect((view.options['renderHeaderFilenameSuffix'] as (diff: unknown) => Element)(view.updates.at(-1)!.fileDiff).textContent).toBe('+3 · −1 · Formatting only');
+  });
+
   it('names each change\'s first line among a drawn diff\'s hunk starts', () => {
     const { mount, view } = mounted();
 

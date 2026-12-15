@@ -124,6 +124,8 @@ export function repositoryFixtures() {
   let viewedGates: Array<Promise<void> | undefined>;
   /** The search route's next answers, each waiting on its gate. */
   let searchAnswers: Array<{ body: unknown; gate?: Promise<void> }>;
+  /** What the diff route's answers add to the one diff it gives, by each read's query. */
+  let diffExtra: (query: URLSearchParams) => Record<string, unknown>;
   let pages: Array<{ close(): void }>;
   let viewer: Parameters<DiffModule['mountChanges']>[2] | null = null;
   let stackGates: Array<Promise<void> | undefined> = [];
@@ -172,6 +174,7 @@ export function repositoryFixtures() {
     changesGates = [];
     viewedGates = [];
     searchAnswers = [];
+    diffExtra = () => ({});
     stackGates = [];
     pages = [];
   });
@@ -289,7 +292,7 @@ export function repositoryFixtures() {
       }
 
       if (url.startsWith('/v1/conversation/diff')) {
-        return json({ path: 'src/match/pool.ts', status: 'M', patch: 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-const a = 1;\n+const a = 2;\n keep();\n', old: null, new: null, binary: false, tooLarge: null, partial: true });
+        return json({ path: 'src/match/pool.ts', status: 'M', patch: 'diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-const a = 1;\n+const a = 2;\n keep();\n', old: null, new: null, binary: false, tooLarge: null, partial: true, ...diffExtra(new URLSearchParams(url.slice(url.indexOf('?')))) });
       }
 
       if (url.startsWith('/v1/conversation/local-file?')) {
@@ -360,6 +363,7 @@ export function repositoryFixtures() {
     get changesGates() { return changesGates; },
     get viewedGates() { return viewedGates; },
     get searchAnswers() { return searchAnswers; },
+    set diffExtra(value: typeof diffExtra) { diffExtra = value; },
     get root() { return root; }, set root(value: typeof root) { root = value; },
     get gets() { return gets; }, set gets(value: typeof gets) { gets = value; },
     get addresses() { return addresses; },

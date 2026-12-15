@@ -171,10 +171,11 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
 
     const reply = await changes.diff('p1', 'edited.md', '0');
 
-    // The patch is read now, so it has what is on disk now; the list's read is checked for the refs and this path's stages alone.
+    // The patch is read now, so it has what is on disk now; the list's read is checked for the refs and this path's stages alone. The first
+    // diff also reads the whole range once, for its moved blocks.
     expect((reply.body as { patch: string }).patch).toContain('+edited after the list');
     expect(reads()).toBe(0);
-    expect(calls.map((args) => args.slice(0, 2).join(' ')).sort()).toEqual(['diff --no-ext-diff', 'for-each-ref --format=%(refname)%00%(objectname)%00%(upstream)%00%(symref)', 'status --porcelain=v2', 'symbolic-ref -q']);
+    expect(calls.map((args) => args.slice(0, 2).join(' ')).sort()).toEqual(['diff --no-ext-diff', 'diff --no-ext-diff', 'for-each-ref --format=%(refname)%00%(objectname)%00%(upstream)%00%(symref)', 'status --porcelain=v2', 'symbolic-ref -q']);
     // Only the refs the list's stamp names, never every branch.
     expect(calls.find((args) => args[0] === 'for-each-ref')!.slice(2)).not.toContain('refs/remotes');
     expect(calls.find((args) => args[0] === 'status')!.slice(-2)).toEqual(['--', 'edited.md']);

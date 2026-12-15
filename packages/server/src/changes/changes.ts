@@ -14,6 +14,8 @@ import type { TabsTarget } from '../access/tabsTarget.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/routeHandler.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@volant/shared/routes/changeRoutes';
 import type { ViewedTick } from '@volant/shared/routes/changeRoutes';
+import { addedFile, changedLines, findMoves } from './moves.js';
+import type { Move } from './moves.js';
 import { NO_BASES, readNamedRefs, readRefs, refStamp, resolveBase, resolveUpstream } from './baseRef.js';
 import type { Bases, BaseSource, RefTable, ResolvedUpstream, UpstreamState } from './baseRef.js';
 
@@ -672,8 +674,17 @@ export interface DiffView {
   tooLarge: 'sides' | 'patch' | null;
   /** True when the sides were not asked for (`readDiff`'s `withSides` false): the patch alone, its unchanged lines read only on request. */
   partial?: true;
-  /** Read ignoring whitespace (`ws=ignore`) and the file differs only in whitespace: the patch is empty. */
+  /** Read ignoring whitespace or blank lines (`ws`) and the file differs only in those: the patch is empty. */
   same?: true;
+  /** The row's moved blocks (`readMoves`), left out when it has none; `movesLarge` when the range was too large to look for them. */
+  moves?: Move[];
+  movesLarge?: true;
+}
+
+/** What a diff read ignores: whitespace (`-w`) and blank lines (`--ignore-blank-lines`). */
+export interface Ignoring {
+  space?: boolean;
+  blank?: boolean;
 }
 
 const DIFF_ARGS = ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/'];
@@ -705,7 +716,7 @@ const BINARY_PATCH = /^(Binary files .* differ|GIT binary patch)$/m;
  * `<commit>:<path>` at a commit of the range `readChanges` checked, and a disk-side path by real path inside the worktree. Without the sides no side is read:
  * a binary file is known by git's numstat or its patch's binary line.
  */
-export async function readDiff(changes: WorktreeChanges, path: string, git: Git = nodeGit, withSides = true, ignoreSpace = false): Promise<DiffView | null> {
+export async function readDiff(changes: WorktreeChanges, path: string, git: Git = nodeGit, withSides = true, ignoring: Ignoring = {}): Promise<DiffView | null> {
   const row = changes.view.rows.find((one) => one.path === path);
   const sides = changes.sides.get(path);
 
@@ -715,12 +726,13 @@ export async function readDiff(changes: WorktreeChanges, path: string, git: Git 
 
   const base: DiffView = { path, ...(row.from === undefined ? {} : { from: row.from }), status: row.status, patch: null, old: null, new: null, binary: false, tooLarge: null, ...(withSides ? {} : { partial: true as const }) };
   const paths = [...new Set([sides.original?.path, sides.modified?.path].filter((one): one is string => one !== undefined))];
-  const args = ignoreSpace ? [...DIFF_ARGS, '-w'] : DIFF_ARGS;
+  const ignoreSpace = ignoring.space === true || ignoring.blank === true;
+  const args = [...DIFF_ARGS, ...(ignoring.space === true ? ['-w'] : []), ...(ignoring.blank === true ? ['--ignore-blank-lines'] : [])];
   const patchRead = () =>
     sides.untracked
       ? git([...args, '--no-index', '--', '/dev/null', path], changes.root, { maxBytes: PATCH_MAX_BYTES })
       : git([...args, '-M1%', changes.ref, ...(changes.to === null ? [] : [changes.to]), '--', ...paths], changes.root, { maxBytes: PATCH_MAX_BYTES });
-  // Ignoring whitespace, a file that differs only in whitespace has an empty patch, said so rather than shown as unreadable.
+  // Ignoring whitespace or blank lines, a file that differs only in those has an empty patch, said so rather than shown as unreadable.
   const sameIgnoringSpace = (patch: GitResult) => ignoreSpace && (patch.code === 0 || (sides.untracked && patch.code === 1)) && patch.stdout.length === 0 && !patch.tooLarge;
 
   if (!withSides) {
@@ -780,6 +792,41 @@ export async function readDiff(changes: WorktreeChanges, path: string, git: Git 
   }
 
   return { ...base, patch: patch.stdout.toString('utf8'), old: old?.toString('utf8') ?? null, new: now?.toString('utf8') ?? null };
+}
+
+/** The most bytes of the whole range's patch and its untracked files {@link readMoves} reads; past it no move is marked. */
+export const MOVES_MAX_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Each row's moved blocks by its path (`findMoves`), from one `git diff -M` over the whole range, as the list pairs renames, with each untracked
+ * text file's lines added; `large` when they pass {@link MOVES_MAX_BYTES}, and none when git cannot read the range.
+ */
+export async function readMoves(changes: WorktreeChanges, git: Git = nodeGit): Promise<Map<string, Move[]> | 'large'> {
+  const patch = await git([...DIFF_ARGS, '-M', changes.ref, ...(changes.to === null ? [] : [changes.to])], changes.root, { maxBytes: MOVES_MAX_BYTES });
+
+  if (patch.tooLarge) {
+    return 'large';
+  }
+
+  const files = patch.code === 0 ? changedLines(patch.stdout.toString('utf8')) : [];
+  let bytes = patch.stdout.length;
+
+  for (const [path, row] of changes.sides) {
+    const real = row.untracked ? await fileInside(changes.root, path) : null;
+    const read = real === null ? null : await readCapped(real, SIDE_MAX_BYTES);
+
+    if (read instanceof Buffer && !looksBinary(read)) {
+      bytes += read.length;
+
+      if (bytes > MOVES_MAX_BYTES) {
+        return 'large';
+      }
+
+      files.push(addedFile(path, read.toString('utf8')));
+    }
+  }
+
+  return findMoves(files);
 }
 
 /** A `viewed` tick's answer. */
@@ -1065,6 +1112,16 @@ export class PageChanges {
    */
   readonly #reads = new Map<string, { scopeGen: number; cwd: string; workItemId: number | null; range: string; bases: string; read: Promise<WorktreeChanges | { error: string; stale?: true }> }>();
 
+  /** Each read's moved blocks, read once for all its diffs the first time one asks. */
+  readonly #moves = new WeakMap<WorktreeChanges, Promise<Map<string, Move[]> | 'large'>>();
+
+  #movesOf(changes: WorktreeChanges): Promise<Map<string, Move[]> | 'large'> {
+    const read = this.#moves.get(changes) ?? readMoves(changes, this.deps.git);
+
+    this.#moves.set(changes, read);
+    return read;
+  }
+
   #keep(key: string, scope: TabsTarget, range: ChangeRange, bases: Bases, read: Promise<WorktreeChanges | { error: string; stale?: true }>): void {
     this.#reads.delete(key);
     this.#reads.set(key, { scopeGen: scope.scopeGen, cwd: scope.folder, workItemId: scope.workItemId, range: `${range.from} ${range.to}`, bases: basesKey(bases), read });
@@ -1152,12 +1209,15 @@ export class PageChanges {
   }
 
   /**
-   * `GET /v1/conversation/diff?pageKey=<page key>&path=<path>[&sides=0][&from=<point>][&to=<point>][&ws=ignore]`: one change row's `DiffView`, for a path
-   * that is one of the selected conversation's change rows in the range now, with both sides, or with `sides` `0` the patch alone. 400 for a
-   * path that is not a plain relative one or another `sides`, `from` or `to`, 404 for one that is no row.
+   * `GET /v1/conversation/diff?pageKey=<page key>&path=<path>[&sides=0][&from=<point>][&to=<point>][&ws=ignore|blank|ignore,blank][&moves=0]`: one
+   * change row's `DiffView`, for a path that is one of the selected conversation's change rows in the range now, with both sides, or with `sides`
+   * `0` the patch alone; `ws` ignores whitespace, blank lines or both, and `moves` `0` leaves its moved blocks out. 400 for a path that is not a
+   * plain relative one or another `sides`, `from`, `to`, `ws` or `moves`, 404 for one that is no row.
    */
-  async diff(scope: TabsTarget, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null, bases: Bases = NO_BASES): Promise<RouteReply<DiffView>> {
-    if (!relativePath(path) || (sides !== null && sides !== '0' && sides !== '1') || (ws !== null && ws !== 'ignore')) {
+  async diff(scope: TabsTarget, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null, bases: Bases = NO_BASES, moves: unknown = null): Promise<RouteReply<DiffView>> {
+    const ignoring = ws === null ? [] : typeof ws === 'string' ? ws.split(',') : [''];
+
+    if (!relativePath(path) || (sides !== null && sides !== '0' && sides !== '1') || !ignoring.every((one) => one === 'ignore' || one === 'blank') || (moves !== null && moves !== '0')) {
       return { status: 400, body: { error: DIFF_EXPECTED } };
     }
 
@@ -1178,9 +1238,16 @@ export class PageChanges {
             return null;
           }
 
-          const view = await readDiff(changes, path, this.deps.git, sides !== '0', ws === 'ignore');
+          const view = await readDiff(changes, path, this.deps.git, sides !== '0', { space: ignoring.includes('ignore'), blank: ignoring.includes('blank') });
 
-          return kept && view !== null && view.patch === null && !view.binary && view.tooLarge === null ? null : view;
+          if (view === null || (kept && view.patch === null && !view.binary && view.tooLarge === null)) {
+            return null;
+          }
+
+          const found = moves === '0' ? null : await this.#movesOf(changes);
+          const own = found === null || found === 'large' ? [] : (found.get(path) ?? []);
+
+          return { ...view, ...(own.length === 0 ? {} : { moves: own }), ...(found === 'large' ? { movesLarge: true as const } : {}) };
         },
         (changes) => {
           const row = changes.sides.get(path);

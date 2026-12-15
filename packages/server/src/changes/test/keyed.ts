@@ -59,7 +59,7 @@ export function keyedChanges(deps: PageChangesDeps & Scopes & { sources?: BaseSo
 
   return {
     changes: (key: string, from?: unknown, to?: unknown, wt?: string) => call<Answer<PageChanges['changes']>>(CHANGES, key, { from, to, wt }),
-    diff: (key: string, path: unknown, sides?: unknown, from?: unknown, to?: unknown, ws?: unknown, wt?: string) => call<Answer<PageChanges['diff']>>(DIFF, key, { path, sides, from, to, ws, wt }),
+    diff: (key: string, path: unknown, sides?: unknown, from?: unknown, to?: unknown, ws?: unknown, wt?: string, moves?: unknown) => call<Answer<PageChanges['diff']>>(DIFF, key, { path, sides, from, to, ws, wt, moves }),
     file: (key: string, path: unknown, side: unknown, from?: unknown, to?: unknown, wt?: string) => call<Answer<PageChanges['file']>>(FILE, key, { path, side, from, to, wt }),
     fileRaw: (key: string, path: unknown, side: unknown, from?: unknown, to?: unknown, wt?: string) => call<Answer<PageChanges['fileRaw']>>(FILE_RAW, key, { path, side, from, to, wt }),
     viewedCommand: ({ pageKey, ...tick }: Omit<ViewedTick, 'wt'> & { wt?: string; pageKey: string }) => call<Ticked>(MARK_VIEWED, pageKey, tick),

@@ -157,6 +157,14 @@
 @container (max-width: 599px) { .diff-viewed-label { display: none; } }
 /* A placeholder's counts and state after its name give way first, so the name keeps the header's room. */
 .vc-loading { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A diff's moved lines after its name, giving way as a placeholder's counts do; the row that opens each moved block, under the line before it,
+   with the other end's path and lines as a link. */
+.vc-moved { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vc-muted); }
+.diff-move { display: flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); border-block: var(--vc-hairline) solid var(--vc-border); background: var(--vc-content); color: var(--vc-muted); font-family: var(--vc-font); font-size: var(--vc-text-secondary); white-space: nowrap;
+  & .diff-move-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; border: none; background: none; color: var(--vc-link); font: inherit; font-family: var(--vc-code-font); cursor: pointer;
+    @media (hover: hover) { &:hover { text-decoration: underline; } }
+  }
+}
 /* A file's collapse chevron, before its name; a collapsed file's header expands it too. */
 .diff-chevron { display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, calc(var(--vc-space) * 5)); height: var(--vc-target, calc(var(--vc-space) * 5)); margin-right: calc(var(--vc-space) * 0.5); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer; pointer-events: auto;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }

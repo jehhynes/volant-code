@@ -91,7 +91,7 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
 
   return [
     itemRoute(CHANGES, async ({ from, to }, target) => changes.changes(target, from ?? null, to ?? null, await item(target))),
-    itemRoute(DIFF, async ({ path, sides, from, to, ws }, target) => changes.diff(target, path, sides ?? null, from ?? null, to ?? null, ws ?? null, await item(target))),
+    itemRoute(DIFF, async ({ path, sides, from, to, ws, moves }, target) => changes.diff(target, path, sides ?? null, from ?? null, to ?? null, ws ?? null, await item(target), moves ?? null)),
     itemRoute(FILE, async ({ path, side, from, to }, target) => changes.file(target, path, side, from ?? null, to ?? null, await item(target))),
     handleFileRoute(FILE_RAW, async (input, scope) => fileRaw(input, itemTarget(scope, input.wt), item)),
     itemRoute(STACK, async ({ refresh }, target) => stack.stack(target, refresh ?? null, await item(target))),
@@ -102,7 +102,7 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
       refused: (why, { key }, { opId }) => changes.remember(key, opId, why),
     }),
     browseRoute(BROWSE_CHANGES, browse, async (input, target) => browsing(target, input, (bases) => changes.changes(target, input.from ?? null, input.to ?? null, bases))),
-    browseRoute(BROWSE_DIFF, browse, async (input, target) => browsing(target, input, (bases) => changes.diff(target, input.path, input.sides ?? null, input.from ?? null, input.to ?? null, input.ws ?? null, bases))),
+    browseRoute(BROWSE_DIFF, browse, async (input, target) => browsing(target, input, (bases) => changes.diff(target, input.path, input.sides ?? null, input.from ?? null, input.to ?? null, input.ws ?? null, bases, input.moves ?? null))),
     browseRoute(BROWSE_FILE, browse, async (input, target) => browsing(target, input, (bases) => changes.file(target, input.path, input.side, input.from ?? null, input.to ?? null, bases))),
     handleBrowseFile(BROWSE_FILE_RAW, async (input, context) => fileRaw(input, await browse(input.wt, context), (target) => browseBases(sources, target, input))),
     browseRoute(BROWSE_STACK, browse, async (input, target) => browsing(target, input, (bases) => stack.stack(target, input.refresh ?? null, bases))),

@@ -54,8 +54,11 @@ export interface ChangesRowInput {
   binary: boolean;
 }
 
-/** A row's content in the Changes tab: its diff as read, a note in its place (binary, too large, a refusal), or a placeholder while unread. */
-export type RowContent = { data: DiffData } | { note: string } | null;
+/**
+ * A row's content in the Changes tab: its diff as read, a note in its place (binary, too large, a refusal, or `formatting` for a file whose only
+ * changes are ignored), or a placeholder while unread.
+ */
+export type RowContent = { data: DiffData } | { note: string; formatting?: true } | null;
 
 export interface ChangesMountOptions {
   layout: 'split' | 'stacked';
@@ -71,6 +74,8 @@ export interface ChangesMountOptions {
   onHeader?(path: string): void;
   /** Lines were selected in a file's diff by dragging over their numbers, or the selection was cleared (null). */
   onSelect?(path: string | null, range: LineRange | null): void;
+  /** A moved block's link was pressed: the file, line and side of its other end. */
+  onMove?(path: string, line: number, side: 'additions' | 'deletions'): void;
 }
 
 export interface ChangesMount {

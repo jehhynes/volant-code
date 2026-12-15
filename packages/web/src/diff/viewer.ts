@@ -8,7 +8,7 @@ import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
 import { onThemeChange, themeTokens } from '../shell/appearance.js';
-import type { DiffData, FileData } from '@volant/shared/routes/changeRoutes';
+import type { DiffData, FileData, MovedBlock } from '@volant/shared/routes/changeRoutes';
 import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, RowContent } from './types.js';
 
 registerCustomTheme('vc-dark-2026', () => import('./themes/vc-dark-2026.json').then((module) => module.default as never));
@@ -321,14 +321,44 @@ export function placeholderPatch(row: Pick<ChangesRowInput, 'path' | 'from' | 's
   return [`diff --git a/${from} b/${path}`, ...head, ...Array.from({ length: lines }, () => mark), ''].join('\n');
 }
 
-/** What a row's drawn item is: its diff, a placeholder or a note; the view marks its element so the page's CSS can draw it so. */
-export type ItemKind = { kind: 'diff'; path: string } | { kind: 'placeholder'; path: string; row: ChangesRowInput } | { kind: 'note'; path: string; row: ChangesRowInput };
+/**
+ * What a row's drawn item is: its diff with its moved blocks, a placeholder or a note, `formatting` for a file whose only changes are ignored
+ * whitespace or blank lines; the view marks its element so the page's CSS can draw it so.
+ */
+export type ItemKind =
+  | { kind: 'diff'; path: string; moves?: readonly MovedBlock[] }
+  | { kind: 'placeholder'; path: string; row: ChangesRowInput }
+  | { kind: 'note'; path: string; row: ChangesRowInput; formatting?: true };
+
+/**
+ * The row that opens a moved block, which Pierre draws under the line before it (line 0 is above the file's first hunk): where the block came
+ * from or went, the path and lines a button that goes there (`go`).
+ */
+function moveRow(move: MovedBlock, go: (path: string, line: number, side: 'additions' | 'deletions') => void): HTMLElement {
+  const row = document.createElement('div');
+  const icon = document.createElement('span');
+  const link = document.createElement('button');
+  const other = move.side === 'additions' ? 'deletions' : 'additions';
+  const lines = move.to.start === move.to.end ? `${move.to.start}` : `${move.to.start}–${move.to.end}`;
+
+  row.className = 'diff-move';
+  icon.className = 'codicon codicon-arrow-swap';
+  icon.setAttribute('aria-hidden', 'true');
+  link.type = 'button';
+  link.className = 'diff-move-link';
+  link.dataset.action = 'diff-move';
+  link.dataset.tip = move.side === 'additions' ? 'Go to where these lines were deleted' : 'Go to where these lines were added';
+  link.textContent = `${move.to.path}:${lines}`;
+  link.addEventListener('click', () => go(move.to.path, move.to.start, other));
+  row.append(icon, move.side === 'additions' ? 'Moved from ' : 'Moved to ', link);
+  return row;
+}
 
 /** The items the view draws, by their metadata, so the header callbacks and the post-render hook know which row and kind each is. */
 export const kinds = new WeakMap<FileDiffMetadata, ItemKind>();
 
 /** A drawn-only item: a placeholder of `lines` blank lines, or a note as its only line; whole (not partial), so nothing offers to expand it. */
-export function syntheticItem(row: ChangesRowInput, kind: 'placeholder' | 'note', text: string, lines: number, version: number): CodeViewDiffItem<undefined> | null {
+export function syntheticItem(row: ChangesRowInput, kind: 'placeholder' | 'note', text: string, lines: number, version: number, formatting = false): CodeViewDiffItem<undefined> | null {
   const patch = kind === 'placeholder' ? placeholderPatch(row, lines) : placeholderPatch({ path: row.path, status: 'M' }, 1).replace(/\n \n$/, `\n ${text.replaceAll('\n', ' ')}\n`);
   let fileDiff: FileDiffMetadata | undefined;
 
@@ -350,7 +380,7 @@ export function syntheticItem(row: ChangesRowInput, kind: 'placeholder' | 'note'
     fileDiff.prevName = row.from;
   }
 
-  kinds.set(fileDiff, { kind, path: row.path, row });
+  kinds.set(fileDiff, kind === 'note' && formatting ? { kind, path: row.path, row, formatting: true } : { kind, path: row.path, row });
   return { id: row.path, type: 'diff', version, fileDiff };
 }
 
@@ -408,20 +438,42 @@ const CHANGES_CSS = `
 /** What a collapsed unread file says it is, briefly, so its name keeps the header's room; its tooltip says expanding reads it. */
 const LARGE_SAYS = { binary: null, generated: 'generated', large: 'large' } as const;
 
+/** How many lines a diff's moved blocks hold, on both sides. */
+export function movedLines(moves: readonly MovedBlock[]): number {
+  return moves.reduce((sum, move) => sum + move.end - move.start + 1, 0);
+}
+
 /**
- * A placeholder's header suffix: the row's own counts, which its blank lines do not have, then that it is loading, or, collapsed and so not
- * read, nothing more unless it is a binary, generated or large file, which says so.
+ * A header's suffix: a diff's moved lines, a formatting-only note's row counts with that it is formatting only, and a placeholder's row counts,
+ * which its blank lines do not have, then that it is loading, or, collapsed and so not read, nothing more unless it is a binary, generated or
+ * large file, which says so.
  */
 function headerSuffix(fileDiff: FileDiffMetadata, collapsed: ReadonlySet<string>): Element | null {
   const kind = kinds.get(fileDiff);
+  const span = document.createElement('span');
 
-  if (kind?.kind !== 'placeholder') {
+  if (kind?.kind === 'diff' && kind.moves !== undefined && kind.moves.length > 0) {
+    const lines = movedLines(kind.moves);
+
+    span.className = 'vc-moved';
+    span.dataset.tip = `${lines} ${lines === 1 ? 'line' : 'lines'} moved, within this file or from or to another`;
+    span.textContent = `⇄ ${lines} moved`;
+    return span;
+  }
+
+  if (kind?.kind !== 'placeholder' && !(kind?.kind === 'note' && kind.formatting === true)) {
     return null;
   }
 
-  const span = document.createElement('span');
   const { additions, deletions, binary } = kind.row;
   const counts = [additions === null || (additions === 0 && (deletions ?? 0) > 0) ? null : `+${additions}`, deletions === null || deletions === 0 ? null : `−${deletions}`].filter((one) => one !== null);
+
+  if (kind.kind === 'note') {
+    span.className = 'vc-loading';
+    span.textContent = [...counts, 'Formatting only'].join(' · ');
+    return span;
+  }
+
   const reason = largeReason(kind.row);
   const said = reason === null ? null : LARGE_SAYS[reason];
   const state = collapsed.has(kind.path) ? (said === null ? [] : [said]) : ['Loading…'];
@@ -496,6 +548,12 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
         return fileDiff.type === 'rename-pure' ? { oldFile: null, newFile } : { oldFile: { name: data.from ?? data.path, contents: lf(data.old ?? '', data.patch) }, newFile };
       },
       renderHeaderFilenameSuffix: (fileDiff: FileDiffMetadata) => headerSuffix(fileDiff, collapsed),
+      renderAnnotation: (annotation: { side: 'additions' | 'deletions'; lineNumber: number }, fileDiff: FileDiffMetadata) => {
+        const kind = kinds.get(fileDiff);
+        const move = kind?.kind === 'diff' ? kind.moves?.find((one) => one.side === annotation.side && one.start - 1 === annotation.lineNumber) : undefined;
+
+        return move === undefined ? undefined : moveRow(move, (path, line, side) => mount.onMove?.(path, line, side));
+      },
       renderHeaderPrefix: (fileDiff: FileDiffMetadata) => {
         const path = kinds.get(fileDiff)?.path;
 
@@ -597,7 +655,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       if (content === null) {
         item = placeholder(row, lines);
       } else if ('note' in content) {
-        item = syntheticItem(row, 'note', content.note, 1, bump());
+        item = syntheticItem(row, 'note', content.note, 1, bump(), content.formatting === true);
       } else {
         const version = bump();
         const cacheKey = cacheKeys.get(content.data) ?? `${path} ${version}`;
@@ -606,11 +664,16 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
 
         const read = diffItem(content.data, cacheKey) as CodeViewDiffItem<undefined> | null;
 
+        const moves = content.data.moves ?? [];
+
         if (read !== null) {
-          kinds.set(read.fileDiff, { kind: 'diff', path });
+          kinds.set(read.fileDiff, { kind: 'diff', path, ...(moves.length === 0 ? {} : { moves }) });
         }
 
-        item = read === null ? syntheticItem(row, 'note', "git's patch for this file could not be read.", 1, version) : { ...read, id: path, version };
+        item =
+          read === null
+            ? syntheticItem(row, 'note', "git's patch for this file could not be read.", 1, version)
+            : { ...read, id: path, version, ...(moves.length === 0 ? {} : { annotations: moves.map((move) => ({ side: move.side, lineNumber: move.start - 1 })) }) };
       }
 
       if (item !== null) {
