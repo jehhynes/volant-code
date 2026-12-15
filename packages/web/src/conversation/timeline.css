@@ -1,6 +1,6 @@
 /* The conversation's timeline (timeline.tsx): messages, replies, the day and state lines, Still open, a session's pending request and a
    terminal prompt. */
-/* The conversation is as wide as the width set on its sash (--chat-width), 940 px by default, less the pane's padding. */
+/* The conversation is as wide as the width set on its sash (--chat-width, only beside the column: shell.css), 940 px by default, less the pane's padding. */
 .timeline { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--chat-width, 940px) - 40px);
   & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--vc-gap-stack);
     &:first-child { --pad-top: 0px; }

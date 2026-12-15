@@ -228,9 +228,11 @@ button.icon, a.icon { display: inline-flex; align-items: center; border: none; b
 }
 /* Where the conversation and the column both fit (#root.wide, set by fitLayout in layout.ts), History and Artifacts leave the tabs for a column
    beside the conversation, with its own History and Artifacts switch; narrower screens keep the tabs. The composer stays with the conversation.
-   The conversation's pane keeps the width set on its sash, 940 px by default, its timeline and composer as wide as with the column hidden, and
-   the column, at least 360 px (DETAIL_MIN), takes the rest of the width, so a wide screen gives the status and artifacts the room. */
+   The conversation's pane keeps the width set on its sash, 940 px by default, and the column, at least 360 px (DETAIL_MIN), takes the rest of
+   the width, so a wide screen gives the status and artifacts the room. Without the column the sash does not show and its width does not apply:
+   the timeline and composer take the pane, up to the default. */
 .detail { display: none; }
+#root:not(.wide) > .main { --chat-width: initial; }
 :where(html:not(.phone)) #root.wide > .main { flex: 0 1 var(--chat-width, 940px); }
 :where(html:not(.phone)) #root.wide > .chat-sash { display: block; }
 :where(html:not(.phone)) #root.wide > .detail { display: flex; flex: 1 1 360px; flex-direction: column; min-width: 360px; background: var(--vc-content); border-left: 1px solid var(--vc-border); }
