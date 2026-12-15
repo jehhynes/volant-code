@@ -252,9 +252,10 @@ describe('drawing', () => {
     expect(hover('m1')).toBe('');
     expect(hover('r1')).toBe('meta-marks:9:05 AM');
     expect(host.querySelector('li[data-id="r1"] .hover-time')!.previousElementSibling!.className).toBe('copy');
-    expect(hover('m2')).toBe('bubble:10:00 AM');
-    expect(hover('m3')).toBe('bubble:11:00 AM');
-    expect(host.querySelector('li[data-id="m3"] .meta')).toBeNull();
+    // Every message keeps a meta line, its time at the line's end, beside its marks or alone.
+    expect(hover('m2')).toBe('meta:10:00 AM');
+    expect(host.querySelector('li[data-id="m2"] .meta')!.lastElementChild!.className).toBe('hover-time');
+    expect(hover('m3')).toBe('meta:11:00 AM');
     expect(host.querySelectorAll('.timeline [data-tip^="2026-"]:not(.stamp)')).toHaveLength(0);
 
     host.innerHTML = html(timelineOf({ ...pageState(items), messageTimes: true }, timelineUi(), at(12)));

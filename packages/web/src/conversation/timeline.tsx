@@ -67,7 +67,7 @@ export const TimelineActionsContext = handlersContext<TimelineActions>('A timeli
 
 /**
  * One of our messages: its bubble over its meta line. A failed delivery always shows; with
- * message details on, a dictated message's mark too. A message whose time is not shown has it left of the bubble while hovered.
+ * message details on, a dictated message's mark too. A message whose time is not shown has it on its meta line, under the bubble at the right, while hovered.
  */
 function Message({ item, stamped: shown, details, answered }: { item: MessageView; stamped: boolean; details: boolean; answered: LedgerQuestion[] }) {
   const actions = TimelineActionsContext.use();
@@ -87,8 +87,8 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
         ) : (
           <div class={`box${/^\/[\w:.-]+(\s|$)/.test(item.text) ? ' command' : ''}`}>{item.text}</div>
         )}
-        <MetaLine marks={marks} at={item.at} shown={shown} />
-        {shown ? null : <HoverTime at={item.at} />}
+        {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
+        <MetaLine marks={marks} at={item.at} shown={shown} hover />
       </div>
     </li>
   );
