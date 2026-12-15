@@ -11,7 +11,7 @@ import { volantFolderOf } from './paths.js';
  * path, since a relative one would be resolved from another folder in a session than in the server. On Windows a path takes either slash and any
  * case and starts with a drive; elsewhere a backslash is part of a name.
  */
-const SCRIPT = { win32: /^([A-Za-z]:\/.*\/\.volant)\/(?:hook|contract)\.mjs$/i, posix: /^(\/.*\/\.volant)\/(?:hook|contract)\.mjs$/ };
+const SCRIPT = { win32: /^([A-Za-z]:\/.*\/\.volant)\/(?:hook|contract|agy)\.mjs$/i, posix: /^(\/.*\/\.volant)\/(?:hook|contract|agy)\.mjs$/ };
 
 /** A path as the platform compares it: with forward slashes on Windows, and in lower case where case names no other file (`foldsPathCase`). */
 const comparable = (path: string, platform: NodeJS.Platform) => caseKey(platform === 'win32' ? path.replaceAll('\\', '/') : path, platform);

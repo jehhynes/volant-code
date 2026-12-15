@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.31
+     ▀▀▀▀▀▀       user@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Hydrogen (Low)
+   ▄▀▀    ▀▀▄     C:/work/scratch
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Run git status --short, then reply with the result in one short sentence.
+
+● Ran (git status --short) (ctrl+o to expand)
+
+  The working tree is clean (git status --short returned no output).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> hello draft
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                  accept-edits · Gemini 4 Hydrogen · low

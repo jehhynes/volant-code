@@ -1,0 +1,95 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { emptyHooks, hookState, LaunchLog, parseEvent, withEvent } from '../events.js';
+import type { HookEvent } from '../events.js';
+import { AgyObserver, reconcile } from '../observer.js';
+import type { AgyScreen } from '../../terminal/screen.js';
+
+const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
+const PARENT = 'p-1';
+const event = (e: string, patch: Partial<HookEvent> = {}): HookEvent => ({ e, at: 0, cid: PARENT, root: PARENT, model: null, transcript: null, tool: null, inv: null, idle: null, reason: null, error: null, ...patch });
+const hooksOf = (events: HookEvent[]) => events.reduce(withEvent, emptyHooks());
+const screen = (patch: Partial<AgyScreen>): AgyScreen => ({ waits: null, turn: false, ready: false, box: true, draft: '', interrupted: false, ...patch });
+
+const dirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('hook state', () => {
+  it('reads a recorded start through a command turn to its idle Stop', () => {
+    const all = readFileSync(join(FIXTURES, 'events-start.jsonl'), 'utf8').trim().split('\n').map((line) => parseEvent(JSON.parse(line) as Record<string, unknown>)!);
+    const lines = all.slice(0, all.findIndex((one) => one.e === 'Stop') + 1);
+    const states = lines.map((_, at) => hookState(hooksOf(lines.slice(0, at + 1)))?.state);
+
+    expect(states.at(0)).toBe('running');
+    expect(states.at(-2)).toBe('running');
+    expect(states.at(-1)).toBe('idle');
+    expect(hooksOf(lines)).toMatchObject({ conversation: '7ff91d46-f634-4e94-a965-f458b532dbb2', started: true, model: 'gemini-4-hydrogen-low' });
+  });
+
+  it('runs background work after a Stop that is not fully idle, and fails a turn that ended with an error', () => {
+    expect(hookState(hooksOf([event('PreInvocation'), event('Stop', { idle: false })]))).toEqual({ state: 'running', detail: expect.any(String) });
+    expect(hookState(hooksOf([event('PreInvocation'), event('Stop', { idle: false, reason: 'ERROR', error: 'quota' })]))).toEqual({ state: 'failed', detail: 'quota' });
+    expect(hookState(emptyHooks())).toBeNull();
+  });
+
+  it('ends the parent’s turn at its last not-fully-idle Stop once its subagent ended fully idle, and keeps subagent events out of the parent’s progress (AG26)', () => {
+    const sub = (e: string, patch: Partial<HookEvent> = {}) => event(e, { cid: 's-1', root: PARENT, ...patch });
+    const spawning = [event('PreInvocation'), event('PreToolUse', { tool: 'invoke_subagent' }), event('PostToolUse'), sub('SessionStart'), event('Stop', { idle: false }), sub('PreInvocation')];
+
+    expect(hookState(hooksOf(spawning))?.state).toBe('running');
+    expect(hooksOf(spawning).last?.e).toBe('Stop');
+    expect(hookState(hooksOf([...spawning, sub('Stop', { idle: true }), event('Stop', { idle: false })]))).toEqual({ state: 'idle', detail: null });
+    expect(hookState(hooksOf([...spawning, sub('Stop', { idle: true }), event('Stop', { idle: false }), event('PreInvocation')]))?.state).toBe('running');
+  });
+
+  it('skips a line that is not an event', () => {
+    expect(parseEvent({ e: 'Stop' })).toBeNull();
+    expect(parseEvent(null)).toBeNull();
+  });
+});
+
+describe('reconcile', () => {
+  const running = hooksOf([event('PreInvocation')]);
+
+  it('waits on a prompt or a question the screen shows while the hooks say a turn runs', () => {
+    expect(reconcile(running, screen({ turn: true, waits: 'permission' }))).toEqual({ state: 'waiting', detail: 'permission-prompt' });
+    expect(reconcile(running, screen({ turn: true, waits: 'subagent' }))).toEqual({ state: 'waiting', detail: 'permission-prompt' });
+    expect(reconcile(running, screen({ turn: true, waits: 'question' }))).toEqual({ state: 'waiting', detail: 'question-menu' });
+  });
+
+  it('ends a turn an Esc interrupted, which fires no hook, and keeps the hooks’ state on an unread screen', () => {
+    expect(reconcile(running, screen({ ready: true, interrupted: true }))).toEqual({ state: 'idle', detail: null });
+    expect(reconcile(running, null)).toEqual({ state: 'running', detail: null });
+    expect(reconcile(hooksOf([event('PreInvocation'), event('Stop', { idle: true })]), screen({ waits: 'permission' }))).toEqual({ state: 'idle', detail: null });
+  });
+
+  it('keeps background work running whatever the note above the box says', () => {
+    expect(reconcile(hooksOf([event('PreInvocation'), event('Stop', { idle: false })]), screen({ ready: true, interrupted: true }))?.state).toBe('running');
+  });
+});
+
+describe('AgyObserver', () => {
+  it('reads a launch’s log as it grows, and reads the screen only while a turn runs', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    let reads = 0;
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+    writeFileSync(join(folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: PARENT, root: PARENT })}\n`);
+
+    const observer = new AgyObserver({ volantFolder: folder, now: () => reads * 2_000, screen: async () => (reads++, { data: '? for shortcuts', cols: 40, rows: 2 }) });
+
+    expect((await observer.state({ id: 's1', launchId: 'L1' }))?.observed).toEqual({ state: 'running', detail: null });
+    writeFileSync(join(folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'Stop', at: 2, cid: PARENT, root: PARENT, idle: true })}\n`, { flag: 'a' });
+    expect((await observer.state({ id: 's1', launchId: 'L1' }))?.observed).toEqual({ state: 'idle', detail: null });
+    expect(reads).toBe(1);
+    expect(await observer.state({ id: 's2', launchId: null })).toBeNull();
+    observer.keep([]);
+    expect(new LaunchLog(join(folder, 'activity', 'none.agy.jsonl')).read().last).toBeNull();
+  });
+});

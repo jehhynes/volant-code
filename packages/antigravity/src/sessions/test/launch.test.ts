@@ -1,0 +1,48 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { agyEnvironment, launchSettings, resumeArgs, startArgs, writeLaunch } from '../launch.js';
+import { launchFiles } from '../../hooks/script.js';
+
+const dirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+describe('the launch recipe', () => {
+  it('starts with the prompt, the effort-named variant alone, accept-edits and the launch’s settings file, never --effort', () => {
+    expect(startArgs('Fix it', 'gemini-4-hydrogen-low', 'S.json')).toEqual(['-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--settings', 'S.json']);
+    expect(startArgs('', 'gemini-4-neon-high', 'S.json')).toEqual(['--model', 'gemini-4-neon-high', '--mode', 'accept-edits', '--settings', 'S.json']);
+    expect(resumeArgs('conv-1', 'gemini-4-neon-low', 'S.json')).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low', '--mode', 'accept-edits', '--settings', 'S.json']);
+  });
+
+  it('trusts the session’s folder, draws in the alternate buffer and allows only the session’s report command', () => {
+    expect(launchSettings('C:/work/repo', 'node', 'C:\\h\\.volant', 's-1')).toEqual({
+      trustedWorkspaces: ['C:/work/repo'],
+      altScreenMode: 'always',
+      permissions: { allow: [expect.stringMatching(/^command\(regex:\^node "C:\/h\/\\\.volant\/server\\\.js" report .* s-1\(/)] },
+    });
+  });
+
+  it('gives the process the folder and launch the hook script checks, and none of an agent session’s markers', () => {
+    const env = agyEnvironment({ PATH: 'C:\\bin', VSCODE_PID: '1', ANTIGRAVITY_CONVERSATION_ID: 'x', CLAUDE_ARTIFACTS_DIR: 'old', KEEP: 'yes' }, 'agy', 'C:\\h\\.volant', 'L1', 'C:/art');
+
+    expect(env).toMatchObject({ KEEP: 'yes', TERM: 'xterm-256color', VOLANT_FOLDER: 'C:/h/.volant', VOLANT_LAUNCH: 'L1', CLAUDE_ARTIFACTS_DIR: 'C:/art' });
+    expect(env).not.toHaveProperty('VSCODE_PID');
+    expect(env).not.toHaveProperty('ANTIGRAVITY_CONVERSATION_ID');
+  });
+
+  it('writes the launch’s event log, instructions and settings before its spawn', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+
+    dirs.push(folder);
+
+    const settings = writeLaunch(folder, 'L1', 'Report with server.js.', { altScreenMode: 'always' });
+    const files = launchFiles(folder, 'L1');
+
+    expect(settings).toBe(files.settings);
+    expect([readFileSync(files.events, 'utf8'), readFileSync(files.instructions, 'utf8'), JSON.parse(readFileSync(files.settings, 'utf8'))]).toEqual(['', 'Report with server.js.', { altScreenMode: 'always' }]);
+  });
+});

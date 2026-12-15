@@ -1,0 +1,136 @@
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { ConversationPorts, DeliveryOutcome } from '@volant/domain/contract/conversation';
+import type { Session } from '@volant/domain/model';
+import { AgyConversationAdapter, transcriptPath } from '../adapter.js';
+import { emptyHooks } from '../../sessions/events.js';
+import type { AgyObserver } from '../../sessions/observer.js';
+import { normalize, parseVariants } from '../../models.js';
+
+const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
+const CONVERSATION = 'b1380de9-27b1-4f7e-bc66-092cc3c5a42d';
+const MODELS = { from: 'listed' as const, at: 0, providers: [], models: normalize(parseVariants(readFileSync(join(FIXTURES, 'agy-models.txt'), 'utf8'))) };
+const dirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', state: 'idle', launchId: 'L1', nativeSessionId: CONVERSATION, launched: 'gemini-4-hydrogen', effort: 'low', workItemId: 1, ...patch }) as Session;
+
+/** The adapter over a home whose `.gemini` holds the recorded transcript, with the sink and the server's ports recorded. */
+function adapter(stored = session()) {
+  const home = mkdtempSync(join(tmpdir(), 'volant-agy-home-'));
+  const path = transcriptPath(home, CONVERSATION);
+
+  dirs.push(home);
+  mkdirSync(join(path, '..'), { recursive: true });
+  copyFileSync(join(FIXTURES, 'transcript_full.jsonl'), path);
+
+  const messages: Array<{ nativeId: string; text: string; clientId: string | null }> = [];
+  const replies: Array<{ nativeId: string; text: string; aside: boolean }> = [];
+  const notes: string[] = [];
+  const switched = vi.fn();
+  const ports = {
+    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string) => notes.push(text) }),
+    store: { sessions: { session: () => stored } },
+    screen: async () => null,
+    input: { write: async () => ({ rev: 1 }) },
+    now: () => Date.parse('2026-12-15T02:04:40Z'),
+    log: () => {},
+    modelSwitched: switched,
+  } as unknown as ConversationPorts;
+  const observer = { hooks: () => emptyHooks() } as unknown as AgyObserver;
+  const observed = vi.fn(async () => {});
+
+  return { subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed }), path, messages, replies, notes, switched, observed };
+}
+
+describe('AgyConversationAdapter', () => {
+  it('reads messages and replies from the conversation’s transcript once each, keyed by conversation and step', async () => {
+    const t = adapter();
+
+    await t.subject.poll([session()]);
+    await t.subject.poll([session()]);
+
+    expect(t.observed).toHaveBeenCalledTimes(2);
+    expect(t.messages[0]).toEqual({ nativeId: `${CONVERSATION}:0`, text: 'Run git status --short, then reply with the result in one short sentence.', clientId: null });
+    expect(t.replies[0]).toEqual({ nativeId: `${CONVERSATION}:3`, text: 'The working tree is clean (`git status --short` returned no output).', aside: false });
+    expect(t.messages).toHaveLength(new Set(t.messages.map((one) => one.nativeId)).size);
+    expect(t.notes).toEqual([]);
+  });
+
+  it('reads nothing for a session that never reported its conversation', async () => {
+    const t = adapter();
+
+    await t.subject.poll([session({ nativeSessionId: null })]);
+    expect(t.messages).toEqual([]);
+    expect(t.subject.cannotSend(session({ nativeSessionId: null }))).toContain('never reported');
+    expect(t.subject.cannotSend(session())).toBeNull();
+  });
+
+  it('reports the model the session ran when it differs from what it launched, once', async () => {
+    const t = adapter(session({ launched: 'gemini-4-neon', effort: 'medium' }));
+
+    await t.subject.poll([session({ launched: 'gemini-4-neon', effort: 'medium' })]);
+    t.subject.readNow(session());
+
+    expect(t.switched).toHaveBeenCalledTimes(1);
+    expect(t.switched).toHaveBeenCalledWith('s1', 'L1', { model: { requested: { id: 'gemini-4-hydrogen' }, id: 'gemini-4-hydrogen' }, effort: 'low' }, 'gemini-4-hydrogen-low');
+    expect(t.subject.models.running(session())).toEqual({ model: 'gemini-4-hydrogen', effort: 'low', speed: null });
+    expect(t.subject.models.switches(session())).toEqual({ readOnly: expect.stringContaining('Console') });
+  });
+
+  it('notes once what it cannot read whole: a second chunk of the transcript', async () => {
+    const t = adapter();
+
+    mkdirSync(join(t.path, '..', 'chunks', 'transcript_full'), { recursive: true });
+    writeFileSync(join(t.path, '..', 'chunks', 'transcript_full', '00000001.jsonl'), '');
+    await t.subject.poll([session()]);
+    writeFileSync(t.path, readFileSync(t.path, 'utf8') + '\n');
+    await t.subject.poll([session()]);
+
+    expect(t.notes).toEqual([expect.stringContaining('more than one chunk')]);
+  });
+
+  it('types a message, counts it sent by its USER_INPUT step, and ties that step to the message', async () => {
+    const t = adapter();
+    const idle = readFileSync(join(FIXTURES, 'screen-idle.txt'), 'utf8').trimEnd().split('\n').join('\r\n');
+    const ports = (t.subject as unknown as { ports: ConversationPorts }).ports as unknown as Record<string, unknown>;
+    const written: string[] = [];
+
+    ports['screen'] = async () => ({ data: idle, cols: 120, rows: 40, rev: 1, keyAt: null });
+    ports['input'] = {
+      write: async (_id: string, data: string) => {
+        written.push(data);
+        if (data === '\r') writeFileSync(t.path, `${JSON.stringify({ step_index: 21, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-15T02:04:41Z', content: '<USER_REQUEST>\nReply with banana\n</USER_REQUEST>' })}\n`, { flag: 'a' });
+        return { rev: 2 };
+      },
+    };
+
+    const outcome = await new Promise<DeliveryOutcome>((resolve) => t.subject.send(session(), { id: 'm9' } as ConversationMessage, 'Reply with banana', resolve, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }) }));
+
+    await t.subject.poll([session()]);
+    expect(outcome).toEqual({ delivery: 'sent' });
+    expect(written).toEqual(['\u001b[200~Reply with banana\u001b[201~', '\r']);
+    expect(t.messages.at(-1)).toEqual({ nativeId: `${CONVERSATION}:21`, text: 'Reply with banana', clientId: 'm9' });
+  });
+
+  it('settles a message a stopped server left from its step, published as that message, else as uncertain without typing it again', () => {
+    const t = adapter();
+    const outcomes: DeliveryOutcome[] = [];
+    const message = (text: string) => ({ id: 'm1', sessionId: 's1', at: Date.parse('2026-12-15T02:05:00Z'), pastedAt: Date.parse('2026-12-15T02:05:30Z'), text }) as ConversationMessage;
+    const guard = { check: () => null, reserve: async () => ({ refused: 'unused' }) };
+
+    t.subject.resolve(message('Write a 400-word story about a lighthouse keeper.\nUse three paragraphs.'), 'Write a 400-word story about a lighthouse keeper.\nUse three paragraphs.', (one) => outcomes.push(one), guard);
+    t.subject.resolve(message('Never sent'), 'Never sent', (one) => outcomes.push(one), guard);
+
+    expect(outcomes).toEqual([{ delivery: 'sent' }, { delivery: 'uncertain', error: expect.stringContaining('could not confirm') }]);
+    expect(t.messages.filter((one) => one.text.startsWith('Write a 400-word story'))).toEqual([expect.objectContaining({ clientId: 'm1' })]);
+    expect(t.subject.commands()).toEqual([]);
+    t.subject.close();
+  });
+});

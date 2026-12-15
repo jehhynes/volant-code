@@ -1,0 +1,292 @@
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { Session } from '@volant/domain/model';
+import type { HarnessModels } from '@volant/shared/models';
+import { reverse, splitVariant } from '../models.js';
+import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
+import { readSteps, stepId, stepItem, userText } from '../transcript/steps.js';
+import type { Step, TranscriptSigns } from '../transcript/steps.js';
+import type { AgyObserver } from '../sessions/observer.js';
+
+/** The transcript of a conversation in `agy`'s data folder, where its hooks' `transcriptPath` points (AG11). */
+export function transcriptPath(home: string, conversation: string): string {
+  return join(home, '.gemini', 'antigravity-cli', 'brain', conversation, '.system_generated', 'logs', 'transcript_full.jsonl');
+}
+
+/** Text with its spacing taken out, as a pasted message's step keeps its words but may wrap them. */
+const flat = (text: string) => text.replace(/\s+/g, '');
+
+/** What the adapter gets beside the server's conversation ports. */
+export interface AgyConversationDeps {
+  observer: AgyObserver;
+  /** The operator's home, whose `.gemini` holds the transcripts. */
+  home: string;
+  /** The harness's latest model list, which reverse-maps the model `agy` reports. */
+  models(): HarnessModels | null;
+  /** Hears each session's state as its hooks and screen give it, between roster reads. */
+  observed(sessions: Session[]): Promise<void>;
+}
+
+/** One session's transcript as last read: its steps, the steps already passed to the sink, and what was noted of it. */
+interface Read {
+  path: string;
+  stamp: string;
+  steps: Step[];
+  signs: TranscriptSigns;
+  noted: Set<keyof TranscriptSigns>;
+}
+
+/** The notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */
+const NOTES: Record<keyof TranscriptSigns, string> = {
+  chunked: 'This Antigravity transcript has more than one chunk, which this version cannot read yet; the Console shows the whole conversation.',
+  unrecognized: 'Unrecognized Antigravity transcript format: some steps could not be read; the Console shows them.',
+  split: 'Another Antigravity window is writing this conversation; its history may be split.',
+};
+
+/**
+ * Antigravity's conversation adapter: replies and messages from the conversation's transcript, guarded typing and one-Esc interrupts through the
+ * holder, and the model `agy` reports. Its sessions' waits, a permission prompt or a question, are answered in the Console.
+ */
+export class AgyConversationAdapter implements ConversationAdapter {
+  readonly #reads = new Map<string, Read>();
+  readonly #inputs = new Map<string, AgyInput>();
+  readonly #sinks = new Map<string, ConversationSink>();
+  /** Each session's typed message waiting for its step, so the step confirms it by its ID. */
+  readonly #typed = new Map<string, { id: string; text: string; at: number }[]>();
+  /** The model and effort each session last reported, from its last reply step, and those already sent to `modelSwitched`. */
+  readonly #running = new Map<string, { model: string; effort: string | null }>();
+
+  readonly models: ModelSwitching = {
+    switches: () => ({ readOnly: 'Switch the model in the Console with /model; the session follows the change.' }),
+    running: (session) => {
+      const found = this.#running.get(session.id);
+
+      return found === undefined ? null : { model: found.model, effort: found.effort, speed: null };
+    },
+    switch: () => Promise.reject(new Error('Switch the model in the Console with /model.')),
+  };
+
+  constructor(
+    private readonly ports: ConversationPorts,
+    private readonly deps: AgyConversationDeps,
+  ) {}
+
+  async poll(sessions: Session[]): Promise<void> {
+    await this.deps.observed(sessions);
+
+    for (const session of sessions) this.#read(session);
+  }
+
+  readEnded(session: Session): void {
+    this.#read(session);
+  }
+
+  readNow(session: Session): void {
+    this.#read(session);
+  }
+
+  #sink(session: Session): ConversationSink {
+    let sink = this.#sinks.get(session.id);
+
+    if (sink === undefined) {
+      sink = this.ports.sink(session);
+      this.#sinks.set(session.id, sink);
+    }
+
+    return sink;
+  }
+
+  /** The session's transcript: where its hooks point, else where `agy` keeps the conversation's. */
+  #path(session: Session): string | null {
+    const hooked = session.launchId == null ? null : this.deps.observer.hooks(session.launchId).transcript;
+
+    return hooked ?? (session.nativeSessionId === null ? null : transcriptPath(this.deps.home, session.nativeSessionId));
+  }
+
+  /** Reads the session's transcript when it changed, and passes its new steps to the sink; a missing file is nothing yet. */
+  #read(session: Session): Read | null {
+    const path = this.#path(session);
+
+    if (path === null || session.nativeSessionId === null) return null;
+
+    let stamp: string;
+
+    try {
+      const stat = statSync(path);
+
+      stamp = `${stat.size}:${stat.mtimeMs}`;
+    } catch {
+      return this.#reads.get(session.id) ?? null;
+    }
+
+    const last = this.#reads.get(session.id);
+
+    if (last !== undefined && last.path === path && last.stamp === stamp) return last;
+
+    const read = readSteps(path);
+
+    if ('error' in read) return last ?? null;
+
+    const current: Read = { path, stamp, steps: read.steps, signs: read.signs, noted: last?.noted ?? new Set() };
+
+    this.#reads.set(session.id, current);
+    this.#publish(session, current);
+
+    return current;
+  }
+
+  #publish(session: Session, read: Read): void {
+    const sink = this.#sink(session);
+    const conversation = session.nativeSessionId!;
+    const typed = this.#typed.get(session.id) ?? [];
+
+    for (const step of read.steps) {
+      const item = stepItem(step);
+
+      if (item?.kind === 'message') {
+        const match = typed.findIndex((one) => flat(one.text) === flat(item.text) && step.at >= Math.floor(one.at / 1000) * 1000);
+        const clientId = match === -1 ? null : typed.splice(match, 1)[0]!.id;
+
+        sink.message(stepId(conversation, step.index), item.text, step.at, clientId);
+      } else if (item?.kind === 'reply') {
+        sink.reply(stepId(conversation, step.index), item.text, step.at, item.aside);
+      }
+
+    }
+
+    const modelled = [...read.steps].reverse().find((step) => step.model !== null);
+
+    if (modelled !== undefined) this.#reported(session, modelled.model!);
+
+    for (const sign of ['chunked', 'unrecognized', 'split'] as const) {
+      if (read.signs[sign] !== false && read.signs[sign] !== 0 && !read.noted.has(sign)) {
+        read.noted.add(sign);
+        sink.note(NOTES[sign]);
+        this.ports.log(`session ${session.id}: ${NOTES[sign]}`, 'warn');
+      }
+    }
+  }
+
+  /**
+   * The model a step says the session ran: a change from what it last reported, such as one `/model` made in the Console, goes to
+   * `modelSwitched`, so a resume starts on it; a name no listed variant gives is kept as it is.
+   */
+  #reported(session: Session, name: string): void {
+    const list = this.deps.models();
+    const mapped = (list === null ? null : reverse(name, list.models)) ?? splitVariant(name);
+    const before = this.#running.get(session.id);
+
+    this.#running.set(session.id, mapped);
+
+    if (before === undefined) {
+      // The first report: a mismatch with what the session launched is a switch too.
+      if (session.launched === mapped.model && (session.effort ?? null) === mapped.effort) return;
+    } else if (before.model === mapped.model && before.effort === mapped.effort) {
+      return;
+    }
+
+    this.ports.modelSwitched(session.id, session.launchId ?? null, { model: { requested: { id: mapped.model }, id: mapped.model }, effort: mapped.effort }, name);
+  }
+
+  /** Whether the session's transcript has a message with these words written at or after `since`. */
+  #confirmed(session: Session, text: string, since: number): boolean {
+    const fresh = this.ports.store.sessions.session(session.id) ?? session;
+    const read = this.#read(fresh);
+    const from = Math.floor(since / 1000) * 1000;
+
+    return read !== null && read.steps.some((step) => step.type === 'USER_INPUT' && step.at >= from && flat(userText(step.content)) === flat(text));
+  }
+
+  #input(session: Session): AgyInput {
+    let input = this.#inputs.get(session.id);
+
+    if (input === undefined) {
+      input = new AgyInput(session.id, {
+        snapshot: () => this.ports.screen(session.id, 0),
+        write: (data, ifRev) => this.ports.input.write(session.id, data, ifRev),
+        confirmed: (text, since) => this.#confirmed(session, text, since),
+        now: () => this.ports.now(),
+        sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+        log: (line, level) => this.ports.log(line, level),
+      });
+      this.#inputs.set(session.id, input);
+    }
+
+    return input;
+  }
+
+  send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+    const typed = this.#typed.get(session.id) ?? [];
+
+    this.#typed.set(session.id, typed);
+
+    void this.#input(session).send(
+      text,
+      (outcome) => {
+        const at = typed.findIndex((one) => one.id === message.id);
+
+        // A message that did not go is matched to no step.
+        if (at !== -1 && outcome.delivery !== 'sent' && outcome.delivery !== 'uncertain') typed.splice(at, 1);
+        if (outcome.delivery === 'sent') this.#read(this.ports.store.sessions.session(session.id) ?? session);
+        done(outcome);
+      },
+      {
+        ...guard,
+        pasting: (at) => {
+          typed.push({ id: message.id, text: pasteText(text), at });
+          guard.pasting?.(at);
+        },
+      },
+    );
+  }
+
+  /**
+   * Settles a message a stopped server left being typed: sent when its step shows, else uncertain, since it may sit in the input box or have gone;
+   * it is never typed again. Its step, read now or later, is published as this message.
+   */
+  resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
+    const session = this.ports.store.sessions.session(message.sessionId);
+    const since = message.pastedAt ?? message.at;
+
+    if (guard.check() === null && session !== null) {
+      const typed = this.#typed.get(session.id) ?? [];
+
+      this.#typed.set(session.id, typed);
+      if (!typed.some((one) => one.id === message.id)) typed.push({ id: message.id, text: pasteText(text), at: since });
+    }
+
+    if (guard.check() === null && session !== null && this.#confirmed(session, pasteText(text), since)) {
+      done({ delivery: 'sent' });
+      return;
+    }
+
+    done({ delivery: 'uncertain', error: UNCONFIRMED });
+  }
+
+  commands(): [] {
+    return [];
+  }
+
+  cannotSend(session: Session): string | null {
+    return session.nativeSessionId === null && session.state !== 'starting' ? 'The session never reported its conversation, so it takes no messages.' : null;
+  }
+
+  interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+    return interruptAgy({
+      snapshot: () => this.ports.screen(session.id, 0),
+      write: (data, rev) => this.ports.input.write(session.id, data, rev),
+      check: guard.check,
+      reserve: guard.reserve,
+      now: () => this.ports.now(),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    });
+  }
+
+  close(): void {
+    this.#reads.clear();
+    this.#inputs.clear();
+    this.#sinks.clear();
+  }
+}

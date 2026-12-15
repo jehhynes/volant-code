@@ -1,0 +1,71 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
+import { executableDirOnPath } from '@volant/core/exec';
+import { AGY_MODE } from '../settings.js';
+import { FOLDER_VARIABLE, LAUNCH_VARIABLE, launchFiles } from '../hooks/script.js';
+import { reportRule } from './reportRule.js';
+
+/** The holder's terminal size, which the screen readers were read at. */
+export const COLS = 120;
+export const ROWS = 40;
+
+/**
+ * Removed from the server's environment: VS Code's runtime, Node.js options, and the markers of an agent session the server may have been
+ * started from. `ANTIGRAVITY_CONVERSATION_ID` goes, since `agy` sets its own for each conversation.
+ */
+const REMOVED = /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_CODE_.*|ANTIGRAVITY_CONVERSATION_ID|NO_COLOR|FORCE_COLOR)$/i;
+
+/**
+ * The environment of a session's `agy`: the server's, less what `REMOVED` names and any artifact folder it inherited, with `TERM` for the holder's
+ * xterm, the program's folder first on PATH, the Volant Code folder and launch the hook script checks, and the work item's artifact folder.
+ */
+export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantFolder: string, launchId: string, artifacts: string | null): Record<string, string> {
+  const env: Record<string, string> = {};
+
+  for (const [name, value] of Object.entries(base)) {
+    if (value !== undefined && !REMOVED.test(name) && name.toUpperCase() !== ARTIFACTS_ENV) env[name] = value;
+  }
+
+  return {
+    ...env,
+    ...executableDirOnPath(program, env),
+    TERM: 'xterm-256color',
+    [FOLDER_VARIABLE]: volantFolder.replaceAll('\\', '/'),
+    [LAUNCH_VARIABLE]: launchId,
+    ...(artifacts === null ? {} : { [ARTIFACTS_ENV]: artifacts }),
+  };
+}
+
+/**
+ * A launch's `--settings`, which apply to it alone and are never saved (AG16, AG22, AG23): the session's folder trusted, the alternate buffer the
+ * screen readers read, and the one rule that lets its report command run without a prompt.
+ */
+export function launchSettings(cwd: string, nodePath: string, volantFolder: string, sessionId: string): Record<string, unknown> {
+  return { trustedWorkspaces: [cwd], altScreenMode: 'always', permissions: { allow: [reportRule(nodePath, volantFolder, sessionId)] } };
+}
+
+/** A fresh start: the first prompt run interactively, the variant alone (never `--effort`, AG21), `accept-edits`, and the launch's settings file. */
+export function startArgs(prompt: string, variant: string, settingsPath: string): string[] {
+  return [...(prompt === '' ? [] : ['-i', prompt]), '--model', variant, '--mode', AGY_MODE, '--settings', settingsPath];
+}
+
+/** A resume of the conversation on the session's variant, which `agy` applies (AG25), in `accept-edits`, which a resume does not keep (AG12). */
+export function resumeArgs(conversation: string, variant: string, settingsPath: string): string[] {
+  return ['--conversation', conversation, '--model', variant, '--mode', AGY_MODE, '--settings', settingsPath];
+}
+
+/**
+ * Writes a launch's files before its spawn: an empty event log, which records the launch for the hook script; its instructions, which the script
+ * injects; and its settings. A launch's earlier injection record is never there, since each launch has its own ID.
+ */
+export function writeLaunch(volantFolder: string, launchId: string, instructions: string, settings: Record<string, unknown>): string {
+  const files = launchFiles(volantFolder, launchId);
+
+  mkdirSync(dirname(files.events), { recursive: true });
+  writeFileSync(files.instructions, instructions);
+  writeFileSync(files.settings, `${JSON.stringify(settings, null, 2)}\n`);
+  writeFileSync(files.events, '', { flag: 'a' });
+
+  return files.settings;
+}

@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { reportPattern, reportRule } from '../reportRule.js';
+
+const FOLDER = 'C:\\Users\\ada\\My Volant\\.volant';
+const SESSION = 'a34f7551';
+const COMMAND = 'node "C:/Users/ada/My Volant/.volant/server.js" report';
+const pattern = new RegExp(reportPattern('node', FOLDER, SESSION));
+
+describe('the report allow rule', () => {
+  it('matches the exact report commands the contract gives, with quoted and bare arguments and a folder with a space', () => {
+    for (const line of [
+      `${COMMAND} stage ${SESSION} "2/5 fixing tests"`,
+      `${COMMAND} done ${SESSION}`,
+      `${COMMAND} worktree ${SESSION} "C:/work/my repo"`,
+      `${COMMAND} link ${SESSION} --label "PR #12: fix it, now" --target https://github.com/example/app/pull/12`,
+    ]) {
+      expect(pattern.test(line), line).toBe(true);
+    }
+  });
+
+  it('refuses anything appended or substituted, a quote or variable in the payload, another session, a splat and another script', () => {
+    for (const line of [
+      `${COMMAND} stage ${SESSION} "ok"; echo x`,
+      `${COMMAND} stage ${SESSION} "ok" && echo x`,
+      `${COMMAND} stage ${SESSION} "ok" | Out-Null`,
+      `${COMMAND} stage ${SESSION} "$(hostname)"`,
+      `${COMMAND} stage ${SESSION} "a \`" b"`,
+      `${COMMAND} stage ${SESSION} "say "hi""`,
+      `${COMMAND} stage ${SESSION} $env:PATH`,
+      `${COMMAND} stage ${SESSION} @args`,
+      `${COMMAND} stage ${SESSION} "ok" > out.txt`,
+      `${COMMAND} stage ${SESSION} "ok”; Write-Output BYPASS; #"`,
+      `${COMMAND} stage ${SESSION} "ok“; Write-Output BYPASS; #"`,
+      `${COMMAND} stage ${SESSION} "ok„; Write-Output BYPASS; #"`,
+      `${COMMAND} stage b0000000 "ok"`,
+      `node "C:/Users/ada/My Volant/.volant/serverXjs" report stage ${SESSION} "ok"`,
+      `node "C:/Users/ada/Other/.volant/server.js" report stage ${SESSION} "ok"`,
+      `echo x; ${COMMAND} stage ${SESSION} "ok"`,
+    ]) {
+      expect(pattern.test(line), line).toBe(false);
+    }
+  });
+
+  it('is an agy regex command rule over the whole line', () => {
+    expect(reportRule('node', FOLDER, SESSION)).toMatch(/^command\(regex:\^node ".*\$\)$/);
+  });
+});

@@ -1,0 +1,40 @@
+  Minutes later, a low, mournful horn echoed across the water—a freighter, miles closer to the reef than it ought to
+  have been, acknowledging the warning as it altered course into deeper waters. Thomas exhaled, leaning his forehead    
+  against the cool iron railing as his pulse slowed to match the steady tick of the clockwork. By the time gray dawn    
+  bled into the eastern sky, the gale had spent its fury, leaving only long, glassy swells. Thomas extinguished the
+  lamp, wiped the salt from the panes, and descended the spiral stairs to put the kettle on, satisfied that for one
+  more night, the sea had not won.
+
+────────────────────────────────────────────────────────────
+> Write a 2000-word essay on the history of lighthouses.
+
+▸ Thought for 2s, 200 tokens
+  Maritime navigation requires historical framing around early coastal bonfires and monumental structures like the P...
+
+────────────────────────────────────────────────────────────
+> /compact
+
+─────────────────────────────────────────────── Conversation compacted ────────────────────────────────────────────────
+                          9 steps summarized · context 15.1k → ~18.2k (700 summary) · took 4s
+
+────────────────────────────────────────────────────────────
+> Use your ask_question tool to ask me whether I prefer tea or coffee, with those two options.
+
+? Do you prefer tea or coffee?
+> Tea
+
+  Got it—you prefer tea!
+
+────────────────────────────────────────────────────────────
+> Launch one subagent that replies with the single word done. Then tell me what it said.
+
+● Spawned 1 subagent (ctrl+o to expand)
+
+  I've launched the subagent and am waiting for its reply.
+
+  The subagent replied: done
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                   accept-edits · Gemini 4 Hydrogen · low

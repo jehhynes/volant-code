@@ -16,6 +16,7 @@
     "packages/holder",
     "packages/claude",
     "packages/codex",
+    "packages/antigravity",
     "packages/web",
     "packages/server",
     "extensions/chrome",

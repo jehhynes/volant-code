@@ -1,0 +1,35 @@
+{
+  "name": "@volant/antigravity",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Antigravity CLI (agy) harness: held terminal sessions, owned hooks and instruction injection, the observer, guarded typing, the transcript reader and handoff export.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "watch": "tsc -b -w",
+    "typecheck": "tsc -b && tsc -p tsconfig.test.json",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@volant/core": "*",
+    "@volant/domain": "*",
+    "@volant/holder": "*",
+    "@volant/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "7.1.1-rc",
+    "vitest": "^5.1.2"
+  }
+}

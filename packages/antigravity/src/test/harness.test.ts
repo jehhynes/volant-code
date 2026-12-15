@@ -1,0 +1,134 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ConversationPorts } from '@volant/domain/contract/conversation';
+import type { ExecResult, HarnessEvent, HarnessPorts } from '@volant/domain/contract/harness';
+import type { Session } from '@volant/domain/model';
+import type { HolderLookup } from '@volant/holder';
+import { agyStopTarget, antigravity, ANTIGRAVITY, authorizeAgy, NO_TRIAGE, pruneLaunches } from '../harness.js';
+import { agyRecord } from '../view.js';
+
+const dirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', harnessRecord: agyRecord(), state: 'running', stateDetail: null, shortId: 'abcd1234', launchId: 'L1', nativeSessionId: 'conv-1', ...patch }) as Session;
+
+describe('Antigravity’s declaration and view', () => {
+  it('runs terminal sessions only, does not triage, and serves Google’s models by its own sign-in', () => {
+    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'only', mode: 'terminal' }, ownProvider: 'google', noTriage: NO_TRIAGE, environment: ['VOLANT_LAUNCH'] });
+    expect(ANTIGRAVITY.ownsModel('gemini-4-neon')).toBe(true);
+    expect(ANTIGRAVITY.ownsModel('claude-opus-5-5')).toBe(false);
+  });
+
+  it('shows a held session with its Console, its waits answered there, and one it did not hold with nothing', () => {
+    expect(ANTIGRAVITY.view(held())).toMatchObject({ displayId: 'abcd1234', console: expect.any(Object), messageResumes: true, waitsOn: null, pending: [], held: true, noMessages: null });
+    expect(ANTIGRAVITY.view(held({ state: 'waiting', stateDetail: 'permission-prompt' }))).toMatchObject({ waitsOn: 'permission', pending: [{ shape: 'terminal-prompt', title: 'Antigravity asks for permission' }] });
+    expect(ANTIGRAVITY.view(held({ state: 'waiting', stateDetail: 'question-menu' }))).toMatchObject({ waitsOn: 'question' });
+    expect(ANTIGRAVITY.view(held({ harnessRecord: null }))).toMatchObject({ held: false, noConsole: expect.any(String), messageResumes: false });
+  });
+
+  it('refuses a report from an earlier launch, and stops a held session in any state but ended', () => {
+    expect(authorizeAgy(held(), { VOLANT_LAUNCH: 'L1' })).toBeNull();
+    expect(authorizeAgy(held(), {})).toBeNull();
+    expect(authorizeAgy(held(), { VOLANT_LAUNCH: 'L0' })).toContain('earlier run');
+    expect(agyStopTarget(held({ state: 'starting' }))).toEqual({ sessionId: 's1', harness: 'antigravity', shortId: 'abcd1234' });
+    expect(agyStopTarget(held({ state: 'ended' }))).toBeNull();
+    expect(agyStopTarget(held({ harnessRecord: null }))).toBeNull();
+  });
+
+  it('prunes the files of launches no active session runs under once they are a day old', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    const old = Date.now() / 1000 - 2 * 24 * 3600;
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+
+    for (const name of ['L1.agy.jsonl', 'L2.agy.jsonl', 'L2.agy-settings.json', 'L3.agy.jsonl', 'other.json']) {
+      writeFileSync(join(folder, 'activity', name), '');
+      if (name !== 'L3.agy.jsonl') utimesSync(join(folder, 'activity', name), old, old);
+    }
+
+    pruneLaunches(folder, new Set(['L1']), Date.now());
+    expect(['L1.agy.jsonl', 'L2.agy.jsonl', 'L2.agy-settings.json', 'L3.agy.jsonl', 'other.json'].map((name) => existsSync(join(folder, 'activity', name)))).toEqual([true, false, false, true, true]);
+  });
+});
+
+describe('Antigravity as a harness', () => {
+  function create(stored: Session[]) {
+    const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
+    const sent: HarnessEvent[] = [];
+    const readRoster = vi.fn(async () => {});
+
+    dirs.push(folder);
+    mkdirSync(join(folder, 'activity'));
+
+    const exec = vi.fn(async (): Promise<ExecResult> => ({ code: 0, stdout: 'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n', stderr: '', missing: false, timedOut: false }));
+    const ports = {
+      osHome: folder,
+      env: {},
+      volantFolder: folder,
+      exec,
+      values: () => ({}),
+      launch: () => ({ file: 'agy', args: [], program: 'agy' }),
+      nodePath: () => 'node',
+      artifactsDir: () => null,
+      running: () => true,
+      idleMs: 1000,
+      sessions: { session: (id: string) => stored.find((one) => one.id === id) ?? null, started: () => stored, active: () => stored, byNativeId: () => null, nativeIds: () => new Set(), latest: () => true, revivable: () => true, update: () => {} },
+      workItemKey: () => null,
+      resumeLaunch: () => null,
+      contract: () => '',
+      rules: () => '',
+      holder: async (): Promise<HolderLookup> => ({ gone: true }),
+      onHolderGone: () => {},
+      terminals: { screen: async () => null, typedAt: () => undefined, read: async () => {} },
+      lanes: { resume: async () => null, terminal: async () => null, ending: () => false, resuming: () => false, resumeInFlight: () => false },
+      guard: () => {},
+      readRoster,
+      send: (event: HarnessEvent) => sent.push(event),
+      run: (_reason: string, work: () => Promise<unknown>) => work(),
+      track: () => {},
+      repeated: { warn: () => {}, recovered: () => {} },
+      now: () => 0,
+      log: () => {},
+    } as unknown as HarnessPorts<HolderLookup>;
+
+    return { runtime: antigravity().create(ports), sent, readRoster, folder, exec };
+  }
+
+  it('sends each session’s observed state once between roster reads, and reads the roster once a starting session’s conversation shows', async () => {
+    const running = held({ state: 'idle' });
+    const starting = held({ id: 's2', state: 'starting', launchId: 'L2', nativeSessionId: null });
+    const t = create([running, starting]);
+
+    writeFileSync(join(t.folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: 'conv-1', root: 'conv-1' })}\n`);
+    writeFileSync(join(t.folder, 'activity', 'L2.agy.jsonl'), `${JSON.stringify({ e: 'SessionStart', at: 1, cid: 'conv-2', root: 'conv-2' })}\n`);
+
+    const adapter = t.runtime.conversation({} as ConversationPorts);
+
+    await adapter.poll([running, starting]);
+    await adapter.poll([running, starting]);
+
+    expect(t.sent).toEqual([{ type: 'state-observed', sessionId: 's1', state: 'running', detail: null, launchId: 'L1' }]);
+    expect(t.readRoster).toHaveBeenCalledTimes(2);
+  });
+
+  it('prepares a launch and a held record, lists its models, refuses a start whose variant the list lacks, and ends a held session the holder lost', async () => {
+    const t = create([held()]);
+
+    expect(t.runtime.prepare({}, () => 'L9', 'terminal')).toEqual({ launchId: 'L9', harnessRecord: agyRecord() });
+    expect((await t.runtime.models({})).models.map((one) => one.id)).toEqual(['gemini-4-hydrogen']);
+    expect(await t.runtime.start({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/w', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'accept-edits', model: 'gemini-4-hydrogen', effort: 'high', speed: null, mode: 'terminal', launchId: 'L1' })).toEqual({ error: expect.stringContaining('does not list gemini-4-hydrogen-high') });
+    expect(await t.runtime.observe([held()])).toMatchObject({ lost: ['s1'] });
+    expect(t.runtime.classify).toBeUndefined();
+    expect(await t.runtime.exportConversation(held({ nativeSessionId: null }))).toEqual([]);
+    expect(t.runtime.session(held())).toMatchObject({ terminal: expect.any(Function), resume: expect.any(Function), authorizeReport: expect.any(Function) });
+    expect(t.runtime.session(held({ harnessRecord: null }))).toEqual({});
+    // A refused start writes no launch files.
+    expect(existsSync(join(t.folder, 'activity', 'L1.agy-instructions.md'))).toBe(false);
+  });
+});

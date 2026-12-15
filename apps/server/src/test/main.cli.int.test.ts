@@ -116,8 +116,8 @@ describe('server entry point', () => {
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     try {
-      const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy', VOLANT_TEST_SECRET: 'kept' }, 'report', 'stage', 's1', 'Planning').exited;
-      await startWith({ CLAUDE_CODE_SESSION_ID: undefined }, 'report', 'stage', 's1', 'Planning').exited;
+      const refused = await startWith({ CLAUDE_CODE_SESSION_ID: 'old-copy', VOLANT_LAUNCH: undefined, VOLANT_TEST_SECRET: 'kept' }, 'report', 'stage', 's1', 'Planning').exited;
+      await startWith({ CLAUDE_CODE_SESSION_ID: undefined, VOLANT_LAUNCH: undefined }, 'report', 'stage', 's1', 'Planning').exited;
 
       expect(refused).toMatchObject({ code: 3, stderr: 'Refused: Session old-copy is not the session Volant Code started, so the report was not recorded.\n' });
       expect(bodies).toEqual([

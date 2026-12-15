@@ -33,6 +33,7 @@ export const LAYERS = {
   'packages/zoho': 'module',
   'packages/claude': 'module',
   'packages/codex': 'module',
+  'packages/antigravity': 'module',
   'apps/server': 'app',
 };
 
@@ -60,7 +61,7 @@ export const ENTRY_FILES = ['packages/web/src/entry.ts', 'extensions/chrome/src/
 const DECLARATIONS = new Set(['@volant/shared/routes/route', '@volant/shared/routes/event', '@volant/shared/routes/schema']);
 
 /** The implementations' names: harnesses, sources and code hosts, the built-in sources, and Codex's execution. */
-const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
+const NAMES = new Set(['claude', 'codex', 'antigravity', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
 const FLAGS = new Set(['codeMode', 'withoutCodeMode', 'execution']);
 
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
