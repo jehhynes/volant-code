@@ -10,44 +10,12 @@ import { home, useTestHome, start, startWith } from './serverProcess.js';
 useTestHome();
 
 describe('server entry point', () => {
-  it('prints the report usage text it printed before the report registry, claim its own line, and the withdrawn ticket report the general usage', async () => {
-    const usage = JSON.parse(readFileSync(new URL('../../../../packages/server/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; claim: string };
+  it('prints the report usage text for a report it cannot send, after naming a report it does not take, such as the question report of an earlier build', async () => {
+    const usage = JSON.parse(readFileSync(new URL('../../../../packages/server/src/reports/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string };
 
-    expect(await start('report', 'blocked', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
     expect(await start('report', 'stage', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
-    expect(await start('report', 'claim', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.claim });
-    expect(await start('report', 'ticket', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
-  });
-
-  it('sends claim and release through the CLI and prints the returned key', async () => {
-    expect((await start('report', 'claim', 's1').exited).code).toBe(1);
-    expect((await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).code).toBe(2);
-    const bodies: unknown[] = [];
-    const httpServer = createServer((req, res) => {
-      let body = '';
-      req.on('data', (chunk: Buffer) => (body += chunk.toString('utf8')));
-      req.on('end', () => {
-        if (req.method === 'GET') { res.end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid })); return; }
-        expect(req.url).toBe('/claim');
-        const parsed = JSON.parse(body) as { releaseKey: string | null };
-        bodies.push(parsed);
-        res.end(JSON.stringify({ assignmentKey: parsed.releaseKey === null ? 'I:A' : null }));
-      });
-    });
-    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
-    const { port } = httpServer.address() as AddressInfo;
-    mkdirSync(dirname(serverRecordPath(home)), { recursive: true });
-    writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
-    try {
-      const claimed = await startWith({ CLAUDE_CODE_SESSION_ID: 'native' }, 'report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited;
-      expect(claimed).toMatchObject({ code: 0, stdout: '{"assignmentKey":"I:A"}\n' });
-      const released = await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7', '--release', 'I:A').exited;
-      expect(released).toMatchObject({ code: 0, stdout: '{"assignmentKey":null}\n' });
-      expect(bodies[0]).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/7', releaseKey: null, environment: { CLAUDE_CODE_SESSION_ID: 'native' } });
-      expect(bodies[1]).toMatchObject({ releaseKey: 'I:A' });
-    } finally {
-      await new Promise<void>((done) => httpServer.close(() => done()));
-    }
+    expect(await start('report', 'question', 's1', '--text', 'Which?').exited).toMatchObject({ code: 1, stdout: '', stderr: `Volant Code takes no question report.\n${usage.all}` });
+    expect(await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 1, stdout: '', stderr: `Volant Code takes no claim report.\n${usage.all}` });
   });
 
   it('waits longer than a second for a slow server to answer its status check', async () => {
@@ -124,7 +92,6 @@ describe('server entry point', () => {
     writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     expect(await start('report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 2, stderr: `The Volant Code server (pid ${process.pid}) did not answer, so the report was not recorded.\n` });
-    expect(await start('report', 'claim', 's1', 'https://github.com/o/r/issues/7').exited).toMatchObject({ code: 2, stderr: `The Volant Code server (pid ${process.pid}) did not answer.\n` });
   });
 
   it("sends the variables the harnesses name, such as the Claude copy's CLAUDE_CODE_SESSION_ID, and no others, and prints the server's refusal", async () => {

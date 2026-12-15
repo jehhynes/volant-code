@@ -47,119 +47,6 @@ import { threadRecord } from '@volant/codex';
 
 useServicesHome();
 
-describe('claim reports', () => {
-  const url = 'https://github.com/acme/widgets/issues/7';
-  const lookup = (key: string | null = 'I:A', assigned = true) => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Fix', url, open: true }, assignmentKey: key, assigned });
-  async function ready() {
-    const h = setup();
-    h.services.flow.send({ type: 'adhoc', prompt: 'Prepare a fix', repoRoot: 'D:/repo', start: true });
-    await h.activity.settled();
-    h.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
-    h.source.assignmentAt = vi.fn(async () => lookup());
-    return h;
-  }
-
-  it('claims, reads targets absent from search, and admits a reassignment between polls', async () => {
-    const { services, activity, store, source } = await ready();
-    expect(await services.reports.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
-    const ticket = store.work.findTicket('github', '7')!;
-    expect(ticket.number).toBe('7');
-    await services.sources.poll('github');
-    expect(store.work.ticket(ticket.id)).toMatchObject({ number: '7', assigned: true, claimKey: 'I:A' });
-    expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
-    source.assignmentAt = async () => lookup('I:B');
-    await services.sources.poll('github');
-    await activity.settled();
-    expect(store.work.ticket(ticket.id)?.claimKey).toBeNull();
-    expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(1);
-    services.stop(); store.close();
-  });
-
-  it("rereads a claimed ticket through its own source whatever board it is on, so leaving the board does not fail the poll", async () => {
-    const { services, store, source } = await ready();
-    expect(await services.reports.claim('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
-    expect(source.assignmentAt).toHaveBeenLastCalledWith(url, false);
-    source.assignmentAt = vi.fn(async (_url: string, anyBoard?: boolean) => (anyBoard === true ? lookup('I:A', false) : null));
-    await services.sources.poll('github');
-
-    expect(source.assignmentAt).toHaveBeenCalledWith(url, true);
-    expect(services.snapshot().errors.sources).toEqual({});
-    expect(store.work.findTicket('github', '7')).toMatchObject({ assigned: false, claimKey: 'I:A' });
-
-    // The owning source releases it off the board, too.
-    expect(await services.reports.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
-    expect(store.work.findTicket('github', '7')).toMatchObject({ claimKey: null });
-    services.stop(); store.close();
-  });
-
-  it('uses fresh eligibility on release instead of stale stored assignment', async () => {
-    const { services, store, source } = await ready();
-    await services.reports.claim('s1', url, null);
-    await services.sources.poll('github');
-    source.assignmentAt = async () => lookup(null, false);
-    expect(await services.reports.claim('s1', url, 'I:A')).toEqual({ assignmentKey: null });
-    const ticket = store.work.findTicket('github', '7')!;
-    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: false, claimKey: null });
-    expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
-    services.stop(); store.close();
-  });
-
-  it('keeps every ticket unchanged when a claim read fails', async () => {
-    const { services, store, source } = await ready();
-    await services.reports.claim('s1', url, null);
-    await services.sources.poll('github');
-    const ticket = store.work.findTicket('github', '7')!;
-    source.result = { tickets: [issue('9')] };
-    source.assignmentAt = async () => ({ error: 'offline' });
-    await services.sources.poll('github');
-    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: true, claimKey: 'I:A' });
-    expect(store.work.findTicket('github', '9')).toBeNull();
-    expect(await services.reports.claim('s1', url, null)).toEqual({ refused: 'offline' });
-    services.stop(); store.close();
-  });
-
-  it('does not apply a timed-out claim when the lookup eventually returns', async () => {
-    const { services, activity, store, source, late } = await ready();
-    const gate = deferred();
-    source.assignmentAt = async () => { await gate.promise; return lookup(); };
-    const report = services.reports.claim('s1', url, null);
-    late.resolve();
-    expect(await report).toHaveProperty('refused');
-    gate.resolve();
-    await activity.settled();
-    expect(store.work.findTicket('github', '7')).toBeNull();
-    services.stop(); store.close();
-  });
-
-  it('serializes a claim lookup with polling', async () => {
-    const { services, store, source } = await ready();
-    const entered = deferred();
-    const gate = deferred();
-    source.assignmentAt = async () => { entered.resolve(); await gate.promise; return lookup(); };
-    const report = services.reports.claim('s1', url, null);
-    await entered.promise;
-    await services.sources.poll('github');
-    expect(source.polls).toBe(0);
-    gate.resolve();
-    expect(await report).toEqual({ assignmentKey: 'I:A' });
-    await services.sources.poll('github');
-    expect(store.work.workItemsForTicket(store.work.findTicket('github', '7')!.id)).toHaveLength(0);
-    services.stop(); store.close();
-  });
-
-  it('refuses unsupported, unassigned and closed targets', async () => {
-    const { services, store, source } = await ready();
-    source.assignmentAt = async () => null;
-    expect(await services.reports.claim('s1', url, null)).toHaveProperty('refused');
-    source.assignmentAt = async () => lookup(null);
-    expect(await services.reports.claim('s1', url, null)).toHaveProperty('refused');
-    source.assignmentAt = async () => ({ ...lookup(), ticket: { ...lookup().ticket, open: false } });
-    expect(await services.reports.claim('s1', url, null)).toHaveProperty('refused');
-    expect(store.work.findTicket('github', '7')).toBeNull();
-    services.stop(); store.close();
-  });
-});
-
 describe('Services', () => {
   it("triages with the default harness, falls back from a mismatched model to the harness's in Settings, and follows a harness reload", async () => {
     const cfg = config({ harness: 'codex' });
@@ -806,13 +693,12 @@ describe('Services', () => {
     } }] as const;
 
     const { services } = setup(config(), () => T0, undefined, new FakeCodex(), {}, { harnesses: [codex!, eager] });
-    const { view, ask } = services.harnesses.get('codex')!.instructions.rules;
+    const { view } = services.harnesses.get('codex')!.instructions;
 
     // No artifact folder is set by default: the rules give no place to write an artifact.
-    expect(rules).not.toContain('Write an artifact where');
+    expect(rules).not.toContain('Write it where');
     expect(rules).not.toContain('CLAUDE_ARTIFACTS_DIR');
     expect(rules).toContain(view);
-    expect(rules).toContain(ask);
   });
 
   it('watches the activity folder again after it is removed', async () => {

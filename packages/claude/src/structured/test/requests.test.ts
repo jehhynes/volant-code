@@ -229,18 +229,22 @@ describe('structured arguments (§4)', () => {
     expect(prompt.startsWith('Report to Volant Code.')).toBe(true);
     expect(prompt).not.toContain('Focus view');
     expect(prompt).not.toContain('Links in this terminal');
+    // The page draws a structured leg's AskUserQuestion as a card, so only terminal legs turn it off.
+    expect(args).not.toContain('--disallowedTools');
   });
 
-  it('resumes with the stdio permission prompt tool and Code Mode, and no model', () => {
-    const args = structuredResumeArgs('native-1', 'auto', 'C:/work/repo/.volant/artifacts/7', true);
+  it('resumes with the stdio permission prompt tool, Code Mode, the contract and the rules as a start has them, and no model', () => {
+    const args = structuredResumeArgs('native-1', 'auto', 'Report to Volant Code.', 'C:/work/repo/.volant/artifacts/7', true);
 
     expect(args).toEqual(expect.arrayContaining(['--permission-prompt-tool', 'stdio', '--resume', 'native-1']));
+    expect(args[args.indexOf('--append-system-prompt') + 1]).toBe(structuredStartArgs({ ...action, artifacts: 'C:/work/repo/.volant/artifacts/7' }, 'native-1', true).at(-3));
+    expect(args).not.toContain('--disallowedTools');
     expect(args).not.toContain('--model');
     expect(args).not.toContain('--effort');
     expect(JSON.parse(args.at(-1)!).env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
-    expect(structuredResumeArgs('native-1', 'auto', null, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
-    expect(structuredResumeArgs('native-1', 'auto', null, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
-    expect(structuredResumeArgs('native-1', 'auto', null, true, 'high')).not.toContain('--model');
+    expect(structuredResumeArgs('native-1', 'auto', 'C', null, true, 'high')).toEqual(expect.arrayContaining(['--effort', 'high']));
+    expect(structuredResumeArgs('native-1', 'auto', 'C', null, true, 'high', 'claude-sonnet-5-5')).toEqual(expect.arrayContaining(['--model', 'claude-sonnet-5-5']));
+    expect(structuredResumeArgs('native-1', 'auto', 'C', null, true, 'high')).not.toContain('--model');
     expect(structuredStartArgs({ permissionMode: 'auto', name: '', model: 'opus', effort: 'max', contract: 'C' }, 'native-1', true)).toEqual(expect.arrayContaining(['--model', 'opus', '--effort', 'max']));
   });
 });

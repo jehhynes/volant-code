@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import type { HarnessEvent, SessionRunner, StopAction, StopFailure } from '@volant/domain/contract/harness';
 import { codexHarness, codexStopTarget } from '../../harness.js';
-import type { CodexInstructionPorts, CodexReadPorts, CodexRunnerPorts } from '../../harness.js';
+import type { CodexReadPorts, CodexRunnerPorts } from '../../harness.js';
 import type { ThreadResumePorts } from '../threadResume.js';
 import type { CodexStopPorts } from '../threadStop.js';
 import { threadRecord } from '../../sessions/record.js';
@@ -56,7 +56,7 @@ function codex(...stored: Session[]) {
     idleMs: IDLE_MS,
     now: () => clock.now,
   };
-  const harness = codexHarness({ conversation: {} as never, exec: vi.fn(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, instructions: {} as CodexInstructionPorts, runners: { thread } as unknown as CodexRunnerPorts, titles: { title: () => null } });
+  const harness = codexHarness({ conversation: {} as never, exec: vi.fn(), appServer: { request: vi.fn() as never, close: () => {} }, codexHome: '', env: {}, threads: {} as ThreadResumePorts, stops, reads: {} as CodexReadPorts, consoles, runners: { thread } as unknown as CodexRunnerPorts, titles: { title: () => null } });
   const stop = (action: StopAction) => harness.stop(action, async (failure) => void (order.push('settled'), settled.push(failure)));
 
   return { harness, stop, sessions, ends, settled, events, tracked, order, listed, fresh, clock, unended, consoles, thread };

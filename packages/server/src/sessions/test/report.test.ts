@@ -14,7 +14,7 @@ useServicesHome();
 const ACME: ReportTool = {
   args: [{ key: 'note', flag: 'note', meta: 'text', type: 'trimmed', kept: true }],
   offer: 'always',
-  contract: '- {{report}} acme {{session.id}} --note <text>, when acme asks for a note.',
+  contract: '- `acme --note <text>`, when acme asks for a note.',
   check: async (input) => (input['note'] === 'Nope' ? { refused: 'acme refuses Nope.' } : { input }),
   reads: ['ticketId'],
   apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: String(input['note']), target: 'https://example.com/note', reportedAt: now, mentioned: false } } }),
@@ -61,7 +61,7 @@ describe('a report tool added by registration alone', () => {
     await activity.settled();
 
     expect(store.sessions.session('s1')?.reports).toContain('acme');
-    expect(services.reports.contract(store.sessions.session('s1')!.nativeSessionId!, 'compact')).toContain('report acme s1 --note <text>, when acme asks for a note.');
+    expect(services.reports.sessionContract(store.sessions.session('s1')!)).toContain('\n- `acme --note <text>`, when acme asks for a note.');
 
     expect(await services.reports.report({ sessionId: 's1', kind: 'acme', note: 'Nope' })).toEqual({ refused: 'acme refuses Nope.' });
     expect(await services.reports.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });

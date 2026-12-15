@@ -1,12 +1,9 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONTRACT_HOOK_SOURCE, CONTRACT_HOOK_WAIT_MS, contractHookSource, HOOK_SOURCE } from '../hooks.js';
+import { HOOK_SOURCE } from '../hooks.js';
 
 /** The test's environment without the variables the hook reads, so a run inside a Volant Code session's terminal, which sets VOLANT_LAUNCH, gives the same result. */
 const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'VOLANT_LAUNCH'));
@@ -223,109 +220,5 @@ describe('hook writer', () => {
     expect(run('not json')).toEqual({ status: 0, stdout: '' });
     expect(run({ session_id: '../escape', hook_event_name: 'Stop' })).toEqual({ status: 0, stdout: '' });
     expect(existsSync(join(dir, 'escape.json'))).toBe(false);
-  });
-});
-
-describe('contract hook', () => {
-  let dir: string;
-  let httpServer: Server;
-  let port: number;
-  let requests: { authorization: string | undefined; path: string | undefined; body: unknown }[];
-  // null holds the request open without an answer.
-  let reply: { status: number; body: unknown } | null;
-
-  beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'volant-contract-'));
-    writeFileSync(join(dir, 'contract.mjs'), CONTRACT_HOOK_SOURCE);
-    requests = [];
-    reply = { status: 200, body: { contract: 'Report to Volant Code with these commands:\n- R stage s1 <stage>' } };
-    httpServer = createServer((request, response) => {
-      let text = '';
-
-      request.on('data', (chunk: Buffer) => (text += chunk.toString()));
-      request.on('end', () => {
-        requests.push({ authorization: request.headers.authorization, path: request.url, body: JSON.parse(text) });
-
-        if (reply === null) {
-          return;
-        }
-
-        response.writeHead(reply.status, { 'Content-Type': 'application/json' });
-        response.end(JSON.stringify(reply.body));
-      });
-    });
-    await new Promise<void>((done) => httpServer.listen(0, '127.0.0.1', done));
-    port = (httpServer.address() as AddressInfo).port;
-    writeFileSync(join(dir, 'server.json'), JSON.stringify({ port, token: 't0k' }));
-  });
-
-  afterEach(async () => {
-    httpServer.closeAllConnections();
-    await new Promise((done) => httpServer.close(done));
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  // Asynchronous, so the loopback server in this process can answer.
-  function run(payload: unknown): Promise<{ status: number | null; stdout: string }> {
-    return new Promise((resolve) => {
-      const child = spawn(process.execPath, [join(dir, 'contract.mjs')]);
-      let stdout = '';
-
-      child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
-      child.on('close', (status) => resolve({ status, stdout }));
-      child.stdin.end(typeof payload === 'string' ? payload : JSON.stringify(payload));
-    });
-  }
-
-  const compact = { session_id: 'native-1', hook_event_name: 'SessionStart', source: 'compact' };
-
-  it("prints the server's contract for the session as SessionStart context", async () => {
-    const result = await run(compact);
-
-    expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'Report to Volant Code with these commands:\n- R stage s1 <stage>' } });
-    expect(requests).toEqual([{ authorization: 'Bearer t0k', path: '/contract', body: { nativeSessionId: 'native-1', source: 'compact' } }]);
-  });
-
-  it('asks for what a resume restores, naming the source, and prints it', async () => {
-    reply = { status: 200, body: { contract: 'Rules' } };
-    const result = await run({ ...compact, source: 'resume' });
-
-    expect(JSON.parse(result.stdout)).toEqual({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: 'Rules' } });
-    expect(requests).toEqual([{ authorization: 'Bearer t0k', path: '/contract', body: { nativeSessionId: 'native-1', source: 'resume' } }]);
-  });
-
-  it('prints nothing and exits 0 for another session, a subagent, bad input, or a server that is gone', async () => {
-    reply = { status: 404, body: { error: 'No contract is available for this session ID.' } };
-    expect(await run(compact)).toEqual({ status: 0, stdout: '' });
-
-    reply = { status: 200, body: { contract: 'C' } };
-    expect(await run({ ...compact, agent_id: 'sub' })).toEqual({ status: 0, stdout: '' });
-    // Codex runs the hook on every SessionStart, having no matcher.
-    expect(await run({ ...compact, source: 'startup' })).toEqual({ status: 0, stdout: '' });
-    expect(await run({ ...compact, source: 'clear' })).toEqual({ status: 0, stdout: '' });
-    expect(await run('not json')).toEqual({ status: 0, stdout: '' });
-    expect(requests).toHaveLength(1);
-
-    await new Promise((done) => httpServer.close(done));
-    expect(await run(compact)).toEqual({ status: 0, stdout: '' });
-    httpServer.listen(0, '127.0.0.1');
-
-    rmSync(join(dir, 'server.json'));
-    expect(await run(compact)).toEqual({ status: 0, stdout: '' });
-  });
-
-  it("stops waiting for a server that does not answer before Claude's 10-second hook timeout", async () => {
-    // The installed hook waits 5 seconds; this run waits 300 ms, so the test does not sit out the real wait.
-    expect(CONTRACT_HOOK_WAIT_MS).toBe(5_000);
-    expect(CONTRACT_HOOK_SOURCE).toContain('signal: AbortSignal.timeout(5000),');
-    writeFileSync(join(dir, 'contract.mjs'), contractHookSource(300));
-    reply = null;
-    const started = Date.now();
-
-    expect(await run(compact)).toEqual({ status: 0, stdout: '' });
-    expect(Date.now() - started).toBeGreaterThanOrEqual(200);
-    expect(Date.now() - started).toBeLessThan(4_000);
-    expect(requests).toHaveLength(1);
   });
 });

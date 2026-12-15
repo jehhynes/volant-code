@@ -1,7 +1,7 @@
 import { conversationRules as rules } from '@volant/domain/conversation/conversationRules';
 import { CLAUDE_INSTRUCTIONS } from './instructions.js';
 
-/** The conversation rules with Claude's lines, for a Code Mode session whose artifact folder is `artifactsDir`. */
+/** The conversation rules with Claude's lines, for a session whose artifact folder is `artifactsDir`. */
 export function conversationRules(artifactsDir: string | null): string {
-  return rules(artifactsDir, CLAUDE_INSTRUCTIONS.rules);
+  return rules(artifactsDir, CLAUDE_INSTRUCTIONS);
 }

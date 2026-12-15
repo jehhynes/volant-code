@@ -19,7 +19,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToServer } from '../lifecycle/client.js';
 import { listenHttp } from '../routes/http.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
+import { gitBashRoot, reportBody } from '../sessions/report.js';
 import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
@@ -41,10 +41,10 @@ function parseAction(body: unknown) {
 }
 
 describe('parseReport and reportBody', () => {
-  it('parses claim and conditional release, refusing missing values', () => {
-    expect(claimBody(['claim', 's1', 'https://github.com/o/r/issues/1'])).toEqual({ sessionId: 's1', url: 'https://github.com/o/r/issues/1', releaseKey: null });
-    expect(claimBody(['claim', 's1', 'https://github.com/o/r/issues/1', '--release=I:A'])).toMatchObject({ releaseKey: 'I:A' });
-    for (const args of [[], ['claim'], ['claim', '--session', 'https://x'], ['claim', 's1', 'file:///x'], ['claim', 's1', 'https://x', '--release'], ['claim', 's1', 'https://x', '--release=']]) expect(claimBody(args)).toBeNull();
+  it('reads no claim or question report, which no build takes any more', () => {
+    expect(reportBody(['claim', 's1', 'https://github.com/o/r/issues/1'])).toBeNull();
+    expect(reportBody(['question', 's1', '--text', 'Which?'])).toBeNull();
+    expect(parseReport({ sessionId: 's1', kind: 'question', text: 'Which?' }, reportTools())).toBeNull();
   });
   it('reads the report commands', () => {
     expect(reportBody(['stage', 's1', 'Writing', 'tests'])).toEqual({ sessionId: 's1', kind: 'stage', stage: 'Writing tests' });
@@ -98,18 +98,6 @@ describe('parseReport and reportBody', () => {
   it('refuses a ticket report, which the server no longer takes', () => {
     expect(reportBody(['ticket', 's1', 'https://github.com/o/r/issues/115'])).toBeNull();
     expect(reportBody(['ticket', 's1', 'https://github.com/o/r/issues/115', '--playbook', 'dev:develop'])).toBeNull();
-  });
-
-  it("reads a Codex session's question, ignores the choices an earlier contract passed, and refuses one without text", () => {
-    expect(reportBody(['question', 's1', '--text', 'Which tree?', '--option', 'Oak'])).toEqual({ sessionId: 's1', kind: 'question', text: 'Which tree?' });
-    expect(reportBody(['question', 's1', '--text', ' '])).toBeNull();
-    expect(reportBody(['question', 's1', '--option', 'Oak'])).toBeNull();
-
-    expect(parseReport({ sessionId: 's1', kind: 'question', text: ' Which? ', options: [' Oak '] }, reportTools())).toEqual({ sessionId: 's1', kind: 'question', text: 'Which?' });
-
-    for (const text of ['', ' ', 3]) {
-      expect(parseReport({ sessionId: 's1', kind: 'question', text }, reportTools())).toBeNull();
-    }
   });
 
   it('validates report and action bodies', () => {
@@ -323,10 +311,10 @@ describe('createServerApp', () => {
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
     expect(await routeOf(app, '/report')({ kind: 'stage' })).toEqual({ status: 400, body: { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n' })).toEqual({ status: 404, body: { error: 'No contract is available for this session ID.' } });
-    expect(await routeOf(app, '/contract')({ sessionId: 'n' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.', code: 'invalid-input' } });
-    expect(await routeOf(app, '/contract')({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No contract is available for this session ID.' } });
+    expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'question', text: 'Which?' })).toEqual({ status: 400, body: { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.', code: 'invalid-input' } });
+    expect(await routeOf(app, '/session-start')({ nativeSessionId: 'n' })).toEqual({ status: 200, body: { followed: false } });
+    expect(await routeOf(app, '/session-start')({ sessionId: 'n' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId}.', code: 'invalid-input' } });
+    expect(app.routes.find((one) => one.route.path === '/contract' || one.route.path === '/claim')).toBeUndefined();
     expect(app.busy()).toBe(false);
     // The old sources.adhoc.repoRoot moved into the list when the server opened settings.json.
     expect(app.services.snapshot().repos).toEqual([{ name: 'scratch', folder: 'D:/scratch', project: 'p' }]);
@@ -358,7 +346,6 @@ describe('createServerApp', () => {
 
     expect(paused.busy).toEqual([]);
     await expect(routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
-    await expect(routeOf(app, '/claim')({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
     paused.resume();
 
     expect(await routeOf(app, '/report')({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
@@ -505,37 +492,14 @@ describe('createServerApp', () => {
 
     expect(existsSync(join(temp.home, '.volant', 'window-queue.json'))).toBe(false);
   });
-  it("answers a held session's contract after a compaction, and serves no ticket route", async () => {
+  it('serves no ticket route', async () => {
     writeSettings({});
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    const native = `${runningSession(app, 'D:/git/widgets')}-native`;
-
-    expect(await routeOf(app, '/contract')({ nativeSessionId: native })).toEqual({ status: 200, body: { contract: expect.stringContaining('Report to Volant Code with these commands:') } });
-
     // The ticket report is withdrawn, so no route takes it.
     expect(app.routes.find((one) => one.route.path === '/ticket')).toBeUndefined();
   });
-
-  it('claims and releases an assignment through the HTTP route, refusing bad requests', async () => {
-    writeSettings({ sources: { github: {} } });
-    const url = 'https://github.com/o/r/issues/7';
-    const source = { name: 'github', poll: async () => ({ tickets: [] }), keyOfBranch: () => null, context: async () => ({ context: '' }), assignmentAt: async () => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: 'I:A', assigned: false }) };
-    const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli, makeSource: () => ({ source }) } });
-    closers.push(() => app.close());
-    await toggleSource(app, { name: 'github', enabled: true });
-    runningSession(app, 'D:/repo');
-    const sessionId = app.services.snapshot().workItems[0]!.sessions[0]!.id;
-    app.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
-    for (const body of [{}, { sessionId, url: 'file:///x' }, { sessionId, url, releaseKey: '' }, { sessionId, url, releaseKey: 1 }]) {
-      expect((await routeOf(app, '/claim')(body)).status).toBe(400);
-    }
-    expect(await routeOf(app, '/claim')({ sessionId, url })).toEqual({ status: 200, body: { assignmentKey: 'I:A' } });
-    expect((await routeOf(app, '/claim')({ sessionId, url, releaseKey: 'wrong' })).status).toBe(409);
-    expect(await routeOf(app, '/claim')({ sessionId, url, releaseKey: 'I:A' })).toEqual({ status: 200, body: { assignmentKey: null } });
-  });
-
   it('reloads settings and playbooks when settings.json changes', async () => {
     writeSettings({});
     const app = await start();

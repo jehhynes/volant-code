@@ -126,7 +126,7 @@ describe('HeldResume resume', () => {
       return resume(...args);
     });
     expect(await Promise.all([held.resume('s1'), held.resume('s1')])).toEqual([null, null]);
-    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'Task 1 native-1', 'launch-2', undefined]]);
+    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'Task 1 native-1', 'launch-2', LAUNCH.contract, undefined]]);
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
     expect(h.guarded.get('s1')).toBeNull();
     expect(h.resuming.size).toBe(0);
@@ -136,7 +136,7 @@ describe('HeldResume resume', () => {
     const h = ports(session({ promptless: true }));
 
     expect(await new HeldResume(h.ports).resume('s1')).toBeNull();
-    expect(h.resumes[0]![4]).toEqual({ contract: LAUNCH.contract, name: LAUNCH.name });
+    expect(h.resumes[0]!.slice(4)).toEqual([LAUNCH.contract, { name: LAUNCH.name }]);
   });
 
   it('refuses a resume whose spawn the holder did not confirm once the holder is gone, and takes it while the holder still answers', async () => {

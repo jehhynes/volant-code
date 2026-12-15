@@ -1,4 +1,4 @@
-// The control port's routes, which sessions' report commands, the contract hook, the terminal holder and the
+// The control port's routes, which sessions' report commands, Codex's session-start hook, the terminal holder and the
 // CLI call with the bearer token from server.json, each declared once with its input and answer. Only `/server` answers without the token.
 import type { ServerIdentity } from '../folders/serverRecord.js';
 import type { Registry } from '../registry.js';
@@ -113,13 +113,12 @@ export const PAGE_REVOKE: ControlRoute<{ id?: string }, { revoked: number }, 'PO
   access: token,
 };
 
-/** The contract hook: the report contract of the session with this native session ID, after a compaction or a resume; 404 for none. */
-export const CONTRACT: ControlRoute<{ nativeSessionId: string; source?: 'compact' | 'resume' }, { contract: string }, 'POST'> = {
+/** Codex's session-start hook: a client resumed the thread with this native session ID; `followed` whether a session has that ID. */
+export const SESSION_START: ControlRoute<{ nativeSessionId: string }, { followed: boolean }, 'POST'> = {
   method: 'POST',
-  path: '/contract',
-  // An older contract hook names no source; it runs only after a compaction.
-  input: expecting('Expected {nativeSessionId, source?} with source compact or resume.', objectOf<{ nativeSessionId: string; source?: 'compact' | 'resume' }>({ nativeSessionId: stringSchema, source: absentOr(oneOf('compact', 'resume')) })),
-  response: objectOf<{ contract: string }>({ contract: stringSchema }),
+  path: '/session-start',
+  input: expecting('Expected {nativeSessionId}.', objectOf<{ nativeSessionId: string }>({ nativeSessionId: stringSchema })),
+  response: objectOf<{ followed: boolean }>({ followed: booleanSchema }),
   access: token,
 };
 
@@ -158,7 +157,7 @@ export const HOLDER_RESTART_CONTROL: ControlRoute<{ detail: string }, { started:
 export function parseReport(body: unknown, tools: Registry<ReportCommand>): ReportBody | null {
   const entry = isObject(body) ? tools.get(String(body['kind'])) : undefined;
 
-  if (!isObject(body) || typeof body['sessionId'] !== 'string' || entry === undefined || entry.offer === 'skill') {
+  if (!isObject(body) || typeof body['sessionId'] !== 'string' || entry === undefined) {
     return null;
   }
 
@@ -185,36 +184,6 @@ export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<Sessio
       },
     },
     response: objectOf<{ recorded: true }>({ recorded: trueSchema }),
-    access: token,
-  };
-}
-
-/** A report a skill runs through its own route, such as `/claim`: its arguments, the session, and the caller's variables. */
-export type SkillReport = Record<string, unknown> & { sessionId: string; environment: CallerEnvironment };
-
-function skillReport(tools: Registry<ReportCommand>, kind: string, expected: string): Schema<SkillReport> {
-  return {
-    parse: (body) => {
-      const environment = environmentSchema.parse(isObject(body) ? body['environment'] : undefined);
-
-      if (!isObject(body) || typeof body['sessionId'] !== 'string' || 'error' in environment) {
-        return { error: expected };
-      }
-
-      const input = reportInput(tools.get(kind)!, body);
-
-      return input === null ? { error: expected } : { value: { ...input, sessionId: body['sessionId'], environment: environment.value } };
-    },
-  };
-}
-
-/** The claim report: the assignment the session claimed, released with `releaseKey`; 409 with the refusal. */
-export function claimRoute(tools: Registry<ReportCommand>): ControlRoute<SkillReport, { assignmentKey: string | null }, 'POST'> {
-  return {
-    method: 'POST',
-    path: '/claim',
-    input: skillReport(tools, 'claim', 'Expected {sessionId, url, releaseKey?}.'),
-    response: objectOf<{ assignmentKey: string | null }>({ assignmentKey: nullOr(stringSchema) }),
     access: token,
   };
 }

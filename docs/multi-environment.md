@@ -125,7 +125,7 @@ An ad-hoc prompt and a standalone session, both made in New session, run in the 
 
 Servers exchange only what the design cannot do without: the notice, the end of a pairing, and the two requests of [auto pairing](#auto-pairing).
 
-- **The notice is a claim from another environment.** A session's `claim` report claims another ticket's current assignment, so that no duplicate work is made for it. The notice is the same claim, sent by an environment in place of a session, with the same effects and refusals.
+- **The notice is a claim from another environment.** A claim holds another ticket's current assignment, so that no duplicate work is made for it, as a session's `claim` report did before it was removed (operator decision 2026-12-14). The notice is such a claim, sent by an environment, with the same effects and refusals.
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there.
 - **What it holds.** A request ID the sender creates, the project's key, the source, the ticket's identity and the assignment it is for, as the source identifies that assignment. The managing environment takes the sender from the sign-in, never from the message.
 - **Once per request ID.** The managing environment records each request ID with its answer, and answers a repeat with that answer, so a notice sent again after a lost answer has its effect once.

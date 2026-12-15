@@ -46,23 +46,17 @@ describe('Codex questions', () => {
 
   const codexRig = () => new Rig({ settings: settings({ harness: 'codex', harnesses: { codex: { permissionMode: 'plan', model: '' } } }) });
 
-  it('keeps the reported question with a new ID for each report, so a report of the same text is told apart', () => {
+  it('offers a Codex session no question report and refuses one, as from a Claude session, since every session asks in a card', () => {
     const h = codexRig();
     const { session } = codexRunning(h);
 
-    h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } });
-    const asked = h.store.sessions.session(session)!.question!;
+    expect(h.store.sessions.session(session)!.reports).not.toContain('question');
+    expect(h.send({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } }).refused).toBe("This session's report contract does not offer the question report.");
+    expect(h.store.sessions.session(session)!.question).toBeNull();
 
-    expect(asked).toMatchObject({ text: 'Which tree?' });
-    h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } });
-    expect(h.store.sessions.session(session)!.question!.id).not.toBe(asked.id);
-  });
+    const claude = new Rig();
 
-  it("refuses a question report from a Claude session, whose contract offers AskUserQuestion instead", () => {
-    const h = new Rig();
-    const { session } = waiting(h);
-
-    expect(h.send({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which?' } }).refused).toBe("This session's report contract does not offer the question report.");
+    expect(claude.send({ type: 'report', sessionId: waiting(claude).session, report: { kind: 'question', text: 'Which?' } }).refused).toBe("This session's report contract does not offer the question report.");
   });
 });
 

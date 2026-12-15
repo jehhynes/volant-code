@@ -74,8 +74,7 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     },
     reconcile: async () => [],
     installHooks: async () => null,
-    instructions: { questionReport: false, ask: 'Ask the operator in your reply.', rules: { view: '', ask: '' } },
-    restore: () => null,
+    instructions: { view: null },
     exportConversation: async () => [],
     contextWindow: async () => null,
     titles: { title: () => null },
@@ -215,8 +214,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     // The start: Acme is given the prompt, its permission mode and the chosen model, under the launch it prepared.
     await vi.waitFor(() => expect(script.started).toHaveLength(1));
     expect(script.started[0]).toMatchObject({ sessionId: 's1', workItemId, harness: 'acme', cwd: folder, prompt: 'Tidy the readme', permissionMode: 'careful', model: 'acme-small', launchId: ACME_LAUNCH, harnessRecord: { version: 1, data: { acme: true } } });
-    // The contract closes with Acme's own words on asking the operator.
-    expect(script.started[0]!.contract).toContain('Ask the operator in your reply.');
+    expect(script.started[0]!.contract).toMatch(/^Report to Volant Code with these commands:\n/);
     await vi.waitFor(() => expect(app.store.sessions.session('s1')).toMatchObject({ harness: 'acme', state: 'running', shortId: 'acme-s1', nativeSessionId: 'native-s1', launchId: ACME_LAUNCH }));
 
     // The snapshot worker shows the session through Acme's declaration.

@@ -4,14 +4,14 @@ import { executableDirOnPath } from '@volant/core/exec';
 import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Launch } from '@volant/domain/contract/harness';
-import { codexHookCommand, planCodexHookRemoval, planCodexHooks } from './hooks.js';
+import { codexHookCommand, planCodexHookRemoval, planCodexHooks, SESSION_START_HOOK_SOURCE } from './hooks.js';
 import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { trustHooks } from './trust.js';
 
 export interface CodexHookDeps {
   /** How Codex runs, as detection last found it; read at each trust call. */
   launch(): Launch;
-  /** The Volant Code folder, which holds the contract hook's script. */
+  /** The Volant Code folder, which holds the session-start hook's script. */
   volantFolder: string;
   /** Codex's home, `CODEX_HOME` or `~/.codex`, which holds hooks.json. */
   codexHome: string;
@@ -26,8 +26,8 @@ export interface CodexHookDeps {
 }
 
 /**
- * Writes the contract hook's entry in hooks.json, removing, and logging, the entries of other Volant Code folders that no longer exist, then has
- * Codex trust it; Claude's hook install writes the script both harnesses run.
+ * Writes the session-start hook's script and its entry in hooks.json, removing, and logging, the entries of other Volant Code folders that no
+ * longer exist, then has Codex trust it.
  */
 export async function installCodexHooks(deps: CodexHookDeps): Promise<string | null> {
   const contractPath = join(deps.volantFolder, 'contract.mjs').replaceAll('\\', '/');
@@ -35,6 +35,12 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
   const nodePath = deps.nodePath();
 
   try {
+    mkdirSync(deps.volantFolder, { recursive: true });
+
+    if (readText(contractPath) !== SESSION_START_HOOK_SOURCE) {
+      writeFileSync(contractPath, SESSION_START_HOOK_SOURCE);
+    }
+
     const gone = await goneFolders((stale) => planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, stale), deps.serverRunning ?? serverRunning);
 
     mkdirSync(deps.codexHome, { recursive: true });
@@ -80,7 +86,7 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
 }
 
 /**
- * Removes the contract hook's entry of this Volant Code folder from hooks.json, for a server that stops for good, and logs what it did. The user's
+ * Removes the session-start hook's entry of this Volant Code folder from hooks.json, for a server that stops for good, and logs what it did. The user's
  * own Volant Code folder (`~/.volant`) keeps its entry. Codex's trust of the command stays in its config, unused.
  */
 export function removeCodexHooks(volantFolder: string, codexHome: string, log: (line: string, level?: LogLevel) => void, home?: string): void {

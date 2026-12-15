@@ -11,7 +11,7 @@ import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { parseSettings } from '@volant/domain/settings/settings';
 import { harnessValues } from '@volant/domain/harnesses/harness';
 import { reportTools } from '@volant/domain/reports/reports';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@volant/claude';
+import { CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView } from '@volant/claude';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { historyView } from '../history.js';
 import { pageList, readModel } from '../readModel.js';
@@ -76,7 +76,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, harnessWaits: {}, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(this.settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, isFolder: () => true, instructions: () => CLAUDE_INSTRUCTIONS }),
+      handle(this.store, event, { now: this.now, harnessWaits: {}, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(this.settings.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, isFolder: () => true }),
     );
     this.now += MINUTE;
   }

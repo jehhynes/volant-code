@@ -6,30 +6,27 @@ import { REPORT } from './flowRig.js';
 /** The report contract offering `reports`, written out so a change to the contract shows here. */
 export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'approval', 'link']) => {
   const lines: Record<string, string[]> = {
-    stage: [`- ${REPORT} stage ${id} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`, `  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`],
-    worktree: [`- ${REPORT} worktree ${id} <path>, each time you create a worktree or start working in another one.`],
-    done: [`- ${REPORT} done ${id}, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.`],
+    stage: ["- `stage <headline>`, when you start a new phase of the work: it sets your state's headline, written as the `[state]` rule says."],
+    worktree: ['- `worktree <path>`, when you create or move to a worktree.'],
+    done: ['- `done`, when every part of the work item is complete and this session has nothing left to do.'],
     approval: [
-      `- ${REPORT} approval ${id} --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
-      `  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.`,
-      `  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.`,
-      `  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact, listed by this report: write it where you would write an artifact. Leave out --report when nothing is drafted.`,
+      "- `approval --prompt <prompt> --summary <text> [--report <absolute path>]`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.",
+      '  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.',
+      '  - The summary says what Approve publishes in at most 8 words, without counts.',
+      '  - The report is the drafted text Approve publishes, written where you write artifacts; leave it out when nothing is drafted.',
     ],
-    link: [`- ${REPORT} link ${id} --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`],
-    playbook: [`- ${REPORT} playbook ${id} <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.`],
+    link: ['- `link --label <text> --target <url>`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.'],
+    playbook: ["- `playbook <name>`, when you hand the work to another playbook's skill, such as dev:review-pr."],
   };
   const finish = reports.includes('done') || reports.includes('approval') ? [] : ['', 'When the work is finished, end your turn; the operator reviews it.'];
 
   return [
-    `Report to Volant Code with these commands:`,
+    'Report to Volant Code with these commands:',
+    `Run \`${REPORT} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
     ...Object.keys(lines).filter((kind) => reports.includes(kind)).flatMap((kind) => lines[kind]!),
-    `- ${REPORT} claim ${id} <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.`,
     ...finish,
-    ``,
-    `When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.`,
   ].join('\n');
 };
-
 export const QUESTION_REPORTS = ['stage', 'approval', 'link'];
 /** A playbook whose session may report done. */
 export const FINISH = { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish {{ticket.sourceKey}}.' } };

@@ -226,7 +226,6 @@ export function claudeHarness(deps: {
     },
     removeHooks: () => removeHooks(holder.volantFolder, deps.settingsPath, hooksLog),
     instructions: CLAUDE_INSTRUCTIONS,
-    restore: (session, source) => reports.restore(session, source),
     exportConversation: (session) => exportClaude(deps.conversation.projectsDir, session),
     contextWindow: async (model) => claudeWindow(model),
   };
@@ -274,7 +273,7 @@ function claudePorts(ports: HarnessPorts<HolderLookup>, options: ClaudeOptions):
     stops: { session: sessions.session, idleMs: ports.idleMs, now: ports.now, log: ports.log },
     signals: { started: sessions.started, active: sessions.active, session: sessions.session, repeated: ports.repeated, readRoster: ports.readRoster, onHolderGone: ports.onHolderGone, screen: ports.terminals.screen, send: ports.send, now: ports.now, log: ports.log },
     markers: { volantFolder: ports.volantFolder, nativeSessionIds: sessions.nativeIds, launches: () => new Set(sessions.active().flatMap((one) => (one.launchId == null ? [] : [one.launchId]))), active: ports.running, ...(options.pruneMs === undefined ? {} : { pruneMs: options.pruneMs }), log: ports.log },
-    reports: { contract: ports.contract, rules: ports.rules, readRoster: ports.readRoster },
+    reports: { readRoster: ports.readRoster },
     runners: {
       launch: ports.launch,
       nodePath: ports.nodePath,

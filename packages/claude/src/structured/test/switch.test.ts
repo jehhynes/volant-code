@@ -637,7 +637,7 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
     const one = await setup({ promptless: true });
 
     expect(await one.run()).toBeNull();
-    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1' });
+    expect((one.runner.resumeHeld.mock.calls[0] as unknown[]).slice(4)).toEqual(['Report.', { name: 'Task 1' }]);
   });
 
   it('starts a promptless session restarted in its mode on the model recorded once the restart began, and notes no mode switch', async () => {
@@ -648,7 +648,7 @@ describe('a switch that fails once the old leg ends (§10, G-S)', () => {
     ports.session = () => (one.steps.length === 0 ? one.stored() : { ...one.stored()!, launched: 'claude-sonnet-5' });
     expect(await one.run({ to: 'terminal' })).toBeNull();
     expect(one.runner.resumeHeld.mock.calls[0]![0]).toMatchObject({ launched: 'claude-sonnet-5' });
-    expect((one.runner.resumeHeld.mock.calls[0] as unknown[])[4]).toEqual({ contract: 'Report.', name: 'Task 1' });
+    expect((one.runner.resumeHeld.mock.calls[0] as unknown[]).slice(4)).toEqual(['Report.', { name: 'Task 1' }]);
     expect(one.steps.at(-1)).toMatchObject({ step: 'done', restart: true });
   });
 

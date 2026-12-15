@@ -390,7 +390,6 @@ export class FlowRunner {
         },
         harnessSettings: (harness) => harnesses.get(harness)?.settings,
         modelList: (harness) => this.deps.detection.modelList(harness),
-        instructions: (harness) => harnesses.get(harness)?.instructions,
         questionCard: (sessionId) => questionCardOpen(store, sessionId),
         resuming: (sessionId) => this.deps.lanes.resuming(sessionId),
         guarded: (sessionId) => this.deps.guarded(sessionId),

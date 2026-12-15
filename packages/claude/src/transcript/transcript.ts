@@ -8,7 +8,16 @@ import type { TranscriptLine } from './file.js';
  * received it, which is where the conversation places it.
  */
 export type TranscriptEntry =
-  | { kind: 'reply'; uuid: string | null; at: number; text: string; /** The API message's ID: Claude Code writes one line per content block. */ messageId: string | null }
+  | {
+      kind: 'reply';
+      uuid: string | null;
+      at: number;
+      text: string;
+      /** The API message's ID: Claude Code writes one line per content block. */
+      messageId: string | null;
+      /** The API message goes on to a tool call (stop_reason `tool_use`, which each of its lines carries), so its text is progress. */
+      toolUse?: true;
+    }
   | { kind: 'message'; uuid: string | null; at: number; text: string; /** Received from Claude Code's queue mid-turn, not as a prompt. */ queued?: true }
   | { kind: 'sent'; uuid: null; at: number; text: string };
 
@@ -153,7 +162,9 @@ export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null
 
     const messageId = typeof message['id'] === 'string' ? message['id'] : null;
 
-    return { ...line_, entry: text.trim() === '' ? null : { kind: 'reply', uuid, at: at ?? 0, text, messageId }, assistantAt, at, received: null };
+    const toolUse = message['stop_reason'] === 'tool_use' ? { toolUse: true as const } : {};
+
+    return { ...line_, entry: text.trim() === '' ? null : { kind: 'reply', uuid, at: at ?? 0, text, messageId, ...toolUse }, assistantAt, at, received: null };
   }
 
   // Sent while Claude was busy; the line where Claude received it follows.

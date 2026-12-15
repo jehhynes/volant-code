@@ -214,7 +214,6 @@ class Flow {
       modes: (harness) => context.modes(harness),
       harnessSettings: (harness) => context.harnessSettings(harness),
       modelList: (harness) => context.modelList(harness),
-      instructions: (harness) => context.instructions(harness),
       isFolder: (path) => context.isFolder(path),
       stopTarget: (session) => context.stopTarget(session),
       view: (session) => context.view(session),
@@ -296,7 +295,7 @@ class Flow {
       case 'report': {
         const session = store.sessions.session(event.sessionId);
         if (session === null) throw new Refusal(`Unknown session ${event.sessionId}.`);
-        return refuseWith(applySessionReport(store, { playbooks: context.playbooks, newId: () => context.newSessionId() }, context.reports, session, event.report, writes));
+        return refuseWith(applySessionReport(store, { playbooks: context.playbooks }, context.reports, session, event.report, writes));
       }
       case 'done-checked':
         return applyDoneChecked(store, writes, event);

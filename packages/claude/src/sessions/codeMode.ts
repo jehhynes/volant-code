@@ -99,10 +99,19 @@ This section applies only while a section titled "Focus mode" appears earlier in
 export const LINK_PROMPT = `## Links in this terminal
 Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;
 
-/** The panel's sections, then Volant Code's link section and the conversation rules, appended to every Code Mode start and resume. */
-export function codeModePrompt(artifacts: string | null): string {
-  return `${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
+/**
+ * What a terminal leg appends to the system prompt at every start and resume: the session's report contract, the panel's sections, Volant
+ * Code's link section and the conversation rules. A compaction keeps the system prompt, so nothing gives them again.
+ */
+export function codeModePrompt(contract: string, artifacts: string | null): string {
+  return `${contract}\n\n${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
 }
+
+/**
+ * A terminal leg cannot ask with AskUserQuestion: its menu holds the session until it is answered in the terminal, so the operator's messages
+ * wait behind it. The session asks in a reply instead, which the page draws as a card.
+ */
+const NO_ASK_TOOL = ['--disallowedTools', 'AskUserQuestion'];
 
 /**
  * `--settings` overrides user settings, so a gateway or credential there cannot apply; empty strings remove the credential variables, so the
@@ -138,7 +147,8 @@ export function codeModeStartArgs(
     ...(action.model === null ? [] : ['--model', action.model]),
     ...effortArgs(action.effort),
     '--append-system-prompt',
-    `${action.contract}\n\n${codeModePrompt(action.artifacts ?? null)}`,
+    codeModePrompt(action.contract, action.artifacts ?? null),
+    ...NO_ASK_TOOL,
     '--settings',
     codeModeSettings(codeMode),
     ...(action.prompt === '' ? [] : [action.prompt]),
@@ -160,12 +170,11 @@ export function resumeModel(session: Pick<Session, 'launched'>): string | null {
 }
 
 /**
- * A promptless resume, which reads as idle until the operator types. Claude resends the start's system prompt until a
- * compaction, which renders it again from this process's flags, so the resume appends `codeModePrompt`; the contract hook
- * restores the contract after a compaction. It passes the model and effort the session recorded (`resumeModel`), which Claude takes from each
- * process's flags. `codeMode` false resumes one that ran without Code Mode.
+ * A promptless resume, which reads as idle until the operator types. Claude builds a resumed process's system prompt from its own flags, so the
+ * resume appends `codeModePrompt` with the session's current `contract`, as a start does. It passes the model and effort the session recorded
+ * (`resumeModel`), which Claude takes from each process's flags. `codeMode` false resumes one that ran without Code Mode.
  */
-export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null): string[] {
+export function codeModeResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode = true, effort: string | null = null, model: string | null = null): string[] {
   return [
     '--resume',
     nativeSessionId,
@@ -174,7 +183,8 @@ export function codeModeResumeArgs(nativeSessionId: string, permissionMode: Perm
     ...(model === null ? [] : ['--model', model]),
     ...effortArgs(effort),
     '--append-system-prompt',
-    codeModePrompt(artifacts),
+    codeModePrompt(contract, artifacts),
+    ...NO_ASK_TOOL,
     '--settings',
     codeModeSettings(codeMode),
   ];
@@ -422,17 +432,18 @@ export class CodeModeRunner implements SessionRunner {
 
   /**
    * Resumes an ended session in the holder with a new launch; the session keeps the mode and permission mode it started with, and the model and
-   * effort it recorded. A session started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so
-   * with `fresh`, its contract and name, it starts again on its recorded model under its session ID with no prompt. One whose record says it ran
-   * without Code Mode resumes without it. A spawn whose answer was lost resumes `unconfirmed`, since the process may run; the next roster read
-   * finds it or ends the session.
+   * effort it recorded, and its current `contract`. A session started with no prompt that ended before its first message has no transcript, which
+   * `claude --resume` refuses, so with `fresh`, its name, it starts again on its recorded model under its session ID with no prompt. One whose
+   * record says it ran without Code Mode resumes without it. A spawn whose answer was lost resumes `unconfirmed`, since the process may run; the
+   * next roster read finds it or ends the session.
    */
   async resumeHeld(
     session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
-    launch?: string,
-    fresh?: { contract: string; name: string },
+    launch: string | undefined,
+    contract: string,
+    fresh?: { name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
       return { error: 'The session never started, so it cannot be resumed.' };
@@ -443,8 +454,8 @@ export class CodeModeRunner implements SessionRunner {
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
     const codeMode = heldOf(session)?.codeMode !== false;
     const args = again
-      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract: fresh.contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
-      : codeModeResumeArgs(session.nativeSessionId, permissionMode, artifacts, codeMode, session.effort ?? null, resumeModel(session));
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session));
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
     if ('error' in spawned) {

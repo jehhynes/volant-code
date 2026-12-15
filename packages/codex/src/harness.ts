@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { observeRunners } from '@volant/domain/harnesses/runner';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
-import type { Exec, HarnessDeclaration, Launch, Reconciled, Restored, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, HarnessContribution, HarnessPorts, HarnessRuntime, TitleReader } from '@volant/domain/contract/harness';
+import type { Exec, HarnessDeclaration, Launch, Reconciled, SessionLaunch, SessionOps, SessionRunner, StartAction, StopTarget, HarnessContribution, HarnessPorts, HarnessRuntime, TitleReader } from '@volant/domain/contract/harness';
 import type { LogLevel, RepeatedWarnings } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import { codexModels } from './models.js';
@@ -98,9 +98,12 @@ export interface CodexInstructionPorts {
   rules(session: Session): string;
 }
 
-/** What Codex's session-start hook gives a thread again after a compaction or a resume: its contract and the conversation rules. */
-export function codexRestore(session: Session, ports: CodexInstructionPorts): Restored | null {
-  return !isThread(session) ? null : { session, text: `${ports.contract(session)}\n\n${ports.rules(session)}` };
+/**
+ * What a thread is given again after a compaction, or a resume with changed instructions (`thread/inject_items`): its contract and the
+ * conversation rules; nothing for a session that is not a thread.
+ */
+export function codexInstructions(session: Session, ports: CodexInstructionPorts): string {
+  return isThread(session) ? `${ports.contract(session)}\n\n${ports.rules(session)}` : '';
 }
 
 /** Codex as the server knows it before running it. */
@@ -114,11 +117,10 @@ export interface CodexReadPorts {
 /**
  * Codex as a harness. `server` is the server's app-server, `codexHome` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
  * need, `threads` the ports resuming its sessions' threads uses, `stops` those stopping and releasing its sessions use, `reads` the warning of
- * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `instructions` the texts its session-start hook gives again,
- * `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
+ * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
  * through; each part takes the runners from here.
  */
-export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; instructions: CodexInstructionPorts; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime {
+export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime {
   const { thread, launch, nodePath, volantFolder, trust, log } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
@@ -142,7 +144,6 @@ export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'req
     installHooks: () => installCodexHooks({ launch, nodePath, volantFolder, codexHome: deps.codexHome, env: deps.env, log, ...(trust === undefined ? {} : { trust }) }),
     removeHooks: () => removeCodexHooks(volantFolder, deps.codexHome, log),
     instructions: CODEX_INSTRUCTIONS,
-    restore: (session) => codexRestore(session, deps.instructions),
     exportConversation: (session) => exportCodex(deps.codexHome, session),
     contextWindow: (model) => codexWindow(deps.codexHome, model),
   };
@@ -160,7 +161,7 @@ export interface CodexOptions {
  * artifact folder `artifacts`.
  */
 function codexStartInstructions(action: Pick<StartAction, 'contract'>, artifacts: string | null): string {
-  return `${action.contract}\n\n${conversationRules(artifacts, CODEX_INSTRUCTIONS.rules)}`;
+  return `${action.contract}\n\n${conversationRules(artifacts, CODEX_INSTRUCTIONS)}`;
 }
 
 const RESUMING = 'a session is being resumed';
@@ -187,7 +188,7 @@ function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): 
     sessions: sessions.started,
     sessionByNative: sessions.byNativeId,
     canRevive: sessions.revivable,
-    currentInstructions: (session) => codexRestore(session, instructions)?.text ?? '',
+    currentInstructions: (session) => codexInstructions(session, instructions),
     resumeOptions: (session) => {
       const settings = codexSettings(ports.values());
 
@@ -214,7 +215,6 @@ function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): 
     stops: { session: sessions.session, activeSessions: sessions.active, lanes, typedAt: ports.terminals.typedAt, readHolder: ports.terminals.read, send: ports.send, track: (reason, work) => ports.track(reason === 'end' ? ENDING : 'the session roster is being read', work), idleMs: ports.idleMs, now: ports.now },
     reads: { repeated: ports.repeated },
     consoles,
-    instructions,
     runners: { thread, launch, nodePath: ports.nodePath, volantFolder: ports.volantFolder, log: ports.log, ...(options.trust === undefined ? {} : { trust: options.trust }) },
     conversation: { appServer, runner, sessionByNativeId: sessions.byNativeId },
     titles: new CodexTitles({ codexHome }),

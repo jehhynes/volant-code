@@ -40,7 +40,7 @@ describe("Claude's runner for both modes", () => {
     expect(await claude.start({ ...ACTION, harnessRecord: heldRecord(true, 'structured') })).toMatchObject({ shortId: 'structured' });
     expect(await claude.start({ ...ACTION, harnessRecord: heldRecord(true, 'terminal') })).toMatchObject({ shortId: 'terminal' });
     expect(await claude.start(ACTION)).toMatchObject({ shortId: 'terminal' });
-    expect(await claude.resumeHeld(structuredSession, 'auto', 'Task 1', 'L2')).toEqual({ launchId: 'structured' });
+    expect(await claude.resumeHeld(structuredSession, 'auto', 'Task 1', 'L2', 'C')).toEqual({ launchId: 'structured' });
     expect(await claude.reconcile([structuredSession, terminalSession])).toEqual([
       { sessionId: 's2', pending: 'terminal' },
       { sessionId: 's1', pending: 'structured' },
@@ -59,12 +59,12 @@ describe("Claude's runner for both modes", () => {
   it('gives a structured resume a new launch when none is asked, from the terminal runner or else a random one', async () => {
     const own = dispatcher({ newLaunchId: () => 'L7' });
 
-    await own.claude.resumeHeld(structuredSession, 'auto', 'Task 1');
+    await own.claude.resumeHeld(structuredSession, 'auto', 'Task 1', undefined, 'C');
     expect(own.structured.resumeHeld.mock.calls[0]![3]).toBe('L7');
 
     const random = dispatcher();
 
-    await random.claude.resumeHeld(structuredSession, 'auto', 'Task 1');
+    await random.claude.resumeHeld(structuredSession, 'auto', 'Task 1', undefined, 'C');
     expect(random.structured.resumeHeld.mock.calls[0]![3]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
@@ -73,13 +73,13 @@ describe("Claude's runner for both modes", () => {
     const terminal = { resumeHeld: vi.fn(async (..._args: unknown[]) => ({ launchId: 'L2' })) };
     const { claude, structured } = dispatcher(terminal, undefined, (cwd, nativeSessionId) => (read.push(`${cwd} ${nativeSessionId}`), { model: 'claude-sonnet-5', effort: 'high' }));
 
-    await claude.resumeHeld({ ...structuredSession, launched: null, effort: null }, 'auto', 'Task 1', 'L2');
+    await claude.resumeHeld({ ...structuredSession, launched: null, effort: null }, 'auto', 'Task 1', 'L2', 'C');
     expect(structured.resumeHeld.mock.calls[0]![0]).toMatchObject({ launched: 'claude-sonnet-5', effort: 'high' });
-    await claude.resumeHeld({ ...terminalSession, launched: null, effort: 'low' }, 'auto', 'Task 1', 'L2');
+    await claude.resumeHeld({ ...terminalSession, launched: null, effort: 'low' }, 'auto', 'Task 1', 'L2', 'C');
     expect(terminal.resumeHeld.mock.calls[0]![0]).toMatchObject({ launched: 'claude-sonnet-5', effort: 'low' });
     expect(read).toEqual([`${structuredSession.cwd} native-1`, `${terminalSession.cwd} native-2`]);
     // A session that recorded its model resumes on its record alone.
-    await claude.resumeHeld({ ...terminalSession, launched: 'claude-opus-5-5', effort: null }, 'auto', 'Task 1', 'L2');
+    await claude.resumeHeld({ ...terminalSession, launched: 'claude-opus-5-5', effort: null }, 'auto', 'Task 1', 'L2', 'C');
     expect(terminal.resumeHeld.mock.calls[1]![0]).toMatchObject({ launched: 'claude-opus-5-5', effort: null });
     expect(read).toHaveLength(2);
   });
@@ -87,13 +87,13 @@ describe("Claude's runner for both modes", () => {
   it('answers for a terminal runner that cannot resume, read activity or check leftovers', async () => {
     const { claude } = dispatcher();
 
-    expect(await claude.resumeHeld(terminalSession, 'auto', 'Task 1', 'L2')).toEqual({ error: 'The Code Mode runner cannot resume sessions.' });
+    expect(await claude.resumeHeld(terminalSession, 'auto', 'Task 1', 'L2', 'C')).toEqual({ error: 'The Code Mode runner cannot resume sessions.' });
     expect(await claude.heldActivity('s2')).toEqual({ clients: 0, lastInputAt: null });
     expect(await claude.leftovers([{ pid: 900, created: '7' }])).toEqual([]);
 
     const able = dispatcher({ resumeHeld: async () => ({ launchId: 'L2' }), heldActivity: async () => ({ clients: 1, lastInputAt: 5 }), leftovers: async (tree) => tree });
 
-    expect(await able.claude.resumeHeld(terminalSession, 'auto', 'Task 1', 'L2')).toEqual({ launchId: 'L2' });
+    expect(await able.claude.resumeHeld(terminalSession, 'auto', 'Task 1', 'L2', 'C')).toEqual({ launchId: 'L2' });
     expect(await able.claude.heldActivity('s2')).toEqual({ clients: 1, lastInputAt: 5 });
     expect(await able.claude.leftovers([{ pid: 900, created: '7' }])).toEqual([{ pid: 900, created: '7' }]);
   });

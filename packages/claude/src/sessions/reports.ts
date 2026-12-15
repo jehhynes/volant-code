@@ -1,20 +1,15 @@
-import type { Restored } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { isHeld } from './record.js';
 
 /** The variable Claude Code sets in its sessions' shells to the ID of the copy that runs. */
 export const SESSION_VARIABLE = 'CLAUDE_CODE_SESSION_ID';
 
-/** What Claude's report authorization and its session-start hook's instructions read. */
+/** What Claude's report authorization reads. */
 export interface ClaudeReportPorts {
   /** Reads every session's state again, which follows a held process's new ID. */
   readRoster(): Promise<void>;
-  /** The session's report contract and its conversation rules. */
-  contract(session: Session): string;
-  rules(session: Session): string;
 }
 
-/** Reports and the session-start hook's instructions of held Claude sessions, told apart by the copy that runs. */
+/** Reports of held Claude sessions, told apart by the copy that runs. */
 export class ClaudeReports {
   constructor(private readonly ports: ClaudeReportPorts) {}
 
@@ -32,14 +27,5 @@ export class ClaudeReports {
     void this.ports.readRoster();
 
     return `Session ${copy.slice(0, 8)} is not the session Volant Code started, so the report was not recorded.`;
-  }
-
-  /** The report contract and the conversation rules after a compaction, and the rules alone after a resume, which keeps the prompt the session started with. */
-  restore(session: Session, source: 'compact' | 'resume'): Restored | null {
-    if (!isHeld(session)) {
-      return null;
-    }
-
-    return { session, text: source === 'resume' ? this.ports.rules(session) : `${this.ports.contract(session)}\n\n${this.ports.rules(session)}` };
   }
 }

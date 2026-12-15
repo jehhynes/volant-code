@@ -9,13 +9,13 @@ const CONTRACT_HOOK = 'C:/Users/me/.volant/contract.mjs';
 const CONTRACT_ENTRY = { type: 'command', command: 'node', args: [CONTRACT_HOOK], timeout: 10 };
 
 describe('planHooks', () => {
-  it('adds one entry per event to missing settings, and the synchronous contract hook after compaction', () => {
+  it('adds one entry per event to missing settings, and no contract hook', () => {
     const plan = planHooks(null, HOOK, CONTRACT_HOOK, 'node');
     const hooks = JSON.parse((plan as { text: string }).text).hooks;
 
     expect(Object.keys(hooks)).toEqual(HOOK_EVENTS.map(([event]) => event));
     expect(hooks.Stop).toEqual([{ hooks: [ENTRY] }]);
-    expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
+    expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }]);
     expect(hooks.PreToolUse).toEqual([{ matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
   });
 
@@ -38,14 +38,13 @@ describe('planHooks', () => {
     expect(settings.hooks.Stop).toEqual([{ hooks: [ENTRY] }]);
     expect(settings.hooks.SessionEnd).toEqual([{ hooks: [ENTRY] }]);
 
-    // Settings written before the contract hook existed get it, once.
-    const older = { hooks: Object.fromEntries(HOOK_EVENTS.map(([event, matcher]) => [event, [matcher === null ? { hooks: [ENTRY] } : { matcher, hooks: [ENTRY] }]])) };
+    // Settings an earlier build wrote lose this folder's contract hook, which the system prompt of every process replaces, once.
+    const older: { hooks: Record<string, unknown[]> } = { hooks: Object.fromEntries(HOOK_EVENTS.map(([event, matcher]) => [event, [matcher === null ? { hooks: [ENTRY] } : { matcher, hooks: [ENTRY] }]])) };
+    older.hooks['SessionStart']!.push({ matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] });
     const upgraded = planHooks(JSON.stringify(older), HOOK, CONTRACT_HOOK, 'node') as { text: string };
 
-    expect(JSON.parse(upgraded.text).hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
+    expect(JSON.parse(upgraded.text).hooks.SessionStart).toEqual([{ hooks: [ENTRY] }]);
     expect(planHooks(upgraded.text, HOOK, CONTRACT_HOOK, 'node')).toEqual({ unchanged: true });
-
-
   });
 
   it("gives Volant Code's entries a new sessions.nodePath in place, keeping the other entries and keys", () => {
@@ -58,7 +57,7 @@ describe('planHooks', () => {
     const hooks = JSON.parse(moved.text).hooks;
 
     expect(hooks.Stop).toEqual([{ hooks: [other, { ...ENTRY, extra: 1, command: node }] }]);
-    expect(hooks.SessionStart).toEqual([{ hooks: [{ ...ENTRY, command: node }] }, { matcher: 'compact|resume', hooks: [{ ...CONTRACT_ENTRY, command: node }] }]);
+    expect(hooks.SessionStart).toEqual([{ hooks: [{ ...ENTRY, command: node }] }]);
     expect(JSON.stringify(hooks)).not.toContain('"command":"node","args":["C:/Users/me/.volant');
     expect(planHooks(moved.text, HOOK, CONTRACT_HOOK, node)).toEqual({ unchanged: true });
   });
@@ -90,7 +89,7 @@ describe('planHooks', () => {
     const hooks = JSON.parse(plan.text).hooks;
 
     expect(hooks.Stop).toEqual([{ hooks: [other] }, { hooks: [entry(`${live}/hook.mjs`)] }, { hooks: [ENTRY] }]);
-    expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
+    expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }]);
     expect(hooks.Setup).toBeUndefined();
     expect(hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
     // This server's Volant Code folder and another tool's are never checked.

@@ -21,14 +21,14 @@ import { sessionOpsOf } from './sessionOps.js';
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds. */
 export const RECHECK_MS = 30_000;
 
-/** What the session reports, the claim command and the contract hook reach. */
+/** What the session reports reach. */
 export interface ReportServiceDeps {
-  sessions: Pick<SessionQueries, 'session' | 'sessionByNativeId' | 'sessionsFor' | 'doneChecks'>;
+  sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'doneChecks'>;
   work: Pick<WorkQueries, 'workItem' | 'ticket' | 'worktreesFor'>;
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
-  harnesses: Pick<Registry<Pick<HarnessKind, 'instructions' | 'restore' | 'session'>>, 'get'>;
-  sources: Pick<SourcesService, 'source' | 'read' | 'withAssignment' | 'assignedNow'>;
+  harnesses: Pick<Registry<Pick<HarnessKind, 'session'>>, 'get'>;
+  sources: Pick<SourcesService, 'source' | 'assignedNow'>;
   starts: Pick<SessionStarts, 'unsettled' | 'reconcile'>;
   git: Git;
   /** Read each time, so a change to `sessions.nodePath` applies to the next contract. */
@@ -45,7 +45,7 @@ export interface ReportServiceDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** Session reports, the claim command, and the contract a session's hook gets again. */
+/** Session reports and the contract that offers them. */
 export class ReportService {
   /** Attempt tokens of the done reports with a second read scheduled, so a startup scan and a report do not schedule two. */
   private readonly rechecks = new Set<number>();
@@ -67,40 +67,9 @@ export class ReportService {
     return `${this.deps.nodePath()} "${this.deps.volantFolder.replaceAll('\\', '/')}/server.js" report`;
   }
 
-  /** The session's report contract, closed by its harness's paragraph on how to ask the operator. */
+  /** The session's report contract. */
   sessionContract(session: Session): string {
-    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.harnesses.get(session.harness)?.instructions.ask ?? null, this.deps.reports);
-  }
-
-  /**
-   * What the session-start hook gives the session with this native ID again after a compaction or a resume, as its harness says.
-   * Null for none, and for an ID no session has.
-   */
-  contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
-    const session = this.deps.sessions.sessionByNativeId(nativeSessionId);
-    const restored = session === null ? null : (this.deps.harnesses.get(session.harness)?.restore(session, source) ?? null);
-
-    if (restored !== null) {
-      this.deps.log(`session ${restored.session.id}: ${source === 'resume' ? "resumed; the session hook supplied Volant Code's conversation rules" : 'context compacted; the session hook supplied the report instructions again'}`, 'debug');
-    }
-
-    return restored?.text ?? null;
-  }
-
-  async claim(sessionId: string, url: string, releaseKey: string | null, environment: Readonly<Record<string, string>> = {}): Promise<{ assignmentKey: string | null } | { refused: string }> {
-    const refuse = (refused: string) => {
-      this.refuse(sessionId, { kind: 'claim', url, releaseKey }, refused);
-      return { refused };
-    };
-    const result = await this.deps.sources.withAssignment(url, (name, lookup) => {
-      const retired = this.callerRefused(sessionId, environment);
-      if (retired !== null) return refuse(retired);
-      if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Claiming requires an open ticket assigned to the operator.');
-      const key = releaseKey ?? lookup.assignmentKey!;
-      const { refused } = this.deps.send({ type: 'claim', sessionId, source: name, ...lookup.ticket, url: lookup.ticket.url, key, release: releaseKey !== null, assigned: lookup.assigned });
-      return refused === null ? { assignmentKey: releaseKey === null ? key : null } : { refused };
-    });
-    return 'error' in result ? refuse(result.error) : result.value;
+    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports);
   }
 
   /**

@@ -19,14 +19,10 @@ export interface SessionLaunch {
   harnessRecord?: HarnessRecord;
 }
 
-/** What a harness's sessions are told about asking the operator and the conversation view. */
+/** What a harness's sessions are told beyond the shared conversation rules. */
 export interface HarnessInstructions {
-  /** Whether its sessions are offered the question report, which they wait on once their turn ends. */
-  questionReport: boolean;
-  /** The report contract's closing paragraph: how to ask the operator. */
-  ask: string;
-  /** Its lines in the conversation rules: `view` after the state rule, `ask` after the question card rules. */
-  rules: { view: string; ask: string };
+  /** Its line in the conversation rules, after the state rule; null for none. */
+  view: string | null;
 }
 
 /** A harness's own settings: the value of each field it declares (`HarnessSettings.fields`), by the field's key. */
@@ -214,12 +210,6 @@ export interface SessionOps {
   authorizeReport?(environment: Readonly<Record<string, string>>): string | null;
 }
 
-/** The instructions a session gets again from its session-start hook, and the session they are for. */
-export interface Restored {
-  session: Session;
-  text: string;
-}
-
 /** An agent a session can run in. The server registers each by its ID; what knows the agent's CLI stays in its package. */
 export interface HarnessKind extends HarnessDeclaration {
   /** The operations the session's harness can run on it now, from the stored session. */
@@ -280,11 +270,6 @@ export interface HarnessKind extends HarnessDeclaration {
    */
   removeHooks?(): void;
   instructions: HarnessInstructions;
-  /**
-   * What its session-start hook gives `session`, the session of it the hook's native ID names, again after a compaction or a resume;
-   * null for none.
-   */
-  restore(session: Session, source: 'compact' | 'resume'): Restored | null;
   /**
    * The user and assistant messages and the tool calls of a session of it, oldest first, as text, read from its CLI's own transcript, for
    * a handoff to another harness; none for a session that never started; why not when the transcript cannot be read.
@@ -478,15 +463,17 @@ export interface SessionRunner {
    */
   heldActivity?(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt?: number | null } | { error: string }>;
   /**
-   * The Code Mode runner only: resumes an ended session in the holder under a new launch. `unconfirmed` says why the holder did not
-   * confirm the spawn, which may have run.
+   * The Code Mode runner only: resumes an ended session in the holder under a new launch, with its current report `contract` in the system
+   * prompt. `fresh` names a session started with no prompt, which starts again under that name when it has no transcript. `unconfirmed` says
+   * why the holder did not confirm the spawn, which may have run.
    */
   resumeHeld?(
     session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
-    launchId?: string,
-    fresh?: { contract: string; name: string },
+    launchId: string | undefined,
+    contract: string,
+    fresh?: { name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }>;
   /** The Code Mode runner only: a new launch ID for a resume, which the server stores before the spawn. */
   newLaunchId?(): string;

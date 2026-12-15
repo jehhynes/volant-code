@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE } from '../hooks.js';
+import { HOOK_SOURCE } from '../hooks.js';
 import { claudeSettingsPath, installHooks, MARKER_KEEP_MS, markerPass, pruneMarkers, readMarkers, removeHooks } from '../install.js';
 
 let dir: string;
@@ -23,20 +23,21 @@ describe('claudeSettingsPath', () => {
 });
 
 describe('installHooks', () => {
-  it('writes the hooks and adds entries, keeping existing settings', async () => {
+  it("writes the hook and adds its entries, keeping existing settings, and removes this folder's contract hook entry an earlier build added", async () => {
     const volantFolder = join(dir, '.volant');
     const settings = join(dir, '.claude', 'settings.json');
+    const contract = { matcher: 'compact|resume', hooks: [{ type: 'command', command: 'node', args: [join(volantFolder, 'contract.mjs').replaceAll('\\', '/')], timeout: 10 }] };
     mkdirSync(join(dir, '.claude'));
-    writeFileSync(settings, JSON.stringify({ theme: 'dark' }));
+    writeFileSync(settings, JSON.stringify({ theme: 'dark', hooks: { SessionStart: [contract] } }));
 
     expect(await installHooks(volantFolder, settings, 'node')).toBeNull();
     expect(readFileSync(join(volantFolder, 'hook.mjs'), 'utf8')).toBe(HOOK_SOURCE);
-    expect(readFileSync(join(volantFolder, 'contract.mjs'), 'utf8')).toBe(CONTRACT_HOOK_SOURCE);
+    expect(existsSync(join(volantFolder, 'contract.mjs'))).toBe(false);
 
     const written = JSON.parse(readFileSync(settings, 'utf8'));
     expect(written.theme).toBe('dark');
     expect(written.hooks.Stop[0].hooks[0].args).toEqual([join(volantFolder, 'hook.mjs').replaceAll('\\', '/')]);
-    expect(written.hooks.SessionStart[1].hooks[0].args).toEqual([join(volantFolder, 'contract.mjs').replaceAll('\\', '/')]);
+    expect(written.hooks.SessionStart).toEqual([{ hooks: [{ type: 'command', command: 'node', args: [join(volantFolder, 'hook.mjs').replaceAll('\\', '/')], async: true, timeout: 5 }] }]);
 
     const before = readFileSync(settings, 'utf8');
     expect(await installHooks(volantFolder, settings, 'node')).toBeNull();

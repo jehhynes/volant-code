@@ -11,14 +11,14 @@ import { conversationRules } from '../sessions/conversationRules.js';
 const STREAM = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio'];
 
 /**
- * What a structured leg appends to the system prompt: the conversation rules without the terminal-only sections (`PANEL_PROMPT`'s Focus view and
- * `LINK_PROMPT`), which describe a terminal this leg does not have.
+ * What a structured leg appends to the system prompt at every start and resume: the session's report contract and the conversation rules,
+ * without the terminal-only sections (`PANEL_PROMPT`'s Focus view and `LINK_PROMPT`), which describe a terminal this leg does not have.
  */
-export function structuredPrompt(artifacts: string | null): string {
-  return conversationRules(artifacts);
+export function structuredPrompt(contract: string, artifacts: string | null): string {
+  return `${contract}\n\n${conversationRules(artifacts)}`;
 }
 
-/** A structured start under a known session ID, with its contract appended; it waits for its first message on stdin. */
+/** A structured start under a known session ID; it waits for its first message on stdin. */
 export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract'> & { effort?: string | null; artifacts?: string | null }, nativeSessionId: string, codeMode: boolean): string[] {
   return [
     ...STREAM,
@@ -30,13 +30,16 @@ export function structuredStartArgs(action: Pick<StartAction, 'permissionMode' |
     ...(action.model === null ? [] : ['--model', action.model]),
     ...effortArgs(action.effort),
     '--append-system-prompt',
-    `${action.contract}\n\n${structuredPrompt(action.artifacts ?? null)}`,
+    structuredPrompt(action.contract, action.artifacts ?? null),
     '--settings',
     codeModeSettings(codeMode),
   ];
 }
 
-/** A structured resume; as a terminal resume, it passes the model (`resumeModel`) and effort the session recorded, since a switch does not survive `--resume`. */
-export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
-  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(artifacts), '--settings', codeModeSettings(codeMode)];
+/**
+ * A structured resume with the session's current `contract`, as a start has it; as a terminal resume, it passes the model (`resumeModel`) and
+ * effort the session recorded, since a switch does not survive `--resume`.
+ */
+export function structuredResumeArgs(nativeSessionId: string, permissionMode: PermissionMode, contract: string, artifacts: string | null, codeMode: boolean, effort: string | null = null, model: string | null = null): string[] {
+  return [...STREAM, '--resume', nativeSessionId, '--permission-mode', permissionMode, ...(model === null ? [] : ['--model', model]), ...effortArgs(effort), '--append-system-prompt', structuredPrompt(contract, artifacts), '--settings', codeModeSettings(codeMode)];
 }

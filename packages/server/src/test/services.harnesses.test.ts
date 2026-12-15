@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CLAUDE_INSTRUCTIONS, conversationRules, markerState, projectSlug, readMarkers, isHeld } from '@volant/claude';
+import { conversationRules, markerState, projectSlug, readMarkers, isHeld } from '@volant/claude';
 import type { RosterEntry, Exec, ExecResult } from '@volant/claude';
 import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexConversationAdapter, CodexTerminals, threadRecord } from '@volant/codex';
 import type { Json } from '@volant/codex';
@@ -173,19 +173,13 @@ describe('Codex app-server resume', () => {
     return { ...h, started, appServer };
   }
 
-  it("gives a Codex session Codex's question report, contract paragraph and conversation rules", async () => {
+  it('offers a Codex session no question report, since it asks in a card as a Claude session does', async () => {
     const h = setup(config({ harness: 'codex' }));
     h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    const session = h.store.sessions.session('s1')!;
-    const contract = h.services.reports.contract(session.nativeSessionId!, 'resume')!;
 
-    expect(session.reports).toContain('question');
-    expect(contract).toContain(`\n\n${CODEX_INSTRUCTIONS.ask}\n\n## Conversation view`);
-    expect(contract).toContain(`${CODEX_INSTRUCTIONS.rules.view}\n- Use a question card`);
-    expect(contract).toContain(`${CODEX_INSTRUCTIONS.rules.ask}\n\n## Dictated messages`);
-    expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.ask);
-    expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
+    expect(h.store.sessions.session('s1')!.reports).toContain('stage');
+    expect(h.store.sessions.session('s1')!.reports).not.toContain('question');
     h.services.stop(); h.store.close();
   });
 
@@ -205,8 +199,8 @@ describe('Codex app-server resume', () => {
 
     expect(h.store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'thread-1' });
     expect(starts).toHaveLength(1);
-    expect(starts[0]!['developerInstructions']).toContain(CODEX_INSTRUCTIONS.rules.ask);
-    expect(starts[0]!['developerInstructions']).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
+    expect(starts[0]!['developerInstructions']).toMatch(/^Report to Volant Code with these commands:\n[\s\S]*\n\n## Conversation view\n/);
+    expect(starts[0]!['developerInstructions']).toContain(`\`ready for review\`.\n${CODEX_INSTRUCTIONS.view}\n`);
     h.services.stop(); h.store.close();
   });
 

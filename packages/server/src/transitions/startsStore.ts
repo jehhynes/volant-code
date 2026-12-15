@@ -2,7 +2,7 @@ import type { Session, SessionKind, SessionMode, Ticket, WorkItem, Worktree, Per
 import type { Playbook } from '@volant/domain/settings/playbook';
 import { inProject } from '@volant/domain/settings/playbook';
 import type { Settings } from '@volant/domain/settings/settings';
-import type { ModeSupport, HarnessInstructions, SessionLaunch } from '@volant/domain/contract/harness';
+import type { ModeSupport, SessionLaunch } from '@volant/domain/contract/harness';
 import { harnessValues, startMode } from '@volant/domain/harnesses/harness';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { Registry } from '@volant/shared/registry';
@@ -79,8 +79,6 @@ export interface StartConfig {
   harnessSettings(harness: Harness): HarnessSettings | undefined;
   /** `harness`'s model list as its last detection read it, which a start's model, effort and speed resolve against; null with none. */
   modelList(harness: Harness): HarnessModels | null;
-  /** What sessions of `harness` are told about asking the operator; none for an unknown one. */
-  instructions(harness: Harness): Pick<HarnessInstructions, 'questionReport' | 'ask'> | undefined;
   /** Whether a folder exists, so a worktree whose folder is gone neither counts as linked nor takes a session. */
   isFolder(path: string): boolean;
 }
@@ -235,12 +233,11 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   // (playbook.ts), unless Start chose another for its next task (`itemHarness`); an explicit choice applies only while the work item has no
   // playbook, through queued starts and retries. A setup session takes none of the playbook's launch options, so it can run in another.
   const harness = fresh?.harness ?? setupIn ?? itemHarness(settings, context.playbooks, item);
-  const instructions = context.instructions(harness);
   // A playbook's permission mode and model, and the work item's model, were chosen for the work item's own harness, so a new session in
   // another takes the sessions' own.
   const native = harness === playbookHarness(settings, context.playbooks, item);
   const launchPlaybook = native ? playbook : null;
-  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
+  const reports = sessionReports(context.reports, kind, approved && fresh === null, playbook).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
   const support = context.modes(harness);
   const declared = context.harnessSettings(harness);
   // A fresh choice wins, then Start's choice for a task session in its harness, then the work item's own while it has no playbook, then the
@@ -325,7 +322,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     cwd,
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
-    contract: sessionContract(id, context.report, reports, instructions?.ask ?? null, context.reports),
+    contract: sessionContract(id, context.report, reports, context.reports),
     name: interactive ? '' : sessionName(kind, item, ticket),
     permissionMode: launchOptions(settings, launchPlaybook, kind, harness, declared).permissionMode,
     model: choice.launched,

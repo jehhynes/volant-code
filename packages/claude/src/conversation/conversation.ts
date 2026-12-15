@@ -144,8 +144,8 @@ export class SessionConversation {
   ) {
     this.#log = deps.sessionLog;
     this.#hold = new ScreenHold(
-      (text, at, _aside, via, replaces) =>
-        this.#log.publish({ text, at, via, replaces, answers: this.#answers ?? this.#lastMessage, transcriptUuid: this.#transcriptUuid, ...(via === 'transcript' && this.#apiMessage !== undefined ? { apiMessage: this.#apiMessage } : {}) }),
+      (text, at, aside, via, replaces) =>
+        this.#log.publish({ text, at, via, replaces, answers: this.#answers ?? this.#lastMessage, transcriptUuid: this.#transcriptUuid, ...(via === 'transcript' && this.#apiMessage !== undefined ? { apiMessage: this.#apiMessage } : {}), ...(aside ? { aside: true as const } : {}) }),
       deps.hold,
     );
     this.#reader = new ScreenReader((text, aside, replaces) => this.#hold.screen(text, aside, replaces), deps.now);
@@ -811,7 +811,9 @@ export class SessionConversation {
 
     this.#transcriptUuid = entry.uuid;
 
-    const { text, aside } = stripAside(entry.text);
+    const { text } = stripAside(entry.text);
+    // Text in a message that goes on to a tool call is progress, which the view dims.
+    const aside = entry.toolUse === true ? { aside: true as const } : {};
     const key = keyOf(text);
     const drawn = drawnKeysOf(text);
 
@@ -839,7 +841,7 @@ export class SessionConversation {
 
       const blocks = [{ uuid: entry.uuid, text: entry.text }];
 
-      this.#log.publish({ text: entry.text, at: entry.at, via: 'transcript', replaces: joined.replyId, answers: this.#answers ?? this.#lastMessage, transcriptUuid: entry.uuid, apiMessage: { id: entry.messageId, blocks }, ...this.#liveAfter(entry.messageId, blocks) });
+      this.#log.publish({ text: entry.text, at: entry.at, via: 'transcript', replaces: joined.replyId, answers: this.#answers ?? this.#lastMessage, transcriptUuid: entry.uuid, apiMessage: { id: entry.messageId, blocks }, ...aside, ...this.#liveAfter(entry.messageId, blocks) });
     } else if (joined !== null && entry.messageId !== null) {
       // Another text block of the same API message joins its reply, which keeps the place, UUID and answer of its first line; a screen copy of
       // this block is not a reply of its own. A block read before, as when a shorter copy of the transcript is read again, is not added twice.
@@ -864,6 +866,7 @@ export class SessionConversation {
         transcriptUuid: null,
         move: false,
         apiMessage: { id: entry.messageId, blocks },
+        ...aside,
         ...this.#liveAfter(entry.messageId, blocks),
       });
     } else {
@@ -871,7 +874,7 @@ export class SessionConversation {
       this.#apiMessage = entry.messageId === null ? undefined : { id: entry.messageId, blocks: [{ uuid: entry.uuid, text: entry.text }] };
 
       try {
-        this.#hold.transcript(handle, entry.text, entry.at, aside);
+        this.#hold.transcript(handle, entry.text, entry.at, entry.toolUse === true);
       } finally {
         this.#apiMessage = undefined;
       }

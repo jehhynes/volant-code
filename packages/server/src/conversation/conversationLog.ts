@@ -5,6 +5,7 @@ import type { DeliveryFact } from '@volant/domain/conversation/delivery';
 import type { ConversationChange, ConversationSink, ReplyCopy, SessionLog, Via } from '@volant/domain/contract/conversation';
 import type { ConversationQueries } from '../db/conversation.js';
 import { parseReply } from '@volant/shared/conversation/replyTags';
+import { questionLines, withdrawals } from '@volant/shared/conversation/questions';
 import type { ArtifactTag, ReplyState } from '@volant/shared/conversation/replyTags';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
@@ -68,26 +69,30 @@ export class ConversationLog implements ConversationSink, SessionLog {
     this.deps.onChange({ type: 'message', message: this.deps.store.message(this.#lastMessage)! });
   }
 
-  reply(nativeId: string, text: string, at: number): void {
+  reply(nativeId: string, text: string, at: number, aside = false): void {
     const existing = this.deps.store.replyOfApiMessage(this.sessionId, nativeId);
     if (existing !== null && existing.blocks[0]?.text === text) return;
-    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers: this.#lastMessage, transcriptUuid: nativeId, move: false });
+    const id = this.publish({ text, at, via: 'transcript', replaces: existing?.replyId, answers: this.#lastMessage, transcriptUuid: nativeId, move: false, ...(aside ? { aside: true as const } : {}) });
     this.deps.store.setApiMessage(id, nativeId, [{ uuid: nativeId, text }]);
   }
 
   /** Publishes a copy: a new reply, or a later copy of one in place (`replaces`). */
-  publish({ text, at, via, replaces, answers, transcriptUuid, move = true, apiMessage, live }: ReplyCopy): string {
+  publish({ text, at, via, replaces, answers, transcriptUuid, move = true, apiMessage, live, aside }: ReplyCopy): string {
     const parsed = parseReply(text);
     // What the reply shows: the copy and the stream's text after it; its state and artifacts come from the copy alone.
     const shown = live === undefined || live === '' ? parsed : parseReply(`${text}\n\n${live}`);
     const existing = replaces === undefined ? null : this.deps.store.reply(replaces);
+    // Progress by its place is an aside, unless it asks or withdraws a question, which only a reply's card shows.
+    const placed = (aside === true || (via !== 'transcript' && existing?.kind === 'aside')) && questionLines(shown.opening) === null && withdrawals(shown.opening).length === 0;
+    const kind = placed ? 'aside' : shown.kind;
+    const primaryResponse = placed ? null : shown.primaryResponse;
 
     if (existing !== null) {
       const patch = {
         at: via === 'transcript' ? at : existing.at,
-        kind: shown.kind,
+        kind,
         opening: shown.opening,
-        primaryResponse: shown.primaryResponse,
+        primaryResponse,
         // A stream copy of a reply whose transcript copy replaced it shows its later blocks as Claude writes them; the reply keeps its place.
         source: via === 'stream' && existing.source === 'transcript' ? existing.source : via,
         transcriptUuid: transcriptUuid ?? existing.transcriptUuid,
@@ -117,10 +122,10 @@ export class ConversationLog implements ConversationSink, SessionLog {
       sessionId: this.sessionId,
       workItemId: this.workItemId,
       at,
-      kind: shown.kind,
+      kind,
       answers,
       opening: shown.opening,
-      primaryResponse: shown.primaryResponse,
+      primaryResponse,
       source: via,
       withdrawn: false,
       transcriptUuid,

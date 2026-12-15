@@ -16,8 +16,6 @@ function reports() {
   const rosterReads: number[] = [];
   const claude = new ClaudeReports({
     readRoster: async () => void rosterReads.push(1),
-    contract: (one) => `contract of ${one.id}`,
-    rules: (one) => `rules of ${one.id}`,
   });
 
   return { claude, rosterReads };
@@ -41,22 +39,5 @@ describe("a Claude session's reports", () => {
 
     expect(claude.authorize(session(), copy('cleared-uuid'))).toBe('Session cleared- is not the session Volant Code started, so the report was not recorded.');
     expect(rosterReads).toHaveLength(1);
-  });
-});
-
-describe("a Claude session's session-start hook", () => {
-  it('gives a held session the contract and the conversation rules after a compaction, and the rules alone after a resume', () => {
-    const { claude } = reports();
-    const held = session();
-
-    expect(claude.restore(held, 'compact')).toEqual({ session: held, text: 'contract of s1\n\nrules of s1' });
-    expect(claude.restore(held, 'resume')).toEqual({ session: held, text: 'rules of s1' });
-  });
-
-  it('gives nothing to a session Volant Code did not hold', () => {
-    const { claude } = reports();
-
-    expect(claude.restore(session({ harnessRecord: null }), 'compact')).toBeNull();
-    expect(claude.restore(session({ harnessRecord: null }), 'resume')).toBeNull();
   });
 });

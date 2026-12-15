@@ -25,7 +25,7 @@ describe('standalone interactive sessions', () => {
     const item = h.item(1);
 
     expect(action).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', cwd: 'D:/git/widgets-app', prompt: '' });
-    expect(action.contract).not.toContain(' done ');
+    expect(action.contract).not.toContain('- `done`');
     expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: null, model: { id: 'gpt-6.2-sol' } });
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ requested: { id: 'gpt-6.2-sol' }, launched: 'gpt-6.2-sol' });
     expect(h.store.work.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
@@ -38,7 +38,7 @@ describe('standalone interactive sessions', () => {
     const item = h.item(1);
 
     expect(action).toMatchObject({ harness: 'codex', prompt: 'Please find why the inbox badge counts archived threads. Then fix it.' });
-    expect(action.contract).not.toContain(' done ');
+    expect(action.contract).not.toContain('- `done`');
     expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: 'Please find why the inbox badge counts archived threads. Then fix it.', titleOrigin: 'generated' });
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
     expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: false });
@@ -116,7 +116,7 @@ describe('standalone interactive sessions', () => {
     const first = only(h.act({ type: 'adhoc', prompt: 'Sweep the logs', repoRoot: 'D:/git/widgets-app', start: true, harness: 'codex', model: { id: ' gpt-6.2-sol ' } }));
     expect(h.item(1)).toMatchObject({ interactive: false, model: { id: 'gpt-6.2-sol' }, taskPrompt: 'Sweep the logs' });
     expect(first).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', prompt: 'Sweep the logs' });
-    expect(first.contract).toContain(' done ');
+    expect(first.contract).toContain('\n- `done`, when');
     h.act({ type: 'session-start-failed', sessionId: first.sessionId, message: 'Daemon unavailable' });
     expect(only(h.act({ type: 'retry', workItemId: 1 }))).toMatchObject({ model: 'gpt-6.2-sol', prompt: 'Sweep the logs' });
     // Waiting for Start, it keeps the model too, a followed family as followed.

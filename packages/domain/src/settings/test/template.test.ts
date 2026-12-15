@@ -13,92 +13,34 @@ describe('render', () => {
 });
 
 const TOOLS = reportTools();
-/** The harnesses' paragraphs on how to ask, as Claude's and Codex's instructions give them. */
-const ASK = "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.";
-const CODEX_ASK = 'Ask the operator only with the question report. Do not write a file for a question.';
 
 describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
-  it('fills the session ID in the template and in the report contract, which is not part of the prompt', () => {
+  it('fills the session ID in the template and in the report command of the contract, which is not part of the prompt', () => {
     const task = renderTaskPrompt('Work on {{ticket.sourceKey}} as {{session.id}}.\n\n', { 'ticket.sourceKey': '7' });
 
     expect(task).toEqual({ text: 'Work on 7 as {{session.id}}.\n\n' });
     expect(sessionPrompt((task as { text: string }).text, 's-1')).toBe('Work on 7 as s-1.');
-
-    expect(sessionContract('s-1', 'node "C:/h/server.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], ASK, TOOLS)).toBe(
-      [
-        `Report to Volant Code with these commands:`,
-        `- node "C:/h/server.js" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`,
-        `  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`,
-        `- node "C:/h/server.js" report worktree s-1 <path>, each time you create a worktree or start working in another one.`,
-        `- node "C:/h/server.js" report done s-1, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.`,
-        `- node "C:/h/server.js" report approval s-1 --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.`,
-        `  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.`,
-        `  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.`,
-        `  - The report is the file holding the text Approve publishes, such as a drafted comment, which the operator opens as an artifact, listed by this report: write it where you would write an artifact. Leave out --report when nothing is drafted.`,
-        `- node "C:/h/server.js" report link s-1 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.`,
-        `- node "C:/h/server.js" report claim s-1 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.`,
-        ``,
-        `When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.`,
-      ].join('\n'),
-    );
-  });
-
-  it('lists only the offered reports, and tells a session with neither done nor approval to end its turn', () => {
-    expect(sessionContract('s-2', 'R', ['stage', 'link'], ASK, TOOLS)).toBe(
-      [
-        'Report to Volant Code with these commands:',
-        '- R stage s-2 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
-        '  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.',
-        '- R link s-2 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.',
-        "- R claim s-2 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
-        '',
-        'When the work is finished, end your turn; the operator reviews it.',
-        '',
-        "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.",
-      ].join('\n'),
-    );
-
-    const approval = sessionContract('s-3', 'R', ['stage', 'approval', 'link'], ASK, TOOLS);
-
-    expect(approval).toContain('- R approval s-3 --prompt');
-    expect(approval).not.toContain(' done ');
-    expect(approval).not.toContain('worktree');
-    expect(approval).not.toContain('end your turn; the operator reviews it');
-  });
-
-  it('offers a Codex session the question report in place of AskUserQuestion, because its background run cannot wait on the operator', () => {
-    const codex = sessionContract('s-5', 'R', ['stage', 'done', 'question'], CODEX_ASK, TOOLS);
-
-    expect(codex).toContain("- R question s-5 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.");
-    expect(codex.endsWith('Ask the operator only with the question report. Do not write a file for a question.')).toBe(true);
-    expect(codex).not.toContain('AskUserQuestion');
-    expect(sessionContract('s-5', 'R', ['stage', 'done'], ASK, TOOLS)).not.toContain('question s-5');
-  });
-
-  it('leaves out the paragraph on asking for a harness not registered', () => {
-    expect(sessionContract('s-6', 'R', ['stage', 'done'], null, TOOLS)).toBe(
-      [
-        'Report to Volant Code with these commands:',
-        '- R stage s-6 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
-        '  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.',
-        '- R done s-6, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
-        "- R claim s-6 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
-      ].join('\n'),
-    );
-  });
-
-  it('lists nothing for the task report an earlier server offered a session', () => {
-    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], ASK, TOOLS);
-
-    expect(contract.split('\n').filter((line) => line.startsWith('- R '))).toEqual([
-      '- R stage s-4 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
-      '- R link s-4 --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.',
-      "- R claim s-4 <ticket url> [--release <assignment key>], only when a skill directs it: claim another ticket's current assignment before publishing it to the work queue; save the returned assignment key for an explicit release.",
+    expect(sessionContract('s-1', 'node "C:/h/server.js" report', ['done'], TOOLS).split('\n').slice(0, 2)).toEqual([
+      'Report to Volant Code with these commands:',
+      'Run `node "C:/h/server.js" report <command> s-1 <arguments>`, where `<command> <arguments>` is one of:',
     ]);
-    expect(contract).not.toContain('task');
+  });
+
+  it('lists the offered reports in registry order, and tells a session with neither done nor approval to end its turn', () => {
+    const lines = (contract: string) => contract.split('\n').filter((line) => line.startsWith('- `')).map((line) => line.slice(3, line.indexOf('`', 3)));
+
+    expect(lines(sessionContract('s-2', 'R', ['link', 'approval', 'done', 'worktree', 'stage'], TOOLS))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'approval --prompt <prompt> --summary <text> [--report <absolute path>]', 'link --label <text> --target <url>']);
+    expect(sessionContract('s-2', 'R', ['stage', 'link'], TOOLS).endsWith('\n\nWhen the work is finished, end your turn; the operator reviews it.')).toBe(true);
+    expect(sessionContract('s-3', 'R', ['stage', 'approval', 'link'], TOOLS)).not.toContain('end your turn; the operator reviews it');
+  });
+
+  it('lists nothing for a report an earlier server offered a session, such as the task, claim and question reports', () => {
+    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task', 'claim', 'question'], TOOLS);
+
+    expect(contract.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(2);
+    expect(contract).not.toMatch(/task|claim|question/);
   });
 });
-
 describe('templateError', () => {
   it('accepts the known variables and names each unknown one once', () => {
     expect(templateError('/init-worktree {{ ticket.sourceKey }} {{session.id}} {{report}}')).toBeNull();

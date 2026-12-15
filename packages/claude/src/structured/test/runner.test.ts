@@ -136,8 +136,8 @@ describe('a structured start (§4, §5)', () => {
 });
 
 describe('a structured resume (§10.2, §10.3)', () => {
-  const resume = (one: ReturnType<typeof runnerOf>, patch: Parameters<StructuredRunner['resumeHeld']>[0] extends infer S ? Partial<S> : never = {}, fresh?: { contract: string; name: string }) =>
-    one.runner.resumeHeld({ ...session({ state: 'starting' }), ...patch }, 'auto', 'Task 1', 'L1', fresh);
+  const resume = (one: ReturnType<typeof runnerOf>, patch: Parameters<StructuredRunner['resumeHeld']>[0] extends infer S ? Partial<S> : never = {}, fresh?: { name: string }) =>
+    one.runner.resumeHeld({ ...session({ state: 'starting' }), ...patch }, 'auto', 'Task 1', 'L1', 'Report.', fresh);
 
   it('resumes the session under the launch, asking initialize and writing no message', async () => {
     const one = runnerOf();
@@ -151,7 +151,7 @@ describe('a structured resume (§10.2, §10.3)', () => {
   it('starts a session with no transcript yet again under its session ID, with its contract and its recorded model', async () => {
     const one = runnerOf({ transcriptExists: () => false });
 
-    expect(await resume(one, { launched: 'claude-haiku-5-5' }, { contract: 'Report.', name: 'Task 1' })).toEqual({ launchId: 'L1' });
+    expect(await resume(one, { launched: 'claude-haiku-5-5' }, { name: 'Task 1' })).toEqual({ launchId: 'L1' });
     expect(one.args()).toEqual(expect.arrayContaining(['--session-id', 'native-1', '--model', 'claude-haiku-5-5']));
     expect(one.args()[one.args().indexOf('--append-system-prompt') + 1]).toMatch(/^Report\.\n\n/);
     expect(one.args()).not.toContain('--resume');
@@ -159,7 +159,7 @@ describe('a structured resume (§10.2, §10.3)', () => {
     // A transcript means Claude has the session, so it resumes it.
     const kept = runnerOf();
 
-    await resume(kept, {}, { contract: 'Report.', name: 'Task 1' });
+    await resume(kept, {}, { name: 'Task 1' });
     expect(kept.args()).toContain('--resume');
   });
 

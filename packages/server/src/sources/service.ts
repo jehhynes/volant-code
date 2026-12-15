@@ -15,7 +15,7 @@ import { lookupResult, pollResult } from './poll.js';
 
 /** How many failed polls in a row show a source's error. */
 export const POLL_FAILURES_SHOWN = 2;
-/** How long a done, link or claim report waits for the source read that checks it. */
+/** How long a done or link report waits for the source read that checks it. */
 export const REPORT_CHECK_MS = 6_000;
 /** The flow events a source read ends in. */
 export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'worktree-found' }>;

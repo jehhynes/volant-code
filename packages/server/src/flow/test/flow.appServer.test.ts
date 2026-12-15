@@ -47,7 +47,7 @@ describe('Codex app-server sessions', () => {
     const h = new Rig({settings:settings({harness:'codex',harnesses:{claude:{codeMode:false}}})});
     const action = h.act({type:'new-session',repoRoot:'D:/folder'})[0] as Extract<FlowAction,{type:'start-session'}>;
     expect(action).toMatchObject({harness:'codex',harnessRecord: threadRecord(null),prompt:''});
-    expect(action.contract).not.toContain(' report done ');
+    expect(action.contract).not.toContain('- `done`');
     h.act({type:'session-started',sessionId:'s1',nativeSessionId:'thread-1',shortId:'thread-1'});
     expect(usedSlots(liveSessions(h.store))).toBe(0);
     h.act({type:'state-observed',sessionId:'s1',state:'running',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(1);

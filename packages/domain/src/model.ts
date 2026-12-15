@@ -258,7 +258,7 @@ export interface Session {
   released: boolean;
   /** The release was sent and has not finished, so the process may still hold the session. */
   releasing: boolean;
-  /** The question the session reported with the question report and waits on once its turn ends. */
+  /** The question a Codex session of an earlier build reported with the question report, removed since, and waits on once its turn ends. */
   question: SessionQuestionReport | null;
   /** The report tools its prompt offers, by kind; the server refuses the rest. */
   reports: string[];

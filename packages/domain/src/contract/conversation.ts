@@ -112,7 +112,8 @@ export type ConversationChanged = (sessionId: string, change: ConversationChange
 export interface ConversationSink {
   /** A message in the session, matched by `nativeId`, and to a message the server sent by `clientId`. */
   message(nativeId: string, text: string, at: number, clientId: string | null): void;
-  reply(nativeId: string, text: string, at: number): void;
+  /** A reply; `aside` when the harness wrote it as progress, such as Codex's commentary, which the view dims. */
+  reply(nativeId: string, text: string, at: number, aside?: boolean): void;
   /** A note of Volant Code's own, such as a change it found in the session's settings. */
   note(text: string): void;
 }
@@ -131,6 +132,11 @@ export interface ReplyCopy {
   transcriptUuid: string | null;
   /** Whether a transcript copy that updates a reply moves it to the end; true when left out. */
   move?: boolean;
+  /**
+   * The reply is progress by its place, such as text in a message that goes on to a tool call, which the view dims whatever its tags; a later
+   * copy that is not from the transcript keeps a reply an aside.
+   */
+  aside?: true;
   /**
    * The API message the reply is read from, with its lines read so far: stored with a new reply in one write, and before a later copy's line,
    * so `replyOfApiMessage` finds every reply a stop left.

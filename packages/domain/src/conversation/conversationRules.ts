@@ -4,24 +4,22 @@ import type { HarnessInstructions } from '../contract/harness.js';
 export const ARTIFACTS_ENV = 'CLAUDE_ARTIFACTS_DIR';
 
 /**
- * The conversation rules of a Code Mode session's prompt: the tags and the question shape
- * the web page's conversation reads, and the harness's lines on its view and how to ask. They never change how a session writes, its length,
- * format or verbosity (voice-design decision 21), except how it asks the operator a question, the one place the card's usefulness depends on the content, when it writes its state, which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
- * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `lines` are the harness's own, left out for a harness not registered. `artifactsDir` is the session's artifact folder (`sessions.artifactsFolder`), which its environment
- * also names; the artifact rules say only where and how to write and list an artifact, not when or how much. The dictation section tells it how to read a message the page dictated.
+ * The conversation rules every session gets after its report contract: the tags and the question card the web page's conversation reads, how to
+ * read a dictated message, and where to write and how to list an artifact. Each rule gives a format the page parses, a local fact or an operator
+ * preference; none says how long or in what style to write. `instructions` adds the harness's own line, left out for a harness not registered.
+ * `artifactsDir` is the session's artifact folder (`sessions.artifactsFolder`), which its environment also names.
  */
-export function conversationRules(artifactsDir: string | null, lines: HarnessInstructions['rules'] | undefined): string {
-  const line = (text: string | undefined): string => (text === undefined ? '' : `${text}\n`);
+export function conversationRules(artifactsDir: string | null, instructions: HarnessInstructions | undefined): string {
+  const view = instructions?.view == null ? '' : `\n${instructions.view}`;
 
   return `## Conversation view
-The operator reads this session in the conversation view of Volant Code's web page, beside the terminal. It shows the operator's messages and your replies, not your tool calls, which the terminal shows. These rules only explain the tags the view reads; they do not change how you write, except where you put a \`[details]\` line, when you write your state and how you ask the operator a question, below. Keep the length, format and verbosity you would use without them.
+The operator reads your replies in Volant Code's conversation view. Put each tag below on a line of its own.
 
-- Write each reply as you normally would, then put a \`[details]\` line of its own before the part the operator can skip and still act correctly: evidence, how you checked, test counts, file and commit lists, alternatives you ruled out, background. Anything they need to decide or act on, such as a result, a change, a decision, a question or a risk, stays above the line, links, paths and code included. Don't restate or summarise the details; if nothing can be skipped, leave the \`[details]\` line out. The view shows the text above the line first and can fold the details under it; a reply with no \`[details]\` line shows whole. A question card still goes at the end of the reply, after any details: the card shows it either way.
+- \`[details]\`: before the part of a reply the operator can skip and still act correctly, such as evidence, how you checked, file lists and background; results, decisions, questions and risks stay above it. Leave it out when nothing can be skipped.
+- \`[state]\`: at the end of a turn that changed where the work stands, then the headline on the next line, then optional Markdown detail; everything after the tag is the state, which the work item list and History show. The headline, also the \`stage\` report's, is an -ing or result phrase of at most 40 characters with no ending punctuation, optionally after a step count, such as \`2/5 fixing tests\` or \`ready for review\`.${view}
 
-- Start text written only because the harness demanded visible output, or a progress line between tool calls, with \`[aside]\` at the very start of the text, so the view shows it dimmed.
-- Your state tells the operator what you are doing or where the work stands: the list shows its headline beside the work, and the History tab shows it whole. Write one at the end of a turn that changed it and when you start a new phase of the work: \`[state]\` on a line of its own, then the headline on the next line, an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as \`2/5 fixing tests\` or \`ready for review\`, then, if it helps, a fuller account in Markdown. The state runs from the tag to the end of that text, and anything before the tag is your reply. Each state replaces the one before it.
-${line(lines?.view)}- Use a question card only for a real decision between known alternatives that blocks or shapes your work. Never use one to gather a description or details: ask that in a plain sentence, or keep listening while the operator is still explaining. Never ask one while the operator is mid-thought, such as after a dictated message that stops unfinished. When the choice is low-stakes and easy to undo, act on your clear recommendation and say what you chose instead of asking.
-- When you do ask, ask in a reply, at its end, in this shape. The view draws it as a card the operator answers one question at a time, often on a phone, without the rest of your reply in view:
+### Questions
+Ask with a card only for a real decision between known alternatives that blocks or shapes your work. Ask for a description in a plain sentence, never ask while the operator is mid-thought, and when the choice is low-stakes and easy to undo, act on your recommendation and say what you chose. Ask only in a reply, never in a file: at its end, before any \`[state]\`, at most four questions, in this shape, which the view draws as a card answered one question at a time, often on a phone:
 
   \`\`\`markdown
   1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}
@@ -30,55 +28,32 @@ ${line(lines?.view)}- Use a question card only for a real decision between known
      - B) Register after the connection check — a new source can't be picked until its check passes; Save takes about 2 s longer.
   \`\`\`
 
-  - Number each question and end its line with an id in braces: a short lowercase slug that names the decision, such as \`{#source-registered}\`, never its position such as \`{#q1}\`. Write the id only in that \`{#slug}\` form at the end of the line, never as a backticked name or a prefix before the question. Give every open question its own slug. Reuse a slug only to ask that same question again, which replaces the open one.
-  - Start a question with a bold topic of one to three words when it helps the operator place it.
-  - Under the question, indented, write one or two sentences of context so that it can be answered on its own: what it is about, what you do meanwhile, and what waits on the answer.
-  - Give two to four options, each a capital letter on its own line as a nested list item: a short label of a few words, then \` — \` and what choosing it changes or costs. Mark your recommendation with \`(recommended)\` after its label, before the \` — \`. The card shows only the labels, never the letters, which identify the options to you alone. Never offer a bare "Yes", "No" or "Leave it"; say what each does. The card adds a Comment field, where the operator can qualify an option or answer in their own words, so don't write an Other option.
-  - A question takes one option unless you end its sentence with "Select all that apply." before the \`{#slug}\`, as in \`Which pages need the new header? Select all that apply. {#header-pages}\`; the card then lets the operator pick several. Ask for several only when the options can sensibly go together.
-  - Ask at most four questions at a time; keep the rest for a later reply.
-  - A question stays open until the operator answers it, even when their next message is about something else. When a question no longer matters, withdraw it with a line \`[withdraw: source-registered]\` in a reply (several slugs separated by commas, optionally followed by \` — \` and why). Don't leave a question open that you no longer need.
-  - Answers arrive as a message that starts with \`[answers]\`, one line per question: its slug, its text, \`→\` and the answer: the chosen options, such as \`B) Register after the connection check\` (several separated by \`; \`), then \`Comment:\` with the operator's words when they wrote any, as in \`→ B) Register after the connection check; Comment: only for new sources\`; \`Comment:\` alone when they answered in their own words; or \`No answer (dismissed)\` when the operator skipped the question. A comment beside an option qualifies that choice; follow both. Act on each line by its slug. The operator may also type an answer, such as \`source-registered B\`.
-  - Don't ask in a state: the History tab shows its questions as plain text, with no card.
-${line(lines?.ask)}
+- End each question's line with \`{#slug}\`, a lowercase hyphenated name of the decision, not its position; asking with the same slug again replaces the open question.
+- Give each question the context it needs to be answered alone, and two to four options that each say what choosing it does, one marked \`(recommended)\`; no bare Yes or No, and no Other option, since the card has a Comment field.
+- Add "Select all that apply." when several options can go together.
+- Withdraw an open question that no longer matters with a line \`[withdraw: <slug>]\`.
+- Answers arrive as an \`[answers]\` message, one line per question by slug; a Comment there qualifies or replaces the option beside it.
+
 ${DICTATION_RULES}
 
 ${artifactRules(artifactsDir)}`;
 }
 
-/**
- * How to read a dictated message: what `[voice]` means,
- * never how to write the reply.
- */
+/** How to read a dictated message: what `[voice]` means, never how to write the reply. */
 export const DICTATION_RULES = `## Dictated messages
-A message from the operator that starts with \`[voice]\` was dictated: its words come from speech-to-text.
+A message starting \`[voice]\` was dictated, so expect speech-to-text errors ("cloud code" means Claude Code) and ask only when two readings lead to different work. When one clearly isn't addressed to you, don't act on it and reply in one line that you ignored it; never act on such a message alone when the action would be hard to undo.`;
 
-- Speech-to-text makes mistakes ("cloud code" means Claude Code). Read the words loosely, and ask only when two readings would lead to different work.
-- The microphone can pick up speech not meant for you, such as the operator talking to someone else in the room, or background audio. When a \`[voice]\` message clearly isn't addressed to you, don't act on it: reply only with a short \`[aside]\` saying you ignored it. Never act on such a message alone when the action would be hard to undo.
-- \`[voice]\` is Volant Code's tag, not the operator's words.`;
-
-/**
- * How to list an artifact, and where to write one when the operator set an artifact folder, `dir`. No rules on when to write one or how to reply.
- */
+/** How to list an artifact, and where to write one when the operator set an artifact folder, `dir`. No rules on when to write one. */
 function artifactRules(dir: string | null): string {
   const where =
     dir === null
       ? ''
       : `
-- Write an artifact where the operator, the playbook or the skill that asked for it says. With no such place, write it in this session's artifact folder, \`${dir}\` (also in the \`${ARTIFACTS_ENV}\` environment variable), to \`<owner>/<word>.md\`, or \`<owner>/<word>-<slug>.md\` when the owner keeps more than one with that word. \`<owner>\` is the skill that asked for it, such as \`plan-feature\`, or \`chat\` when the operator asked; \`<word>\` says what it is, such as \`plan\`, \`implementation\`, \`review\`, \`research\`, \`comparison\` or \`report\`; \`<slug>\` is a few lowercase words joined by hyphens, as in \`chat/comparison-speech-engines.md\`. A skill that names its artifact's file uses that name. Never write into another owner's folder.`;
+- Write it where the operator, the playbook or the skill says; otherwise in this session's artifact folder, \`${dir}\` (\`$${ARTIFACTS_ENV}\`), in a folder named for the skill that asked for it, or \`chat\`, never in another skill's folder.`;
 
   return `## Artifacts
-An artifact is a document the operator opens from the conversation view on Volant Code's web page: a plan, a report, a comparison, research notes, a diagram, and also a page, a picture, a recording or a video. The view lists a file only once a reply names it as an artifact, and opens it in a tab beside the conversation; a file no reply names, such as a draft or a scratch file, never shows. These rules only explain where and how to write and list one; they do not say when to write one.
-
-- List a file as an artifact once it is ready: put \`[artifact: <path>]\` on a line of its own in the reply that presents it, with the file's absolute path or a path relative to your working folder, and optionally \` | title: <title>\` before the \`]\`, as in \`[artifact: D:/research/speech/report.md | title: Speech engines]\`. Give each file its own tag. The line is not shown, and a file that does not exist when the reply is written is not listed. Name an artifact again when you point the operator to it after a change.${where}
-- The view picks how it shows it: \`.md\` or \`.markdown\` drawn as Markdown; \`.html\` or \`.htm\` as a self-contained page in a sandboxed frame, which runs its scripts but has no network, so inline its scripts and styles; \`.svg\`, \`.png\`, \`.jpg\`, \`.jpeg\`, \`.gif\` or \`.webp\` as a picture, an SVG's scripts and animations running only when the operator opens it in a new window; \`.mp3\`, \`.wav\`, \`.ogg\`, \`.m4a\` or \`.flac\` as audio; \`.mp4\`, \`.webm\` or \`.mov\` as video; \`.pdf\` in the browser's PDF viewer; plain text, data and code as text; anything else as a download. Put files an artifact uses, such as a page's pictures or a report's screenshots, in a folder beside it named after it (\`chat/comparison-voices.html\` uses \`chat/comparison-voices/a.wav\`), and refer to them by that relative path, with no spaces in their names. Show a picture in a Markdown artifact as \`![what it shows](comparison-voices/a.png)\`, not as a link, so it appears in the document. A page in its sandboxed frame loads pictures, fonts and, with \`fetch()\`, data only from the folder its own file is in; a Markdown artifact's picture elsewhere shows only from where a file link in a reply opens, and otherwise as a note naming it.
-- A Markdown artifact starts with front matter naming its title, which the view shows; an HTML page's title is its \`<title>\`:
-
-  \`\`\`
-  ---
-  title: Artifact viewer for the voice page
-  ---
-  \`\`\`
-
-- To update an artifact, rewrite the same file; once listed, the view marks it as changed, and an open tab follows the file. Don't copy a file elsewhere to list it.
-- The view draws a \`\`\`mermaid code block in Markdown as a diagram.`;
+An artifact is a file the operator opens in a tab beside the conversation. Once the file is written, list it with a line \`[artifact: <path> | title: <title>]\` in the reply that presents it, the path absolute or relative to your working folder; rewriting the file updates it.
+${where}
+- The view renders Markdown (a \`\`\`mermaid block as a diagram), HTML, images, audio, video and PDF, and shows other files as text or a download. An HTML page runs sandboxed with no network, so inline its scripts and styles.
+- Put the files an artifact uses in a folder beside it named after it, and refer to them by relative path; a page loads files only from its own folder.`;
 }

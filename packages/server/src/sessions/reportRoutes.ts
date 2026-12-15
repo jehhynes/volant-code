@@ -3,17 +3,17 @@ import type { ReportTool } from '@volant/domain/reports/reports';
 import type { SessionQueries } from '../db/sessions.js';
 import type { Registry } from '@volant/shared/registry';
 import type { Activity } from '../activity.js';
-import { claimRoute, CONTRACT, reportRoute } from '@volant/shared/routes/controlRoutes';
+import { reportRoute, SESSION_START } from '@volant/shared/routes/controlRoutes';
 import { handleRoute } from '../routes/routeHandler.js';
-import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
+import type { RouteHandler } from '../routes/routeHandler.js';
 import type { ReportService } from './reportService.js';
 import { sessionOpsOf } from './sessionOps.js';
 
-/** What a session report or claim is, as a restart onto a new build names it while it waits. */
+/** What a session report is, as a restart onto a new build names it while it waits. */
 const REPORTING = 'a session report is being handled';
 
 export interface ReportRoutesDeps {
-  reports: Pick<ReportService, 'report' | 'refuse' | 'contract' | 'claim'>;
+  reports: Pick<ReportService, 'report' | 'refuse'>;
   tools: Registry<ReportTool>;
   activity: Pick<Activity, 'run'>;
   sessions: Pick<SessionQueries, 'sessionByNativeId'>;
@@ -21,8 +21,8 @@ export interface ReportRoutesDeps {
 }
 
 /**
- * Sessions' reports, the contract hook and the claim command on the control port, each refused while the server pauses for a
- * restart; a report the server cannot read is recorded refused for the session it names.
+ * Sessions' reports on the control port, refused while the server pauses for a restart, where a report the server cannot read is recorded
+ * refused for the session it names; and Codex's session-start hook, which says a client resumed a thread.
  */
 export function reportRoutes({ reports, tools, activity, sessions, harnesses }: ReportRoutesDeps): RouteHandler[] {
   return [
@@ -39,25 +39,14 @@ export function reportRoutes({ reports, tools, activity, sessions, harnesses }: 
         if (typeof fields['sessionId'] === 'string') reports.refuse(fields['sessionId'], fields, error);
       },
     ),
-    handleRoute(CONTRACT, async ({ nativeSessionId, source = 'compact' }) => {
-      const contract = reports.contract(nativeSessionId, source);
+    handleRoute(SESSION_START, async ({ nativeSessionId }) => {
+      const session = sessions.sessionByNativeId(nativeSessionId);
 
-      // A Codex client resumed an ended app-server thread.
-      if (source === 'resume') {
-        const session = sessions.sessionByNativeId(nativeSessionId);
-
-        if (session !== null) {
-          sessionOpsOf(harnesses, session).resumedElsewhere?.();
-        }
+      if (session !== null) {
+        sessionOpsOf(harnesses, session).resumedElsewhere?.();
       }
 
-      return contract === null ? { status: 404, body: { error: 'No contract is available for this session ID.' } } : { status: 200, body: { contract } };
+      return { status: 200, body: { followed: session !== null } };
     }),
-    handleRoute(claimRoute(tools), async (report) => refusedOr(await activity.run(REPORTING, () => reports.claim(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.environment)))),
   ];
-}
-
-/** A report command's answer: its result, or 409 with the refusal. */
-function refusedOr<O extends object>(result: O | { refused: string }): RouteReply<O> {
-  return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
 }

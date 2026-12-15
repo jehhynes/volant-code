@@ -1,7 +1,7 @@
 import type { HarnessModels } from '@volant/shared/models';
 import { handle } from '../flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../flow.js';
-import type { ModeSupport, HarnessInstructions, SessionLaunch } from '../../../../domain/src/contract/harness.js';
+import type { ModeSupport, SessionLaunch } from '../../../../domain/src/contract/harness.js';
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { SessionMode } from '../../../../domain/src/model.js';
 import { harnessValues, sessionViewOf } from '../../../../domain/src/harnesses/harness.js';
@@ -146,14 +146,10 @@ export class Rig {
     return { ...declared, fields, launch: { ...declared.launch, mode: field.key } };
   }
 
-  /** What the built-in harnesses' sessions are told about asking. */
-  instructions(harness: string): Pick<HarnessInstructions, 'questionReport' | 'ask'> | undefined {
-    return this.#harnesses[harness]?.instructions;
-  }
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : null), stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, instructions: (harness) => this.instructions(harness), questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
+      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : null), stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
     );
   }
 

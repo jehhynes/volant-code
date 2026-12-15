@@ -34,6 +34,8 @@ describe('artifact files', () => {
     expect(parseArtifact('Intro\n# Speech engines\n', 'chat/comparison-speech.md')).toEqual({ owner: 'chat', kind: 'comparison', title: 'Speech engines' });
     expect(parseArtifact('<html><head><title>Voices</title></head></html>', 'chat/report-voices.html')).toEqual({ owner: 'chat', kind: 'report', title: 'Voices' });
     expect(parseArtifact('', 'chat/2026-shot.png')).toEqual({ owner: 'chat', kind: 'note', title: '2026-shot' });
+    // Sessions write no front matter now: a Markdown file with no heading is titled by its name.
+    expect(parseArtifact('Notes with no heading.\n## A subheading\n', 'chat/speech-engines.md')).toMatchObject({ title: 'speech-engines' });
   });
 
   it('types a file by its extension, and anything else as a file', () => {

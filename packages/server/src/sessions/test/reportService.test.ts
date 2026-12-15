@@ -38,14 +38,12 @@ function reporting(ops: SessionOps = {}) {
 
   harnesses.add('acme', { session: () => ops, instructions: {} } as unknown as HarnessKind);
   const deps: ReportServiceDeps = {
-    sessions: { session: (id) => (id === session.id ? session : null), sessionByNativeId: () => null, sessionsFor: () => [session], doneChecks: () => checks },
+    sessions: { session: (id) => (id === session.id ? session : null), sessionsFor: () => [session], doneChecks: () => checks },
     work: { workItem: (id) => (id === item.id ? item : null), ticket: (id) => (id === ticket.id ? ticket : null), worktreesFor: () => [] },
     reports: reportTools(),
     harnesses,
     sources: {
       source: (name) => (name === 'github' ? ({} as never) : undefined),
-      read: () => reads.shift() ?? Promise.resolve(null),
-      withAssignment: async () => ({ error: 'unused' }),
       // The managing environment's check: a poll, false when it fails, late past REPORT_CHECK_MS (SourcesService.assignedNow).
       assignedNow: async (one) => {
         if (lookups.length > 0) return lookups.shift()!;

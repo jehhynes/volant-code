@@ -151,6 +151,33 @@ describe('ConversationLog native entries', () => {
   });
 });
 
+describe('ConversationLog asides by position', () => {
+  it('stores progress the harness marks as an aside, keeps it one through a later stream copy, and leaves one that asks a question a reply', () => {
+    const store = migrated.open();
+    storeOwners(store, [1], { s1: 1 });
+    let id = 0;
+    const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: () => {} });
+    const copy = { answers: null, transcriptUuid: null, at: 1 };
+    const kindOf = (nativeId: string) => store.conversations.reply(store.conversations.replyOfApiMessage('s1', nativeId)!.replyId)?.kind;
+
+    const progress = log.publish({ ...copy, text: 'Reading the handler.', via: 'transcript', aside: true });
+    expect(store.conversations.reply(progress)).toMatchObject({ kind: 'aside', primaryResponse: null });
+    log.publish({ ...copy, text: 'Reading the handler.\n\nAnd its test.', via: 'stream', replaces: progress });
+    expect(store.conversations.reply(progress)).toMatchObject({ kind: 'aside', opening: 'Reading the handler.\n\nAnd its test.' });
+
+    // A card shows only on a reply, so progress that asks or withdraws a question stays one.
+    const card = '1. **Store.** Keep the cache on disk? {#cache-disk}\n   It decides what a restart keeps.\n   - A) On disk (recommended) — survives a restart.\n   - B) In memory — starts empty.';
+    expect(store.conversations.reply(log.publish({ ...copy, text: card, via: 'transcript', aside: true }))?.kind).toBe('reply');
+    expect(store.conversations.reply(log.publish({ ...copy, text: '[withdraw: cache-disk]', via: 'transcript', aside: true }))?.kind).toBe('reply');
+
+    // Codex's commentary through the sink, and its final answer.
+    log.reply('item-1', 'Checking the logs.', 2, true);
+    log.reply('item-2', 'Done.', 3);
+    expect([kindOf('item-1'), kindOf('item-2')]).toEqual(['aside', 'reply']);
+    store.close();
+  });
+});
+
 describe('ConversationLog stream copies', () => {
   function open() {
     const store = migrated.open();

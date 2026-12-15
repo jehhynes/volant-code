@@ -29,10 +29,9 @@ export interface ReportArg<K extends string = string> {
 
 /**
  * Which sessions a report is offered to. `always`: every session. `playbook`: a task playbook lists it, and an ad-hoc prompt or a setup
- * session gets it as the flow decides. `harness`: sessions whose harness asks the operator with it. `skill`: no contract offers it;
- * a skill runs it through its own command and route.
+ * session gets it as the flow decides.
  */
-export type ReportOffer = 'always' | 'playbook' | 'harness' | 'skill';
+export type ReportOffer = 'always' | 'playbook';
 
 /** What the CLI and the control routes read of a report tool: its arguments and to whom it is offered. */
 export interface ReportCommand {

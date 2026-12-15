@@ -64,7 +64,7 @@ function setup(sessions: Session[] = [thread()]) {
   };
   const sink = (session: Session): ConversationSink => ({
     message: (nativeId, text, _at, clientId) => written.push(`${session.id} message ${nativeId} ${clientId ?? '-'} ${text}`),
-    reply: (nativeId, text) => written.push(`${session.id} reply ${nativeId} ${text}`),
+    reply: (nativeId, text, _at, aside) => written.push(`${session.id} ${aside === true ? 'aside' : 'reply'} ${nativeId} ${text}`),
     note: (text) => written.push(`${session.id} note ${text}`),
   });
   const adapter = new CodexConversationAdapter({
@@ -114,16 +114,16 @@ describe("Codex's conversation adapter", () => {
     expect(c.adapter.commands(thread())).toEqual([{ name: 'compact', description: 'Compact the conversation' }, { name: 'review', description: 'Review the change' }]);
   });
 
-  it("imports a followed thread's history once through its sink, forwards its name, and skips a thread that is starting, ended, releasing or has none", async () => {
+  it("imports a followed thread's history once through its sink, a commentary message as an aside, forwards its name, and skips a thread that is starting, ended, releasing or has none", async () => {
     const c = setup([thread(), thread({ id: 's2', nativeSessionId: null }), thread({ id: 's3', nativeSessionId: 'thread-3', state: 'starting' }), thread({ id: 's4', nativeSessionId: 'thread-4', state: 'ended' }), thread({ id: 's5', nativeSessionId: 'thread-5', releasing: true })]);
 
     c.runner.follow.mockResolvedValue({ name: 'Investigate startup failure', status: { type: 'idle' } });
-    c.turns([{ startedAt: 1, items: [userItem, replyItem] }]);
+    c.turns([{ startedAt: 1, items: [userItem, { ...replyItem, id: 'native-progress', text: 'Running the sleep.', phase: 'commentary' }, replyItem] }]);
     await c.adapter.poll([...c.stored.values()]);
     await c.adapter.poll([...c.stored.values()]);
 
     expect(c.runner.follow).toHaveBeenCalledTimes(1);
-    expect(c.written).toEqual(['s1 message native-message client-1 Run Start-Sleep -Seconds 12 in the shell, then reply OSPREY. Do not read any files.', 's1 reply native-reply OSPREY HERON']);
+    expect(c.written).toEqual(['s1 message native-message client-1 Run Start-Sleep -Seconds 12 in the shell, then reply OSPREY. Do not read any files.', 's1 aside native-progress Running the sleep.', 's1 reply native-reply OSPREY HERON']);
     expect(c.titles).toEqual(['Investigate startup failure']);
     expect(c.runner.restoreInstructions).toHaveBeenCalledTimes(1);
   });

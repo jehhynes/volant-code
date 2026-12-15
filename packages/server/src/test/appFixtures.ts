@@ -20,7 +20,7 @@ import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@volant/shared/routes/listHeaderRoutes';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { gitBashRoot, claimBody, reportBody } from '../sessions/report.js';
+import { gitBashRoot, reportBody } from '../sessions/report.js';
 import { appServerRunner, tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import type { ServiceParts, Services } from '../root.js';

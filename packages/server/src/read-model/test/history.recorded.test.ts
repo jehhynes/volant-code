@@ -11,13 +11,13 @@ import { MESSAGES, handle } from '../../flow/flow.js';
 import { parsePlaybook } from '@volant/domain/settings/playbook';
 import { harnessValues } from '@volant/domain/harnesses/harness';
 import { reportTools } from '@volant/domain/reports/reports';
-import { CLAUDE_INSTRUCTIONS, CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@volant/claude';
+import { CLAUDE_MODES, CLAUDE_SETTINGS, claudeLaunch, claudeStopTarget, claudeView, PERMISSION_PROMPT, START_PROMPT } from '@volant/claude';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { historyView } from '../history.js';
 import type { HistoryView } from '../history.js';
 import { HISTORY_HARNESSES } from '../../test/viewFixtures.js';
 import { migrated } from '../../test/migrated.js';
-import { moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
+import { askByEarlierServer, moveByEarlierServer, queueByEarlierServer } from './snapshotFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;
@@ -51,15 +51,11 @@ class Run {
   now = T0;
   #sessions = 0;
 
-  /** `questionReport`: the harness asks with the question report. */
-  constructor(
-    private readonly questionReport = false,
-    public settings: Settings = SETTINGS,
-  ) {}
+  constructor(public settings: Settings = SETTINGS) {}
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, harnessWaits: {}, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, isFolder: () => true, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, harnessWaits: {}, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, modes: () => CLAUDE_MODES, prepare: () => claudeLaunch(harnessValues(SETTINGS.harnesses, 'claude'), () => 'uuid'), stopTarget: claudeStopTarget, view: claudeView, harnessSettings: () => CLAUDE_SETTINGS, modelList: () => null, harnessRefusal: () => null, isFolder: () => true }),
     );
     this.now += MINUTE;
   }
@@ -125,7 +121,7 @@ function workRun(): Run {
 
 /** A session's playbook handoff, an earlier server's follow-ups and the question, with refusals and repeats. */
 function handoffRun(): Run {
-  const run = new Run(true);
+  const run = new Run();
 
   run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:handoff', immediacy: null, severity: null, model: null });
@@ -142,7 +138,8 @@ function handoffRun(): Run {
   run.now += MINUTE;
   queueByEarlierServer(run.store, run.now, 's1', { repo: 'd:\\git\\app', title: '  Docs  ' }, { followUp: { prompt: 'Tidy the docs', title: 'Docs', repoRoot: 'D:/git/app' } });
   run.now += MINUTE;
-  run.send({ type: 'report', sessionId: 's1', report: { kind: 'question', text: 'Which branch?' } });
+  askByEarlierServer(run.store, run.now, 's1', 'Which branch?');
+  run.now += MINUTE;
 
   return run;
 }
@@ -365,7 +362,7 @@ const WEEKLY = { project: 'p', playbook: 'ops:cleanup', repo: 'app', every: 'wee
 
 /** A schedule's runs: due, skipped while one is open, run now, changed and removed. */
 function scheduleRun(): Run {
-  const run = new Run(false, { ...SETTINGS, schedules: { cleanup: WEEKLY } });
+  const run = new Run({ ...SETTINGS, schedules: { cleanup: WEEKLY } });
 
   run.now = new Date(2026, 9, 15, 10).getTime();
   run.send({ type: 'tick' });
@@ -430,7 +427,7 @@ function observationRun(): Run {
 
 /** A claim whose reporting work item ends, a release refused, a worktree found twice, and conversations. */
 function claimReleaseRun(): Run {
-  const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
+  const run = new Run({ ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
   run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Prepare fix' });
   run.store.work.updateWorkItem(1, { playbook: 'dev:fix' });
@@ -490,7 +487,7 @@ describe('History of recorded runs', () => {
     expect(runs.flatMap(facts).filter((fact) => fact.includes(': -'))).toEqual([]);
 
     // The events whose changes are their whole record: New session, a harness's title, and New session in this work item… and its refusal.
-    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
+    const run = new Run({ ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
@@ -520,7 +517,7 @@ describe('History of recorded runs', () => {
   });
 
   it('shows New session in this work item… on a done work item as its return to In progress', () => {
-    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
+    const run = new Run({ ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
@@ -532,7 +529,7 @@ describe('History of recorded runs', () => {
   });
 
   it('shows New session in this work item… beside a session in a turn as the stop it asks for, then the stop and the new start', () => {
-    const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions } });
+    const run = new Run({ ...SETTINGS, sessions: { ...SETTINGS.sessions } });
 
     run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });

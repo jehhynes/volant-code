@@ -39,7 +39,7 @@ const ARTIFACTS = join('D:/w12', '.wip', 'artifacts', 'w12');
 /** Work item 1's artifact folder in D:/work, with the folder set to `.wip/artifacts`. */
 const W1 = join('D:/work', '.wip', 'artifacts', 'w1');
 const RULES = conversationRules(ARTIFACTS);
-const PROMPT = codeModePrompt(ARTIFACTS);
+const PROMPT = codeModePrompt('C', ARTIFACTS);
 
 describe('Code Mode command', () => {
   it('builds the environment from the server\'s without VS Code, Node.js options, session markers or credentials, with Code Mode, the direct API, the launch and the artifact folder', () => {
@@ -94,17 +94,11 @@ describe('Code Mode command', () => {
     expect(codeModeSettings(false)).toBe('{"viewMode":"focus","tui":"default"}');
   });
 
-  it('sets no CLAUDE_ARTIFACTS_DIR and gives no place to write an artifact while no artifact folder is set', () => {
+  it('sets no CLAUDE_ARTIFACTS_DIR while no artifact folder is set', () => {
     // Not even one the server inherited, as when a session started it.
     expect(codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_ARTIFACTS_DIR: 'D:/other/w1' }, LAUNCH, 'claude', null)).not.toHaveProperty('CLAUDE_ARTIFACTS_DIR');
     expect(codeModeEnvironment({ PATH: 'C:/bin', CLAUDE_ARTIFACTS_DIR: 'D:/other/w1' }, LAUNCH, 'claude', ARTIFACTS)['CLAUDE_ARTIFACTS_DIR']).toBe(ARTIFACTS);
 
-    const scratch = codeModePrompt(null);
-
-    expect(scratch).not.toContain('Write an artifact where');
-    expect(scratch).not.toContain('scratch folder');
-    expect(scratch).not.toContain('CLAUDE_ARTIFACTS_DIR');
-    expect(scratch).toContain('put `[artifact: <path>]` on a line of its own in the reply that presents it');
   });
 
   it('puts an absolute claudePath\'s folder first on PATH', () => {
@@ -115,86 +109,46 @@ describe('Code Mode command', () => {
     expect(env['PATH']).toBeUndefined();
   });
 
-  it('appends conversation rules that name only the tags the view reads, details, aside and status, and set no reply length or shape but the primary response', () => {
-    // The question shape and where the [details] line goes are the exceptions: a card's usefulness depends on its content, and the
-    // view shows the text above the line first.
-    const questions = RULES.slice(RULES.indexOf('- Use a question card only'), RULES.indexOf("- Don't ask the operator with AskUserQuestion"));
-    const primary = RULES.slice(RULES.indexOf('- Write each reply'), RULES.indexOf('\n', RULES.indexOf('- Write each reply')) + 1);
-    const tagged = RULES.replace(questions, '');
-    const rest = tagged.replace(primary, '');
-
-    // The [details] line marks what the operator can skip, not a summary: what they act on stays above it, links, paths and code allowed, and
-    // nothing is restated or added.
-    expect(primary).toContain('- Write each reply as you normally would, then put a `[details]` line of its own before the part the operator can skip and still act correctly: evidence, how you checked, test counts, file and commit lists, alternatives you ruled out, background.');
-    expect(primary).toContain('Anything they need to decide or act on, such as a result, a change, a decision, a question or a risk, stays above the line, links, paths and code included.');
-    expect(primary).toContain("Don't restate or summarise the details; if nothing can be skipped, leave the `[details]` line out.");
-    expect(primary).toContain('a reply with no `[details]` line shows whole.');
-    expect(primary).not.toMatch(/no lists|file paths|URLs|at most about three|bubble|smaller/);
-    expect(tagged.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[aside]', '[state]', '[voice]']);
-    expect(RULES).toContain('they do not change how you write, except where you put a `[details]` line, when you write your state and how you ask the operator a question, below');
-    expect(rest).not.toMatch(/\d+ words\b|\bsentences\b|short answer|\blines\b|one line|don't paste/i);
-    // A turn may write several replies between tool calls; the rules give only the reason text before a tool call is lost (decision 24).
-    expect(RULES).not.toMatch(/end of (your|the) turn/i);
-    expect(RULES).toContain('Text written directly before a tool call in the same response can be saved only as thinking, so it never reaches the view.');
+  it('appends conversation rules that name only the tags the view reads and set no reply length or style', () => {
+    expect(RULES.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[state]', '[answers]', '[voice]']);
+    expect(RULES).toContain('- `[details]`: before the part of a reply the operator can skip and still act correctly');
+    expect(RULES).toContain('- `[state]`: at the end of a turn that changed where the work stands');
+    // The view dims progress by its place, and text before a tool call reaches it, so no rule tags or explains either.
+    expect(RULES).not.toMatch(/\[aside\]|thinking|between tool calls/);
+    expect(RULES).not.toMatch(/\d+ words\b|\bsentences\b|short answer|don't paste/i);
     expect(PROMPT.endsWith(RULES)).toBe(true);
   });
 
-  it('asks for a card only for a real decision, in the shape the view draws, and in a reply rather than with AskUserQuestion, with why', () => {
-    // When a card is worth asking, and when it is not.
-    expect(RULES).toContain('Use a question card only for a real decision between known alternatives that blocks or shapes your work.');
-    expect(RULES).toContain('Never use one to gather a description or details');
-    expect(RULES).toContain("Never ask one while the operator is mid-thought, such as after a dictated message that stops unfinished.");
-    expect(RULES).toContain('act on your clear recommendation and say what you chose instead of asking');
-    // The shape the parser reads (packages/shared/src/conversation/questions.ts): ids, topics, context, described options, at most four.
+  it('asks for a card only for a real decision, in a reply, in the shape the view draws, and leaves AskUserQuestion to the tool flag', () => {
+    expect(RULES).toContain('Ask with a card only for a real decision between known alternatives that blocks or shapes your work.');
+    expect(RULES).toContain('Ask only in a reply, never in a file: at its end, before any `[state]`, at most four questions');
+    // The shape the parser reads (packages/shared/src/conversation/questions.ts).
     expect(RULES).toContain('{#source-registered}');
     expect(RULES).toContain("- A) Register on save (recommended) — keeps today's behaviour");
-    expect(RULES).toContain('never its position such as `{#q1}`');
-    expect(RULES).toContain('Write the id only in that `{#slug}` form at the end of the line, never as a backticked name or a prefix before the question.');
-    expect(RULES).toContain('Mark your recommendation with `(recommended)` after its label, before the ` — `.');
-    expect(RULES).toContain('Give two to four options');
-    expect(RULES).toContain('Ask at most four questions at a time');
-    // Questions stay open; withdraw what no longer matters; answers come by slug.
-    expect(RULES).toContain('withdraw it with a line `[withdraw: source-registered]`');
-    expect(RULES).toContain('Answers arrive as a message that starts with `[answers]`');
-    expect(RULES).toContain("Don't ask in a state");
-    expect(RULES).toContain("Don't ask the operator with AskUserQuestion in this session, even where the report contract or a skill says to: its menu holds the whole session until it is answered in the terminal");
-    expect(RULES).toContain('Ask in a reply instead, as above.');
+    expect(RULES).toContain('End each question\'s line with `{#slug}`');
+    expect(RULES).toContain('Add "Select all that apply." when several options can go together.');
+    expect(RULES).toContain('with a line `[withdraw: <slug>]`');
+    expect(RULES).not.toContain('AskUserQuestion');
   });
 
-  it('adds the dictation section: what [voice] means, setting no reply length or shape', () => {
-    expect(RULES).toContain(`## Dictated messages\n`);
-    expect(RULES.indexOf('## Dictated messages')).toBeLessThan(RULES.indexOf('## Artifacts'));
-    expect(RULES).toContain('A message from the operator that starts with `[voice]` was dictated');
-    // Stray speech: talk to someone else or background audio is not acted on, only noted in an aside.
-    expect(RULES).toContain("When a `[voice]` message clearly isn't addressed to you, don't act on it: reply only with a short `[aside]` saying you ignored it.");
-    expect(RULES).toContain('Never act on such a message alone when the action would be hard to undo.');
-    expect(RULES).not.toMatch(/\[partial\]|<!--heard:|\[spoken\]|\[tone:|read aloud|interrupted your reply/);
-    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS)).toContain(PROMPT);
+  it('adds the dictation section: what [voice] means and when not to act on it', () => {
+    expect(RULES.indexOf('## Dictated messages\n')).toBeLessThan(RULES.indexOf('## Artifacts'));
+    expect(RULES).toContain("When one clearly isn't addressed to you, don't act on it and reply in one line that you ignored it; never act on such a message alone when the action would be hard to undo.");
   });
 
-  it('explains where and how to write an artifact, naming the folder and its variable, and not when to write one', () => {
+  it('explains how to list an artifact and where to write it, naming the folder and its variable, and no file name pattern or front matter', () => {
     expect(RULES).toMatch(/\n\n## Artifacts\n/);
-    // Only a file a reply names is listed, so drafts never show; the folder is the default place, not what lists a file.
-    expect(RULES).toContain('The view lists a file only once a reply names it as an artifact');
-    expect(RULES).toContain('put `[artifact: <path>]` on a line of its own in the reply that presents it');
-    expect(RULES).not.toContain('as soon as it is written');
-    expect(RULES).toContain(`artifact folder, \`${ARTIFACTS}\` (also in the \`CLAUDE_ARTIFACTS_DIR\` environment variable)`);
-    expect(RULES).toContain('they do not say when to write one');
-    expect(RULES).toContain('`<owner>/<word>-<slug>.md`');
-    expect(RULES).toContain('---\n  title: ');
-    expect(RULES).toContain('rewrite the same file');
-    expect(RULES).toContain('```mermaid code block');
-    expect(RULES).not.toMatch(/15 lines|three columns|when an answer/);
+    expect(RULES).toContain('list it with a line `[artifact: <path> | title: <title>]` in the reply that presents it');
+    expect(RULES).toContain(`in this session's artifact folder, \`${ARTIFACTS}\` (\`$CLAUDE_ARTIFACTS_DIR\`), in a folder named for the skill that asked for it, or \`chat\``);
+    expect(RULES).toContain('a ```mermaid block as a diagram');
+    expect(RULES).not.toMatch(/<word>|-<slug>|front matter|no spaces/);
+
+    const scratch = codeModePrompt('C', null);
+
+    expect(scratch).not.toContain('Write it where');
+    expect(scratch).not.toContain('CLAUDE_ARTIFACTS_DIR');
+    expect(scratch).toContain('`[artifact: <path> | title: <title>]`');
   });
-
-  it('asks for a title and no kind in artifact front matter and tags', () => {
-    const artifacts = RULES.slice(RULES.indexOf('## Artifacts'));
-
-    expect(artifacts).toContain('front matter naming its title, which the view shows');
-    expect(artifacts).toContain('`[artifact: D:/research/speech/report.md | title: Speech engines]`');
-    expect(artifacts).not.toMatch(/\bkind\b/i);
-  });
-
   it('makes the artifact folder with a .gitignore that ignores everything in it, and keeps one the session changed', () => {
     const root = mkdtempSync(join(tmpdir(), 'artifacts-'));
     const dir = join(root, '.wip', 'artifacts', 'w3');
@@ -223,27 +177,27 @@ describe('Code Mode command', () => {
     expect(PANEL_PROMPT).toMatch(/^## Code References in Text\n[\s\S]*the user's workspace\.\n\n## Focus view in this editor\nThis section applies only while a section titled "Focus mode"[\s\S]*so put everything it needs there\.$/);
   });
 
-  it('adds a link section after the panel\'s, so relative link targets start with./ and the terminal makes them clickable', () => {
-    expect(PROMPT).toBe(`${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${RULES}`);
+  it('adds a link section after the contract and the panel\'s, so relative link targets start with./ and the terminal makes them clickable', () => {
+    expect(PROMPT).toBe(`C\n\n${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${RULES}`);
     expect(LINK_PROMPT).toMatch(/^## Links in this terminal\nStart each relative file link target with "\.\/", as in \[filename\.ts:42\]\(\.\/src\/filename\.ts#L42\), so VS Code's terminal makes it clickable\.$/);
   });
 
-  it('starts with the session ID, permission mode, name, model, contract and settings, and the prompt as one last argument', () => {
-    const action = { permissionMode: 'auto', name: 'Volant Code · #12', model: 'haiku', contract: 'Report with …', prompt: '/fix the bug\nnow', artifacts: ARTIFACTS } as const;
+  it('starts with the session ID, permission mode, name, model, contract, AskUserQuestion turned off and settings, and the prompt as one last argument', () => {
+    const action = { permissionMode: 'auto', name: 'Volant Code · #12', model: 'haiku', contract: 'C', prompt: '/fix the bug\nnow', artifacts: ARTIFACTS } as const;
 
-    expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS, '/fix the bug\nnow']);
+    expect(codeModeStartArgs(action, NATIVE)).toEqual(['--session-id', NATIVE, '--permission-mode', 'auto', '-n', 'Volant Code · #12', '--model', 'haiku', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', SETTINGS, '/fix the bug\nnow']);
     expect(codeModeStartArgs({ ...action, model: null }, NATIVE)).not.toContain('--model');
     // An empty prompt is left out, so the session waits for the first message.
     expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(SETTINGS);
   });
 
-  it("resumes with no prompt and no model, keeping the permission mode and settings, and appends the panel's sections for after a compaction", () => {
+  it('resumes with no prompt and no model, keeping the permission mode and settings, and appends the contract and the rules as a start does, so a resumed process has them once', () => {
     // Without --model, `claude -p --resume` ran on the session's own model (live check, Claude Code 2.1.345, 2026-12-10); the interactive resume is assumed to match.
-    expect(codeModeResumeArgs(NATIVE, 'manual', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'manual', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
+    expect(codeModeResumeArgs(NATIVE, 'manual', 'C', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'manual', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', SETTINGS]);
   });
 
-  it("resumes a session that ran without Code Mode without Code Mode's settings", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', '{"viewMode":"focus","tui":"default"}']);
+  it("resumes a session that ran without Code Mode without Code Mode's settings, still without AskUserQuestion", () => {
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, false)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', '{"viewMode":"focus","tui":"default"}']);
   });
 
   it('starts and resumes with the effort the session launched with, and none for the model default', () => {
@@ -251,11 +205,11 @@ describe('Code Mode command', () => {
 
     expect(start.slice(start.indexOf('--model'), start.indexOf('--model') + 4)).toEqual(['--model', 'opus', '--effort', 'xhigh']);
     expect(codeModeStartArgs({ permissionMode: 'auto', name: '', model: null, effort: null, contract: 'C', prompt: '' }, NATIVE)).not.toContain('--effort');
-    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low').slice(0, 6)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--effort', 'low']);
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, true, 'low').slice(0, 6)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--effort', 'low']);
   });
 
   it('resumes with the model the session recorded, since a switch does not survive --resume, and none for a session an older build left to Claude', () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', ARTIFACTS, true, 'low', 'claude-sonnet-5-5').slice(0, 8)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--model', 'claude-sonnet-5-5', '--effort', 'low']);
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS, true, 'low', 'claude-sonnet-5-5').slice(0, 8)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--model', 'claude-sonnet-5-5', '--effort', 'low']);
     expect(resumeModel({ launched: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5');
     expect(resumeModel({ launched: null })).toBeNull();
   });
@@ -900,20 +854,20 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
 
   it('starts a promptless session that ended before its first message again under its session ID, on its recorded model, since it has no transcript to resume', async () => {
-    const fresh = { contract: 'Report with …', name: 'volant · ad-hoc · adhoc 3' };
+    const fresh = { name: 'volant · ad-hoc · adhoc 3' };
 
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ launched: 'claude-haiku-5-5' }), 'auto', 'label', 'l2', fresh)).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'claude-haiku-5-5', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE));
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ launched: 'claude-haiku-5-5' }), 'auto', 'label', 'l2', 'C', fresh)).toEqual({ launchId: 'l2' });
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'claude-haiku-5-5', contract: 'C', prompt: '', artifacts: W1 }, NATIVE));
     expect(holder.spawned[0]!.args.at(-2)).toBe('--settings');
 
     // With a transcript, or for a session started with a prompt, it resumes.
-    expect(await runner({ transcriptExists: () => true }).resumeHeld(session(), 'auto', 'label', 'l3', fresh)).toEqual({ launchId: 'l3' });
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'label', 'l4')).toEqual({ launchId: 'l4' });
+    expect(await runner({ transcriptExists: () => true }).resumeHeld(session(), 'auto', 'label', 'l3', 'C', fresh)).toEqual({ launchId: 'l3' });
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session(), 'auto', 'label', 'l4', 'C')).toEqual({ launchId: 'l4' });
     expect(holder.spawned.slice(1).map((one) => one.args[0])).toEqual(['--resume', '--resume']);
 
     // A session without Code Mode starts again without it.
-    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ harnessRecord: heldRecord(false), launched: 'claude-haiku-5-5' }), 'auto', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
-    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'claude-haiku-5-5', contract: fresh.contract, prompt: '', artifacts: W1 }, NATIVE, false));
+    expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ harnessRecord: heldRecord(false), launched: 'claude-haiku-5-5' }), 'auto', 'label', 'l5', 'C', fresh)).toEqual({ launchId: 'l5' });
+    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'claude-haiku-5-5', contract: 'C', prompt: '', artifacts: W1 }, NATIVE, false));
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
 
@@ -927,32 +881,32 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
   it('resumes a session that ran without Code Mode without it, and one that ran in Code Mode with Code Mode', async () => {
     const artifacts = join('D:/work', '.wip', 'artifacts', 'w1');
 
-    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ harnessRecord: heldRecord(false) }), 'auto', 'label', 'l1')).toEqual({ launchId: 'l1' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', artifacts, false));
+    expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ harnessRecord: heldRecord(false) }), 'auto', 'label', 'l1', 'C')).toEqual({ launchId: 'l1' });
+    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', 'C', artifacts, false));
     expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
     expect(holder.spawned[0]!.env).not.toHaveProperty('ANTHROPIC_BASE_URL');
 
-    expect(await runner().resumeHeld(session({ harnessRecord: heldRecord(true) }), 'auto', 'label', 'l2')).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', artifacts));
+    expect(await runner().resumeHeld(session({ harnessRecord: heldRecord(true) }), 'auto', 'label', 'l2', 'C')).toEqual({ launchId: 'l2' });
+    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', 'C', artifacts));
     expect(holder.spawned[1]!.env).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
   });
 
   it('resumes an ended session in the holder with a new launch and no prompt', async () => {
-    expect(await runner().resumeHeld(session(), 'auto', 'label')).toEqual({ launchId: 'new-id' });
-    expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', undefined, 'C')).toEqual({ launchId: 'new-id' });
+    expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'C', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
-    expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
+    expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', 'label', undefined, 'C')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
   });
 
   it('resumes unconfirmed when the spawn answer was lost, since the process may run, and fails a refused or unsent spawn', async () => {
     holder.spawn = () => Promise.reject(new HolderError('The terminal host did not answer spawn within 20 seconds; it may have acted on it.'));
-    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal host did not answer spawn within 20 seconds; it may have acted on it.' });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l1', 'C')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal host did not answer spawn within 20 seconds; it may have acted on it.' });
 
     holder.spawn = () => Promise.reject(new HolderError('Session vc-1 is already held.', true));
-    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l2')).toEqual({ error: 'Session vc-1 is already held.' });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l2', 'C')).toEqual({ error: 'Session vc-1 is already held.' });
 
     holder.spawn = () => Promise.reject(new HolderError('The terminal host closed the connection.', false, true));
-    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l3')).toEqual({ error: 'The terminal host closed the connection.' });
+    expect(await runner().resumeHeld(session(), 'auto', 'label', 'l3', 'C')).toEqual({ error: 'The terminal host closed the connection.' });
 
 
   });

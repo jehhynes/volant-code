@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join } from 'node:path';
 import { goneFolders, isProfileFolder, missing, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
-import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE, planHookRemoval, planHooks } from './hooks.js';
+import { HOOK_SOURCE, planHookRemoval, planHooks } from './hooks.js';
 import type { Marker } from './hooks.js';
 
 /** Claude's settings file: under CLAUDE_CONFIG_DIR when the operator set it, else `~/.claude`. */
@@ -48,14 +48,17 @@ function writeAtomically(path: string, text: string): void {
 
 type Log = (line: string, level?: LogLevel) => void;
 
-/** The paths of a Volant Code folder's hook scripts as its entries name them, with forward slashes. */
+/**
+ * The paths of a Volant Code folder's hook scripts as its entries name them, with forward slashes: the activity writer, and the contract hook
+ * whose entry earlier builds added, which an install removes.
+ */
 function scriptPaths(volantFolder: string): { hookPath: string; contractPath: string } {
   return { hookPath: join(volantFolder, 'hook.mjs').replaceAll('\\', '/'), contractPath: join(volantFolder, 'contract.mjs').replaceAll('\\', '/') };
 }
 
 /**
- * Writes `<Volant Code folder>/hook.mjs` and `contract.mjs`, adds their entries to Claude's settings, and removes, logging each, the entries of
- * other Volant Code folders that no longer exist and whose server does not run (`running`). Returns why settings were left alone, or null.
+ * Writes `<Volant Code folder>/hook.mjs`, adds its entries to Claude's settings, and removes, logging each, the entries of other Volant Code
+ * folders that no longer exist and whose server does not run (`running`). Returns why settings were left alone, or null.
  */
 export async function installHooks(
   volantFolder: string,
@@ -68,13 +71,8 @@ export async function installHooks(
 
   mkdirSync(volantFolder, { recursive: true });
 
-  for (const [path, source] of [
-    [hookPath, HOOK_SOURCE],
-    [contractPath, CONTRACT_HOOK_SOURCE],
-  ] as const) {
-    if (readText(path) !== source) {
-      writeAtomically(path, source);
-    }
+  if (readText(hookPath) !== HOOK_SOURCE) {
+    writeAtomically(hookPath, HOOK_SOURCE);
   }
 
   const gone = await goneFolders((stale) => planHooks(readText(settingsPath), hookPath, contractPath, nodePath, stale), running);

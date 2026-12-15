@@ -69,8 +69,9 @@ export class ClaudeRunner implements SessionRunner {
     recorded: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
     permissionMode: PermissionMode,
     label: string,
-    launch?: string,
-    fresh?: { contract: string; name: string },
+    launch: string | undefined,
+    contract: string,
+    fresh?: { name: string },
   ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     // A session an older build started on Claude's own model records none: it resumes on the model and effort its transcript shows it ran,
     // an effort switched since kept, since a resume with no flags starts on whatever Claude's settings name now.
@@ -78,10 +79,10 @@ export class ClaudeRunner implements SessionRunner {
     const session = ran === null ? recorded : { ...recorded, launched: ran.model, effort: recorded.effort ?? ran.effort };
 
     if (isStructured(session)) {
-      return this.structured.runner.resumeHeld(session, permissionMode, label, launch ?? this.newLaunchId(), fresh);
+      return this.structured.runner.resumeHeld(session, permissionMode, label, launch ?? this.newLaunchId(), contract, fresh);
     }
 
-    return this.terminal.resumeHeld?.(session, permissionMode, label, launch, fresh) ?? Promise.resolve({ error: 'The Code Mode runner cannot resume sessions.' });
+    return this.terminal.resumeHeld?.(session, permissionMode, label, launch, contract, fresh) ?? Promise.resolve({ error: 'The Code Mode runner cannot resume sessions.' });
   }
 
   newLaunchId(): string {

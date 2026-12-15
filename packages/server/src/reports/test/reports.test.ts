@@ -1,11 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contractLines, playbookOptions, reportLine, reportTool, reportTools, reportUsage, usageLine } from '../../../../domain/src/reports/reports.js';
+import { contractLines, playbookOptions, reportLine, reportTool, reportTools, reportUsage } from '../../../../domain/src/reports/reports.js';
 import { reportInput } from '@volant/shared/reports/reportArgs';
 import type { ReportRecords, ReportTool } from '../../../../domain/src/reports/reports.js';
-import { applyReport } from '../reportsStore.js';
-import type { ReportStore } from '../reportsStore.js';
-import type { Session } from '../../../../domain/src/model.js';
 import { sessionContract } from '../../../../domain/src/settings/template.js';
 import { Rig, issue, playbooks } from '../../flow/test/flowRig.js';
 
@@ -23,28 +20,30 @@ const RECORDS: ReportRecords = {
   ticketId: 7,
   latest: { id: 3, playbook: 'dev:fix', status: 'running', readyAt: null },
   playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
-  freshId: 'q1',
   doneCheck: null,
 };
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
 describe('the report tools', () => {
-  it('give every contract the server wrote before the registry, byte for byte', () => {
-    const contracts = fixture<{ harness: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
+  it('write the command once with the session ID, then a line for each offered report, and the finish line only without done or approval', () => {
+    const command = 'node "C:/h/server.js" report';
 
-    expect(contracts.length).toBeGreaterThan(30);
-    const rig = new Rig();
-
-    for (const { harness, reports, contract } of contracts) {
-      expect(sessionContract('s-1', 'node "C:/h/server.js" report', reports, rig.instructions(harness)!.ask, tools)).toBe(contract);
-    }
+    expect(sessionContract('s-1', command, ['stage', 'worktree', 'done', 'approval', 'link', 'playbook'], tools)).toBe(`Report to Volant Code with these commands:
+Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command> <arguments>\` is one of:
+- \`stage <headline>\`, when you start a new phase of the work: it sets your state's headline, written as the \`[state]\` rule says.
+- \`worktree <path>\`, when you create or move to a worktree.
+- \`done\`, when every part of the work item is complete and this session has nothing left to do.
+- \`approval --prompt <prompt> --summary <text> [--report <absolute path>]\`, when the work is ready but posting or publishing it needs the operator's approval; then end your turn.
+  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
+  - The summary says what Approve publishes in at most 8 words, without counts.
+  - The report is the drafted text Approve publishes, written where you write artifacts; leave it out when nothing is drafted.
+- \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
+- \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.`);
+    expect(sessionContract('s-1', command, ['stage', 'link'], tools)).toMatch(/\n- `link [^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.$/);
   });
 
-  it('give the usage text the CLI printed before the registry with the playbook report added, and the line of the claim command', () => {
-    const usage = fixture<{ all: string; claim: string }>('reportUsage.json');
-
-    expect(reportUsage(tools)).toBe(usage.all);
-    expect(`Usage: ${usageLine('claim', tools.get('claim')!)}\n`).toBe(usage.claim);
+  it('give the usage text of the reports the CLI sends', () => {
+    expect(reportUsage(tools)).toBe(fixture<{ all: string }>('reportUsage.json').all);
   });
 
   it("list a playbook's report options in the editor's order", () => {
@@ -104,14 +103,10 @@ describe('the report tools', () => {
     expect(approval({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, input, 1000)).toEqual({ changes: {} });
   });
 
-  it('set the question a running or releasing session waits on, with the fresh ID, and none for a session ended or resumed elsewhere', () => {
-    const question = transition('question');
-    const session = RECORDS.session;
-
-    expect(question(RECORDS, { text: 'Which branch?' }, 1000)).toEqual({ changes: { question: { sessionId: 's1', question: { id: 'q1', text: 'Which branch?' } } } });
-    expect(question({ ...RECORDS, session: { ...session, released: true, releasing: true } }, { text: 'Which branch?' }, 1000)).toMatchObject({ changes: { question: { sessionId: 's1' } } });
-    expect(question({ ...RECORDS, session: { ...session, released: true } }, { text: 'Which branch?' }, 1000)).toEqual({ changes: {} });
-    expect(question({ ...RECORDS, session: { ...session, state: 'ended' } }, { text: 'Which branch?' }, 1000)).toEqual({ changes: {} });
+  it("word an earlier Codex session's question report as what it asked, and take no new one", () => {
+    expect(reportLine(tools.get('question'), { kind: 'question', text: 'Which branch?' }, 7)).toEqual({ category: 'report', icon: 'question', text: 'Asked: Which branch?' });
+    expect(tools.get('question')).toBeUndefined();
+    expect(tools.get('claim')).toBeUndefined();
   });
 
   it("set a done report's outcome and make its work item done, or start a done check while a fresh read still lists the ticket; a superseded or setup session's report sets only its outcome", () => {
@@ -149,32 +144,11 @@ describe('the report tools', () => {
   });
 });
 
-describe("loading a report transition's records", () => {
-  it('reads no work item for a question, which declares only a fresh ID, and writes the question with that ID', () => {
-    const written: unknown[] = [];
-    const unread = () => {
-      throw new Error('Not declared.');
-    };
-    const store = {
-      work: { workItem: unread, ticket: unread },
-      sessions: { sessionsFor: unread, updateSession: (id: string, patch: unknown) => written.push([id, patch]) },
-      recordFact: (fact: unknown) => written.push(fact),
-    } as unknown as ReportStore;
-    const session = { ...RECORDS.session, workItemId: 3 } as Session;
-
-    expect(applyReport(store, { playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, { now: 1000, stopTarget: unread, actions: { push: unread } })).toBeNull();
-    expect(written).toEqual([
-      ['s1', { question: { id: 'q9', text: 'Which branch?' } }],
-      { type: 'report', report: { kind: 'question', text: 'Which branch?' } },
-    ]);
-  });
-});
-
 describe('a report tool added by registration alone', () => {
   const ACME = reportTool({
     args: [{ key: 'note', flag: 'note', meta: 'text', type: 'trimmed', kept: true }],
     offer: 'always',
-    contract: '- {{report}} acme {{session.id}} --note <text>, when acme asks for a note.',
+    contract: '- `acme --note <text>`, when acme asks for a note.',
     reads: ['ticketId'],
     apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: input.note, target: 'https://example.com/note', reportedAt: now, mentioned: false } } }),
     history: (detail) => ({ icon: 'note', text: `Noted ${String(detail['note'])}` }),
@@ -187,9 +161,9 @@ describe('a report tool added by registration alone', () => {
         { key: 'by', flag: 'by', meta: 'name', type: 'text', optional: true },
       ],
       offer: 'always',
-      contract: '- {{report}} noted {{session.id}} --note <text>, when you note something.',
+      contract: '- `noted --note <text>`, when you note something.',
       check: async (input) => ({ input: { ...input, seen: true } }),
-      reads: ['freshId'],
+      reads: ['latest'],
       apply: (records, input) => {
         // @ts-expect-error The tool has no `notes` argument.
         void input.notes;
@@ -198,7 +172,7 @@ describe('a report tool added by registration alone', () => {
         // @ts-expect-error The tool does not read the ticket.
         void records.ticketId;
 
-        return { changes: input.seen ? { question: { sessionId: records.session.id, question: { id: records.freshId, text: `${input.note} ${input.by ?? ''}` } } } : {} };
+        return { changes: input.seen && records.latest !== null ? { playbook: { workItemId: records.latest.id, playbook: `${input.note} ${input.by ?? ''}` } } : {} };
       },
     });
 
@@ -219,7 +193,8 @@ describe('a report tool added by registration alone', () => {
     h.triaged(triage, 'dev:finish');
     const [start] = h.act({ type: 'start', workItemId: 1 });
 
-    expect(start).toMatchObject({ type: 'start-session', contract: expect.stringContaining('/server.js" report acme s1 --note <text>, when acme asks for a note.\n') });
+    expect(start).toMatchObject({ type: 'start-session', contract: expect.stringContaining('/server.js" report <command> s1 <arguments>`, where') });
+    expect(start).toMatchObject({ contract: expect.stringContaining('\n- `acme --note <text>`, when acme asks for a note.') });
   });
 
   it('applies its transition and records the report in History; a session that started before it was registered is refused', () => {

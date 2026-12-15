@@ -540,8 +540,8 @@ describe('agents', () => {
     const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
     expect(start).toMatchObject({ harness: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/plan-feature 1' });
-    expect(start.contract).toContain('report question s1 --text <question>');
-    expect(start.contract).not.toContain('AskUserQuestion');
+    // As a Claude session's: Codex asks in a card too, so it has no question report.
+    expect(start.contract).toBe(CONTRACT('s1', ['stage', 'link']));
     expect(h.store.sessions.session('s1')).toMatchObject({ harness: 'codex' });
 
     h.started(start);

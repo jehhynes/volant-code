@@ -77,12 +77,10 @@ describe('Services', () => {
     const { args } = holder.spawns[0]!;
     const appended = args[args.indexOf('--append-system-prompt') + 1]!;
     const contract = appended.slice(0, appended.indexOf(`\n\n${PANEL_PROMPT}`));
-    expect(contract).toMatch(/^Report to Volant Code with these commands:\n- .* stage s1 /);
+    expect(contract).toMatch(/^Report to Volant Code with these commands:\nRun `.* report <command> s1 <arguments>`, where `<command> <arguments>` is one of:\n- `stage <headline>`/);
+    expect(contract).toBe(services.reports.sessionContract(store.sessions.session('s1')!));
     expect(args.at(-1)).toBe('Build 8.');
     expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
-    // After a compaction, the hook gets the contract the session started with, then the conversation rules.
-    expect(services.reports.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
-    expect(services.reports.contract('not-a-volant-session')).toBeNull();
     expect(services.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
     expect(services.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
   });

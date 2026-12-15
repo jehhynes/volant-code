@@ -94,13 +94,13 @@ describe('Code Mode sessions', () => {
     /** A read that finds each session idle past the limit, which tries a deferred end again. */
     const idlePastLimit: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: sessions.map((session) => session.id) });
 
-    function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { name: string } }> } {
-      const resumes: Array<{ id: string; permissionMode: string; label: string; fresh?: { name: string } }> = [];
+    function resumer(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[]; resumes: Array<{ id: string; permissionMode: string; label: string; contract: string; fresh?: { name: string } }> } {
+      const resumes: Array<{ id: string; permissionMode: string; label: string; contract: string; fresh?: { name: string } }> = [];
 
       return {
         ...fakeRunner({
-          resumeHeld: async (session, permissionMode, label, _launchId, fresh) => {
-            resumes.push({ id: session.id, permissionMode, label, ...(fresh === undefined ? {} : { fresh: { name: fresh.name } }) });
+          resumeHeld: async (session, permissionMode, label, _launchId, contract, fresh) => {
+            resumes.push({ id: session.id, permissionMode, label, contract, ...(fresh === undefined ? {} : { fresh: { name: fresh.name } }) });
             return { launchId: `launch-${resumes.length + 1}` };
           },
           leftovers: async () => [],
@@ -140,13 +140,14 @@ describe('Code Mode sessions', () => {
       services.stop();
     });
 
-    it("resumes an ended session with its work item's mode and a label as its start had, and no model, so the CLI keeps the session's", async () => {
+    it("resumes an ended session with its work item's mode, a label as its start had and its current contract, which the resumed process's system prompt holds once, and no model", async () => {
       const codeMode = resumer();
       const context = await holding(codeMode, config({ harnesses: { claude: { permissionMode: 'auto', model: 'haiku' } } }));
 
       endIt(context);
       expect(await resumeOf(context, 's1')).toBeNull();
-      expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', label: 'volant · ad-hoc · adhoc 1 s1-native' }]);
+      expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', label: 'volant · ad-hoc · adhoc 1 s1-native', contract: context.services.reports.sessionContract(context.store.sessions.session('s1')!) }]);
+      expect(codeMode.resumes[0]!.contract).toMatch(/^Report to Volant Code with these commands:\nRun `.+ report <command> s1 <arguments>`/);
       expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-2' });
       expect(context.logs).toContain('session s1 resumed in the terminal host');
       context.services.stop();

@@ -76,13 +76,13 @@ describe('approval reports', () => {
     const start = only(h.act({ type: 'approve', workItemId: item }), 'start-session');
     expect(start).toMatchObject({ kind: 'task', sessionId: 's2' });
     expect(start.prompt).toBe('/review-pr pr:123 publish');
-    expect(start.contract).toMatch(/^Report to Volant Code with these commands:\n- .* stage s2 </);
+    expect(start.contract).toMatch(/^Report to Volant Code with these commands:\nRun `.* report <command> s2 <arguments>`/);
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ prompt: '/review-pr pr:123 publish' });
 
     // The playbook offers no done report, but the approved prompt's session finishes the work item with one.
-    expect(start.contract).toContain(' done s2, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.');
-    expect(start.contract).not.toContain(' approval ');
+    expect(start.contract).toContain('\n- `done`, when every part of the work item is complete');
+    expect(start.contract).not.toContain('`approval');
     h.started(start);
     expect(h.report('s2', { kind: 'approval', prompt: '/again', summary: null, report: null }).refused).toBe("This session's report contract does not offer the approval report.");
     expect(h.report('s2', { kind: 'done' }).refused).toBeNull();

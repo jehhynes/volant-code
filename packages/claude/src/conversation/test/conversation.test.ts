@@ -128,6 +128,23 @@ describe('SessionConversation', () => {
     expect(typedTogether('\\/one', both)).toBe(false);
   });
 
+  it("publishes text in a message that goes on to a tool call as progress, which the log stores as an aside, and the turn's last text as a reply", () => {
+    const { conversation, path, append, log } = setup();
+    const line = (uuid: string, at: number, id: string, content: unknown[], stop: string): string =>
+      JSON.stringify({ type: 'assistant', uuid, timestamp: iso(at), message: { id, role: 'assistant', model: 'claude', stop_reason: stop, content } });
+
+    append(
+      user('u1', T0, 'Fix the upload.'),
+      line('a1', T0 + 1, 'msg-1', [{ type: 'text', text: 'Reading the handler.' }], 'tool_use'),
+      line('a2', T0 + 2, 'msg-1', [{ type: 'tool_use', id: 't1', name: 'Read', input: {} }], 'tool_use'),
+      user('r1', T0 + 3, [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }]),
+      line('a3', T0 + 4, 'msg-2', [{ type: 'text', text: 'Fixed.' }], 'end_turn'),
+    );
+    conversation.readTranscript(fileOf(path));
+
+    expect(log.calls.flatMap((call) => ('publish' in call ? [[call.publish.text, call.publish.aside === true]] : []))).toEqual([['Reading the handler.', true], ['Fixed.', false]]);
+  });
+
   it("confirms a message typed from the view by its transcript entry instead of adding it again, and answers it with the reply", () => {
     const { store, conversation, path, append, items, changes } = setup();
     const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, pastedAt: T0 };

@@ -19,11 +19,11 @@ async function routeModules(): Promise<Record<string, unknown>[]> {
   return Promise.all(files.map(async (name) => (await import(`@volant/shared/routes/${name.replace(/\.ts$/, '')}`)) as Record<string, unknown>));
 }
 
-/** Every route the declaration modules declare, by path: each exported route, and the report and claim routes the report tools declare. */
+/** Every route the declaration modules declare, by path: each exported route, and the report route the report tools declare. */
 async function declaredRoutes(): Promise<Map<string, { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } }>> {
   const modules = await routeModules();
   const exported = modules.flatMap((module) => Object.values(module) as unknown[]);
-  const routes = [...exported, controlRoutes.reportRoute(reportTools()), controlRoutes.claimRoute(reportTools())].filter(
+  const routes = [...exported, controlRoutes.reportRoute(reportTools())].filter(
     (value): value is { path: string; access?: { scope?: unknown; control?: unknown; extension?: unknown } } => typeof value === 'object' && value !== null && 'path' in value && typeof value.path === 'string' && value.path.startsWith('/'),
   );
 
@@ -51,7 +51,7 @@ describe('createServerApp', () => {
 
     // The declarations are found: a page command, a control route and an extension route among them.
     expect(declared.has(sessionInputRoutes.CONSOLE_INPUT.path)).toBe(true);
-    expect(declared.has(controlRoutes.CONTRACT.path)).toBe(true);
+    expect(declared.has(controlRoutes.SESSION_START.path)).toBe(true);
     expect(declared.has(extensionRoutes.SNOOZED.path)).toBe(true);
     expect(unanswered).toEqual([]);
   });

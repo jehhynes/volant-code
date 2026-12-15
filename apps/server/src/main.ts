@@ -6,7 +6,7 @@ import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/fo
 import { lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
 import { PreflightStop, SchemaVersionRefused } from '@volant/server';
-import { reportTools, reportUsage, usageLine } from '@volant/domain/reports/reports';
+import { reportTools, reportUsage } from '@volant/domain/reports/reports';
 import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
 import { githubCodeHost, githubPlugin } from '@volant/github';
@@ -18,7 +18,7 @@ import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { autostartSystem, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, claimBody, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { autostartSystem, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 
@@ -97,23 +97,13 @@ function flag(argv: readonly string[], name: string): string | null {
 
 /** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused. */
 async function report(home: string, argv: readonly string[]): Promise<number> {
-  if (argv[0] === 'claim') {
-    const body = claimBody(argv, REPORT_TOOLS);
-    if (body === null) {
-      process.stderr.write(`Usage: ${usageLine('claim', REPORT_TOOLS.get('claim')!)}\n`);
-      return 1;
-    }
-    const reply = await postCommand(home, '/claim', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
-    if (reply === null) { process.stderr.write(`${noServer(home)}.\n`); return 2; }
-    if (reply.status !== 200) { process.stderr.write(`Refused: ${reply.error ?? reply.status}\n`); return reply.status === 400 ? 1 : 3; }
-    process.stdout.write(`${JSON.stringify(reply.body)}\n`);
-    return 0;
-  }
-
   const body = reportBody(argv, gitBashRoot(process.env), REPORT_TOOLS);
 
   if (body === null) {
-    process.stderr.write(reportUsage(REPORT_TOOLS));
+    // A session an earlier build started may run a report since removed, such as Codex's question report.
+    const kind = argv[0];
+
+    process.stderr.write(`${kind !== undefined && REPORT_TOOLS.get(kind) === undefined ? `Volant Code takes no ${kind} report.\n` : ''}${reportUsage(REPORT_TOOLS)}`);
     return 1;
   }
 

@@ -369,7 +369,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const text = content.filter(c => c['type'] === 'text').map(c => String(c['text'] ?? '')).join('\n');
       this.#log(session).message(item['id'], text, time, typeof item['clientId'] === 'string' ? item['clientId'] : null);
     } else if (item['type'] === 'agentMessage' && typeof item['text'] === 'string') {
-      this.#log(session).reply(item['id'], item['text'], time);
+      // A commentary message is progress within the turn, which the view dims.
+      this.#log(session).reply(item['id'], item['text'], time, item['phase'] === 'commentary');
     }
   }
 

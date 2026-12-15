@@ -491,40 +491,6 @@ describe('Code Mode sessions', () => {
     await service.stop();
   });
 
-  it('gives a Code Mode session the conversation rules after a resume and with its contract after a compaction', async () => {
-    const codeMode = fakeRunner();
-    const context = setup(config({ harnesses: { claude: { codeMode: true } } }), () => T0, { codeMode });
-
-    codeMode.start = async (action) => ({ shortId: action.nativeSessionId!.slice(0, 8), nativeSessionId: action.nativeSessionId!, launchId: action.launchId! });
-    context.services.flow.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.activity.settled();
-
-    const session = context.store.sessions.activeSessions()[0]!;
-
-    // No artifact folder is set by default, so the rules give no place to write an artifact.
-    expect(context.services.reports.contract(session.nativeSessionId!, 'resume')).toBe(conversationRules(null));
-    expect(context.services.reports.contract(session.nativeSessionId!, 'compact')).toMatch(/^Report to Volant Code with these commands:\n[\s\S]*\n\n## Conversation view\n/);
-    // The rules carry the dictation section, after a resume and after a compaction.
-    expect(context.services.reports.contract(session.nativeSessionId!, 'resume')).toContain('## Dictated messages');
-    expect(context.services.reports.contract(session.nativeSessionId!, 'compact')).toContain('## Dictated messages');
-    context.services.stop();
-  });
-
-  it('gives a session Volant Code does not hold nothing after a resume or a compaction', async () => {
-    const { source, services, activity, store } = setup();
-
-    source.result = { tickets: [issue('8')] };
-    await services.sources.poll('github');
-    await activity.settled();
-    store.sessions.updateSession('s1', { harnessRecord: null, launchId: null });
-
-    const native = store.sessions.session('s1')!.nativeSessionId!;
-
-    expect(services.reports.contract(native, 'resume')).toBeNull();
-    expect(services.reports.contract(native, 'compact')).toBeNull();
-    services.stop();
-  });
-
   it('changes no held session when the holder read fails, and logs the failure', async () => {
     const codeMode = fakeRunner({ observe: async () => ({ error: 'The terminal host did not answer.' }) });
     const { services, store, logs } = await twoSessions(codeMode);

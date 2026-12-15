@@ -5,8 +5,8 @@
  */
 
 /**
- * An aside: text Claude wrote only because the harness demanded visible output, shown dimmed. Tagged `[aside]` at the very start of the reply;
- * returns the text without the tag.
+ * An aside, shown dimmed, by the `[aside]` tag at the very start of the reply that sessions of earlier builds were told to write; returns the
+ * text without the tag. The server now marks progress as an aside by its place (`ReplyCopy.aside`).
  */
 export function stripAside(raw: string): { aside: boolean; text: string } {
   const lead = /^\s*\[aside\][ \t]*/i.exec(raw);

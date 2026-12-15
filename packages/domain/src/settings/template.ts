@@ -78,18 +78,16 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 }
 
 /**
- * The report contract, which the session gets as appended system prompt and again after each compaction, because a skill does not
- * know its session ID or the report commands. It lists only the reports the session may send, then `ask`, the harness's paragraph
- * on how to ask the operator; null, for a harness not registered, leaves it out.
+ * The report contract, which every process of the session gets in its system prompt, because a skill does not know its session ID or the
+ * report commands: the command `report`, the session ID, then one line for each report the session may send. Its heading is the text the
+ * operator's skills look for.
  */
-export function sessionContract(sessionId: string, report: string, reports: readonly string[], ask: string | null, tools: Registry<ReportTool>): string {
-  const lines = contractLines(tools, reports);
+export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>): string {
   const finish = reports.includes('done') || reports.includes('approval') ? '' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
 
   return `Report to Volant Code with these commands:
-${lines.join('\n')}${finish}${ask === null ? '' : `\n\n${ask}`}`
-    .replaceAll('{{report}}', report)
-    .replace(SESSION_ID, sessionId);
+Run \`${report} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
+${contractLines(tools, reports).join('\n')}${finish}`;
 }
 
 /**

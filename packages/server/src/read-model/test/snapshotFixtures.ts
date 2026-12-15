@@ -122,3 +122,16 @@ export function queueByEarlierServer(store: Store, at: number, sessionId: string
     store.endEvent();
   });
 }
+
+/** Stores what an earlier server's question report stored: the report on the reporting session's ticket, and the question the session waited on. */
+export function askByEarlierServer(store: Store, at: number, sessionId: string, text: string): void {
+  const session = store.sessions.session(sessionId)!;
+  const item = store.work.workItem(session.workItemId)!;
+
+  store.transaction(() => {
+    store.beginEvent({ at, type: 'report', actor: 'session', ticketId: item.ticketId, workItemId: item.id, sessionId, triageId: null }, { logWithoutChanges: true });
+    store.sessions.updateSession(sessionId, { question: { id: 'q1', text } });
+    store.recordFact({ type: 'report', report: { kind: 'question', text } });
+    store.endEvent();
+  });
+}

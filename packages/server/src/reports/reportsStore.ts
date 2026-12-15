@@ -23,7 +23,6 @@ const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest'
 /** What the server loads a report transition's declared records from, besides the store. */
 export interface ReportConfig {
   playbooks: ReadonlyMap<string, Playbook>;
-  newId(): string;
 }
 
 /**
@@ -47,10 +46,6 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
     store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
   }
 
-  // A report a skill runs has its own command and route, and no contract offers it.
-  if (tool.apply === undefined) {
-    return `The ${reported.kind} report has its own command.`;
-  }
 
   const { kind, ...input } = reported;
 
@@ -84,16 +79,13 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
     records.playbooks = config.playbooks;
   }
 
-  if (reads.includes('freshId')) {
-    records.freshId = config.newId();
-  }
 
   if (reads.includes('doneCheck')) {
     records.doneCheck = store.sessions.doneCheck(session.id);
   }
 
   // Each transition reads only the records it declares, which are loaded above.
-  const outcome = tool.apply!(records as Parameters<NonNullable<ReportTool['apply']>>[0], input, now);
+  const outcome = tool.apply(records as Parameters<NonNullable<ReportTool['apply']>>[0], input, now);
 
   if ('refused' in outcome) {
     return outcome.refused;
@@ -144,9 +136,6 @@ function write(store: ReportStore, changes: ReportChanges): void {
     store.work.updateWorkItem(changes.workItem.id, changes.workItem.patch);
   }
 
-  if (changes.question !== undefined) {
-    store.sessions.updateSession(changes.question.sessionId, { question: changes.question.question });
-  }
 
   if (changes.playbook !== undefined) {
     store.work.updateWorkItem(changes.playbook.workItemId, { playbook: changes.playbook.playbook });
