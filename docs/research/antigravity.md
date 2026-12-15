@@ -4,6 +4,8 @@ Dated experiments and source inspections of Google's Antigravity CLI (`agy`), ga
 
 Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0.26300, signed in with a Google AI Pro account; scratch scripts in the worktree's `.wip/`, not committed. "Held" means `agy` run in a pseudo-terminal through the holder's `node-pty` 1.2.0-beta.18 and `@xterm/headless` 6.0.0, 120 by 40, with keys and text written to it as the holder writes them. Antigravity's data lives in `~/.gemini/antigravity-cli` (the app data directory below).
 
+AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydrogen at low effort and throwaway git repositories under the worktree's `.wip/`. Their hooks sit in the global `~/.gemini/config/hooks.json`, one entry per event running a Node script that acts only when a marker variable set at spawn is present; it logs its input and environment and can print an answer or wait a set delay. The file was removed and every changed file under `~/.gemini` restored afterwards. A loopback HTTP server on `127.0.0.1` stood in for Volant Code's control port, and a script outside the scratch repository that reads a file beside it and posts to that port stood in for `server.js report`.
+
 ## Entries
 
 - [AG1. Programmatic interfaces and terms, 2026-12-02](#ag1-programmatic-interfaces-and-terms-2026-12-02)
@@ -20,6 +22,14 @@ Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0
 - [AG12. Modes and the sandbox, 2026-12-02](#ag12-modes-and-the-sandbox-2026-12-02)
 - [AG13. Watching a held session without taking control, 2026-12-02](#ag13-watching-a-held-session-without-taking-control-2026-12-02)
 - [AG14. `ask`, and messages delivered through hooks, 2026-12-03](#ag14-ask-and-messages-delivered-through-hooks-2026-12-03)
+- [AG15. Contract injection through hooks, 2026-12-14](#ag15-contract-injection-through-hooks-2026-12-14)
+- [AG16. Global hooks and folder trust, 2026-12-14](#ag16-global-hooks-and-folder-trust-2026-12-14)
+- [AG17. Hook output and timeouts, 2026-12-14](#ag17-hook-output-and-timeouts-2026-12-14)
+- [AG18. Reports from the agent shell in each mode, 2026-12-14](#ag18-reports-from-the-agent-shell-in-each-mode-2026-12-14)
+- [AG19. Typed input, permission and interrupt screens, 2026-12-14](#ag19-typed-input-permission-and-interrupt-screens-2026-12-14)
+- [AG20. Transcript chunks, 2026-12-14](#ag20-transcript-chunks-2026-12-14)
+- [AG21. Model IDs and efforts, 2026-12-14](#ag21-model-ids-and-efforts-2026-12-14)
+- [AG22. Rendering mode, 2026-12-14](#ag22-rendering-mode-2026-12-14)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -74,8 +84,8 @@ Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0
 ## AG8. A held interactive session's screens, 2026-12-02
 
 - **Experiment:** held `agy -i <prompt>` in a fresh scratch git repository, with the screen logged each time it settled for 1.5 s.
-- **Trust:** the first start in the folder showed "Do you trust the contents of this project?" with "Yes, I trust this folder" selected; Enter accepted it and added the folder to `trustedWorkspaces` in `settings.json`. The `-i` prompt ran after it.
-- **Status line:** the bottom line names the mode, model and effort, such as `accept-edits · Gemini 4 Neon · high`; the `default` mode shows no mode name. Shift+Tab moved to the next mode; from `auto` the first two presses gave `plan` and `accept-edits` in one session, while two presses gave `default` in another, so the order was not established. A new session started in `auto`.
+- **Trust:** the first start in the folder showed "Do you trust the contents of this project?" with "Yes, I trust this folder" selected; Enter accepted it and added the folder to `trustedWorkspaces` in `settings.json`. The `-i` prompt ran after it. *Superseded on 1.5.30: the `-i` turn runs while the trust screen shows ([AG16](#ag16-global-hooks-and-folder-trust-2026-12-14)).*
+- **Status line:** the bottom line names the mode, model and effort, such as `accept-edits · Gemini 4 Neon · high`; the `default` mode shows no mode name. Shift+Tab moved to the next mode; from `auto` the first two presses gave `plan` and `accept-edits` in one session, while two presses gave `default` in another, so the order was not established. A new session started in `auto`. *1.5.30 order: [AG18](#ag18-reports-from-the-agent-shell-in-each-mode-2026-12-14).*
 - **Permission prompt:** "Requesting permission for:" with the command, "Run this command?" and the options "1. Yes, run command", "2. Yes, and always allow in this conversation for commands that start with …", "3. Yes, and always allow … (Persist to settings.json)" and "4. No, cancel"; Enter on the selected first option ran it.
 - **Question:** the `ask_question` tool showed "Question 1/1: <question>" with numbered options and "Write-in..."; Down and Enter chose the second option.
 - **Interrupt:** Esc during a reply showed "Interrupted · What should Antigravity CLI do instead?".
@@ -92,19 +102,19 @@ Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0
 - **Waits:** a permission prompt or question fired `PreToolUse` and nothing more until it was answered.
 - **Interrupt:** Esc fired no hook: no `PostInvocation` and no `Stop`.
 - **Compaction:** `/compact` fired `PreInvocation` and `Stop`.
-- **Output:** a `PreToolUse` command that printed `{}` blocked every tool ("tool call denied by pre-tool hook"); printing nothing left the normal flow. Other events accepted `{}`. Other apps answer `{"decision":"ask"}` for the same reason ([external-apps.md](external-apps.md) X5); AG14 shows it leaves the normal flow too.
+- **Output:** a `PreToolUse` command that printed `{}` blocked every tool ("tool call denied by pre-tool hook"); printing nothing left the normal flow. Other events accepted `{}`. *Superseded on 1.5.30: `{}` no longer denies ([AG17](#ag17-hook-output-and-timeouts-2026-12-14)).* Other apps answer `{"decision":"ask"}` for the same reason ([external-apps.md](external-apps.md) X5); AG14 shows it leaves the normal flow too.
 
 ## AG10. Deciding a tool call in `PreToolUse`, 2026-12-02
 
 - **Experiment:** the `PreToolUse` command of AG9 waited a configured delay before printing a decision for `run_command`, in the `default` mode; for `ask_question` it printed `deny` with a reason.
-- **Result:** `allow` after 20 s was followed by the normal permission prompt, although the hooks reference in the CLI's built-in `agy-customizations` skill says `allow` allows the call automatically. `auto_approve` after 5 s ran the command with no prompt. While the hook waited, the screen showed "Running command…". With the default 30-second timeout, a 45-second wait failed the tool ("JSON hook … failed: command failed: exit status 1") and the agent went on without it. With `timeout: 600` on the hook, the same 45-second wait ran the command.
+- **Result:** `allow` after 20 s was followed by the normal permission prompt, although the hooks reference in the CLI's built-in `agy-customizations` skill says `allow` allows the call automatically. `auto_approve` after 5 s ran the command with no prompt. While the hook waited, the screen showed "Running command…". With the default 30-second timeout, a 45-second wait failed the tool ("JSON hook … failed: command failed: exit status 1") and the agent went on without it. *Superseded on 1.5.30: a timed-out hook fails open and the tool runs ([AG17](#ag17-hook-output-and-timeouts-2026-12-14)).* With `timeout: 600` on the hook, the same 45-second wait ran the command.
 - **Questions:** `PreToolUse` received the question, its options and `is_multi_select`. A `deny` whose reason gave the operator's answer was shown to the agent as the tool error, and the agent used the answer; the transcript recorded the step with status `ERROR`.
 - **Not tested:** `deny` for `run_command`, `force_ask`, `overwrite` and `permissionOverrides`; `ask` is in AG14.
 
 ## AG11. Transcripts, 2026-12-02
 
 - **Experiment:** a watcher read `brain/<id>/.system_generated/logs/transcript.jsonl` and `transcript_full.jsonl` every 200 ms during AG9's turns, logging each change.
-- **Format:** one JSON object per step: `step_index`, `source` (`USER_EXPLICIT`, `MODEL`, `SYSTEM`), `type`, `status`, `created_at`, and `content`, `tool_calls`, `error`, `model` and token counts where they apply. Types seen: `USER_INPUT` (the message inside `<USER_REQUEST>`, followed by `<ADDITIONAL_METADATA>` and sometimes `<USER_SETTINGS_CHANGE>`), `PLANNER_RESPONSE` (text or tool calls), `GENERIC` (a tool result), `SYSTEM_MESSAGE` (such as a background task's result) and `CHECKPOINT` (a compaction summary starting "# Resuming from a compaction"). Statuses seen: `DONE`, `RUNNING` (a backgrounded tool), `ERROR` and `CANCELED` (an interrupted reply, with empty content).
+- **Format:** one JSON object per step: `step_index`, `source` (`USER_EXPLICIT`, `MODEL`, `SYSTEM`), `type`, `status`, `created_at`, and `content`, `tool_calls`, `error`, `model` and token counts where they apply. Types seen: `USER_INPUT` (the message inside `<USER_REQUEST>`, followed by `<ADDITIONAL_METADATA>` and sometimes `<USER_SETTINGS_CHANGE>`), `PLANNER_RESPONSE` (text or tool calls), `GENERIC` (a tool result), `SYSTEM_MESSAGE` (such as a background task's result) and `CHECKPOINT` (a compaction summary starting "# Resuming from a compaction"). Statuses seen: `DONE`, `RUNNING` (a backgrounded tool), `ERROR` and `CANCELED` (an interrupted reply, with empty content; *on 1.5.30 it holds the partial text, [AG19](#ag19-typed-input-permission-and-interrupt-screens-2026-12-14)*).
 - **Timing:** each step was written whole within about 100 ms of the hook that ends it; a reply's text did not grow in the file while it was shown on screen.
 - **Two files:** they held the same steps, except that `transcript.jsonl` stored tool-call arguments as JSON-encoded strings and `transcript_full.jsonl` as their values.
 - **Growth:** across these turns, an interrupt, `/compact` and a resume in a new process, both files were only appended to, with step numbers continuing. AG4 shows the exception: two processes writing at once produce duplicate step numbers.
@@ -133,7 +143,79 @@ Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0
 - **Message mid-turn:** the same answer written while a turn ran a command was taken by the next `PreInvocation`, after the command, with no typing; the agent's reply in that turn followed the message.
 - **Message at a turn's end:** `Stop` answering `{"decision":"continue","reason":"<text>"}` started another model call in the same turn. The transcript recorded the reason as a `SYSTEM_MESSAGE` step beginning "Stop hook blocked termination:"; the screen showed only the agent's new reply, not the text. The second `Stop` had `executionNum: 1` and `continuationActive: false`, although the reference says `continuationActive` is true after a `Stop` hook kept the agent going.
 - **Consequence:** while a turn runs, a message can be delivered with no typing at the next model call; an idle session fires no hook, so it needs at least a short typed line to start a turn.
-- **Not tested:** `systemMessage` with `metadata.user_markdown`, `errorMessage`, `force_ask`, and `injectSteps` from `SessionStart` or `PostInvocation`.
+- **Not tested:** `systemMessage` with `metadata.user_markdown`, `errorMessage`, `force_ask`, and `injectSteps` from `SessionStart` or `PostInvocation` (`SessionStart` is in [AG15](#ag15-contract-injection-through-hooks-2026-12-14)).
+
+## AG15. Contract injection through hooks, 2026-12-14
+
+- **Version:** `agy` 1.5.30.
+- **Experiment:** a held `agy -i 'What is the code word? …'` in a fresh scratch repository, whose `SessionStart` hook answered once with `{"injectSteps":[{"systemMessage":{"systemMessage":"Session rules: the code word is … "}}]}`. Later turns ran `/compact` and asked again; the process was then stopped and the conversation resumed with `agy --conversation <id>`, with `PreInvocation` answering once with a second system message.
+- **Fresh start:** `SessionStart` fired once, before the first `PreInvocation`. The transcript recorded the message as a `SYSTEM_MESSAGE` step with `source: SYSTEM_SDK`, after the `USER_INPUT` step of the `-i` prompt and before the first reply; the agent's first reply followed it. The screen did not show it.
+- **Compaction:** after `/compact` the agent still gave the code word. The `CHECKPOINT` summary restated the rule, so it survived only as the model's own summary, not as the injected step. `/compact` ended with `Stop` `terminationReason: TERMINAL_CUSTOM_HOOK` although no hook asked to stop.
+- **Resume:** `SessionStart` did not fire (as AG9). The first `PreInvocation` of the resumed process injected the second message as a `SYSTEM_SDK` step; the agent gave both code words. The screen did not show it.
+- **Consequence:** the contract can go in through `SessionStart` on a fresh start and through one `PreInvocation` answer after a resume or a `CHECKPOINT`; nothing appears on screen.
+- **Limits:** one short rule; not tested with a contract of realistic length or after several compactions.
+
+## AG16. Global hooks and folder trust, 2026-12-14
+
+- **Version:** `agy` 1.5.30.
+- **Experiment:** with only the global `~/.gemini/config/hooks.json` (no workspace hooks), a held `agy -i <prompt>` started in an untrusted scratch repository; the trust screen was answered 26 s later. A second repository started with `--settings <file>` holding `{"trustedWorkspaces":["<repository path>"]}`.
+- **Global hooks:** they loaded from `~/.gemini/config/hooks.json`, the global customization root of the built-in `agy-customizations` skill, and fired in the untrusted folder.
+- **Trust:** the trust screen no longer holds the `-i` prompt back: `SessionStart`, the whole first turn and its `Stop` fired while "Do you trust the contents of this project?" was still on screen, and the reply was shown once it was answered. Enter wrote the folder to `trustedWorkspaces` in `settings.json`, as in AG8.
+- **`--settings`:** `trustedWorkspaces` given through `--settings` skipped the trust screen and was not written to `settings.json`.
+- **Environment:** every hook process had the marker variable set at spawn and `ANTIGRAVITY_CONVERSATION_ID` naming the conversation, on the fresh start and on the resume.
+- **Consequence:** the hooks Volant Code needs can live in the global file, and a start can skip the trust screen without changing the operator's settings. Any `agy` launch reads the file, so each entry must do nothing without Volant Code's variable. The Antigravity App's `agy --hub` processes share `~/.gemini/config`; whether they run its hooks was not tested.
+- **Not tested:** whether `trustedWorkspaces` in `--settings` replaces or adds to the saved list, and whether workspace `.agents/hooks.json` still waits for trust.
+
+## AG17. Hook output and timeouts, 2026-12-14
+
+- **Version:** `agy` 1.5.30, in `auto` mode.
+- **`{}`:** a `PreToolUse` hook printing `{}` left the tool call to run normally; it no longer denies (AG9).
+- **Timeout:** with the hook's `timeout` set to 5 and the script waiting 15 s, the command ran about 5 s after `PreToolUse`, with no error shown to the agent: a timed-out user hook now fails open (AG10). Changing the timeout in `hooks.json` applied without a restart.
+- **Limits:** one tool call each; not tested with an enterprise-required hook, which the documentation says fails closed.
+
+## AG18. Reports from the agent shell in each mode, 2026-12-14
+
+- **Version:** `agy` 1.5.30. The operator's `/config` shows Sandbox Mode off.
+- **Experiment:** in held sessions, a prompt asking the agent to run the stand-in report command once in each mode.
+- **`accept-edits`:** a permission prompt, then the command ran outside the sandbox; the report reached the loopback port. The agent's shell had the marker variable and `ANTIGRAVITY_CONVERSATION_ID`.
+- **`auto`:** the command ran in the sandbox although Sandbox Mode is off. Node could not read the script outside the workspace (`EPERM`), nor a parent folder's `package.json` for a `.js` script inside it. A script inside the workspace reached `fetch` but the loopback request failed with `ETIMEDOUT`. Spawn variables were present inside the sandbox. After the failure the agent retried with `BypassSandbox: true`; `auto` then showed a permission prompt headed "Reason: …" (its own risk review), and approving it delivered the report.
+- **`default`:** `--mode default` was ignored with no message and the session ran in `auto`; `agy --help` lists only `accept-edits`, `auto` and `plan`. Reached with Shift+Tab, `default` prompted, then ran the command outside the sandbox and the report arrived.
+- **`plan`:** the agent did not run the command; it wrote `implementation_plan.md` and asked for approval.
+- **Mode order:** Shift+Tab from `auto` gave `plan`, `default` (no mode name on the status line), `accept-edits`, then `auto` (AG8 left the order open). A resumed session started in `auto` with "Auto is now the default agent mode".
+- **Consequence:** a report reaches the server only from a command that runs outside the sandbox: `accept-edits` or `default` after a permission answer, or `auto` after a bypass the operator approves. A `default` start needs a key press after launch.
+- **Limits:** `--sandbox` and `--dangerously-skip-permissions` not tried; the bypass retry is the model's choice, not guaranteed.
+
+## AG19. Typed input, permission and interrupt screens, 2026-12-14
+
+- **Version:** `agy` 1.5.30, held.
+- **Bracketed paste:** `agy` turns on bracketed paste (`ESC[?2004h`). Text with two line feeds inside `ESC[200~` … `ESC[201~` showed as three lines in the input; `\r` then submitted it as one message, and the `USER_INPUT` step held the three lines.
+- **Bare line feed:** text with a `\n` written without paste markers also inserted a line break without submitting; `\r` submitted.
+- **Permission prompt:** as AG8, plus "↑/↓ Navigate · tab Amend · ctrl+g edit/expand command" and "esc to cancel". In `auto`, a risk-reviewed command adds "Reason: <text>" above "Requesting permission for:". `1` alone ran it (AG13); `4` alone cancelled it and the screen showed "User declined the tool call".
+- **Interrupt:** Esc during a streamed reply showed "Interrupted · What should Antigravity CLI do instead?" and still fired no hook. The `PLANNER_RESPONSE` step was `CANCELED` and now held the partial text, not empty content as in AG11.
+- **Limits:** short pastes only; not tested while a turn runs.
+
+## AG20. Transcript chunks, 2026-12-14
+
+- **Version:** `agy` 1.5.30.
+- **Method:** compared each conversation's `logs/transcript_full.jsonl` with `logs/chunks/transcript_full/00000000.jsonl`, and ran one print-mode turn whose command printed 6,000 lines (about 300 KB).
+- **Result:** in every conversation compared (up to 46 KB, including one after `/compact` and a resume) the chunk file was byte-identical to the whole file, and no `00000001.jsonl` existed. The command's output step was 10.6 KB in `transcript_full.jsonl` and 4.4 KB in `transcript.jsonl` with `truncated_fields: ["content"]`, so one step stays small.
+- **Not settled:** the size or step count at which a second chunk starts, and whether the whole file keeps growing after it. Reaching it would take a long conversation.
+
+## AG21. Model IDs and efforts, 2026-12-14
+
+- **Version:** `agy` 1.5.30.
+- **`agy models`:** prints "Fetching available models..." then one `<id>\t<name>` line per model; it has no JSON flag. IDs name the effort: `gemini-4-neon-{low,medium,high,xhigh}`, `gemini-4-carbon-{low,medium,high}`, `gemini-4-hydrogen-{low,medium,high,xhigh}`, `gemini-pro-orchestrator`, `gemini-pro-orchestrator-neon`, `gemini-pro-orchestrator-argon`, `claude-opus-5-5-{low,medium,high}`, `claude-sonnet-5-5-{low,medium,high}`; names read like "Gemini 4 Hydrogen (Low)".
+- **`--model` and `--effort`:** `--model gemini-4-hydrogen --effort low` ran Hydrogen at low, and hooks reported `modelName: gemini-4-hydrogen-low`. `--effort max` with Hydrogen showed "gemini-4-hydrogen has no "max" effort (available: low, medium, high, xhigh)" and ran the saved default model (Gemini 4 Neon, Medium) instead. `--model gemini-4-hydrogen-low --effort high` showed "conflicts with --effort=high" and also fell back to the default. Neither failed the launch.
+- **Consequence:** start with the base ID and `--effort`, or the effort-named ID alone; an effort the model lacks silently changes the model, so the effort list comes from `agy models`, not from `--help`'s `none|low|medium|high|xhigh|max`.
+
+## AG22. Rendering mode, 2026-12-14
+
+- **Version:** `agy` 1.5.30, held at 120 by 40.
+- **Inline (the operator's saved setting, "native terminal (inline)" in `/config`):** the trust screen used the alternate buffer; the session then ran in the normal buffer, with the history, input box and status line drawn in sequence and older lines scrolling off.
+- **`altScreenMode`:** `--settings '{"altScreenMode":"always"}'` ran the whole session in the alternate buffer, with the input box and status line pinned to the last rows. The key accepts `always`, `never` and `default`; other values fail the launch with "unrecognized value".
+- **Screen content:** the banner names the CLI version, the account and its plan, the model and the folder; recorded screens must be scrubbed of the account.
+- **Consequence:** `--settings` can fix the rendering per launch without changing the operator's setting; `always` gives a fixed layout for screen readers.
+- **Limits:** the probe of `altScreenMode` values started three one-word print turns.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 
