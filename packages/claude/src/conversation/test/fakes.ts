@@ -209,8 +209,10 @@ export class RecordingLog implements SessionLog {
     }
   }
 
-  note(text: string, transcriptUuid: string | null = null): string {
-    const id = `r-${this.store.replies.size + 1}`;
+  note(text: string, transcriptUuid: string | null = null, key?: string): string {
+    const id = key === undefined ? `r-${this.store.replies.size + 1}` : `r-${key}`;
+
+    if (this.store.replies.has(id)) return id;
 
     this.calls.push({ note: text });
     this.store.replies.set(id, { id, sessionId: this.sessionId, workItemId: this.workItemId, at: 0, kind: 'note', answers: null, opening: text, source: transcriptUuid === null ? 'transcript' : 'stream', withdrawn: false, transcriptUuid, ord: this.store.nextOrd(), seenAt: null });

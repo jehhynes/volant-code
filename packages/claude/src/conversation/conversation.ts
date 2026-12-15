@@ -45,6 +45,9 @@ function confirms(at: number, message: ConversationMessage): boolean {
   return message.pastedAt !== null && at >= message.pastedAt - TYPED_SLACK_MS && (message.delivery === 'sent' || message.delivery === 'unconfirmed' || at <= message.pastedAt + TYPED_LATE_MS);
 }
 
+/** Why a typed message taken back into Claude Code's input box is `unconfirmed`. */
+export const TAKEN_BACK = 'You took this message back in the terminal, so Claude did not get it. Send it again here or in the terminal.';
+
 /** Why a typed message is `unconfirmed`. */
 export const UNCONFIRMED = "The session's record does not show this message. Check the terminal, and send it again if Claude did not get it.";
 
@@ -125,6 +128,8 @@ export class SessionConversation {
   readonly #reader: ScreenReader;
   readonly #hold: ScreenHold;
   #lastAssistantAt = 0;
+  /** Whether the last main-thread line read was Claude Code's retry after an API error. */
+  #retrying = false;
   #screenSize: string | null = null;
   #resizedAt: number | null = null;
   readonly #seen = new Set<string>();
@@ -274,6 +279,17 @@ export class SessionConversation {
         }
       } else if (entry === null && received !== null) {
         this.#withdrawSent(received);
+      } else if (parsed.popped !== undefined) {
+        this.#takenBack(parsed.popped, at ?? 0);
+      }
+
+      // One note per streak of retries; a line's note is written once, also when the transcript is read again.
+      if (parsed.note !== undefined && uuid !== null && !(parsed.note.retry === true && this.#retrying)) {
+        this.#log.note(parsed.note.text, null, `${this.sessionId}-${uuid}`);
+      }
+
+      if (parsed.note?.retry === true || (line.json?.['isSidechain'] !== true && (line.json?.['type'] === 'user' || line.json?.['type'] === 'assistant'))) {
+        this.#retrying = parsed.note?.retry === true;
       }
 
       if (uuid !== null && this.#placeAfter.has(uuid)) {
@@ -695,6 +711,21 @@ export class SessionConversation {
     if (sent !== undefined) {
       this.deps.store.updateMessage(sent.id, { withdrawn: true });
       this.deps.onChange({ type: 'message', message: this.deps.store.message(sent.id)! });
+    }
+  }
+
+  /**
+   * Queued messages taken back into the input box with Up, which Claude never receives: one typed in a terminal leaves the conversation, and one
+   * typed from the view is no longer counted as sent. Several taken back at once may come as one text, a line each.
+   */
+  #takenBack(text: string, at: number): void {
+    for (const one of [text, ...(text.includes('\n') ? text.split('\n') : [])]) {
+      this.#withdrawSent(one);
+
+      for (const message of this.#typed(one, at)) {
+        this.#queued.delete(message.id);
+        this.deps.delivery([message.id], { kind: 'unconfirmed', error: TAKEN_BACK });
+      }
     }
   }
 

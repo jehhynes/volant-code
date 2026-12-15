@@ -42,6 +42,9 @@ interface Read {
   noted: Set<keyof TranscriptSigns>;
 }
 
+/** The note after a reply an interrupt cancelled partway. */
+const CUT = 'Interrupted: the reply above was cut off.';
+
 /** The notes the reader leaves once per session for what this version cannot read whole; each keeps the Console as the way to see it. */
 const NOTES: Record<keyof TranscriptSigns, string> = {
   chunked: 'This Antigravity transcript has more than one chunk, which this version cannot read yet; the Console shows the whole conversation.',
@@ -194,6 +197,10 @@ export class AgyConversationAdapter implements ConversationAdapter {
         sink.message(stepId(conversation, step.index), item.text, step.at, clientId);
       } else if (item?.kind === 'reply') {
         sink.reply(stepId(conversation, step.index), item.text, step.at, item.aside);
+        // Each note is written once, however often the transcript is read.
+        if (item.cut === true) sink.note(CUT, null, `${session.id}-${stepId(conversation, step.index)}-cut`);
+      } else if (item?.kind === 'note') {
+        sink.note(item.text, null, `${session.id}-${stepId(conversation, step.index)}`);
       }
 
     }

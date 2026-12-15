@@ -12,6 +12,9 @@ export const CODEX_READ: ReadonlySet<string> = new Set([
   'thread/settings/updated',
   'thread/name/updated',
   'account/rateLimits/updated',
+  'error',
+  'warning',
+  'guardianWarning',
   'item/commandExecution/requestApproval',
   'item/fileChange/requestApproval',
   'item/tool/requestUserInput',
@@ -27,9 +30,6 @@ const NOT_SESSION = 'Not part of a session view.';
  * thread; one no session has is never answered, since another client of the shared daemon may answer it.
  */
 export const CODEX_IGNORED: Ignored = {
-  error: 'Not shown yet: Codex’s own retries; a failed turn reads turn/completed.',
-  warning: 'Not shown yet: a thread’s warning.',
-  guardianWarning: 'Not shown yet: a thread’s warning.',
   configWarning: 'Not shown yet: a configuration warning.',
   deprecationNotice: 'Not shown yet: a deprecation notice.',
   'windows/worldWritableWarning': 'Not shown yet: a sandbox warning.',

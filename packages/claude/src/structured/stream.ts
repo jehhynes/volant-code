@@ -32,12 +32,12 @@ export const STREAM_READ: ReadonlySet<string> = new Set([
   'system/init',
   'system/task_started',
   'system/background_tasks_changed',
-  'system/informational',
 ]);
 
 /** The stdout shapes the reader does not read, each with why. A control request among them is answered as unsupported. */
 export const STREAM_IGNORED: Ignored = {
   'system/compact_boundary': 'The context meter reads it from the transcript.',
+  'system/informational': 'The conversation notes a warning from the transcript’s copy.',
   'system/task_updated': 'The background count comes from background_tasks_changed.',
   'system/task_progress': 'The background count comes from background_tasks_changed.',
   'system/task_notification': 'Not shown yet: a background task’s summary.',
@@ -140,7 +140,6 @@ export type StreamChange =
    * `[Request interrupted by user…]` line, which its transcript line shares and no conversation entry has; null when it had none.
    */
   | { type: 'result'; interrupted: boolean; limit: boolean; failure: string | null; marker: string | null }
-  | { type: 'left-code-mode'; text: string }
   /** A user line the CLI wrote to its transcript, by UUID. */
   | { type: 'replayed'; uuid: string }
   /**
@@ -661,12 +660,6 @@ export class StreamReader {
       case 'background_tasks_changed':
         // A level signal: the set is replaced on each event (D4).
         this.background = Array.isArray(line['tasks']) ? line['tasks'].map((task) => taskKind(object(task)['task_type'])) : [];
-        break;
-      case 'informational':
-        if (line['level'] === 'warning' && typeof line['content'] === 'string' && /Code Mode/.test(line['content'])) {
-          changes.push({ type: 'left-code-mode', text: line['content'] });
-        }
-
         break;
     }
   }

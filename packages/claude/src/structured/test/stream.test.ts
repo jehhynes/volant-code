@@ -298,11 +298,6 @@ describe('StreamReader', () => {
     expect(states).toContain('running:Retrying the API request (2 of 10)');
   });
 
-  it("reports the CLI's warning that the session left Code Mode", () => {
-    const { changes } = read('left-code-mode');
-
-    expect(changes).toContainEqual(expect.objectContaining({ type: 'left-code-mode', text: expect.stringContaining('Code Mode') }));
-  });
   it("reads a recorded initialize answer's pending requests beside its inner response, and takes an error or a missing list as no evidence", () => {
     const answers = recorded('permission').filter((one) => one.dir === 'in' && one.e['type'] === 'control_response').map((one) => one.e);
 

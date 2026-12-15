@@ -61,7 +61,6 @@ export function setup(name: string, patch: Partial<Session> = {}) {
     dropped: (...args) => heard.push(['dropped', ...args]),
     requests: () => heard.push(['requests']),
     note: (...args) => heard.push(['note', ...args]),
-    leftCodeMode: (...args) => heard.push(['left', ...args]),
     text: (...args) => heard.push(['text', ...args]),
     activity: (...args) => heard.push(['activity', ...args]),
     finished: (...args) => heard.push(['finished', ...args]),

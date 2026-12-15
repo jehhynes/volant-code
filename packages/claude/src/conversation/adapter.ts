@@ -15,6 +15,7 @@ import { switchEffort } from '../terminal/effort.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
+import { isInterruption } from '../transcript/transcript.js';
 import { TranscriptContext, transcriptDetails } from '../transcript/context.js';
 import type { ClaudeTranscripts, TranscriptCursor, TranscriptFile, TranscriptLine } from '../transcript/file.js';
 import { SessionConversation } from './conversation.js';
@@ -158,7 +159,6 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       text: (sessionId, messageId, blocks, command) => this.#withReader(sessionId, (reader) => reader.conversation.stream(messageId, blocks, command)),
       finished: (sessionId, _messageId, text) => this.#withReader(sessionId, (reader) => reader.conversation.finished(text)),
       note: (sessionId, text, after) => this.#withReader(sessionId, (reader) => reader.conversation.note(text, after)),
-      leftCodeMode: (sessionId, text) => this.#withReader(sessionId, (reader) => reader.conversation.note(`This session left Code Mode: ${text}`)),
       permissionEnded: (sessionId, launch, request, end) => {
         if (!this.#closed) ended?.(sessionId, this.#card(sessionId, launch, request, null), end);
       },
@@ -451,7 +451,8 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         const entry = line.json;
         if (entry === null || entry['isSidechain'] === true) continue;
         // Claude Code writes stop_hook_summary after a turn's last reply when a Stop hook ran, and turn_duration after it for most turns.
-        if (entry['type'] === 'system' && (entry['subtype'] === 'stop_hook_summary' || entry['subtype'] === 'turn_duration')) turn.inTurn = false;
+        // An interruption ends the turn too, with neither (M198).
+        if ((entry['type'] === 'system' && (entry['subtype'] === 'stop_hook_summary' || entry['subtype'] === 'turn_duration')) || isInterruption(entry)) turn.inTurn = false;
         else if (entry['type'] === 'assistant' || (entry['type'] === 'user' && entry['isMeta'] !== true)) turn.inTurn = true;
       }
     }), inTurn: false });

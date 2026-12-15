@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ConversationChange } from '@volant/domain/contract/conversation';
-import { COPIED_HEAD_BYTES, SessionConversation, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
+import { COPIED_HEAD_BYTES, SessionConversation, TAKEN_BACK, TYPED_LATE_MS, UNCONFIRMED, typedTogether } from '../conversation.js';
 import type { SessionConversationDeps } from '../conversation.js';
 import { TranscriptFile } from '../../transcript/file.js';
 import type { ScreenRead } from '../../terminal/screen.js';
@@ -740,6 +740,58 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     conversation.end();
     expect(items()[1]).toMatchObject({ text: 'Never read', withdrawn: true });
+  });
+
+  it("notes Claude Code's API errors, one per streak of retries, and its warnings, each once however often the transcript is read", () => {
+    const { store, conversation, path, append, items } = setup();
+    // The API error that ended a turn in Claude Code 2.1.348 (M198), scrubbed; the retry and warning lines carry the fields recorded transcripts show.
+    const failed = readFileSync(join(fixtures, 'transcripts', 'interrupts.jsonl'), 'utf8').split('\n').find((line) => line.includes('"isApiErrorMessage":true'))!;
+    const retry = (uuid: string, attempt: number) => JSON.stringify({ type: 'system', subtype: 'api_error', level: 'error', uuid, timestamp: iso(T0 + attempt), retryAttempt: attempt, maxRetries: 10, retryInMs: 611, source: 'main', error: { status: 500, message: 'Internal server error' } });
+    const limited = JSON.stringify({ ...JSON.parse(failed), uuid: 'limit', error: 'rate_limit', message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: "You've hit your limit" }] } });
+    const warning = JSON.stringify({ type: 'system', subtype: 'informational', level: 'warning', isMeta: false, uuid: 'w1', timestamp: iso(T0 + 50), content: 'Automatic continue stopped · your login changed or ended · send a prompt to continue' });
+    // A structured leg's refusal of Code Mode, which its stream recorded (structured/test/fixtures/left-code-mode.jsonl) and its transcript copies.
+    const streamed = readFileSync(join(import.meta.dirname, '..', '..', 'structured', 'test', 'fixtures', 'left-code-mode.jsonl'), 'utf8').split('\n').map((line) => /"subtype":"informational"/.test(line) ? JSON.parse(line) : null).find((line) => line !== null);
+    const refusal = JSON.stringify({ type: 'system', subtype: 'informational', level: 'warning', isMeta: false, uuid: 'w2', timestamp: iso(T0 + 60), content: (streamed.e ?? streamed).content });
+    const notes = () => items().flatMap((item) => (item.type === 'reply' && item.kind === 'note' ? [item.opening] : []));
+
+    append(user('u1', T0, 'Go'), retry('e1', 1), retry('e2', 2), assistant('a1', T0 + 10, 'Done.'), retry('e3', 3), failed, limited, warning, refusal);
+    conversation.readTranscript(fileOf(path));
+
+    expect(notes()).toEqual([
+      'Claude Code is retrying after an API error (500): attempt 1 of 10.',
+      'Claude Code is retrying after an API error (500): attempt 3 of 10.',
+      expect.stringMatching(/^API Error: 529 Overloaded \(test stand-in\)/),
+      'Claude Code warns: Automatic continue stopped · your login changed or ended · send a prompt to continue',
+      expect.stringMatching(/^Claude Code warns: This session was in Code Mode \(experimental\), which isn't available/),
+    ]);
+
+    reader(store, 's1', 7, { now: () => T0, newId: () => 'x', onChange: () => {}, log: () => {} }).conversation.readTranscript(fileOf(path));
+    expect(notes()).toHaveLength(5);
+  });
+
+  it('withdraws a queued message taken back into the input box with Up, and no longer counts one typed from the view as sent', () => {
+    const { store, conversation, path, append, items } = setup();
+    // Claude Code 2.1.348's lines for a message queued in the terminal and taken back with Up (M198), scrubbed.
+    const recorded = readFileSync(join(fixtures, 'transcripts', 'interrupts.jsonl'), 'utf8').split('\n').filter((line) => line.includes('queued two'));
+    const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null };
+    const popAll = (at: number, content: string) => JSON.stringify({ type: 'queue-operation', operation: 'popAll', timestamp: iso(at), sessionId: 'native-1', content });
+
+    expect(recorded.map((line) => JSON.parse(line).operation)).toEqual(['enqueue', 'popAll']);
+    append(user('u0', T0 - 1000, 'Write an essay'), recorded[0]!);
+    conversation.readTranscript(fileOf(path));
+    expect(items()[1]).toMatchObject({ type: 'message', text: 'queued two: say banana', provisional: true, withdrawn: false });
+    append(recorded[1]!);
+    conversation.readTranscript(fileOf(path));
+    expect(items()[1]).toMatchObject({ text: 'queued two: say banana', withdrawn: true });
+
+    store.addMessage({ ...typed, id: 'm-typed', at: T0, text: 'From the page', delivery: 'open', opId: 'op1', pastedAt: T0 });
+    store.addMessage({ ...typed, id: 'm-other', at: T0, text: 'And this', delivery: 'open', opId: 'op2', pastedAt: T0 });
+    append(enqueue(T0 + 100, 'From the page'), enqueue(T0 + 150, 'And this'));
+    conversation.readTranscript(fileOf(path));
+    append(popAll(T0 + 200, 'From the page\nAnd this'));
+    conversation.readTranscript(fileOf(path));
+    expect(store.message('m-typed')).toMatchObject({ delivery: 'unconfirmed', error: TAKEN_BACK, provisional: false });
+    expect(store.message('m-other')).toMatchObject({ delivery: 'unconfirmed', error: TAKEN_BACK });
   });
 
   it('never shows the stopped-agents notice an earlier run queued and exited with, and answers the next run\'s message with its reply', () => {

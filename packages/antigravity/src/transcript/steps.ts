@@ -21,13 +21,12 @@ export interface Step {
 }
 
 /** The step types Volant Code reads: messages and replies for the conversation, tool results for a handoff. */
-export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RESPONSE', 'GENERIC']);
+export const STEP_READ: ReadonlySet<string> = new Set(['USER_INPUT', 'PLANNER_RESPONSE', 'GENERIC', 'ERROR_MESSAGE']);
 
 /** The step types Volant Code does not read, each with why. */
 export const STEP_IGNORED: Ignored = {
   SYSTEM_MESSAGE: 'Not shown yet: background task results and subagent notices.',
   CHECKPOINT: 'Not shown yet: a compaction.',
-  ERROR_MESSAGE: 'Not shown yet: an API error.',
 };
 
 /** A transcript line as a step; null for a line without the index, type and time every step has (an unrecognized format). */
@@ -71,8 +70,14 @@ export function stepId(conversation: string, index: number): string {
   return `${conversation}:${index}`;
 }
 
-/** What a step adds to the conversation: the operator's message, a reply (an aside when it goes on to tool calls), or nothing. */
-export function stepItem(step: Step): { kind: 'message'; text: string } | { kind: 'reply'; text: string; aside: boolean } | null {
+/** The longest note an error step makes. */
+const NOTE_CHARS = 300;
+
+/**
+ * What a step adds to the conversation: the operator's message, a reply (an aside when it goes on to tool calls; `cut` when an interrupt
+ * cancelled it partway), a note of an error `agy` reported, or nothing.
+ */
+export function stepItem(step: Step): { kind: 'message'; text: string } | { kind: 'reply'; text: string; aside: boolean; cut?: true } | { kind: 'note'; text: string } | null {
   if (step.type === 'USER_INPUT' && step.source === 'USER_EXPLICIT') {
     const text = userText(step.content);
 
@@ -80,7 +85,11 @@ export function stepItem(step: Step): { kind: 'message'; text: string } | { kind
   }
 
   if (step.type === 'PLANNER_RESPONSE' && step.content.trim() !== '') {
-    return { kind: 'reply', text: step.content.trim(), aside: step.calls.length > 0 };
+    return { kind: 'reply', text: step.content.trim(), aside: step.calls.length > 0, ...(step.status === 'CANCELED' ? { cut: true as const } : {}) };
+  }
+
+  if (step.type === 'ERROR_MESSAGE') {
+    return { kind: 'note', text: (step.content.trim() === '' ? 'Antigravity reported an error.' : `Antigravity reported an error: ${step.content.trim()}`).slice(0, NOTE_CHARS) };
   }
 
   return null;

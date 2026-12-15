@@ -35,7 +35,7 @@ function adapter(stored = session()) {
   const notes: string[] = [];
   const switched = vi.fn();
   const ports = {
-    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string) => notes.push(text) }),
+    sink: () => ({ message: (nativeId: string, text: string, _at: number, clientId: string | null) => messages.push({ nativeId, text, clientId }), reply: (nativeId: string, text: string, _at: number, aside = false) => replies.push({ nativeId, text, aside }), note: (text: string, _line?: null, key?: string) => notes.push(key === undefined ? text : `${text} [${key}]`) }),
     store: { sessions: { session: () => stored } },
     screen: async () => null,
     input: { write: async () => ({ rev: 1 }) },
@@ -94,6 +94,22 @@ describe('AgyConversationAdapter', () => {
     await t.subject.poll([session()]);
 
     expect(t.notes).toEqual([expect.stringContaining('more than one chunk')]);
+  });
+
+  it('notes a reply an interrupt cut off and an error step, each under its step’s key', async () => {
+    const t = adapter();
+    const lines = readFileSync(t.path, 'utf8').split('\n').filter(Boolean);
+    const cancelled = lines.findIndex((line) => line.includes('"CANCELED"'));
+    const last = JSON.parse(lines.at(-1)!) as { step_index: number };
+
+    lines[cancelled] = JSON.stringify({ ...JSON.parse(lines[cancelled]!), content: 'The keeper climbed' });
+    lines.push(JSON.stringify({ step_index: last.step_index + 1, source: 'SYSTEM', type: 'ERROR_MESSAGE', status: 'DONE', created_at: '2026-12-15T02:09:00Z', content: 'Model quota exceeded.' }));
+    writeFileSync(t.path, `${lines.join('\n')}\n`);
+    await t.subject.poll([session()]);
+
+    const index = (JSON.parse(lines[cancelled]!) as { step_index: number }).step_index;
+
+    expect(t.notes).toEqual([`Interrupted: the reply above was cut off. [s1-${CONVERSATION}:${index}-cut]`, `Antigravity reported an error: Model quota exceeded. [s1-${CONVERSATION}:${last.step_index + 1}]`]);
   });
 
   it('types a message, counts it sent by its USER_INPUT step, and ties that step to the message', async () => {

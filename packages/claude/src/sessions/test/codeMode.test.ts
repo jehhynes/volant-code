@@ -821,6 +821,25 @@ describe('CodeModeRunner.observe', () => {
     expect(runner().markers([session()]).get(NATIVE)).toEqual({ at: 43, observed: null, compacted: true });
   });
 
+  it('reads a running turn as ended once its transcript ends at an interruption written after the marker, as Esc fires no hook', () => {
+    marker(NATIVE, { event: 'UserPromptSubmit', launch: LAUNCH, at: 42 });
+    const read = (interruptedAt: number | null) => runner({ interruptedAt: () => interruptedAt }).markers([session()]).get(NATIVE)?.observed;
+
+    expect(read(50)).toEqual({ state: 'idle', detail: null });
+    expect(read(42)).toEqual({ state: 'idle', detail: null });
+    // An interruption before the latest marker belongs to an earlier turn.
+    expect(read(41)).toEqual({ state: 'running', detail: null });
+    expect(read(null)).toEqual({ state: 'running', detail: null });
+
+    // Only a running turn: a wait on a prompt is the prompt's to end.
+    marker(NATIVE, { event: 'PermissionRequest', toolName: 'Bash', launch: LAUNCH, at: 60 });
+    expect(read(70)).toEqual({ state: 'waiting', detail: PERMISSION_PROMPT });
+    // A prompt answered in the terminal leaves its marker, which the permission requests read as running; Esc then ends the tool call's turn.
+    const answered = { state: () => ({ state: 'running' as const, detail: null }) };
+    expect(runner({ interruptedAt: () => 70, permissions: answered }).markers([session()]).get(NATIVE)?.observed).toEqual({ state: 'idle', detail: null });
+    expect(runner({ interruptedAt: () => 50, permissions: answered }).markers([session()]).get(NATIVE)?.observed).toEqual({ state: 'running', detail: null });
+  });
+
   it("lets a terminal launch's permission requests decide the state its marker shows, for the marker read and the release guard alike", () => {
     marker(NATIVE, { event: 'PermissionRequest', toolName: 'Bash', launch: LAUNCH, at: 42 });
     const state = vi.fn(() => ({ state: 'idle' as const, detail: null }));

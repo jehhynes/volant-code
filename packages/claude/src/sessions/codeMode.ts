@@ -289,6 +289,8 @@ export interface CodeModeRunnerDeps {
    * shows. Structured sessions count as busy without it.
    */
   structuredQuiet?(sessionId: string): boolean;
+  /** When the session's transcript ends at an interruption, which no hook reports; none is read when left out. */
+  interruptedAt?(session: Session): number | null;
   /** Whether Claude keeps a transcript of the session, which a resume needs; a session is resumed whenever this is left out. */
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
@@ -352,11 +354,16 @@ export class CodeModeRunner implements SessionRunner {
     return this.deps.newId?.() ?? randomUUID();
   }
 
-  /** A held terminal session's state from its marker, decided by its launch's permission requests where it has a permission log. */
+  /**
+   * A held terminal session's state from its marker, decided by its launch's permission requests where it has a permission log. A running turn
+   * the transcript shows interrupted after the marker was written has ended, since Esc in the terminal fires no Stop (M198), also after an
+   * answered permission prompt, whose marker still shows the wait.
+   */
   private state(session: Session, marker: Marker | undefined): { state: LiveState; detail: string | null } | null {
-    const observed = marker === undefined ? null : heldState(marker, session.promptless === true);
+    const read = marker === undefined ? null : heldState(marker, session.promptless === true);
+    const observed = this.deps.permissions === undefined ? read : this.deps.permissions.state(session, marker, read);
 
-    return this.deps.permissions === undefined ? observed : this.deps.permissions.state(session, marker, observed);
+    return observed?.state === 'running' && marker?.at !== undefined && (this.deps.interruptedAt?.(session) ?? -Infinity) >= marker.at ? { state: 'idle', detail: null } : observed;
   }
 
   private markerMap(): Map<string, Marker> {

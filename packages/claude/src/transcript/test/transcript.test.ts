@@ -1,6 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { TranscriptLine } from '../file.js';
-import { imagePasted, parseLine as parseEntry, typedText } from '../transcript.js';
+import { imagePasted, interruptedAt, parseLine as parseEntry, typedText } from '../transcript.js';
+
+/** A Claude Code 2.1.348 session's lines (M198), scrubbed: Esc during a tool call and during a reply, an API error, a queued message taken back with Up. */
+const recorded = readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'transcripts', 'interrupts.jsonl'), 'utf8').split('\n').filter(Boolean).map((text) => new TranscriptLine(text));
 
 const parseLine = (text: string) => parseEntry(new TranscriptLine(text));
 
@@ -107,5 +112,27 @@ describe('imagePasted', () => {
 describe('typedText', () => {
   it("reads a message an earlier server typed with its spoken-reply tags as the operator's words", () => {
     expect(typedText('[voice] fix the')).toBe('fix the');
+  });
+});
+
+describe('interruptedAt', () => {
+  const at = (index: number) => Date.parse(String(recorded[index]!.json!['timestamp']));
+  const upTo = (text: string) => recorded.findIndex((line) => line.text.includes(text));
+
+  it('reads the time of an interruption that ends the transcript, during a tool call or a reply, past the bookkeeping after it', () => {
+    const tool = upTo('[Request interrupted by user for tool use]');
+    const reply = upTo('"[Request interrupted by user]"');
+
+    expect(interruptedAt(recorded.slice(0, tool + 1))).toBe(at(tool));
+    expect(interruptedAt([...recorded.slice(0, reply + 1), new TranscriptLine('{"type":"last-prompt"}'), new TranscriptLine('{"type":"permission-mode"}')])).toBe(at(reply));
+  });
+
+  it('reads none once a later message or reply follows, or when a subagent was interrupted', () => {
+    const reply = upTo('"[Request interrupted by user]"');
+    const sub = new TranscriptLine(JSON.stringify({ ...recorded[reply]!.json, isSidechain: true }));
+
+    expect(interruptedAt(recorded.slice(0, reply + 2))).toBeNull();
+    expect(interruptedAt(recorded)).toBeNull();
+    expect(interruptedAt([...recorded.slice(0, reply), sub])).toBeNull();
   });
 });

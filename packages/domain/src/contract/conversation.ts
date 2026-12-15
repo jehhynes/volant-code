@@ -114,8 +114,8 @@ export interface ConversationSink {
   message(nativeId: string, text: string, at: number, clientId: string | null): void;
   /** A reply; `aside` when the harness wrote it as progress, such as Codex's commentary, which the view dims. */
   reply(nativeId: string, text: string, at: number, aside?: boolean): void;
-  /** A note of Volant Code's own, such as a change it found in the session's settings. */
-  note(text: string): void;
+  /** A note of Volant Code's own, such as a change it found in the session's settings; with `key`, one already written under it is not written again. */
+  note(text: string, transcriptUuid?: null, key?: string): void;
 }
 
 /** A copy of a reply a harness read, for the server's log to publish. */
@@ -160,9 +160,9 @@ export interface SessionLog {
   withdraw(id: string): void;
   /**
    * A note of Volant Code's own, such as a change it found in the session's settings. With `transcriptUuid`, the line it waits to follow, it is
-   * placed with the items not in the transcript yet until that line is read. Returns its ID.
+   * placed with the items not in the transcript yet until that line is read. With `key`, one already written under it is not written again. Returns its ID.
    */
-  note(text: string, transcriptUuid?: string | null): string;
+  note(text: string, transcriptUuid?: string | null, key?: string): string;
 }
 
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */

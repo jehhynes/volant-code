@@ -381,7 +381,7 @@ describe('the live text of a structured leg', () => {
     const live = await sessions.follow('s1', 'L1', holder.access(), true);
     const shown: Array<string | null> = [];
 
-    sessions.listen({ ...{ accepted() {}, dropped() {}, requests() {}, note() {}, leftCodeMode() {}, text() {}, finished() {}, permissionEnded() {} }, activity: () => shown.push(sessions.activity('s1', 'L1')) });
+    sessions.listen({ ...{ accepted() {}, dropped() {}, requests() {}, note() {}, text() {}, finished() {}, permissionEnded() {} }, activity: () => shown.push(sessions.activity('s1', 'L1')) });
     void sessions.control(live, { subtype: 'initialize' });
     await tick();
     await send(`m-${recordedUuid('multiturn', 0)}`);

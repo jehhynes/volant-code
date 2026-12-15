@@ -68,6 +68,18 @@ const texts = (): string[] => conversations.items('s1').map((item) => (item.type
 const session = (): Session => sessions.get('s1')!;
 const update = (patch: Partial<Session>): void => void sessions.set('s1', { ...session(), ...patch });
 
+it('reads a turn an interruption ended as over, as a turn end with stop lines is, and a new prompt as a turn again', () => {
+  writeFileSync(join(folder, 'native-1.jsonl'), user('u1', 'Write a story.', 0) + reply('a1', 'u1', 'Once upon', 1));
+  const reading = adapter(64 * 1024);
+
+  expect(reading.pending(session())).toBe(true);
+  appendFileSync(join(folder, 'native-1.jsonl'), user('i1', '[Request interrupted by user]', 2));
+  expect(reading.pending(session())).toBe(false);
+  appendFileSync(join(folder, 'native-1.jsonl'), user('u2', 'Shorter, please.', 3));
+  expect(reading.pending(session())).toBe(true);
+  reading.close();
+});
+
 it("stops reading a session's old transcript once it moves to a Claude session whose transcript is not written yet", () => {
   writeFileSync(join(folder, 'native-1.jsonl'), user('u1', 'First.', 0));
   const reading = adapter(64 * 1024);

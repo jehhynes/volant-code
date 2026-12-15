@@ -8,9 +8,11 @@ export const TRANSCRIPT_READ: ReadonlySet<string> = new Set([
   'user',
   'assistant',
   'queue-operation/enqueue',
+  'queue-operation/popAll',
   'attachment/queued_command',
   'attachment/skill_listing',
   'system/compact_boundary',
+  'system/api_error',
   'system/stop_hook_summary',
   'system/turn_duration',
   'system/informational',
@@ -24,9 +26,7 @@ const BOOKKEEPING = 'Claude Code’s own bookkeeping.';
 /** The transcript shapes Volant Code does not read, each with why. */
 export const TRANSCRIPT_IGNORED: Ignored = {
   'queue-operation/dequeue': 'The received line, not the dequeue, places a queued message.',
-  'queue-operation/remove': 'Not read yet: a queued message taken back or dropped.',
-  'queue-operation/popAll': 'Not read yet: queued messages taken back into the input box.',
-  'system/api_error': 'Not shown yet: Claude’s API retries.',
+  'queue-operation/remove': 'A queued message received mid-turn, which its queued_command line places, or a notification sent to another agent.',
   'system/local_command': 'Not shown yet: a slash command’s output.',
   'system/agents_killed': 'Not shown yet: background agents stopped.',
   'system/scheduled_task_fire': 'A scheduled task’s prompt, which its turn shows.',

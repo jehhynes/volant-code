@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { detectedVersion } from '@volant/core/shapes';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -37,6 +38,8 @@ const UNSEEN = 'Codex waits on an approval Volant Code cannot see since its app-
 const LOST = "Volant Code's connection to Codex was lost.";
 /** How often a Deny and stop whose turn's end was missed rereads the thread. */
 const STOP_READ_MS = 5_000;
+/** The longest note a retry or warning makes. */
+const NOTE_CHARS = 300;
 
 /**
  * The decision an `availableDecisions` entry gives on a card, or null when Volant Code does not offer it (design §3.2): `decline` never, since
@@ -384,7 +387,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   #event(event: Json): void {
-    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'thread/name/updated'].includes(String(event['method'])) && event['id'] === undefined) return;
+    if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'thread/name/updated', 'error', 'warning', 'guardianWarning'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
     const session = typeof params['threadId'] === 'string' ? this.deps.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') {
@@ -396,6 +399,17 @@ export class CodexConversationAdapter implements ConversationAdapter {
         this.#unshown.add(unshown);
         this.deps.log(`Codex ${detectedVersion('codex') ?? '(version unknown)'} sent request ${String(event['method'])} for ${typeof params['threadId'] === 'string' ? `thread ${params['threadId']}` : 'no thread'}, which no session shows; Volant Code leaves it to Codex's other clients`, 'warn');
       }
+      return;
+    }
+    // A retry gets one note per turn; an error that ends the turn fails it through turn/completed.
+    if (event['method'] === 'error') {
+      const message = object(params['error'])['message'];
+      if (params['willRetry'] === true) this.#log(session).note(`Codex is retrying: ${typeof message === 'string' ? message : 'an error'}`.slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
+      return;
+    }
+    // A warning is noted once per launch.
+    if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
+      this.#log(session).note(`Codex warns: ${params['message']}`.slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
       return;
     }
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {

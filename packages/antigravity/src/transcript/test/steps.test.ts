@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { carried, readSteps, STEP_IGNORED, STEP_READ, stepItem, userText } from '../steps.js';
+import { carried, parseStep, readSteps, STEP_IGNORED, STEP_READ, stepItem, userText } from '../steps.js';
 import { exportAgy } from '../export.js';
 
 /** A recorded conversation: a command turn, a long reply, an interrupt (CANCELED), /compact (CHECKPOINT), a question, a resume and a subagent. */
@@ -44,6 +44,18 @@ describe('transcript steps', () => {
     expect(items.filter((item) => item.kind === 'message').map((item) => item.text)).toContain('/compact');
     expect(items.some((item) => item.text.startsWith('# Resuming from a compaction'))).toBe(false);
     expect(read.signs).toEqual({ chunked: false, unrecognized: 0, split: false });
+  });
+
+  it('marks a reply an interrupt cancelled partway as cut off, and notes an error step', () => {
+    // The recorded interrupt's step, which agy 1.5.30 also writes with the text it had written so far (AG19).
+    const cancelled = JSON.parse(readFileSync(RECORDED, 'utf8').split('\n').find((line) => line.includes('"CANCELED"'))!) as Record<string, unknown>;
+    const step = (patch: Record<string, unknown>) => stepItem(parseStep({ ...cancelled, ...patch })!);
+
+    expect(step({ content: 'The keeper climbed the stairs' })).toEqual({ kind: 'reply', text: 'The keeper climbed the stairs', aside: false, cut: true });
+    expect(step({ content: 'The keeper climbed the stairs', status: 'DONE' })).toEqual({ kind: 'reply', text: 'The keeper climbed the stairs', aside: false });
+    expect(step({})).toBeNull();
+    expect(step({ type: 'ERROR_MESSAGE', source: 'SYSTEM', status: 'DONE', content: 'Model quota exceeded.' })).toEqual({ kind: 'note', text: 'Antigravity reported an error: Model quota exceeded.' });
+    expect(step({ type: 'ERROR_MESSAGE', source: 'SYSTEM', status: 'DONE' })).toEqual({ kind: 'note', text: 'Antigravity reported an error.' });
   });
 
   it('carries messages, replies and one line per tool call for a handoff', () => {

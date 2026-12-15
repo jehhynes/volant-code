@@ -66,7 +66,7 @@ function setup(sessions: Session[] = [thread()]) {
   const sink = (session: Session): ConversationSink => ({
     message: (nativeId, text, _at, clientId) => written.push(`${session.id} message ${nativeId} ${clientId ?? '-'} ${text}`),
     reply: (nativeId, text, _at, aside) => written.push(`${session.id} ${aside === true ? 'aside' : 'reply'} ${nativeId} ${text}`),
-    note: (text) => written.push(`${session.id} note ${text}`),
+    note: (text, _line, key) => written.push(`${session.id} note ${text}${key === undefined ? '' : ` [${key}]`}`),
   });
   const adapter = new CodexConversationAdapter({
     appServer: appServer as unknown as AppServer,
@@ -127,6 +127,31 @@ describe("Codex's conversation adapter", () => {
     expect(c.written).toEqual(['s1 message native-message client-1 Run Start-Sleep -Seconds 12 in the shell, then reply OSPREY. Do not read any files.', 's1 aside native-progress Running the sleep.', 's1 reply native-reply OSPREY HERON']);
     expect(c.titles).toEqual(['Investigate startup failure']);
     expect(c.runner.restoreInstructions).toHaveBeenCalledTimes(1);
+  });
+
+  it("notes Codex's retries, one per turn, and its thread warnings, and leaves a failing error to the turn's end", () => {
+    const c = setup();
+    // ErrorNotification, WarningNotification and GuardianWarningNotification as the 0.177.4 app-server schema declares them.
+    const error = (willRetry: boolean, turnId = 'turn-1') => ({ method: 'error', params: { threadId: 'thread-1', turnId, willRetry, error: { message: 'stream disconnected before completion; retrying 1/5', codexErrorInfo: null } } });
+
+    c.emit(error(true));
+    c.emit(error(true));
+    c.emit(error(false));
+    c.emit({ method: 'warning', params: { threadId: 'thread-1', message: 'Model metadata not found; defaulting to fallback.' } });
+    c.emit({ method: 'warning', params: { threadId: 'thread-1', message: 'Model metadata not found; defaulting to fallback.' } });
+    c.emit({ method: 'warning', params: { threadId: null, message: 'A config warning for no thread.' } });
+    c.emit({ method: 'guardianWarning', params: { threadId: 'thread-1', message: 'Command looks destructive.' } });
+
+    // Each note's key: a second retry of the turn, or a warning repeated in the launch, is written under the first one's, which the log keeps once.
+    expect(c.written.map((line) => line.replace(/-launch-1-[0-9a-f]{16}\]$/, '-launch-1-<hash>]'))).toEqual([
+      's1 note Codex is retrying: stream disconnected before completion; retrying 1/5 [s1-retry-turn-1]',
+      's1 note Codex is retrying: stream disconnected before completion; retrying 1/5 [s1-retry-turn-1]',
+      's1 note Codex warns: Model metadata not found; defaulting to fallback. [s1-launch-1-<hash>]',
+      's1 note Codex warns: Model metadata not found; defaulting to fallback. [s1-launch-1-<hash>]',
+      's1 note Codex warns: Command looks destructive. [s1-launch-1-<hash>]',
+    ]);
+    expect(c.written[2]).toBe(c.written[3]);
+    expect(c.written[3]!.slice(-18)).not.toBe(c.written[4]!.slice(-18));
   });
 
   it('holds a live item back until the thread is followed, then writes it after the history', async () => {

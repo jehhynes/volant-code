@@ -33,8 +33,6 @@ export interface StreamListener {
   requests(): void;
   /** `after`: the UUID of the transcript line the note follows, an interrupted turn's marker line; null to place it last. */
   note(sessionId: string, text: string, after: string | null): void;
-  /** Claude reported that the session left Code Mode, with its words. */
-  leftCodeMode(sessionId: string, text: string): void;
   /**
    * The text Claude has written so far of the API message `messageId`, each text block's, at most every `LIVE_TEXT_MS` for the launch; `command`:
    * the command its turn runs for.
@@ -480,9 +478,6 @@ export class StructuredSessions {
         break;
       case 'block':
         for (const listener of this.#listeners) listener.finished(live.sessionId, change.messageId, change.text);
-        break;
-      case 'left-code-mode':
-        for (const listener of this.#listeners) listener.leftCodeMode(live.sessionId, change.text);
         break;
       case 'replayed':
         break;

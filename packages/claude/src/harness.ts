@@ -29,6 +29,7 @@ import type { HolderLookup } from '@volant/holder';
 import { ClaudeTitles } from './conversation/titles.js';
 import { transcriptDetails } from './transcript/context.js';
 import { ClaudeTranscripts } from './transcript/file.js';
+import { INTERRUPT_TAIL_BYTES, interruptedAt } from './transcript/transcript.js';
 import { ClaudeConversationAdapter, claudePaths } from './conversation/adapter.js';
 import type { ClaudeConversationDeps } from './conversation/adapter.js';
 import { claudeUsageOnce, readUsage } from './usage/usage.js';
@@ -175,7 +176,24 @@ export function claudeHarness(deps: {
   });
   // The permission requests of terminal launches; a request leaving the screen reads the markers again.
   const permissions = new TerminalPermissions({ volantFolder: holder.volantFolder, session: deps.stops.session, screen: deps.signals.screen, now: holder.now, changed: () => signals.read() });
-  const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, log: hooksLog });
+  // The end of each running session's transcript, read again only once it grew.
+  const interrupts = new Map<string, { size: string; at: number | null }>();
+  const interrupted = (session: Session): number | null => {
+    const file = session.nativeSessionId === null ? null : transcripts.file(session.cwd, session.nativeSessionId);
+
+    if (file === null) return null;
+
+    const size = `${file.path} ${file.size()}`;
+    const known = interrupts.get(session.id);
+
+    if (known?.size === size) return known.at;
+
+    const at = interruptedAt(file.tail(INTERRUPT_TAIL_BYTES));
+
+    interrupts.set(session.id, { size, at });
+    return at;
+  };
+  const codeMode = new CodeModeRunner({ ...holder, transcriptExists, roster, structuredQuiet: (sessionId) => streams.quiet(sessionId), permissions, interruptedAt: interrupted, log: hooksLog });
   const input = new StructuredInput({ sessions: streams, session: deps.stops.session, now: holder.now, log });
   const structuredRunner = new StructuredRunner({ held: codeMode, sessions: streams, holder: holder.holder, roster, transcriptExists, transcriptHas, newId: () => randomUUID(), log });
   const runner = new ClaudeRunner(heldRunner ?? codeMode, { runner: structuredRunner, sessions: streams, input }, deps.stops.session, (sessions) => switches.recover(sessions), (sessionId) => switches.running(sessionId), (cwd, nativeSessionId) => transcriptDetails(transcripts.file(cwd, nativeSessionId)));

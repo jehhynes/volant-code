@@ -121,9 +121,11 @@ export function typedText(text: string): string {
  * A transcript line as an entry, or null for one the conversation does not show: a tool call or result, a subagent's or a meta entry, an API
  * error, a compaction summary. A reply saved only as a thinking block (its terminal copy shows "· summary") is still the reply.
  * `assistantAt` is set for every assistant line, which a screen copy's withdrawal needs. `received` is the text of any
- * user line or queued command, shown or not, so a sent message Claude received as something else is withdrawn.
+ * user line or queued command, shown or not, so a sent message Claude received as something else is withdrawn. `popped` is the text of queued
+ * messages taken back into the input box with Up (a `popAll` queue line, M198), which Claude never receives. `note` is what the conversation
+ * notes of a line that says something went wrong: an API error, a retry (`retry`) or a warning.
  */
-export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null } {
+export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null; assistantAt: number | null; uuid: string | null; parent: string | null; at: number | null; received: string | null; popped?: string; note?: { text: string; retry?: true } } {
   const raw = line.json;
   const none = { entry: null, assistantAt: null, uuid: null, parent: null, at: null, received: null };
 
@@ -137,6 +139,11 @@ export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null
   const at = typeof raw['timestamp'] === 'string' && Number.isFinite(Date.parse(raw['timestamp'])) ? Date.parse(raw['timestamp']) : null;
   const message = isObject(raw['message']) ? raw['message'] : null;
   const side = raw['isSidechain'] === true || raw['isMeta'] === true || raw['isCompactSummary'] === true || raw['isApiErrorMessage'] === true;
+  const note = raw['isSidechain'] === true ? null : noteOf(raw, message);
+
+  if (note !== null) {
+    return { ...none, ...line_, at, note };
+  }
 
   if (raw['type'] === 'assistant') {
     // A line Claude Code made up, such as an added Poll call or "No response requested.", was never the model's.
@@ -176,6 +183,10 @@ export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null
       return { entry: { kind: 'sent', uuid: null, at: at ?? 0, text: typedText(content) }, assistantAt: null, uuid: null, parent: null, at, received: null };
     }
 
+    if (raw['operation'] === 'popAll' && typeof content === 'string' && content.trim() !== '') {
+      return { ...none, at, popped: typedText(content) };
+    }
+
     return { ...none, at };
   }
 
@@ -206,6 +217,61 @@ export function parseLine(line: TranscriptLine): { entry: TranscriptEntry | null
   }
 
   return { ...none, ...line_, at };
+}
+
+/** How much of a transcript's end `interruptedAt` is given: an interruption is followed only by Claude Code's bookkeeping lines. */
+export const INTERRUPT_TAIL_BYTES = 64 * 1024;
+
+/** Whether a transcript line is the note Claude Code writes when Esc stops a turn, during a reply or a tool call (M198). */
+export function isInterruption(raw: Json): boolean {
+  const text = raw['type'] === 'user' && isObject(raw['message']) ? contentText(raw['message']['content']) : null;
+
+  return text === '[Request interrupted by user]' || text === '[Request interrupted by user for tool use]';
+}
+
+/**
+ * When the transcript's main thread ends at an interruption, which no hook reports: its time; null when the last message or reply is
+ * anything else.
+ */
+export function interruptedAt(lines: readonly TranscriptLine[]): number | null {
+  for (const { json: raw } of [...lines].reverse()) {
+    if (raw === null || raw['isSidechain'] === true || (raw['type'] !== 'user' && raw['type'] !== 'assistant')) continue;
+
+    const at = typeof raw['timestamp'] === 'string' ? Date.parse(raw['timestamp']) : NaN;
+
+    return isInterruption(raw) && Number.isFinite(at) ? at : null;
+  }
+
+  return null;
+}
+
+/** The longest note a line's text makes. */
+const NOTE_CHARS = 300;
+
+/**
+ * The note a main-thread line makes: Claude Code's retry after an API error (`system` `api_error`), an API error that ended a turn other than
+ * a rate limit, which the session's limit shows (`isApiErrorMessage`), or a warning (`system` `informational` at level `warning`); null for any
+ * other line.
+ */
+function noteOf(raw: Json, message: Json | null): { text: string; retry?: true } | null {
+  if (raw['type'] === 'system' && raw['subtype'] === 'api_error') {
+    const status = isObject(raw['error']) && typeof raw['error']['status'] === 'number' ? ` (${raw['error']['status']})` : '';
+    const attempt = typeof raw['retryAttempt'] === 'number' && typeof raw['maxRetries'] === 'number' ? `: attempt ${raw['retryAttempt']} of ${raw['maxRetries']}` : '';
+
+    return { text: `Claude Code is retrying after an API error${status}${attempt}.`, retry: true };
+  }
+
+  if (raw['type'] === 'assistant' && raw['isApiErrorMessage'] === true && raw['error'] !== 'rate_limit') {
+    const text = message === null ? null : contentText(message['content']);
+
+    return { text: (text?.trim() || 'Claude Code reported an API error.').slice(0, NOTE_CHARS) };
+  }
+
+  if (raw['type'] === 'system' && raw['subtype'] === 'informational' && raw['level'] === 'warning' && typeof raw['content'] === 'string' && raw['content'].trim() !== '') {
+    return { text: `Claude Code warns: ${raw['content'].trim()}`.slice(0, NOTE_CHARS) };
+  }
+
+  return null;
 }
 
 /** The longest skill description the command list keeps. */
