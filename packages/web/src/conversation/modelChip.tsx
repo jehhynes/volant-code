@@ -1,7 +1,7 @@
-// The running session's model chip in the composer's toolbar: the Model and harness selector over every harness the page lists. A pick in the
+// The session's model chip in the composer's toolbar: the Model and harness selector over every harness the page lists. A pick in the
 // session's harness switches its model, effort and speed within the session (`switch-model`), at once or with the next message, Undo then
-// taking it back; a terminal Claude session's switch stops the session and resumes it, and a pick in another
-// harness hands the conversation to a new session there (`handoff`), each asked once in the list first. Its lists come from `HARNESS_LIST`,
+// taking it back; a terminal Claude session's switch stops the session and resumes it; an ended session's is recorded for its resume. A pick
+// in another harness hands the conversation to a new session there (`handoff`). A pick that stops a session or hands off is asked once in the list first. Its lists come from `HARNESS_LIST`,
 // read once for each connection that shows a session with a model, and another harness's fit from `handoff-preview` once its segment opens.
 // The `modelChip` slice holds the lists read, the request on its way, the last refusal and the preview; only this module writes it.
 import type { ComponentProps } from 'preact';
@@ -76,8 +76,9 @@ export function switchOf(value: ModelPreference, next: ModelPreference): SwitchR
   return Object.keys(to).length === 0 ? null : to;
 }
 
-/** What stopping the session ends besides it, as the question starts: its running turn, or the background work after one. */
-function consentOf(shown: Shown): Restart & { words: string } {
+/** What stopping the session ends besides it, as the question starts: its running turn, or the background work after one; nothing for one ended. */
+function consentOf(shown: Shown): Restart & { words: string | null } {
+  if (shown.state === 'ended') return { words: null };
   if (shown.state === 'running' && shown.background === null) return { interruptsTurn: true, words: 'This interrupts the turn, stops' };
   if (shown.background !== null) return { endsBackgroundWork: true, words: `This ends its background work (${workWords(shown.background)}), stops` };
   return { words: 'This stops' };
@@ -222,8 +223,12 @@ export function modelChip(
       const mark = (id: string) => answer?.harnesses.find((one) => one.id === id) ?? { id, label: id, icon: '' };
       // The session's own harness, then each other one the page lists, which a handoff continues in while it is Ready.
       const others = (answer?.harnesses ?? []).filter((one) => one.id !== own);
+      const earlier = session.scope()?.earlier === true;
+      // An ended session that cannot resume takes no pick in its harness, but still hands off to another.
+      const stuck = shown.state === 'ended' && !earlier ? view.readOnly : null;
+      const ownList = answer?.lists[own] ?? null;
       const harnesses: PickerHarness[] = [
-        { id: own, mark: mark(own), list: answer?.lists[own] ?? null },
+        { id: own, mark: mark(own), list: ownList, ...(stuck === null || ownList === null ? {} : { refuses: Object.fromEntries(ownList.models.map((one) => [one.id, stuck])) }) },
         ...others.map((one): PickerHarness => {
           const list = answer!.lists[one.id] ?? null;
           const status = answer!.statuses[one.id];
@@ -248,12 +253,13 @@ export function modelChip(
           const model = modelOf(next.model, answer?.lists[next.harness]?.models ?? [])?.label ?? nameOf(next);
           const note = reply.text().trim() === '' ? '' : ' Your message goes with it.';
 
+          if (words === null) return { text: `This starts a ${target} session on ${model} from this ${mark(own).label} session's messages.${note} Continue?`, go: `Continue in ${target}` };
           return { text: `${words} this ${mark(own).label} session and starts a ${target} session on ${model} from its messages.${note} Continue?`, go: `Stop and continue in ${target}` };
         }
 
         const to = switchOf(value, next);
 
-        if (view.switches?.restarts !== true || to?.model === undefined) return null;
+        if (words === null || view.switches?.restarts !== true || to?.model === undefined) return null;
 
         const what = [nameOf({ harness: own, model: to.model }), ...(to.effort == null ? [] : [`${effortLabel(to.effort)} effort`])].join(' at ');
 
@@ -261,7 +267,9 @@ export function modelChip(
       };
       // A pick on its way shows in place, in the list, so no line above it moves the list.
       const note =
-        refused !== null ? (
+        stuck !== null && refused === null ? (
+          <span>{stuck} Pick another harness to continue there.</span>
+        ) : refused !== null ? (
           <>
             <span class="codicon codicon-warning mp-warn" aria-hidden="true"></span>
             <span>{refused.error}</span>
@@ -290,7 +298,7 @@ export function modelChip(
         variant: 'chip',
         disabled: !connection.connected(),
         // An earlier session takes no switch: the route switches the work item's current session only, and a reply resumes it on its model.
-        ...(session.scope()?.earlier === true ? { readOnly: running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.` } : view.readOnly === null ? {} : { readOnly: view.readOnly }),
+        ...(earlier ? { readOnly: running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.` } : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
         ...(view.pending === null || running === null ? {} : { before: running }),
         ...(running === null ? { unresolved: NOT_REPORTED } : {}),
         ...(refused === null ? {} : { warning: refused.error }),

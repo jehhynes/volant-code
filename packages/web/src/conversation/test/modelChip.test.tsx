@@ -194,4 +194,27 @@ describe("a running session's model chip", () => {
     await flush();
     expect(asks(background, { model: { id: 'sonnet' } })).toBe('This ends its background work (1 shell), stops this session and resumes it in the terminal with Sonnet 5.5. Continue?');
   });
+
+  it("works on an ended session without Resume: a pick in its harness is sent at once with no question, and another harness's asks to continue there, stopping nothing", async () => {
+    const ended = start({ ...terminal, switches: { model: true, effort: true, speed: false } }, [{ value: { switched: 'confirmed' } }], { harness: 'claude', state: 'ended', modes: { active: ['terminal' as const] } });
+
+    ended.chip.follow();
+    await flush();
+    expect(ended.chip.chip()!.readOnly).toBeUndefined();
+    expect(ended.chip.chip()!.confirm!({ harness: 'claude', model: { id: 'sonnet' } })).toBeNull();
+    expect(ended.chip.chip()!.confirm!({ harness: 'codex', model: { id: 'gpt-a' } })).toEqual({ text: "This starts a Codex session on GPT A from this Claude session's messages. Continue?", go: 'Continue in Codex' });
+    ended.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' } });
+    await flush();
+    expect(ended.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { model: { id: 'sonnet' } } }]);
+
+    // One that cannot resume refuses each model of its harness, saying why, and still hands off.
+    const stuck = start({ ...terminal, switches: null, readOnly: "Session ended; it can't be resumed." }, [], { harness: 'claude', state: 'ended' });
+
+    stuck.chip.follow();
+    await flush();
+    expect(stuck.chip.chip()!.readOnly).toBeUndefined();
+    expect(stuck.chip.chip()!.harnesses[0]!.refuses).toEqual({ opus: "Session ended; it can't be resumed.", sonnet: "Session ended; it can't be resumed." });
+    expect(stuck.chip.chip()!.note).not.toBeNull();
+    expect(stuck.chip.chip()!.harnesses[1]!.refuses).toBeUndefined();
+  });
 });

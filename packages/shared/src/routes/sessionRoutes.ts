@@ -64,12 +64,12 @@ export interface SessionView {
   readonly earlier?: EarlierReply;
   /** The modes the session runs in, from its harness's view. */
   readonly modes: SessionModesView;
-  /** The model it runs, for the composer's chip; absent from an earlier build and for a session its harness switches no model of. */
+  /** The model it runs, or ran, for the composer's chip; absent from an earlier build and for a session its harness switches no model of. */
   readonly model?: SessionModelView;
 }
 
 /**
- * A running session's model for the composer's chip: what it runs (an ID, null where an older build's session has not named it; a null
+ * A session's model for the composer's chip, an ended one's included: what it runs (an ID, null where an older build's session has not named it; a null
  * effort or speed none), the reference the session recorded while it still runs it, which fields it can switch now or why none (`readOnly`), and a switch its
  * harness keeps for the next message.
  */

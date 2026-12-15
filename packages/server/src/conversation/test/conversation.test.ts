@@ -606,6 +606,8 @@ describe('ConversationService', () => {
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
     expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none' }], items: [] });
+    // Claude reports context, so an ended session that takes no message is not called one whose harness never does.
+    expect(frames[0]).not.toHaveProperty('sessions.0.contextUnreported');
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
     expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);

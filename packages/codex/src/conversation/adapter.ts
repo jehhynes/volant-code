@@ -122,6 +122,14 @@ export interface CodexConversationDeps {
   modelSwitched?(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
 }
 
+/** A switch waiting for a session's next message (`ModelSwitching.pending`). */
+interface PendingSwitch {
+  launch: string | null;
+  to: ModelSwitch;
+  ended: boolean;
+  sending?: boolean;
+}
+
 /** A switch as a `turn/start` carries it: the model's ID, the effort, and the service tier, null for the standard one (M193). */
 export function turnOverrides(to: ModelSwitch): TurnOverrides {
   return {
@@ -170,8 +178,11 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #current = new Map<string, ThreadSettings>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
-  /** Each session's switch of its model, effort or speed waiting for its next message, with the launch it was asked under. */
-  #switches = new Map<string, { launch: string | null; to: ModelSwitch; sending?: boolean }>();
+  /**
+   * Each session's switch of its model, effort or speed waiting for its next message, with the launch it was asked under; one asked while the
+   * session had ended (`ended`) waits for the message after its resume, under the launch that resume makes.
+   */
+  #switches = new Map<string, PendingSwitch>();
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
   #interrupts = new Map<string, () => void>();
   readonly #unlisten: () => void;
@@ -196,7 +207,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
       const before = this.#pendingSwitch(session)?.to ?? {};
 
-      this.#switches.set(session.id, { launch: session.launchId ?? null, to: { ...before, ...to } });
+      this.#switches.set(session.id, { launch: session.launchId ?? null, to: { ...before, ...to }, ended: session.state === 'ended' });
       this.deps.viewChanged();
       return Promise.resolve('pending');
     },
@@ -220,11 +231,17 @@ export class CodexConversationAdapter implements ConversationAdapter {
       answer: (session, id, answer, from, guard) => this.#answerApproval(session, id, answer, from, guard),
     };
   }
-  /** The session's pending switch, when it was asked under the launch the session runs now. */
-  #pendingSwitch(session: Session): { launch: string | null; to: ModelSwitch; sending?: boolean } | undefined {
+  /**
+   * The session's pending switch, when it was asked under the launch the session runs now, or while it had ended. One read while the session's
+   * launch has ended, as its ended chip shows it, waits for the message after the resume too.
+   */
+  #pendingSwitch(session: Session): PendingSwitch | undefined {
     const pending = this.#switches.get(session.id);
 
-    return pending !== undefined && pending.launch === (session.launchId ?? null) ? pending : undefined;
+    if (pending === undefined) return undefined;
+    if (pending.launch !== (session.launchId ?? null)) return pending.ended ? pending : undefined;
+    if (session.state === 'ended') pending.ended = true;
+    return pending;
   }
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
@@ -733,7 +750,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
         }
         this.deps.store.conversations.updateMessage(message.id, { pastedAt: this.deps.now() });
         // A pending switch goes with this message; an unknown outcome keeps it, so the next message sends the same values again.
-        const switching = this.#pendingSwitch(this.deps.store.sessions.session(session.id) ?? session);
+        const current = this.deps.store.sessions.session(session.id) ?? session;
+        const switching = this.#pendingSwitch(current);
 
         if (switching !== undefined) switching.sending = true;
         try {
@@ -743,7 +761,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
         }
         if (switching !== undefined) {
           if (this.#switches.get(session.id) === switching) this.#switches.delete(session.id);
-          this.deps.modelSwitched?.(session.id, switching.launch, switching.to, null);
+          this.deps.modelSwitched?.(session.id, current.launchId ?? null, switching.to, null);
           this.deps.viewChanged();
         }
         done({ delivery: 'sent' });

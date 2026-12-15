@@ -4,7 +4,7 @@ import type { ConversationMessage, ConversationReply, ConversationState, Message
 import type { Harness, Session } from '@volant/domain/model';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
-import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChange, ConversationChanged, ConversationPorts, ConversationSink, DeliveryOutcome, DeliverySteps, HeldInput, ModelSwitch, ModelSwitching, SessionLog, TerminalPrompts, ConversationStore } from '@volant/domain/contract/conversation';
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { activeModes, CANNOT_RESUME, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
@@ -34,7 +34,7 @@ import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
 import { switchTarget } from '@volant/domain/harnesses/models';
-import type { HarnessModels, SwitchRequest } from '@volant/shared/models';
+import type { HarnessModels, SwitchFields, SwitchRequest } from '@volant/shared/models';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactMime } from '../files/artifactFiles.js';
@@ -319,6 +319,10 @@ export interface ConversationServiceDeps {
    * stops its process and resumes it in its mode, ending what `consent` agreed to; why not, or null.
    */
   restart?(sessionId: string, launch: string | null, to: ModelSwitch, consent: Restart, recheck: () => string | null): Promise<{ error: string } | null>;
+  /** Records `to` on the ended session's `launch` as its model choice, which its resume starts on. */
+  record?(sessionId: string, launch: string | null, to: ModelSwitch): void;
+  /** Whether a resume of the session runs in its lane now. */
+  resuming?(sessionId: string): boolean;
   log(line: string, level?: LogLevel): void;
 }
 
@@ -559,23 +563,28 @@ export class ConversationService {
     const carded = permissions.length > 0 && shown.waitsOn === 'permission';
     const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
-    const model = this.#modelView(session, adapter);
-    const view = { ...sessionView(session, shown, true, interactive), context: adapter?.context?.(session) ?? null, ...(adapter?.context === undefined ? { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness } : {}), interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const model = this.#modelView(session);
+    // Whether the harness reads context at all, asked of its adapter even where an ended session takes no message, so an ended session that
+    // reports context is not called one that never does.
+    const reports = this.#adapters.get(session.harness)?.context !== undefined;
+    const view = { ...sessionView(session, shown, true, interactive), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
   }
 
   /**
-   * The model a live session runs for the composer's chip, from what its harness reports, else its record; the recorded reference while it
-   * still runs the recorded ID, so a followed family reads as such; null for one its harness switches nothing of.
+   * The model a session runs, or an ended one ran, for the composer's chip, from what its harness reports, else its record; the recorded
+   * reference while it still runs the recorded ID, so a followed family reads as such; null for one its harness switches nothing of.
    */
-  #modelView(session: Session, adapter: ConversationAdapter | undefined): SessionModelView | null {
-    const models = adapter?.models;
+  #modelView(session: Session): SessionModelView | null {
+    const ended = session.state === 'ended';
+    // An ended session's harness is asked even where it takes no message now, so the chip shows what it ran and offers a handoff.
+    const models = ended ? this.#adapters.get(session.harness)?.models : this.#adapter(session)?.models;
 
-    if (models === undefined || session.state === 'ended' || session.launchId == null) return null;
+    if (models === undefined || (!ended && session.launchId == null)) return null;
 
-    const fields = models.switches(session);
+    const fields = ended ? this.#endedSwitches(session, models) : models.switches(session);
     const running = models.running(session);
     const recorded = session.launched ?? null;
     const model = running?.model ?? recorded;
@@ -593,6 +602,24 @@ export class ConversationService {
   }
 
   /**
+   * What a pick in an ended session's harness can change: the fields its harness switches, with no process to stop, which its resume starts on;
+   * none, with why, for a session that cannot resume.
+   */
+  #endedSwitches(session: Session, models: ModelSwitching): SwitchFields | { readOnly: string } {
+    const why = sessionView(session, this.deps.harnessView(session), true).reason;
+
+    if (why !== null) return { readOnly: why };
+
+    const fields = models.switches(session);
+
+    if ('readOnly' in fields) return fields;
+
+    const { restarts: _restarts, ...switches } = fields;
+
+    return switches;
+  }
+
+  /**
    * `switch-model` (`SWITCH_MODEL`): switches the model, effort or speed of the page's session within the session, checked against its harness's
    * list and against a switch it keeps for the next message merged over what runs; the harness takes it at once or with the next message.
    * `to` null drops the kept switch. Answers what happened, or why not.
@@ -600,9 +627,10 @@ export class ConversationService {
   async switchModel(scope: SessionScope, launch: string | null, to: SwitchRequest | null, consent: Restart = {}): Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }> {
     const { sessionId } = scope;
     const session = this.deps.sessions.session(sessionId);
-    const models = session === null ? undefined : this.#adapter(session)?.models;
+    const ended = session?.state === 'ended';
+    const models = session === null ? undefined : ended ? this.#adapters.get(session.harness)?.models : this.#adapter(session)?.models;
 
-    if (session === null || session.state === 'ended' || models === undefined) return { error: 'This session switches no model here.' };
+    if (session === null || models === undefined) return { error: 'This session switches no model here.' };
     if ((session.launchId ?? null) !== launch) return { error: SWITCH_RELAUNCHED };
 
     if (to === null) {
@@ -615,11 +643,11 @@ export class ConversationService {
       }
     }
 
-    const fields = models.switches(session);
+    const fields = ended ? this.#endedSwitches(session, models) : models.switches(session);
 
     if ('readOnly' in fields) return { error: fields.readOnly };
 
-    const view = this.#modelView(session, this.#adapter(session));
+    const view = this.#modelView(session);
 
     if (view === null) return { error: 'This session has no process to switch.' };
 
@@ -633,6 +661,16 @@ export class ConversationService {
 
     // An older build's session records no effort: a model switch writes the one it runs at, which its record would otherwise lose.
     const target = checked.model !== undefined && checked.effort === undefined && fields.effort && session.effort == null && running.effort !== null ? { ...checked, effort: running.effort } : checked;
+
+    // An ended session's resume starts on its record, so its pick is recorded, unless its harness keeps a switch for the next message.
+    if (ended && models.pending === undefined) {
+      if (this.deps.record === undefined) return { error: 'This session switches no model here.' };
+      // A resume under way has read the record it starts on already.
+      if (this.deps.resuming?.(sessionId) === true) return { error: 'The session is resuming; pick again once it runs.' };
+      this.deps.record(sessionId, launch, target);
+      this.sessionsChanged();
+      return { switched: 'confirmed' };
+    }
 
     if (fields.restarts === true && target.model !== undefined) {
       const refused = this.deps.restart === undefined ? { error: 'This session switches no model here.' } : await this.deps.restart(sessionId, launch, target, consent, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));

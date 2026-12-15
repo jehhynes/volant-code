@@ -4,7 +4,7 @@ import type { SessionMode } from '@volant/shared/sessionMode';
 import type { ConversationAdapter, ConversationPorts, ModelSwitch, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { HarnessModel } from '@volant/shared/models';
 import type { Session } from '@volant/domain/model';
-import { NO_TERMINAL } from '@volant/domain/harnesses/harness';
+import { CANNOT_RESUME, NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
 import { ANSWER, INTERRUPT, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
@@ -45,6 +45,8 @@ interface Calls {
   models?: HarnessModel[];
   /** The ports its adapter was given. */
   ports?: ConversationPorts;
+  /** Whether a message to an ended session resumes it (`messageResumes`); not when left out. */
+  resumes?: boolean;
 }
 
 /** A harness's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
@@ -67,7 +69,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
   const label = `${id[0]!.toUpperCase()}${id.slice(1)}`;
   const view = (session: Session): HarnessSessionView => ({
     displayId: session.shortId,
-    messageResumes: false,
+    messageResumes: calls.resumes === true,
     waitsOn: session.state === 'waiting' ? 'permission' : null,
     pending: session.state === 'waiting' ? [{ shape: 'terminal-prompt', title: `${label} asks`, asks: `${label} asks to approve a tool call.` }] : [],
     held: true,
@@ -501,6 +503,32 @@ describe('switching and interrupting from the page', () => {
     expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'e', sessionId, launch, to: { effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
     expect(calls.asked).toEqual(['in place {"effort":"high"}']);
     await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: launch, effort: 'high' }));
+  });
+
+  it("records a pick on an ended session for its resume, stopping nothing, and refuses one where the session cannot resume", async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [], resumes: true };
+    const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2'), listed('m-1')];
+
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('An ended session never switches in place.')) };
+    const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
+    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const launch = app.store.sessions.session(sessionId)!.launchId ?? null;
+    const frames: string[] = [];
+    const stream = app.conversation!(page, (frame) => frames.push(frame))!;
+    const chip = () => decoded(frames).flatMap((event) => (event.type === 'session' ? [event.session] : event.type === 'hello' ? (event.sessions ?? []) : [])).filter((one) => one.id === sessionId).at(-1)?.model;
+
+    closers.push(() => stream.close());
+    app.store.sessions.updateSession(sessionId, { state: 'ended' });
+    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch, to: { model: { id: 'm-2' }, effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(calls.asked).toEqual([]);
+    await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ state: 'ended', launchId: launch, requested: { id: 'm-2' }, launched: 'm-2', effort: 'high' }));
+    await vi.waitFor(() => expect(chip()).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null }));
+
+    calls.resumes = false;
+    expect((await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'n', sessionId, launch, to: { effort: 'low' } })).body).toEqual({ error: CANNOT_RESUME });
+    expect(app.store.sessions.session(sessionId)).toMatchObject({ effort: 'high' });
   });
 
   it("writes the effort an older build's session runs at with a model switch, since its record names none", async () => {

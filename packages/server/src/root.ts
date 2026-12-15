@@ -775,6 +775,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     harnessView,
     models: (harness) => ({ label: registered.get(harness)?.label ?? harness, list: services.detection.modelList(harness) }),
     restart: (sessionId, launchId, to, consent, recheck) => modes.restart(sessionId, consent, recheck, () => flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null })),
+    record: (sessionId, launchId, to) => {
+      flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null });
+    },
+    resuming: (sessionId) => services.lanes.resuming(sessionId),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
     messageAdded: titles.messageAdded,

@@ -572,6 +572,25 @@ describe("Codex's conversation adapter", () => {
     expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm3', 'again', [], undefined, expect.any(Function));
   });
 
+  it('keeps a switch asked on an ended session for the first message after its resume, recorded under the new launch', async () => {
+    const c = setup();
+    const models = c.adapter.models;
+
+    expect(await models.switch(thread({ state: 'ended' }), { effort: 'low' }, guard)).toBe('pending');
+    expect(models.pending!(thread({ state: 'ended' }))).toEqual({ effort: 'low' });
+    c.stored.set('s1', thread({ launchId: 'launch-2' }));
+    expect(models.pending!(thread({ launchId: 'launch-2' }))).toEqual({ effort: 'low' });
+    expect(await c.send(thread({ launchId: 'launch-2' }), c.message('m1'), 'hello')).toEqual({ delivery: 'sent' });
+    expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm1', 'hello', [], undefined, expect.any(Function), { effort: 'low' });
+    expect(c.switched).toEqual([['s1', 'launch-2', { effort: 'low' }, null]]);
+    expect(models.pending!(thread({ launchId: 'launch-2' }))).toBeNull();
+
+    // One asked while the session ran, then shown on its ended chip, waits for the message after the resume too.
+    await models.switch(thread({ launchId: 'launch-2' }), { effort: 'high' }, guard);
+    expect(models.pending!(thread({ launchId: 'launch-2', state: 'ended' }))).toEqual({ effort: 'high' });
+    expect(models.pending!(thread({ launchId: 'launch-3' }))).toEqual({ effort: 'high' });
+  });
+
   it("drops a kept switch on Undo, refuses a null effort Codex cannot send, and reports what the thread's settings say it runs", async () => {
     const c = setup();
     const models = c.adapter.models;
