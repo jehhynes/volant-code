@@ -428,7 +428,8 @@ describe('pipe programs', () => {
     state.pipes[0]!.close(1);
     await until(() => expect(tail.events.at(-1)).toMatch(/^exit 1 a+Error: not logged in$/));
     expect(tail.lines).toEqual([[1, 'unterminated']]);
-    expect(tail.closed).toEqual([null]);
+    // The tail hears of the exit before its stream closes, so its close is awaited too.
+    await until(() => expect(tail.closed).toEqual([null]));
     await until(() => expect(watched).toEqual([{ type: 'exited', session: 's1', exitCode: 1, stderr: expect.stringMatching(/Error: not logged in$/) }]));
 
     // An exited program's lines stay for a tail, which then hears of the exit.
