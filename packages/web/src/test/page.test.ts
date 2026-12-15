@@ -797,9 +797,8 @@ describe('drawing', () => {
     expect([...button.children].map((child) => [child.className, child.getAttribute('aria-hidden')])).toEqual([['harness row-harness', null], ['needs-you question-dot', 'true']]);
     expect(button.querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');
     expect(button.textContent).toBe('');
-    // With no harness and nothing else on line 3, the dot alone draws the line.
-    expect([...root.querySelector('[data-work-item="2"] .row-details')!.children].map((child) => [child.className, child.getAttribute('aria-label')])).toEqual([['questions', 'Questions waiting']]);
-    expect([...root.querySelector('[data-work-item="2"] .questions')!.children].map((child) => child.className)).toEqual(['needs-you question-dot']);
+    // The dot sits on the harness's mark and nowhere else: with no harness, questions show no mark on the row.
+    expect(root.querySelectorAll('[data-work-item="2"] .questions, [data-work-item="2"] .question-dot, [data-work-item="2"] .row-details')).toHaveLength(0);
     expect(root.querySelectorAll('[data-work-item="3"] .questions, [data-work-item="4"] .questions, [data-work-item="4"] .row-details')).toHaveLength(0);
     expect([...root.querySelector('[data-work-item="3"] .row-details')!.children].map((child) => child.className)).toEqual(['harness row-harness']);
   });

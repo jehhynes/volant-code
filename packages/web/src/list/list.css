@@ -288,7 +288,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   &.idle { opacity: 0.5; }
 }
 /* Questions waiting on the operator: the needs-you dot on the harness's mark's top-right corner, placed, sized and ringed as the priority dot on
-   the source icon, or alone at the line's end with no harness; never a count (the operator's decision, 2026-12-14). The line does not clip, so
+   the source icon, and nowhere else; never a count (the operator's decision, 2026-12-14). The line does not clip, so
    the dot's ring and touch target show whole. Its click opens the work item at its card. */
 .row-line.row-details { overflow: visible; }
 .row-details .questions { flex: none; position: relative; align-self: stretch; display: inline-flex; align-items: center; margin-left: auto; cursor: pointer;

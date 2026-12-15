@@ -82,9 +82,9 @@ export function linkColor(color: { dark: string; light: string } | null): Record
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, showProjectBadges, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; showProjectBadges: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
-  // Whether questions wait on the operator: a needs-you dot on the harness's mark at line 3's end, alone there without a harness, which never
-  // gives way; it says that questions wait, not how many (the operator's decision, 2026-12-14).
-  const waiting = row.workItemId !== null && (row.questions ?? 0) > 0;
+  // Whether questions wait on the operator: a needs-you dot on the harness's mark at line 3's end and nowhere else, which never gives way; it
+  // says that questions wait, not how many (the operator's decision, 2026-12-14). A row with no harness has no mark to put it on.
+  const waiting = row.workItemId !== null && (row.questions ?? 0) > 0 && row.harness !== undefined;
   const harness = <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} tip={false} />;
   const mark =
     row.mark === null || kind === undefined ? null : (
@@ -296,7 +296,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {end}
               </span>
             )}
-            {mark === null && details.length === 0 && row.harness === undefined && !waiting ? null : (
+            {mark === null && details.length === 0 && row.harness === undefined ? null : (
               <span class="row-line row-details">
                 {mark}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}

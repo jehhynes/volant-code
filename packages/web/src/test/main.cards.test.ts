@@ -133,7 +133,7 @@ describe('the page in use', () => {
     try {
       const questions = { sessionId: 's', open: 1, oldest: 'reply:r1', drafts: {} };
 
-      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 }), listRow(2, { questions: 3 })])], questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })] });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1, harness: { id: 'claude', live: true } }), listRow(2, { questions: 3, harness: { id: 'claude', live: true } })])], questions, items: [reply('r1', 2, { opening: asked }), reply('r2', 3, { opening: 'Checking.', kind: 'aside' })] });
       await click('[data-work-item="1"] .questions');
       await flush();
       expect(scrolled).toEqual(['reply:r1']);
@@ -178,7 +178,7 @@ describe('the page in use', () => {
 
     try {
       // The questions held are another session's: the shown session's have not come yet.
-      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], items, questions: { sessionId: 'earlier' } });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1, harness: { id: 'claude', live: true } })])], items, questions: { sessionId: 'earlier' } });
       await click('[data-work-item="1"] .questions');
       await flush();
       expect(scrolled).toEqual([]);
@@ -211,7 +211,7 @@ describe('the page in use', () => {
     };
 
     try {
-      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1, harness: { id: 'claude', live: true } })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
       root.querySelector<HTMLElement>('[data-action="diff-tab"]')!.click();
       await rendered();
       expect(root.classList.contains('off-conversation')).toBe(true);
@@ -234,7 +234,7 @@ describe('the page in use', () => {
       expect(scrolled).toEqual(['reply:r1']);
 
       // A read the server refuses ends the jump with a warning, and asks no more.
-      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions: { ...questions, oldest: 'reply:r0' }, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1, harness: { id: 'claude', live: true } })])], questions: { ...questions, oldest: 'reply:r0' }, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
       answers['/history'] = { status: 409, body: { error: 'Stale.' } };
       await click('[data-work-item="1"] .questions');
       await flush();
@@ -245,7 +245,7 @@ describe('the page in use', () => {
       expect(scrolled).toEqual(['reply:r1']);
 
       // So does a read answered in a form the page does not read, here one that says whether there is more in words: the reply it holds is not taken.
-      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
+      await hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1, harness: { id: 'claude', live: true } })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
       root.querySelector('.toast.toast-danger')?.remove();
       answers['/history'] = { status: 200, body: { items: [reply('r1', 2, { opening: asked })], more: 'no' } };
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

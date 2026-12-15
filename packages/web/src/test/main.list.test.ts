@@ -197,8 +197,8 @@ describe('the page in use', () => {
     const { page, source } = start();
     const pin = { id: 'pin', label: 'Pin', icon: 'pin', group: 'notes' as const, form: null };
     const groups = [
-      listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] }), listRow(6, { title: 'Wait', pinnedAt: 60 })], { title: 'Blocked on you' }),
-      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1 }), listRow(5, { title: 'Look', pinnedAt: 50, tile: { icon: null, letter: 'L', color: 'green' } })], { title: 'Ready for review' }),
+      listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 20, questions: 2, harness: { id: 'claude', live: true }, actions: [] }), listRow(2, { title: 'Side', actions: [pin] }), listRow(6, { title: 'Wait', pinnedAt: 60 })], { title: 'Blocked on you' }),
+      listGroup('review', [listRow(4, { title: 'Pick', pinnedAt: 40, questions: 1, harness: { id: 'claude', live: true } }), listRow(5, { title: 'Look', pinnedAt: 50, tile: { icon: null, letter: 'L', color: 'green' } })], { title: 'Ready for review' }),
       listGroup('progress', [listRow(1, { title: 'Fix it', pinnedAt: 10, tile: { icon: ROCKET, letter: null, color: 'teal' } })], { title: 'In progress' }),
       listGroup('done', [listRow(9, { title: 'Shipped', pinnedAt: 30, band: 'Today' })], { title: 'Done' }),
     ];
@@ -236,7 +236,7 @@ describe('the page in use', () => {
     // The question dot: the needs-you dot on line 3, never a count, in its text or name.
     const mark = pinned!.querySelector<HTMLElement>('.row[data-row="item:3"] .questions')!;
 
-    expect([mark.parentElement!.className, mark.querySelector('.question-dot')?.className, mark.textContent, mark.getAttribute('aria-label'), mark.getAttribute('aria-description')]).toEqual(['row-line row-details', 'needs-you question-dot', '', 'Questions waiting', 'Opens the work item at its questions']);
+    expect([mark.parentElement!.className, mark.querySelector('.question-dot')?.className, mark.querySelector('.question-dot')?.textContent, mark.getAttribute('aria-label'), mark.getAttribute('aria-description')]).toEqual(['row-line row-details', 'needs-you question-dot', '', 'Questions waiting', 'Opens the work item at its questions']);
     expect(root.querySelector('#list .row-badge, #list .icon-strip-badge')).toBeNull();
     // The tile takes the source logo's place in the row, and sits before the title in the header.
     const fixIt = pinned!.querySelector('.row[data-row="item:1"]')!;
@@ -251,7 +251,7 @@ describe('the page in use', () => {
     expect(root.querySelector('button.picker .picker-text')!.previousElementSibling?.outerHTML).toBe('<span class="work-tile tile-teal header-tile" aria-hidden="true"><span class="work-tile-letter">F</span></span>');
 
     // Unpinned, a work item's row goes back to its status group.
-    source.emit('list', { groups: [listGroup('blocked', [listRow(3, { title: 'Ask', questions: 2, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }), ...groups.slice(1)] });
+    source.emit('list', { groups: [listGroup('blocked', [listRow(3, { title: 'Ask', questions: 2, harness: { id: 'claude', live: true }, actions: [] }), listRow(2, { title: 'Side', actions: [pin] })], { title: 'Blocked on you' }), ...groups.slice(1)] });
     await rendered();
     expect(listed()).toEqual([
       ['pinned', 'Pinned', '4', ['Fix it', 'Shipped', 'Pick', 'Look']],
@@ -286,7 +286,7 @@ describe('the page in use', () => {
 
     await hello(source, {
       groups: [
-        listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 3, questions: 2, actions: [] })], { title: 'Blocked on you' }),
+        listGroup('blocked', [listRow(3, { title: 'Ask', pinnedAt: 3, questions: 2, harness: { id: 'claude', live: true }, actions: [] })], { title: 'Blocked on you' }),
         listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', search: 'side', pinnedAt: 5, actions: [customize] })], { title: 'In progress' }),
       ],
     });
