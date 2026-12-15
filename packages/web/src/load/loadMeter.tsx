@@ -276,8 +276,9 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
 
   /**
    * The icon strip's meter: a dial per environment, in the picker's order, as many as the strip's free height takes up to `SLOTS` (`fit`); when not
-   * all fit, the last dial stands for the rest, as their busiest. Each shows its environment's icon at its lower right, muted while normal; one
-   * environment's dial shows it only while Busy or High. A press on any opens the card.
+   * all fit, the last dial stands for the rest, as their busiest. With more than one environment each shows its environment's icon at its lower
+   * right, muted while normal; one environment's dial shows none, which would only repeat it (operator decision 2026-12-15). A press on any opens
+   * the card.
    */
   const Meter = (): VNode => {
     useSlice(slice);
@@ -335,7 +336,7 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
                   }}
                 >
                   <Dial load={top.load} />
-                  {shown.length === 1 && level === 'normal' ? null : (
+                  {shown.length === 1 ? null : (
                     <span class={`load-machine ${level}`} aria-hidden="true">
                       <MachineIcon icon={top.icon} />
                     </span>

@@ -76,7 +76,7 @@ function setup(choices: readonly EnvironmentChoice[], capabilities: Record<strin
 }
 
 describe('the load meter', () => {
-  it('shows one environment grey in one dial, its needle at CPU and its rim at RAM, its icon only while Busy or High, named by its host name', () => {
+  it('shows one environment grey in one dial, its needle at CPU and its rim at RAM, never its icon, named by its host name', () => {
     const { feed, button, shown, host } = setup([ATLAS]);
 
     // Before a reading only the track shows.
@@ -88,8 +88,9 @@ describe('the load meter', () => {
     expect(shown()).toEqual([[ATLAS.address, 'normal', null, null]]);
     expect([button().dataset['tip'], button().getAttribute('aria-label')]).toEqual(['atlas: CPU 20% · RAM 50%', 'Load: atlas']);
 
+    // Busy, the dial's rim says so; its icon would only repeat the one environment.
     feed(ATLAS, [20, 80]);
-    expect(shown()).toEqual([[ATLAS.address, 'busy', 'load-machine busy', 'monitor']]);
+    expect(shown()).toEqual([[ATLAS.address, 'busy', null, null]]);
   });
 
   it('shows five of seven, the last standing for the rest as their busiest, each with its icon and its own tooltip, and the card naming each', () => {
