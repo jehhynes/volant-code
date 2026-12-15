@@ -30,6 +30,11 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG20. Transcript chunks, 2026-12-14](#ag20-transcript-chunks-2026-12-14)
 - [AG21. Model IDs and efforts, 2026-12-14](#ag21-model-ids-and-efforts-2026-12-14)
 - [AG22. Rendering mode, 2026-12-14](#ag22-rendering-mode-2026-12-14)
+- [AG23. A permission allow rule for reports, 2026-12-14](#ag23-a-permission-allow-rule-for-reports-2026-12-14)
+- [AG24. Full instructions across resume and compactions, 2026-12-14](#ag24-full-instructions-across-resume-and-compactions-2026-12-14)
+- [AG25. Resume with `--model`, 2026-12-14](#ag25-resume-with---model-2026-12-14)
+- [AG26. Subagent environment and turn end, 2026-12-14](#ag26-subagent-environment-and-turn-end-2026-12-14)
+- [AG27. Coexistence with plain `agy` and the App, 2026-12-14](#ag27-coexistence-with-plain-agy-and-the-app-2026-12-14)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -131,8 +136,8 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **Experiment:** a held `agy --mode accept-edits -i <prompt>` in the scratch repository of AG8, with every hook only logging its input; a `PreToolUse` that prints nothing. The prompt ran a command; then `/model` switched the model; then a prompt asked it to launch a subagent.
 - **Permission prompt:** with the logging `PreToolUse`, Antigravity showed its own prompt (AG8). Writing `1` alone, with no Enter, chose "Yes, run command": the command ran and `PostToolUse` followed.
 - **Model and effort:** `/model` opened "Switch Model" with a search field, the models, and an effort slider moved with Left and Right. Choosing Gemini 4 Hydrogen at low showed "Model set to Gemini 4 Hydrogen (Low)" and the status line changed. No hook fired for the change. The next turn's hooks carried `modelName: gemini-4-hydrogen-low`, its `USER_INPUT` step a `<USER_SETTINGS_CHANGE>` block, and its reply step `model: gemini-4-hydrogen-low`; the model ID names the effort.
-- **Subagent:** `invoke_subagent` ran between the parent's `PreToolUse` and `PostToolUse`. The subagent fired `SessionStart` and its own invocation, tool and `Stop` hooks, with its own `conversationId` and the parent's as `rootConversationId`; the parent's hooks carry their own ID in both. While the subagent worked, the parent's `Stop` came with `fullyIdle: false`; the subagent ended with `Stop` and `fullyIdle: true`, then the parent ran again and ended with `fullyIdle: true`. The subagent's tool calls (`read_file`, `send_message` to the parent) appeared only in its own hooks. The screen showed "Spawned 1 subagent".
-- **Not tested:** a subagent's permission prompt, and whether its hook environment's `ANTIGRAVITY_CONVERSATION_ID` names the subagent or the parent.
+- **Subagent:** `invoke_subagent` ran between the parent's `PreToolUse` and `PostToolUse`. The subagent fired `SessionStart` and its own invocation, tool and `Stop` hooks, with its own `conversationId` and the parent's as `rootConversationId`; the parent's hooks carry their own ID in both. While the subagent worked, the parent's `Stop` came with `fullyIdle: false`; the subagent ended with `Stop` and `fullyIdle: true`, then the parent ran again and ended with `fullyIdle: true`. *Superseded on 1.5.30: the parent's last `Stop` had `fullyIdle: false` and only the subagent's carried `true` ([AG26](#ag26-subagent-environment-and-turn-end-2026-12-14)).* The subagent's tool calls (`read_file`, `send_message` to the parent) appeared only in its own hooks. The screen showed "Spawned 1 subagent".
+- **Not tested:** a subagent's permission prompt, and whether its hook environment's `ANTIGRAVITY_CONVERSATION_ID` names the subagent or the parent. *Both in [AG26](#ag26-subagent-environment-and-turn-end-2026-12-14).*
 
 ## AG14. `ask`, and messages delivered through hooks, 2026-12-03
 
@@ -153,7 +158,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **Compaction:** after `/compact` the agent still gave the code word. The `CHECKPOINT` summary restated the rule, so it survived only as the model's own summary, not as the injected step. `/compact` ended with `Stop` `terminationReason: TERMINAL_CUSTOM_HOOK` although no hook asked to stop.
 - **Resume:** `SessionStart` did not fire (as AG9). The first `PreInvocation` of the resumed process injected the second message as a `SYSTEM_SDK` step; the agent gave both code words. The screen did not show it.
 - **Consequence:** the contract can go in through `SessionStart` on a fresh start and through one `PreInvocation` answer after a resume or a `CHECKPOINT`; nothing appears on screen.
-- **Limits:** one short rule; not tested with a contract of realistic length or after several compactions.
+- **Limits:** one short rule; not tested with a contract of realistic length or after several compactions. *Both in [AG24](#ag24-full-instructions-across-resume-and-compactions-2026-12-14).*
 
 ## AG16. Global hooks and folder trust, 2026-12-14
 
@@ -163,7 +168,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **Trust:** the trust screen no longer holds the `-i` prompt back: `SessionStart`, the whole first turn and its `Stop` fired while "Do you trust the contents of this project?" was still on screen, and the reply was shown once it was answered. Enter wrote the folder to `trustedWorkspaces` in `settings.json`, as in AG8.
 - **`--settings`:** `trustedWorkspaces` given through `--settings` skipped the trust screen and was not written to `settings.json`.
 - **Environment:** every hook process had the marker variable set at spawn and `ANTIGRAVITY_CONVERSATION_ID` naming the conversation, on the fresh start and on the resume.
-- **Consequence:** the hooks Volant Code needs can live in the global file, and a start can skip the trust screen without changing the operator's settings. Any `agy` launch reads the file, so each entry must do nothing without Volant Code's variable. The Antigravity App's `agy --hub` processes share `~/.gemini/config`; whether they run its hooks was not tested.
+- **Consequence:** the hooks Volant Code needs can live in the global file, and a start can skip the trust screen without changing the operator's settings. Any `agy` launch reads the file, so each entry must do nothing without Volant Code's variable. The Antigravity App's `agy --hub` processes share `~/.gemini/config`; whether they run its hooks was not tested (still open after [AG27](#ag27-coexistence-with-plain-agy-and-the-app-2026-12-14)).
 - **Not tested:** whether `trustedWorkspaces` in `--settings` replaces or adds to the saved list, and whether workspace `.agents/hooks.json` still waits for trust.
 
 ## AG17. Hook output and timeouts, 2026-12-14
@@ -182,7 +187,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **`default`:** `--mode default` was ignored with no message and the session ran in `auto`; `agy --help` lists only `accept-edits`, `auto` and `plan`. Reached with Shift+Tab, `default` prompted, then ran the command outside the sandbox and the report arrived.
 - **`plan`:** the agent did not run the command; it wrote `implementation_plan.md` and asked for approval.
 - **Mode order:** Shift+Tab from `auto` gave `plan`, `default` (no mode name on the status line), `accept-edits`, then `auto` (AG8 left the order open). A resumed session started in `auto` with "Auto is now the default agent mode".
-- **Consequence:** a report reaches the server only from a command that runs outside the sandbox: `accept-edits` or `default` after a permission answer, or `auto` after a bypass the operator approves. A `default` start needs a key press after launch.
+- **Consequence:** a report reaches the server only from a command that runs outside the sandbox: `accept-edits` or `default` after a permission answer, or `auto` after a bypass the operator approves. A `default` start needs a key press after launch. *An allow rule removes the `accept-edits` prompt: [AG23](#ag23-a-permission-allow-rule-for-reports-2026-12-14).*
 - **Limits:** `--sandbox` and `--dangerously-skip-permissions` not tried; the bypass retry is the model's choice, not guaranteed.
 
 ## AG19. Typed input, permission and interrupt screens, 2026-12-14
@@ -216,6 +221,58 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **Screen content:** the banner names the CLI version, the account and its plan, the model and the folder; recorded screens must be scrubbed of the account.
 - **Consequence:** `--settings` can fix the rendering per launch without changing the operator's setting; `always` gives a fixed layout for screen readers.
 - **Limits:** the probe of `altScreenMode` values started three one-word print turns.
+
+AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, launched as `agy --model <id> --mode accept-edits --settings <file>` with the file holding `trustedWorkspaces` and `altScreenMode: "always"`. The global hook script acted only when a spawn variable named its own folder and a launch file it had recorded existed; otherwise it logged one line and printed nothing. The stand-in report script sat in a folder whose name holds a space.
+
+## AG23. A permission allow rule for reports, 2026-12-14
+
+- **Version:** `agy` 1.5.30, `accept-edits`.
+- **Experiment:** the `--settings` file also held `permissions.allow` with one `command(regex:…)` rule naming the stand-in report command and a session ID. The agent was asked to run given commands verbatim; a prompt was cancelled with `4`.
+- **`--settings`:** `agy` accepted `permissions` there with no message, applied the rule to that launch only, and left `settings.json` unchanged (same hash).
+- **Shell:** the agent's commands ran under Windows PowerShell 5.1 (`powershell.exe` was the report script's parent), not `pwsh`. The rule matched the `run_command` `CommandLine` argument, which `PreToolUse` showed unchanged.
+- **Strict rule:** `` command(regex:^node "<folder>/server\.js" report (stage|worktree|done|approval|link|playbook) <session>( ("[^"`$]*"|[A-Za-z0-9_./:#@,+=-]+))*$) ``, with the folder's dots escaped. With no prompt and the report delivered: `… report stage <session> "2/5 fixing tests"`, and `… report link <session> --label "PR #12: fix it, now" --target https://github.com/example/app/pull/12`. The native prompt for the same `stage` command with `; echo x`, `| Out-Null` or `&& echo x` appended, and for a quoted payload holding `$(hostname)`.
+- **Loose rule:** with `command(regex:^node "<folder>/server\.js" report .*$)`, the command with `; echo x` appended ran with no prompt and both parts ran. `agy` matches a regex rule against the whole line; it does not split a compound command.
+- **Subagents:** a subagent's run of the exact report command also ran with no prompt ([AG26](#ag26-subagent-environment-and-turn-end-2026-12-14)).
+- **Prompt text:** options 2 and 3 of the native prompt offer to allow "commands that start with 'node "<folder>/server.js" report...'": a prefix, which the loose rule shows would also cover appended commands.
+- **Consequence:** a per-launch rule through `--settings` lets exactly the report command run without a prompt, provided the arguments exclude the shell's operators. A payload holding `"`, `$`, a backtick or an unquoted character outside the list falls back to the native prompt.
+- **Limits:** PowerShell 5.1 only (`pwsh` and `cmd` were not the agent's shell); `@` in the unquoted list allows a PowerShell splat and can be dropped; an operator `ask` or `deny` rule matching the same command was not tested.
+
+## AG24. Full instructions across resume and compactions, 2026-12-14
+
+- **Version:** `agy` 1.5.30.
+- **Instructions:** the session contract (`stage`, `worktree`, `done`, `link`) and conversation rules that `packages/domain` builds, 4.6 KB, plus one rule inserted among the conversation-view tags: end every reply with the line `~ kestrel ~`.
+- **Hook:** per launch, a bookkeeping file holding whether the launch has injected and the step index of the last `CHECKPOINT` covered, replaced by rename. `SessionStart` injected; `PreInvocation` injected when the launch had not (a resume) or when the transcript at `transcriptPath` held a `CHECKPOINT` newer than the recorded one. Subagent events (`rootConversationId` not the event's `conversationId`) never injected.
+- **Sequence:** a fresh start; a stop and resume as a new launch; `/compact`; `/compact`; the loopback listener stopped, then `/compact`. After each, the next turn asked for a report command or a rule's tag.
+- **Result:** every answer named the exact command or tag and every reply ended with the sign-off line. Injections happened at `SessionStart`, at the resume's first `PreInvocation`, and at the first `PreInvocation` after each compaction (checkpoints at steps 10, 15 and 20); none at other invocations. With the listener stopped the injection still happened, and the agent ran the report (no prompt, AG23), which failed with "fetch failed"; the agent said so.
+- **Transcript:** each injection is a `SYSTEM_SDK` `SYSTEM_MESSAGE` step of about 4.9 KB after the `USER_INPUT` step that started the turn. A resume keeps the earlier injected step in the history, so the resume's injection is a second copy. `/compact` showed "10 steps summarized · context 15.9k → ~17.2k (911 summary)"; it fired `PreInvocation` and `Stop` `TERMINAL_CUSTOM_HOOK` (as AG15), and its `CHECKPOINT` step (about 4 KB) was first visible to the next turn's `PreInvocation`. Each `CHECKPOINT` summary restated the sign-off rule and the report command itself.
+- **Consequence:** file-only bookkeeping decided in the hook injects the full instructions at start, resume and each checkpoint without the server. Because the summaries restate the rules, the test cannot show whether the agent needed the injection after a checkpoint; injecting stays the safe choice.
+- **Limits:** manual `/compact` only, not automatic compaction near the context limit; a short conversation.
+
+## AG25. Resume with `--model`, 2026-12-14
+
+- **Version:** `agy` 1.5.30.
+- **Experiment:** a conversation started with `gemini-4-hydrogen-low` was resumed with `agy --conversation <id> --model gemini-4-neon-low --mode accept-edits --settings <file>`.
+- **Result:** the status line showed "Gemini 4 Neon · low"; every hook of the resumed process had `modelName: gemini-4-neon-low`; its reply steps had `model: gemini-4-neon-low`. The resume added a `SYSTEM` `SYSTEM_MESSAGE` step with AG3's notice that subagents and background tasks were stopped.
+- **Consequence:** a resume applies the effort-named ID it is given, so the launch passes the session's durable choice.
+
+## AG26. Subagent environment and turn end, 2026-12-14
+
+- **Version:** `agy` 1.5.30, in AG24's resumed session.
+- **Experiment:** the agent was asked to launch one subagent that runs the exact report command, then `echo "L=$env:<launch variable> C=$env:ANTIGRAVITY_CONVERSATION_ID"`, and sends both outputs back.
+- **Identity:** the subagent's hooks (`SessionStart`, invocations, `run_command` and `send_message` tool calls, `Stop`) carried its own `conversationId` and the parent's as `rootConversationId`; the parent's carried its own ID in both (as AG13). `ANTIGRAVITY_CONVERSATION_ID` named the subagent in its hook processes and its shell.
+- **Variables:** the launch's spawn variables reached the subagent's hooks and shell; its report arrived with the parent launch's variables.
+- **Permissions:** the subagent's report command ran with no prompt under the launch's rule. Its `echo` waited for approval as a panel inside the parent's screen, not the native prompt: "self needs approval for Bash", "● Bash(<command>)", "ctrl+k approve · alt+j manage", with a row "● Agent(self: Command Runner) · Gemini 4 Neon  Blocked · Bash · 14s" above the status line, which ended "· 1 subagent(s)". Ctrl+K approved it. Only the subagent's `PreToolUse` fired.
+- **Turn end:** the parent's `Stop` after spawning had `fullyIdle: false`. At the end the parent's last `Stop` had `fullyIdle: false` and the subagent's `Stop`, logged in the same 10 ms, `fullyIdle: true`; no later parent `Stop` came within 20 s, and the screen showed the input box with no subagent count. This differs from AG13 on 1.5.22.
+- **Consequence:** a parent's turn cannot be judged ended by waiting for a parent `Stop` with `fullyIdle: true`; the subagent's final `Stop` (or the screen) carries the idle signal. A subagent's permission wait has its own screen and key.
+- **Limits:** one subagent, one run.
+
+## AG27. Coexistence with plain `agy` and the App, 2026-12-14
+
+- **Version:** `agy` 1.5.30; the Antigravity App's four `agy --hub` processes ran throughout.
+- **Plain `agy`:** started with no launch variables in another scratch folder (only `--model` and a `--settings` file trusting the folder, so it ran in `auto`), one command turn. All eight hook calls ran the installed command; the hook found no launch, logged one line each and printed nothing. The transcript held no `SYSTEM_SDK` step and no bookkeeping file was written.
+- **App:** while the hooks were installed (about 17 minutes) the hook recorded no call from the hub processes, but no App conversation ran a turn in that time, so nothing was exercised. Each CLI session's log has "loaded 1 named hooks from 1 hooks.json file(s)" (`hooks_manager.go`); the App's logs (45 files since 2026-12-11) have no `hooks_manager` line at all.
+- **Consequence:** an entry that checks its folder and a recorded launch stays inert for a plain `agy`. Whether App turns run global hooks is still open; the same check keeps them inert either way.
+- **Limits:** the App was observed only; starting an App turn needs the operator.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 
