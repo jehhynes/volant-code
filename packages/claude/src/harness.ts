@@ -112,7 +112,7 @@ export async function claudeReconcile(sessions: Session[], runner: Pick<SessionR
 }
 
 /** Claude Code as a harness, which also reads its hook markers when asked, as its own timer and watch do once `open` starts them. */
-export interface ClaudeHarness extends HarnessRuntime {
+export interface ClaudeHarness extends Omit<HarnessRuntime, 'classify'>, Required<Pick<HarnessRuntime, 'classify'>> {
   readMarkers(): void;
   open(): void;
 }

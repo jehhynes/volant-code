@@ -171,6 +171,8 @@ export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   program: HarnessProgram;
   /** The model provider its own sign-in serves, such as `anthropic`; another company's models it serves through a configured endpoint are hidden by default. */
   ownProvider?: string;
+  /** Why triage cannot run in it, for a harness without `classify`: settings refuse it as triage's harness and the triage runner fails with it. */
+  noTriage?: string;
 }
 
 /**
@@ -247,8 +249,8 @@ export interface HarnessKind extends HarnessDeclaration {
    * cannot be read.
    */
   models(values: HarnessValues): Promise<HarnessModels>;
-  /** Triage in its CLI. */
-  classify(input: ClassifyInput, settings: HarnessValues): Promise<ClassifyResult>;
+  /** Triage in its CLI; absent for a harness that does not triage, whose declaration says why (`noTriage`). */
+  classify?(input: ClassifyInput, settings: HarnessValues): Promise<ClassifyResult>;
   /** Its choices for a new session in `mode`, with `newUuid` for the IDs it picks; no side effect. */
   prepare(settings: HarnessValues, newUuid: () => string, mode: SessionMode): SessionLaunch;
   /**
@@ -413,8 +415,15 @@ export interface StopFailure { error: string; cancelled?: true }
  * `startPrompt`: the session runs but waits on a prompt before it starts, which the operator answers on the page or in its Console tab; its value
  * is the state detail the session waits with, which its harness's view reads.
  */
-/** `launchId`: the launch of a Code Mode session's process. `missing`: the start failed because its program was not found. */
-export type StartResult = { shortId: string; nativeSessionId: string; startPrompt?: string; launchId?: string; pending?: string } | { error: string; missing?: true };
+/**
+ * `launchId`: the launch of a Code Mode session's process. `missing`: the start failed because its program was not found. `unconfirmed`: the
+ * process may run under `launchId` but its harness gave no native ID yet, with why; the server treats it as `pending`, and `reconcile` gives the
+ * ID once the harness learns it.
+ */
+export type StartResult =
+  | { shortId: string; nativeSessionId: string; startPrompt?: string; launchId?: string; pending?: string }
+  | { launchId: string; unconfirmed: string }
+  | { error: string; missing?: true };
 
 /** The session a runner's stop acts on; a deleted session's row is gone, so the harness passes what the runner needs. */
 export interface SessionTarget {

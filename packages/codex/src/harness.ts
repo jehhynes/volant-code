@@ -120,7 +120,7 @@ export interface CodexReadPorts {
  * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
  * through; each part takes the runners from here.
  */
-export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime {
+export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime & Required<Pick<HarnessRuntime, 'classify'>> {
   const { thread, launch, nodePath, volantFolder, trust, log } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });

@@ -112,6 +112,14 @@ describe('running a triage', () => {
     expect(logged).toEqual(["triage: the model gpt-9 is not a Acme model, so triage uses Acme's model in Settings › Models and harnesses. Change Settings › Triage › Model and harness."]);
   });
 
+  it('fails a triage in a harness that does not triage, with its reason, and asks nothing to classify', async () => {
+    const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { triage: { harness: 'quiet' } });
+
+    t.harnesses.add('quiet', { label: 'Quiet', ownsModel: () => false, noTriage: 'Quiet does not triage yet.' } as unknown as HarnessDeclaration & Pick<HarnessKind, 'classify'>);
+    await t.runner.run(ACTION);
+    expect(t.sent).toMatchObject([{ type: 'triage-failed', error: 'Triage cannot run: Quiet does not triage yet. Change Settings › Triage › Model and harness.' }]);
+  });
+
   it('fails a triage in the harness the triage settings name when it is not registered', async () => {
     const t = triage({ context: async () => ({ context: 'Issue 5 text' }) }, { registered: true, triage: { harness: 'beta' } });
 

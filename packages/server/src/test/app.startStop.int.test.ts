@@ -52,7 +52,7 @@ async function heldStart(harness: Harness, phase: Phase) {
 
       spawned.push(action.sessionId);
 
-      if (!('error' in result)) {
+      if ('shortId' in result) {
         live.add(key(result));
       }
 

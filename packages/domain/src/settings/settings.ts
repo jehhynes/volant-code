@@ -556,7 +556,14 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   const harnessSettings = parseHarnesses(read, read.section(root, 'harnesses', 'harnesses'), harnesses);
   const triageIn = read.section(root, 'triage', 'triage');
   const triage = readFields(read, triageIn, 'triage', TRIAGE_FIELDS, {
-    harness: () => (triageIn['harness'] === undefined || triageIn['harness'] === '' ? '' : read.choice(triageIn, 'harness', 'triage', harnesses.map(([id]) => id), '')),
+    harness: () => {
+      if (triageIn['harness'] === undefined || triageIn['harness'] === '') return '';
+      const chosen = read.choice(triageIn, 'harness', 'triage', harnesses.map(([id]) => id), '');
+      const noTriage = harnesses.find(([id]) => id === chosen)?.[1].noTriage;
+      // A harness that does not triage is no choice for it; the reason says why.
+      if (noTriage !== undefined) read.fail('triage.harness', noTriage);
+      return noTriage === undefined ? chosen : '';
+    },
   }) as unknown as TriageSettings;
   const projects = parseProjects(read, read.section(root, 'projects', 'projects'));
   const repoProjects = new Map<string, string>();

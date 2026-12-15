@@ -73,6 +73,43 @@ describe('SessionStarts.start', () => {
     expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'short-1', startPrompt: 'Trust this folder?', launchId: 'launch-1' }]);
   });
 
+  it('leaves a start that has a launch but no native ID unconfirmed, then takes the ID from reconcile', async () => {
+    const acme = harness({
+      start: vi.fn(async () => ({ launchId: 'launch-1', unconfirmed: 'session hook not received' })),
+      reconcile: vi.fn(async (): Promise<Reconciled[]> => [{ sessionId: 's1', started: { shortId: 'conv-1', nativeSessionId: 'conv-1-full' } }]),
+    });
+    const { subject, sent, unconfirmed, errorLines } = starts([session('s1', { launchId: 'launch-1' })], { acme: acme.kind });
+
+    await subject.start(action({ launchId: 'launch-1' }));
+
+    expect(unconfirmed).toEqual([{ type: 'session-start-unconfirmed', sessionId: 's1', message: 'session hook not received' }]);
+    expect(sent).toEqual([]);
+    expect(errorLines).toEqual([]);
+    expect(subject.unsettled('s1')).toBe(true);
+
+    await subject.retry();
+
+    expect(sent).toEqual([{ type: 'session-started', sessionId: 's1', shortId: 'conv-1', nativeSessionId: 'conv-1-full' }]);
+    expect(subject.unsettled('s1')).toBe(false);
+  });
+
+  it('ends an unconfirmed start whose work item was deleted, under its launch', async () => {
+    const stored: { sessions?: Map<string, Session> } = {};
+    const acme = harness({
+      start: vi.fn(async () => {
+        stored.sessions?.delete('s1');
+        return { launchId: 'launch-1', unconfirmed: 'session hook not received' };
+      }),
+    });
+    const { subject, sessions, unconfirmed } = starts([session('s1', { launchId: 'launch-1' })], { acme: acme.kind });
+
+    stored.sessions = sessions;
+    await subject.start(action({ launchId: 'launch-1' }));
+
+    expect(unconfirmed).toEqual([]);
+    expect(acme.stops).toEqual([expect.objectContaining({ sessionId: 's1', launchId: 'launch-1', reason: 'operator' })]);
+  });
+
   it('fails a start without the clone its folder names, one in a harness not registered, and one whose harness throws or refuses', async () => {
     const root = mkdtempSync(join(tmpdir(), 'volant-starts-'));
     const throwing = harness({ start: vi.fn(() => Promise.reject(new Error('The holder record is unreadable.'))) });

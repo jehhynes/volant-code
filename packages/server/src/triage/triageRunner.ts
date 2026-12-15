@@ -115,11 +115,13 @@ export class TriageRunner {
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
         ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Models and harnesses › Default model and harness' : 'Settings › Triage › Model and harness'}.` })
-        : refusal !== null
-          ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
-          : leftMs <= 0
-            ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds.` })
-            : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
+        : kind.classify === undefined
+          ? Promise.resolve({ error: `Triage cannot run: ${kind.noTriage ?? `${kind.label} does not triage.`} Change Settings › Triage › Model and harness.` })
+          : refusal !== null
+            ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
+            : leftMs <= 0
+              ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds.` })
+              : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
     const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
     deps.send(

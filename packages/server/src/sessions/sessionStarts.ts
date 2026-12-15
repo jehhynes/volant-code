@@ -236,15 +236,22 @@ export class SessionStarts {
       return this.#failed(action.sessionId, result.error);
     }
 
-    if (result.pending !== undefined && now !== null) {
+    // A start that may run but is not confirmed yet waits for `reconcile`, which a roster read asks again, never a retryable failure.
+    const unconfirmed = 'unconfirmed' in result ? result.unconfirmed : result.pending;
+
+    if (unconfirmed !== undefined && now !== null) {
       this.#unsettled.set(action.sessionId, null);
-      this.deps.send({ type: 'session-start-unconfirmed', sessionId: action.sessionId, message: result.pending });
+      this.deps.send({ type: 'session-start-unconfirmed', sessionId: action.sessionId, message: unconfirmed });
       return;
     }
 
     // Delete during a start removes the row while the session starts, so it is ended here.
     if (now === null) {
       return await this.#end(harness, target, action, result, 'started after its work item was deleted');
+    }
+
+    if ('unconfirmed' in result) {
+      return;
     }
 
     this.deps.send({
@@ -267,7 +274,7 @@ export class SessionStarts {
    * Ends what a start started for a session that no longer wants it, by the stop target read before the start, under the launch the start ran
    * under, so it never ends a later launch.
    */
-  #end(harness: HarnessKind, target: StopTarget | null, action: StartSession, started: { shortId: string; launchId?: string }, why: string): Promise<void> {
+  #end(harness: HarnessKind, target: StopTarget | null, action: StartSession, started: { shortId?: string; launchId?: string }, why: string): Promise<void> {
     const ended = async (failure: StopFailure | null) => this.deps.log(`session ${action.sessionId} ${why}; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
     const launchId = started.launchId ?? action.launchId;
 
@@ -275,7 +282,7 @@ export class SessionStarts {
       return ended({ error: 'its harness gives nothing to stop it by' });
     }
 
-    const stop: StopSession = { type: 'stop-session', ...target, shortId: started.shortId, ...(launchId == null ? {} : { launchId }), reason: 'operator' };
+    const stop: StopSession = { type: 'stop-session', ...target, shortId: started.shortId ?? target.shortId, ...(launchId == null ? {} : { launchId }), reason: 'operator' };
 
     return harness.stop(stop, ended);
   }

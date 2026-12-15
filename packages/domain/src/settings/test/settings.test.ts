@@ -56,6 +56,12 @@ describe('parseSettings', () => {
     });
   });
 
+  it('refuses a harness that does not triage as triage’s harness, with its reason', () => {
+    const quiet: HarnessDeclarations = [...HARNESSES, ['quiet', { ...HARNESSES[0]![1], noTriage: 'Quiet does not triage yet.' }]];
+
+    expect(parseIssues(JSON.stringify({ triage: { harness: 'quiet' } }), quiet)).toMatchObject({ errors: [expect.objectContaining({ path: 'triage.harness', message: 'Quiet does not triage yet.' })] });
+  });
+
   it("reads a model setting as an ID or a followed family, keeping an older build's \"default\" as stored, and triage's harness, model and effort", () => {
     const read = parseSettings(JSON.stringify({ harnesses: { codex: { model: { follow: 'gpt-sol' } }, claude: { model: 'default' } }, triage: { harness: 'codex', model: { follow: 'gpt-luna' }, effort: 'low' } }), HARNESSES);
 
