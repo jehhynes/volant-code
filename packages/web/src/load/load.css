@@ -6,7 +6,8 @@
 .load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
   & > .load-dial-track { stroke-width: 1.4; stroke-opacity: 0.45; }
   & > .load-dial-rim { stroke-width: 2.8; }
-  & > .load-dial-needle { stroke-width: 1.7; fill: currentColor; }
+  /* The needle in the text's own colour and heavier, so it stands out from the strip's muted rim and track (operator decision 2026-12-14). */
+  & > .load-dial-needle { stroke-width: 2.2; fill: currentColor; color: var(--vc-foreground); }
   & .busy { color: var(--vc-status-warning); }
   & .high { color: var(--vc-status-error); }
 }
