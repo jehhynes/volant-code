@@ -4,13 +4,13 @@ This guide covers a source build on Windows 11 (x64 or arm64).
 
 ## System dependencies
 
-Use Node.js 26 or newer, npm, Git for Windows (which includes Git Bash, used to run source commands), and the CLI of each harness you use (`claude` or `codex`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
+Use Node.js 26 or newer, npm, Git for Windows (which includes Git Bash, used to run source commands), and the CLI of each harness you use (`claude`, `codex` or `agy`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
 
 - [Node.js downloads](https://nodejs.org/en/download) (or `winget install OpenJS.NodeJS`)
 - [Git for Windows](https://git-scm.com/downloads/win) (or `winget install Git.Git`)
 - [GitHub CLI](https://cli.github.com/) (optional, for the GitHub source: `winget install GitHub.cli`)
 - [VS Code](https://code.visualstudio.com/) (optional, for Open in VS Code)
-- Harness CLIs: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and/or [Codex CLI](https://developers.openai.com/codex/cli/); `npm ci` installs no harness CLI.
+- Harness CLIs: [Claude Code](https://docs.anthropic.com/en/docs/claude-code) , [Codex CLI](https://developers.openai.com/codex/cli/) and/or [Antigravity CLI](https://antigravity.google/docs/cli) (`irm https://antigravity.google/cli/install.ps1 | iex`, then `agy login`); `npm ci` installs no harness CLI.
 
 If Node.js comes from a version manager, keep that installation rather than adding a second one, and set `sessions.nodePath` to its absolute executable path when the server started at login cannot find `node` on PATH. Check the versions in PowerShell:
 

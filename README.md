@@ -46,7 +46,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
 - **GitHub project boards.** A browser extension marks the cards Volant Code is working on with their status and playbook, hides snoozed cards, and adds Open in Volant Code.
 - **Schedules.** Run a playbook every morning, every Monday or on demand, with no ticket at all.
-- **Claude Code and Codex.** Pick the harness per playbook.
+- **Claude Code, Codex and Antigravity.** Pick the harness per playbook.
 
 <p align="center">
   <img src="docs/images/phone-list.png" alt="The work item list on a phone" width="300">
@@ -155,7 +155,7 @@ Each source, repository, playbook and schedule names its project with `projectKe
 
 ## Get started
 
-You need Windows, Linux or macOS, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude` or `codex`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md), [docs/install-linux.md](docs/install-linux.md) or [docs/install-macos.md](docs/install-macos.md) for platform setup.
+You need Windows, Linux or macOS, Node.js 26 or newer, Git (Git Bash on Windows), and the CLI of each agent you use (`claude`, `codex` or `agy`), signed in. The GitHub source also needs `gh`, signed in. See [docs/install-windows.md](docs/install-windows.md), [docs/install-linux.md](docs/install-linux.md) or [docs/install-macos.md](docs/install-macos.md) for platform setup.
 
 ```bash
 git clone https://github.com/jehhynes/volant-code.git

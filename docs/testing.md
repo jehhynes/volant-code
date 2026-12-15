@@ -66,7 +66,7 @@ Run live acceptance on demand after changing a runner, source fetch, or report p
 1. Start an [isolated server](#isolated-servers) with `--home=<repo>/.wip/acceptance-home`, a separate `--config` folder, `CLAUDE_CONFIG_DIR=<repo>/.wip/acceptance-home/.claude` and `CODEX_HOME=<repo>/.wip/acceptance-home/.codex` (with temporary copies of the Claude and Codex sign-ins removed afterwards). Never touch the operator's running server or daemon.
 2. Open its web UI via `server.js web --home=...` in a separate browser profile.
 3. Verify read-only source polling (every playbook set to `autoStart: false`; **never** pick, approve, or run a skill that writes to a real source).
-4. Run an ad-hoc Claude session and a Codex thread in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle timeout, and server restart recovery.
+4. Run an ad-hoc Claude session, a Codex thread and an Antigravity (`agy`) session in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle timeout, and server restart recovery.
 5. Stop the acceptance server with `server.js --stop --home=...` and record the date, CLI/browser versions, and results in [docs/research/acceptance-runs.md](research/acceptance-runs.md).
 
 ### Permission prompts
@@ -91,9 +91,9 @@ Measure and record while there: whether the amend field takes the bracketed past
 
 ## Isolated servers
 
-A server started with its own `--home` for screenshots, live acceptance, or a test adds hook entries for that home to Claude's `settings.json` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) and Codex's `hooks.json` (in `CODEX_HOME`, else `~/.codex`):
+A server started with its own `--home` for screenshots, live acceptance, or a test adds hook entries for that home to Claude's `settings.json` (in `CLAUDE_CONFIG_DIR`, else `~/.claude`) Codex's `hooks.json` (in `CODEX_HOME`, else `~/.codex`) and Antigravity's global `~/.gemini/config/hooks.json`, which no variable moves:
 
 - Set `CLAUDE_CONFIG_DIR` and `CODEX_HOME` to scratch folders unless the run needs the operator's real Claude or Codex sign-in, and give it its own `--config` folder and ports.
 - A server whose home is not `~/.volant` removes the entries it installed when it stops for good (`--stop`, a signal, a client's shutdown, or its idle exit); a restart onto a new build keeps them for its successor. The `~/.volant` server never removes its own entries.
 - At startup, a server removes the entries of other homes whose `.volant` folder no longer exists and whose server does not run, and logs each removal. Entries of a home that still exists, such as a crashed server's, stay until its server stops for good or the folder is deleted.
-- Only command entries that run Node.js on an absolute path to a home's `hook.mjs` or `contract.mjs` are touched. A malformed settings file, or one that cannot be read, is left alone, with a warning in the server log. A home that cannot be checked counts as existing. Servers hold `<settings file>.volant-lock` while they rewrite a file, so concurrent starts and stops keep each other's changes.
+- Only command entries that run Node.js on an absolute path to a home's `hook.mjs`, `contract.mjs` or `agy.mjs` are touched. A malformed settings file, or one that cannot be read, is left alone, with a warning in the server log. A home that cannot be checked counts as existing. Servers hold `<settings file>.volant-lock` while they rewrite a file, so concurrent starts and stops keep each other's changes.

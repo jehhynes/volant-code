@@ -15,7 +15,7 @@ Report what you find in an issue.
 
 ## System dependencies
 
-Use Node.js 26 or newer, npm, Git and the CLI of each harness you use (`claude` or `codex`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
+Use Node.js 26 or newer, npm, Git and the CLI of each harness you use (`claude`, `codex` or `agy`), signed in. If you use the GitHub source, install and sign in to the GitHub CLI (`gh`). Install VS Code if you use the web UI's Open in VS Code.
 
 With [Homebrew](https://brew.sh/):
 

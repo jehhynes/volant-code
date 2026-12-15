@@ -14,7 +14,7 @@ sudo apt install git curl ca-certificates python3 build-essential \
   nodejs npm
 ```
 
-For Open in VS Code, install [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux). Install and sign in to the CLI of each harness you use, such as the [Codex CLI](https://developers.openai.com/codex/cli/); Claude is not needed for a Codex-only setup, and `npm ci` installs no harness CLI. For other sources, see [Node.js downloads](https://nodejs.org/en/download).
+For Open in VS Code, install [VS Code for Linux](https://code.visualstudio.com/docs/setup/linux). Install and sign in to the CLI of each harness you use, such as the [Codex CLI](https://developers.openai.com/codex/cli/) or the [Antigravity CLI](https://antigravity.google/docs/cli) (`curl -fsSL https://antigravity.google/cli/install.sh | bash`, then `agy login`); Claude is not needed for a Codex-only setup, and `npm ci` installs no harness CLI. For other sources, see [Node.js downloads](https://nodejs.org/en/download).
 
 If Node.js comes from a version manager, keep that installation rather than adding a second one, and set `sessions.nodePath` to its absolute executable path when the server started at login cannot find `node` on PATH. Check the versions your shell uses:
 

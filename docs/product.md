@@ -6,7 +6,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 - **One developer, local-first.** Volant Code runs on the operator's machines (Windows, Linux or macOS), each an environment with its own local state, and no accounts, team views, or hosted service. Paired devices, and one environment's page reaching another, stay within the operator's tailnet.
 - **Read-only toward sources and git.** Volant Code reads ticket sources and inspects git worktrees, but never writes to sources or changes git state. Only the skills that sessions run make external or repository changes.
-- **Control plane, not harness.** The harnesses, the CLIs `claude` and `codex`, run the agents. Volant Code is the control plane that starts and observes sessions it creates, and never discovers or adopts sessions started elsewhere.
+- **Control plane, not harness.** The harnesses, the CLIs `claude`, `codex` and `agy` (Antigravity), run the agents. Volant Code is the control plane that starts and observes sessions it creates, and never discovers or adopts sessions started elsewhere.
 - **Worktrees tracked, not managed.** Skills create worktrees and the operator removes them; Volant Code only links and reads them.
 
 ## Goals
@@ -66,7 +66,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 | Playbook | A named prompt template and execution rules (harness, auto-start, worktree requirement, allowed reports). |
 | Triage | A one-shot classification of a ticket that selects a playbook. |
 | Session | One agent conversation for a work item. |
-| Harness | The CLI that runs a session's agent loop and that Volant Code starts and observes: Claude Code or Codex. A harness runs the models it lists. |
+| Harness | The CLI that runs a session's agent loop and that Volant Code starts and observes: Claude Code, Codex or Antigravity. A harness runs the models it lists. Antigravity sessions run only in its terminal app, in `accept-edits`; their permission prompts and questions are answered in the Console, and Antigravity does not triage yet. |
 | Harness status | What detection last found for a harness on this computer: Ready, Not found, Outdated (older than the oldest version Volant Code supports), Signed out, Off (the operator's switch, `harnesses.<id>.enabled`), Checking or Error. A manual start may use a Ready, Signed out or Checking harness; a handoff to another harness and queued starts only a Ready one, so queued work waits in Not started with the reason ("Waits: Codex is signed out.") and starts once it is Ready. An ended session resumes only in a harness a manual start may use. |
 | Model provider | The company that made a model: Anthropic, OpenAI or Google. Shown only where a harness offers more than one. Always two words; "provider" alone is not used. |
 | Model | One model as its provider names it, such as Opus 5.5 or GPT 6.2 Sol, whichever harness runs it. |

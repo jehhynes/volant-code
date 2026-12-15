@@ -9,6 +9,7 @@ import { PreflightStop, SchemaVersionRefused } from '@volant/server';
 import { reportTools, reportUsage } from '@volant/domain/reports/reports';
 import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
+import { antigravity } from '@volant/antigravity';
 import { githubCodeHost, githubPlugin } from '@volant/github';
 import { zohoPlugin } from '@volant/zoho';
 import type { SourcePlugin } from '@volant/domain/contract/source';
@@ -821,7 +822,7 @@ process.on('unhandledRejection', (error) => {
 dropColourOverrides(process.env);
 
 // The harnesses, link kinds and work item actions, for the server and its snapshot worker.
-const CONTRIBUTIONS: Contributions = { harnesses: [['claude', claude()], ['codex', codex()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
+const CONTRIBUTIONS: Contributions = { harnesses: [['claude', claude()], ['codex', codex()], ['antigravity', antigravity()]], linkKinds: linkKindRegistry(githubLinkKinds), workActions: workActionRegistry(BUILT_IN_ACTIONS) };
 
 // The server runs its own bundle again as its snapshot worker.
 if (isSnapshotWorker()) {

@@ -8,6 +8,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [M112. Linux shared features and Codex acceptance, 2026-11-20](#m112-linux-shared-features-and-codex-acceptance-2026-11-20)
 - [M114. Linux terminal and desktop acceptance, 2026-11-20](#m114-linux-terminal-and-desktop-acceptance-2026-11-20)
 - [M187. Live acceptance of structured Claude replies as they are written, 2026-12-11](#m187-live-acceptance-of-structured-claude-replies-as-they-are-written-2026-12-11)
+- [AG28. Live acceptance of Antigravity sessions, 2026-12-14](#ag28-live-acceptance-of-antigravity-sessions-2026-12-14)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -65,3 +66,10 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - **Restart: pass.** `server.js restart` while a reply streamed; after a reload the reply was one transcript reply with its whole text, none left as a stream copy.
 - **Switch: pass.** Open in terminal after the turns: the replies stayed the same seven, none duplicated by the terminal's screen; the terminal leg showed its folder trust prompt, which was not answered.
 - **Not covered:** a reply of two text blocks (unit tests only), a stream copy whose process died before its transcript line.
+
+## AG28. Live acceptance of Antigravity sessions, 2026-12-14
+
+- **Setup:** an isolated server built from branch `agy-slice1`, installed into its own `--home` under the worktree's `.wip/` (page port 47720, extension port 47721, scratch `CLAUDE_CONFIG_DIR` and `CODEX_HOME`), `agy` 1.5.31 (it updated itself from 1.5.30 at the first launch) with the operator's sign-in, Gemini 4 Hydrogen at low effort, a scratch git repository, Chromium through the Playwright CLI. The server's hook entry went into the operator's `~/.gemini/config/hooks.json` and was removed when it stopped.
+- **Pass:** Settings › Models and harnesses showed Antigravity Ready 1.5.31, signed in with Google OAuth, its models one row per family, Claude's hidden behind the Anthropic switch. An ad-hoc session started and was confirmed by its `SessionStart` hook; its instructions were injected (a `SYSTEM_SDK` step); its `stage` report ran with no prompt under the per-launch rule and was recorded; its `git status --short` waited on `agy`'s prompt, shown as Blocked on you, and `1` in the Console ran it; the reply showed. A message sent while a prompt was open and then while a command ran waited ("Waits: Antigravity is in its turn") and went once the turn ended. The composer's Stop sent one Esc and the turn ended ("Interrupted"), the session staying open. After `--stop` and a new server the session was still followed. Stop session ended the process; a message resumed it on its recorded variant, with the instructions injected again at the first model call, and the agent quoted its exact report command. A plain `agy` started in another folder while the entry was installed wrote no event, got no injection and left no launch file.
+- **Defect found and fixed:** the Console's width, which the holder's terminal takes when it attaches, cut the interrupt note short, so the observer missed it; it now matches the note's start.
+- **Not run:** a `/compact` from the page (the test's shell rewrote `/compact` into a path before it reached the page), a handoff to Claude (the isolated Claude home was signed out), and an App turn beside the session (needs the operator).

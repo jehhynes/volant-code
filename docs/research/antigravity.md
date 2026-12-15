@@ -1,6 +1,6 @@
 # Antigravity CLI
 
-Dated experiments and source inspections of Google's Antigravity CLI (`agy`), gathered to decide how Volant Code could run Antigravity sessions. Each entry records the version tested, the method, the result and its limits. Entries use AG IDs, separate from the M IDs of the other [research files](README.md). An entry here does not imply product support: Volant Code runs no Antigravity session.
+Dated experiments and source inspections of Google's Antigravity CLI (`agy`), gathered to decide how Volant Code could run Antigravity sessions. Each entry records the version tested, the method, the result and its limits. Entries use AG IDs, separate from the M IDs of the other [research files](README.md). Volant Code runs Antigravity sessions in `agy`'s terminal app since slice 1 ([acceptance-runs.md](acceptance-runs.md) AG28); an entry here is evidence, not a description of that support.
 
 Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0.26300, signed in with a Google AI Pro account; scratch scripts in the worktree's `.wip/`, not committed. "Held" means `agy` run in a pseudo-terminal through the holder's `node-pty` 1.2.0-beta.18 and `@xterm/headless` 6.0.0, 120 by 40, with keys and text written to it as the holder writes them. Antigravity's data lives in `~/.gemini/antigravity-cli` (the app data directory below).
 
