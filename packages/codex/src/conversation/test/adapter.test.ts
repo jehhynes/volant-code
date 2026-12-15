@@ -520,6 +520,9 @@ describe("Codex's conversation adapter", () => {
       's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',
     ]);
+    // A compaction clears the request before it.
+    c.emit({ method: 'item/completed', params: { threadId: 'thread-1', turnId: 't2', item: { id: 'cc1', type: 'contextCompaction' } } });
+    expect(c.adapter.details(thread()).parts).toBeNull();
   });
 
   it('sends a message by its ID, a skill as its attachment and /compact as a compaction, and refuses an unknown skill or a releasing session', async () => {

@@ -424,6 +424,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (event['method'] === 'item/completed') {
       const item = object(params['item']);
       this.#fileChanges.delete(`${session.id}:${String(item['id'])}`);
+      // A compaction: the request before it no longer describes the context.
+      if (item['type'] === 'contextCompaction') this.#parts.delete(session.id);
       // Only the messages and replies `#item` writes wait for the history, not a file change's diffs.
       if (this.#followed.get(session.id) !== this.#revision(session)) {
         if (item['type'] === 'userMessage' || item['type'] === 'agentMessage') this.#buffered.set(session.id, [...(this.#buffered.get(session.id) ?? []), item]);
