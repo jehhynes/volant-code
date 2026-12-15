@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
-import { OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { pageRoute } from '../../test/appFixtures.js';
-import { pluginSet } from '../../sources/plugins.js';
+import { PluginRegistry, pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { settingsRoutes } from '../settingsRoutes.js';
 
@@ -28,12 +28,12 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     writeFileSync(join(configDir, 'settings.json'), JSON.stringify(onDisk, null, 2));
 
     const resolved = pluginSet();
-    const resolve = vi.fn(async (_entries: readonly PluginEntry[]) => resolved);
+    const check = vi.fn(async (_entries: readonly PluginEntry[]) => resolved);
     const setIcon = vi.fn();
     const routes = settingsRoutes({
       configDir,
       harnesses,
-      plugins: { current: resolved, resolve },
+      plugins: { current: resolved, check },
       config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
       enabled: () => new Set(),
       recorded: () => ({}),
@@ -47,7 +47,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
 
     return {
       configDir,
-      resolve,
+      checked: check,
       read: route(SETTINGS_READ.path),
       check: route(SETTINGS_CHECK.path),
       save: route(SETTINGS_SAVE.path),
@@ -65,21 +65,21 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(setIcon).toHaveBeenCalledTimes(1);
   });
 
-  it('never calls plugins.resolve on remote-supplied plugin paths and resolves only locally stored plugins', async () => {
-    const { resolve, read, check, save } = setup({
+  it('never calls plugins.check on remote-supplied plugin paths and resolves only locally stored plugins', async () => {
+    const { checked: resolve, read, check, save } = setup({
       plugins: { approved: { path: '~/approved' } },
       sessions: { nodePath: 'node', concurrency: 2 },
       web: { port: 47616, tailscale: false, iframeBrowser: false },
     });
 
-    // Remote check with a remote-supplied plugin path is refused before plugins.resolve is called.
+    // Remote check with a remote-supplied plugin path is refused before plugins.check is called.
     expect(await check.answer({ settings: { plugins: { evil: { path: '~/evil' } } } }, { key: 'p2', remote: true })).toEqual({
       status: 403,
       body: { error: 'Do this from the page on the computer that runs Volant Code.', code: 'local-only' },
     });
     expect(resolve).not.toHaveBeenCalled();
 
-    // Remote save with a remote-supplied plugin path is also refused before plugins.resolve is called.
+    // Remote save with a remote-supplied plugin path is also refused before plugins.check is called.
     const r = await read.answer({}, { key: 'p2', remote: true });
     const version = (r.body as { settings: { version: string } }).settings.version;
 
@@ -205,5 +205,81 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(value).toEqual({ schedules: {} });
     expect(body.repos).toEqual([{ name: 'app', folder: 'D:/git/app' }]);
     expect(await save.answer({ value: { repos: [] }, version }, { key: 'p2', remote: true })).toMatchObject({ status: 403 });
+  });
+});
+
+describe('settingsRoutes with a draft that adds a plugin', () => {
+  const dirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** A home with the Week log plugin's folder, which declares a `days` field and a key a later Volant Code reads, and the routes over a real registry. */
+  function setup() {
+    const home = mkdtempSync(join(tmpdir(), 'volant-plugin-home-'));
+    const configDir = join(home, 'config');
+
+    dirs.push(home);
+    mkdirSync(join(home, 'volant-plugins', 'week-log'), { recursive: true });
+    mkdirSync(configDir);
+    writeFileSync(join(home, 'volant-plugins', 'week-log', 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, server: 'server.mjs', fields: [{ key: 'days', label: 'Days', type: 'integer' }], hooks: {} }));
+    writeFileSync(join(home, 'volant-plugins', 'week-log', 'server.mjs'), 'export default { sources: [] };\n');
+    writeFileSync(join(configDir, 'settings.json'), '{}');
+
+    const importModule = vi.fn(async () => ({ default: { sources: [] } }));
+    const activate = vi.fn(async (): Promise<string | null> => null);
+    const plugins = new PluginRegistry(home, importModule);
+    const routes = settingsRoutes({
+      configDir,
+      harnesses: BUILT_IN_HARNESSES,
+      plugins,
+      config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
+      enabled: () => new Set(['forum']),
+      recorded: () => ({}),
+      snapshot: () => ({ workItems: [] }) as never,
+      environment: () => ENVIRONMENT,
+      setIcon: vi.fn(),
+      rename: { store: {} as never, loadNow: () => undefined, environment: () => 'env-a' },
+      activate,
+    });
+
+    return { configDir, importModule, activate, check: pageRoute(routes, SETTINGS_CHECK.path), save: pageRoute(routes, SETTINGS_SAVE.path), read: pageRoute(routes, SETTINGS_READ.path) };
+  }
+
+  const draft = { plugins: { 'week-log': { path: '~/volant-plugins/week-log', days: 'seven' } }, projects: { acme: { name: 'ACME' } }, sources: { forum: { kind: 'forum', projectKey: 'acme' } } };
+
+  it("checks the plugin's manifest and keys as data, importing nothing, and leaves a source of a kind it may add a warning", async () => {
+    const { check, importModule } = setup();
+    const answer = await check.answer({ settings: draft, shape: SETTINGS_SHAPE }, { key: 'p1', remote: false });
+    const issues = (answer.body as { issues: { path: string; message: string; scope: string }[] }).issues;
+
+    expect(importModule).not.toHaveBeenCalled();
+    expect(issues).toContainEqual({ path: 'plugins.week-log.days', message: 'plugins.week-log.days must be a whole number in its range.', scope: 'warning' });
+    expect(issues).toContainEqual({ path: 'plugins.week-log', message: 'plugins.week-log: volant-plugin.json has hooks, which this Volant Code does not know; update Volant Code.', scope: 'warning' });
+    expect(issues).toContainEqual(expect.objectContaining({ path: 'sources.forum', scope: 'warning', message: expect.stringContaining('The Week log plugin loads when settings are saved.') }));
+  });
+
+  it('imports nothing for a refused save, and puts a saved one in force before it answers', async () => {
+    const { save, read, importModule, activate } = setup();
+    const version = ((await read.answer({ shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).body as { settings: { version: string } }).settings.version;
+    const valid = { plugins: { 'week-log': { path: '~/volant-plugins/week-log', days: 7 } } };
+
+    expect(await save.answer({ value: valid, version: 'stale', shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).toMatchObject({ status: 409 });
+    expect(importModule).not.toHaveBeenCalled();
+    expect(activate).not.toHaveBeenCalled();
+
+    expect(await save.answer({ value: valid, version, shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).toMatchObject({ status: 200 });
+    expect(importModule).not.toHaveBeenCalled();
+    expect(activate).toHaveBeenCalledTimes(1);
+
+    // A file the server then refuses, as for a source kind the new module adds that clashes with another's, is saved, and says why it did not take effect.
+    activate.mockResolvedValueOnce('plugins.week-log: another plugin has kind forum.');
+    const next = ((await read.answer({ shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).body as { settings: { version: string } }).settings.version;
+
+    expect(await save.answer({ value: { ...valid, plugins: { 'week-log': { ...valid.plugins['week-log'], days: 3 } } }, version: next, shape: SETTINGS_SHAPE }, { key: 'p1', remote: false })).toMatchObject({
+      status: 200,
+      body: { saved: true, problem: 'settings.json was saved, but it did not take effect: plugins.week-log: another plugin has kind forum.' },
+    });
   });
 });

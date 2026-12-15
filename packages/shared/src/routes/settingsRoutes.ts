@@ -67,6 +67,8 @@ export interface PluginInfo {
   id: string;
   name: string;
   version: string;
+  /** Turned off in settings.json, so nothing of it loads. */
+  off: boolean;
   /** What it adds, in words, such as `Source kind Forum`, `App`, `Routes`. */
   adds: readonly string[];
   problem: string | null;
@@ -86,6 +88,8 @@ const isIssue = (value: unknown): value is Issue => isObject(value) && typeof va
 export interface SettingsSaved {
   saved: true;
   version: string;
+  /** Why the file written did not take effect, such as a plugin's source kind it put in force clashing with another's. */
+  problem?: string;
 }
 
 /** A draft the server saves: the whole file's value, the version the editor read, and the config folder it read it from. */
@@ -120,6 +124,16 @@ export function clone<T extends Json | undefined>(value: T): T {
 const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select', 'key', 'model'];
 
 /** The declared fields as the server sent them, leaving out one the editor cannot draw, such as a map. */
+/** Each plugin in `value` that names an ID and a name, as Settings › Plugins lists it. */
+const pluginInfos = (value: unknown): PluginInfo[] =>
+  Array.isArray(value)
+    ? value.flatMap((entry) =>
+        isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
+          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']) }]
+          : [],
+      )
+    : [];
+
 function drawnFields(value: unknown): Field[] {
   return Array.isArray(value) ? value.filter((field): field is Field => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && DRAWN_TYPES.includes(String(field['type']))) : [];
 }
@@ -168,13 +182,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
       : [],
     repoBranches: record(body['repoBranches'], strings),
     namesRepository: record(body['namesRepository'], (entry) => entry === true),
-    plugins: Array.isArray(body['plugins'])
-      ? body['plugins'].flatMap((entry) =>
-          isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
-            ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']) }]
-            : [],
-        )
-      : [],
+    plugins: pluginInfos(body['plugins']),
     themes: Array.isArray(body['themes']) ? body['themes'].flatMap((entry) => { const parsed = themeSchema.parse(entry); return 'error' in parsed ? [] : [parsed.value]; }) : [],
     themesFolder: text(body['themesFolder']) ?? '',
     ...(environmentInfo(body['environment']) ?? {}),
@@ -223,7 +231,9 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
       ? { value: body['value'], version, ...(typeof body['configDir'] === 'string' ? { configDir: body['configDir'] } : {}), ...shapeOf(body) }
       : null;
   }),
-  response: object('Expected {saved, version}.', (body) => (body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'] } : null)),
+  response: object('Expected {saved, version}.', (body) =>
+    body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'], ...(typeof body['problem'] === 'string' ? { problem: body['problem'] } : {}) } : null,
+  ),
   access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
@@ -293,3 +303,44 @@ export interface HarnessSettings {
    */
   launch: { permissionMode: string; model: string; mode?: string };
 }
+
+/**
+ * Add plugin…'s look at a folder on this computer, read as data with nothing imported: the plugin as Settings › Plugins would list it, the
+ * `path` settings.json names it by, and `link` when the folder is outside the home folder, so Add makes `~/volant-plugins/<id>` lead to it; 409
+ * with why it is refused.
+ */
+export const PLUGIN_INSPECT: Route<{ folder: string }, { plugin: PluginInfo; path: string; link: boolean }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-inspect`,
+  input: object('Expected {folder}.', (body) => (typeof body['folder'] === 'string' ? { folder: body['folder'] } : null)),
+  response: object('Expected {plugin, path, link}.', (body) => {
+    const [plugin] = pluginInfos([body['plugin']]);
+
+    return plugin !== undefined && typeof body['path'] === 'string' && typeof body['link'] === 'boolean' ? { plugin, path: body['path'], link: body['link'] } : null;
+  }),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** Makes `~/volant-plugins/<id>` a junction or symbolic link to `folder`, or keeps one that leads there; its path, or 409 when that name is taken. */
+export const PLUGIN_LINK: Route<{ folder: string; id: string }, { path: string }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-link`,
+  input: object('Expected {folder, id}.', (body) => (typeof body['folder'] === 'string' && typeof body['id'] === 'string' ? { folder: body['folder'], id: body['id'] } : null)),
+  response: object('Expected {path}.', (body) => (typeof body['path'] === 'string' ? { path: body['path'] } : null)),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/**
+ * Reads settings.json again with each plugin's changed server module imported anew, and answers the plugins as Settings › Plugins lists them,
+ * with why the file was refused, or null.
+ */
+export const PLUGIN_RELOAD: Route<Record<string, never>, { plugins: PluginInfo[]; problem: string | null }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-reload`,
+  input: { parse: () => ({ value: {} }) },
+  response: object('Expected {plugins, problem}.', (body) => (Array.isArray(body['plugins']) && (body['problem'] === null || typeof body['problem'] === 'string') ? { plugins: pluginInfos(body['plugins']), problem: body['problem'] } : null)),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};

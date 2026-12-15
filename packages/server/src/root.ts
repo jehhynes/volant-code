@@ -809,6 +809,13 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: `https://${one.machine}` })) }) });
   // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
   const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects) });
+  // Settings › Plugins' Save and Reload answer once the plugins the file names are imported and running.
+  const activatePlugins = async (rebuilt = false): Promise<string | null> => {
+    const refused = await config.reloadNow(rebuilt);
+
+    await pluginHost.sync(plugins.current);
+    return refused;
+  };
 
   // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
   config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
@@ -880,9 +887,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
       pluginInfos: () => pluginInfos(plugins.current, pluginHost),
       themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
+      activate: () => activatePlugins(),
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
-    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key) }),
+    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),

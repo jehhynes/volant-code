@@ -22,7 +22,8 @@ export interface SettingsRoutesDeps {
   /** The folder holding settings.json. */
   configDir: string;
   harnesses: HarnessDeclarations;
-  plugins: Pick<PluginRegistry, 'current' | 'resolve'>;
+  /** The plugins in force, and a draft's read as data, so Settings never imports a plugin's code before a save puts it in force. */
+  plugins: Pick<PluginRegistry, 'current' | 'check'>;
   config(): Config;
   /** The sources turned on now. */
   enabled(): ReadonlySet<string>;
@@ -41,6 +42,11 @@ export interface SettingsRoutesDeps {
   pluginInfos?: () => PluginInfo[];
   /** The themes Appearance's selects offer, and the themes folder; none when left out. */
   themes?: () => { themes: ThemeView[]; themesFolder: string };
+  /**
+   * Puts settings.json in force now, with the new plugins it names imported and running, so a save's answer and the read after it show them;
+   * answers why the file was refused, or null.
+   */
+  activate?: () => Promise<string | null>;
 }
 
 /** A page of an earlier build reads and writes settings.json in its earlier shape, so its Settings editor is refused until it reloads. */
@@ -52,9 +58,16 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos, themes }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos, themes, activate }: SettingsRoutesDeps): RouteHandler[] {
   // A plugin's fields come with the plugins in force, so the tree is built for each request.
   const remoteAllow = () => buildRemoteAllowTree(harnesses, plugins.current);
+
+  /** A save's answer once the file is in force, with why it did not take effect where it was refused. */
+  const saved = async (version: string): Promise<{ saved: true; version: string; problem?: string }> => {
+    const refused = (await activate?.()) ?? null;
+
+    return { saved: true, version, ...(refused === null ? {} : { problem: `settings.json was saved, but it did not take effect: ${refused}` }) };
+  };
 
   /** Why a write from a Settings window that read another config folder is refused, or null; a body without `configDir` names none. */
   const movedFrom = (read: unknown): string | null =>
@@ -105,13 +118,13 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
 
         const onDisk = readSettingsFile(configDir).value;
         const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow()) : settings;
-        // Remote checks never load plugin modules from the submitted draft; only already-stored local plugins resolve.
-        const draft = await plugins.resolve(pluginEntries(onDisk, harnesses) ?? []);
+        // A paired device's draft never names a plugin's folder; the file's plugins are checked.
+        const draft = await plugins.check(pluginEntries(onDisk, harnesses) ?? []);
 
         return { status: 200, body: { issues: checkIssues(merged, harnesses, enabled(), recorded(), draft, onDisk ?? null) } };
       }
 
-      const draft = await plugins.resolve(pluginEntries(settings, harnesses) ?? []);
+      const draft = await plugins.check(pluginEntries(settings, harnesses) ?? []);
       const bases = await repoBaseIssues(settings, harnesses, git);
 
       return { status: 200, body: { issues: [...checkIssues(settings, harnesses, enabled(), recorded(), draft, readSettingsFile(configDir).value ?? null), ...bases] } };
@@ -134,24 +147,24 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
 
         const onDisk = readSettingsFile(configDir).value;
         const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow()) : value;
-        const draft = await plugins.resolve(pluginEntries(onDisk, harnesses) ?? []);
+        const draft = await plugins.check(pluginEntries(onDisk, harnesses) ?? []);
         const result = saveSettings(configDir, merged, version, harnesses, enabled(), recorded(), draft);
 
         if (result.version === null) {
           return { status: 409, body: { errors: result.errors } };
         }
 
-        return { status: 200, body: { saved: true, version: result.version } };
+        return { status: 200, body: await saved(result.version) };
       }
 
-      const draft = await plugins.resolve(pluginEntries(value, harnesses) ?? []);
+      const draft = await plugins.check(pluginEntries(value, harnesses) ?? []);
       const result = saveSettings(configDir, value, version, harnesses, enabled(), recorded(), draft);
 
       if (result.version === null) {
         return { status: 409, body: { errors: result.errors } };
       }
 
-      return { status: 200, body: { saved: true, version: result.version } };
+      return { status: 200, body: await saved(result.version) };
     }),
     handleRoute(SETTINGS_PROJECT_RENAME, async ({ from, to, version, configDir: read, shape }): Promise<ReplyTo<typeof SETTINGS_PROJECT_RENAME>> => {
       if (shape !== SETTINGS_SHAPE) {
@@ -164,7 +177,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return { status: 409, body: { errors: [moved] } };
       }
 
-      const draft = await plugins.resolve(pluginEntries(readSettingsFile(configDir).value, harnesses) ?? []);
+      const draft = await plugins.check(pluginEntries(readSettingsFile(configDir).value, harnesses) ?? []);
       const result = renameProject({ configDir, harnesses, enabled, recorded, ...rename }, draft, from, to, version);
 
       return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
@@ -180,7 +193,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
         return { status: 409, body: { errors: [moved] } };
       }
 
-      const draft = await plugins.resolve(pluginEntries(readSettingsFile(configDir).value, harnesses) ?? []);
+      const draft = await plugins.check(pluginEntries(readSettingsFile(configDir).value, harnesses) ?? []);
       const result = removeProject({ configDir, harnesses, enabled, recorded, store: rename.store, loadNow: rename.loadNow }, draft, key, version);
 
       return result.version === null ? { status: 409, body: { errors: result.errors } } : { status: 200, body: { saved: true, version: result.version } };
@@ -227,7 +240,7 @@ export function autoStartSetter({ configDir, harnesses, plugins, enabled, record
       return `projects.${key!} must be an object in settings.json.`;
     }
 
-    const draft = await plugins.resolve(pluginEntries(value, harnesses) ?? []);
+    const draft = await plugins.check(pluginEntries(value, harnesses) ?? []);
     const result = saveSettings(configDir, next, file.version, harnesses, enabled(), recorded(), draft);
 
     return result.version === null ? result.errors.join(' ') : null;

@@ -158,20 +158,24 @@ describe('createServerApp', () => {
       expect(logs.filter((line) => line.startsWith('settings: '))).toEqual([]);
     });
 
-    it('checks a save against the sources that are on once the draft plugin has imported', async () => {
+    it("saves a draft that adds a plugin without importing it, and answers once the save put the plugin in force", async () => {
       const slow = writePlugin('slow', 'slow');
       const release = gate('slow');
-      writeSettings({ harnesses: CHOSEN, sources: { zoho: { orgId: '1' } } });
+      writeSettings({ harnesses: CHOSEN });
       const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
       closers.push(() => app.close());
       const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
+      let answered = false;
 
-      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: inProject({ plugins: slow, sources: { zoho: { orgId: '1' } } }), version });
+      expect(stage('slow')).toBeNull();
+      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: inProject({ harnesses: CHOSEN, plugins: slow }), version }).then((reply) => ((answered = true), reply));
+      // The check imported nothing; the save's activation imports it, and the answer waits for it.
       await until(() => (stage('slow') === 'importing' ? true : null));
-      expect(await toggleSource(app, { name: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
+      expect(answered).toBe(false);
       release();
 
-      expect(await saving).toMatchObject({ status: 409, body: { errors: [expect.stringMatching(/^sources\.zoho\./)] } });
+      expect(await saving).toMatchObject({ status: 200, body: { saved: true } });
+      expect(await kinds(app)).toEqual(['github', 'zoho', 'slow']);
     });
   });
 

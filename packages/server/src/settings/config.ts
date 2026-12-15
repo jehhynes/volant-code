@@ -34,12 +34,15 @@ export function settingsPath(configDir: string): string {
   return join(configDir, 'settings.json');
 }
 
-/** Why a source's own keys are invalid, which disables it: each issue its kind's parse gives, or that it has no kind, a warning while a plugin failed to load, so a save goes through on a computer that cannot load it. */
+/**
+ * Why a source's own keys are invalid, which disables it: each issue its kind's parse gives, or that it has no kind, a warning while a plugin
+ * failed to load, is off or waits for a save, so a save goes through on a computer that cannot load it.
+ */
 export function sourceIssues(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): Issue[] {
   const plugin = plugins.get(kind);
 
   if (plugin === undefined) {
-    return [{ path: `sources.${name}`, message: `sources.${name}: ${noKind(kind, plugins)}`, scope: plugins.errors.length > 0 ? 'warning' : 'source' }];
+    return [{ path: `sources.${name}`, message: `sources.${name}: ${noKind(kind, plugins)}`, scope: plugins.errors.length > 0 || plugins.waits.length > 0 ? 'warning' : 'source' }];
   }
 
   const parsed = sourceOptions(plugin, name, options);

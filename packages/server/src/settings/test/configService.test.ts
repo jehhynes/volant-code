@@ -57,7 +57,7 @@ describe('ConfigService.open', () => {
     const config = (await open()).current();
 
     expect(config).toMatchObject({ settingsError: null, settings: { sessions: { concurrency: 3 }, sources: { board: { kind: 'board' } } } });
-    expect(config.settingsWarnings).toEqual(['plugins.board: no volant-plugin.json at ~/missing.']);
+    expect(config.settingsWarnings).toEqual(['plugins.board: its folder ~/missing is missing.']);
     expect(logs).toContain(`settings: settings.json: ${config.settingsWarnings[0]}`);
   });
 
@@ -79,6 +79,36 @@ describe('ConfigService.open', () => {
     const service = await open(plugins);
 
     expect(edits).toBe(2);
+    expect(service.current().settings.sessions.concurrency).toBe(3);
+  });
+});
+
+describe('ConfigService.reloadNow', () => {
+  it('puts the file in force, with the plugins it names imported, before it settles', async () => {
+    writeFileSync(join(dir, 'settings.json'), '{}');
+    const service = await open();
+    const told: number[] = [];
+
+    service.onReload((next) => told.push(next.settings.plugins.length));
+    mkdirSync(join(temp.home, 'plugins', 'board'), { recursive: true });
+    writeFileSync(join(temp.home, 'plugins', 'board', 'volant-plugin.json'), JSON.stringify({ id: 'board', name: 'Board', version: '1.0.0', protocol: 1 }));
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: { board: { path: '~/plugins/board' } } }));
+    await service.reloadNow();
+
+    expect(service.current().settings.plugins.map((one) => one.id)).toEqual(['board']);
+    expect(told).toEqual([1]);
+  });
+
+  it('settles two reloads at once, each with the file in force, and answers why a file was refused', async () => {
+    writeFileSync(join(dir, 'settings.json'), '{}');
+    const service = await open();
+
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ sessions: { concurrency: 3 } }));
+    expect(await Promise.all([service.reloadNow(), service.reloadNow(true)])).toEqual([null, null]);
+    expect(service.current().settings.sessions.concurrency).toBe(3);
+
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ sessions: { concurrency: 'many' } }));
+    expect(await service.reloadNow()).toMatch(/sessions\.concurrency/);
     expect(service.current().settings.sessions.concurrency).toBe(3);
   });
 });

@@ -1,5 +1,5 @@
 import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pathToFileURL } from 'node:url';
@@ -110,7 +110,7 @@ describe('PluginRegistry', () => {
     const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use(entries);
 
     expect(problems(set)).toEqual([
-      ['plugins.missing', `plugins.missing: no ${MANIFEST} at ~/plugins/missing.`],
+      ['plugins.missing', 'plugins.missing: its folder ~/plugins/missing is missing.'],
       ['plugins.broken', expect.stringMatching(/^plugins\.broken: its server module could not be loaded: /)],
       ['plugins.odd', 'plugins.odd: its server module must export default { sources?, create?, parse? }.'],
       ['plugins.badkind', 'plugins.badkind: a source kind it adds is refused: its kind must be lowercase letters, digits and hyphens.'],
@@ -160,7 +160,7 @@ describe('PluginRegistry', () => {
     ]);
   });
 
-  it('imports a server module once, and resolving a draft leaves the set in force alone', async () => {
+  it('imports a server module once while its file is unchanged, and resolving a draft leaves the set in force alone', async () => {
     const imported: string[] = [];
     const registry = new PluginRegistry(temp.home, async (url) => {
       imported.push(url);
@@ -175,7 +175,61 @@ describe('PluginRegistry', () => {
     expect(registry.current.get('forum')).toBeUndefined();
     await registry.use([entry]);
     expect(registry.current.get('forum')?.label).toBe('Forum');
-    expect(imported).toEqual([pathToFileURL(join(temp.home, 'plugins', 'forum', 'server.mjs')).href]);
+    expect(imported.map((url) => url.split('?')[0])).toEqual([pathToFileURL(join(temp.home, 'plugins', 'forum', 'server.mjs')).href]);
+  });
+
+  it('imports a rebuilt server module again at the next load, and checks a draft without importing', async () => {
+    const imported: string[] = [];
+    const registry = new PluginRegistry(temp.home, async (url) => {
+      imported.push(url);
+      return { default: { sources: [{ kind: 'forum', label: `Forum ${imported.length}`, settings: { fields: [], parse: () => ({ value: null, issues: [] }) }, create: () => null }] } };
+    });
+    const entry = writePlugin('forum', '');
+    const file = join(temp.home, 'plugins', 'forum', 'server.mjs');
+
+    // A draft's check imports nothing; the plugin waits for the save, and a source of its kind says so.
+    const draft = await registry.check([entry]);
+
+    expect(imported).toEqual([]);
+    expect(draft.waits).toEqual(['The Plugin forum plugin loads when settings are saved.']);
+    expect(draft.get('forum')).toBeUndefined();
+
+    await registry.use([entry]);
+    await registry.use([entry]);
+    expect(imported).toHaveLength(1);
+
+    utimesSync(file, new Date(), new Date(Date.now() + 60_000));
+    // A load keeps the module imported; only Reload's imports the rebuilt one, and a check serves the module in force until then.
+    expect((await registry.use([entry])).get('forum')?.label).toBe('Forum 1');
+    expect((await registry.check([entry])).get('forum')?.label).toBe('Forum 1');
+    registry.current = await registry.resolve([entry], true);
+    expect(registry.current.get('forum')?.label).toBe('Forum 2');
+    expect(imported).toHaveLength(2);
+    expect(imported[1]).not.toBe(imported[0]);
+
+    // A plugin off, or not in force, waits for the save, though its module was imported before, so a draft runs none of its code.
+    await registry.use([{ ...entry, off: true }]);
+    expect((await registry.check([entry])).waits).toEqual(['The Plugin forum plugin loads when settings are saved.']);
+    await registry.use([]);
+    expect((await registry.check([entry])).get('forum')).toBeUndefined();
+  });
+
+  it("reads an off plugin's manifest, imports nothing of it, and warns of manifest keys it does not know", async () => {
+    const imported: string[] = [];
+    const registry = new PluginRegistry(temp.home, async (url) => (imported.push(url), { default: {} }));
+    const set = await registry.use([{ ...writePlugin('forum', '', { hooks: {} }), off: true }]);
+
+    expect(imported).toEqual([]);
+    expect(set.plugins[0]).toMatchObject({ manifest: { name: 'Plugin forum' }, module: null, error: null });
+    expect(set.waits).toEqual(['The Plugin forum plugin is off.']);
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has hooks, which this Volant Code does not know; update Volant Code.']]);
+  });
+
+  it('refuses a plugin whose server module file is missing', async () => {
+    const entry = writePlugin('forum', null, { server: 'dist/index.mjs' });
+    const set = await new PluginRegistry(temp.home).use([entry]);
+
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: its server module dist/index.mjs is missing.']]);
   });
 });
 
@@ -204,8 +258,8 @@ describe('parseManifest', () => {
     expect(error({ protocol: 0 })).toBe('it is written for plugin protocol 0, and this Volant Code runs protocol 1; update the plugin.');
     expect(error({ routes: { summary: { scope: 'work-item' } } })).toMatch(/routes must map/);
     expect(error({ routes: { constructor: { scope: 'page' }, 'Bad Name': { scope: 'page' } } })).toMatch(/routes must map/);
-    for (const key of ['path', 'api.token']) {
-      expect(error({ fields: [{ key, label: 'Key', type: 'text' }] })).toMatch(/each keyed by one plain key other than path/);
+    for (const key of ['path', 'off', 'release', 'api.token']) {
+      expect(error({ fields: [{ key, label: 'Key', type: 'text' }] })).toMatch(/each keyed by one plain key other than path, off, release/);
     }
   });
 });

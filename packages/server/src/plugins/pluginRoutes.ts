@@ -1,10 +1,12 @@
-// The plugins' page routes: their frames' files and the calls their frames relay; what `hello` says of them; and what Settings › Plugins
-// lists of each.
-import { readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
-import type { PluginWorkItem } from '@volant/domain/contract/plugin';
+// The plugins' page routes: their frames' files and the calls their frames relay; what `hello` says of them; what Settings › Plugins
+// lists of each; and Add plugin…'s look at a folder, its link, and Reload.
+import { lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domain/contract/plugin';
+import { PLUGIN_ID } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
+import { PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELOAD } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo } from '@volant/shared/routes/settingsRoutes';
 import { FRAME_FILES, PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
@@ -13,6 +15,7 @@ import type { ArtifactFile } from '../routes/fileReplies.js';
 import { handlePageArtifact, handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { Snapshot } from '../read-model/snapshot.js';
+import { readManifest } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 import { BASE_CSS, UI_JS } from './frameAssets.js';
 import type { PluginHost } from './pluginHost.js';
@@ -34,7 +37,7 @@ export function pluginFile(set: PluginSet, name: string): ArtifactFile | null {
   const plugin = set.plugins.find((one) => one.id === name.slice(0, slash));
   const file = name.slice(slash + 1);
 
-  if (slash < 0 || plugin?.manifest?.ui === undefined || plugin.error !== null) {
+  if (slash < 0 || plugin?.manifest?.ui === undefined || plugin.error !== null || plugin.waits !== undefined) {
     return null;
   }
 
@@ -70,7 +73,8 @@ export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
 
     const problem = plugin.error ?? host.error(plugin.id);
 
-    const { app, ui } = plugin.manifest;
+    // An off plugin shows no app.
+    const { app, ui } = plugin.waits === undefined ? plugin.manifest : { app: undefined, ui: undefined };
     // The manifest was checked to hold the entry inside the ui folder; the page addresses it from there, with forward slashes.
     const entry = app === undefined || ui === undefined ? null : relative(resolve(plugin.folder, ui), resolve(plugin.folder, app.entry)).replaceAll('\\', '/');
 
@@ -78,35 +82,145 @@ export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
   });
 }
 
+/** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its app and its routes. */
+function addsOf(manifest: PluginManifest | null, module: PluginModule | null): string[] {
+  const kinds = module !== null ? (module.sources ?? []).map((source) => `Source kind ${source.label}`) : manifest?.server === undefined ? [] : [`Server module ${manifest.server}`];
+  const routes = Object.keys(manifest?.routes ?? {});
+
+  return [...kinds, ...(manifest?.app === undefined ? [] : ['App']), ...(routes.length === 0 ? [] : [`Routes: ${routes.join(', ')}`])];
+}
+
 /** What Settings › Plugins lists of each plugin settings.json names. */
 export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): PluginInfo[] {
   return set.plugins.map((plugin) => {
     const manifest = plugin.manifest;
-    const kinds = (plugin.module?.sources ?? []).map((source) => `Source kind ${source.label}`);
-    const routes = Object.keys(manifest?.routes ?? {});
     const issues = set.errors.filter((issue) => issue.path === `plugins.${plugin.id}`).map((issue) => issue.message.replace(`plugins.${plugin.id}: `, ''));
 
     return {
       id: plugin.id,
       name: manifest?.name ?? plugin.id,
       version: manifest?.version ?? '',
-      adds: [...kinds, ...(manifest?.app === undefined ? [] : ['App']), ...(routes.length === 0 ? [] : [`Routes: ${routes.join(', ')}`])],
+      off: plugin.waits !== undefined,
+      adds: addsOf(manifest, plugin.module),
       problem: [...issues, ...[host.error(plugin.id) ?? []].flat()].join(' ') || null,
       fields: manifest?.fields ?? [],
     };
   });
 }
 
+/** `typed`, a folder Add plugin… names, as a full path: the home folder in place of a leading `~`; null for a relative path. */
+function folderOf(home: string, typed: string): string | null {
+  const folder = /^~([\\/]|$)/.test(typed) ? join(home, typed.slice(1)) : typed;
+
+  return isAbsolute(folder) ? resolve(folder) : null;
+}
+
+/** Whether a file system entry is at `path`, a link that leads nowhere included. */
+const taken = (path: string): boolean => {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Whether `path` leads to `folder`, through any links. */
+const leadsTo = (path: string, folder: string): boolean => {
+  try {
+    return realpathSync(path) === realpathSync(folder);
+  } catch {
+    return false;
+  }
+};
+
+const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * Add plugin…'s look at the folder `typed`, its manifest read as data and nothing imported: the plugin as Settings › Plugins lists it, the
+ * `~` path settings.json names it by, and whether Add makes `~/volant-plugins/<id>` lead to a folder outside the home folder; or why not.
+ */
+export function inspectFolder(home: string, typed: string): { plugin: PluginInfo; path: string; link: boolean } | { error: string } {
+  const folder = folderOf(home, typed.trim());
+
+  if (folder === null) {
+    return { error: "Type the plugin folder's full path, or one that starts with ~." };
+  }
+
+  const read = readManifest(folder, typed.trim());
+
+  if ('error' in read) {
+    return { error: sentence(read.error) };
+  }
+
+  const { manifest, warnings } = read;
+  const within = relative(home, folder);
+  const link = within === '' || within.startsWith('..') || isAbsolute(within);
+  const linked = join(home, 'volant-plugins', manifest.id);
+
+  if (link && taken(linked) && !leadsTo(linked, folder)) {
+    return { error: `~/volant-plugins/${manifest.id} is another folder. Move or rename it, or add the plugin from there.` };
+  }
+
+  return {
+    plugin: { id: manifest.id, name: manifest.name, version: manifest.version, off: false, adds: addsOf(manifest, null), problem: warnings.map(sentence).join(' ') || null, fields: manifest.fields ?? [] },
+    path: link ? `~/volant-plugins/${manifest.id}` : `~/${within.replaceAll('\\', '/')}`,
+    link,
+  };
+}
+
+/** Makes `~/volant-plugins/<id>` a junction (a symbolic link outside Windows) to `typed`'s folder, or keeps one that leads there; its `~` path, or why not. */
+export function linkFolder(home: string, typed: string, id: string): { path: string } | { error: string } {
+  const folder = folderOf(home, typed.trim());
+  const linked = join(home, 'volant-plugins', id);
+
+  if (folder === null || !PLUGIN_ID.test(id)) {
+    return { error: 'Name the plugin folder by its full path, and the plugin by its ID.' };
+  }
+
+  if (taken(linked)) {
+    return leadsTo(linked, folder) ? { path: `~/volant-plugins/${id}` } : { error: `~/volant-plugins/${id} is another folder. Move or rename it, or add the plugin from there.` };
+  }
+
+  try {
+    mkdirSync(dirname(linked), { recursive: true });
+    symlinkSync(folder, linked, 'junction');
+  } catch (error) {
+    return { error: `~/volant-plugins/${id} was not made: ${(error as Error).message}` };
+  }
+
+  return { path: `~/volant-plugins/${id}` };
+}
+
 export interface PluginRoutesDeps {
   /** The plugins in force. */
   plugins(): PluginSet;
-  host: Pick<PluginHost, 'call'>;
+  host: Pick<PluginHost, 'call' | 'error'>;
   /** The projects the page that holds `key` shows (`PageScopes.projectsOf`). */
   projectsOf(key: string): readonly string[];
+  /** The home folder, which a plugin's `~` path starts at. */
+  home: string;
+  /** Puts settings.json in force now, each changed server module imported anew, and answers once the plugins run, with why the file was refused, or null. */
+  reload(): Promise<string | null>;
 }
 
-export function pluginRoutes({ plugins, host, projectsOf }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload }: PluginRoutesDeps): RouteHandler[] {
   return [
+    handleRoute(PLUGIN_INSPECT, async ({ folder }) => {
+      const found = inspectFolder(home, folder);
+
+      return 'error' in found ? { status: 409, body: { error: found.error } } : { status: 200, body: found };
+    }),
+    handleRoute(PLUGIN_LINK, async ({ folder, id }) => {
+      const linked = linkFolder(home, folder, id);
+
+      return 'error' in linked ? { status: 409, body: { error: linked.error } } : { status: 200, body: linked };
+    }),
+    handleRoute(PLUGIN_RELOAD, async () => {
+      const refused = await reload();
+
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
+    }),
     handlePageArtifact(PLUGIN_FILE, (name) => pluginFile(plugins(), name)),
     handleRoute(PLUGIN_CALL, async ({ plugin, route, input }, { key, remote }) => {
       const answer = await host.call(plugin, route, input, { projects: projectsOf(key), local: !remote });

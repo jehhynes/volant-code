@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,7 +6,7 @@ import { registry } from '@volant/shared/registry';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { Result, Schema } from '@volant/shared/routes/schema';
 import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@volant/domain/contract/source';
-import { PLUGIN_ID } from '@volant/domain/settings/settings';
+import { PLUGIN_ID, PLUGIN_RESERVED_KEYS } from '@volant/domain/settings/settings';
 import type { PluginEntry, SourceSettings } from '@volant/domain/settings/settings';
 import { PLUGIN_PROTOCOL } from '@volant/domain/contract/plugin';
 import type { PluginManifest, PluginModule } from '@volant/domain/contract/plugin';
@@ -136,6 +136,10 @@ export interface LoadedPlugin {
   readonly settings: Record<string, unknown> | null;
   /** Why it does not run, or null. */
   readonly error: string | null;
+  /** Why it loads nothing though nothing is wrong, as a sentence: it is off, or its module was not imported for a check of a draft; else null. */
+  readonly waits?: string;
+  /** What its manifest holds that this Volant Code does not read. */
+  readonly warnings?: readonly string[];
 }
 
 /** The plugins one settings file names, the source kinds the built-ins and they add, and each plugin's problems, at its own path. */
@@ -144,6 +148,8 @@ export interface PluginSet {
   all(): SourcePlugin[];
   plugins: readonly LoadedPlugin[];
   errors: Issue[];
+  /** Each plugin's {@link LoadedPlugin.waits}, so a source of a kind it would add is a warning that says why. */
+  waits: string[];
 }
 
 export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonly SourcePlugin[] = [], issues: readonly Issue[] = []): PluginSet {
@@ -159,6 +165,10 @@ export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonl
       warn(entry.id, entry.error);
     }
 
+    for (const warning of entry.warnings ?? []) {
+      warn(entry.id, warning);
+    }
+
     for (const plugin of entry.module?.sources ?? []) {
       if (kinds.get(plugin.kind) !== undefined) {
         warn(entry.id, `another plugin has kind ${plugin.kind}.`);
@@ -171,11 +181,21 @@ export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonl
     }
   }
 
-  return { get: (kind) => kinds.get(kind), all: () => kinds.all().map(([, plugin]) => plugin), plugins: loaded, errors };
+  return { get: (kind) => kinds.get(kind), all: () => kinds.all().map(([, plugin]) => plugin), plugins: loaded, errors, waits: loaded.flatMap((entry) => entry.waits ?? []) };
 }
 
 /** The manifest's file in a plugin's folder. */
 export const MANIFEST = 'volant-plugin.json';
+
+/** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
+const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'protocol', 'server', 'ui', 'fields', 'routes', 'app'];
+
+/** A warning for each key of `manifest` this Volant Code does not read. */
+export function unknownManifestKeys(manifest: object): string[] {
+  return Object.keys(manifest)
+    .filter((key) => !MANIFEST_KEYS.includes(key))
+    .map((key) => `${MANIFEST} has ${key}, which this Volant Code does not know; update Volant Code.`);
+}
 
 /** Whether `path`, relative to a plugin's folder, stays inside `folder`, also relative to it. */
 const inside = (folder: string, path: string): boolean => {
@@ -207,8 +227,8 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
     return { error: `${MANIFEST}'s server and ui must name a file and a folder inside the plugin's folder.` };
   }
 
-  if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every(isField) || manifest.fields.some((field) => field.key === 'path' || field.key.includes('.')))) {
-    return { error: `${MANIFEST}'s fields must list fields as a source kind's do, each keyed by one plain key other than path.` };
+  if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every(isField) || manifest.fields.some((field) => PLUGIN_RESERVED_KEYS.includes(field.key) || field.key.includes('.')))) {
+    return { error: `${MANIFEST}'s fields must list fields as a source kind's do, each keyed by one plain key other than ${PLUGIN_RESERVED_KEYS.join(', ')}.` };
   }
 
   const routes = manifest.routes;
@@ -289,12 +309,40 @@ function pluginSettings(entry: PluginEntry, manifest: PluginManifest, module: Pl
   return 'issues' in parsed ? parsed : { value: parsed.value as Record<string, unknown> };
 }
 
+/** The manifest in `folder`, which settings name `shown`, read as data, with a warning for each key this Volant Code does not read; or why it is refused. */
+export function readManifest(folder: string, shown: string): { manifest: PluginManifest; warnings: string[] } | { error: string } {
+  if (!existsSync(folder)) {
+    return { error: `its folder ${shown} is missing.` };
+  }
+
+  let text: string;
+
+  try {
+    text = readFileSync(join(folder, MANIFEST), 'utf8');
+  } catch {
+    return { error: `no ${MANIFEST} at ${shown}.` };
+  }
+
+  let value: unknown;
+
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    return { error: `${MANIFEST} is not valid JSON: ${(error as Error).message}` };
+  }
+
+  const parsed = parseManifest(value, folder);
+
+  return 'error' in parsed ? parsed : { manifest: parsed.value, warnings: unknownManifestKeys(parsed.value) };
+}
+
 /**
- * Loads the plugins the `plugins` setting names, each from its folder: its manifest, read at each load, and its server module, imported once per
- * file, so a changed build loads when the server restarts. `current` is the set of the settings in force.
+ * Loads the plugins the `plugins` setting names, each from its folder: its manifest, read at each load, and its server module, imported once,
+ * and again by Settings' Reload once its file changed. Node keeps each earlier import in memory. `current` is the set of the settings in force.
  */
 export class PluginRegistry {
-  private readonly modules = new Map<string, Result<PluginModule>>();
+  /** Each server module imported, by its file, with the modification time it was imported at. */
+  private readonly modules = new Map<string, { mtime: number; module: PluginModule }>();
   current: PluginSet;
 
   constructor(
@@ -334,13 +382,32 @@ export class PluginRegistry {
     return plugin === undefined ? undefined : { label: plugin.label, ...(plugin.icon === undefined ? {} : { icon: plugin.icon }) };
   }
 
-  /** The set `entries` names, importing each server module not imported yet. */
-  async resolve(entries: readonly PluginEntry[]): Promise<PluginSet> {
+  /** The set `entries` names, importing each server module not imported yet, and with `rebuilt` (Settings' Reload) each one changed since. */
+  resolve(entries: readonly PluginEntry[], rebuilt = false): Promise<PluginSet> {
+    return this.resolveWith(entries, rebuilt ? 'rebuilt' : 'new');
+  }
+
+  /**
+   * The set `entries` names, a draft's, read as data: nothing is imported, a plugin in force from the same folder keeps its module, and any
+   * other plugin, new, turned on or moved, waits for the save that puts it in force.
+   */
+  check(entries: readonly PluginEntry[]): Promise<PluginSet> {
+    return this.resolveWith(entries, 'none');
+  }
+
+  /** Resolves `entries` and puts that set in force. */
+  async use(entries: readonly PluginEntry[]): Promise<PluginSet> {
+    this.current = await this.resolve(entries);
+
+    return this.current;
+  }
+
+  private async resolveWith(entries: readonly PluginEntry[], imports: 'none' | 'new' | 'rebuilt'): Promise<PluginSet> {
     const loaded: LoadedPlugin[] = [];
     const issues: Issue[] = [];
 
     for (const entry of entries) {
-      const plugin = await this.load(entry);
+      const plugin = await this.load(entry, imports);
 
       if (plugin.manifest !== null && plugin.error === null) {
         const settings = pluginSettings(entry, plugin.manifest, plugin.module);
@@ -355,59 +422,65 @@ export class PluginRegistry {
     return pluginSet(loaded, this.initial, issues);
   }
 
-  /** Resolves `entries` and puts that set in force. */
-  async use(entries: readonly PluginEntry[]): Promise<PluginSet> {
-    this.current = await this.resolve(entries);
-
-    return this.current;
-  }
-
-  private async load(entry: PluginEntry): Promise<LoadedPlugin> {
+  private async load(entry: PluginEntry, imports: 'none' | 'new' | 'rebuilt'): Promise<LoadedPlugin> {
     const folder = join(this.home, entry.path.slice(1));
     const failed = (error: string, manifest: PluginManifest | null = null): LoadedPlugin => ({ id: entry.id, folder, manifest, module: null, settings: null, error });
-    let text: string;
+    const read = readManifest(folder, entry.path);
 
-    try {
-      text = readFileSync(join(folder, MANIFEST), 'utf8');
-    } catch {
-      return failed(`no ${MANIFEST} at ${entry.path}.`);
+    if ('error' in read) {
+      return failed(read.error);
     }
 
-    let parsed: Result<PluginManifest>;
-
-    try {
-      parsed = parseManifest(JSON.parse(text), folder);
-    } catch (error) {
-      parsed = { error: `${MANIFEST} is not valid JSON: ${(error as Error).message}` };
-    }
-
-    if ('error' in parsed) {
-      return failed(parsed.error);
-    }
-
-    const manifest = parsed.value;
+    const { manifest, warnings } = read;
+    const plugin = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings };
 
     if (manifest.id !== entry.id) {
       return failed(`the plugin at ${entry.path} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
     }
 
+    if (entry.off === true) {
+      return { ...plugin, waits: `The ${manifest.name} plugin is off.` };
+    }
+
     if (manifest.server === undefined) {
-      return { id: entry.id, folder, manifest, module: null, settings: null, error: null };
+      return plugin;
     }
 
     const file = resolve(folder, manifest.server);
-    const module = this.modules.get(file) ?? (await this.importServer(file));
+    let mtime: number;
 
-    if ('value' in module) {
-      this.modules.set(file, module);
+    try {
+      mtime = statSync(file).mtimeMs;
+    } catch {
+      return failed(`its server module ${manifest.server} is missing.`, manifest);
     }
 
-    return 'error' in module ? failed(module.error, manifest) : { id: entry.id, folder, manifest, module: module.value, settings: null, error: null };
+    if (imports === 'none') {
+      const running = this.current.plugins.find((one) => one.id === entry.id && one.folder === folder && one.module !== null);
+
+      return running === undefined ? { ...plugin, waits: `The ${manifest.name} plugin loads when settings are saved.` } : { ...plugin, module: running.module };
+    }
+
+    const cached = this.modules.get(file);
+
+    if (cached !== undefined && (cached.mtime === mtime || imports === 'new')) {
+      return { ...plugin, module: cached.module };
+    }
+
+    const module = await this.importServer(file, mtime);
+
+    if ('error' in module) {
+      return failed(module.error, manifest);
+    }
+
+    this.modules.set(file, { mtime, module: module.value });
+    return { ...plugin, module: module.value };
   }
 
-  private async importServer(file: string): Promise<Result<PluginModule>> {
+  private async importServer(file: string, mtime: number): Promise<Result<PluginModule>> {
     try {
-      return parseModule(((await this.importModule(pathToFileURL(file).href)) as { default?: unknown }).default);
+      // Node imports a URL once, so a new query imports the rebuilt file.
+      return parseModule(((await this.importModule(`${pathToFileURL(file).href}?build=${mtime}`)) as { default?: unknown }).default);
     } catch (error) {
       // Node names the importing file, the server's own bundle, which says nothing of the plugin.
       return { error: `its server module could not be loaded: ${(error as Error).message.replace(/ imported from .*$/s, '')}` };
@@ -447,5 +520,5 @@ export function parseOptions(parse: (options: Record<string, unknown>) => unknow
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */
 export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
-  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors.map((issue) => issue.message)].join(' ');
+  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors.map((issue) => issue.message), ...plugins.waits].join(' ');
 }

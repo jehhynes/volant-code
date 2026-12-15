@@ -17,10 +17,12 @@
     & > .bottom-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   }
 }
-/* Settings › Plugins: a row per plugin, the whole row opening its page, as a navigation row does. */
-.settings-row.plugin-row { width: 100%; border: none; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+/* Settings › Plugins: a row per plugin, the row but its On switch opening its page, as a navigation row does. */
+.plugin-item { display: flex; align-items: center;
   & + & { border-top: 1px solid var(--vc-border); }
+}
+.settings-row.plugin-row { flex: 1; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: var(--vc-target, auto);
+  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
 }
 .plugin-row-end { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); color: var(--vc-muted); }
 .plugin-row-problem { color: var(--vc-warning); }

@@ -122,38 +122,64 @@ export class ConfigService {
     this.watcher?.close();
   }
 
+  /** Each explicit reload waits for the one before, so two never supersede each other. */
+  private explicit: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Reads settings.json now, imports the plugins it names that are new, and with `rebuilt` (Settings' Reload) each whose module changed, and puts
+   * both in force; answers once a read applied, with why the file was refused, or null.
+   */
+  reloadNow(rebuilt = false): Promise<string | null> {
+    const next = this.explicit.then(async () => {
+      // A change the watcher tells of meanwhile supersedes this read, so the file is read again until a read applies.
+      for (;;) {
+        clearTimeout(this.pending);
+        const generation = ++this.reloads;
+
+        await this.reloadFile(generation, rebuilt);
+
+        if (generation === this.reloads || this.stopped) return this.config.settingsError;
+      }
+    });
+
+    this.explicit = next.catch(() => undefined);
+    return next;
+  }
+
   private reload(): void {
     clearTimeout(this.pending);
     const generation = ++this.reloads;
-    this.pending = setTimeout(async () => {
-      // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
-      const read = readSettingsText(this.deps.configDir);
-      const paths = filePluginEntries(read, this.deps.harnesses);
-      const resolved = paths === null ? this.deps.plugins.current : await this.deps.plugins.resolve(paths);
+    this.pending = setTimeout(() => void this.reloadFile(generation, false), RELOAD_DEBOUNCE_MS);
+  }
 
-      // The file changed while the plugins were imported; the change's own reload applies the newer file.
-      if (generation !== this.reloads || this.stopped) {
-        return;
-      }
+  private async reloadFile(generation: number, rebuilt: boolean): Promise<void> {
+    // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
+    const read = readSettingsText(this.deps.configDir);
+    const paths = filePluginEntries(read, this.deps.harnesses);
+    const resolved = paths === null ? this.deps.plugins.current : await this.deps.plugins.resolve(paths, rebuilt);
 
-      // The watcher can tell of a change only after the import ends, or not at all, so the file is read again, and a newer text is reloaded
-      // here; a read that fails is no evidence of a change.
-      const again = readSettingsText(this.deps.configDir);
+    // The file changed while the plugins were imported; the change's own reload applies the newer file.
+    if (generation !== this.reloads || this.stopped) {
+      return;
+    }
 
-      if ('text' in read && 'text' in again && again.text !== read.text) {
-        this.reload();
-        return;
-      }
+    // The watcher can tell of a change only after the import ends, or not at all, so the file is read again, and a newer text is reloaded
+    // here; a read that fails is no evidence of a change.
+    const again = readSettingsText(this.deps.configDir);
 
-      const next = load(this.deps, read, this.config, resolved);
+    if ('text' in read && 'text' in again && again.text !== read.text) {
+      this.reload();
+      return;
+    }
 
-      // A rejected file keeps the settings in force, and with them their plugins.
-      if (next.settingsError === null) {
-        this.deps.plugins.current = resolved;
-      }
+    const next = load(this.deps, read, this.config, resolved);
 
-      this.apply(next);
-    }, RELOAD_DEBOUNCE_MS);
+    // A rejected file keeps the settings in force, and with them their plugins.
+    if (next.settingsError === null) {
+      this.deps.plugins.current = resolved;
+    }
+
+    this.apply(next);
   }
 
   private logWarnings(): void {

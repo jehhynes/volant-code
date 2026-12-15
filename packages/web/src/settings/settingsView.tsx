@@ -19,7 +19,7 @@ import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
 import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView } from './pages/theme.js';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
-import { PluginsBlock } from './pages/plugins.js';
+import { type PluginAdd, type PluginAddAction, PluginAddView, PluginsBlock } from './pages/plugins.js';
 import { EnvironmentBlock } from './pages/environmentRow.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
@@ -36,7 +36,7 @@ import { HelpTip } from './helpTip.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
-type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean };
+type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-plugin'; id: string; name: string };
 
 /** What Settings shows besides the editor's state: whether it is open, which half a phone shows, and what the operator opened. */
 export interface View {
@@ -67,6 +67,8 @@ export interface View {
   themeError: Record<BackgroundScheme, string | null>;
   /** Import VS Code theme… or Remove…'s question, while open. */
   themeDialog: ThemeDialog | null;
+  /** Add plugin…, while open. */
+  pluginAdd: PluginAdd | null;
   /** The machine of the page's own environment, which Sessions' This environment row shows, and why its icon was not kept; null outside the page. */
   machine: (() => Machine) | null;
   machineError: string | null;
@@ -85,7 +87,7 @@ export interface Handlers {
   editName(part: NamePart, text: string): void;
   save(): void;
   discard(): void;
-  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'sign-out'): void;
+  answer(choice: 'save' | 'discard' | 'keep' | 'delete' | 'rename' | 'remove-project' | 'remove-plugin' | 'sign-out'): void;
   /** The new key typed in Rename key's dialog. */
   renameTyped(text: string): void;
   /** Settings' project picker: Settings edits this project. */
@@ -135,6 +137,10 @@ export interface Handlers {
   removeTheme(scheme: BackgroundScheme, theme: ThemeView): void;
   /** A theme dialog's control. */
   themeDialog(action: ThemeDialogAction): void;
+  /** Add plugin…'s controls. */
+  pluginAdd(action: PluginAddAction): void;
+  /** A plugin's On switch, which sets `plugins.<id>.off` in the draft. */
+  pluginOn(id: string, on: boolean): void;
   /** Detects every harness again, or only `harness`, and shows the result. */
   checkHarnesses(harness?: string): void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
@@ -323,7 +329,7 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
 
 /** Settings confirmation modal (`AskDialog`) rendered into `#settings` above the panes. */
 export function renderSettingsAsk(view: View, on: Handlers): VNode | null {
-  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : view.themeDialog !== null ? <ThemeDialogView dialog={view.themeDialog} on={on.themeDialog} /> : null;
+  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : view.themeDialog !== null ? <ThemeDialogView dialog={view.themeDialog} on={on.themeDialog} /> : view.pluginAdd !== null ? <PluginAddView dialog={view.pluginAdd} on={on.pluginAdd} /> : null;
 }
 
 /** Settings standalone dialog (used by unit tests without the page shell): header, navigation and page side by side, and bar under both. */
@@ -705,6 +711,14 @@ function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
     return (
       <Confirm title={`Remove project ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="remove-project-confirm" danger busy={ask.busy} error={ask.error} onGo={() => on.answer('remove-project')} onKeep={() => on.answer('keep')}>
         <p class="dialog-detail">Removes it from settings.json on this environment; its done work stays stored.{ask.saves ? ' Your other changes are saved first.' : ''}</p>
+      </Confirm>
+    );
+  }
+
+  if (ask.kind === 'remove-plugin') {
+    return (
+      <Confirm title={`Remove ${ask.name}?`} titleId="settings-ask-title" backdrop="settings-ask" go="Remove" action="remove-plugin-confirm" danger onGo={() => on.answer('remove-plugin')} onKeep={() => on.answer('keep')}>
+        <p class="dialog-detail">Removes it and its settings from settings.json when you save; its folder stays.</p>
       </Confirm>
     );
   }

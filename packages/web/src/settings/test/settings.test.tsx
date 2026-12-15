@@ -2145,4 +2145,126 @@ describe('Settings on the web page', () => {
     await settle();
     expect(named('page-settings-save').map((one) => (one.body['value'] as { web?: unknown }).web)).toEqual([{ appearance: { scheme: 'dark' } }]);
   });
+
+  describe('Settings › Plugins', () => {
+    const weekLog = { id: 'week-log', name: 'Week log', version: '1.0.0', off: false, adds: ['Server module server.mjs'], problem: null, fields: [] };
+    const notes = { id: 'notes', name: 'Notes', version: '2.0.0', off: false, adds: ['App'], problem: null, fields: [] };
+    const saved = { sessions: { nodePath: 'node' }, plugins: { notes: { path: '~/volant-plugins/notes' } } };
+
+    beforeEach(() => {
+      answers['page-settings-read'] = { status: 200, body: config(saved, { plugins: [notes] }) };
+    });
+
+    it("adds a plugin from its folder: reads it as data, asks with what its server code can do, links a folder outside the home folder, and puts it in the draft", async () => {
+      await opened(true, 'plugins');
+      answers['plugin-inspect'] = { status: 200, body: { plugin: weekLog, path: '~/volant-plugins/week-log', link: true } };
+      answers['plugin-link'] = { status: 200, body: { path: '~/volant-plugins/week-log' } };
+
+      button('Add plugin…').click();
+      await settle();
+      const folder = host.querySelector<HTMLInputElement>('#settings-plugin-folder')!;
+
+      folder.value = 'D:/code/week-log';
+      folder.dispatchEvent(new Event('input', { bubbles: true }));
+      button('Next').click();
+      await settle();
+      expect(named('plugin-inspect').map((one) => one.body)).toEqual([{ folder: 'D:/code/week-log' }]);
+      expect(host.querySelector('.settings-ask')?.textContent).toContain("Its server code runs with your account's access on this computer.");
+      expect(named('plugin-link')).toEqual([]);
+
+      button('Add').click();
+      await settle(CHECK_DELAY_MS);
+      expect(named('plugin-link').map((one) => one.body)).toEqual([{ folder: 'D:/code/week-log', id: 'week-log' }]);
+      expect(host.querySelector('.settings-ask')).toBeNull();
+      expect(texts('.settings-note')).toContain('It loads when you save.');
+      expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log' } } });
+
+      // A read as the window gets the focus keeps it, though the server lists only the saved plugins.
+      window.dispatchEvent(new Event('focus'));
+      await settle();
+      expect(texts('.settings-nav-entry')).toContain('Week log');
+      expect(texts('.settings-note')).toContain('It loads when you save.');
+
+      // A save the server could not put in force says why.
+      answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2', problem: 'settings.json was saved, but it did not take effect: plugins.week-log: another plugin has kind forum.' } };
+      button('Save').click();
+      await settle();
+      expect(host.querySelector('.settings-bar')?.textContent).toContain('it did not take effect: plugins.week-log: another plugin has kind forum.');
+    });
+
+    it('refuses a folder the server cannot read, and a plugin the draft already names', async () => {
+      await opened(true, 'plugins');
+      answers['plugin-inspect'] = { status: 409, body: { error: 'No volant-plugin.json at D:/code.' } };
+      button('Add plugin…').click();
+      await settle();
+      const folder = host.querySelector<HTMLInputElement>('#settings-plugin-folder')!;
+
+      folder.value = 'D:/code';
+      folder.dispatchEvent(new Event('input', { bubbles: true }));
+      button('Next').click();
+      await settle();
+      expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('No volant-plugin.json at D:/code.');
+
+      answers['plugin-inspect'] = { status: 200, body: { plugin: notes, path: '~/volant-plugins/notes', link: false } };
+      button('Next').click();
+      await settle();
+      expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('settings.json already names the plugin notes.');
+    });
+
+    it('refuses to add a plugin whose removal is not saved yet, since its saved folder could load the new one', async () => {
+      await opened(true, 'plugin:notes');
+      button('Remove…').click();
+      await settle();
+      buttonIn('.settings-ask', 'Remove').click();
+      await settle();
+      answers['plugin-inspect'] = { status: 200, body: { plugin: notes, path: '~/volant-plugins/notes', link: true } };
+      button('Add plugin…').click();
+      await settle();
+      const folder = host.querySelector<HTMLInputElement>('#settings-plugin-folder')!;
+
+      folder.value = 'D:/code/notes';
+      folder.dispatchEvent(new Event('input', { bubbles: true }));
+      button('Next').click();
+      await settle();
+      expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('settings.json still names the plugin notes; save its removal first.');
+    });
+
+    it("turns a plugin off in the draft with its switch, removes it after asking, and reloads the plugins from its page", async () => {
+      await opened(true, 'plugins');
+      host.querySelector<HTMLInputElement>('.plugin-item[data-plugin="notes"] input[role="switch"]')!.click();
+      await settle(CHECK_DELAY_MS);
+      expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ ...saved, plugins: { notes: { path: '~/volant-plugins/notes', off: true } } });
+      expect(host.querySelector('.plugin-item[data-plugin="notes"] .plugin-row-end')?.textContent).toContain('Off');
+
+      host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="notes"] .plugin-row')!.click();
+      await settle();
+      answers['plugin-reload'] = { status: 200, body: { plugins: [{ ...notes, problem: 'its create failed: boom' }], problem: null } };
+      button('Reload').click();
+      await settle();
+      expect(named('plugin-reload')).toHaveLength(1);
+      expect(texts('.settings-note')).toContain('Its create failed: boom');
+
+      button('Remove…').click();
+      await settle();
+      expect(host.querySelector('.settings-ask')?.textContent).toContain('its folder stays');
+      buttonIn('.settings-ask', 'Remove').click();
+      await settle(CHECK_DELAY_MS);
+      expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ sessions: { nodePath: 'node' }, plugins: {} });
+      expect(host.querySelector('.plugin-item')).toBeNull();
+    });
+
+    it('shows a paired device the plugins as the server runs them, with no Add plugin…, switch, Reload or Remove…', async () => {
+      // A paired device reads only the plugins' own keys, so not their paths or off.
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...notes, off: true }] }) };
+      await opened(false, 'plugins');
+      expect(host.querySelector('.plugin-item[data-plugin="notes"] .plugin-row-end')?.textContent).toContain('Off');
+      expect(host.querySelector('.plugin-item[data-plugin="notes"]')).not.toBeNull();
+      expect(host.querySelector('.plugin-item input[role="switch"]')).toBeNull();
+      expect(button('Add plugin…')).toBeUndefined();
+      host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="notes"] .plugin-row')!.click();
+      await settle();
+      expect([button('Reload'), button('Remove…')]).toEqual([undefined, undefined]);
+      expect(texts('.settings-note')).not.toContain('It loads when you save.');
+    });
+  });
 });

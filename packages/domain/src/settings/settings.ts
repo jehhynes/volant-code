@@ -194,10 +194,12 @@ export function absolutePath(path: string): boolean {
   return /^([A-Za-z]:[\\/]|[\\/])/.test(path);
 }
 
-/** A plugin settings.json names under `plugins`: its ID, its folder, starting with `~`, and its own keys. */
+/** A plugin settings.json names under `plugins`: its ID, its folder, starting with `~`, whether it is off, and its own keys. */
 export interface PluginEntry {
   id: string;
   path: string;
+  /** Turned off in Settings › Plugins: its manifest is read, and nothing of it loads. */
+  off?: true;
   options: Record<string, unknown>;
 }
 
@@ -1019,8 +1021,11 @@ function parseExplorerFolders(read: Reader, value: unknown, path: string): strin
 /** A plugin's ID: lowercase letters, digits and hyphens. */
 export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
 
+/** The keys under `plugins.<id>` that Volant Code reads, which no plugin's own field may take; `release` is kept for release pins. */
+export const PLUGIN_RESERVED_KEYS: readonly string[] = ['path', 'off', 'release'];
+
 /**
- * `plugins`: a map of plugin IDs to `{ path, ...its own keys }`, `path` a folder starting with `~`, since several computers share the file. A
+ * `plugins`: a map of plugin IDs to `{ path, off?, ...its own keys }`, `path` a folder starting with `~`, since several computers share the file. A
  * plugin's problem warns on that plugin and leaves it out, never rejecting the file; so does the list of module paths of earlier builds.
  */
 function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
@@ -1053,9 +1058,14 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
       return [];
     }
 
-    const { path: _path, ...options } = entry as Json;
+    const { path: _path, off, release: _release, ...options } = entry as Json;
 
-    return [{ id, path: folder, options }];
+    if (off !== undefined && typeof off !== 'boolean') {
+      read.warn(`${path}.off`, `${path}.off must be true or false.`);
+      return [];
+    }
+
+    return [{ id, path: folder, ...(off === true ? { off } : {}), options }];
   });
 }
 

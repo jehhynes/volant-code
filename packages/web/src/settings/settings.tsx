@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELOAD, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -19,6 +19,7 @@ import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
+import type { PluginAddAction } from './pages/plugins.js';
 import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
@@ -130,7 +131,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -382,7 +383,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // While a question is open, the editor behind it takes no focus or clicks.
       for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null);
+        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null);
       }
     }
 
@@ -494,7 +495,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       // Settings opens on the project's General page.
       state.page = generalPage(state);
     } else {
+      const before = state.config.plugins ?? [];
+
       state.refresh(config);
+      // A plugin Add plugin… put in the draft is not in the server's list until a save.
+      takePlugins(state, state.config.plugins ?? [], before);
     }
 
     // A read after a settings reload, the page's own save's or the server's, finds any harness the reload made Checking; `stale` waits for it.
@@ -655,6 +660,84 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       dialog.error = null;
     }
 
+    draw();
+  };
+
+  /** The plugins the server answered, keeping each of `before` it does not list, such as one Add plugin… put in the draft, as Add read it. */
+  const takePlugins = (current: EditorState, plugins: readonly PluginInfo[], before = current.config.plugins ?? []): void => {
+    current.config = { ...current.config, plugins: [...plugins, ...before.filter((one) => !plugins.some((loaded) => loaded.id === one.id))] };
+  };
+
+  /**
+   * Add plugin…: the folder typed, the server's look at it, which reads its manifest and imports nothing, then Add, which makes the link a folder
+   * outside the home folder needs and puts the plugin in the draft; the save loads it.
+   */
+  const pluginAdd = async (action: PluginAddAction): Promise<void> => {
+    const dialog = view.pluginAdd;
+
+    if (dialog === null || dialog.busy) return;
+    if (action.kind === 'close') {
+      view.pluginAdd = null;
+      draw();
+      focusLater(() => queryRoot.querySelector<HTMLElement>('[data-command="add-plugin"]'));
+      return;
+    }
+
+    dialog.error = null;
+    if (action.kind === 'folder') dialog.folder = action.text;
+    if (action.kind === 'back') dialog.found = null;
+    if (action.kind === 'folder' || action.kind === 'back' || (action.kind === 'next' && dialog.folder.trim() === '')) {
+      draw();
+      return;
+    }
+
+    dialog.busy = true;
+    draw();
+
+    if (action.kind === 'next') {
+      const answer = await call(deps.post, PLUGIN_INSPECT, { folder: dialog.folder.trim() });
+      const named = getAt(state?.value ?? undefined, 'plugins');
+      const saved = getAt(state?.config.settings.value, 'plugins');
+
+      if (view.pluginAdd !== dialog) return;
+      dialog.busy = false;
+      if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Volant Code did not read the folder.');
+      else if (isObject(named) && Object.hasOwn(named, answer.value.plugin.id)) dialog.error = `settings.json already names the plugin ${answer.value.plugin.id}.`;
+      // Its saved folder could be loaded from the new one before Save.
+      else if (isObject(saved) && Object.hasOwn(saved, answer.value.plugin.id)) dialog.error = `settings.json still names the plugin ${answer.value.plugin.id}; save its removal first.`;
+      else dialog.found = answer.value;
+      draw();
+      return;
+    }
+
+    const found = dialog.found!;
+    const linked = found.link ? await call(deps.post, PLUGIN_LINK, { folder: dialog.folder.trim(), id: found.plugin.id }) : { value: { path: found.path } };
+    const value = state?.value ?? null;
+
+    if (view.pluginAdd !== dialog) return;
+    dialog.busy = false;
+    if ('failed' in linked || value === null) {
+      dialog.error = 'failed' in linked ? String(linked.failed.body['error'] ?? 'The link was not made.') : 'settings.json holds no object to add the plugin to.';
+      draw();
+      return;
+    }
+
+    view.pluginAdd = null;
+    takePlugins(state!, [found.plugin]);
+    change(setAt(value, `plugins.${found.plugin.id}`, { path: linked.value.path }), `plugin:${found.plugin.id}`);
+  };
+
+  /** Reload on a plugin's page: the server reads settings.json again, imports each changed server module, and answers the plugins as they run. */
+  const reloadPlugins = async (): Promise<void> => {
+    const current = state;
+    const answer = await call(deps.post, PLUGIN_RELOAD, {});
+
+    if (state !== current || current === null) return;
+    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? 'The plugins were not reloaded.')];
+    else {
+      takePlugins(current, answer.value.plugins);
+      current.barErrors = answer.value.problem === null ? [] : [answer.value.problem];
+    }
     draw();
   };
 
@@ -984,6 +1067,21 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         change(withRepos(value, [...repoEntries(value), state!.inProject({ name: '', folder: '' })]), 'repos');
         focusLater(() => [...queryRoot.querySelectorAll<HTMLInputElement>('.settings-row.repo input')].at(-3) ?? null);
         break;
+      case 'add-plugin':
+        view.pluginAdd = { folder: '', found: null, busy: false, error: null };
+        draw();
+        break;
+      case 'reload-plugins':
+        void reloadPlugins();
+        break;
+      case 'remove-plugin': {
+        const id = pressed.argument!;
+
+        view.ask = { kind: 'remove-plugin', id, name: state!.config.plugins?.find((one) => one.id === id)?.name ?? id };
+        draw();
+        focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
+        break;
+      }
       case 'remove-repo':
         change(withRepos(value, repoEntries(value).filter((_entry, index) => String(index) !== pressed.argument)), 'repos');
         break;
@@ -1066,6 +1164,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     draw();
     await load();
+
+    // The file was written, but the server kept the settings before it, such as for a plugin's source kind that clashes with another's.
+    if (answer.value.problem !== undefined && state === current) {
+      current.barErrors = [answer.value.problem];
+      draw();
+    }
+
     return true;
   };
 
@@ -1355,6 +1460,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       draw();
     },
     themeDialog: (action) => void themeDialog(action),
+    pluginAdd: (action) => void pluginAdd(action),
+    pluginOn: (id, on) => {
+      const value = state?.value ?? null;
+
+      if (value !== null) {
+        state!.setDraft(setAt(value, `plugins.${id}.off`, on ? undefined : true));
+        edited();
+      }
+    },
     copyTheme: (scheme, id) => {
       view.themeError[scheme] = null;
       void deps.copyTheme?.(id).then((error) => {
@@ -1531,6 +1645,19 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       if (asked?.kind === 'sign-out') {
         if (choice === 'sign-out') {
           void devices({ act: () => call(deps.post, DEVICE_REVOKE, { id: asked.id }), failed: 'The device was not signed out.' });
+        } else {
+          draw();
+        }
+
+        return;
+      }
+
+      if (asked?.kind === 'remove-plugin') {
+        const value = state?.value ?? null;
+
+        if (choice === 'remove-plugin' && value !== null) {
+          // Its folder and any link to it stay; Discard restores the entry.
+          change(setAt(value, `plugins.${asked.id}`, undefined), 'plugins');
         } else {
           draw();
         }

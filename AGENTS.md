@@ -34,6 +34,7 @@ Use concise, direct wording everywhere in this repository (code, comments, promp
 | [product.md](docs/product.md) | Scoping features, settling product or UX questions, or naming concepts |
 | [architecture.md](docs/architecture.md) | Designing cross-package changes, adding extension points, or changing state ownership or contracts |
 | [testing.md](docs/testing.md) | Writing or debugging tests, adding fixtures, or running live acceptance or special checks |
+| [plugins.md](docs/plugins.md) | Writing a plugin, or changing the plugin manifest, module or frame contract |
 
 ## Verification
 

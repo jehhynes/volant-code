@@ -100,6 +100,7 @@ describe('source kinds’ own keys', () => {
 
     mkdirSync(join(temp.home, 'plugins', 'forum'), { recursive: true });
     writeFileSync(join(temp.home, 'plugins', 'forum', MANIFEST), JSON.stringify({ id: 'forum', name: 'Forum', version: '1.0.0', protocol: 1, server: 'server.js' }));
+    writeFileSync(join(temp.home, 'plugins', 'forum', 'server.js'), '');
     const plugins = await registry.use(value['plugins'] === undefined ? [] : [{ id: 'forum', path: '~/plugins/forum', options: {} }]);
 
     mkdirSync(dir, { recursive: true });

@@ -1,0 +1,78 @@
+# Writing a plugin
+
+A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes and one app, which is a frame in the page. Its server code runs inside the Volant Code server with your account's access, and nothing restricts it. Its frame runs in the page's sandbox and reaches only the routes it declares. See [product.md](product.md) (Plugins) for what the operator sees, and [architecture.md](architecture.md#extension-points-and-plugin-architecture) for how the server loads it.
+
+## Folder and manifest
+
+```json
+{
+  "id": "week-log",
+  "name": "Week log",
+  "version": "1.0.0",
+  "protocol": 1,
+  "server": "dist/index.mjs",
+  "ui": "ui",
+  "fields": [{ "key": "days", "label": "Days to show", "type": "integer", "default": 7, "min": 1, "max": 14 }],
+  "routes": { "summary": { "scope": "page" } },
+  "app": { "icon": { "codicon": "calendar" }, "entry": "ui/app.html" }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `id` | Lowercase letters, digits and hyphens. It is the key under `plugins` in settings.json and in every URL. |
+| `name`, `version` | Shown in Settings › Plugins. The version is free text. |
+| `protocol` | The plugin protocol, `1`. Volant Code refuses any other value with "update Volant Code" or "update the plugin". Keys added within protocol 1 are optional; an older Volant Code warns of a key it does not know. |
+| `server` | An ES module inside the folder, whose default export is a `PluginModule`. |
+| `ui` | A folder inside the plugin's folder that the frame's files are served from. |
+| `fields` | The plugin's own settings under `plugins.<id>`, drawn on its Settings page. Each field is declared as a source kind's: `key`, `label`, `type` (`text`, `integer`, `boolean`, `list`, `map`, `path` or `select`), and optional `help`, `hint`, `default`, `min`, `max`, `options` and `advanced`. `path`, `off` and `release` are reserved, and a key may not hold a dot. |
+| `routes` | The routes the frame calls, each `{ "scope": "page" }`. |
+| `app` | An icon-strip button whose view is the frame at `entry`, a file under `ui`. The icon is `{ "codicon": "<name>" }` or SVG data as a source kind's icon. |
+
+## Server module
+
+The module's default export is `{ sources?, create?, parse? }`:
+
+- `sources`: source kinds, each a `SourcePlugin` (`kind`, `label`, `settings: { fields, parse }`, `create`, and optional `icon`, `keyLabel` and `describe`). A source in settings.json whose `kind` names one is built with its `create`.
+- `parse(options)`: checks across the plugin's own keys that the field types cannot express. It answers `{ value, issues: [] }`, or `{ value: null, issues: [{ path, text }] }`.
+- `create(settings, { log })`: runs when the plugin loads, again after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown. `log.info`, `log.warn` and `log.error` write server log lines under the plugin's ID.
+
+A route is `async (input, call) => value`. `call.projects` names the calling page's projects, `call.workItems.list({ groups?, since? })` reads their work items, and `call.local` is true only for this computer's page. A paired device's page can call every route, so a route that should answer only this computer checks `call.local`. A route has 15 seconds to answer, and its answer must be JSON of at most 1,000,000 characters.
+
+The types come from `@volant/core`'s root entry. Depend on it as a types-only `file:` dependency on a Volant Code checkout's `packages/core`.
+
+## Frame
+
+The frame is `ui/<entry>`, in a sandbox with an opaque origin and a CSP that lets its scripts fetch nothing. It loads `_volant/ui.js` and `_volant/base.css` from beside its own files:
+
+```html
+<link rel="stylesheet" href="_volant/base.css" />
+<script src="_volant/ui.js"></script>
+<script>
+  volant.ready(async (context) => {
+    const summary = await volant.call('summary', {});
+    // …draw it…
+  });
+</script>
+```
+
+`window.volant` holds `ready(handler)`, `call(route, input)`, `open(target)` (a link or a work item, at the operator's press only), `copy(text)` and `on('context' | 'theme', handler)`. The context names the environment, the page's checked projects and whether the page has a phone's layout. `base.css` styles text, buttons and fields with the page's theme variables.
+
+## Development loop
+
+1. Build the server module into one file with its dependencies bundled, such as with esbuild. Only the entry file is imported again on Reload.
+2. In Settings › Plugins, choose Add plugin… and type the folder. Volant Code reads the manifest as data and shows what the plugin adds. A folder outside your home folder gets a link, `~/volant-plugins/<id>` (a junction on Windows), because settings.json names plugin folders under `~` so that environments sharing the file can each find theirs. Add puts the plugin in the draft, and Save loads it.
+3. After each build, press Reload on the plugin's page. The server imports the changed module again, without a restart, and makes its instance again. Node keeps each earlier import in memory until the server restarts.
+4. The On switch turns a plugin off on Save: its keys stay, nothing of it loads or is served, and its sources warn that it is off. Remove… takes it out of settings.json on Save; its folder and link stay.
+
+Settings checks a draft as data only. Until Save puts a new, moved or turned-on plugin in force, its module is not imported or run, and a source of a kind it adds shows a warning that the plugin loads when settings are saved. If the saved file then turns out invalid, such as for a source kind that clashes with another plugin's, Save says so and the settings before it stay in force. Only Reload imports a rebuilt module; a save, or a change to settings.json, keeps the build in force.
+
+Add plugin…, the On switch, Reload and Remove… are on this computer's page only, because they choose the code the server runs. A paired device shows the plugins and edits their own fields.
+
+## Testing
+
+Test the module's routes and source kinds with Vitest in the plugin's repository, importing the contract types from the checkout. Use recorded, scrubbed fixtures for anything the plugin fetches. For the frame, open the plugin's app on an isolated server (see [testing.md](testing.md#isolated-servers)).
+
+## Release
+
+Plugins load from local folders. Installing from a published release, with a pinned version and an archive Volant Code checks before it runs anything, comes later.
