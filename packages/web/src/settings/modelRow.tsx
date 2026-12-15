@@ -97,7 +97,8 @@ export interface ModelRowProps {
 /** A settings row holding a Model and harness selector, its warning when the chosen harness cannot run here, and its errors. */
 export function ModelRow({ state, label, help, path, value, base, bases, scope, errors, note, speeds = true, onChange }: ModelRowProps) {
   const id = inputId(path);
-  const harnesses = settingsHarnesses(state);
+  // Triage offers only the harnesses that triage.
+  const harnesses = settingsHarnesses(state).filter((one) => path !== 'triage.model' || state.config.noTriage?.includes(one.id) !== true);
   const harness = scope ?? value.harness ?? base?.harness;
   const warning = note ?? harnesses.find((one) => one.id === harness)?.warning ?? null;
 

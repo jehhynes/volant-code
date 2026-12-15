@@ -21,7 +21,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     }
   });
 
-  function setup(onDisk: Record<string, unknown>) {
+  function setup(onDisk: Record<string, unknown>, harnesses = BUILT_IN_HARNESSES) {
     const configDir = mkdtempSync(join(tmpdir(), 'volant-settings-routes-'));
 
     dirs.push(configDir);
@@ -32,7 +32,7 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     const setIcon = vi.fn();
     const routes = settingsRoutes({
       configDir,
-      harnesses: BUILT_IN_HARNESSES,
+      harnesses,
       plugins: { current: resolved, resolve },
       config: () => ({ settings: DEFAULT_SETTINGS, settingsError: null, settingsWarnings: [], playbooks: new Map(), playbookErrors: [] }),
       enabled: () => new Set(),
@@ -101,6 +101,12 @@ describe('settingsRoutes remote allowlist and plugin isolation', () => {
     expect(saved).toMatchObject({ status: 200, body: { saved: true } });
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith([{ id: 'approved', path: '~/approved', options: {} }]);
+  });
+
+  it('names the harnesses that do not triage, which Triage does not offer', async () => {
+    const { read } = setup({}, [...BUILT_IN_HARNESSES, ['other', { ...BUILT_IN_HARNESSES[1]![1], noTriage: 'Other does not triage.' }]]);
+
+    expect(SETTINGS_READ.response.parse((await read.answer({}, { key: 'p1', remote: false })).body)).toMatchObject({ value: { noTriage: ['other'] } });
   });
 
   it("gives this environment and the projects to this computer's page alone, and saves a project from it", async () => {

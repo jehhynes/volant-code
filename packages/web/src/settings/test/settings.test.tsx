@@ -1568,6 +1568,22 @@ describe('Settings on the web page', () => {
           expect(drafted('harnesses.codex.model')).toEqual({ follow: 'gpt' });
         });
 
+        it('leaves a harness that does not triage out of Triage’s selector only', async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { noTriage: ['codex'] }) };
+          answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
+          await opened();
+          await go('triage');
+          picker('triage.model')!.click();
+          await settle();
+
+          expect(host.querySelector('[data-path="triage.model"] [data-harness="codex"]')).toBeNull();
+          expect(host.querySelector('[data-path="triage.model"] .mp-row[data-model="claude-opus-5-5"]')).not.toBeNull();
+          await go('harnesses');
+          picker('models.default.harness')!.click();
+          await settle();
+          expect(host.querySelector('[data-path="models.default.harness"] .mp-tabs [data-harness="codex"]')).not.toBeNull();
+        });
+
         it("writes Triage's harness, model and effort from its selector", async () => {
           answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
           await opened();

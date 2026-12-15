@@ -37,6 +37,8 @@ export interface EditorConfig {
   harnessLabels: Readonly<Record<string, string>>;
   /** Each harness's settings, by ID. */
   harnessSettings: Readonly<Record<string, HarnessSettings>>;
+  /** The harnesses that do not triage, which Settings › Triage does not offer. */
+  noTriage?: readonly string[];
   templateVariables: readonly string[];
   sourceKinds: readonly string[];
   sourceLabels?: Readonly<Record<string, string>>;
@@ -151,6 +153,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     harnesses: strings(body['harnesses']),
     harnessLabels: record(body['harnessLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
     harnessSettings: record(body['harnessSettings'], harnessSettings),
+    noTriage: strings(body['noTriage']),
     templateVariables: strings(body['templateVariables']),
     sourceKinds: strings(body['sourceKinds']),
     sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),
