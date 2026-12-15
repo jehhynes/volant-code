@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import esbuild from 'esbuild';
-import { pageAssets } from './assets.mjs';
+import { pageAssets, pageThemes } from './assets.mjs';
 
 /**
  * The diff viewer: ES modules with code splitting in dist/diff, so each grammar and theme is a chunk of its own
@@ -64,13 +64,14 @@ const bundle = async (entry, define = {}) =>
     })
   ).outputFiles[0].text;
 const { PAGE_ASSETS, PAGE_SCRIPT_HASHES } = await pageAssets(bundle, diffBuild);
+const PAGE_THEMES = await pageThemes();
 
 mkdirSync('dist', { recursive: true });
 writeFileSync(
   'dist/index.js',
-  `/** The web page's files, by their name under /page/. Written by build.mjs. */\nexport const PAGE_ASSETS = ${JSON.stringify(PAGE_ASSETS)};\n/** The CSP sources of the page's inline scripts. */\nexport const PAGE_SCRIPT_HASHES = ${JSON.stringify(PAGE_SCRIPT_HASHES)};\n`,
+  `/** The web page's files, by their name under /page/. Written by build.mjs. */\nexport const PAGE_ASSETS = ${JSON.stringify(PAGE_ASSETS)};\n/** The CSP sources of the page's inline scripts. */\nexport const PAGE_SCRIPT_HASHES = ${JSON.stringify(PAGE_SCRIPT_HASHES)};\n/** The theme map and the bundled themes. */\nexport const PAGE_THEMES = ${JSON.stringify(PAGE_THEMES)};\n`,
 );
 writeFileSync(
   'dist/index.d.ts',
-  "/** The web page's files, by their name under /page/; a binary file's body is base64, an immutable one never changes under its name, and a shell file, the console's script or xterm.js's styles is served only under its `hashed` name, for good. */\nexport declare const PAGE_ASSETS: Record<string, { mime: string; body: string; base64: boolean; immutable?: boolean; hashed?: string }>;\n/** The CSP sources of the page's inline scripts. */\nexport declare const PAGE_SCRIPT_HASHES: string[];\n",
+  "/** The web page's files, by their name under /page/; a binary file's body is base64, an immutable one never changes under its name, and a shell file, the console's script or xterm.js's styles is served only under its `hashed` name, for good. */\nexport declare const PAGE_ASSETS: Record<string, { mime: string; body: string; base64: boolean; immutable?: boolean; hashed?: string }>;\n/** The CSP sources of the page's inline scripts. */\nexport declare const PAGE_SCRIPT_HASHES: string[];\n/** The theme map read from theme.css, and the bundled themes by ID, each a theme file with its token file (null for 2026's, the viewer's own). */\nexport declare const PAGE_THEMES: { map: import('@volant/domain/theme/themeMap').ThemeMap; presets: Record<string, { label: string; scheme: 'light' | 'dark'; css: string; tokens: string | null }> };\n",
 );

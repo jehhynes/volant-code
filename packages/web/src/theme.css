@@ -10,6 +10,10 @@
  * colours are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
  * Light's orange chart colour (#d18616) is 2.8:1 on white, under a mark's 3:1, so the light copy takes #A35F00.
  *
+ * The build reads the VS Code keys beside each variable, in order and up to any colon, into the theme adapter's map (domain theme/themeMap.ts):
+ * a variable with keys takes the first a VS Code theme sets, one written with var() follows the variables it names, and one with neither sits
+ * under a comment that starts "The page's own".
+ *
  * The accent family, the focus ring, the active tab line, buttons, badges, links, the progress bar and the menu's and terminal's selection, takes
  * Volant Code's cobalt in place of 2026's teal-blue (operator decision 2026-12-09): buttons and badges the icon gradient's deep end, #2F5EEA,
  * which keeps white text at 5.4:1, and in dark links, the focus ring and the tab line the lighter #7AA2FF, which keeps 7:1 on the side bar.
@@ -23,8 +27,8 @@
  * colour keeps --vc-warning and --vc-failed, which are chosen for a text's 4.5:1.
  */
 :root {
-  --vc-accent: #2F5EEA;
-  --vc-on-accent: #FFFFFF;
+  --vc-accent: #2F5EEA; /* button.background */
+  --vc-on-accent: #FFFFFF; /* button.foreground */
   --vc-accent-bright-dark: oklch(from var(--vc-accent) calc(l + 0.1843) calc(c * 0.6568) calc(h + 0.089));
   --vc-accent-message-dark: oklch(from var(--vc-accent) calc(l + 0.0404) calc(c * 0.9817) calc(h + 0.024));
   --vc-accent-line: light-dark(var(--vc-accent), rgb(from var(--vc-accent-bright-dark) r g b / calc(179 / 255)));
@@ -69,7 +73,7 @@
   --vc-button-hover: light-dark(oklch(from var(--vc-accent) calc(l - 0.0294) calc(c * 0.9606) calc(h + 0.02)), oklch(from var(--vc-accent) calc(l + 0.022) calc(c * 0.9857) calc(h - 0.163))); /* button.hoverBackground */
   --vc-button-secondary: transparent; /* button.secondaryBackground: an outline alone in both schemes */
   --vc-button-secondary-foreground: light-dark(#202020, #CCCCCC); /* button.secondaryForeground */
-  --vc-button-secondary-hover: var(--vc-toolbar-hover); /* button.secondaryHoverBackground; light's #F2F3F4 is 1.1:1 on the content */
+  --vc-button-secondary-hover: var(--vc-toolbar-hover); /* button.secondaryHoverBackground: light's #F2F3F4 is 1.1:1 on the content */
   --vc-badge: var(--vc-accent); /* badge.background, activityBarBadge.background */
   --vc-badge-foreground: var(--vc-on-accent); /* badge.foreground, activityBarBadge.foreground */
   --vc-link: light-dark(var(--vc-accent), var(--vc-accent-bright-dark)); /* textLink.foreground */
@@ -102,33 +106,26 @@
   --vc-scrollbar: light-dark(#646464C0, #A8A9AA85); /* scrollbarSlider.background */
   --vc-scrollbar-hover: light-dark(#646464D0, #A8A9AA90); /* scrollbarSlider.hoverBackground */
   --vc-scrollbar-active: light-dark(#646464E0, #A8A9AA9C); /* scrollbarSlider.activeBackground */
-  --vc-terminal-background: light-dark(#FFFFFF, #121314); /* terminal.background */
+  --vc-terminal-background: light-dark(#FFFFFF, #121314); /* terminal.background, editor.background */
   --vc-terminal-foreground: light-dark(#3B3B3B, #CCCCCC); /* terminal.foreground */
   --vc-terminal-cursor: light-dark(#202020, #BFBFBF); /* terminalCursor.foreground */
   --vc-terminal-selection: light-dark(#2F5EEA26, #3B6CF633); /* terminal.selectionBackground */
-  --vc-terminal-black: #000000; /* terminal.ansiBlack, and so on for each terminal.ansi* colour */
-  --vc-terminal-red: #CD3131;
-  --vc-terminal-green: light-dark(#107C10, #0DBC79);
-  --vc-terminal-yellow: light-dark(#949800, #E5E510);
-  --vc-terminal-blue: light-dark(#0451A5, #2472C8);
-  --vc-terminal-magenta: light-dark(#BC05BC, #BC3FBC);
-  --vc-terminal-cyan: light-dark(#0598BC, #11A8CD);
-  --vc-terminal-white: light-dark(#555555, #E5E5E5);
-  --vc-terminal-bright-black: #666666;
-  --vc-terminal-bright-red: #F14C4C;
-  --vc-terminal-bright-green: light-dark(#14CE14, #23D18B);
-  --vc-terminal-bright-yellow: light-dark(#B5BA00, #F5F543);
-  --vc-terminal-bright-blue: #3B8EEA;
-  --vc-terminal-bright-magenta: #D670D6;
-  --vc-terminal-bright-cyan: #29B8DB;
-  --vc-terminal-bright-white: light-dark(#A5A5A5, #E5E5E5);
-  --vc-status-warning: light-dark(#A37A00, #F2CC0C);
-  --vc-status-error: light-dark(#8F0A14, #F14C4C);
-  --vc-status-turn: light-dark(#005FB8, #3794FF);
-  /* A destructive confirm's button (modalFrame.tsx): white text on it is 5.5:1, 6.6:1 hovered. */
-  --vc-danger: light-dark(#B3261E, #C72E0F);
-  --vc-danger-hover: light-dark(#9C2018, #B02A0E);
-  --vc-danger-foreground: #FFFFFF;
+  --vc-terminal-black: #000000; /* terminal.ansiBlack */
+  --vc-terminal-red: #CD3131; /* terminal.ansiRed */
+  --vc-terminal-green: light-dark(#107C10, #0DBC79); /* terminal.ansiGreen */
+  --vc-terminal-yellow: light-dark(#949800, #E5E510); /* terminal.ansiYellow */
+  --vc-terminal-blue: light-dark(#0451A5, #2472C8); /* terminal.ansiBlue */
+  --vc-terminal-magenta: light-dark(#BC05BC, #BC3FBC); /* terminal.ansiMagenta */
+  --vc-terminal-cyan: light-dark(#0598BC, #11A8CD); /* terminal.ansiCyan */
+  --vc-terminal-white: light-dark(#555555, #E5E5E5); /* terminal.ansiWhite */
+  --vc-terminal-bright-black: #666666; /* terminal.ansiBrightBlack */
+  --vc-terminal-bright-red: #F14C4C; /* terminal.ansiBrightRed */
+  --vc-terminal-bright-green: light-dark(#14CE14, #23D18B); /* terminal.ansiBrightGreen */
+  --vc-terminal-bright-yellow: light-dark(#B5BA00, #F5F543); /* terminal.ansiBrightYellow */
+  --vc-terminal-bright-blue: #3B8EEA; /* terminal.ansiBrightBlue */
+  --vc-terminal-bright-magenta: #D670D6; /* terminal.ansiBrightMagenta */
+  --vc-terminal-bright-cyan: #29B8DB; /* terminal.ansiBrightCyan */
+  --vc-terminal-bright-white: light-dark(#A5A5A5, #E5E5E5); /* terminal.ansiBrightWhite */
   color-scheme: light dark;
 }
 :root[data-scheme="light"] { color-scheme: light; }
@@ -136,6 +133,9 @@
 
 /*
  * The page's own colours, which VS Code's themes have none for.
+ * - status-warning, status-error, status-turn: the row stripes' colours (the theme's head comment); the adapter places them for each VS Code
+ *   theme (domain theme/adapter.ts).
+ * - danger, danger-hover, danger-foreground: a destructive confirm's button (modalFrame.tsx): white text on it is 5.5:1, 6.6:1 hovered.
  * - shade: black, what a tab strip is darkened towards and the shade under a page swiped back.
  * - backdrop, drawer-backdrop: the dimmed page under a dialog or Settings, and under the list's drawer, darker in dark, where the page is
  *   nearly black already.
@@ -148,6 +148,12 @@
  *   solid block of colour.
  */
 :root {
+  --vc-status-warning: light-dark(#A37A00, #F2CC0C);
+  --vc-status-error: light-dark(#8F0A14, #F14C4C);
+  --vc-status-turn: light-dark(#005FB8, #3794FF);
+  --vc-danger: light-dark(#B3261E, #C72E0F);
+  --vc-danger-hover: light-dark(#9C2018, #B02A0E);
+  --vc-danger-foreground: #FFFFFF;
   --vc-shade: #000;
   --vc-backdrop: light-dark(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.6));
   --vc-drawer-backdrop: light-dark(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.65));
@@ -160,7 +166,7 @@
   --vc-attention-badge-foreground: light-dark(#2B2000, #fff);
 }
 /*
- * A work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
+ * The page's own colours for a work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
  * icon and 3:1 against the bars and the page in either scheme. The colour swatches in Customize show them too.
  */
 :root { --vc-tile-blue: #2F5EEA; --vc-tile-green: #1F8A4C; --vc-tile-amber: #B26B00; --vc-tile-red: #C93A3A; --vc-tile-purple: #7C4DEB; --vc-tile-teal: #0E7C8A; --vc-tile-pink: #C23C86; --vc-tile-grey: #6B7280; --vc-tile-foreground: #fff; }
@@ -182,31 +188,43 @@
 }
 
 /* Changes' status letters and counts: 2026 Dark's and 2026 Light's git decoration colours; renamed, which they leave unset, takes untracked's. A
-   changed word's tint in a diff: VS Code's diffEditor.insertedTextBackground or removedTextBackground. */
-:root { --vc-git-added: light-dark(#587c0c, #73c991); --vc-git-modified: light-dark(#667309, #e5ba7d); --vc-git-deleted: light-dark(#ad0707, #f48771); --vc-git-untracked: light-dark(#587c0c, #73c991); --vc-git-renamed: light-dark(#587c0c, #73c991); --vc-git-conflict: light-dark(#ad0707, #f48771); --vc-git-ignored: light-dark(#8e8e90, #8c8c8c);--vc-diff-added-word: light-dark(#587c0c26, #57ab5a4d); --vc-diff-deleted-word: light-dark(#ad070726, #f470674d); }
+   changed word's tint in a diff, and a changed line's, which the diff viewer mixes into the line at its own share (diff/viewer.ts). */
+:root {
+  --vc-git-added: light-dark(#587c0c, #73c991); /* gitDecoration.addedResourceForeground */
+  --vc-git-modified: light-dark(#667309, #e5ba7d); /* gitDecoration.modifiedResourceForeground */
+  --vc-git-deleted: light-dark(#ad0707, #f48771); /* gitDecoration.deletedResourceForeground */
+  --vc-git-untracked: light-dark(#587c0c, #73c991); /* gitDecoration.untrackedResourceForeground */
+  --vc-git-renamed: light-dark(#587c0c, #73c991); /* gitDecoration.renamedResourceForeground */
+  --vc-git-conflict: light-dark(#ad0707, #f48771); /* gitDecoration.conflictingResourceForeground */
+  --vc-git-ignored: light-dark(#8e8e90, #8c8c8c); /* gitDecoration.ignoredResourceForeground */
+  --vc-diff-added-word: light-dark(#587c0c26, #57ab5a4d); /* diffEditor.insertedTextBackground */
+  --vc-diff-deleted-word: light-dark(#ad070726, #f470674d); /* diffEditor.removedTextBackground */
+  --vc-diff-added-line: light-dark(#9bb955, #347d39); /* diffEditor.insertedLineBackground */
+  --vc-diff-deleted-line: light-dark(#ff0000, #c93c37); /* diffEditor.removedLineBackground */
+}
 
-/* The list's own colours, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
+/* The page's own colours for the list, which the theme has none for. In light the selected row takes #E4E6F1, Light Modern's selected activity bar item:
    2026 Light's translucent selection is dark enough to bury the amber status stripe. The list's muted texts take the theme's description colour
    in both schemes, moved 30% towards the foreground on the selected row, where 2026 Dark's description colour is 3.8:1. The priority dot and a
    source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
 :root { --vc-source-off: light-dark(#6f6f6f, #8C8C8C); --vc-priority: light-dark(#b35c00, #e8820c); --vc-row-selected: light-dark(#E4E6F1, var(--vc-selection)); --vc-row-muted: var(--vc-muted); }
 
-/* Markdown's alerts: GitHub's colours. */
+/* The page's own colours for Markdown's alerts: GitHub's. */
 :root { --vc-alert-note: light-dark(#0969da, #4493f8); --vc-alert-tip: light-dark(#1a7f37, #3fb950); --vc-alert-important: light-dark(#8250df, #ab7df8); --vc-alert-warning: light-dark(#9a6700, #d29922); --vc-alert-caution: light-dark(#d1242f, #f85149); }
 
 /*
- * A reply's lightbox (conversation/lightbox.css), the same in both schemes: light text and controls on a black backdrop, as a photo viewer has.
+ * The page's own colours for a reply's lightbox (conversation/lightbox.css), the same in both schemes: light text and controls on a black backdrop, as a photo viewer has.
  * A thumbnail's zoom mark is white on a dark chip, so it reads on any picture.
  */
 :root { --vc-lightbox-backdrop: #000; --vc-lightbox-foreground: #F2F2F2; --vc-lightbox-muted: rgb(255 255 255 / 0.8); --vc-lightbox-caption: rgb(255 255 255 / 0.85); --vc-lightbox-control: rgb(255 255 255 / 0.1); --vc-lightbox-control-hover: rgb(255 255 255 / 0.2); --vc-lightbox-dot: rgb(255 255 255 / 0.35); --vc-lightbox-dot-on: #fff; --vc-lightbox-shadow: 0 10px 40px rgb(0 0 0 / 0.5); --vc-picture-mark: rgb(0 0 0 / 0.55); --vc-picture-mark-foreground: #fff; }
 
-/* The line between two tabs is the panel border in dark; in light, where 2026 Light's panel border (#F0F1F2) is 1.01:1 on the tab strip, it
+/* The page's own line between two tabs: the panel border in dark; in light, where 2026 Light's panel border (#F0F1F2) is 1.01:1 on the tab strip, it
    is #CBCCD1, 1.42:1 on the conversation's strip, more than dark's 1.31:1. */
 :root { --vc-tab-divider: light-dark(#CBCCD1, var(--vc-border)); }
 
 
 /*
- * The scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded towards the overlay, the scheme's
+ * The page's own translucent panes over the scheme's background image (Settings' Appearance, pageBackground.tsx), under the page while it has one: faded towards the overlay, the scheme's
  * deepest colour, by Dim. The panes then take these translucent copies of their surfaces: the darker a surface, the more opaque, and the
  * conversation least, so the page's structure stays readable while the image shows most where the page is lightest; dark's are more opaque,
  * since a bright image shows through a dark pane the most, and dark's conversation as opaque as its bars. With Dim and Blur at their defaults,

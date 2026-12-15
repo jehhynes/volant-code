@@ -7,7 +7,7 @@ import type { HarnessDeclarations, HarnessValues } from '../contract/harness.js'
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
 import { validBaseName } from '../git/baseName.js';
-import { APPEARANCE_FIELDS, BACKGROUND_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
+import { APPEARANCE_FIELDS, BACKGROUND_FIELDS, THEME_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
 import type { SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
 import { modelRefOf } from '@volant/shared/models';
@@ -114,6 +114,8 @@ export interface ViewSettings {
   scheme: SchemeChoice;
   /** Each colour scheme's background image: its Dim and Blur (`web.background.<scheme>`), and its version, or null with none. */
   background: Record<BackgroundScheme, BackgroundLook & { image: string | null }>;
+  /** The stylesheet the page links for the themes chosen, null for 2026's, each scheme's token file, and why a theme did not load. */
+  appearance: { href: string | null; tokens: Record<BackgroundScheme, string | null>; failures: string[] };
 }
 
 /** How a background image shows: `dim` the percentage it fades towards the page's colour, `blur` its blur radius in pixels. */
@@ -122,9 +124,13 @@ export interface BackgroundLook {
   blur: number;
 }
 
-/** `web.appearance`: `scheme` the colour scheme the page shows, `system` following the device's light or dark setting. */
+/**
+ * `web.appearance`: `scheme` the colour scheme the page shows, `system` following the device's light or dark setting, and `theme` the theme
+ * each scheme shows by ID, a file in the config folder's `themes/` or a bundled one; empty for 2026 Light or 2026 Dark.
+ */
 export interface AppearanceSettings {
   scheme: SchemeChoice;
+  theme: Record<BackgroundScheme, string>;
 }
 
 /** `web.background`: each colour scheme's Dim and Blur. */
@@ -984,7 +990,12 @@ function parseWeb(read: Reader, webIn: Json): WebSettings {
 
   const background = Object.fromEntries(BACKGROUND_SCHEMES.map((scheme) => [scheme, readFields(read, read.section(backgroundIn, scheme, `web.background.${scheme}`), `web.background.${scheme}`, BACKGROUND_FIELDS)]));
 
-  const appearance = readFields(read, read.section(webIn, 'appearance', 'web.appearance'), 'web.appearance', APPEARANCE_FIELDS);
+  const appearanceIn = read.section(webIn, 'appearance', 'web.appearance');
+  const { theme: _theme, ...appearanceFields } = appearanceIn;
+  const appearance = {
+    ...readFields(read, appearanceFields, 'web.appearance', APPEARANCE_FIELDS),
+    theme: readFields(read, read.section(appearanceIn, 'theme', 'web.appearance.theme'), 'web.appearance.theme', THEME_FIELDS),
+  };
 
   return { ...fields, appearance, background } as unknown as WebSettings;
 }

@@ -285,6 +285,10 @@ textarea.settings-text { resize: vertical;
 }
 .settings-shortcut-fields { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); width: 100%; max-width: 400px; }
 .settings-browser-actions { display: flex; gap: calc(var(--vc-space) * 2); align-items: center; }
+/* A theme's select with Copy to themes folder beside it, and under them where the theme is, what it sets, its problems and its contrast failures. */
+.settings-theme > .settings-input { display: flex; flex-wrap: wrap; gap: calc(var(--vc-space) * 2); align-items: center; justify-content: flex-end; }
+.settings-theme-details > p { margin: var(--vc-space) 0 0; }
+.settings-theme-list { margin: var(--vc-space) 0 0; padding-left: calc(var(--vc-space) * 4); font-size: var(--vc-text-secondary); }
 .settings-bar { flex: none; display: flex; align-items: center; gap: calc(var(--vc-space) * 3); min-height: 52px; box-sizing: border-box; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 4); border-top: 1px solid var(--vc-border); background: var(--vc-chrome); }
 /* In the page column, the Save/Discard bar sits right under short forms and sticks flush to the scroll viewport's bottom on tall ones. */
 .settings-page-inner > .settings-bar { position: sticky; bottom: 0; z-index: 1; margin-top: calc(var(--vc-space) * 6); padding: calc(var(--vc-space) * 3) 0 calc(var(--vc-space) * 4); background: var(--vc-content); }

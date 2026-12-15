@@ -338,6 +338,47 @@ describe('the page in use', () => {
     expect(changes.size).toBe(0);
   });
 
+  it("links the themes' stylesheet the server names, and says once per page load why a chosen theme did not load, with Appearance as its action", async () => {
+    const failure = '/home/me/.volant/themes/monokai.css, line 5: --vc-border has no ; at its end. The page shows 2026 Dark.';
+    const appearance = { href: 'appearance-0123456789abcdef.css', tokens: { light: null, dark: null }, failures: [failure] };
+    const broken = { id: 'monokai', label: 'monokai', scheme: null, preset: false, path: '/home/me/.volant/themes/monokai.css', coverage: { set: 0, total: 86 }, error: { line: 5, message: '--vc-border has no ; at its end.' }, problems: [], tokensProblem: null, contrast: [] };
+    const nord = { id: 'nord', label: 'Nord', scheme: 'dark', preset: true, path: null, coverage: { set: 69, total: 86 }, error: null, problems: [], tokensProblem: null, contrast: [{ label: 'Placeholder', ratio: 3.81, min: 4.5, text: '--vc-placeholder', background: '--vc-input' }] };
+
+    // 2026 Dark copied to the themes folder is offered as a file; the bundled one is the built-in first option.
+    const copied = { ...nord, id: '2026-dark', label: '2026-dark', preset: false, path: '/home/me/.volant/themes/2026-dark.css', contrast: [] };
+    const bundled = { ...nord, id: '2026-light', label: '2026 Light', scheme: 'light', contrast: [] };
+
+    answers['page-settings-read'] = { status: 200, body: { ...(serverAnswer('/v1/conversation/page-settings-read') as object), settings: { path: 'C:/cfg/settings.json', version: 'v1', value: { web: { appearance: { theme: { dark: 'monokai' } } } }, error: null }, themes: [broken, copied, nord, bundled], themesFolder: '/home/me/.volant/themes' } };
+    const { page, source } = start();
+    const toasts = () => [...document.querySelectorAll('.toast-danger .toast-text')].map((one) => one.textContent);
+
+    await hello(source, { settings: { scheme: 'system', appearance } });
+    expect(document.getElementById('appearance')?.getAttribute('href')).toBe('appearance-0123456789abcdef.css');
+    expect(toasts()).toEqual([failure]);
+    // The same failure on a reconnect's hello is not told again.
+    document.querySelector<HTMLButtonElement>('.toast-danger [data-action="toast-dismiss"]')!.click();
+    await hello(source, { settings: { scheme: 'system', appearance } });
+    expect(toasts()).toEqual([]);
+    source.emit('settings', { settings: { scheme: 'system', appearance: { ...appearance, failures: [failure, 'The light theme nowhere is not in /home/me/.volant/themes or among the bundled themes. The page shows 2026 Light.'] } } });
+    await rendered();
+    expect(toasts()).toEqual(['The light theme nowhere is not in /home/me/.volant/themes or among the bundled themes. The page shows 2026 Light.']);
+    document.querySelector<HTMLButtonElement>('.toast-danger [data-action="toast-action"]')!.click();
+    await rendered();
+    await flush();
+    const row = root.querySelector<HTMLElement>('[data-path="web.appearance.theme.dark"]')!;
+
+    // Appearance names the file and the line, and lists the bundled themes of the scheme with their contrast failures.
+    expect(row.querySelector('select')!.value).toBe('monokai');
+    expect(row.textContent).toContain('Line 5: --vc-border has no ; at its end. 2026 Dark shows until it is fixed.');
+    expect([...row.querySelectorAll('option')].map((option) => option.textContent)).toEqual(['2026 Dark (built in)', 'monokai (has an error)', '2026-dark', 'Nord']);
+    row.querySelector('select')!.value = 'nord';
+    row.querySelector('select')!.dispatchEvent(new Event('change', { bubbles: true }));
+    await rendered();
+    expect(row.textContent).toContain('Placeholder: 3.8:1, under 4.5:1 (--vc-placeholder on --vc-input)');
+    page.close();
+    document.getElementById('appearance')?.remove();
+  });
+
   it("shows the colour scheme Settings' Appearance drafts while Settings is open, and the saved one again when the draft is discarded", async () => {
     window.innerWidth = 1440;
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-color-scheme: light)', addEventListener: () => {}, removeEventListener: () => {} }));

@@ -9,6 +9,7 @@
 
 import { dimCss, LightColors, readLightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
 import { lightScheme } from '../shell/scheme.js';
+import { onThemeChange } from '../shell/appearance.js';
 import { CONSOLE_INPUT_CHARS } from '@volant/shared/routes/sessionInputRoutes';
 
 /** The part of xterm.js's `Terminal` the console uses, so tests can pass a fake. */
@@ -964,6 +965,12 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
   };
 
   scheme.addEventListener('change', schemeChanged);
+  // A new theme (shell/appearance.ts) changes only the colours xterm.js takes; what the program drew stays.
+  const themeListening = new AbortController();
+
+  onThemeChange(() => {
+    term.options.theme = colourTheme();
+  }, themeListening.signal);
   reconnect.addEventListener('click', () => connect());
   connect();
 
@@ -973,6 +980,7 @@ export function mountConsole(host: HTMLElement, createTerm: (options: TermOption
       stopFling();
       source?.close();
       scheme.removeEventListener('change', schemeChanged);
+      themeListening.abort();
       viewport?.removeEventListener('resize', placeKeys);
       viewport?.removeEventListener('scroll', placeKeys);
       resized?.disconnect();

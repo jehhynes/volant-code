@@ -21,7 +21,7 @@ describe('the built page', () => {
     const html = built.PAGE_ASSETS['index.html']!.body;
 
     expect(html).toBe(source.PAGE_ASSETS['index.html']!.body.replaceAll(source.PAGE_ASSETS['page.js']!.hashed!, built.PAGE_ASSETS['page.js']!.hashed!));
-    expect(html).not.toMatch(/\{\{(?!build)[^}]*\}\}/);
+    expect(html).not.toMatch(/\{\{(?!build|appearance)[^}]*\}\}/);
   });
 
   it('bundles each script, and names the diff viewer, the console, its styles and the shell files the build made', () => {

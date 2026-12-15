@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '@volant/web';
+import { PAGE_ASSETS, PAGE_THEMES } from '@volant/web';
+import { contrastFailures } from '@volant/domain/theme/colour';
+import { themeLookup } from '@volant/domain/theme/themeFile';
 import { schemeColours, schemeVariables } from './schemes.js';
 import { stylesheet } from './css.js';
 import { BACKGROUND_FIELDS } from '@volant/domain/settings/sections';
@@ -116,20 +118,16 @@ describe('the theme copy', () => {
     expect(css + stylesheet(PAGE_ASSETS['page.css']!.body)).not.toContain('@media (prefers-color-scheme');
   });
 
-  it('keeps text and marks readable on the side bar and the editor in both schemes', () => {
-    for (const [scheme, colours] of Object.entries(blocks())) {
+  it('keeps text and marks readable on the side bar and the editor in both schemes, by the pairs every theme is measured by', () => {
+    for (const [scheme, colours] of Object.entries(blocks()) as Array<['light' | 'dark', Map<string, string>]>) {
+      expect(contrastFailures(themeLookup(PAGE_THEMES.map, scheme), scheme), scheme).toEqual([]);
+
+      // The page's own status texts, which no theme sets.
       for (const surface of ['--vc-chrome', '--vc-content']) {
-        for (const text of ['--vc-foreground', '--vc-muted', '--vc-error', '--vc-warning', '--vc-link', '--vc-success', '--vc-failed']) {
+        for (const text of ['--vc-error', '--vc-warning', '--vc-success', '--vc-failed']) {
           expect(contrast(colours.get(text)!, colours.get(surface)!), `${text} on ${surface} in ${scheme}`).toBeGreaterThanOrEqual(4.5);
         }
       }
-
-      expect(contrast(colours.get('--vc-button-foreground')!, colours.get('--vc-button')!), `button in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vc-badge-foreground')!, colours.get('--vc-badge')!), `review badge in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vc-placeholder')!, colours.get('--vc-input')!), `placeholder in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      // 2026's selections are translucent, so each is read over what it lies on: the list over the editor's colour, a menu over its own.
-      expect(contrast(colours.get('--vc-selection-foreground')!, colours.get('--vc-selection')!, colours.get('--vc-content')), `selected row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(colours.get('--vc-foreground')!, colours.get('--vc-menu-selection')!, colours.get('--vc-raised')), `menu row in ${scheme}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

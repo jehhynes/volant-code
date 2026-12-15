@@ -12,6 +12,8 @@ import { itemSchema, messageSchema, replySchema, stateSchema } from './conversat
 import type { ItemView, MessageView, ReplyView, StateView } from './conversationRoutes.js';
 import { artifactSchema } from './fileRoutes.js';
 import type { ArtifactView } from './fileRoutes.js';
+import { pageAppearanceSchema } from './themeRoutes.js';
+import type { PageAppearance } from './themeRoutes.js';
 import { SCHEME_CHOICES } from '../settings/backgroundScheme.js';
 import type { BackgroundScheme, SchemeChoice } from '../settings/backgroundScheme.js';
 import { pageGroupSchema, pageHeaderSchema, projectEntrySchema } from './listHeaderRoutes.js';
@@ -51,6 +53,8 @@ export interface PageSettings {
   /** The colour scheme the page shows (`web.appearance.scheme`). */
   scheme?: SchemeChoice;
   background?: PageBackgrounds;
+  /** The stylesheet and token files of the themes chosen (`web.appearance.theme`), and why one did not load. */
+  appearance?: PageAppearance;
 }
 
 const settings = objectOf<PageSettings>({
@@ -61,6 +65,7 @@ const settings = objectOf<PageSettings>({
   holdToTalkKey: absentOr(stringSchema),
   scheme: absentOr(oneOf<SchemeChoice>(...SCHEME_CHOICES)),
   background: absentOr(objectOf<PageBackgrounds>({ light: pageBackground, dark: pageBackground })),
+  appearance: absentOr(pageAppearanceSchema),
 });
 
 /** An environment another one holds a pairing with: its ID and its page address. */

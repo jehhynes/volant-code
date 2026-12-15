@@ -60,6 +60,8 @@ export interface SettingsDeps {
     set(scheme: BackgroundScheme, file: File): Promise<string | null>;
     remove(scheme: BackgroundScheme): Promise<string | null>;
   };
+  /** Copies a bundled theme into the themes folder, which gives why it was not copied, or null; Settings then reads the list again. */
+  copyTheme?(id: string): Promise<string | null>;
   /**
    * The page's own environment as Sessions' This environment row shows it, and keeping the icon chosen for it, which gives why it was not kept,
    * or null; left out, the row is not drawn.
@@ -126,7 +128,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -1254,6 +1256,13 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       });
     },
     removeBackground: (scheme) => void changeBackground(scheme, () => deps.background?.remove(scheme) ?? Promise.resolve(null)),
+    copyTheme: (scheme, id) => {
+      view.themeError[scheme] = null;
+      void deps.copyTheme?.(id).then((error) => {
+        view.themeError[scheme] = error;
+        draw();
+      });
+    },
     pair: () => void devices({ pair: true }),
     closePairing: () => {
       view.remote.pairing = null;

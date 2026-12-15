@@ -61,6 +61,8 @@ export interface View {
   links: LinkState;
   /** Appearance's background image for each colour scheme. */
   background: BackgroundView;
+  /** Why Copy to themes folder failed under each scheme's select, or null. */
+  themeError: Record<BackgroundScheme, string | null>;
   /** The machine of the page's own environment, which Sessions' This environment row shows, and why its icon was not kept; null outside the page. */
   machine: (() => Machine) | null;
   machineError: string | null;
@@ -121,6 +123,8 @@ export interface Handlers {
   /** Makes a file a colour scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;
+  /** Copies a bundled theme into the themes folder, from the select of `scheme`. */
+  copyTheme(scheme: BackgroundScheme, id: string): void;
   /** Detects every harness again, or only `harness`, and shows the result. */
   checkHarnesses(harness?: string): void;
   /** Sets a Models shown switch in the draft, on a model (`models`) or a model provider (`providers`); null removes it. */
@@ -646,7 +650,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
           {section.block === 'plugins' ? <PluginsBlock state={state} on={on} /> : null}
-          {section.block === 'background' && section.scheme !== undefined ? <BackgroundBlock state={state} scheme={section.scheme} background={view.background[section.scheme]} fields={section.fields} on={on} /> : null}
+          {section.block === 'background' && section.scheme !== undefined ? <BackgroundBlock state={state} scheme={section.scheme} background={view.background[section.scheme]} themeError={view.themeError[section.scheme]} fields={section.fields} on={on} /> : null}
         </div>
       </section>
     );

@@ -5,6 +5,8 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extraIconCss, ICON_FONT, ICONS_DIR } from '@volant/core/list/icons';
+import { adaptTheme, builtInTheme } from '@volant/domain/theme/adapter';
+import { readThemeMap } from '@volant/domain/theme/themeMap';
 
 const require = createRequire(import.meta.url);
 const DIR = dirname(fileURLToPath(import.meta.url));
@@ -23,6 +25,36 @@ function workIconFile() {
   const icons = Object.fromEntries(Object.keys(nodes).sort().map((name) => [name, [nodes[name].map(([tag, attributes]) => [tag, Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(value)]))]), (tags[name] ?? []).join(',')]]));
 
   return JSON.stringify({ license: readFileSync(require.resolve('lucide-static/LICENSE'), 'utf8'), icons });
+}
+
+/** The bundled themes: popular VS Code themes from @shikijs/themes (MIT), whatever their contrast, which Settings lists with its failures. */
+const PRESETS = [
+  'github-dark-default', 'github-light-default', 'github-dark-high-contrast', 'github-light-high-contrast',
+  'catppuccin-mocha', 'catppuccin-macchiato', 'catppuccin-frappe', 'catppuccin-latte',
+  'gruvbox-dark-medium', 'gruvbox-light-medium', 'solarized-dark', 'solarized-light',
+  'nord', 'dracula', 'one-dark-pro', 'tokyo-night', 'rose-pine', 'rose-pine-dawn', 'monokai',
+];
+
+/**
+ * The theme map read from theme.css's annotations, and the bundled themes by ID (`PageThemes` in dist/index.d.ts): 2026 Light and 2026 Dark,
+ * theme.css's halves, then each preset run through the adapter, with its token file.
+ */
+export async function pageThemes() {
+  const map = readThemeMap(read('src/theme.css', 'utf8'), read('src/tokens.css', 'utf8'));
+  const version = JSON.parse(readFileSync(join(dirname(require.resolve('@shikijs/themes')), '..', 'package.json'), 'utf8')).version;
+  const presets = {
+    '2026-light': { label: '2026 Light', scheme: 'light', css: builtInTheme(map, 'light'), tokens: null },
+    '2026-dark': { label: '2026 Dark', scheme: 'dark', css: builtInTheme(map, 'dark'), tokens: null },
+  };
+
+  for (const id of PRESETS) {
+    const theme = (await import(`@shikijs/themes/${id}`)).default;
+    const { label, scheme, css, tokens } = adaptTheme(theme, map, id, `${id} in @shikijs/themes ${version} (MIT)`);
+
+    presets[id] = { label, scheme, css, tokens };
+  }
+
+  return { map, presets };
 }
 
 /**

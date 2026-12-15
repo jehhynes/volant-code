@@ -135,7 +135,8 @@ describe('the installable page', () => {
     expect(html).toContain('<link rel="manifest" href="manifest.webmanifest">');
     // A browser takes the first theme-color whose media matches, so the light one comes first and Dark Modern's is the fallback.
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: light)" content="${lightBars}">\n<meta name="theme-color" content="${bars}">`);
-    expect(html).not.toMatch(/\{\{(?!build)[^}]*\}\}/);
+    // The server fills in its build and the themes' stylesheet (appearance.ts).
+    expect(html).not.toMatch(/\{\{(?!build|appearance)[^}]*\}\}/);
     expect(lightBars).not.toBe(bars);
 
     const worker = PAGE_ASSETS['sw.js']!.body;
@@ -166,6 +167,7 @@ describe('the installable page', () => {
     expect(html).toContain("<h2>The server is not reachable</h2>");
     // The boot script comes first, so it sees page.js or a stylesheet fail.
     expect(html.indexOf('<script>')).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
-    expect(html).toMatch(/<link rel="stylesheet" href="codicon-[0-9a-f]{16}\.css">\n<link rel="stylesheet" href="theme-[0-9a-f]{16}\.css">\n<link rel="stylesheet" href="page-[0-9a-f]{16}\.css">\n<script src="page-[0-9a-f]{16}\.js"><\/script>/);
+    // The themes' stylesheet, which the server fills in (appearance.ts), comes last, so its variables win over theme.css's and tokens.css's.
+    expect(html).toMatch(/<link rel="stylesheet" href="codicon-[0-9a-f]{16}\.css">\n<link rel="stylesheet" href="theme-[0-9a-f]{16}\.css">\n<link rel="stylesheet" href="page-[0-9a-f]{16}\.css">\n\{\{appearance\}\}\n<script src="page-[0-9a-f]{16}\.js"><\/script>/);
   });
 });

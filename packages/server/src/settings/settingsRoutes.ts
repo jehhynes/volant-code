@@ -1,5 +1,6 @@
 import { clone, OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import type { EnvironmentInfo, Json, PluginInfo } from '@volant/shared/routes/settingsRoutes';
+import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
@@ -38,6 +39,8 @@ export interface SettingsRoutesDeps {
   rename: Pick<ProjectRenameDeps, 'store' | 'loadNow' | 'environment'>;
   /** What Settings › Plugins lists of the plugins in force; none when left out. */
   pluginInfos?: () => PluginInfo[];
+  /** The themes Appearance's selects offer, and the themes folder; none when left out. */
+  themes?: () => { themes: ThemeView[]; themesFolder: string };
 }
 
 /** A page of an earlier build reads and writes settings.json in its earlier shape, so its Settings editor is refused until it reloads. */
@@ -49,7 +52,7 @@ const LOCAL_ONLY_REPLY = {
 };
 
 /** The Settings editor's routes: settings.json read with what the editor offers, a draft checked, and saved. */
-export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos }: SettingsRoutesDeps): RouteHandler[] {
+export function settingsRoutes({ configDir, harnesses, plugins, config, enabled, recorded, snapshot, environment, setIcon, git, rename, pluginInfos, themes }: SettingsRoutesDeps): RouteHandler[] {
   // A plugin's fields come with the plugins in force, so the tree is built for each request.
   const remoteAllow = () => buildRemoteAllowTree(harnesses, plugins.current);
 
@@ -79,6 +82,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
           sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
           sourceFields: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.settings.fields])),
           plugins: pluginInfos?.() ?? [],
+          ...(themes?.() ?? {}),
           inUse: openPlaybooks(snapshot()),
           enabled: Object.fromEntries(Object.keys(config().settings.sources).map((name) => [name, enabled().has(name)])),
           repos: listedRepos(file.value),

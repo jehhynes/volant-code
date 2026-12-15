@@ -3,8 +3,8 @@ import { SETTINGS, SETTINGS_RELOADED } from '@volant/shared/routes/pageEvents';
 import type { BackgroundScheme } from '@volant/shared/settings/backgroundScheme';
 import type { PageEvents } from '../page/pageEvents.js';
 
-/** The settings the page's views read, from `web` and each scheme's background image's version, null with none. */
-function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme, string | null>>): ViewSettings {
+/** The settings the page's views read, from `web`, each scheme's background image's version, null with none, and the themes' stylesheet. */
+function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme, string | null>>, appearance: ViewSettings['appearance']): ViewSettings {
   return {
     foldReplyDetails: web.foldReplyDetails,
     messageTimes: web.messageTimes,
@@ -13,6 +13,7 @@ function viewSettings(web: WebSettings, images: Readonly<Record<BackgroundScheme
     holdToTalkKey: web.holdToTalkKey,
     scheme: web.appearance.scheme,
     background: { light: { ...web.background.light, image: images.light }, dark: { ...web.background.dark, image: images.dark } },
+    appearance: { href: appearance.href, tokens: appearance.tokens, failures: appearance.failures },
   };
 }
 
@@ -26,8 +27,10 @@ export class PageSettings {
     private readonly web: () => WebSettings,
     /** Each scheme's background image's version, null with none. */
     private readonly background: () => Readonly<Record<BackgroundScheme, string | null>>,
+    /** The stylesheet and token files of the themes chosen now. */
+    private readonly appearance: () => ViewSettings['appearance'],
   ) {
-    pageEvents.register({ hello: () => ({ settings: viewSettings(this.web(), this.background()) }) });
+    pageEvents.register({ hello: () => ({ settings: viewSettings(this.web(), this.background(), this.appearance()) }) });
   }
 
   /** settings.json reloaded: every page's views read the settings again, and its Settings the file. */
@@ -39,7 +42,7 @@ export class PageSettings {
   /** A background image was set or removed: every page's views read the settings again. */
   viewsChanged(): void {
     for (const key of this.pageEvents.pages()) {
-      this.pageEvents.notify(key, SETTINGS, { settings: viewSettings(this.web(), this.background()) });
+      this.pageEvents.notify(key, SETTINGS, { settings: viewSettings(this.web(), this.background(), this.appearance()) });
     }
   }
 

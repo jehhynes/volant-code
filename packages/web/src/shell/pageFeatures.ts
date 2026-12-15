@@ -63,8 +63,11 @@ import { settings } from '../settings/settings.js';
 import { webSettings } from '../settings/webSettings.js';
 import { backgroundAddress, backgroundValues } from '../settings/pages/background.js';
 import { BACKGROUND_REMOVE, BACKGROUND_UPLOAD } from '@volant/shared/routes/backgroundRoutes';
+import { THEME_COPY } from '@volant/shared/routes/themeRoutes';
 import { pageBackground } from './pageBackground.js';
 import { applyScheme, isSchemeChoice, lightScheme, SCHEME_KEY } from './scheme.js';
+import { applyAppearance } from './appearance.js';
+import { soon } from './soon.js';
 import { getAt, isObject } from '../settings/fields.js';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
 import { linksFeature } from '../tabs/linksFeature.js';
@@ -548,6 +551,11 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
           return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The background image was not removed.');
         },
       },
+      copyTheme: async (id) => {
+        const answer = await own.callRoute(THEME_COPY, { id });
+
+        return 'value' in answer ? null : String(answer.failed.body['error'] ?? `${id} was not copied to the themes folder.`);
+      },
       closed: () => {
         focus.after(() => {
           if (!isPhone()) {
@@ -593,6 +601,24 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   signal.addEventListener('abort', settingsPane.subscribe(showScheme));
   signal.addEventListener('abort', () => applyScheme('system'));
   showScheme();
+
+  // The themes' stylesheet the server names (appearance.ts), and each reason a chosen theme did not load as a sticky failure with Appearance as
+  // its action, once per page load, so a broken theme file says so on every load until it is fixed.
+  const toldThemes = new Set<string>();
+  const showAppearance = (): void => {
+    const shown = settingsShown.appearance();
+
+    if (shown === null) return;
+    applyAppearance(shown);
+    for (const failure of shown.failures.filter((one) => !toldThemes.has(one))) {
+      toldThemes.add(failure);
+      // Once the event's own effects have run, since a hello's selection clears the danger cards it found.
+      soon(() => toastBox.show(failure, 'danger', { action: { label: 'Appearance', run: () => settingsPane.open('appearance') }, sticky: true }), 'The theme failure toast');
+    }
+  };
+
+  signal.addEventListener('abort', settingsShown.subscribe(showAppearance));
+  showAppearance();
 
   // The background image behind the page for the colour scheme it shows (pageBackground.tsx), none while that scheme has none, with Settings' Dim
   // and Blur for it while Settings is open, before they are saved; it follows a change of scheme at once.

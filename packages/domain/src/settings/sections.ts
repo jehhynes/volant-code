@@ -1,6 +1,6 @@
 // The settings.json sections the server owns: one declaration of each key, which the server's parse and the web page's Settings
 // both read. Sources' and harnesses' own keys come from their declarations (`SourcePlugin.settings.fields`, `HarnessSettings.fields`).
-import { SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
+import { BACKGROUND_SCHEMES, SCHEME_CHOICES } from '@volant/shared/settings/backgroundScheme';
 import type { Field } from '@volant/shared/settings/field';
 import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
 
@@ -124,6 +124,15 @@ export const APPEARANCE_FIELDS: readonly Field[] = [
     optionLabels: { system: 'System', light: 'Light', dark: 'Dark' },
   },
 ];
+
+/** `web.appearance.theme.light` and `.dark`: the theme each colour scheme shows by ID; empty for 2026's. */
+export const THEME_FIELDS: readonly Field[] = BACKGROUND_SCHEMES.map((scheme) => ({
+  key: scheme,
+  label: 'Theme',
+  type: 'text',
+  help: `The theme every device shows in the ${scheme} scheme: a bundled one, or a .css file in the themes folder beside settings.json, which you can edit; Reload shows an edit.`,
+  default: '',
+}));
 
 /**
  * `web.background.light` and `web.background.dark`: how each colour scheme's background image shows behind the page on every device. The

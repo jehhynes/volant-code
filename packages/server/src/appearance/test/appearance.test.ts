@@ -1,0 +1,122 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PAGE_ASSETS, PAGE_THEMES } from '@volant/web';
+import { Appearance, themeRoutes, withAppearance } from '../appearance.js';
+
+let folder: string;
+let chosen: { light: string; dark: string };
+const appearance = () => new Appearance(folder, () => chosen);
+/** Writes a theme file into the folder, its modified time a second on from the last write, so a rewrite in the same tick reads as changed. */
+let tick = 0;
+const write = (name: string, text: string): void => {
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, name), text);
+  utimesSync(join(folder, name), new Date(), new Date(Date.now() + ++tick * 1000));
+};
+const dark = (lines: string) => `/* Mine. */\n:root {\n  color-scheme: dark;\n${lines}\n}\n`;
+
+beforeEach(() => {
+  folder = join(mkdtempSync(join(tmpdir(), 'appearance-')), 'themes');
+  chosen = { light: '', dark: '' };
+});
+
+afterEach(() => rmSync(join(folder, '..'), { recursive: true, force: true }));
+
+describe('Appearance', () => {
+  it('serves no stylesheet and leaves index.html as built while both schemes show 2026', () => {
+    const themes = appearance();
+    const html = PAGE_ASSETS['index.html']!.body;
+
+    expect(themes.current()).toMatchObject({ href: null, tokens: { light: null, dark: null }, failures: [] });
+    expect(themes.page(html)).toBe(html.replace('{{appearance}}', ''));
+  });
+
+  it("links a bundled theme's stylesheet and token file, and paints the first frame and the browser's bars in its side bar colour", () => {
+    chosen = { light: '', dark: 'monokai' };
+    const themes = appearance();
+    const { href, tokens } = themes.current();
+    const page = themes.page(PAGE_ASSETS['index.html']!.body);
+
+    expect(href).toMatch(/^appearance-[0-9a-f]{16}\.css$/);
+    expect(themes.asset(href!)!.body).toContain('  --vc-content: light-dark(#FFFFFF, #272822);\n');
+    expect(JSON.parse(themes.asset(tokens.dark!)!.body).name).toBe('monokai');
+    expect(page).toContain(`<link rel="stylesheet" href="page-`);
+    expect(page).toContain(`\n<link rel="stylesheet" id="appearance" href="${href}" data-tokens-dark="${tokens.dark}">\n`);
+    expect(page).toContain('<meta name="theme-color" content="#1e1f1c">');
+    expect(page).toContain('background: light-dark(#FAFAFD, #1e1f1c);');
+    expect(withAppearance({ mime: 'text/html', body: PAGE_ASSETS['index.html']!.body }, themes)!.body).toBe(page);
+  });
+
+  it('takes a file in the themes folder over the bundled theme of its ID, and reads a hand edit again on the next load', () => {
+    chosen = { light: '', dark: 'monokai' };
+    write('monokai.css', dark('  --vc-chrome: #101010;'));
+    const themes = appearance();
+
+    expect(themes.asset(themes.current().href!)!.body).toBe(':root {\n  --vc-chrome: light-dark(#FAFAFD, #101010);\n}\n');
+    expect(themes.list().filter((theme) => theme.id === 'monokai')).toMatchObject([{ preset: false, path: join(folder, 'monokai.css'), coverage: { set: 1 } }]);
+    write('monokai.css', dark('  --vc-chrome: #202020;\n  --vc-font-size: 15px;'));
+    expect(themes.asset(themes.current().href!)!.body).toBe(':root {\n  --vc-chrome: light-dark(#FAFAFD, #202020);\n  --vc-font-size: 15px;\n}\n');
+  });
+
+  it('shows 2026 for a missing, rejected or other-scheme theme, says why on page load, and lists a skipped line only in Settings', () => {
+    write('broken.css', dark('  --vc-chrome: #1e1f1c;\n  --vc-border: #414339  /* panel.border */\n  --vc-content: #272822;'));
+    write('skips.css', dark('  --vc-forground: #ffffff;\n  --vc-content: #272822;'));
+    chosen = { light: 'nowhere', dark: 'broken' };
+    const themes = appearance();
+
+    expect(themes.current()).toEqual({
+      href: null,
+      tokens: { light: null, dark: null },
+      failures: [`The light theme nowhere is not in ${folder} or among the bundled themes. The page shows 2026 Light.`, `${join(folder, 'broken.css')}, line 5: --vc-border has no ; at its end. The page shows 2026 Dark.`],
+      chrome: { light: null, dark: null },
+    });
+    chosen = { light: 'monokai', dark: 'skips' };
+    expect(themes.current()).toMatchObject({ failures: [`monokai is a dark theme, not a light one. The page shows 2026 Light.`] });
+    expect(themes.current().href).not.toBeNull();
+    expect(themes.list().find((theme) => theme.id === 'skips')).toMatchObject({ error: null, problems: [{ line: 4, message: expect.stringMatching(/^--vc-forground is not one/) }] });
+  });
+
+  it("applies a theme whose token file does not read, or holds a rule Shiki cannot take, with code in 2026's colours, and says so", () => {
+    write('rules.tokens.json', '{ "tokenColors": [null] }');
+    write('rules.css', dark('  --vc-content: #272822;'));
+    chosen = { light: '', dark: 'rules' };
+    expect(appearance().current()).toMatchObject({ tokens: { dark: null }, failures: ["rules.tokens.json could not be read (its tokenColors is not a list of rules with settings); code shows 2026's colours."] });
+    write('mine.tokens.json', '{ "tokenColors": ');
+    write('mine.css', dark('  --vc-content: #272822;'));
+    chosen = { light: '', dark: 'mine' };
+    const shown = appearance().current();
+
+    expect(shown.href).not.toBeNull();
+    expect(shown.tokens.dark).toBeNull();
+    expect(shown.failures).toEqual([expect.stringMatching(/^mine\.tokens\.json could not be read \(.*\); code shows 2026's colours\.$/)]);
+  });
+
+  it("lists every theme with its scheme, coverage and contrast failures, and 2026's with none", () => {
+    const list = appearance().list();
+
+    expect(list.map((theme) => theme.id)).toEqual(Object.keys(PAGE_THEMES.presets));
+    expect(list.find((theme) => theme.id === '2026-dark')).toMatchObject({ scheme: 'dark', preset: true, error: null, problems: [], contrast: [] });
+    expect(list.find((theme) => theme.id === 'solarized-light')!.contrast.find((failure) => failure.label === 'Button label')).toMatchObject({ min: 4.5, text: '--vc-button-foreground', background: '--vc-button' });
+  });
+
+  it('copies a bundled theme and its token file into the folder once, and refuses an unknown ID', async () => {
+    const themes = appearance();
+    let copied = 0;
+    const [copy] = themeRoutes(themes, () => copied++);
+    const answer = (id: string) => copy!.answer({ id }, { key: 'p1', remote: false } as never);
+
+    expect(await answer('nord')).toMatchObject({ status: 200, body: { copied: true } });
+    expect(readFileSync(join(folder, 'nord.css'), 'utf8')).toBe(PAGE_THEMES.presets['nord']!.css);
+    expect(readFileSync(join(folder, 'nord.tokens.json'), 'utf8')).toBe(PAGE_THEMES.presets['nord']!.tokens);
+    expect(themes.list().find((theme) => theme.id === 'nord')).toMatchObject({ preset: false });
+    const before = statSync(join(folder, 'nord.css')).mtimeMs;
+
+    expect(await answer('nord')).toMatchObject({ status: 409 });
+    expect(statSync(join(folder, 'nord.css')).mtimeMs).toBe(before);
+    expect(await answer('2026-light')).toMatchObject({ status: 200 });
+    expect(await answer('nope')).toMatchObject({ status: 404 });
+    expect(copied).toBe(2);
+  });
+});

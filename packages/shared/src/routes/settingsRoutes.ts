@@ -4,6 +4,8 @@ import type { Field } from '../settings/field.js';
 import type { Issue } from '../settings/issue.js';
 import type { Route } from './route.js';
 import { isObject } from './schema.js';
+import { themeSchema } from './themeRoutes.js';
+import type { ThemeView } from './themeRoutes.js';
 import type { Schema } from './schema.js';
 
 export type { Field, Issue };
@@ -52,6 +54,10 @@ export interface EditorConfig {
   environment?: EnvironmentInfo;
   /** The plugins settings.json names, which Settings › Plugins lists. */
   plugins?: readonly PluginInfo[];
+  /** The themes Appearance's selects offer, the themes folder's first. */
+  themes?: readonly ThemeView[];
+  /** The themes folder, beside settings.json. */
+  themesFolder?: string;
 }
 
 /** A plugin as Settings › Plugins shows it: its manifest's name and version, what it adds, its problem, and its fields. */
@@ -166,6 +172,8 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
             : [],
         )
       : [],
+    themes: Array.isArray(body['themes']) ? body['themes'].flatMap((entry) => { const parsed = themeSchema.parse(entry); return 'error' in parsed ? [] : [parsed.value]; }) : [],
+    themesFolder: text(body['themesFolder']) ?? '',
     ...(environmentInfo(body['environment']) ?? {}),
   };
 }

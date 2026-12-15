@@ -135,6 +135,7 @@ import { LoadSampler } from './page/loadSampler.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
+import { Appearance, themeRoutes, withAppearance } from './appearance/appearance.js';
 import { PageListStream } from './read-model/pageListStream.js';
 import { pickerFilesRoute } from './files/filePicker.js';
 import { ticketHistoryRoute } from './read-model/ticketHistory.js';
@@ -797,7 +798,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
   const background = backgroundImages(volantFolder, () => pageSettings.viewsChanged(), log);
-  const pageSettings = new PageSettings(pageEvents, () => settings().web, () => backgroundVersions(background));
+  // The themes each scheme shows, from the themes folder beside settings.json or the bundled ones.
+  const appearance = new Appearance(join(configDir, 'themes'), () => settings().web.appearance.theme);
+  const pageSettings = new PageSettings(pageEvents, () => settings().web, () => backgroundVersions(background), () => appearance.current());
 
   config.onReload((next) => {
     remote.read(next.settings.web);
@@ -844,7 +847,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
       pluginInfos: () => pluginInfos(plugins.current, pluginHost),
+      themes: () => ({ themes: appearance.list(), themesFolder: appearance.folder }),
     }),
+    ...themeRoutes(appearance, () => pageSettings.fileChanged()),
     ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
@@ -977,7 +982,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       pageAccess,
       relayedBy,
       attachEndSignIn: (end) => (endSignIn = end),
-      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => pageAsset(name, volantFolder), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withAppearance(pageAsset(name, volantFolder), appearance) : (appearance.asset(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), ownAddress: () => remote.ownAddress(), now }),
     busy: () => store.sessions.activeSessions().length > 0,

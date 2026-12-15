@@ -63,7 +63,7 @@ export function openMarkdownWindow(button: HTMLElement): void {
   meta({ name: 'referrer', content: 'no-referrer' });
 
   for (const sheet of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
-    if (!/^\/page\/(?:theme|codicon|page)-[0-9a-f]{16}\.css$/.test(new URL(sheet.href).pathname)) continue;
+    if (!/^\/page\/(?:theme|codicon|page|appearance)-[0-9a-f]{16}\.css$/.test(new URL(sheet.href).pathname)) continue;
 
     const link = page.createElement('link');
 

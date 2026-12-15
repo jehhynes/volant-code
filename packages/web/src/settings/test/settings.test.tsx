@@ -175,8 +175,8 @@ describe('Settings on the web page', () => {
     expect(await shown('display')).toEqual({ title: 'Display', headings: ['Conversations'], labels: ['Show message times and notes', 'Collapse reply details', 'Hold to talk (experimental)', 'Hold to talk key'] });
     expect(await shown('browser')).toEqual({ title: 'Embedded browser', headings: [], labels: ['Embedded browser tabs'] });
     expect(host.querySelector('#settings-page-lede')?.textContent).toBe('Links opened in tabs beside conversations, through the browser extension, and its app shortcut.');
-    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Colour scheme', 'Dim', 'Blur', 'Dim', 'Blur'] });
-    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The colour scheme every device shows, and the background image behind the pages for each scheme.');
+    expect(await shown('appearance')).toEqual({ title: 'Appearance', headings: ['Light', 'Dark'], labels: ['Colour scheme', 'Theme', 'Dim', 'Blur', 'Theme', 'Dim', 'Blur'] });
+    expect(host.querySelector('#settings-page-lede')?.textContent).toBe('The colour scheme every device shows, and the theme and background image for each scheme.');
     // The scheme comes first, above the Light and Dark blocks, System selected while settings.json leaves it unset.
     expect(host.querySelector('.settings-section')!.querySelector('[data-path="web.appearance.scheme"]')).not.toBeNull();
     expect([...field<HTMLSelectElement>('web.appearance.scheme').options].map((option) => [option.value, option.textContent])).toEqual([['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]);

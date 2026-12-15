@@ -1,19 +1,50 @@
 // The diff viewer, built as its own ES modules (build.mjs) that the page imports the first time a diff
 // or a file shows, so nothing of it slows the page's first load: @pierre/diffs' CodeView over git's patch with both whole sides, so folded
 // unchanged regions expand, highlighted by Shiki in a pool of workers with VS Code's 2026 Dark and 2026 Light colours (themes/, each theme resolved
-// with the themes it includes).
+// with the themes it includes), or the chosen themes' token files.
 import { CodeView, processFile, registerCustomTheme } from '@pierre/diffs';
 import type { CodeViewDiffItem, CodeViewItem, CodeViewOptions, FileDiffMetadata } from '@pierre/diffs';
 import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
+import { onThemeChange, themeTokens } from '../shell/appearance.js';
 import type { DiffData, FileData } from '@volant/shared/routes/changeRoutes';
 import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, RowContent } from './types.js';
 
 registerCustomTheme('vc-dark-2026', () => import('./themes/vc-dark-2026.json').then((module) => module.default as never));
 registerCustomTheme('vc-light-2026', () => import('./themes/vc-light-2026.json').then((module) => module.default as never));
 
-const THEME = { dark: 'vc-dark-2026', light: 'vc-light-2026' } as const;
+const BUILT_IN = { dark: 'vc-dark-2026', light: 'vc-light-2026' } as const;
+/** The token themes registered for the themes' token files, by name. */
+const registered = new Set<string>();
+
+/**
+ * The token themes Shiki colours code with: each scheme's chosen theme's token file (shell/appearance.ts), registered once under a name of its
+ * hash, else 2026's. A token file that does not load colours code with 2026's.
+ */
+export function codeThemes(): { dark: string; light: string } {
+  const tokens = themeTokens();
+  const name = (scheme: 'light' | 'dark'): string => {
+    const file = tokens[scheme];
+
+    if (file === null) return BUILT_IN[scheme];
+    const named = `vc-theme-${file.replace(/^appearance-tokens-|\.json$/g, '')}`;
+
+    if (!registered.has(named)) {
+      registered.add(named);
+      registerCustomTheme(named, () =>
+        fetch(new URL(file, document.baseURI))
+          .then((response) => (response.ok ? (response.json() as Promise<object>) : Promise.reject(new Error(String(response.status)))))
+          .catch(() => (scheme === 'light' ? import('./themes/vc-light-2026.json') : import('./themes/vc-dark-2026.json')).then((module) => module.default as object))
+          .then((theme) => ({ ...theme, name: named }) as never),
+      );
+    }
+
+    return named;
+  };
+
+  return { dark: name('dark'), light: name('light') };
+}
 /**
  * The page's content background (`--vc-content` in theme.css) under the code, its gutters and the file's header in both
  * schemes, in place of the theme's own, so the viewer matches the page around it; Pierre's `unsafe` layer comes after the theme's.
@@ -24,10 +55,11 @@ const BACKGROUND_CSS =
   ':host { color-scheme: inherit; --diffs-light-bg: var(--vc-content); --diffs-dark-bg: var(--vc-content); }' +
   // VS Code's diff editor tints a changed line and its line number with diffEditor.insertedLineBackground or removedLineBackground over the
   // editor: #347d3926 and #c93c3726 (15%) in 2026 Dark, VS Code's defaults #9bb95533 and #ff000033 (20%) in 2026 Light. Pierre mixes a solid
-  // colour into the line's background, 12 to 20 percent of it, so each scheme takes its solid colour at its own share.
+  // colour into the line's background, 12 to 20 percent of it, so each scheme takes the theme's line colour (--vc-diff-added-line,
+  // --vc-diff-deleted-line) without its alpha at its own share.
   ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer]):is([data-line-type="change-addition"], [data-line-type="change-deletion"]) { --mix-light: 80%; --mix-dark: 85%; }' +
-  ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-addition"] { --diffs-diff-line-mix-target: light-dark(#9bb955, #347d39); }' +
-  ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: light-dark(#ff0000, #c93c37); }' +
+  ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-addition"] { --diffs-diff-line-mix-target: rgb(from var(--vc-diff-added-line) r g b / 1); }' +
+  ' :is([data-line], [data-no-newline], [data-column-number], [data-gutter-buffer])[data-line-type="change-deletion"] { --diffs-diff-line-mix-target: rgb(from var(--vc-diff-deleted-line) r g b / 1); }' +
   // A stuck file header paints its fill a hairline above itself, as every box stuck to a scroller's top does (shell.css): at 125% Chrome
   // snapped it a device pixel below the scroller's top, and the diff showed through under the Changes bar.
   ' [data-diffs-header][data-sticky]::before { content: ""; position: absolute; inset: auto 0 100% 0; height: 1px; background: inherit; pointer-events: none; }';
@@ -62,13 +94,16 @@ export function keepAtTop(view: object): void {
   };
 }
 
+// A new theme recolours code: the workers first, then each view (its listener, added after this one).
+onThemeChange(() => void pool?.setRenderOptions({ theme: codeThemes() }));
+
 function workers(): WorkerPoolManager {
   pool ??= getOrCreateWorkerPoolSingleton({
     poolOptions: {
       workerFactory: () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }),
       poolSize: Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)),
     },
-    highlighterOptions: { theme: THEME, langs: [] },
+    highlighterOptions: { theme: codeThemes(), langs: [] },
   });
   return pool;
 }
@@ -123,7 +158,7 @@ function metricsKey(metrics: { lineHeight: number; diffHeaderHeight: number; spa
 
 function options(host: HTMLElement, layout: 'split' | 'stacked', wrap: boolean, itemMetrics = hostMetrics(host)): CodeViewOptions<undefined, undefined> {
   return {
-    theme: THEME,
+    theme: codeThemes(),
     // Pierre's colours are light-dark() pairs, which follow the page's scheme (BACKGROUND_CSS); the two themes' font styles, which Pierre
     // picks by prefers-color-scheme, are the same.
     themeType: 'system',
@@ -174,6 +209,9 @@ export function mountDiff(host: HTMLElement, data: DiffData, version: string, mo
         })
       : null;
 
+  const themed = new AbortController();
+
+  onThemeChange(() => view.setOptions({ ...options(host, layout, wrap, metrics), ...callbacks } as CodeViewOptions<undefined, undefined>), themed.signal);
   keepAtTop(view);
   view.setup(host);
   resize?.observe(host);
@@ -188,6 +226,7 @@ export function mountDiff(host: HTMLElement, data: DiffData, version: string, mo
       view.setOptions({ ...options(host, layout, wrap, metrics), ...callbacks } as CodeViewOptions<undefined, undefined>);
     },
     dispose: () => {
+      themed.abort();
       resize?.disconnect();
       view.cleanUp();
     },
@@ -223,6 +262,9 @@ export function mountFile(host: HTMLElement, data: FileData, version: string, mo
         })
       : null;
 
+  const themed = new AbortController();
+
+  onThemeChange(() => view.setOptions({ ...options(host, 'stacked', wrap, metrics), ...callbacks, ...headless }), themed.signal);
   keepAtTop(view);
   view.setup(host);
   resize?.observe(host);
@@ -242,6 +284,7 @@ export function mountFile(host: HTMLElement, data: FileData, version: string, mo
     },
     update: (contents, nextVersion) => view.setItems([{ ...item, file: { ...item.file, contents, cacheKey: nextVersion } }]),
     dispose: () => {
+      themed.abort();
       resize?.disconnect();
       view.cleanUp();
     },
@@ -514,6 +557,9 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
     }
   };
 
+  const themed = new AbortController();
+
+  onThemeChange(() => view.setOptions(optionsFor(currentLayout, currentWrap, metrics)), themed.signal);
   view.setup(host);
   resize?.observe(host);
   host.addEventListener('click', headerClick);
@@ -653,6 +699,7 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
     dispose: () => {
       cancelAnimationFrame(frame);
       host.removeEventListener('click', headerClick);
+      themed.abort();
       unsubscribe();
       resize?.disconnect();
       view.cleanUp();

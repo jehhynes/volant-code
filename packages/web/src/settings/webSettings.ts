@@ -1,8 +1,9 @@
 // The web settings slice: the settings the server sends the page in its `hello` and each `settings` event,
 // Fold reply details (`web.foldReplyDetails`), Show message times and notes (`web.messageTimes`), embedded link tabs (`web.iframeBrowser`) and
 // Hold to talk (`web.holdToTalk`) and its key (`web.holdToTalkKey`), the colour scheme (`web.appearance.scheme`) and each colour scheme's background image (`web.background.<scheme>`
-// and the image's version). Only this module writes it.
+// and the image's version), and the themes' stylesheet (`web.appearance.theme`). Only this module writes it.
 import type { PageBackgrounds, PageEvent } from '@volant/shared/routes/pageEvents';
+import type { PageAppearance } from '@volant/shared/routes/themeRoutes';
 import type { SchemeChoice } from '@volant/shared/settings/backgroundScheme';
 import { DEFAULT_HOLD_KEY } from '@volant/shared/settings/keyCombo';
 import type { Store } from '../shell/store.js';
@@ -18,11 +19,13 @@ export interface WebSettings {
   readonly scheme: SchemeChoice | null;
   /** Each scheme's background image's Dim, Blur and version; null until the server names them. */
   readonly background: Readonly<PageBackgrounds> | null;
+  /** The themes' stylesheet and token files, and why a theme did not load; null until the server names them. */
+  readonly appearance: Readonly<PageAppearance> | null;
 }
 
 /** Adds the web settings slice to the store and gives its selectors and the page's writes from its stream. */
 export function webSettings(store: Store) {
-  const slice = store.own<'webSettings', WebSettings>('webSettings', { foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, scheme: null, background: null });
+  const slice = store.own<'webSettings', WebSettings>('webSettings', { foldReplyDetails: false, messageTimes: false, iframeBrowser: false, holdToTalk: false, holdToTalkKey: DEFAULT_HOLD_KEY, scheme: null, background: null, appearance: null });
 
   return {
     // ---- Selectors ----
@@ -39,6 +42,8 @@ export function webSettings(store: Store) {
     scheme: (): SchemeChoice | null => slice.get().scheme,
     /** Each scheme's background image's Dim, Blur and version, or null before the server named them. */
     background: (): Readonly<PageBackgrounds> | null => slice.get().background,
+    /** The themes' stylesheet, token files and failures, or null before the server named them. */
+    appearance: (): Readonly<PageAppearance> | null => slice.get().appearance,
 
     // ---- Writes ----
     /** Takes one event of the stream: a `hello` keeps a setting it leaves out, but embedded link tabs and hold to talk only while it names them. */
@@ -54,6 +59,7 @@ export function webSettings(store: Store) {
           holdToTalkKey: event.settings?.holdToTalkKey ?? now.holdToTalkKey,
           scheme: event.settings?.scheme ?? now.scheme,
           background: event.settings?.background ?? now.background,
+          appearance: event.settings?.appearance ?? now.appearance,
         });
       } else if (event.type === 'settings') {
         slice.set({
@@ -64,6 +70,7 @@ export function webSettings(store: Store) {
           holdToTalkKey: event.settings?.holdToTalkKey ?? DEFAULT_HOLD_KEY,
           scheme: event.settings?.scheme ?? 'system',
           background: event.settings?.background ?? null,
+          appearance: event.settings?.appearance ?? null,
         });
       }
     },

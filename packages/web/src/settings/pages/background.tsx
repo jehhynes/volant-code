@@ -6,6 +6,7 @@ import { declaredAt, getAt, type Field, type FieldView } from '../fields.js';
 import { Caption, Errors } from '../fieldRows.js';
 import type { EditorState } from '../settingsModel.js';
 import type { Handlers } from '../settingsView.js';
+import { THEME_SCHEME_FIELDS, ThemeRow } from './theme.js';
 
 /** A scheme's background image as Settings shows it: its version, null with none, whether an upload or removal is on its way, and why the last one failed. */
 export interface BackgroundSlot {
@@ -71,11 +72,11 @@ function Slider({ field, value, min, max, unit, errors, on }: { field: Field; va
 const THUMB_PX = 192;
 
 /**
- * Appearance's background image for one colour scheme: its thumbnail, which previews the draft's Dim and Blur over that scheme's colours whichever
+ * Appearance's block for one colour scheme: its theme (theme.tsx), then its background image: its thumbnail, which previews the draft's Dim and Blur over that scheme's colours whichever
  * scheme the device shows, Choose image… and Remove, which take effect at once on every device, then Dim and Blur, which Save writes with the
  * other settings. `fields` are its section's Dim and Blur, whose errors show under their sliders.
  */
-export function BackgroundBlock({ state, scheme, background, fields, on }: { state: EditorState; scheme: BackgroundScheme; background: BackgroundSlot; fields: readonly FieldView[]; on: Handlers }) {
+export function BackgroundBlock({ state, scheme, background, themeError, fields, on }: { state: EditorState; scheme: BackgroundScheme; background: BackgroundSlot; themeError: string | null; fields: readonly FieldView[]; on: Handlers }) {
   const { dim, blur } = backgroundValues(state.value, scheme);
   const declared = BACKGROUND_SCHEME_FIELDS[scheme];
   const errors = (field: Field): readonly string[] => fields.find((shown) => shown.field.path === field.path)?.errors ?? [];
@@ -84,6 +85,7 @@ export function BackgroundBlock({ state, scheme, background, fields, on }: { sta
 
   return (
     <div class="settings-background" data-key={`settings-background-${scheme}`} data-scheme={scheme}>
+      <ThemeRow state={state} scheme={scheme} error={themeError} fieldErrors={errors(THEME_SCHEME_FIELDS[scheme])} on={on} />
       <div class="settings-row background-image">
         <Caption id={`settings-background-${scheme}-image`} label="Image" help={`PNG, JPEG or WebP, up to ${MAX_BACKGROUND_BYTES / (1024 * 1024)} MB. It covers the page behind its panes on every device that shows the ${scheme} scheme. A new or removed image applies at once.`} />
         <div class="settings-input">

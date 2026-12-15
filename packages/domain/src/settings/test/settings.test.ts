@@ -94,7 +94,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         projects: {},
-        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system' }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
+        web: { port: 47616, iframeBrowser: false, allowedHosts: [], allowedLogins: [], tailscale: false, autoPair: false, messageTimes: false, foldReplyDetails: false, holdToTalk: false, holdToTalkKey: 'Ctrl+Space', appearance: { scheme: 'system', theme: { light: '', dark: '' } }, background: { light: { dim: 60, blur: 24 }, dark: { dim: 60, blur: 24 } } },
       },
       warnings: [],
     });
@@ -160,7 +160,7 @@ describe('parseSettings', () => {
         },
         projects: PROJECT_SETTINGS,
         schedules: {},
-        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light' }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
+        web: { port: 0, iframeBrowser: true, allowedHosts: ['pc.tailnet.ts.net'], allowedLogins: ['alex@example.com'], tailscale: true, autoPair: false, messageTimes: true, foldReplyDetails: true, holdToTalk: true, holdToTalkKey: 'Ctrl+Shift+K', appearance: { scheme: 'light', theme: { light: '', dark: '' } }, background: { light: { dim: 75, blur: 30 }, dark: { dim: 30, blur: 0 } } },
       },
       warnings: [],
     });
@@ -222,16 +222,31 @@ describe('parseSettings', () => {
       return 'settings' in result ? result.settings.web.appearance : result.errors;
     };
 
-    expect(read({})).toEqual({ scheme: 'system' });
+    const none = { light: '', dark: '' };
+
+    expect(read({})).toEqual({ scheme: 'system', theme: none });
 
     for (const scheme of ['system', 'light', 'dark']) {
-      expect(read({ appearance: { scheme } })).toEqual({ scheme });
+      expect(read({ appearance: { scheme } })).toEqual({ scheme, theme: none });
     }
 
     expect(read({ appearance: 'dark' })).toEqual(['web.appearance must be an object.']);
     expect(read({ appearance: { scheme: 'Dark' } })).toEqual(['web.appearance.scheme must be one of system, light, dark.']);
     expect(read({ appearance: { scheme: true } })).toEqual(['web.appearance.scheme must be a string.']);
     expect(read({ appearance: { accent: '#f00' } })).toEqual(['web.appearance.accent is not a setting.']);
+  });
+
+  it("reads each scheme's theme by ID, empty for 2026's, and refuses another key or a value that is not text", () => {
+    const read = (theme: unknown) => {
+      const result = parseSettings(JSON.stringify({ web: { appearance: { theme } } }), HARNESSES);
+
+      return 'settings' in result ? result.settings.web.appearance.theme : result.errors;
+    };
+
+    expect(read({ dark: 'monokai' })).toEqual({ light: '', dark: 'monokai' });
+    expect(read({ light: 'github-light-default', dark: '' })).toEqual({ light: 'github-light-default', dark: '' });
+    expect(read({ dark: 3 })).toEqual(['web.appearance.theme.dark must be a string.']);
+    expect(read({ contrast: 'high' })).toEqual(['web.appearance.theme.contrast is not a setting.']);
   });
 
   it("reads each scheme's Dim and Blur on its own, an unset scheme at the defaults", () => {

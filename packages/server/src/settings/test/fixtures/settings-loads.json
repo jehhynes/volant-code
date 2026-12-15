@@ -63,7 +63,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -177,7 +181,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -269,7 +277,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -366,7 +378,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -478,7 +494,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -583,7 +603,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -675,7 +699,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -769,7 +797,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -866,7 +898,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -958,7 +994,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -1055,7 +1095,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -1150,7 +1194,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -1317,7 +1365,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -1562,7 +1614,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {
@@ -1721,7 +1777,11 @@
           "holdToTalk": false,
           "holdToTalkKey": "Ctrl+Space",
           "appearance": {
-            "scheme": "system"
+            "scheme": "system",
+            "theme": {
+              "light": "",
+              "dark": ""
+            }
           },
           "background": {
             "light": {

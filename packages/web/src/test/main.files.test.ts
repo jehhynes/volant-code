@@ -147,11 +147,12 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(before + 1);
 
     // Open in new window: the drawn document, without copy buttons, as a page of its own.
-    const bootPage = new DOMParser().parseFromString(PAGE_ASSETS['index.html']!.body, 'text/html');
+    // As the server fills it in for a chosen theme, whose stylesheet the window takes too.
+    const bootPage = new DOMParser().parseFromString(PAGE_ASSETS['index.html']!.body.replace('{{appearance}}', '<link rel="stylesheet" id="appearance" href="appearance-0123456789abcdef.css">'), 'text/html');
     const stylesheets = [...bootPage.body.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
-    const expectedStyles = ['codicon.css', 'theme.css', 'page.css'].map((name) => `${location.origin}/page/${PAGE_ASSETS[name]!.hashed}`);
+    const expectedStyles = [...['codicon.css', 'theme.css', 'page.css'].map((name) => `${location.origin}/page/${PAGE_ASSETS[name]!.hashed}`), `${location.origin}/page/appearance-0123456789abcdef.css`];
 
-    expect(stylesheets).toHaveLength(3);
+    expect(stylesheets).toHaveLength(4);
     for (const sheet of stylesheets) {
       sheet.href = `${location.origin}/page/${sheet.getAttribute('href')}`;
       document.body.append(sheet);

@@ -32,9 +32,8 @@
       document.body.appendChild(note);
       return;
     }
-    var again = document.createElement('link');
-    again.rel = 'stylesheet';
-    again.href = link.getAttribute('href');
+    // A copy keeps its attributes, such as the theme stylesheet's id and token files.
+    var again = link.cloneNode(false);
     again.setAttribute('data-retried', '');
     link.replaceWith(again);
   }

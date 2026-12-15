@@ -11,6 +11,7 @@ import type { Post } from '../connection/call.js';
 import { environmentUrl } from '../connection/environment.js';
 import type { PageKey } from '../connection/environment.js';
 import { lightScheme } from '../shell/scheme.js';
+import { onThemeChange } from '../shell/appearance.js';
 
 /** The longest text a frame may have the page copy. */
 const COPY_MAX = 1_000_000;
@@ -146,6 +147,7 @@ export function PluginFrame({ pageKey, post, plugin, entry, slot, title, context
       { signal: ended.signal },
     );
     lightScheme().addEventListener('change', sendTheme, { signal: ended.signal });
+    onThemeChange(sendTheme, ended.signal);
     // Appearance's accent, font and density change html's style.
     const restyled = new MutationObserver(sendTheme);
 
