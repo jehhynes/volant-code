@@ -299,52 +299,6 @@ export interface CodeModeRunnerDeps {
   workItemKey?(workItemId: number): string | null;
 }
 
-/** The members of a tree the table lists with the same pid and creation time, so a reused pid does not match. */
-function matching(tree: Array<{ pid: number; created: string }>, rows: ProcessRow[]): Array<{ pid: number; created: string }> {
-  return tree.filter((member) => member.created !== '' && rows.some((row) => row.pid === member.pid && row.created === member.created));
-}
-
-/** Whether a creation time is not after another; an unreadable one counts as earlier, as `treeOf` reads them. */
-function notAfter(created: string, other: string): boolean {
-  try {
-    return created === '' || other === '' || BigInt(created) <= BigInt(other);
-  } catch {
-    return true;
-  }
-}
-
-/**
- * The member to end first: one with no other running member above it, where a parent counts only when it was created before its child, since
- * Windows keeps a dead parent's pid as the parent of its children; else the earliest created, so a round always ends one.
- */
-function topmost(running: Array<{ pid: number; created: string }>, rows: ProcessRow[]): { pid: number; created: string } | undefined {
-  const pids = new Set(running.map((member) => member.pid));
-  const byPid = new Map(rows.map((row) => [row.pid, row]));
-  const top = running.find((member) => {
-    const seen = new Set<number>();
-
-    for (let row = byPid.get(member.pid); row !== undefined && !seen.has(row.pid); ) {
-      seen.add(row.pid);
-
-      const parent = byPid.get(row.ppid);
-
-      if (parent === undefined || parent.pid === row.pid || !notAfter(parent.created, row.created)) {
-        return true;
-      }
-
-      if (pids.has(parent.pid)) {
-        return false;
-      }
-
-      row = parent;
-    }
-
-    return true;
-  });
-
-  return top ?? [...running].sort((a, b) => (a.created === b.created ? 0 : notAfter(a.created, b.created) ? -1 : 1))[0];
-}
-
 /** Kills a session under `launch`, so a later launch is left running, returning what to add to a failure's message when that fails too, since Claude may still run. */
 async function end(holder: HolderAccess, session: string, launch: string | null | undefined): Promise<string> {
   return holder.kill(session, launch ?? undefined).then(
@@ -777,9 +731,15 @@ export class CodeModeRunner implements SessionRunner {
     return heldActivity(await this.deps.holder(false), sessionId);
   }
 
-  /** The members of a session's last process tree still running: a pid listed with the same creation time, so a reused pid does not match. */
+  /**
+   * The program of a session's last process tree, its first member, while it still runs: its pid listed with the same creation time, so a
+   * reused pid does not match. Only the program counts: a process it started that outlives it, such as an MCP server's shared daemon, is no
+   * longer the session's, and would refuse every resume for as long as it runs.
+   */
   async leftovers(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }> {
-    if (tree.length === 0) {
+    const program = tree[0];
+
+    if (program === undefined || program.created === '') {
       return [];
     }
 
@@ -789,58 +749,33 @@ export class CodeModeRunner implements SessionRunner {
       return { error: `The process table could not be read: ${rows.error}` };
     }
 
-    return matching(tree, rows);
+    return rows.some((row) => row.pid === program.pid && row.created === program.created) ? [program] : [];
   }
 
   /**
    * Ends the session's process tree in the holder; a session the holder does not hold has ended already. With `launchId`, the holder ends it only
    * while it runs under that launch, so a late stop never ends a later launch's process. A program the holder runs under another launch fails the
    * stop, since the session must not settle as stopped while it runs; the server ignores the result of a stop that no longer holds the session's
-   * lane. With `lastTree`, ends instead each process of that tree that still runs.
+   * lane. With `lastTree`, ends instead that tree's program, with its tree, while it still runs (`leftovers`).
    */
   async stop(target: SessionTarget, _reason?: StopReason): Promise<{ error: string } | null> {
-    if (target.lastTree !== undefined) {
-      return this.endLeftovers(target.lastTree);
+    if (target.lastTree === undefined) {
+      return stopHeld(await this.deps.holder(false), target);
     }
 
-    return stopHeld(await this.deps.holder(false), target);
-  }
+    const left = await this.leftovers(target.lastTree);
 
-  private async endLeftovers(tree: Array<{ pid: number; created: string }>): Promise<{ error: string } | null> {
-    const failures: Array<{ pid: number; error: string }> = [];
-    const tried = new Set<number>();
-    const failed = (error: string | null): { error: string } | null => {
-      const ended = failures.length === 0 ? null : `${failures.length === 1 ? 'Process' : 'Processes'} ${failures.map((failure) => failure.pid).join(', ')} could not be ended: ${failures[0]!.error}`;
-
-      return error === null && ended === null ? null : { error: [error, ended].filter((part) => part !== null).join(' ') };
-    };
-
-    // Each round reads the table and ends one member still running, with its tree, so every kill follows a read that checked its pid; a kill
-    // can take long enough for another member to exit and its pid to be reused.
-    for (let round = 0; round <= tree.length; round++) {
-      const rows = await (this.deps.processes ?? (() => this.#processes.table()))();
-
-      if (!Array.isArray(rows)) {
-        return failed(`The process table could not be read: ${rows.error}`);
-      }
-
-      const running = matching(tree, rows).filter((member) => !tried.has(member.pid));
-      const member = topmost(running, rows);
-
-      if (member === undefined) {
-        return failed(null);
-      }
-
-      tried.add(member.pid);
-
-      const failure = await (this.deps.killTree ?? ((pid: number) => this.#processes.killTree(pid)))(member.pid);
-
-      if (failure !== null) {
-        failures.push({ pid: member.pid, error: failure.error });
-      }
+    if (!Array.isArray(left)) {
+      return left;
     }
 
-    return failed(null);
+    if (left.length === 0) {
+      return null;
+    }
+
+    const failure = await (this.deps.killTree ?? ((pid: number) => this.#processes.killTree(pid)))(left[0]!.pid);
+
+    return failure === null ? null : { error: `Process ${left[0]!.pid} could not be ended: ${failure.error}` };
   }
 
   /** A session a stopped server left starting is checked once with the holder; one it no longer holds failed to start. */
