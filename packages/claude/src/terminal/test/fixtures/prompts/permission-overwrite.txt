@@ -1,0 +1,40 @@
+  Her brother Tomas wanted her to sell. He had said so on the mainland ferry in August, his hands jammed in his coat
+  pockets. "Nobody needs a keeper anymore, Mara. There are satellites. There are buoys that talk to each other."
+
+  "Buoys don't know where the rocks are," she had said. "Not the way I do."
+
+  He had not argued. He had only looked at her the way people look at a stubborn tide, patient and certain it would turn
+  eventually.
+
+  That night the f
+
+∷ Interrupted · What should Claude do instead?
+
+❯ Say hi.
+
+∷ API Error: 529 Overloaded (test stand-in). This is a server-side issue, usually temporary — try again in a
+  moment. If it persists, check https://status.claude.com.
+
+❯ Use the Write tool to overwrite existing.txt with the single word new. Do not read it first.
+
+● Hi.
+
+● Write(existing.txt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Overwrite file
+ existing.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 -old
+  1 +new
+    \ No newline at end of file
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to overwrite existing.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+

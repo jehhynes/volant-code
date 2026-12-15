@@ -250,13 +250,16 @@ export function launchPermissions(launch: string, sessionId: string | null, line
 /** The text a dialog shows of a request's input, by which the two are matched: a command, a file's name, a URL's host. */
 function shownInput(request: TrackedRequest): string | null {
   const input = (typeof request.input === 'object' && request.input !== null ? request.input : {}) as Json;
-  const path = text(input['file_path']);
+  const path = text(input['file_path']) ?? text(input['notebook_path']);
 
   switch (request.tool) {
     case 'Bash':
+    case 'PowerShell':
       return text(input['command'])?.slice(0, 200) ?? null;
     case 'Write':
     case 'Edit':
+    case 'Read':
+    case 'NotebookEdit':
       return path === null ? null : (path.split(/[\\/]/).at(-1) ?? null);
     case 'WebFetch':
       try {
@@ -290,9 +293,9 @@ function callBody(dialog: PermissionDialog): string[] | null {
 }
 
 /**
- * Whether the dialog shows this request's own call in full, so an answer to its card can only reach that call: a Bash command equal to the
- * dialog's call body, or a fetch's whole URL. Any other tool, or a request whose input the log lacks, is never identified, so its card stays
- * Console-only (Write and Edit show a file's name, MCP its arguments only in part).
+ * Whether the dialog shows this request's own call in full, so an answer to its card can only reach that call: a Bash or PowerShell command
+ * equal to the dialog's call body, or a fetch's whole URL. Any other tool, or a request whose input the log lacks, is never identified, so its
+ * card stays Console-only (Write, Edit, NotebookEdit and Read show a file, MCP its arguments only in part).
  */
 export function identifies(dialog: PermissionDialog, request: TrackedRequest): boolean {
   const body = callBody(dialog);
@@ -303,6 +306,7 @@ export function identifies(dialog: PermissionDialog, request: TrackedRequest): b
 
   switch (request.tool) {
     case 'Bash':
+    case 'PowerShell':
       return text(input['command']) !== null && bare(body.join('')) === bare(text(input['command'])!);
     case 'WebFetch':
       return text(input['url']) !== null && body.some((line) => line === `url: ${text(input['url'])}`);
@@ -317,7 +321,7 @@ const inputOf = (request: Pick<TrackedRequest, 'input'>): Json => (typeof reques
 export function requestSummary(request: Pick<TrackedRequest, 'tool' | 'input'>): string {
   const input = inputOf(request);
 
-  return text(input['command']) ?? text(input['file_path']) ?? text(input['url']) ?? request.tool;
+  return text(input['command']) ?? text(input['file_path']) ?? text(input['notebook_path']) ?? text(input['url']) ?? request.tool;
 }
 
 /** The call's whole input for the card's Details: an edit's change, a file's content, a fetch's prompt, else its JSON; null when the summary says it all. */

@@ -1,0 +1,40 @@
+  it requires a Read of the notebook first. You asked me not to read it, so I stopped there rather than reading it to
+  get past the check.
+
+  Two ways forward:
+  1. Let me Read the notebook, then retry the edit (the cell's source becomes print(2)).
+  2. Leave it as is, if you'd rather handle the change yourself.
+
+✻ Brewed for 3s · done 5:14 PM
+
+❯ Read nb.ipynb, then use NotebookEdit to replace the source of cell c1 with print(2).
+
+  Read 1 file (ctrl+o to expand)
+
+● Edit Notebook(nb.ipynb@c1)
+  ⎿  Updated cell c1:
+        1 print(2)
+
+● I read nb.ipynb and then replaced the source of cell c1 with print(2). The cell previously contained print(1).
+
+✻ Cooked for 2s · done 5:14 PM
+
+❯ Use the Read tool on D:\notes\outside.txt and tell me the word.
+
+  Reading 1 file… (ctrl+o to expand)
+  ⎿  D:\notes\outside.txt
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Read file
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Read(D:\notes\outside.txt)
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, allow reading from /d/notes during this session
+   3. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel
+

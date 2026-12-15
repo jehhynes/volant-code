@@ -40,7 +40,7 @@ export function promptInput(rows: readonly string[], key: PromptKey): { keys: st
 
 /** A tool permission dialog on the screen, as the permission tracker reads it: which tool it asks for, who asks, and its text. */
 export interface PermissionDialog {
-  /** The tool its header names: `Bash`, `Write`, `Edit`, `WebFetch`, `ExitPlanMode`, or `mcp` for any MCP tool. */
+  /** The tool its header names, such as `Bash`, `PowerShell`, `Write` or `Read`, or `mcp` for any MCP tool. */
   tool: string;
   /** The agent type of a subagent's dialog ("· from the general-purpose agent"); null for the main thread's. */
   agentType: string | null;
@@ -50,11 +50,15 @@ export interface PermissionDialog {
   top: number;
 }
 
-/** The headers of Claude Code's permission dialogs (2.1.346), by the tool each asks for. */
+/** The headers of Claude Code's permission dialogs (2.1.346, and 2.1.348 for PowerShell, Overwrite, Edit notebook and Read), by the tool each asks for. */
 const DIALOG_HEADERS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^Bash command\b/, 'Bash'],
+  [/^PowerShell command\b/, 'PowerShell'],
   [/^Create file\b/, 'Write'],
+  [/^Overwrite file\b/, 'Write'],
   [/^Edit file\b/, 'Edit'],
+  [/^Edit notebook\b/, 'NotebookEdit'],
+  [/^Read file\b/, 'Read'],
   [/^Fetch\b/, 'WebFetch'],
   [/^Tool use\b/, 'mcp'],
   // ExitPlanMode draws its plan under "Ready to code?" and its options under a rule of their own.
@@ -253,7 +257,7 @@ function optionOf(shown: string): { kind: DialogOptionKind; label: string } | nu
   if (/^Yes, and don[’']t ask again for this tool in this project$/.test(shown)) return { kind: 'allow-always', label: 'Allow this tool in this project' };
   if (host !== null) return { kind: 'allow-always', label: `Allow fetches from \`${host[1]}\` in this project` };
   // Where Claude keeps the folder is not measured, and the others change the session's mode.
-  if (/^Yes, and always allow access to .+ from this project$/.test(shown) || /^Yes, and switch to (auto mode|accept edits)\b/.test(shown)) return { kind: 'left-out', label: '' };
+  if (/^Yes, and always allow access to .+ from this project$/.test(shown) || /^Yes, allow reading from .+ during this session$/.test(shown) || /^Yes, and switch to (auto mode|accept edits)\b/.test(shown)) return { kind: 'left-out', label: '' };
   if (shown === 'No') return { kind: 'deny', label: 'Deny' };
   if (shown === 'No, and tell Claude what to do differently') return { kind: 'deny-field', label: 'Deny' };
 

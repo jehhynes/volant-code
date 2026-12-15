@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import type { Marker } from '../../hooks/hooks.js';
 import { PERMISSION_PROMPT } from '../../view.js';
-import { LEFT_MS, PERMISSION_LOG_KEEP_MS, TerminalPermissions, UNSEEN_MS, createPermissionLog, launchPermissions, permissionLogPath, permissionState, prunePermissionLogs } from '../permissions.js';
+import { LEFT_MS, PERMISSION_LOG_KEEP_MS, TerminalPermissions, UNSEEN_MS, createPermissionLog, identifies, launchPermissions, permissionLogPath, permissionState, prunePermissionLogs, shows } from '../permissions.js';
+import type { TrackedRequest } from '../permissions.js';
+import { readDialog } from '../prompt.js';
 
 // Dialogs recorded from Claude Code 2.1.346 (the permission prompts spike), paths scrubbed.
 const screen = (name: string): string => readFileSync(join(import.meta.dirname, 'fixtures', 'prompts', `${name}.txt`), 'utf8').split('\n').join('\r\n');
@@ -60,6 +62,30 @@ describe('launchPermissions', () => {
     const lines = [old, { e: 'denied', at: 1_500, sid: 'native-0', agent: 'a7e6', tool: 'Bash', hash: 'h-ping', reason: null }, subagentAsk, { e: 'left', id: 'L:2', how: 'answered-elsewhere', at: 2_000 }, { e: 'done', at: 2_500, sid: 'native-0', agent: 'a7e6', calls: [{ tool: 'Bash', hash: 'h-ping', id: 't' }] }];
 
     expect(launchPermissions('L', 'native-1', lines).requests.map((one) => [one.id, one.status])).toEqual([['L:0', 'ended'], ['L:2', 'answered']]);
+  });
+});
+
+describe('shows and identifies', () => {
+  const request = (tool: string, input: object): TrackedRequest => ({ id: 'L:0', agent: null, agentType: null, tool, input, hash: 'h', at: 1_000, current: true, status: 'open', end: null, noted: false, claimed: false, stalled: false, sent: null, notes: true });
+  // Recorded from Claude Code 2.1.348 (M198), paths scrubbed.
+  const dialog = (name: string) => readDialog(screen(name).split('\r\n'))!;
+
+  it("answers a PowerShell dialog from its card only when it shows the request's whole command", () => {
+    const shown = request('PowerShell', { command: "Start-Sleep -Seconds 45; 'slept'" });
+
+    expect(identifies(dialog('permission-powershell'), shown)).toBe(true);
+    expect(identifies(dialog('permission-powershell'), request('PowerShell', { command: 'Start-Sleep -Seconds 45' }))).toBe(false);
+    expect(shows(dialog('permission-powershell'), request('Bash', { command: "Start-Sleep -Seconds 45; 'slept'" }))).toBe(false);
+  });
+
+  it("takes an Overwrite, Edit notebook or Read dialog for the request of its tool and file, and leaves its answer to the Console", () => {
+    const overwrite = request('Write', { file_path: 'D:\\git\\widgets\\existing.txt', content: 'new' });
+    const notebook = request('NotebookEdit', { notebook_path: 'D:\\git\\widgets\\nb.ipynb', cell_id: 'c1', new_source: 'print(2)' });
+    const read = request('Read', { file_path: 'D:\\notes\\outside.txt' });
+
+    expect([shows(dialog('permission-overwrite'), overwrite), shows(dialog('permission-notebook'), notebook), shows(dialog('permission-read'), read)]).toEqual([true, true, true]);
+    expect(shows(dialog('permission-read'), request('Read', { file_path: 'D:\\notes\\other.txt' }))).toBe(false);
+    expect([identifies(dialog('permission-overwrite'), overwrite), identifies(dialog('permission-notebook'), notebook), identifies(dialog('permission-read'), read)]).toEqual([false, false, false]);
   });
 });
 

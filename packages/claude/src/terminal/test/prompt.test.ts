@@ -113,6 +113,16 @@ describe('readDialog', () => {
     expect(readDialog(screen('permission-exitplan'))).toMatchObject({ tool: 'ExitPlanMode', agentType: null });
   });
 
+  // Recorded from Claude Code 2.1.348 (docs/research/claude-code-terminal.md M198), paths scrubbed.
+  it('reads the PowerShell, Overwrite file, Edit notebook and Read file dialogs by their headers', () => {
+    expect(readDialog(screen('permission-powershell'))).toMatchObject({ tool: 'PowerShell', agentType: null });
+    expect(readDialog(screen('permission-powershell'))!.text).toContain("Start-Sleep -Seconds 45; 'slept'");
+    expect(readDialog(screen('permission-overwrite'))).toMatchObject({ tool: 'Write', agentType: null });
+    expect(readDialog(screen('permission-notebook'))).toMatchObject({ tool: 'NotebookEdit', agentType: null });
+    expect(readDialog(screen('permission-read'))).toMatchObject({ tool: 'Read', agentType: null });
+    expect(readDialog(screen('permission-read'))!.text).toContain('Read(D:\\notes\\outside.txt)');
+  });
+
   it('reads no dialog from a question form, a start prompt or a screen with no menu', () => {
     for (const name of ['question-form', 'trust', 'answered']) {
       expect(readDialog(screen(name))).toBeNull();
@@ -143,6 +153,12 @@ describe('readPermissionDialog', () => {
     ]);
     expect(options('permission-mcp')?.map(([, , label]) => label)).toEqual(['Allow once', 'Allow this tool in this project', 'Deny']);
     expect(options('permission-edit')?.map(([, kind]) => kind)).toEqual(['allow-once', 'left-out', 'deny']);
+    expect(options('permission-powershell')).toEqual([
+      ['1', 'allow-once', 'Allow once'],
+      ['2', 'deny', 'Deny'],
+    ]);
+    expect(options('permission-read')?.map(([, kind]) => kind)).toEqual(['allow-once', 'left-out', 'deny']);
+    expect(options('permission-notebook')?.map(([, kind]) => kind)).toEqual(['allow-once', 'left-out', 'deny']);
     expect(readPermissionDialog(screen('permission-bash-rule'), 0)?.amend).toBe(true);
     expect(readPermissionDialog(screen('question-form'), 0)).toBeNull();
   });
