@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { agyHooksPath, HOOK_EVENTS, hookName, installAgyHooks, planAgyHookRemoval, planAgyHooks, removeAgyHooks } from '../install.js';
 import { HOOK_SOURCE } from '../script.js';
 
-const OWN = 'C:/Users/ada/.volant/agy.mjs';
-const OTHER = 'C:/Users/ada/test/.volant/agy.mjs';
+// Absolute on the platform running the test, since only an absolute script path names a Volant Code folder.
+const ROOT = process.platform === 'win32' ? 'C:/Users/ada' : '/home/ada';
+const OWN = `${ROOT}/.volant/agy.mjs`;
+const OTHER = `${ROOT}/test/.volant/agy.mjs`;
 const OPERATOR = { 'lint-checker': { PostToolUse: [{ matcher: 'run_command', hooks: [{ type: 'command', command: './lint.sh', timeout: 10 }] }] } };
 const dirs: string[] = [];
 
@@ -31,7 +33,7 @@ describe('agy hook entries', () => {
   it('replaces its own entry for another Node.js, drops a gone installation’s, and removes only its own', () => {
     const before = (planAgyHooks(JSON.stringify(OPERATOR), OWN, 'node') as { text: string }).text;
     const withOther = (planAgyHooks(before, OTHER, 'node') as { text: string }).text;
-    const moved = JSON.parse((planAgyHooks(withOther, OWN, 'C:/node/node.exe', (folder) => folder === 'C:/Users/ada/test/.volant') as { text: string }).text) as Record<string, Record<string, Array<{ command: string }>>>;
+    const moved = JSON.parse((planAgyHooks(withOther, OWN, 'C:/node/node.exe', (folder) => folder === `${ROOT}/test/.volant`) as { text: string }).text) as Record<string, Record<string, Array<{ command: string }>>>;
 
     expect(Object.keys(moved)).toEqual(['lint-checker', hookName(OWN)]);
     expect(moved[hookName(OWN)]!['Stop']![0]!.command).toBe(`C:/node/node.exe "${OWN}"`);
