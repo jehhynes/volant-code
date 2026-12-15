@@ -10,7 +10,6 @@ import { MicGroup } from '../dictation.js';
 import type { DictationEnd } from '../dictation.js';
 import type { PressEnd } from '../pageVoice.js';
 import { HOLD_KEEP, HOLD_LOST, HOLD_PRESS_MS, holdLost } from '../pressHold.js';
-import { MIC_HOLD_SEND } from '../voiceControls.js';
 import { pageKey } from '../../test/pageKeys.js';
 
 // Immediates, not timer turns, which the tests' fake timers hold.
@@ -173,7 +172,7 @@ describe("the composer's mic, tapped or held", () => {
     FakeRecognition.last!.listen();
     FakeRecognition.last!.hear(['fix the', true], ['login', false]);
     await flush();
-    expect([mic().className, line(), box.value]).toEqual(['mic listening held', MIC_HOLD_SEND, 'draft fix the']);
+    expect([mic().className, line(), box.value]).toEqual(['mic listening held', null, 'draft fix the']);
     pointer('pointerup');
     await flush();
     expect(sends.map((one) => [one['text'], one['dictated']])).toEqual([['draft fix the login', true]]);
@@ -217,7 +216,7 @@ describe("the composer's mic, tapped or held", () => {
     // Back over the mic, a release would send again.
     pointer('pointermove', 10, 10);
     await flush();
-    expect(line()).toBe(MIC_HOLD_SEND);
+    expect(line()).toBe(null);
     pointer('pointermove', 100, 100);
     pointer('pointerup', 100, 100, 500);
     await flush();
@@ -235,7 +234,7 @@ describe("the composer's mic, tapped or held", () => {
     FakeRecognition.last!.hear(['first part', true]);
     hold();
     await flush();
-    expect([mic().className, line()]).toEqual(['mic listening held', MIC_HOLD_SEND]);
+    expect([mic().className, line()]).toEqual(['mic listening held', null]);
     pointer('pointermove', 100, 100);
     pointer('pointerup', 100, 100);
     await flush();

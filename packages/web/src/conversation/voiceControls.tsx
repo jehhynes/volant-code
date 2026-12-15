@@ -18,10 +18,8 @@ export const MIC_OFF_TIP = `Tap to start dictation: what you say goes into the b
 export const MIC_STARTING_TIP = 'Starting the microphone… Click to stop dictation.';
 /** The composer's mic's tooltip while it listens. */
 export const MIC_LISTENING_TIP = `Volant Code is taking dictation into the box. Tap to stop dictation. ${HOLD_TIP}`;
-/** The line over the composer's mic while a hold of it would send the box on release. */
-export const MIC_HOLD_SEND = 'Release to send';
-/** The line over the composer's mic while the hold-to-talk key holds it. */
-export const MIC_KEY_SEND = `${MIC_HOLD_SEND}. ${KEY_CANCEL_HINT}`;
+/** The line over the composer's mic while the hold-to-talk key holds it; a press's hold shows none, which only covered the box (operator decision 2026-12-15). */
+export const MIC_KEY_SEND = `Release to send. ${KEY_CANCEL_HINT}`;
 
 /** The tooltip of each state of a mic button. */
 export type MicTips = Readonly<Record<MicState, string>>;
@@ -51,8 +49,8 @@ export interface MicHold {
 /**
  * A mic button: an outlined mic while off; while on, a filled mic in the accent colour on the pressed background, ringed by a turning arc while
  * it starts and pulsing while it listens. A click turns dictation on while it is off (`start`), else off (`stop`). The state's name leads the
- * accessible name. With `hold`, the press is its own: a tap turns dictation on or off, and a hold shows a line over the button with what its
- * release does, and slid away, a close mark.
+ * accessible name. With `hold`, the press is its own: a tap turns dictation on or off; a hold shows no line, slid away a line with a close mark,
+ * and the hold-to-talk key's hold a line with what its release does.
  */
 export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }: { state: MicState; start(): void; stop(): void; tips?: MicTips; hold?: MicHold }) {
   const tip = tips[state];
@@ -60,10 +58,10 @@ export function MicButton({ state, start, stop, tips = COMPOSER_MIC_TIPS, hold }
 
   return (
     <>
-      {look === null ? null : (
+      {look === null || look === 'held' ? null : (
         <span class={`mic-hold-line ${look}`} role="status">
           {look === 'away' ? <span class="codicon codicon-close" aria-hidden="true"></span> : null}
-          {look === 'away' ? HOLD_KEEP : look === 'key' ? MIC_KEY_SEND : MIC_HOLD_SEND}
+          {look === 'away' ? HOLD_KEEP : MIC_KEY_SEND}
         </span>
       )}
       <button
