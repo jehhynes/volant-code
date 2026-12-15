@@ -1311,7 +1311,7 @@ describe('Settings on the web page', () => {
 
     describe('Models', () => {
       const model = (id: string, patch: Record<string, unknown>) => ({
-        harness: 'codex', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch,
+        harness: 'codex', id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: null, shown: true, rule: 'newest', ...patch,
       });
       const listed = (models: unknown[], providers: unknown[], patch: Record<string, unknown> = {}) => ({ ownProvider: 'openai', models: { from: 'listed', at: 1_000, providers, models, ...patch } });
       const openai = { id: 'openai', label: 'OpenAI' };
@@ -1402,6 +1402,8 @@ describe('Settings on the web page', () => {
           model('gpt-6.2', { label: 'GPT 6.2', family: 'gpt', provider: 'openai', via: 'endpoint' }),
           model('gemini-4', { label: 'Gemini 4', family: 'gemini', provider: 'google', via: 'endpoint' }),
           model('local', { label: 'Local' }),
+          // Another company's model the harness serves with its own sign-in says so, not "through your endpoint".
+          model('opus-5', { label: 'Opus 5', family: 'opus', provider: 'anthropic', via: 'sign-in' }),
         ], [openai, google]))] } };
         await opened();
         await go('harnesses');
@@ -1409,7 +1411,7 @@ describe('Settings on the web page', () => {
         expect(models('codex')).toEqual([
           ['openai', [['GPT 6.2', '', true]]],
           ['google', [['Gemini 4', 'through your endpoint', false]]],
-          ['', [['Local', '', true]]],
+          ['', [['Local', '', true], ['Opus 5', 'with Codex', false]]],
         ]);
         expect(texts('[data-key="harness-codex"] .settings-model-provider .settings-model-name')).toEqual(['OpenAI', 'Google', 'Other']);
 

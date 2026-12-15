@@ -437,6 +437,7 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
     const notes = [
       ...(model.rule === 'older' || (hideOlder && older(model)) ? ['older generation'] : []),
       ...(model.rule === 'endpoint' ? ['through your endpoint'] : []),
+      ...(model.rule === 'other-company' ? [`with ${harnessName(state, id)}`] : []),
       ...(model.rule === 'provider' ? [`${model.shown ? 'shown' : 'hidden'} with ${providerLabel(model.provider)}`] : []),
     ];
 

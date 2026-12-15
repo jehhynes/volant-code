@@ -22,7 +22,7 @@ describe('Antigravity models', () => {
     const models = normalize(parseVariants(LISTED));
 
     expect(models.find((one) => one.id === 'gemini-pro-orchestrator')).toMatchObject({ label: 'Orchestrator (Carbon)', efforts: [], hidden: true });
-    expect(models.find((one) => one.id === 'claude-opus-5-5')).toMatchObject({ provider: 'anthropic', family: 'claude-opus', generation: '5.5', via: 'endpoint', hidden: false });
+    expect(models.find((one) => one.id === 'claude-opus-5-5')).toMatchObject({ provider: 'anthropic', family: 'claude-opus', generation: '5.5', via: 'sign-in', hidden: false });
   });
 
   it('maps a logical model and effort to the variant and back, refusing a name no listed variant gives', () => {

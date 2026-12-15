@@ -143,7 +143,8 @@ export function modelsShown(models: readonly HarnessModel[], switches: ShownSwit
     const group = model.provider === undefined ? undefined : switches.providers[model.provider];
 
     if (group !== undefined) return decided(group === 'shown', 'provider');
-    if (model.via === 'endpoint' && model.provider !== undefined && model.provider !== ownProvider) return decided(false, 'endpoint');
+    // Another company's model is hidden until switched on, as Claude through Antigravity's own sign-in.
+    if (model.via !== null && model.provider !== undefined && model.provider !== ownProvider) return decided(false, model.via === 'endpoint' ? 'endpoint' : 'other-company');
 
     return model.family === undefined || newest.has(model.id) ? decided(true, 'newest') : decided(false, 'older');
   });

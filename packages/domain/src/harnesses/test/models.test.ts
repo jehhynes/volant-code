@@ -70,10 +70,12 @@ describe('modelsShown', () => {
     model('secret', { hidden: true }),
     model('gem-4', { provider: 'google', via: 'endpoint', family: 'gem' }),
     model('own-2', { provider: 'acme', via: 'endpoint', family: 'own' }),
+    model('opus-5', { provider: 'anthropic', via: 'sign-in', family: 'opus' }),
+    model('plain-1', { provider: 'other', via: null, family: 'plain' }),
   ];
   const rules = (shown: ReturnType<typeof modelsShown>) => shown.map((one) => [one.id, one.shown, one.rule]);
 
-  it('applies eligibility, then the family newest, hiding other companies through an endpoint', () => {
+  it('applies eligibility, then the family newest, hiding other companies through an endpoint or the harness’s sign-in', () => {
     expect(rules(modelsShown(models, shownSwitches({}), 'acme'))).toEqual([
       ['alias', false, 'alias'],
       ['big-2', true, 'newest'],
@@ -82,6 +84,9 @@ describe('modelsShown', () => {
       ['secret', false, 'harness-hidden'],
       ['gem-4', false, 'endpoint'],
       ['own-2', true, 'newest'],
+      ['opus-5', false, 'other-company'],
+      // A model whose harness does not say how it is served is not hidden for its company.
+      ['plain-1', true, 'newest'],
     ]);
   });
 

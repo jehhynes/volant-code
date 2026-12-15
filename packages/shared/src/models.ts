@@ -93,9 +93,10 @@ export interface ModelChoice {
 
 /**
  * What decides whether a harness model shows: an alias, which lists never show; not for coding; hidden by its harness; the operator's switch
- * on it or on its model provider; served through an endpoint by another company; an older generation; the newest.
+ * on it or on its model provider; another company's, served through an endpoint or with the harness's own sign-in; an older generation; the
+ * newest.
  */
-export const SHOWN_RULES = ['alias', 'not-coding', 'harness-hidden', 'you', 'provider', 'endpoint', 'older', 'newest'] as const;
+export const SHOWN_RULES = ['alias', 'not-coding', 'harness-hidden', 'you', 'provider', 'endpoint', 'other-company', 'older', 'newest'] as const;
 export type ShownRule = (typeof SHOWN_RULES)[number];
 
 export type ShownModel = HarnessModel & { shown: boolean; rule: ShownRule };

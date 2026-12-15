@@ -59,8 +59,8 @@ export function familyOf(model: string): { family: string; generation: string } 
 
 /**
  * The variants as logical models, one per model with the efforts its variants list, in the order first listed. Orchestrator takes no effort
- * and is hidden; another company's models, which Antigravity serves through Google's service rather than their own sign-in, count as served
- * through an endpoint, so they are hidden until their model provider's switch is on. The first Gemini model listed is the one the harness marks.
+ * and is hidden; another company's models, which Antigravity serves with its own sign-in, are hidden until their model provider's switch is
+ * on. The first Gemini model listed is the one the harness marks.
  */
 export function normalize(variants: readonly Variant[]): HarnessModel[] {
   const models = new Map<string, { name: string; efforts: Set<string> }>();
@@ -98,7 +98,7 @@ export function normalize(variants: readonly Variant[]): HarnessModel[] {
       from: 'listed' as const,
       // Orchestrator's planner and executor choice is a second selector, and it takes no effort.
       hidden: efforts.length === 0,
-      via: provider === undefined || provider === GOOGLE ? ('sign-in' as const) : ('endpoint' as const),
+      via: 'sign-in' as const,
     };
   });
 }
