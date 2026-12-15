@@ -462,9 +462,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
       <div class="settings-models-head">
         <span class="settings-models-title">
           <span class="settings-models-heading">Models</span>
-          <span class="settings-help">
-            {rows.filter((model) => model.shown).length} of {rows.length} shown
-          </span>
         </span>
         <span class="settings-help">
           <button

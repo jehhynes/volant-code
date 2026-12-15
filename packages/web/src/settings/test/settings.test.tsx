@@ -1344,7 +1344,6 @@ describe('Settings on the web page', () => {
         ]]]);
         // A model not for coding, or that the harness hides, never shows, so it has no row.
         expect(card('codex').querySelector('[data-model="cyber"]')).toBeNull();
-        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 2 shown');
 
         // Shown, every row lists; the choice is this device's, kept per harness, and never a setting.
         const link = () => card('codex').querySelector<HTMLButtonElement>('.settings-models-head .settings-link')!;
@@ -1362,7 +1361,6 @@ describe('Settings on the web page', () => {
           ['GPT 6.1', 'older generation', false],
           ['GPT 5.0', '', true],
         ]]]);
-        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 3 shown');
         expect(localStorage.getItem('volant.showOlderModels.codex')).toBe('1');
         expect(named('page-settings-check')).toHaveLength(checks);
         expect(host.querySelector('.settings-nav-entry[data-key="harnesses"] .settings-dirty')).toBeNull();
@@ -1391,14 +1389,12 @@ describe('Settings on the web page', () => {
           ['openai', [['GPT 6.2', '', false]]],
           ['google', [['Gemini 4', '', true], ['Gemini 3', 'older generation', true]]],
         ]);
-        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models2 of 3 shown');
 
         // Switched off, the older generation hides by its rule, so its switch goes, and its row stays out.
         toggle('codex', 'gemini-3');
         await settle(CHECK_DELAY_MS);
         expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.models')).toEqual({ 'gpt-6.2': 'hidden' });
         expect(models('codex')[1]).toEqual(['google', [['Gemini 4', '', true]]]);
-        expect(card('codex').querySelector('.settings-models-title')!.textContent).toBe('Models1 of 2 shown');
       });
 
       it('groups by provider when the list has two, and hides another company’s models through your endpoint', async () => {
