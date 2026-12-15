@@ -31,9 +31,8 @@ export interface ModeSwitchDeps {
 }
 
 /**
- * Restarts a session on its harness's `switchMode` into the mode it runs in, so the resume starts on the model and effort its record names (a
- * terminal Claude session's model): checks the session's view and state now (rule 14), then runs in the session's lane, reporting
- * each step to the flow. A Stop takes the lane from it, and its deadline invalidates it, as for a resume.
+ * Restarts a session on its harness's `switchMode` into the mode it runs in, so the resume starts on the model and effort its record names:
+ * checks the session's view and state now (rule 14), then runs in the session's lane, reporting each step to the flow. A Stop takes the lane from it, and its deadline invalidates it, as for a resume.
  */
 export class ModeSwitch {
   constructor(private readonly deps: ModeSwitchDeps) {}
@@ -72,7 +71,7 @@ export class ModeSwitch {
         }
 
         const view = this.deps.harnessView(session).modes;
-        const to = view.run === 'switch' ? view.mode : 'terminal';
+        const to = view.run === 'together' ? 'terminal' : view.mode;
         const answer = await this.deps.harness(session)!.switchMode!(
           { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork: consent.endsBackgroundWork === true, interruptsTurn: consent.interruptsTurn === true },
           async (step) => {
@@ -110,12 +109,13 @@ export class ModeSwitch {
 
     const view = this.deps.harnessView(session);
 
-    if (view.modes.run !== 'switch' || this.deps.harness(session)?.switchMode === undefined) {
+    // A harness of one mode restarts in it; one whose sessions run both modes at once has no process to restart alone.
+    if (view.modes.run === 'together' || this.deps.harness(session)?.switchMode === undefined) {
       return NO_SWITCH;
     }
 
     // A restart ends the running process before it starts the new one, so it needs a harness that may start one.
-    return view.modes.switchRefusal ?? (session.launchId == null ? 'The session has no process to switch.' : null) ?? this.deps.harnessRefusal(session.harness);
+    return (view.modes.run === 'switch' ? view.modes.switchRefusal : null) ?? (session.launchId == null ? 'The session has no process to switch.' : null) ?? this.deps.harnessRefusal(session.harness);
   }
 }
 

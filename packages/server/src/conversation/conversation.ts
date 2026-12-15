@@ -614,7 +614,7 @@ export class ConversationService {
 
     if ('readOnly' in fields) return fields;
 
-    const { restarts: _restarts, ...switches } = fields;
+    const { restarts: _restarts, effortRestarts: _effortRestarts, ...switches } = fields;
 
     return switches;
   }
@@ -672,7 +672,7 @@ export class ConversationService {
       return { switched: 'confirmed' };
     }
 
-    if (fields.restarts === true && target.model !== undefined) {
+    if (fields.restarts === true && (target.model !== undefined || (fields.effortRestarts === true && target.effort !== undefined))) {
       const refused = this.deps.restart === undefined ? { error: 'This session switches no model here.' } : await this.deps.restart(sessionId, launch, target, consent, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
 
       this.sessionsChanged();

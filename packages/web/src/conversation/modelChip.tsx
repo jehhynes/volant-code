@@ -6,7 +6,7 @@
 // The `modelChip` slice holds the lists read, the request on its way, the last refusal and the preview; only this module writes it.
 import type { ComponentProps } from 'preact';
 import type { BackgroundCounts, SessionView } from '@volant/shared/routes/sessionRoutes';
-import type { ModelPreference, ModelRef, SwitchRequest } from '@volant/shared/models';
+import type { ModelPreference, ModelRef, SwitchFields, SwitchRequest } from '@volant/shared/models';
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
@@ -74,6 +74,11 @@ export function switchOf(value: ModelPreference, next: ModelPreference): SwitchR
   };
 
   return Object.keys(to).length === 0 ? null : to;
+}
+
+/** Whether a switch stops the session and resumes it: one of its model where a model switch restarts, or of its effort where that restarts too. */
+function switchRestarts(switches: SwitchFields | null | undefined, to: SwitchRequest): boolean {
+  return switches?.restarts === true && (to.model !== undefined || (switches.effortRestarts === true && to.effort !== undefined));
 }
 
 /** What stopping the session ends besides it, as the question starts: its running turn, or the background work after one; nothing for one ended. */
@@ -246,22 +251,24 @@ export function modelChip(
       const refused = last !== null && last.sessionId === shown.id && last.launch === shown.launch ? last : null;
       const waiting = view.pending === null ? null : choiceText(value, harnesses);
       const { words, ...consent } = consentOf(shown);
-      /** What a pick does that cannot apply in place, asked first: another harness, or a model where a model switch restarts; null for one that applies at once. */
+      /** What a pick does that cannot apply in place, asked first: another harness, or a model or effort whose switch restarts; null for one that applies at once. */
       const confirm = (next: ModelPreference): Confirmation | null => {
         if (next.harness !== undefined && next.harness !== own) {
           const target = mark(next.harness).label;
           const model = modelOf(next.model, answer?.lists[next.harness]?.models ?? [])?.label ?? nameOf(next);
           const note = reply.text().trim() === '' ? '' : ' Your message goes with it.';
 
-          if (words === null) return { text: `This starts a ${target} session on ${model} from this ${mark(own).label} session's messages.${note} Continue?`, go: `Continue in ${target}` };
-          return { text: `${words} this ${mark(own).label} session and starts a ${target} session on ${model} from its messages.${note} Continue?`, go: `Stop and continue in ${target}` };
+          const article = /^[aeiou]/i.test(target) ? 'an' : 'a';
+
+          if (words === null) return { text: `This starts ${article} ${target} session on ${model} from this ${mark(own).label} session's messages.${note} Continue?`, go: `Continue in ${target}` };
+          return { text: `${words} this ${mark(own).label} session and starts ${article} ${target} session on ${model} from its messages.${note} Continue?`, go: `Stop and continue in ${target}` };
         }
 
         const to = switchOf(value, next);
 
-        if (words === null || view.switches?.restarts !== true || to?.model === undefined) return null;
+        if (words === null || to === null || !switchRestarts(view.switches, to)) return null;
 
-        const what = [nameOf({ harness: own, model: to.model }), ...(to.effort == null ? [] : [`${effortLabel(to.effort)} effort`])].join(' at ');
+        const what = [to.model === undefined ? running : nameOf({ harness: own, model: to.model }), ...(to.effort == null ? [] : [`${effortLabel(to.effort)} effort`])].filter((one) => one !== null).join(' at ');
 
         return { text: `${words} this session and resumes it ${shown.modes.active.includes('terminal') ? 'in the terminal' : 'structured'} with ${what}. Continue?`, go: 'Stop and resume' };
       };
@@ -319,7 +326,7 @@ export function modelChip(
 
           const to = switchOf(value, next);
 
-          if (to !== null) void send(to, view.switches?.restarts === true && to.model !== undefined ? consent : {}, next);
+          if (to !== null) void send(to, switchRestarts(view.switches, to) ? consent : {}, next);
         },
       };
     },

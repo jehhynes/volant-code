@@ -229,8 +229,8 @@ export interface HarnessKind extends HarnessDeclaration {
    */
   stop(action: StopAction, settle: (failure: StopFailure | null) => Promise<void>): Promise<void>;
   /**
-   * `run: 'switch'` only: ends the session's process at its quiet point and starts it in `to`, the other mode or its own, under `nextLaunchId`, reporting each
-   * step to the flow through `settle`, which answers why the flow refused it, or null. `operation` is its place in the session's lane, which
+   * Ends the session's process at its quiet point and starts it in `to` under `nextLaunchId`: with `run: 'switch'` the other mode or its own,
+   * with `run: 'only'` its one mode, a restart. Reports each step to the flow through `settle`, which answers why the flow refused it, or null. `operation` is its place in the session's lane, which
    * a Stop, Delete or the lane's deadline invalidates. Why not, or null once switched; `background` when only background work the operator
    * has not agreed to end refused it.
    */

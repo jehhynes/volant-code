@@ -195,6 +195,18 @@ describe("a running session's model chip", () => {
     expect(asks(background, { model: { id: 'sonnet' } })).toBe('This ends its background work (1 shell), stops this session and resumes it in the terminal with Sonnet 5.5. Continue?');
   });
 
+  it('stops and resumes a session for its effort alone where its harness restarts for an effort too, with the consent passed', async () => {
+    const restarting = { ...terminal, switches: { model: true, effort: true, speed: false, restarts: true as const, effortRestarts: true as const } };
+    const turn = start(restarting, [{ value: { switched: 'confirmed' } }], { harness: 'claude', state: 'running', modes: { active: ['terminal' as const] } });
+
+    turn.chip.follow();
+    await flush();
+    expect(turn.chip.chip()!.confirm!({ harness: 'claude', model: { id: 'opus' }, effort: 'high' })?.text).toBe('This interrupts the turn, stops this session and resumes it in the terminal with Opus 5.5 at High effort. Continue?');
+    turn.chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
+    await flush();
+    expect(turn.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { effort: 'high' }, interruptsTurn: true }]);
+  });
+
   it("works on an ended session without Resume: a pick in its harness is sent at once with no question, and another harness's asks to continue there, stopping nothing", async () => {
     const ended = start({ ...terminal, switches: { model: true, effort: true, speed: false } }, [{ value: { switched: 'confirmed' } }], { harness: 'claude', state: 'ended', modes: { active: ['terminal' as const] } });
 

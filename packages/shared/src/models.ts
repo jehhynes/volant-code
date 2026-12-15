@@ -201,13 +201,14 @@ export function storedModelRef(ref: ModelRef): string | { follow: string } {
 
 /**
  * The fields a running session can switch, each on its own; `restarts` when a switch of its model stops the session's process and resumes it on
- * the choice, while its effort and speed still switch in place.
+ * the choice, while its effort and speed still switch in place, unless `effortRestarts` says a switch of its effort restarts it too.
  */
 export interface SwitchFields {
   model: boolean;
   effort: boolean;
   speed: boolean;
   restarts?: true;
+  effortRestarts?: true;
 }
 
 /** What a running session's model, effort and speed are: an ID (null where an older session's harness has not named it), and null for none. */

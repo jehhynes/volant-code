@@ -47,6 +47,8 @@ interface Calls {
   ports?: ConversationPorts;
   /** Whether a message to an ended session resumes it (`messageResumes`); not when left out. */
   resumes?: boolean;
+  /** Whether a harness of one mode restarts its sessions in it (`switchMode`); not when left out. */
+  restarts?: boolean;
 }
 
 /** A harness's settings with no fields, or with a select of the modes that `launch.mode` names, whose default is `mode`. */
@@ -99,7 +101,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     exportConversation: async () => [],
     contextWindow: async () => null,
     titles: { title: () => null },
-    ...(modes.run === 'switch'
+    ...(modes.run === 'switch' || calls.restarts === true
       ? {
           // Reports the three steps of a switch, each on the record the step before it stored.
           switchMode: async (action: SwitchAction, settle: (step: SwitchStep) => Promise<string | null>) => {
@@ -503,6 +505,26 @@ describe('switching and interrupting from the page', () => {
     expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'e', sessionId, launch, to: { effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
     expect(calls.asked).toEqual(['in place {"effort":"high"}']);
     await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: launch, effort: 'high' }));
+  });
+
+  it('restarts a session of a one-mode harness in its mode for an effort alone where its harness says so', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [], restarts: true };
+    const listed = (id: string): HarnessModel => ({ harness: 'mono', id, label: id.toUpperCase(), coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
+
+    calls.models = [listed('m-2'), listed('mono-1')];
+
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const, effortRestarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const app = await serverWith([madeUp('mono', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, { models }, calls)]);
+    const { page, scopeGen, sessionId } = await opened(app, 'mono');
+    const before = app.store.sessions.session(sessionId)!.launchId ?? null;
+
+    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'e', sessionId, launch: before, to: { effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
+
+    const after = app.store.sessions.session(sessionId)!;
+
+    expect(after).toMatchObject({ effort: 'high' });
+    expect(after.launchId).not.toBe(before);
   });
 
   it("records a pick on an ended session for its resume, stopping nothing, and refuses one where the session cannot resume", async () => {

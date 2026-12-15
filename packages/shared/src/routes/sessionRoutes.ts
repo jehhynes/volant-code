@@ -168,7 +168,7 @@ const sessionView = viewOf<SessionView>({
       speed: nullOr(stringSchema),
       // An older environment's `"default"` reads as no reference.
       requested: { parse: (value) => (value === 'default' ? { value: null } : nullOr(modelRefSchema).parse(value)) },
-      switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema, restarts: absentOr(trueSchema) })),
+      switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema, restarts: absentOr(trueSchema), effortRestarts: absentOr(trueSchema) })),
       readOnly: nullOr(stringSchema),
       pending: nullOr(viewOf<NonNullable<SessionModelView['pending']>>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(stringSchema)), speed: absentOr(nullOr(stringSchema)) })),
     }),
