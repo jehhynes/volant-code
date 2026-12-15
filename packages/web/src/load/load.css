@@ -20,7 +20,6 @@
 /* The card: to the strip's right, its bottom at the meter's (placeCard), scrolling once taller than the room above. */
 .menu.load-card { position: fixed; top: auto; width: 330px; max-width: calc(100vw - 64px); padding: var(--vc-space) 0; font-size: var(--vc-text-body); }
 .load-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) var(--vc-space); font-weight: var(--vc-weight-strong); }
-.load-card-legend { font-size: var(--vc-text-caption); font-weight: normal; color: var(--vc-muted); }
 .load-row { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: calc(var(--vc-space) * 1.75) calc(var(--vc-space) * 3) calc(var(--vc-space) * 2); border: none; border-top: 1px solid var(--vc-menu-separator); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-hover); } }
   &:focus-visible { outline: 1px solid var(--vc-focus-border, var(--vc-selected)); outline-offset: -1px; }

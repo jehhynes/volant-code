@@ -196,7 +196,7 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
     });
 
   /** The tooltip: every environment's level and values, or why it has none. */
-  const tip = (shown: readonly LoadRow[]): string => ['Load', ...shown.map((row) => `${row.name}: ${rowText(row)}`)].join('\n');
+  const tip = (shown: readonly LoadRow[]): string => shown.map((row) => `${row.name}: ${rowText(row)}`).join('\n');
 
   /** The card: a row per environment, each opening Server on it; the busiest one while Busy or High stands out. */
   const Card = ({ shown, close }: { shown: readonly LoadRow[]; close(refocus?: boolean): void }): VNode => {
@@ -205,7 +205,7 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
     return (
       <div class="menu glass load-card placed-in-box" role="menu" aria-label="Load">
         <div class="load-card-head">
-          Load<span class="load-card-legend">Needle CPU · rim RAM</span>
+          Load
         </div>
         {shown.map((row) => {
           const level = row.load === null ? 'normal' : loadLevel(row.load);

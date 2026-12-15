@@ -72,7 +72,7 @@ describe('the load meter', () => {
     feed(ATLAS, [20, 50]);
 
     expect([button().dataset['level'], host.querySelector<SVGElement>('.load-dial-needle')!.dataset['value'], host.querySelector<SVGElement>('.load-dial-rim')!.dataset['value'], badge()]).toEqual(['normal', '20', '50', null]);
-    expect(button().dataset['tip']).toBe('Load\natlas: CPU 20% · RAM 50%');
+    expect(button().dataset['tip']).toBe('atlas: CPU 20% · RAM 50%');
   });
 
   it('shows the busiest of seven: a High one in a filled red badge with its icon, the tooltip listing every level, and the card naming each', () => {
@@ -87,7 +87,6 @@ describe('the load meter', () => {
     // kestrel's CPU (95%) is High, as ci-runner's RAM (92%) is; kestrel's peak is the higher.
     expect([button().dataset['level'], badge()?.className, badge()?.dataset['value'], badge()?.querySelector('.machine-icon')?.getAttribute('data-icon')]).toEqual(['high', 'load-badge high', KESTREL.address, 'laptop']);
     expect(button().dataset['tip']!.split('\n')).toEqual([
-      'Load',
       'atlas: CPU 18% · RAM 52%',
       'ci-runner: High · CPU 12% · RAM 92%',
       'forge: Busy · CPU 79% · RAM 60%',
@@ -140,7 +139,7 @@ describe('the load meter', () => {
     const { button, badge, host, open } = setup([ATLAS, HEARTH, ORBIT, waiting], { [ATLAS.address]: [], [ORBIT.address]: ['notice'] });
 
     expect([button().dataset['level'], badge(), host.querySelector('.load-dial-needle')]).toEqual(['normal', null, null]);
-    expect(button().dataset['tip']!.split('\n')).toEqual(['Load', 'atlas: No reading yet', 'hearth: Not reached', 'orbit: Load not reported (older Volant Code)', 'nimbus: No reading yet']);
+    expect(button().dataset['tip']!.split('\n')).toEqual(['atlas: No reading yet', 'hearth: Not reached', 'orbit: Load not reported (older Volant Code)', 'nimbus: No reading yet']);
     expect(open().map((row) => row.dataset['state'])).toEqual(['waiting', 'off', 'older', 'waiting']);
   });
 
@@ -155,18 +154,18 @@ describe('the load meter', () => {
     // Its stream lost: Not reached, and nimbus takes the dial.
     act(() => void offline.add(ATLAS.address));
     act(() => meter.apply(NIMBUS, event('load', { load: reading(20, 30) })));
-    expect([button().dataset['level'], badge(), button().dataset['tip']!.split('\n')[1]]).toEqual(['normal', null, 'atlas: Not reached']);
+    expect([button().dataset['level'], badge(), button().dataset['tip']!.split('\n')[0]]).toEqual(['normal', null, 'atlas: Not reached']);
 
     // Back on a new stream: no reading until one comes, which alone sets the level.
     act(() => void offline.delete(ATLAS.address));
     act(() => meter.apply(ATLAS, event('hello', { key: 'k2' })));
     expect(open()[0]!.dataset['state']).toBe('waiting');
     feed(ATLAS, [10, 40]);
-    expect([button().dataset['level'], button().dataset['tip']!.split('\n')[1]]).toEqual(['normal', 'atlas: CPU 10% · RAM 40%']);
+    expect([button().dataset['level'], button().dataset['tip']!.split('\n')[0]]).toEqual(['normal', 'atlas: CPU 10% · RAM 40%']);
 
     // A `hello` on the same stream, as a change of the work item shown sends, keeps the readings.
     act(() => meter.apply(ATLAS, event('hello', { key: 'k2' })));
-    expect(button().dataset['tip']!.split('\n')[1]).toBe('atlas: CPU 10% · RAM 40%');
+    expect(button().dataset['tip']!.split('\n')[0]).toBe('atlas: CPU 10% · RAM 40%');
   });
 
   it("gives Server's line Volant Code's parts, and its picker a note in the level's colour", () => {
