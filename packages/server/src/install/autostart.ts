@@ -219,7 +219,19 @@ export interface AutostartCli extends AutostartDeps {
   err(text: string): void;
 }
 
-export const AUTOSTART_USAGE = 'Usage: server.js autostart [on | off] [--dry-run]\n';
+/** Whether the login start runs this Volant Code folder's server, as the tray's Start automatically shows. */
+export async function autostartOn(cli: AutostartCli): Promise<boolean> {
+  if (cli.system === null) {
+    return false;
+  }
+
+  const entry: StartEntry = { runtime: cli.runtime, bundle: cli.bundle, home: cli.home };
+  const { login } = await cli.system.state(entry, cli);
+
+  return login !== null && namesBundle(login, entry, cli.system.platform);
+}
+
+export const AUTOSTART_USAGE ='Usage: server.js autostart [on | off] [--dry-run]\n';
 
 /**
  * `server.js autostart`: shows, turns on or turns off the login-time start and the `volant:` link, which both run `server.js start` for this Volant Code folder with

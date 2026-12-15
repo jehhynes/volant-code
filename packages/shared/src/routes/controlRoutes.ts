@@ -96,6 +96,9 @@ export const PAGE_LINK: ControlRoute<Record<string, never>, { url: string; notic
   access: token,
 };
 
+/** The tray: the page's address, at this computer's tailnet name where the page is served there. */
+export const TRAY: ControlRoute<Record<string, never>, { page: string }, 'GET'> = { method: 'GET', path: '/tray', input: anything, response: objectOf<{ page: string }>({ page: stringSchema }), access: token };
+
 /** `server.js web pair`: as the page's `page-pair`. */
 export const PAGE_PAIR: ControlRoute<Record<string, never>, Pairing, 'POST'> = { method: 'POST', path: '/page/pair', input: anything, response: PAIR.response, access: token };
 

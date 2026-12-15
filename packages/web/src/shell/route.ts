@@ -55,6 +55,8 @@ export const LIST_HASH = '#list';
 export const CONVERSATION_ENTRY = 'volantConversation';
 /** The worktree browser's address; `&p=` adds the worktree it shows. */
 export const WORKTREES_HASH = '#worktrees';
+/** The address the tray's Open settings opens the page at, which opens Settings once and leaves the address. */
+export const SETTINGS_HASH = '#settings';
 /** A plugin app's address's start; its plugin's ID follows, and `&e=` adds the environment it shows. */
 export const APP_HASH = '#app=';
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { answers, click, flush, hello, listGroup, listRow, posts, root, start } from '../../list/test/listHeaderFixtures.js';
-import { conversationEntry, LIST_HASH, viewEntry } from '../../shell/route.js';
+import { conversationEntry, LIST_HASH, SETTINGS_HASH, viewEntry } from '../../shell/route.js';
 import { scope, session } from '../../test/pageFixtures.js';
 import { rendered } from '../../test/rendered.js';
 import { config } from './settingsConfig.js';
@@ -148,6 +148,23 @@ describe('Settings in app panes', () => {
     expect(gear().getAttribute('aria-pressed')).toBe('false');
     expect(gear().classList.contains('active')).toBe(false);
     expect(document.activeElement).toBe(gear());
+    page.close();
+  });
+
+  it("opens Settings once the page's own environment answers on a page started at #settings, as the tray's Open settings does, keeping no route for it", async () => {
+    window.innerWidth = 1600;
+    history.replaceState(null, '', SETTINGS_HASH);
+    withSettings();
+    const { page, source } = start(true);
+
+    expect(location.hash).toBe('');
+    // Settings reads settings.json from the page's own environment, so it opens once that answers.
+    expect(root.classList.contains('settings-open')).toBe(false);
+    await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope });
+    await flush();
+    expect(root.classList.contains('settings-open')).toBe(true);
+    expect(root.querySelector('.side .settings-nav-entry')).not.toBeNull();
+    expect(posts.filter((one) => one.url.endsWith('/page-settings-read'))).toHaveLength(1);
     page.close();
   });
 

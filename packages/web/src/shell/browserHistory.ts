@@ -13,7 +13,7 @@ import type { Opening } from './opening.js';
 import type { PageLayoutSlice } from './pageLayout.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
 import type { MainView } from './mainView.js';
-import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, startRoute, viewEntry, viewState, worktreesEntry } from './route.js';
+import { CONVERSATION_ENTRY, conversationEntry, LIST_HASH, SETTINGS_HASH, parseRoute, ROUTE_KEY, routeHash, workHash, itemPlace, startRoute, viewEntry, viewState, worktreesEntry } from './route.js';
 import type { Route, RoutingSlice } from './route.js';
 import type { SelectCommands } from './selectCommands.js';
 import type { SelectionSlice } from './selection.js';
@@ -37,7 +37,7 @@ export interface BrowserHistoryOwners {
   /** The list header's New session draft in the conversation's place, which has no route either. */
   readonly cover?: { shown(): boolean };
   readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe'>;
-  readonly settings: Pick<Settings, 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
+  readonly settings: Pick<Settings, 'open' | 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
   readonly choice: Pick<TabChoice, 'main' | 'side'>;
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'get' | 'subscribe' | 'show' | 'close' | 'back'>;
   /** The plugins' apps, whose view has an address and, on a phone, a history entry of its own. */
@@ -57,7 +57,10 @@ export interface BrowserHistory {
   showList(): void;
   /** The work item shown was deleted: a phone shows the list, as after Back, and neither Forward nor an installed app started again opens it. */
   deleted(workItemId: number, environmentId?: string | null): void;
-  /** The page's own environment listed the environments it is paired with: a first route that named one of them shows now, unless the page moved since. */
+  /**
+   * The page's own environment listed the environments it is paired with, as each of its hellos does: a first route that named one of them shows
+   * now, unless the page moved since, and Settings opens for a page started at `#settings`.
+   */
   listed(): void;
   /** In the page's tree: puts the route of what it drew in the address and keeps it on this device, once the work item asked for shows. */
   Route(): null;
@@ -74,6 +77,14 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
   const wantedId = (): string | null => owners.environments.routeId(selection.wantedEnvironment());
   /** A work item's place in the routes: its environment's ID with its ID, so equal IDs of two environments differ. */
   const placeOf = (route: Pick<Route, 'w' | 'e'>): string => itemPlace(route.e ?? null, route.w ?? 0);
+  // The tray's Open settings opens the page at `#settings`: Settings opens over the route this device kept once the page's own environment
+  // answers, since it reads settings.json from there, and the address keeps no route for it.
+  let settingsAsked = location.hash === SETTINGS_HASH;
+
+  if (settingsAsked) {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+  }
+
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
 
   // WebKit scrolls the document back to a history entry's offset on Back, which iOS lets move the page while its visual viewport is shorter
@@ -634,6 +645,11 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
     // Unless the operator opened something meanwhile.
     listed: (): void => {
       const pending = unreached;
+
+      if (settingsAsked) {
+        settingsAsked = false;
+        settings.open();
+      }
 
       if (pending !== null && selection.wanted() === null && !worktrees.isOpen()) {
         applyRoute(pending, 'start');

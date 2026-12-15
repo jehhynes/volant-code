@@ -3,7 +3,7 @@ import { parseInvocation, USAGE } from './cli.js';
 import { dirname, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
-import { lockAddress } from '@volant/core/folders/hookFolders';
+import { isProfileFolder, lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
 import { PreflightStop, SchemaVersionRefused } from '@volant/server';
 import { reportTools, reportUsage } from '@volant/domain/reports/reports';
@@ -13,12 +13,13 @@ import { githubCodeHost, githubPlugin } from '@volant/github';
 import { zohoPlugin } from '@volant/zoho';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { Contributions } from '@volant/server';
+import type { AutostartCli, Contributions } from '@volant/server';
 import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { autostartSystem, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
 
@@ -360,8 +361,49 @@ async function restart(home: string, rest: readonly string[]): Promise<number> {
 const START_USAGE = `Usage: server.js start [--config=<dir>] [--no-wait] [${START_FLAGS.filter((name) => name !== 'config').map((name) => `--${name}=<value>`).join('] [')}]\n`;
 
 /**
- * Starts the installed server detached, when none runs for the Volant Code folder, with the runtime that runs this command, and waits for it; `--no-wait`, for a login start or a link, returns once it is started. Exit codes: 0 running or started, 1 usage or no
- * installed server, 4 not started.
+ * Starts the installed server detached on the config folder config.json names, or `--config` imports, with the runtime that runs this command,
+ * as `server.js start` and the tray do; the child, or why not.
+ */
+async function launchServer(home: string, passed: readonly string[]): Promise<{ child: ChildProcess } | { error: string }> {
+  const bundle = serverBundlePath(home);
+
+  if (!existsSync(bundle)) {
+    return { error: `No server is installed in ${bundle}; run npm run install-local in the repository, or server.js install from a build folder, first.` };
+  }
+
+  const loaded = loadConfigFolder(configDeps(home), flag(passed, 'config'));
+
+  if ('error' in loaded) {
+    return { error: `Not starting: ${loaded.error}.` };
+  }
+
+  for (const notice of loaded.notices) {
+    process.stderr.write(`${notice}\n`);
+  }
+
+  const rotate = !(await answers(lockAddress(home)));
+
+  return { child: startDetached(process.execPath, bundle, home, [`--home=${home}`, `--config=${loaded.dir}`, ...passed.filter((argument) => !argument.startsWith('--config='))], { rotate }) };
+}
+
+/** Starts `server.js tray` detached for the Volant Code folder. */
+function startTray(home: string): void {
+  startDetached(process.execPath, serverBundlePath(home), home, ['tray', `--home=${home}`]).on('error', (error) => process.stderr.write(`The tray did not start: ${error.message}\n`));
+}
+
+/**
+ * Starts the tray with `server.js start` for the user's own Volant Code folder, where this OS has a tray host, while `server.js tray off` has
+ * not turned it off and no tray runs. A test's Volant Code folder gets a tray only from `server.js tray`.
+ */
+async function startTrayWithServer(home: string): Promise<void> {
+  if (isProfileFolder(volantFolderOf(home)) && !('unsupported' in trayHost(process.env, process.platform)) && existsSync(serverBundlePath(home)) && !existsSync(trayOffPath(home)) && !(await answers(trayAddress(home)))) {
+    startTray(home);
+  }
+}
+
+/**
+ * Starts the installed server detached, when none runs for the Volant Code folder, with the runtime that runs this command, and waits for it; `--no-wait`, for a login start or a link, returns once it is started. It
+ * starts the tray too (`startTrayWithServer`). Exit codes: 0 running or started, 1 usage or no installed server, 4 not started.
  */
 async function start(home: string, rest: readonly string[]): Promise<number> {
   const passed = rest.filter((argument) => argument !== '--no-wait');
@@ -371,6 +413,8 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
     return 1;
   }
 
+  await startTrayWithServer(home);
+
   const running = await findServer(home);
 
   if (running !== null) {
@@ -378,27 +422,14 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
     return 0;
   }
 
-  const bundle = serverBundlePath(home);
+  const launched = await launchServer(home, passed);
 
-  if (!existsSync(bundle)) {
-    process.stderr.write(`No server is installed in ${bundle}; run npm run install-local in the repository, or server.js install from a build folder, first.\n`);
+  if ('error' in launched) {
+    process.stderr.write(`${launched.error}\n`);
     return 1;
   }
 
-  const loaded = loadConfigFolder(configDeps(home), flag(passed, 'config'));
-
-  if ('error' in loaded) {
-    process.stderr.write(`Not starting: ${loaded.error}.\n`);
-    return 1;
-  }
-
-  for (const notice of loaded.notices) {
-    process.stderr.write(`${notice}\n`);
-  }
-
-  const configDir = loaded.dir;
-  const rotate = !(await answers(lockAddress(home)));
-  const child = startDetached(process.execPath, bundle, home, [`--home=${home}`, `--config=${configDir}`, ...passed.filter((argument) => !argument.startsWith('--config='))], { rotate });
+  const { child } = launched;
 
   if (rest.includes('--no-wait')) {
     process.stdout.write(`Starting the server (pid ${child.pid}); its output goes to ${serverLogPath(home)}.\n`);
@@ -430,9 +461,9 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
   return 4;
 }
 
-/** Runs `server.js autostart` with the real registry, desktop entries or launchd agents. */
-async function autostart(home: string, rest: readonly string[]): Promise<number> {
-  return runAutostart(rest, {
+/** `server.js autostart`'s dependencies: the real registry, desktop entries or launchd agents, writing to `out` and `err`. */
+function autostartCli(home: string, out: (text: string) => void, err: (text: string) => void): AutostartCli {
+  return {
     system: autostartSystem(process.platform),
     os: process.platform,
     uid: process.getuid?.(),
@@ -466,6 +497,52 @@ async function autostart(home: string, rest: readonly string[]): Promise<number>
       return stopped;
     },
     exists: existsSync,
+    out,
+    err,
+  };
+}
+
+/** Runs `server.js autostart` with the real registry, desktop entries or launchd agents. */
+function autostart(home: string, rest: readonly string[]): Promise<number> {
+  return runAutostart(rest, autostartCli(home, (text) => process.stdout.write(text), (text) => process.stderr.write(text)));
+}
+
+/** Runs `server.js tray`, or turns the tray on or off, with this platform's host, opener and process ends. */
+function tray(home: string, rest: readonly string[]): Promise<number> {
+  const host = trayHost(process.env, process.platform);
+
+  return runTrayCommand(rest, {
+    home,
+    host,
+    run: () => {
+      if ('unsupported' in host) {
+        return Promise.resolve(null);
+      }
+
+      return runTray({
+        home,
+        host,
+        startServer: async () => {
+          const launched = await launchServer(home, []);
+
+          return 'error' in launched ? launched.error : null;
+        },
+        setAutostart: async (on) => {
+          let said = '';
+          const code = await runAutostart([on ? 'on' : 'off'], autostartCli(home, () => {}, (text) => (said += text)));
+
+          return code === 0 ? null : said.trim();
+        },
+        autostartOn: () => autostartOn(autostartCli(home, () => {}, () => {})),
+        killTree: (pid) => processSystem(process.platform).killTree(pid),
+        open: (target) => {
+          const { file, args } = browserCommand(target, process.platform);
+
+          spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();
+        },
+      });
+    },
+    startTray: () => startTray(home),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
   });
@@ -613,7 +690,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => argument !== '--home' && !argument.startsWith('--home='));
 
-    const commands = { report, holder, web, restart, start, autostart, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
+    const commands = { report, holder, web, restart, start, autostart, tray, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
 
     return commands[invocation.command](home, rest);
   }

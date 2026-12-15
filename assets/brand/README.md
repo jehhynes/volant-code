@@ -19,6 +19,7 @@ The Volant Code icon is a rounded cobalt tile with a white V and a brace point a
 | `svg/volant-code-icon-fullbleed.svg` | As delivered | The source of the maskable and Apple touch icons: the square tile with no points |
 | `svg/volant-code-icon-small.svg` | As delivered | A scalable tile with no points |
 | `svg/volant-code-mark-cobalt.svg`, `-dark` and `-white` | As delivered | The V alone |
+| `tray/<state>.ico`, 16 to 48 px, for running, starting, update, stopped and error | tray.mjs, which also writes them into `packages/server/src/tray/icons.ts` | The Windows tray icon |
 | `pwa/head-snippet.html` | By hand | The head's icon links, as `packages/web/src/pwa/index.html` has them |
 
 The page serves `pwa/favicon.ico` as `/page/favicon.ico` and each `pwa/icons/*.png` as `/page/icons/<name>.png` (`packages/web/assets.mjs`). To add a size, add it to the lists at the top of generate.mjs and run it.

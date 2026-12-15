@@ -39,3 +39,6 @@ export * from './contributions.js';
 export { SchemaVersionRefused } from './db/store.js';
 export { PreflightStop } from './settings/preflight.js';
 export { FIRST_VERSION, SCHEMA_VERSION } from './db/schema.js';
+export * from './tray/tray.js';
+export { trayHost } from './tray/hosts.js';
+export { browserCommand } from './launch.js';

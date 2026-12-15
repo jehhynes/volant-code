@@ -32,6 +32,7 @@ export const RULE_TABLES = [
   'packages/server/src/lifecycle/serverLock.ts',
   'packages/server/src/lifecycle/supervise.ts',
   'packages/server/src/sources/bash.ts',
+  'packages/server/src/tray/hosts.ts',
 ];
 
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;

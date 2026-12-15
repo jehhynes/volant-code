@@ -1,5 +1,5 @@
 /** The commands `server.js` runs; any other first word is unknown. */
-export const COMMANDS = ['report', 'holder', 'web', 'restart', 'install', 'start', 'autostart', 'config', 'supervise'] as const;
+export const COMMANDS = ['report', 'holder', 'web', 'restart', 'install', 'start', 'autostart', 'tray', 'config', 'supervise'] as const;
 
 /** The `--name[=value]` flags a serving `server.js` takes. */
 export const SERVE_FLAGS = ['home', 'config', 'stop', 'idle-ms', 'wait-ms', 'idle-release-ms', 'extension-port', 'page-port', 'takeover'] as const;
@@ -18,6 +18,7 @@ Commands:
   install                               Installs this build folder's server
   start                                 Starts the installed server detached
   autostart                             Sets up starting at login
+  tray                                  Runs the tray icon, or turns it on or off
   config                                Shows or sets the config folder
   supervise                             Runs the supervisor that restarts a crashed server
 `;
