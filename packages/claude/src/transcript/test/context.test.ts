@@ -102,6 +102,9 @@ describe('TranscriptContext', () => {
     writeFileSync(path, assistant(1_000, { effort: 'max' }) + '\n' + JSON.stringify({ type: 'user', message: { content: 'x'.repeat(CONTEXT_TAIL_BYTES) } }) + '\n' + assistant(2_000, { effort: 'low' }) + '\n');
     // An effort before the end it reads is not there.
     expect(transcriptDetails(fileOf(path))).toMatchObject({ effort: 'low', parts: { cacheRead: 2_000 } });
+    // A compaction clears the tokens of the request before it, keeping its model and effort.
+    appendFileSync(path, JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: { postTokens: 18_000 } }) + '\n');
+    expect(transcriptDetails(new TranscriptFile(path))).toMatchObject({ model: 'claude-opus-5-5', effort: 'low', parts: null });
     expect(transcriptDetails(fileOf(join(dir, 'missing.jsonl')))).toEqual({ model: null, effort: null, parts: null });
     expect(transcriptDetails(null)).toEqual({ model: null, effort: null, parts: null });
   });

@@ -120,7 +120,7 @@ export function contextOfLine(line: TranscriptLine): { used: number | null; mode
 
 /**
  * The context meter's details from a Claude transcript, read when the page asks for them: the latest main-chain request's model, effort and
- * tokens by kind, each from the last `CONTEXT_TAIL_BYTES` of the file only, null when not there.
+ * tokens by kind, each from the last `CONTEXT_TAIL_BYTES` of the file only, null when not there; a later compaction clears the tokens.
  */
 export function transcriptDetails(file: TranscriptFile | null): { model: string | null; effort: string | null; parts: ContextParts | null } {
   const details = { model: null as string | null, effort: null as string | null, parts: null as ContextParts | null };
@@ -132,6 +132,9 @@ export function transcriptDetails(file: TranscriptFile | null): { model: string 
       details.model = found.model ?? details.model;
       details.effort = found.effort ?? null;
       details.parts = found.parts;
+    } else if (found != null) {
+      // A compaction's boundary: the request before it no longer describes the context.
+      details.parts = null;
     }
   }
 
