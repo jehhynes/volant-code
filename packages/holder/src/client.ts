@@ -141,6 +141,8 @@ export class HolderClient {
   #requestTimeoutMs = 5_000;
   #options!: ConnectOptions;
   welcome!: Welcome;
+  /** The holder's own resident memory as its last `list` reply said; null before one, or from an older holder. */
+  memoryBytes: number | null = null;
 
   private constructor() {}
 
@@ -169,7 +171,9 @@ export class HolderClient {
   }
 
   async list(): Promise<SessionEntry[]> {
-    const { sessions } = await this.#request({ type: 'list' }, 'sessions');
+    const { sessions, memoryBytes } = await this.#request({ type: 'list' }, 'sessions');
+
+    this.memoryBytes = memoryBytes ?? null;
 
     // List remains available for stopping sessions on an older holder.
     return this.compatible ? sessions : sessions.map((entry) => ({ ...entry, owner: entry.owner ?? null, starting: entry.starting ?? false }));

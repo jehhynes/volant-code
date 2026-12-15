@@ -73,6 +73,7 @@ import { useLayoutEffect } from 'preact/hooks';
 import { EnvironmentNotices } from '../list/environmentsDialog.js';
 import type { EnvironmentsDialog } from '../list/environmentsDialog.js';
 import type { PageEnvironments } from '../connection/environments.js';
+import type { LoadMeter } from '../load/loadMeter.js';
 
 /** The hosts the tree draws into through portals. */
 export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'statesDialog'>;
@@ -135,6 +136,8 @@ export interface PageTreeOwners {
   readonly markdownLinks: MarkdownLinks;
   /** Says a plugin frame's text was copied, or why not. */
   readonly toast: Pick<Toast, 'show'>;
+  /** The load meter on the icon strip, Server's load line and its picker's notes. */
+  readonly load: Pick<LoadMeter, 'Meter' | 'Line' | 'note'>;
 }
 
 /** What the tree reads of the page's environment. */
@@ -178,7 +181,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
   /** The environment picker of Server. */
-  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment });
+  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: owners.load.note });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
     return h(HeaderDialogs, {
@@ -373,7 +376,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
           id: 'task-manager',
           classes: ['task-manager-pane'],
           // Keyed by its environment, so its log reads anew from another.
-          content: h(TaskManagerPane, { key: header.dialogEnvironment.client().environment.address, held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }),
+          content: h(TaskManagerPane, { key: header.dialogEnvironment.client().environment.address, load: h(owners.load.Line, { address: header.dialogEnvironment.client().environment.address }), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }),
         },
         null,
       );
@@ -499,7 +502,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(view === 'settings' ? header.settings.SideNav() : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
-      createPortal(h(list.IconStrip, {}), hosts.iconStrip),
+      createPortal(h(list.IconStrip, { meter: h(owners.load.Meter, null) }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),

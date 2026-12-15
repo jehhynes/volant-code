@@ -139,6 +139,8 @@ describe('sessions', () => {
     expect(await client.list()).toEqual([
       { session: 's1', label: 'label-s1', pid: 1000, cwd: 'D:/work', startedAt: 5000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, owner: null, starting: false },
     ]);
+    // The reply also carries the holder's own resident memory, this process's here.
+    expect(client.memoryBytes).toBeGreaterThan(0);
     expect(state.live).toEqual([1]);
     client.close();
   });

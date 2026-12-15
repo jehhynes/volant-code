@@ -276,6 +276,7 @@ export const CODE_MODE_BANNER = `Claude Code\n${CODE_MODE_ON}\n`;
 export class FakeHolder implements HolderConnection {
   readonly welcome = { protocol: PROTOCOL, build: 'b', pid: 4243 };
   readonly compatible = true;
+  readonly memoryBytes = null;
   readonly entries: SessionEntry[] = [];
   readonly spawns: SpawnRequest[] = [];
   /** What Claude prints when it starts with Code Mode on; without Code Mode it prints no Code Mode line. */

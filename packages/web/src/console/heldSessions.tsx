@@ -291,8 +291,11 @@ export function renderTaskManagerHeader(held: HeldSessions | null = null, switch
   );
 }
 
-/** The Server pane: a 2-tab view with held sessions (sortable table and Stop confirmation) and the server log; Refresh is in the header (`renderTaskManagerHeader`). */
-export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
+/**
+ * The Server pane: a 2-tab view with the environment's load line (`load`), held sessions (sortable table and Stop confirmation) and the server
+ * log; Refresh is in the header (`renderTaskManagerHeader`).
+ */
+export function TaskManagerPane({ held, load = null, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; load?: ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const stopping = state.stopping;
   const logTab = useRef<HTMLButtonElement>(null);
@@ -361,6 +364,7 @@ export function TaskManagerPane({ held, fetch: read, onOpenWorkItem, phone = fal
         </div>
       ) : (
         <div id="tm-panel-sessions" class="task-manager-panel" role="tabpanel" aria-labelledby="tm-tab-sessions">
+          {load}
           {state.error === null ? null : (
             <p class="dialog-error" role="alert">
               {state.error}

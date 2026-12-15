@@ -193,6 +193,7 @@ describe('HolderLink', () => {
         welcome: { protocol, build: 'old', pid: 4242 },
         compatible: protocol === 3,
         shutdowns: 0,
+        memoryBytes: null,
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
         kill: async () => 0,
@@ -276,6 +277,7 @@ describe('HolderLink', () => {
         welcome: { protocol: 3, build, pid },
         compatible: true,
         shutdowns: 0,
+        memoryBytes: null,
         spawn: async () => ({ session: 's', pid: 1 }),
         list: async () => entries,
         kill: async () => 0,
@@ -549,7 +551,7 @@ describe('HolderLink', () => {
   it('shares one connection between lookups made together', async () => {
     const volantFolder = newVolantFolder();
     let connects = 0;
-    const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), ...PIPELESS, snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: () => {}, close: () => {} };
+    const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, memoryBytes: null, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), ...PIPELESS, snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: () => {}, close: () => {} };
     const { link: holder } = link(volantFolder, {
       connect: async () => {
         connects += 1;
@@ -569,7 +571,7 @@ describe('HolderLink', () => {
   it('gives the port and token of the holder it is connected to, and none before it connects or after the connection closes', async () => {
     const volantFolder = newVolantFolder();
     let close = (): void => {};
-    const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), ...PIPELESS, snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: (listener: () => void) => (close = listener), close: () => {} };
+    const connection = { welcome: { protocol: 3, build: BUILD, pid: 4243 }, compatible: true, memoryBytes: null, spawn: async () => ({ session: 's', pid: 1 }), list: async () => [], kill: async () => 0, screen: async () => ({ head: '', text: '' }), ...PIPELESS, snapshot: async () => { throw new Error('Unexpected snapshot'); }, write: async () => { throw new Error('Unexpected write'); }, size: async () => { throw new Error('Unexpected resize'); }, shutdown: async () => {}, onClose: (listener: () => void) => (close = listener), close: () => {} };
     const { link: holder } = link(volantFolder, { connect: async () => connection });
 
     writeFileSync(recordPath(volantFolder), JSON.stringify({ protocol: 3, build: BUILD, port: 2, token: 't', pid: 4243, startedAt: '2026-11-18T00:00:01.000Z' }));

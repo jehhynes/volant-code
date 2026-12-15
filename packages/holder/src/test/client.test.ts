@@ -90,6 +90,25 @@ describe('HolderClient request deadlines', () => {
     client.close();
   });
 
+  it("keeps the holder's own memory from its list reply, and none from an older holder's, which sends none", async () => {
+    const holder = await silentHolder();
+    const client = await HolderClient.connect({ port: holder.port, token: TOKEN });
+    const answer = async (memoryBytes?: number) => {
+      const listed = client.list();
+      const asked = holder.requests.length + 1;
+
+      await until(() => holder.requests.length === asked);
+      holder.reply({ type: 'sessions', re: (holder.requests.at(-1) as { id: number }).id, sessions: [], ...(memoryBytes === undefined ? {} : { memoryBytes }) });
+      await listed;
+      return client.memoryBytes;
+    };
+
+    expect(client.memoryBytes).toBeNull();
+    expect(await answer(150_000_000)).toBe(150_000_000);
+    expect(await answer()).toBeNull();
+    client.close();
+  });
+
   it('gives a spawn and a kill the time the holder waits on the program on top of the answer deadline', async () => {
     const holder = await silentHolder();
     const client = await HolderClient.connect({ port: holder.port, token: TOKEN, requestTimeoutMs: 50 });

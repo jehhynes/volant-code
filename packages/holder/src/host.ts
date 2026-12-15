@@ -456,7 +456,7 @@ export class Host {
         this.#spawn(connection, message.id, message);
         return;
       case 'list':
-        this.#send(connection, { type: 'sessions', re: message.id, sessions: this.list() });
+        this.#send(connection, { type: 'sessions', re: message.id, sessions: this.list(), memoryBytes: process.memoryUsage.rss() });
         return;
       case 'kill':
         void this.#kill(connection, message.id, message.session, message.launch);

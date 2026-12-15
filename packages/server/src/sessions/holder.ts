@@ -17,6 +17,8 @@ export interface HolderConnection {
   readonly welcome: { protocol: number; build: string; pid: number };
   /** The holder speaks a supported protocol, so its terminal operations work; pipe operations also need protocol 4. */
   readonly compatible: boolean;
+  /** The holder's own resident memory as its last list said; null before one. */
+  readonly memoryBytes: number | null;
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;
   kill(session: string, launch?: string): Promise<number | null>;

@@ -347,7 +347,7 @@ describe('the page in use', () => {
       root.querySelector('.side-head .list-pin')?.getAttribute('aria-label'),
       [...root.querySelectorAll<HTMLElement>('#list .group')].map((one) => one.dataset['group']),
       [...root.querySelectorAll<HTMLElement>('.icon-strip-pinned')].map((one) => one.dataset['pinned']),
-      root.querySelectorAll('.icon-strip-rule').length,
+      root.querySelectorAll('.icon-strip > .icon-strip-rule').length,
     ];
 
     // Pinned, the list's Pinned group and the strip both show the pinned work item.

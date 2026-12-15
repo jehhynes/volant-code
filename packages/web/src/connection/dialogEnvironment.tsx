@@ -51,9 +51,9 @@ export type DialogEnvironment = ReturnType<typeof dialogEnvironment>;
 
 /**
  * The picker of the environment a view shows: its icon, its name and a chevron, with no label, opening a menu that marks this computer and
- * disables an environment the page does not reach. Nothing while it offers one environment.
+ * disables an environment the page does not reach, or with `note` notes each reached one. Nothing while it offers one environment.
  */
-export function EnvironmentPicker({ choice, disabled = false }: { choice: Pick<DialogEnvironment, 'choices' | 'client' | 'choose'>; disabled?: boolean }): VNode | null {
+export function EnvironmentPicker({ choice, disabled = false, note }: { choice: Pick<DialogEnvironment, 'choices' | 'client' | 'choose'>; disabled?: boolean; note?: ((address: string) => VNode | undefined) | undefined }): VNode | null {
   const choices = choice.choices();
   const shown = choice.client().environment.address;
   const current = choices.find((one) => one.address === shown);
@@ -74,7 +74,8 @@ export function EnvironmentPicker({ choice, disabled = false }: { choice: Pick<D
             lead={<MachineIcon icon={one.icon} />}
             label={one.name}
             // A page at a loopback address already names its own environment "This computer".
-            note={!one.reached ? 'Not reached' : one.local && one.name !== 'This computer' ? 'this computer' : undefined}
+            // Server's picker also notes each environment's load (loadMeter.tsx).
+            note={!one.reached ? 'Not reached' : (note?.(one.address) ?? (one.local && one.name !== 'This computer' ? 'this computer' : undefined))}
             onClick={() => {
               close(true);
               choice.choose(one.address);

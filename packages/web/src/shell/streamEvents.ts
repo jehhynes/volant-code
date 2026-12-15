@@ -9,6 +9,7 @@ import type { Environment } from '../connection/environment.js';
 import type { Documents } from '../documents/documents.js';
 import type { Interactions } from '../conversation/interactions.js';
 import type { ListSlice } from '../list/listSlice.js';
+import type { LoadMeter } from '../load/loadMeter.js';
 import { deviceAlerts, needsText, notifyNeeds, notifying, playChime } from '../list/alerts.js';
 import { device } from './deviceStorage.js';
 import type { RowControlSlice } from '../list/rowControl.js';
@@ -45,6 +46,8 @@ export interface StreamOwners {
   /** The address of the shown environment, whose stream alone changes the work item shown; null for the page's own. */
   shown(): string | null;
   readonly list: Pick<ListSlice, 'apply' | 'projectOf' | 'checked'>;
+  /** Each environment's host name and load readings, from every environment. */
+  readonly load: Pick<LoadMeter, 'apply'>;
   readonly webSettings: Pick<WebSettingsSlice, 'apply'>;
   readonly session: Pick<SessionSlice, 'apply' | 'scope' | 'state'>;
   readonly tabs: Pick<TabCommands, 'apply'>;
@@ -140,6 +143,7 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     if (data.type === 'hello') link.hello(data.key, data.environment, data.icon, data.plugins);
     if (data.type === 'plugins') link.pluginsChanged(data.plugins);
     list.apply(environment, data);
+    owners.load.apply(environment, data);
 
     // The page's look and its Settings are its own environment's.
     if (environment.own) {

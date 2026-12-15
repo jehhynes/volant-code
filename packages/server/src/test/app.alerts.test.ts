@@ -98,6 +98,7 @@ describe('createServerApp', () => {
     const connection = {
       welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
+      memoryBytes: null,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => (kills.length === 0 ? [entry] : []),
       kill: async (session: string) => {
@@ -153,6 +154,7 @@ describe('createServerApp', () => {
     const connection = {
       welcome: { protocol: 3, build: 'b', pid: 4243 },
       compatible: true,
+      memoryBytes: null,
       spawn: async () => ({ session: 's', pid: 1 }),
       list: async () => (kills.length === 0 ? [entry] : []),
       kill: async (session: string) => {

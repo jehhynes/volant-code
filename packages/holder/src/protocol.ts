@@ -125,7 +125,8 @@ export type HostMessage =
   | { type: 'welcome'; protocol: number; build: string; pid: number }
   | { type: 'error'; message: string; re?: number }
   | { type: 'spawned'; re: number; session: string; pid: number }
-  | { type: 'sessions'; re: number; sessions: SessionEntry[] }
+  /** `memoryBytes`: the holder's own resident memory; absent from an older holder. */
+  | { type: 'sessions'; re: number; sessions: SessionEntry[]; memoryBytes?: number }
   | { type: 'killed'; re: number; session: string; exitCode: number | null }
   | { type: 'screen'; re: number; session: string; head: string; text: string }
   /**

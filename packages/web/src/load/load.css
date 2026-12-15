@@ -1,0 +1,78 @@
+/* The load meter (loadMeter.tsx): the icon strip's dial and its corner badge, the card it opens, Server's load line and its picker's notes.
+   Grey while every environment is below Busy; Busy takes the status amber and High the status red, with a second cue besides the hue: the badge
+   is outlined at Busy and filled at High, and the card and the line say the level in words. */
+.load-anchor { position: relative; display: flex; flex: none; }
+.load-meter > .load-dial { width: 22px; height: 22px; overflow: visible; }
+.load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
+  & > .load-dial-track { stroke-width: 1.4; stroke-opacity: 0.45; }
+  & > .load-dial-rim { stroke-width: 2.8; }
+  & > .load-dial-needle { stroke-width: 1.7; fill: currentColor; }
+  & .busy { color: var(--vc-status-warning); }
+  & .high { color: var(--vc-status-error); }
+}
+/* The busiest environment's icon where the strip's count badges sit. */
+.load-badge { position: absolute; right: 2px; bottom: 2px; box-sizing: border-box; display: grid; place-items: center; width: 17px; height: 17px; border-radius: var(--vc-radius-pill); pointer-events: none;
+  & > .machine-icon { width: 10px; height: 10px; stroke-width: 2.5; font-size: calc(var(--vc-font-size) * 10 / 13); line-height: 1; }
+  &.busy { background: var(--vc-bar-background); box-shadow: inset 0 0 0 1.5px var(--vc-status-warning); color: var(--vc-warning); }
+  &.high { background: var(--vc-status-error); color: var(--vc-danger-foreground); }
+}
+
+/* The card: to the strip's right, its bottom at the meter's (placeCard), scrolling once taller than the room above. */
+.menu.load-card { position: fixed; top: auto; width: 330px; max-width: calc(100vw - 64px); padding: var(--vc-space) 0; font-size: var(--vc-text-body); }
+.load-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) var(--vc-space); font-weight: var(--vc-weight-strong); }
+.load-card-legend { font-size: var(--vc-text-caption); font-weight: normal; color: var(--vc-muted); }
+.load-row { display: block; box-sizing: border-box; width: 100%; margin: 0; padding: calc(var(--vc-space) * 1.75) calc(var(--vc-space) * 3) calc(var(--vc-space) * 2); border: none; border-top: 1px solid var(--vc-menu-separator); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-hover); } }
+  &:focus-visible { outline: 1px solid var(--vc-focus-border, var(--vc-selected)); outline-offset: -1px; }
+  &:disabled { cursor: default; }
+  &.busiest { background: var(--vc-menu-selection); }
+}
+.load-row-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; font-weight: var(--vc-weight-strong);
+  & > .machine-icon { width: var(--vc-icon); height: var(--vc-icon); font-size: var(--vc-icon); }
+}
+.load-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.load-row-this { flex: none; font-weight: normal; color: var(--vc-muted); white-space: nowrap; }
+.load-row-go { flex: none; display: inline-flex; align-items: center; margin-left: auto; font-size: var(--vc-text-secondary); font-weight: normal; color: var(--vc-muted);
+  & > .codicon { font-size: var(--vc-text-secondary); }
+}
+.load-row-why { display: block; margin-top: var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.load-level { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.75); padding: 0 calc(var(--vc-space) * 1.5) 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13);
+  & > .codicon { font-size: var(--vc-text-caption); }
+  &.busy { color: var(--vc-warning); background: color-mix(in srgb, var(--vc-status-warning) 16%, transparent); }
+  &.high { color: var(--vc-error); background: color-mix(in srgb, var(--vc-status-error) 16%, transparent); }
+}
+
+/* CPU and RAM, each a row of key, picture and value, then Volant Code's own memory. */
+.load-measures { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 2); margin-top: calc(var(--vc-space) * 1.25); font-size: var(--vc-text-secondary); font-weight: normal; }
+.load-key { color: var(--vc-muted); }
+.load-value { display: inline-flex; align-items: center; justify-content: flex-end; gap: calc(var(--vc-space) * 0.75); min-width: 100px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  & > .codicon { font-size: var(--vc-text-secondary); }
+  &.busy { color: var(--vc-warning); font-weight: var(--vc-weight-strong); }
+  &.high { color: var(--vc-error); font-weight: var(--vc-weight-strong); }
+}
+.load-spark { display: block; width: 100%; height: 18px; overflow: visible; fill: none; stroke: var(--vc-muted); stroke-width: 1.5; stroke-linejoin: round;
+  & > .load-spark-base { stroke: var(--vc-menu-separator); stroke-width: 1; }
+  &.busy > polyline { stroke: var(--vc-status-warning); }
+  &.high > polyline { stroke: var(--vc-status-error); }
+}
+.load-bar { position: relative; height: 6px; border-radius: calc(var(--vc-roundness) * 0.75); overflow: hidden; background: color-mix(in srgb, var(--vc-foreground) 16%, transparent);
+  --load-fill: var(--vc-muted);
+  &.busy { --load-fill: var(--vc-status-warning); }
+  &.high { --load-fill: var(--vc-status-error); }
+}
+.load-bar-used { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--vc-roundness) * 0.75); background: var(--load-fill); }
+/* Volant Code's own share: the bar's darker start, set off from the rest by a gap in the card's colour. */
+.load-bar-own { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; background: var(--vc-foreground); border-right: 2px solid var(--vc-raised); }
+.load-own { grid-column: 2 / 4; display: flex; align-items: center; gap: calc(var(--vc-space) * 1.25); min-width: 0; color: var(--vc-muted); font-size: var(--vc-text-caption); }
+.load-own-swatch { flex: none; width: 8px; height: 8px; border-radius: calc(var(--vc-roundness) * 0.5); background: var(--vc-foreground); }
+
+/* Server's load line for the environment it shows, above its sessions. */
+.load-line { box-sizing: border-box; max-width: 480px; padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-chrome);
+  & > .load-measures { margin-top: 0; }
+  & > .load-row-why { margin-top: 0; }
+  & .load-bar-own { border-right-color: var(--vc-chrome); }
+}
+
+/* Server's environment picker's note while Busy or High. */
+.load-note.busy { color: var(--vc-warning); }
+.load-note.high { color: var(--vc-error); }

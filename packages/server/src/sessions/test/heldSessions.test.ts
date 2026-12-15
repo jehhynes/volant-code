@@ -45,6 +45,7 @@ function connection(entries: SessionEntry[], build = 'b'): HolderConnection {
   return {
     welcome: { protocol: 4, build, pid: 4243 },
     compatible: true,
+    memoryBytes: null,
     spawn: async () => ({ session: 's', pid: 1 }),
     list: async () => [...entries],
     kill: async () => 0,

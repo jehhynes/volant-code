@@ -1,6 +1,6 @@
 // The left vertical icon strip (always visible outside the phone's layout): the pinned work items' icons, then one button per non-Done status group in sidebar order with count bubbles, and the main views' buttons pinned to the bottom.
 import type { PageGroup, PageRow } from '@volant/shared/routes/listHeaderRoutes';
-import type { VNode } from 'preact';
+import type { ComponentChild, VNode } from 'preact';
 import { useRef } from 'preact/hooks';
 import { SourceLogo } from './listHeader.js';
 import { WorkTile } from './workIcon.js';
@@ -196,9 +196,11 @@ export interface StatusIconStripProps {
   onToggle?: ((view: MainView) => void) | undefined;
   /** The plugins' apps, each a button after the status groups. */
   apps?: readonly PluginApp[] | undefined;
+  /** The load meter, above the main views' buttons after a rule. */
+  meter?: ComponentChild | undefined;
 }
 
-export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle, apps = [] }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle, apps = [], meter = null }: StatusIconStripProps): VNode {
   const workItemsActive = shown === null;
   const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
 
@@ -261,6 +263,12 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
           ))}
       {onToggle === undefined ? null : (
         <div class="icon-strip-bottom">
+          {meter === null ? null : (
+            <>
+              {meter}
+              <div class="icon-strip-rule" aria-hidden="true"></div>
+            </>
+          )}
           {VIEW_BUTTONS.map(({ view, title, icon }) => (
             <button
               type="button"
