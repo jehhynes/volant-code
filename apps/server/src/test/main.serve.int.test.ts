@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { volantFolderOf } from '@volant/core/folders/paths';
+import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
 import { FIRST_VERSION, holdServerLock, releaseServerLock, SCHEMA_VERSION } from '@volant/server';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, startWith, record, recorded, status, until, stopAndWait, withFakeAgents } from './serverProcess.js';
@@ -128,6 +129,32 @@ describe('server entry point', () => {
 
     expect(stop.code).toBe(0);
     expect(stop.stdout).toBe('No server is running for this Volant Code folder.\n');
+  });
+
+  it('waits over a second for a busy server on --stop, and fails when its recorded process runs but does not stop, rather than saying none runs', async () => {
+    let shutdowns = 0;
+    // Answers /status after 1.5 seconds, as a server busy starting up on a loaded machine can, and refuses /shutdown.
+    const busy = createServer((req, res) => {
+      if (req.url === '/shutdown') {
+        shutdowns++;
+        res.writeHead(503).end();
+        return;
+      }
+      setTimeout(() => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ server: 'volant', protocol: 1, version: '0.0.0', pid: process.pid })), 1500);
+    });
+    await new Promise<void>((done) => busy.listen(0, '127.0.0.1', done));
+    const { port } = busy.address() as AddressInfo;
+
+    try {
+      mkdirSync(volantFolderOf(home), { recursive: true });
+      writeFileSync(serverRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'b', configDir: home, execPath: process.execPath, port, token: 't', pid: process.pid, startedAt: 'now' }));
+
+      expect(await start('--stop').exited).toMatchObject({ code: 1, stdout: '', stderr: `The Volant Code server (pid ${process.pid}) did not answer, so it was not stopped.\n` });
+      expect(shutdowns).toBe(1);
+    } finally {
+      busy.closeAllConnections();
+      await new Promise<void>((done) => busy.close(() => done()));
+    }
   });
 
   it('exits 1 when another process holds the lock and no server answers', async () => {

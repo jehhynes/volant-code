@@ -25,11 +25,11 @@ const stopDeps: StopDeps = {
 };
 
 /**
- * Asks a server to stop and waits for its process to exit. `refused` when it did not agree, `running` when it agreed but was still running
- * after `STOP_EXIT_MS`.
+ * Asks a server to stop, waiting `answerMs` for it to agree, and waits for its process to exit. `refused` when it did not agree in time,
+ * `running` when it agreed but was still running after `STOP_EXIT_MS`.
  */
-export async function stopServer(record: ServerRecord, deps: StopDeps = stopDeps): Promise<'stopped' | 'refused' | 'running'> {
-  if ((await call(record.port, 'POST', '/shutdown', record.token))?.status !== 200) {
+export async function stopServer(record: ServerRecord, answerMs: number, deps: StopDeps = stopDeps): Promise<'stopped' | 'refused' | 'running'> {
+  if ((await call(record.port, 'POST', '/shutdown', record.token, answerMs))?.status !== 200) {
     return 'refused';
   }
 

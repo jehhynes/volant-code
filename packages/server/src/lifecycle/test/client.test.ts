@@ -17,10 +17,10 @@ describe('stopServer', () => {
     const deps = { alive: () => ++checks < 3, sleep: async () => {}, now: () => 0 };
 
     try {
-      expect(await stopServer(recordFor(http.port, 'wrong'), deps)).toBe('refused');
+      expect(await stopServer(recordFor(http.port, 'wrong'), 2000, deps)).toBe('refused');
       expect(onShutdown).not.toHaveBeenCalled();
       expect(checks).toBe(0);
-      expect(await stopServer(recordFor(http.port, http.token), deps)).toBe('stopped');
+      expect(await stopServer(recordFor(http.port, http.token), 2000, deps)).toBe('stopped');
       expect(onShutdown).toHaveBeenCalledTimes(1);
       expect(checks).toBe(3);
     } finally {
@@ -34,7 +34,7 @@ describe('stopServer', () => {
     const deps = { alive: () => true, sleep: async (ms: number) => void (clock += ms), now: () => clock };
 
     try {
-      expect(await stopServer(recordFor(http.port, http.token), deps)).toBe('running');
+      expect(await stopServer(recordFor(http.port, http.token), 2000, deps)).toBe('running');
       expect(clock).toBeGreaterThan(STOP_EXIT_MS);
     } finally {
       await http.close();

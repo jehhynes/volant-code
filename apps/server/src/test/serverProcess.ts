@@ -255,24 +255,12 @@ export async function until<T>(check: () => T | null, within = 10_000): Promise<
   throw new Error('condition not met in time');
 }
 
-/** Stop the server and wait for its process to release the test Volant Code folder. */
+/** Stop the server with `--stop`, which exits 0 once the server's process has exited or when no server runs. */
 export async function stopAndWait(): Promise<void> {
-  const pid = record()?.pid;
+  const stopped = await start('--stop').exited;
 
-  await start('--stop').exited;
-  if (pid === undefined) return;
-  try {
-    await until(() => {
-      try {
-        process.kill(pid, 0);
-        return null;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ESRCH') return true;
-        throw error;
-      }
-    });
-  } catch (error) {
-    throw new Error(`Server pid ${pid} did not exit after --stop`, { cause: error });
+  if (stopped.code !== 0) {
+    throw new Error(`server.js --stop exited ${stopped.code}: ${stopped.stdout}${stopped.stderr}`);
   }
 }
 

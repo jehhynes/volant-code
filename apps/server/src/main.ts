@@ -29,6 +29,10 @@ const VERSION = typeof __VOLANT_VERSION__ === 'string' ? __VOLANT_VERSION__ : '0
 
 const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
 
+/**
+ * How long a command waits for the running server to answer before it says the server did not: a server starting up, or on a loaded machine,
+ * can take over a second. Only a process that accepted the connection is waited for; with none, the request fails at once.
+ */
 const REPORT_TIMEOUT_MS = 10_000;
 /** Longer than the holder's kill, which a held session's stop waits for, 15 seconds. */
 const STOP_TIMEOUT_MS = 30_000;
@@ -244,7 +248,7 @@ async function install(home: string, rest: readonly string[], bundle: string | u
   }
 
   // Found before the bundle is replaced: once it is, the server can restart onto it by itself, and then no server answers for a moment.
-  const running = await findServer(home);
+  const running = await findServer(home, REPORT_TIMEOUT_MS);
   const installed = await installRelease(dist, home);
 
   if ('error' in installed) {
@@ -416,7 +420,7 @@ async function start(home: string, rest: readonly string[]): Promise<number> {
 
   await startTrayWithServer(home);
 
-  const running = await findServer(home);
+  const running = await findServer(home, REPORT_TIMEOUT_MS);
 
   if (running !== null) {
     process.stdout.write(`The server is already running: pid ${running.pid}, build ${running.build}, config folder ${running.configDir}.\n`);
@@ -481,7 +485,7 @@ function autostartCli(home: string, out: (text: string) => void, err: (text: str
     electron: process.versions['electron'] !== undefined,
     bundle: serverBundlePath(home),
     configDir: async (persist) => {
-      const loaded = loadConfigFolder(configDeps(home), null, { persist, running: (await findServer(home))?.configDir ?? null });
+      const loaded = loadConfigFolder(configDeps(home), null, { persist, running: (await findServer(home, REPORT_TIMEOUT_MS))?.configDir ?? null });
 
       return 'error' in loaded ? loaded : loaded.dir;
     },
@@ -557,7 +561,7 @@ function configDeps(home: string): { home: string } {
 function config(home: string, rest: readonly string[]): Promise<number> {
   return runConfig(rest, {
     ...configDeps(home),
-    running: async () => (await findServer(home))?.configDir ?? null,
+    running: async () => (await findServer(home, REPORT_TIMEOUT_MS))?.configDir ?? null,
     restart: () => restart(home, []),
     out: (text) => process.stdout.write(text),
     err: (text) => process.stderr.write(text),
@@ -700,11 +704,16 @@ async function main(argv: readonly string[]): Promise<number> {
   const home = flag(argv, 'home') || homedir();
 
   if (flag(argv, 'stop') !== null) {
-    const running = await findServer(home);
-    const stopped = running === null ? 'refused' : await stopServer(running);
+    const running = await findServer(home, REPORT_TIMEOUT_MS);
+    const stopped = running === null ? 'refused' : await stopServer(running, REPORT_TIMEOUT_MS);
 
     if (stopped === 'running') {
       process.stderr.write(`The server (pid ${running!.pid}) agreed to stop but was still running ${STOP_EXIT_MS / 1000} seconds later.\n`);
+      return 1;
+    }
+
+    if (stopped === 'refused' && recordedServerPid(home) !== null) {
+      process.stderr.write(`${noServer(home)}, so it was not stopped.\n`);
       return 1;
     }
 

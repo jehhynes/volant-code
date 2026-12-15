@@ -429,7 +429,7 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
       autostartOn: ports.autostartOn,
       setAutostart: ports.setAutostart,
       page: async () => {
-        const server = await findServer(home);
+        const server = await findServer(home, 10_000);
         const reply = server === null ? null : await call(server.port, 'GET', '/tray', server.token);
 
         try {
@@ -439,7 +439,7 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
         }
       },
       signInLink: async () => {
-        const server = await findServer(home);
+        const server = await findServer(home, 10_000);
         const reply = server === null ? null : await postToServer(server, '/page/link', {}, 10_000);
         const url = (reply?.body as { url?: unknown } | null | undefined)?.url;
 
@@ -447,7 +447,7 @@ export async function runTray(ports: TrayPorts): Promise<TrayEnd | null> {
       },
       startServer: ports.startServer,
       post: async (path) => {
-        const server = await findServer(home);
+        const server = await findServer(home, 10_000);
 
         return server === null ? refusal(null, home) : refusal(await postToServer(server, path, {}, 10_000), home);
       },
