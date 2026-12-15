@@ -1,4 +1,4 @@
-import { homedir } from 'node:os';
+import { homedir, uptime } from 'node:os';
 import { parseInvocation, USAGE } from './cli.js';
 import { dirname, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
@@ -606,7 +606,8 @@ async function supervise(home: string, rest: readonly string[]): Promise<number>
   const supervisor = new ServerSupervisor({
     serverLocked: () => answers(lockAddress(home)),
     handover: () => pendingHandover(home) !== null,
-    stopped: () => readStopped(home),
+    // This boot's only: a server stopped by the shutdown before it is started at the next boot (systemd lingering on Linux).
+    stopped: () => readStopped(home, Date.now() - uptime() * 1000),
     start: () => {
       if (!existsSync(bundle)) {
         return `no server is installed in ${bundle}`;

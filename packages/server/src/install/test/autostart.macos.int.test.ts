@@ -94,7 +94,7 @@ describe.runIf(process.platform === 'darwin' && process.env['VOLANT_MACOS_RUNNER
     const ran = (command: string) => join(volantFolderOf(entry.home), `ran-${command}`);
     const label = supervisorName(entry, osHome, 'darwin');
 
-    expect(await applySteps(macAutostart.onSteps(entry, deps), deps)).toBeNull();
+    expect(await applySteps(macAutostart.onSteps(entry, deps, { login: null, link: null, supervisor: null, supervising: false }), deps)).toBeNull();
 
     // launchd starts the supervisor at load, and the link app runs server.js start for a link.
     await expect.poll(() => existsSync(ran('supervise')), withinTest()).toBe(true);

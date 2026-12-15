@@ -6,17 +6,20 @@ import type { AutostartDeps, AutostartSystem, StartEntry, Step } from '../autost
 
 export const LINK_SCHEME = 'x-scheme-handler/volant';
 
+/** The unit's line that says `autostart on` turned lingering on, so `autostart off` turns it off again and leaves anyone else's alone. */
+export const LINGER_LINE = '# server.js autostart on turned lingering on; server.js autostart off turns it off.';
+
 /**
- * The supervisor's systemd user unit. It runs with the graphical session, as the login start does, so the servers it starts get that session's
- * environment. `KillMode=process` stops only the supervisor with the unit, never the server it started, which runs on in the unit's control group.
- * systemd starts it again after a failure, waiting longer each time where it supports `RestartSteps`.
+ * The supervisor's systemd user unit. It starts with the user's systemd instance, which lingering starts at boot, so the server runs before
+ * anyone logs in; a server it starts at boot has the instance's environment, not a desktop session's. `KillMode=process` stops only the
+ * supervisor with the unit, never the server it started, which runs on in the unit's control group. systemd starts it again after a failure,
+ * waiting longer each time where it supports `RestartSteps`.
  */
-export function supervisorUnit(entry: StartEntry): string {
+export function supervisorUnit(entry: StartEntry, lingerOurs = false): string {
   return [
     '[Unit]',
     `Description=Starts the Volant Code server for ${entry.home} again if it stops without server.js --stop. Written by server.js autostart on.`,
-    'PartOf=graphical-session.target',
-    'After=graphical-session.target',
+    ...(lingerOurs ? [LINGER_LINE] : []),
     '',
     '[Service]',
     'Type=simple',
@@ -28,7 +31,7 @@ export function supervisorUnit(entry: StartEntry): string {
     'KillMode=process',
     '',
     '[Install]',
-    'WantedBy=graphical-session.target',
+    'WantedBy=default.target',
     '',
   ].join('\n');
 }
@@ -57,7 +60,17 @@ function execStartOf(text: string): string | null {
   return /^ExecStart=(.*)$/m.exec(text)?.[1] ?? null;
 }
 
-/** Linux: an XDG autostart entry, a desktop entry that handles `volant:` links, made the default with xdg-mime, and the supervisor's systemd user unit. */
+/** The user `loginctl` lingers for, by name, or the caller when the environment names none. */
+function lingerUser(deps: AutostartDeps): string[] {
+  const user = deps.env['USER'] || deps.env['LOGNAME'];
+
+  return user ? [user] : [];
+}
+
+/**
+ * Linux: an XDG autostart entry, a desktop entry that handles `volant:` links, made the default with xdg-mime, the supervisor's systemd user unit,
+ * and lingering, so the user's systemd instance, and with it the unit, starts at boot without a login.
+ */
 export const linuxAutostart: AutostartSystem = {
   platform: 'linux',
   supervisorLabel: (name) => `systemd user unit ${name}`,
@@ -66,23 +79,40 @@ export const linuxAutostart: AutostartSystem = {
     const paths = linuxPaths(entry, deps);
     const read = (path: string, of: (text: string) => string | null): string | null => (existsSync(path) ? of(readFileSync(path, 'utf8')) : null);
 
-    return { login: read(paths.login, execOf), link: read(paths.link, execOf), supervisor: read(paths.unit, execStartOf), supervising: await deps.supervisorRunning(supervisorAddress(entry.home, 'linux')) };
+    const unit = read(paths.unit, (text) => text);
+    const lingering = await deps.run('loginctl', ['show-user', ...lingerUser(deps), '--property=Linger', '--value']);
+
+    return {
+      login: read(paths.login, execOf),
+      link: read(paths.link, execOf),
+      supervisor: unit === null ? null : execStartOf(unit),
+      supervising: await deps.supervisorRunning(supervisorAddress(entry.home, 'linux')),
+      linger: { on: lingering.code === 0 && lingering.stdout.trim() === 'yes', ours: unit?.split('\n').includes(LINGER_LINE) === true },
+    };
   },
-  onSteps(entry, deps) {
+  onSteps(entry, deps, state) {
     const paths = linuxPaths(entry, deps);
     const unit = supervisorName(entry, deps.osHome, 'linux');
+    const linger = state.linger ?? { on: false, ours: false };
+    const user = lingerUser(deps);
 
     return [
       { kind: 'write', path: paths.login, content: desktopEntry(entry, ['X-GNOME-Autostart-enabled=true']) },
       { kind: 'write', path: paths.link, content: desktopEntry(entry, [`MimeType=${LINK_SCHEME};`]) },
       { kind: 'run', command: 'xdg-mime', args: ['default', 'volant-link.desktop', LINK_SCHEME] },
-      { kind: 'write', path: paths.unit, content: supervisorUnit(entry) },
+      // It records that this turns lingering on, unless something else had.
+      { kind: 'write', path: paths.unit, content: supervisorUnit(entry, !linger.on || linger.ours) },
       { kind: 'run', command: 'systemctl', args: ['--user', 'daemon-reload'] },
-      { kind: 'run', command: 'systemctl', args: ['--user', 'enable', unit] },
+      // reenable, so a unit an earlier build wanted by graphical-session.target is wanted by default.target alone.
+      { kind: 'run', command: 'systemctl', args: ['--user', 'reenable', unit] },
       // A supervisor the unit did not start would keep the lock, so the unit's own would exit at once.
       { kind: 'stop-supervisor', address: supervisorAddress(entry.home, 'linux') },
       // A restart, not a start, so a supervisor running an older definition picks up this one; only the supervisor stops (KillMode=process).
       { kind: 'run', command: 'systemctl', args: ['--user', 'restart', unit] },
+      // Last, so the rest is on when it needs privileges this user lacks.
+      ...(linger.on
+        ? []
+        : [{ kind: 'run', command: 'loginctl', args: ['enable-linger', ...user], fix: `Run sudo loginctl enable-linger ${user[0] ?? '$USER'} to start the server at boot; the rest of autostart is on, starting it at login.` } satisfies Step]),
     ];
   },
   offSteps(entry, state, deps) {
@@ -104,6 +134,12 @@ export const linuxAutostart: AutostartSystem = {
       const unit = supervisorName(entry, deps.osHome, 'linux');
 
       steps.push({ kind: 'run', command: 'systemctl', args: ['--user', 'disable', '--now', unit] }, { kind: 'remove', path: paths.unit }, { kind: 'run', command: 'systemctl', args: ['--user', 'daemon-reload'] });
+
+      if (state.linger?.on === true && state.linger.ours) {
+        const user = lingerUser(deps);
+
+        steps.push({ kind: 'run', command: 'loginctl', args: ['disable-linger', ...user], fix: `Run sudo loginctl disable-linger ${user[0] ?? '$USER'} to stop starting this user's services at boot.` });
+      }
     }
 
     // A supervisor the unit did not start, such as one run by hand, holds the lock while the unit is stopped.

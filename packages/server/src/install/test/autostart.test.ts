@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AUTOSTART_USAGE, runAutostart, supervisesBundle, supervisorName, windowsCommandLine } from '../autostart.js';
-import { linuxAutostart, supervisorUnit } from '../autostart/linux.js';
+import { LINGER_LINE, linuxAutostart, supervisorUnit } from '../autostart/linux.js';
 import { agentCommand, launchAgent, linkScript, LSREGISTER, macAutostart } from '../autostart/macos.js';
 import { HIDDEN_LAUNCHER, LINK_KEY, regValue, RUN_KEY, runValueName, supervisorTaskXml, taskCommand, windowsAutostart } from '../autostart/windows.js';
 import { supervisorAddress, supervisorOffPath } from '../../lifecycle/supervise.js';
@@ -365,7 +365,7 @@ describe('server.js autostart on Linux', () => {
   });
 
   const linux = (overrides: Partial<AutostartCli> = {}): Fake => {
-    const made = fake({ system: linuxAutostart, os: 'linux', osHome: '/home/me', env: { XDG_CONFIG_HOME: join(xdg, 'config'), XDG_DATA_HOME: join(xdg, 'data') }, home: '/home/me', runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', configDir: async () => '/home/me/.volant', run: async (command, args) => ({ code: 0, stdout: [command, ...args].join(' ') }), ...overrides });
+    const made = fake({ system: linuxAutostart, os: 'linux', osHome: '/home/me', env: { XDG_CONFIG_HOME: join(xdg, 'config'), XDG_DATA_HOME: join(xdg, 'data'), USER: 'me' }, home: '/home/me', runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', configDir: async () => '/home/me/.volant', run: async (command, args) => ({ code: 0, stdout: [command, ...args].join(' ') }), ...overrides });
 
     // The Linux entries are real files under the test's XDG folders.
     delete (made.cli as { files?: unknown }).files;
@@ -374,10 +374,32 @@ describe('server.js autostart on Linux', () => {
   };
   const EXEC = 'Exec="/usr/bin/node" "/home/me/.volant/server.js" "start" "--no-wait" "--home=/home/me"';
   const SUPERVISE = '"/usr/bin/node" "/home/me/.volant/server.js" "supervise" "--home=/home/me"';
+  const ENTRY = { runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', home: '/home/me' };
+  const SHOW_LINGER = ['loginctl', 'show-user', 'me', '--property=Linger', '--value'];
 
-  it('writes an XDG autostart entry, a volant: handler and the supervisor unit, makes the handler the default and runs the unit, and removes all three', async () => {
+  /** loginctl's lingering for the user, which enable-linger and disable-linger change; every other command succeeds. */
+  const lingering = (state: { on: boolean; refuse?: string }, runs: string[][] = []) => async (command: string, args: readonly string[]) => {
+    runs.push([command, ...args]);
+
+    if (command === 'loginctl' && args[0] === 'show-user') {
+      return { code: 0, stdout: state.on ? 'yes\n' : 'no\n' };
+    }
+
+    if (command === 'loginctl' && state.refuse !== undefined) {
+      return { code: 1, stdout: state.refuse };
+    }
+
+    if (command === 'loginctl') {
+      state.on = args[0] === 'enable-linger';
+    }
+
+    return { code: 0, stdout: '' };
+  };
+
+  it('writes an XDG autostart entry, a volant: handler and the supervisor unit, makes the handler the default, runs the unit and turns lingering on, and removes all four', async () => {
     const runs: string[][] = [];
-    const { cli, out, supervising } = linux({ run: async (command, args) => (runs.push([command, ...args]), { code: 0, stdout: '' }) });
+    const linger = { on: false };
+    const { cli, out, supervising } = linux({ run: lingering(linger, runs) });
     const login = join(xdg, 'config', 'autostart', 'volant.desktop');
     const link = join(xdg, 'data', 'applications', 'volant-link.desktop');
     const unit = join(xdg, 'config', 'systemd', 'user', 'volant-supervisor.service');
@@ -385,13 +407,17 @@ describe('server.js autostart on Linux', () => {
     expect(await runAutostart(['on'], cli)).toBe(0);
     expect(readFileSync(login, 'utf8')).toBe(['[Desktop Entry]', 'Type=Application', 'Name=Volant Code', 'Comment=Starts the Volant Code server', EXEC, 'Terminal=false', 'NoDisplay=true', 'X-GNOME-Autostart-enabled=true', ''].join('\n'));
     expect(readFileSync(link, 'utf8')).toContain(`${EXEC}\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/volant;\n`);
-    expect(readFileSync(unit, 'utf8')).toBe(supervisorUnit({ runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', home: '/home/me' }));
+    expect(readFileSync(unit, 'utf8')).toBe(supervisorUnit(ENTRY, true));
     expect(runs).toEqual([
+      SHOW_LINGER,
       ['xdg-mime', 'default', 'volant-link.desktop', 'x-scheme-handler/volant'],
       ['systemctl', '--user', 'daemon-reload'],
-      ['systemctl', '--user', 'enable', 'volant-supervisor.service'],
+      ['systemctl', '--user', 'reenable', 'volant-supervisor.service'],
       ['systemctl', '--user', 'restart', 'volant-supervisor.service'],
+      ['loginctl', 'enable-linger', 'me'],
     ]);
+    expect(linger.on).toBe(true);
+    expect(out.join('')).toContain('The server now starts at boot, and volant:start links start it');
     expect(out.join('')).toContain('A supervisor, the systemd user unit volant-supervisor.service, starts it again if it stops without server.js --stop.\n');
     // A supervisor the unit did not start is stopped before the unit restarts.
     expect(supervising.stops).toEqual([supervisorAddress('/home/me', 'linux')]);
@@ -399,26 +425,59 @@ describe('server.js autostart on Linux', () => {
     out.length = 0;
     supervising.now = true;
     expect(await runAutostart([], cli)).toBe(0);
-    expect(out.join('')).toBe(`Login start: ${EXEC.slice(5)}\nvolant: link: ${EXEC.slice(5)}\nSupervisor: ${SUPERVISE} (running)\n`);
+    expect(out.join('')).toBe(`Login start: ${EXEC.slice(5)}\nvolant: link: ${EXEC.slice(5)}\nSupervisor: ${SUPERVISE} (running)\nStart at boot: on (lingering, which server.js autostart on turned on)\n`);
 
     runs.length = 0;
     expect(await runAutostart(['off'], cli)).toBe(0);
     expect([existsSync(login), existsSync(link), existsSync(unit)]).toEqual([false, false, false]);
     // systemctl stops the supervisor; the unit's KillMode=process leaves the server running.
     expect(runs).toEqual([
+      SHOW_LINGER,
       ['systemctl', '--user', 'disable', '--now', 'volant-supervisor.service'],
       ['systemctl', '--user', 'daemon-reload'],
+      ['loginctl', 'disable-linger', 'me'],
     ]);
+    expect(linger.on).toBe(false);
     // A supervisor the unit did not start would keep running, so it is asked too.
     expect(supervising.stops).toEqual([supervisorAddress('/home/me', 'linux'), supervisorAddress('/home/me', 'linux')]);
   });
 
-  it('defines the unit to run with the graphical session, restart on failure with a growing wait, and stop only the supervisor', () => {
-    const text = supervisorUnit({ runtime: '/usr/bin/node', bundle: '/home/me/.volant/server.js', home: '/home/me' });
+  it("defines the unit to start with the user's systemd instance, which lingering starts at boot, restart on failure with a growing wait, and stop only the supervisor", () => {
+    const text = supervisorUnit(ENTRY);
 
-    for (const line of ['PartOf=graphical-session.target', 'After=graphical-session.target', 'Type=simple', `ExecStart=${SUPERVISE}`, 'Restart=on-failure', 'RestartSec=10', 'RestartSteps=5', 'RestartMaxDelaySec=300', 'KillMode=process', 'WantedBy=graphical-session.target']) {
+    for (const line of ['Type=simple', `ExecStart=${SUPERVISE}`, 'Restart=on-failure', 'RestartSec=10', 'RestartSteps=5', 'RestartMaxDelaySec=300', 'KillMode=process', 'WantedBy=default.target']) {
       expect(text.split('\n')).toContain(line);
     }
+
+    // A unit tied to the desktop session would not start before a login.
+    expect(text).not.toContain('graphical-session.target');
+    expect(text.split('\n')).not.toContain(LINGER_LINE);
+  });
+
+  it('leaves lingering that something else turned on, both on and off', async () => {
+    const runs: string[][] = [];
+    const linger = { on: true };
+    const { cli, out } = linux({ run: lingering(linger, runs) });
+
+    expect(await runAutostart(['on'], cli)).toBe(0);
+    expect(readFileSync(join(xdg, 'config', 'systemd', 'user', 'volant-supervisor.service'), 'utf8')).toBe(supervisorUnit(ENTRY));
+    out.length = 0;
+    expect(await runAutostart(['status'], cli)).toBe(0);
+    expect(out.join('')).toContain('Start at boot: on (lingering)\n');
+    expect(await runAutostart(['off'], cli)).toBe(0);
+    expect(runs.filter(([command, verb]) => command === 'loginctl' && verb !== 'show-user')).toEqual([]);
+    expect(linger.on).toBe(true);
+  });
+
+  it('says how to turn lingering on when this user may not, with the rest of autostart on, and shows it off in status', async () => {
+    const linger = { on: false, refuse: 'Could not enable linger: Access denied' };
+    const { cli, err, out } = linux({ run: lingering(linger) });
+
+    expect(await runAutostart(['on'], cli)).toBe(3);
+    expect(err.join('')).toBe('run "loginctl" "enable-linger" "me" failed with exit code 1: Could not enable linger: Access denied\nRun sudo loginctl enable-linger me to start the server at boot; the rest of autostart is on, starting it at login.\n');
+    expect(existsSync(join(xdg, 'config', 'autostart', 'volant.desktop'))).toBe(true);
+    expect(await runAutostart(['status'], cli)).toBe(0);
+    expect(out.join('')).toContain('Start at boot: off (no lingering)\n');
   });
 
   it('refuses a path that a desktop entry or unit would need escaped', async () => {

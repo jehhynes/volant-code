@@ -30,7 +30,15 @@ export interface AutostartDeps {
 }
 
 export type Step =
-  | { kind: 'run'; command: string; args: string[]; /** Exit codes besides 0 that count as done, such as launchctl's for a job that is not loaded. */ ok?: number[] }
+  | {
+      kind: 'run';
+      command: string;
+      args: string[];
+      /** Exit codes besides 0 that count as done, such as launchctl's for a job that is not loaded. */
+      ok?: number[];
+      /** What the operator can run instead when it fails, such as with the privileges it lacks. */
+      fix?: string;
+    }
   | { kind: 'write'; path: string; content: string; utf16?: boolean }
   | { kind: 'remove'; path: string; /** Removes a folder and what it holds. */ folder?: boolean }
   | { kind: 'move'; from: string; to: string; /** Done when nothing is at `from`. */ optional?: boolean }
@@ -42,6 +50,8 @@ export interface AutostartState {
   link: string | null;
   supervisor: string | null;
   supervising: boolean;
+  /** Linux only: whether the user's systemd instance lingers, starting the supervisor's unit at boot, and whether `autostart on` turned that on. */
+  linger?: { on: boolean; ours: boolean };
 }
 
 /**
@@ -59,7 +69,7 @@ export interface AutostartSystem {
   /** Reads what is registered, changing nothing. */
   state(entry: StartEntry, deps: AutostartDeps): Promise<AutostartState>;
   /** The steps that turn the login start, the link and the supervisor on: each written over whatever is there. */
-  onSteps(entry: StartEntry, deps: AutostartDeps): Step[];
+  onSteps(entry: StartEntry, deps: AutostartDeps, state: AutostartState): Step[];
   /** The steps that turn them off: each entry only while it starts this Volant Code folder's server, and this Volant Code folder's supervisor whatever started it. */
   offSteps(entry: StartEntry, state: AutostartState, deps: AutostartDeps): Step[];
 }
@@ -188,7 +198,7 @@ export async function applySteps(steps: readonly Step[], deps: AutostartDeps): P
         const result = await deps.run(step.command, step.args);
 
         if (result.code !== 0 && !(step.ok ?? []).includes(result.code)) {
-          return `${describeStep(step)} failed with exit code ${result.code}: ${result.stdout.trim()}`;
+          return `${describeStep(step)} failed with exit code ${result.code}: ${result.stdout.trim()}${step.fix === undefined ? '' : `\n${step.fix}`}`;
         }
       }
     } catch (error) {
@@ -273,7 +283,8 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
     cli.out(
       `Login start: ${state.login ?? 'off'}\nvolant: link: ${state.link === null ? 'off' : `${state.link}${ours ? '' : " (another Volant Code folder's server)"}`}\n` +
-        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Volant Code folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Volant Code folder's server; this Volant Code folder's is ${running}`})`}\n`,
+        `Supervisor: ${state.supervisor === null ? `off${state.supervising ? ", but one is running for this Volant Code folder" : ''}` : `${state.supervisor} (${supervisor ? running : `another Volant Code folder's server; this Volant Code folder's is ${running}`})`}\n` +
+        (state.linger === undefined ? '' : `Start at boot: ${state.linger.on ? `on (lingering${state.linger.ours ? ', which server.js autostart on turned on' : ''})` : 'off (no lingering)'}\n`),
     );
     return 0;
   }
@@ -309,7 +320,7 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
     folder = configDir;
   }
 
-  const steps = verb === 'on' ? system.onSteps(entry, cli) : system.offSteps(entry, state, cli);
+  const steps = verb === 'on' ? system.onSteps(entry, cli, state) : system.offSteps(entry, state, cli);
 
   if (flags.includes('--dry-run')) {
     cli.out(steps.length === 0 ? 'Nothing to change.\n' : steps.map((step) => `Would ${describeStep(step)}\n`).join(''));
@@ -324,10 +335,12 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
   }
 
   const name = supervisorName(entry, cli.osHome, platform);
+  // Where the supervisor's unit starts with the user's systemd instance at boot, the server starts then; elsewhere at login.
+  const when = state.linger === undefined ? 'at login' : 'at boot';
 
   if (verb === 'on') {
     cli.out(
-      `The server now starts at login, and ${LINK_URL} links start it, for ${entry.home}, with the config folder config.json names, now ${folder}.${state.link !== null && !ours ? ` This replaced the link that ran ${state.link}.` : ''}` +
+      `The server now starts ${when}, and ${LINK_URL} links start it, for ${entry.home}, with the config folder config.json names, now ${folder}.${state.link !== null && !ours ? ` This replaced the link that ran ${state.link}.` : ''}` +
         ` A supervisor, the ${system.supervisorLabel(name)}, starts it again if it stops without server.js --stop.\n`,
     );
   } else {
@@ -340,7 +353,7 @@ export async function runAutostart(rest: readonly string[], cli: AutostartCli): 
 
     cli.out(
       kept.length === 0
-        ? 'The server no longer starts at login, volant: links no longer start it, and no supervisor starts it again.\n'
+        ? `The server no longer starts ${when}, volant: links no longer start it, and no supervisor starts it again.\n`
         : `The ${list} ${kept.length === 1 ? 'starts' : 'start'} another server, so ${kept.length === 1 ? 'it was' : 'they were'} left as ${kept.length === 1 ? 'it is' : 'they are'}; anything else of this Volant Code folder's is removed.\n`,
     );
   }

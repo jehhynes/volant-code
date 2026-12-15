@@ -135,6 +135,9 @@ describe('stop record and supervisor lock', () => {
     expect(readStopped(home)).toBeNull();
     writeStopped(home, 'received SIGTERM', 123);
     expect(readStopped(home)).toEqual({ pid: process.pid, at: 123, reason: 'received SIGTERM' });
+    // The supervisor reads only this boot's stop, so a shutdown's leaves the next boot's server to start.
+    expect(readStopped(home, 123)).toEqual({ pid: process.pid, at: 123, reason: 'received SIGTERM' });
+    expect(readStopped(home, 124)).toBeNull();
     clearStopped(home);
     expect(existsSync(stoppedPath(home))).toBe(false);
   });

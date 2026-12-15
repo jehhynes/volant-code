@@ -39,11 +39,12 @@ export function writeStopped(home: string, reason: string, now: number = Date.no
   renameSync(`${path}.${process.pid}.tmp`, path);
 }
 
-export function readStopped(home: string): StoppedRecord | null {
+/** The last stop on purpose; with `since`, only one at or after it, as the supervisor reads only this boot's, so a shutdown's stop does not keep the next boot's server stopped. */
+export function readStopped(home: string, since = -Infinity): StoppedRecord | null {
   try {
     const raw = JSON.parse(readFileSync(stoppedPath(home), 'utf8')) as Partial<StoppedRecord>;
 
-    return typeof raw.pid === 'number' && typeof raw.at === 'number' && typeof raw.reason === 'string' ? { pid: raw.pid, at: raw.at, reason: raw.reason } : null;
+    return typeof raw.pid === 'number' && typeof raw.at === 'number' && typeof raw.reason === 'string' && raw.at >= since ? { pid: raw.pid, at: raw.at, reason: raw.reason } : null;
   } catch {
     return null;
   }
