@@ -37,23 +37,38 @@
 .composer .send.send-text { width: auto; padding: 0 calc(var(--vc-space) * 3); font: inherit; }
 
 /* The context meter: a ring in the footer's controls, drawn as Claude Code's context indicator is, its track the
-   text colour at 15% and its arc the secondary text colour; an unknown size shows a dashed track. Its menu opens above it on the glass. */
+   text colour at 15% and its arc the secondary text colour at every level; an unknown size shows a dashed track. Its dialog opens above it on
+   the glass: the headline, its bar grey like the ring, then the details, a shimmer while they load. */
 .context-meter { position: relative; display: flex; flex: none; }
 .context-ring svg { display: block; width: var(--vc-icon-large); height: var(--vc-icon-large); }
 .context-ring .context-track { stroke: currentColor; stroke-opacity: 0.15; }
 .context-ring .context-arc { stroke: var(--vc-muted); }
 .context-ring.unknown .context-track { stroke-opacity: 0.35; stroke-dasharray: 2 2; }
-.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--vc-z-menu); display: flex; flex-direction: column; gap: var(--vc-space); width: max-content; min-width: 240px; max-width: min(320px, calc(100vw - 24px)); padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border-radius: var(--vc-radius-container); white-space: normal; }
-.context-line:first-child { color: var(--vc-foreground); }
-.context-line, .context-confirm { color: var(--vc-muted); }
-.context-actions { display: flex; flex-wrap: wrap; gap: var(--vc-gap-inline); margin-top: var(--vc-space); }
-.context-details { display: flex; flex-direction: column; gap: var(--vc-gap-tight); margin-top: var(--vc-space); padding-top: calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-raised-border, transparent); color: var(--vc-muted); }
-.context-row { display: flex; justify-content: space-between; gap: calc(var(--vc-space) * 4);
-  & > span:last-child { color: var(--vc-foreground); font-variant-numeric: tabular-nums; text-align: right; }
-  &.sub { padding-left: calc(var(--vc-space) * 2); }
+.context-menu { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: var(--vc-z-menu); display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); box-sizing: border-box; width: 280px; max-width: calc(100vw - 24px); padding: calc(var(--vc-space) * 3); border-radius: var(--vc-radius-container); white-space: normal; outline: none; }
+.context-head { color: var(--vc-muted);
+  & b { color: var(--vc-foreground); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); font-variant-numeric: tabular-nums; }
 }
-.context-heading { margin-top: calc(var(--vc-space) * 1.5); font-size: var(--vc-em-meta); letter-spacing: 0.04em; text-transform: uppercase; }
-.context-error { color: var(--vc-error); }
+.context-sub, .context-confirm, .context-heading, .context-reset { color: var(--vc-muted); font-size: var(--vc-text-secondary); }
+.context-bar { height: 6px; border-radius: var(--vc-radius-capsule); background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden;
+  & > i { display: block; height: 100%; background: var(--vc-muted); }
+  &.thin { grid-column: 1 / -1; height: 4px; }
+}
+.context-section { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); padding-top: calc(var(--vc-space) * 2); border-top: 1px solid var(--vc-menu-separator); }
+.context-heading { font-size: var(--vc-text-caption); letter-spacing: 0.04em; text-transform: uppercase; }
+.context-limit { font-weight: var(--vc-weight-strong); }
+.context-window { display: grid; grid-template-columns: 1fr auto; gap: var(--vc-gap-tight) var(--vc-gap-inline); align-items: center; font-variant-numeric: tabular-nums;
+  & .context-reset { grid-column: 1 / -1; font-size: var(--vc-text-caption); }
+}
+.context-loading { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2);
+  & > i { height: 0.8em; border-radius: var(--vc-roundness); background: linear-gradient(90deg, color-mix(in srgb, currentColor 8%, transparent), color-mix(in srgb, currentColor 16%, transparent), color-mix(in srgb, currentColor 8%, transparent)) 0 0 / 200% 100%; animation: context-shimmer 1.2s linear infinite; }
+  & > i + i { width: 60%; }
+  @media (prefers-reduced-motion: reduce) { & > i { animation: none; } }
+}
+@keyframes context-shimmer { to { background-position: -200% 0; } }
+.context-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); color: var(--vc-error); }
+.context-actions { display: flex; flex-wrap: wrap; gap: var(--vc-gap-inline);
+  &.foot { justify-content: flex-end; }
+}
 .context-action { padding: var(--vc-button-padding-y) var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); color: var(--vc-button-secondary-foreground); background: var(--vc-button-secondary, transparent); font: inherit; cursor: pointer; min-height: var(--vc-target, auto); min-width: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
   &.primary { color: var(--vc-button-foreground); background: var(--vc-button);

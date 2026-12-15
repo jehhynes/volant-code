@@ -6,7 +6,7 @@ import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { contextMenu } from '../contextMenu.js';
 import { keyOf } from '../../test/pageKeys.js';
 
-const details = { harness: 'claude', model: 'opus', effort: null, parts: null, windows: null, usageNote: '', limit: null };
+const details = { harness: 'claude', parts: null, windows: null, limit: null };
 let closing = new AbortController();
 
 afterEach(() => {
@@ -34,30 +34,29 @@ function start() {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("the context meter's menu", () => {
-  it('shows the details read for the scope and session the page shows', async () => {
+  it('reads the details as the menu opens, for the scope and session the page shows', async () => {
     const { meter, answer } = start();
 
     meter().actions.toggle();
-    meter().actions.details();
     expect(meter().details).toEqual({ state: 'loading' });
     answer();
     await flush();
     expect(meter().details).toEqual({ state: 'shown', details });
   });
 
-  it('shows no details asked for another scope of the work item, whether they came before or after the page moved to it', async () => {
-    const { meter, page, answer } = start();
+  it('shows no details asked for another scope of the work item, whether they came before or after the page moved to it, and reads them again on the next draw', async () => {
+    const { menu, meter, page, answer } = start();
 
     meter().actions.toggle();
-    meter().actions.details();
     // A reconnect: the same work item and session at a new scope generation, before the details come.
     page.state = { ...page.state, scope: { ...scope, scopeGen: 4 } };
     answer();
     await flush();
     expect(meter().details).toEqual({ state: 'none' });
 
-    // Asked again at this scope, they show; at the next scope they do not, with no draw of the page between.
-    meter().actions.details();
+    // The page draws the new scope: they are read again for it, and show; at the next scope they do not, with no draw of the page between.
+    menu.follow(true);
+    expect(meter().details).toEqual({ state: 'loading' });
     answer();
     await flush();
     expect(meter().details).toEqual({ state: 'shown', details });

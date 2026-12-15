@@ -1565,16 +1565,16 @@ describe("the context meter's menu", () => {
     const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
 
     expect(ring().textContent).toBe('');
-    expect(ring().dataset['tip']).toBe('150k of 200k tokens of context');
+    expect(ring().dataset['tip']).toBe('Context window: 75% used, 50k left');
     expect(slot.querySelector('.context-menu')).toBeNull();
     page.show({ session: session({ context: { ...context, used: 20_000 } }) });
-    expect(ring().dataset['tip']).toBe('20k of 200k tokens of context');
+    expect(ring().dataset['tip']).toBe('Context window: 10% used, 180k left');
 
     input.value = 'my draft';
     input.dispatchEvent(new Event('input'));
     ring().click();
     expect(ring().getAttribute('aria-expanded')).toBe('true');
-    expect(slot.querySelector('.context-menu')!.textContent).toContain('20k of 200k tokens of context');
+    expect(slot.querySelector('.context-menu .context-sub')!.textContent).toBe('20k of 200k tokens · 180k left');
     slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
     expect(sends()).toEqual([]);
     expect(document.activeElement).toBe(slot.querySelector('[data-context="compact-confirm"]'));
@@ -1600,55 +1600,66 @@ describe("the context meter's menu", () => {
     close();
   });
 
-  it('reads the context details once on Show details, shows them while loading, a refusal with Try again, and drops them when the menu closes', async () => {
+  it('reads the context details as the menu opens, shimmers while they load, shows a refusal with Try again, and drops them when the menu closes', async () => {
     const context = { used: 20_000, window: 200_000, model: 'claude-sonnet-4-6' };
-    const { host, calls, pending, page, composer, close } = start({ session: session({ context }) }, { hold: /context-details/ });
+    const { host, calls, pending, page, close } = start({ session: session({ context }) }, { hold: /context-details/ });
     const slot = host.querySelector<HTMLElement>('.context-meter')!;
     const menu = () => slot.querySelector<HTMLElement>('.context-menu');
-    const details = { details: { harness: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: 'none', limit: null } };
+    const ring = () => slot.querySelector<HTMLButtonElement>('button.context-ring')!;
+    const asked = () => calls.filter((one) => one.route === 'context-details').length;
+    const details = { details: { harness: 'claude', parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], limit: null } };
 
-    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
-    // Opening the menu reads nothing.
-    expect(calls.some((one) => one.route === 'context-details')).toBe(false);
-    expect(menu()!.querySelector('.context-details')).toBeNull();
-    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    ring().click();
     await flush();
-    expect(menu()!.querySelector('[role="status"]')!.textContent).toBe('Loading details…');
-    expect(slot.querySelector('[data-context="details"]')).toBeNull();
+    // The headline shows at once; only the details wait.
+    expect(menu()!.querySelector('.context-head')!.textContent).toBe('10% of context used');
+    expect(menu()!.querySelector('[role="status"]')!.getAttribute('aria-label')).toBe('Loading details');
     pending.shift()!.fail(409, 'Claude Code did not answer the usage request; this version may not offer it.');
-    await vi.waitFor(() => expect(menu()!.querySelector('.context-error')?.textContent).toBe('Claude Code did not answer the usage request; this version may not offer it.'));
+    await vi.waitFor(() => expect(menu()!.querySelector('.context-error')?.textContent).toBe('Claude Code did not answer the usage request; this version may not offer it.Try again'));
     expect(calls.filter((one) => one.route === 'context-details').map((one) => one.body)).toMatchObject([{ scopeGen: 3, sessionId: 's' }]);
 
-    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    slot.querySelector<HTMLButtonElement>('[data-context="retry"]')!.click();
     await flush();
+    // Try again goes as the read starts; the dialog keeps the focus.
+    expect(document.activeElement).toBe(menu());
     pending.shift()!.answer(details);
-    await vi.waitFor(() => expect(menu()!.querySelector('.context-details')).not.toBeNull());
-    expect(menu()!.querySelector('.context-details')!.textContent).toContain('Cache read15k');
-    expect(menu()!.querySelector('.context-details')!.textContent).toContain('5-hour12%');
+    await vi.waitFor(() => expect(menu()!.querySelector('.context-section')).not.toBeNull());
+    expect(menu()!.textContent).toContain('Last reply: 15k from cache, 5k new, 400 written');
+    expect(menu()!.querySelector('.context-section')!.textContent).toBe('Plan usage5-hour12% used');
     expect(slot.querySelector('[data-context="compact"]')).not.toBeNull();
 
     // An answer that comes after the page moved to another conversation is dropped, also once the page comes back.
-    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
-    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
-    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    ring().click();
+    ring().click();
     await flush();
     page.show({ scope: { ...scope, workItemId: 2, sessionId: 's2', scopeGen: 4 }, session: session({ id: 's2' }) });
     pending.shift()!.answer(details);
     await flush();
     page.show({ scope: { ...scope, scopeGen: 5 }, session: session({ context }) });
-    if (menu() === null) slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
-    expect(menu()!.querySelector('.context-details')).toBeNull();
-    expect(slot.querySelector('[data-context="details"]')).not.toBeNull();
-    slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();
+    if (menu() === null) ring().click();
     await flush();
+    expect(menu()!.querySelector('.context-section')).toBeNull();
     pending.shift()!.answer(details);
-    await vi.waitFor(() => expect(menu()!.querySelector('.context-details')).not.toBeNull());
+    await vi.waitFor(() => expect(menu()!.querySelector('.context-section')).not.toBeNull());
 
     // Closed and opened again, the menu asks anew.
-    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
-    slot.querySelector<HTMLButtonElement>('button.context-ring')!.click();
-    expect(menu()!.querySelector('.context-details')).toBeNull();
-    expect(slot.querySelector('[data-context="details"]')).not.toBeNull();
+    const before = asked();
+
+    ring().click();
+    ring().click();
+    expect([menu()!.querySelector('.context-section'), asked()]).toEqual([null, before + 1]);
+    close();
+  });
+
+  it('says a harness that reports no context does not, and reads no details for it', async () => {
+    const { host, calls, close } = start({ session: session({ contextUnreported: 'Antigravity' }) });
+    const slot = host.querySelector<HTMLElement>('.context-meter')!;
+
+    expect(slot.querySelector('button')!.dataset['tip']).toBe('Context use not reported');
+    slot.querySelector('button')!.click();
+    await flush();
+    expect(slot.querySelector('.context-menu')!.textContent).toBe('Antigravity does not report how much of the context window this session uses.Compact…');
+    expect(calls.some((one) => one.route === 'context-details')).toBe(false);
     close();
   });
 

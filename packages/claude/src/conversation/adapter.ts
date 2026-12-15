@@ -32,11 +32,6 @@ import { answerRefusal, reasonRefusal } from '@volant/domain/conversation/permis
 const SCREEN_AFTER_MS = 5_000;
 const RESTARTED = 'The server restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'The server restarted before typing the message. Send it again.';
-/**
- * What the context meter's details say under Usage limit while no window and no limit shows: Claude Code answers every usage read with its
- * windows or fails it, so this shows only where the adapter reads no plan usage (`claudeUsage` left out).
- */
-const CLAUDE_USAGE_NOTE = "Volant Code does not read Claude's plan usage here.";
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
 const TURN_END_POLL_MS = 50;
 const TURN_END_TRIES = 40;
@@ -405,8 +400,8 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return context.read(this.#transcript(session));
   }
   /**
-   * The context meter's details: the model, effort and tokens from the end of the session's
-   * transcript, and the plan usage Claude Code reports when asked once; a failed usage read fails the details with its reason.
+   * The context meter's details: the latest request's tokens from the end of the session's transcript, and the plan usage Claude Code reports
+   * when asked once; a failed usage read fails the details with its reason.
    */
   async details(session: Session): Promise<HarnessContextDetails> {
     const usage = this.deps.claudeUsage === undefined ? { windows: null } : await this.deps.claudeUsage();
@@ -415,7 +410,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       throw new Error(usage.error);
     }
 
-    return { harness: 'claude', ...transcriptDetails(this.#transcript(session)), windows: usage.windows, usageNote: CLAUDE_USAGE_NOTE };
+    return { harness: 'claude', parts: transcriptDetails(this.#transcript(session)).parts, windows: usage.windows };
   }
   async poll(sessions: Session[]): Promise<void> {
     const live = sessions.filter(session => this.supports(session) && session.nativeSessionId !== null && session.state !== 'starting');

@@ -1,6 +1,6 @@
 // The context meter's menu: closed, open, or asking to confirm Compact, which sends /compact as a chosen slash
-// command to the session the page shows, leaving the box's draft alone; and the details, read once on Show details for the page's scope and
-// session they were asked for, dropped when the menu closes or the page shows another scope. The `contextMenu` slice holds both; only this
+// command to the session the page shows, leaving the box's draft alone; and the details, read as the menu opens, unless the harness reports no
+// context, for the page's scope and session they were asked for, dropped when the menu closes or the page shows another scope. The `contextMenu` slice holds both; only this
 // module writes it.
 import type { ComponentProps, RefObject } from 'preact';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
@@ -56,10 +56,10 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
 
     return 'failed' in answer ? String(answer.failed.body['error'] ?? 'The session did not run /compact.') : null;
   };
-  const showDetails = async (): Promise<void> => {
+  const readDetails = async (): Promise<void> => {
     const shown = session.session();
 
-    if (shown === null) {
+    if (shown === null || shown.contextUnreported !== undefined) {
       return;
     }
 
@@ -102,12 +102,20 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
       const shown = session.session();
       const { menu, details } = slice.get();
       const actions: ContextMeterActions = {
-        toggle: () => set(slice.get().menu === 'closed' ? 'open' : 'closed'),
+        toggle: () => {
+          const opens = slice.get().menu === 'closed';
+
+          set(opens ? 'open' : 'closed');
+          if (opens) void readDetails();
+        },
         compact: () => set('confirm', 'compact-confirm'),
         cancel: () => set('open', 'compact'),
         confirm: () => void compact().then((error) => error !== null && refused(error)),
-        details: () => void showDetails(),
-        hideDetails: () => slice.set({ ...slice.get(), details: null }),
+        retry: () => {
+          // Try again goes as the read starts, so the dialog keeps the focus and Escape.
+          host.current?.querySelector<HTMLElement>('.context-menu')?.focus();
+          void readDetails();
+        },
         // Esc steps back from Compact's question to the menu, and closes the menu from there.
         escape: () => (slice.get().menu === 'confirm' ? set('open', 'compact') : set('closed', 'toggle')),
       };
@@ -116,6 +124,7 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
         ? null
         : {
             view: shown.context,
+            unreported: shown.contextUnreported ?? null,
             // Confirm asks only while the session still takes /compact.
             menu: !compactable && menu === 'confirm' ? 'open' : menu,
             compact: compactable,
@@ -124,10 +133,20 @@ export function contextMenu(store: Store, server: Pick<ComposerServer, 'callRout
             actions,
           };
     },
-    /** The page drew another state of the work item shown: a Confirm the session no longer takes /compact for (`compactable`) is the open menu again. */
+    /**
+     * The page drew another state of the work item shown: a Confirm the session no longer takes /compact for (`compactable`) is the open menu
+     * again, and details read for another scope or session are read again.
+     */
     follow(compactable: boolean): void {
       if (!compactable && slice.get().menu === 'confirm') {
         slice.set({ ...slice.get(), menu: 'open' });
+      }
+
+      // Details read for another scope or session, as before a reconnect, are read again for the one shown.
+      const details = slice.get().details;
+
+      if (slice.get().menu !== 'closed' && details !== null && !shownFor(details)) {
+        void readDetails();
       }
     },
     /** Closes the menu, as when the page's window loses the focus. */

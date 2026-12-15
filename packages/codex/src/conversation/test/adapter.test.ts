@@ -515,7 +515,7 @@ describe("Codex's conversation adapter", () => {
     c.emit(settings('gpt-a'));
 
     expect(c.adapter.context(thread())).toEqual({ used: 62_000, window: 258_400, model: null });
-    expect(c.adapter.details(thread())).toEqual({ harness: 'codex', model: 'gpt-a', effort: 'high', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], usageNote: expect.any(String) as string });
+    expect(c.adapter.details(thread())).toEqual({ harness: 'codex', parts: { cacheRead: 50_000, cacheWrite: null, input: 10_000, output: 2_000, reasoning: 500 }, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }] });
     expect(c.written).toEqual([
       's1 note The session\'s Codex settings changed outside Volant Code: model gpt-b (started with gpt-a). Every later turn uses them, messages sent from here included.',
       's1 note The session\'s Codex settings are back to those Volant Code started it with.',

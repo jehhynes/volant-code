@@ -13,7 +13,7 @@ import type { ModelRef, SwitchFields } from '../models.js';
 import type { PermissionCard } from '../conversation/permission.js';
 
 /**
- * The context meter's details, which the page asks for on demand (`context-details`): the harness's, and the
+ * The context meter's details, which the page reads as its dialog opens (`context-details`): the harness's, and the
  * limit the session is stopped at.
  */
 export interface ContextDetails extends HarnessContextDetails {
@@ -51,6 +51,8 @@ export interface SessionView {
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
   /** The session's context size, null while the server cannot read it. */
   readonly context: ContextView | null;
+  /** The harness's name where it reports no context size, as Antigravity; absent where it does. */
+  readonly contextUnreported?: string;
   /**
    * While the session is `running` with its turn ended and background tasks it started still run, so it is in no turn: how many of each kind;
    * null otherwise.
@@ -154,6 +156,7 @@ const sessionView = viewOf<SessionView>({
   permissions: absentOr(arrayOf(permissionCardSchema)),
   limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),
   context: nullOr(objectOf<ContextView>({ used: numberSchema, window: nullOr(numberSchema), model: nullOr(stringSchema) })),
+  contextUnreported: absentOr(stringSchema),
   background: nullOr(objectOf<BackgroundCounts>({ agents: numberSchema, shells: numberSchema, other: numberSchema })),
   activity: absentOr(stringSchema),
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only')),
@@ -206,11 +209,8 @@ export const PROMPT: Route<SessionRead, { prompt: ScreenPrompt | null }> = {
 };
 
 const details: Schema<ContextDetails> = viewOf<ContextDetails>({
-  model: nullOr(stringSchema),
-  effort: nullOr(stringSchema),
   parts: nullOr(objectOf<ContextParts>({ cacheRead: numberSchema, cacheWrite: nullOr(numberSchema), input: numberSchema, output: numberSchema, reasoning: nullOr(numberSchema) })),
   windows: nullOr(arrayOf(objectOf<UsageWindow>({ minutes: nullOr(numberSchema), limit: nullOr(stringSchema), usedPercent: numberSchema, resetsAt: nullOr(numberSchema) }))),
-  usageNote: stringSchema,
   limit: nullOr(objectOf<NonNullable<ContextDetails['limit']>>({ kind: oneOf('usage', 'throttle'), resetsAt: nullOr(numberSchema) })),
 });
 
@@ -293,16 +293,11 @@ export interface UsageWindow {
 }
 
 /**
- * The context meter's details as a harness reads them: the model and effort, the latest request's tokens by
- * kind and the plan usage windows. `windows` is null when Volant Code does not read plan usage and empty
- * when no usage windows have been reported; `usageNote` is what the details say under Usage limit while neither a window nor the limit shows, in
- * the harness's terms.
+ * The context meter's details as a harness reads them: the latest request's tokens by kind, null when not known, and the plan usage
+ * windows, null when Volant Code does not read plan usage and empty when none have been reported.
  */
 export interface HarnessContextDetails {
   readonly harness: string;
-  readonly model: string | null;
-  readonly effort: string | null;
   readonly parts: ContextParts | null;
   readonly windows: readonly Readonly<UsageWindow>[] | null;
-  readonly usageNote: string;
 }

@@ -7,7 +7,7 @@ import { modelName } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
 import type { ContextDetails, ContextView, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 
-/** The details' state in the menu: not asked for, being read, shown, or failed with the reason. */
+/** The details' state in the dialog: not read, being read, shown, or failed with the reason. */
 export type ContextDetailsState = { readonly state: 'none' } | { readonly state: 'loading' } | { readonly state: 'shown'; readonly details: ContextDetails } | { readonly state: 'failed'; readonly error: string };
 
 /** How full the context window is, 0 to 1; null without a reading or a window. */
@@ -28,19 +28,15 @@ export function tokens(count: number): string {
   return `${Number((count / 1_000_000).toFixed(1))}M`;
 }
 
-/** The meter's details, one line each: the size against the window; for a size or window it cannot read, why. */
-export function contextLines(view: ContextView | null | undefined): string[] {
-  if (view == null) {
-    return ['Context size unknown.'];
-  }
+/** The ring's tooltip and accessible name: the share used and the space left, or what is known; `unreported` for a harness that reports none. */
+export function contextTip(view: ContextView | null | undefined, unreported: string | null = null): string {
+  const fill = contextFill(view);
 
-  if (view.window === null) {
-    return [`${tokens(view.used)} tokens of context; the context window of ${view.model === null ? 'this model' : modelName(view.model)} is unknown.`];
-  }
-
-  return [`${tokens(view.used)} of ${tokens(view.window)} tokens of context`];
+  return unreported !== null ? 'Context use not reported' : view == null ? 'Context size unknown' : fill === null ? `Context window: ${tokens(view.used)} used` : `Context window: ${percent(fill)} used, ${tokens(left(view))} left`;
 }
 
+const percent = (fill: number): string => `${Math.round(fill * 100)}%`;
+const left = (view: ContextView): number => Math.max(0, (view.window ?? 0) - view.used);
 
 /** The ring's circumference: a circle of radius 6 in a 16 by 16 box. */
 const RING = 2 * Math.PI * 6;
@@ -74,10 +70,8 @@ export function clockTime(at: number, now: number): string {
 export interface ContextMeterActions {
   /** The ring: opens or closes the menu. */
   toggle(): void;
-  /** Show details, or Try again after a failure. */
-  details(): void;
-  /** Hide details. */
-  hideDetails(): void;
+  /** Try again after the details failed to read. */
+  retry(): void;
   /** Compact…, which asks to confirm, Cancel, which goes back, and Compact, which sends `/compact`. */
   compact(): void;
   cancel(): void;
@@ -86,61 +80,103 @@ export interface ContextMeterActions {
   escape(): void;
 }
 
-function Row({ name, value, sub = false }: { name: string; value: string; sub?: boolean }) {
+/** A thin grey bar filled to `fill`, 0 to 1. */
+const Bar = ({ fill, thin = false }: { fill: number; thin?: boolean }) => (
+  <div class={`context-bar${thin ? ' thin' : ''}`}>
+    <i style={{ width: `${(fill * 100).toFixed(1)}%` }} />
+  </div>
+);
+
+/** The headline, drawn from the session's view at once: the share used, a bar and the tokens left; else the size, or why there is none. */
+function Headline({ view, unreported }: { view: ContextView | null | undefined; unreported: string | null }) {
+  const fill = contextFill(view);
+
+  if (unreported !== null || view == null) {
+    return <div class="context-line">{unreported !== null ? `${unreported} does not report how much of the context window this session uses.` : 'Context size unknown.'}</div>;
+  }
+
+  if (fill === null) {
+    return (
+      <>
+        <div class="context-head">
+          <b>{tokens(view.used)}</b> used
+        </div>
+        <div class="context-sub">{`${view.model === null ? "This model" : modelName(view.model)}'s window size is unknown.`}</div>
+      </>
+    );
+  }
+
   return (
-    <div class={`context-row${sub ? ' sub' : ''}`}>
-      <span>{name}</span>
-      <span>{value}</span>
-    </div>
+    <>
+      <div class="context-head">
+        <b>{percent(fill)}</b> of context used
+      </div>
+      <Bar fill={fill} />
+      <div class="context-sub">{`${tokens(view.used)} of ${tokens(view.window!)} tokens · ${tokens(left(view))} left`}</div>
+    </>
   );
 }
 
-/** The details' rows: each row left out when its data is missing. */
-function DetailsRows({ details, now }: { details: ContextDetails; now: number }) {
-  const parts = details.parts;
-  const limit = details.limit;
-  // The reset time has a row of its own, since a dated one beside the window's name and share does not fit the menu on one line.
-  const windows = (details.windows ?? []).flatMap((window) => [
-    <Row name={windowName(window)} value={`${Math.round(window.usedPercent)}%`} />,
-    ...(window.resetsAt === null ? [] : [<Row name="Resets" value={clockTime(window.resetsAt, now)} sub />]),
-  ]);
+/** The details below the headline: a shimmer while they load, the failure with Try again, else the last reply and plan usage, each left out without data. */
+function Details({ details, now, retry }: { details: ContextDetailsState; now: number; retry: () => void }) {
+  if (details.state === 'loading') {
+    return (
+      <div class="context-loading" role="status" aria-label="Loading details">
+        <i />
+        <i />
+      </div>
+    );
+  }
+
+  if (details.state === 'failed') {
+    return (
+      <div class="context-error" role="alert">
+        <span>{details.error}</span>
+        <button class="context-action" type="button" data-context="retry" onClick={retry}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  if (details.state === 'none') {
+    return null;
+  }
+
+  const { parts, limit } = details.details;
+  const windows = details.details.windows ?? [];
 
   return (
-    <div class="context-details">
-      {parts === null ? null : (
-        <>
-          <div class="context-row">Last request</div>
-          <Row name="Cache read" value={tokens(parts.cacheRead)} sub />
-          {parts.cacheWrite === null ? null : <Row name="Cache write" value={tokens(parts.cacheWrite)} sub />}
-          <Row name="Input" value={tokens(parts.input)} sub />
-          <Row name="Output" value={tokens(parts.output)} sub />
-          {parts.reasoning === null ? null : <Row name="Reasoning, in output" value={tokens(parts.reasoning)} sub />}
-        </>
-      )}
-      {details.model === null ? null : <Row name="Model" value={modelName(details.model)} />}
-      {details.effort === null ? null : <Row name="Effort" value={details.effort} />}
-      <div class="context-heading">Usage limit</div>
-      {limit === null ? null : (
-        <div class="context-line">
-          {`${limit.kind === 'throttle' ? 'Rate limited' : 'Usage limit reached'} · ${limit.resetsAt === null ? 'reset time unknown' : `resets ${clockTime(limit.resetsAt, now)}`}`}
+    <>
+      {parts === null ? null : <div class="context-sub">{`Last reply: ${tokens(parts.cacheRead)} from cache, ${tokens(parts.input + (parts.cacheWrite ?? 0))} new, ${tokens(parts.output)} written`}</div>}
+      {limit === null && windows.length === 0 ? null : (
+        <div class="context-section">
+          <div class="context-heading">Plan usage</div>
+          {limit === null ? null : <div class="context-limit">{`${limit.kind === 'throttle' ? 'Rate limited.' : 'Usage limit reached.'} ${limit.resetsAt === null ? 'Reset time unknown.' : `Resets ${clockTime(limit.resetsAt, now)}.`}`}</div>}
+          {windows.map((window) => (
+            <div class="context-window">
+              <span>{windowName(window)}</span>
+              <span>{`${Math.round(window.usedPercent)}% used`}</span>
+              <Bar fill={Math.min(1, Math.max(0, window.usedPercent / 100))} thin />
+              {window.resetsAt === null ? null : <span class="context-reset">{`Resets ${clockTime(window.resetsAt, now)}`}</span>}
+            </div>
+          ))}
         </div>
       )}
-      {windows}
-      {windows.length > 0 || limit !== null ? null : <div class="context-line">{details.usageNote}</div>}
-    </div>
+    </>
   );
 }
 
 /**
- * The context meter: an icon button with a ring that fills with the share of the context window in use, in the description colour, dashed while
- * the size or the window is unknown; its
- * details are its tooltip and accessible name. A click opens its menu: the details, Show details, which asks the server for `ContextDetails`
- * once, and, for a session the composer can talk to (`compact`), Compact, which asks to confirm before `/compact` is sent. Each control names
- * itself in `data-context`, so the composer can give it the focus.
+ * The context meter: an icon button with a ring that fills, in the description colour at every level, with the share of the context window in
+ * use, dashed while the size or the window is unknown; its tooltip and accessible name say the share and the space left. A click opens its
+ * dialog: the headline from the session's view, the details the composer reads as it opens (none for a harness that reports no context,
+ * `unreported`), and, for a session the composer can talk to (`compact`), Compact… at the foot, whose confirm replaces the foot before `/compact`
+ * is sent. Each control names itself in `data-context`, so the composer can give it the focus.
  */
-export function ContextMeter({ view, menu = 'closed', compact = false, details = { state: 'none' }, now = Date.now(), actions }: { view: ContextView | null | undefined; menu?: ContextMenuState; compact?: boolean; details?: ContextDetailsState; now?: number; actions: ContextMeterActions }) {
+export function ContextMeter({ view, unreported = null, menu = 'closed', compact = false, details = { state: 'none' }, now = Date.now(), actions }: { view: ContextView | null | undefined; unreported?: string | null; menu?: ContextMenuState; compact?: boolean; details?: ContextDetailsState; now?: number; actions: ContextMeterActions }) {
   const fill = contextFill(view);
-  const lines = contextLines(view);
+  const tip = contextTip(view, unreported);
   const escape = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && menu !== 'closed') {
       event.stopPropagation();
@@ -148,7 +184,7 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
     }
   };
   const button = (
-    <button class={`composer-tool context-ring${fill === null ? ' unknown' : ''}`} type="button" data-context="toggle" data-tip={lines.join('\n')} aria-label={lines.join(' ')} aria-haspopup="dialog" aria-expanded={menu !== 'closed' ? 'true' : 'false'} onClick={actions.toggle} onKeyDown={escape}>
+    <button class={`composer-tool context-ring${fill === null ? ' unknown' : ''}`} type="button" data-context="toggle" data-tip={tip} aria-label={tip} aria-haspopup="dialog" aria-expanded={menu !== 'closed' ? 'true' : 'false'} onClick={actions.toggle} onKeyDown={escape}>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
         <circle class="context-track" cx="8" cy="8" r="6" fill="none" stroke-width="2" />
         {fill === null ? null : <circle class="context-arc" cx="8" cy="8" r="6" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray={`${(RING * fill).toFixed(2)} ${RING.toFixed(2)}`} transform="rotate(-90 8 8)" />}
@@ -160,43 +196,14 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
     return button;
   }
 
-  const more =
-    details.state === 'none' ? (
-      <button class="context-action" type="button" data-context="details" onClick={actions.details}>
-        Show details
-      </button>
-    ) : details.state === 'failed' ? (
-      <button class="context-action" type="button" data-context="details" onClick={actions.details}>
-        Try again
-      </button>
-    ) : details.state === 'shown' ? (
-      <button class="context-action" type="button" data-context="hide-details" onClick={actions.hideDetails}>
-        Hide details
-      </button>
-    ) : null;
-
   return (
     <>
       {button}
-      <div class="glass context-menu" role="dialog" aria-label="Context" onKeyDown={escape}>
-        {lines.map((line) => (
-          <div class="context-line">{line}</div>
-        ))}
-        {details.state === 'shown' ? (
-          <DetailsRows details={details.details} now={now} />
-        ) : details.state === 'loading' ? (
-          <div class="context-line" role="status">
-            Loading details…
-          </div>
-        ) : details.state === 'failed' ? (
-          <div class="context-error" role="alert">
-            {details.error}
-          </div>
-        ) : null}
-        {!compact ? (
-          more === null ? null : <div class="context-actions">{more}</div>
-        ) : menu === 'confirm' ? (
-          <>
+      <div class="glass context-menu" role="dialog" aria-label="Context window" tabIndex={-1} onKeyDown={escape}>
+        <Headline view={view} unreported={unreported} />
+        <Details details={details} now={now} retry={actions.retry} />
+        {!compact ? null : menu === 'confirm' ? (
+          <div class="context-section">
             <div class="context-confirm">Compact now? Only a summary of the conversation stays.</div>
             <div class="context-actions">
               <button class="context-action primary" type="button" data-context="compact-confirm" onClick={actions.confirm}>
@@ -206,10 +213,9 @@ export function ContextMeter({ view, menu = 'closed', compact = false, details =
                 Cancel
               </button>
             </div>
-          </>
+          </div>
         ) : (
-          <div class="context-actions">
-            {more}
+          <div class="context-actions foot">
             <button class="context-action" type="button" data-context="compact" onClick={actions.compact}>
               Compact…
             </button>

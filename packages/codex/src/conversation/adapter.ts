@@ -231,20 +231,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
   close(): void { this.#closed = true; this.#unlisten(); this.#unlistenLost(); this.#logs.clear(); this.#requests.clear(); this.#approvals.clear(); }
   commands(session: Session): SlashCommand[] { return this.#commands.get(session.id) ?? []; }
   context(session: Session): ContextView | null { return this.supports(session) ? (this.#contexts.get(session.id) ?? null) : null; }
-  /**
-   * The context meter's details: the model and effort of the thread's latest settings, else of its start, the
-   * latest request's tokens and the plan usage windows; the server adds the session's limit.
-   */
+  /** The context meter's details: the latest request's tokens and the plan usage windows; the server adds the session's limit. */
   details(session: Session): HarnessContextDetails {
-    const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session);
-    return {
-      harness: 'codex',
-      model: settings?.model ?? null,
-      effort: settings?.effort ?? null,
-      parts: this.#parts.get(session.id) ?? null,
-      windows: this.deps.runner.usageWindows(),
-      usageNote: 'Codex sends its plan usage during a turn; none has come since Volant Code started.',
-    };
+    return { harness: 'codex', parts: this.#parts.get(session.id) ?? null, windows: this.deps.runner.usageWindows() };
   }
   requests(session: Session): NativeRequest[] { return [...this.#requests.values()].filter(r => r.sessionId === session.id && r.connection === this.deps.appServer.connection).map(r => r.view); }
 

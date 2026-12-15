@@ -59,6 +59,11 @@ export const PAGE_ITEMS = 100;
 /** Why an answer from a page of an older build to a prompt that is now a permission card is refused. */
 export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 /** How soon messages a harness held, as on a menu in the terminal, are tried again. */
+/**
+ * The context details' fields a page of protocol 4 before 2026-12-15 still requires, empty, so a paired environment's older page shows the
+ * details rather than a failed read. Drop them once the protocol's oldest version moves past such pages.
+ */
+const OLDER_PAGE_DETAILS = { model: null, effort: null, usageNote: '' };
 export const HELD_RETRY_MS = 1_000;
 
 /** How a session shows in a window's Conversation view: the page's view of it, with its harness typed, and whether it is a setup session or a task's. */
@@ -555,7 +560,7 @@ export class ConversationService {
     const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const model = this.#modelView(session, adapter);
-    const view = { ...sessionView(session, shown, true, interactive), context: adapter?.context?.(session) ?? null, interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, interactive), context: adapter?.context?.(session) ?? null, ...(adapter?.context === undefined ? { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness } : {}), interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -1732,7 +1737,7 @@ export class ConversationService {
   }
 
   /**
-   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read once on the page's request,
+   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read as the page's context dialog opens,
    * with the limit the session is stopped at; 409 with the reason when they cannot be read.
    */
   async contextDetails({ sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
@@ -1746,7 +1751,7 @@ export class ConversationService {
     try {
       const details: ContextDetails = { ...(await adapter.details(session)), limit: session.rateLimit == null ? null : { kind: session.rateLimit.kind, resetsAt: session.rateLimit.resetsAt } };
 
-      return { status: 200, body: { details } };
+      return { status: 200, body: { details: { ...details, ...OLDER_PAGE_DETAILS } } };
     } catch (error) {
       return { status: 409, body: { error: error instanceof Error ? error.message : String(error) } };
     }

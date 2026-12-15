@@ -515,12 +515,13 @@ describe('ConversationService', () => {
         body: {
           details: {
             harness: 'claude',
-            model: 'claude-opus-5-5',
-            effort: 'high',
             parts: { cacheRead: 598_000, cacheWrite: 14_000, input: 2_000, output: 4_000, reasoning: null },
             windows: [{ minutes: 300, limit: null, usedPercent: 79, resetsAt: 1_800_000_000_000 }],
-            usageNote: expect.any(String) as string,
             limit: null,
+            // An older page's fields, empty.
+            model: null,
+            effort: null,
+            usageNote: '',
           },
         },
       });
@@ -589,7 +590,7 @@ describe('ConversationService', () => {
     const { key, frames } = open(2);
     const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
-    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.', context: null }], items: [] });
+    expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', conversation: 'none', reason: 'Volant Code has no harness acme, so this session takes no messages here.', context: null, contextUnreported: 'acme' }], items: [] });
     expect(await commandsVia(service, body)).toEqual({ status: 200, body: { commands: [] } });
     expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Volant Code reads no details for this session.' } });
     expect(await sendVia(service, { ...body, launch: null, text: 'Hello' })).toMatchObject({ status: 409 });
@@ -656,6 +657,8 @@ it("sends a window its session's context size from the transcript, again only wh
     const { frames } = open(2);
 
     expect(frames[0]).toMatchObject({ type: 'hello', sessions: [{ id: 's2', context: null }] });
+    // Claude reports its context, so the page waits for it rather than saying it is not reported.
+    expect(frames[0]).not.toHaveProperty('sessions.0.contextUnreported');
   });
 
   it("tells a page its session's new state once", () => {
