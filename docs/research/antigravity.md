@@ -235,7 +235,7 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **Subagents:** a subagent's run of the exact report command also ran with no prompt ([AG26](#ag26-subagent-environment-and-turn-end-2026-12-14)).
 - **Prompt text:** options 2 and 3 of the native prompt offer to allow "commands that start with 'node "<folder>/server.js" report...'": a prefix, which the loose rule shows would also cover appended commands.
 - **Consequence:** a per-launch rule through `--settings` lets exactly the report command run without a prompt, provided the arguments exclude the shell's operators. A payload holding `"`, `$`, a backtick or an unquoted character outside the list falls back to the native prompt.
-- **Limits:** PowerShell 5.1 only (`pwsh` and `cmd` were not the agent's shell); `@` in the unquoted list allows a PowerShell splat and can be dropped; an operator `ask` or `deny` rule matching the same command was not tested.
+- **Limits:** PowerShell 5.1 only (`pwsh` and `cmd` were not the agent's shell); `@` in the unquoted list allows a PowerShell splat and can be dropped; an operator `ask` or `deny` rule matching the same command was not tested. Linux and macOS were not tested: if `agy` runs commands through sh or bash there, `\"` inside double quotes escapes the quote, so a line could match the rule while the shell parses two commands. The rule holds only for Windows.
 
 ## AG24. Full instructions across resume and compactions, 2026-12-14
 

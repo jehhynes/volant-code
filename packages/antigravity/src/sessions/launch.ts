@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { executableDirOnPath } from '@volant/core/exec';
+import { hostPlatform } from '@volant/domain/git/pathCase';
 import { AGY_MODE } from '../settings.js';
 import { FOLDER_VARIABLE, LAUNCH_VARIABLE, launchFiles } from '../hooks/script.js';
 import { reportRule } from './reportRule.js';
@@ -39,10 +40,15 @@ export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantF
 
 /**
  * A launch's `--settings`, which apply to it alone and are never saved (AG16, AG22, AG23): the session's folder trusted, the alternate buffer the
- * screen readers read, and the one rule that lets its report command run without a prompt.
+ * screen readers read, and on Windows the one rule that lets its report command run without a prompt. The rule was measured only against Windows
+ * PowerShell, the agent's shell there; a POSIX shell parses quotes differently (`\"` escapes a quote), so elsewhere each report asks in the Console.
  */
-export function launchSettings(cwd: string, nodePath: string, volantFolder: string, sessionId: string): Record<string, unknown> {
-  return { trustedWorkspaces: [cwd], altScreenMode: 'always', permissions: { allow: [reportRule(nodePath, volantFolder, sessionId)] } };
+export function launchSettings(cwd: string, nodePath: string, volantFolder: string, sessionId: string, platform: string | undefined = hostPlatform()): Record<string, unknown> {
+  return {
+    trustedWorkspaces: [cwd],
+    altScreenMode: 'always',
+    ...(platform === 'win32' ? { permissions: { allow: [reportRule(nodePath, volantFolder, sessionId)] } } : {}),
+  };
 }
 
 /** A fresh start: the first prompt run interactively, the variant alone (never `--effort`, AG21), `accept-edits`, and the launch's settings file. */

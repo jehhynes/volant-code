@@ -372,12 +372,13 @@ export function HarnessCard({ state, section, view, on, compact }: { state: Edit
   );
 }
 
-/** The card head's On switch: the harness's `enabled` field, a label so a press on the drawn switch flips it. */
+/** The card head's On switch: the harness's `enabled` field, a label so a press on the drawn switch flips it, its tip the state and the field's help. */
 function HarnessSwitch({ shown, name, on }: { shown: FieldView; name: string; on: Handlers }) {
   const id = inputId(shown.field.path);
+  const state = `${name} is ${shown.checked ? 'on' : 'off'}`;
 
   return (
-    <label class="settings-switch settings-harness-switch" data-path={shown.field.path} data-tip={shown.checked ? `${name} is on` : `${name} is off`}>
+    <label class="settings-switch settings-harness-switch" data-path={shown.field.path} data-tip={shown.field.help === '' ? state : `${state}. ${shown.field.help}`}>
       <input type="checkbox" role="switch" id={id} checked={shown.checked} aria-label={`${name} on`} onChange={(event) => on.edit(shown.field, '', (event.currentTarget as HTMLInputElement).checked)} />
       <span class="settings-switch-track" aria-hidden="true"></span>
     </label>

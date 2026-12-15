@@ -17,6 +17,12 @@ afterEach(() => {
 });
 
 describe('agy hook entries', () => {
+  it('names one hook per folder in the case the platform compares', () => {
+    expect(hookName('C:/Users/Ada/.volant/agy.mjs', 'win32')).toBe(hookName('c:/users/ada/.volant/agy.mjs', 'win32'));
+    expect(hookName('/Users/Ada/.volant/agy.mjs', 'darwin')).toBe(hookName('/users/ada/.volant/agy.mjs', 'darwin'));
+    expect(hookName('/home/Ada/.volant/agy.mjs', 'linux')).not.toBe(hookName('/home/ada/.volant/agy.mjs', 'linux'));
+  });
+
   it('adds one named hook per installation with a handler for every event, keeping the operator’s and another installation’s', () => {
     const other = JSON.parse((planAgyHooks(null, OTHER, 'node') as { text: string }).text) as Record<string, unknown>;
     const plan = planAgyHooks(JSON.stringify({ ...OPERATOR, ...other }), OWN, 'node');

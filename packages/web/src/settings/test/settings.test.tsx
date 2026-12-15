@@ -1241,6 +1241,8 @@ describe('Settings on the web page', () => {
 
       expect(card('codex').querySelector('.settings-harness-status')?.textContent).toBe('Off');
       expect(card('codex').querySelector('.settings-harness-facts')).toBeNull();
+      // The switch's tip gives its state and the On field's help, which the card shows nowhere else.
+      expect(card('claude').querySelector('.settings-harness-switch')?.getAttribute('data-tip')).toBe('Claude is on. Offer Claude Code for new work when it is installed.');
       // A press on the drawn switch flips it, as on a phone.
       card('codex').querySelector<HTMLElement>('.settings-switch-track')!.click();
       await settle();

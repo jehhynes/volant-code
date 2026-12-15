@@ -15,7 +15,7 @@ import { ANTIGRAVITY_ID, antigravityModels, GOOGLE, variantOf } from './models.j
 import { AGY_PROGRAM } from './program.js';
 import { AgyObserver } from './sessions/observer.js';
 import { AgyRunner } from './sessions/runner.js';
-import { AGY_SETTINGS, agyOwnsModel } from './settings.js';
+import { agySettings, agyOwnsModel } from './settings.js';
 import { exportAgy } from './transcript/export.js';
 import { agyOf, agyRecord, agyView } from './view.js';
 
@@ -39,7 +39,7 @@ export const ANTIGRAVITY: HarnessDeclaration = {
   icon: ICON,
   color: { dark: '#8AB4F8', light: '#1A73E8' },
   program: AGY_PROGRAM,
-  settings: AGY_SETTINGS,
+  settings: agySettings(),
   ownsModel: agyOwnsModel,
   view: (session) => agyView(session, ANTIGRAVITY_ID),
   modes: { run: 'only', mode: 'terminal' },

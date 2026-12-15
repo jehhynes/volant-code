@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { caseKey, hostPlatform } from '@volant/domain/git/pathCase';
 import { isNodeCommand } from '@volant/domain/settings/settings';
 import { goneFolders, isProfileFolder, missing, sameScript, scriptFolder, serverRunning, withSettingsLock } from '@volant/core/folders/hookFolders';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -39,9 +40,9 @@ export function hookCommand(script: string, nodePath: string): string {
   return `${nodePath} "${script}"`;
 }
 
-/** The named hook's key for a Volant Code folder: one per installation, so two installations keep apart. */
-export function hookName(script: string): string {
-  return `volant-code-${createHash('sha256').update(script.toLowerCase()).digest('hex').slice(0, 8)}`;
+/** The named hook's key for a Volant Code folder: one per installation, so two installations keep apart, in case only where the platform folds it. */
+export function hookName(script: string, platform: string | undefined = hostPlatform()): string {
+  return `volant-code-${createHash('sha256').update(caseKey(script, platform)).digest('hex').slice(0, 8)}`;
 }
 
 /** The scripts a named hook's handlers run as Volant Code writes them, Node.js on one quoted script, whichever Node.js. */

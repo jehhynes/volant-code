@@ -7,6 +7,7 @@ import type { ExecResult, HarnessEvent, HarnessPorts } from '@volant/domain/cont
 import type { Session } from '@volant/domain/model';
 import type { HolderLookup } from '@volant/holder';
 import { agyStopTarget, antigravity, ANTIGRAVITY, authorizeAgy, NO_TRIAGE, pruneLaunches } from '../harness.js';
+import { agySettings, REPORT_PROMPT_NOTE } from '../settings.js';
 import { agyRecord } from '../view.js';
 
 const dirs: string[] = [];
@@ -22,6 +23,14 @@ describe('Antigravity’s declaration and view', () => {
     expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'only', mode: 'terminal' }, ownProvider: 'google', noTriage: NO_TRIAGE, environment: ['VOLANT_LAUNCH'] });
     expect(ANTIGRAVITY.ownsModel('gemini-4-neon')).toBe(true);
     expect(ANTIGRAVITY.ownsModel('claude-opus-5-5')).toBe(false);
+  });
+
+  it('says on the On switch, off Windows only, that reports ask in the Console', () => {
+    const help = (platform: string) => agySettings(platform).fields.find((field) => field.key === 'enabled')?.help;
+
+    expect(help('win32')).toBe('Offer Antigravity CLI for new work when it is installed.');
+    expect(help('linux')).toBe(`Offer Antigravity CLI for new work when it is installed. ${REPORT_PROMPT_NOTE}`);
+    expect(help('darwin')).toContain(REPORT_PROMPT_NOTE);
   });
 
   it('shows a held session with its Console, its waits answered there, and one it did not hold with nothing', () => {
