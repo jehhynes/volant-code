@@ -248,8 +248,8 @@
 }
 /* The hold-to-talk button (holdToTalk.tsx), an experiment on a touch screen: a round mic in the screen's bottom right corner, where a right
    thumb rests on a tablet held in both hands, while a work item is in view and the composer is hidden, clear of the safe areas; on a phone
-   the bottom navigation bar hides then (list.css), so it never covers the bar's buttons. While the composer shows, it shows only outside the
-   phone's layout, holding the composer's mic; where the composer lies under the corner, it sits just above the composer. In every layout, while the console shows its keys bar, it floats just above that bar, over
+   the bottom navigation bar hides then (list.css), so it never covers the bar's buttons. While the composer shows, it shows only in landscape
+   outside the phone's layout, holding the composer's mic; where the composer lies under the corner, it sits just above the composer. In every layout, while the console shows its keys bar, it floats just above that bar, over
    the terminal (console.ts sets --vc-console-keys-top). Its host is the page's own, fixed to the screen and no taller than 0, over the panes,
    the sashes and the install invitation, under the bars' menus, the drawer and dialogs (shell.css); its band starts right of the icon strip,
    so its line never covers the strip. See-through while idle, so what is behind shows; dimmed and grey while it cannot take a hold; held,
@@ -267,6 +267,9 @@
 /* Holding the composer's mic, above the composer and the note over it where they span the corner: where the tabs fold into the conversation's,
    or under the maximized column, which ends above the composer while it shows. In the side-by-side layout the corner is the side column's. */
 :where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-height, 0px)); }
+/* There it lies over the conversation's end, so the conversation leaves the press square's height at its end, and its last item, such as a
+   question card's Submit, scrolls clear of it. */
+:where(html:not(.phone)) #root.hold-talk-box:not(.wide) #panel.conversation-pane { padding-bottom: calc(var(--vc-space) * 4 + var(--vc-end) + var(--hold-talk-zone)); }
 #hold-talk { position: fixed; right: env(safe-area-inset-right); bottom: var(--hold-talk-bottom); left: env(safe-area-inset-left); z-index: var(--vc-z-hold-talk); height: 0; pointer-events: none; }
 :where(html:not(.phone)) #hold-talk { left: calc(48px + env(safe-area-inset-left)); }
 /* While it shows, how far its zone's top lies above the screen's bottom, which the toast keeps above (toast.css), so it never takes a press in

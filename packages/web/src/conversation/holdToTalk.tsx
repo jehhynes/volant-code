@@ -1,5 +1,5 @@
 // The experimental hold-to-talk button (`web.holdToTalk`) and key (`web.holdToTalkKey`): held, they dictate (dictation.ts); released, the words
-// go through the composer's Send path. While the composer shows outside the phone's layout, the button holds the composer's mic instead. A hold keeps the work item and session it started in, so its words never go to one opened meanwhile.
+// go through the composer's Send path. While the composer shows in landscape outside the phone's layout, the button holds the composer's mic instead. A hold keeps the work item and session it started in, so its words never go to one opened meanwhile.
 // Only this module writes the `holdToTalk` slice; one dictation runs at a time across the page's mics. See docs/product.md for the gestures.
 import { parseKeyCombo } from '@volant/shared/settings/keyCombo';
 import type { KeyCombo } from '@volant/shared/settings/keyCombo';
@@ -44,6 +44,8 @@ export const HOLD_WHY = {
 } as const;
 /** A touch screen, as tokens.css sets its touch targets for. */
 export const TOUCH_QUERY = '(hover: none), (pointer: coarse)';
+/** A viewport taller than it is wide, as composer.css's landscape rules read the screen's turn. */
+export const PORTRAIT_QUERY = '(orientation: portrait)';
 
 /** `idle`, or held, or released and waiting for the last words, or sending them; a new hold starts only once the send answered. */
 export type HoldPhase = 'idle' | 'holding' | 'finishing' | 'sending';
@@ -51,6 +53,8 @@ export type HoldPhase = 'idle' | 'holding' | 'finishing' | 'sending';
 export interface HoldState {
   /** Whether the device has a touch screen. */
   readonly touch: boolean;
+  /** Whether the viewport is in portrait (`PORTRAIT_QUERY`). */
+  readonly portrait: boolean;
   readonly phase: HoldPhase;
   readonly mic: MicState;
   /** Words heard that will not change. */
@@ -71,6 +75,8 @@ export interface HoldPorts {
   readonly Recognition: RecognitionClass | null;
   /** The touch screen query (`TOUCH_QUERY`), null where the browser has no `matchMedia`. */
   readonly touch: Pick<MediaQueryList, 'matches' | 'addEventListener'> | null;
+  /** The portrait query (`PORTRAIT_QUERY`), null where the browser has no `matchMedia`. */
+  readonly portrait: Pick<MediaQueryList, 'matches' | 'addEventListener'> | null;
   /** Ends its listeners and any hold with the page. */
   readonly signal: AbortSignal;
 }
@@ -92,8 +98,8 @@ export interface HoldOwners {
 const IDLE = { phase: 'idle', words: '', live: '', outside: false, key: false } as const;
 
 /** Adds the `holdToTalk` slice and gives the button the page's tree draws, with why a view covers the work item, if one does. */
-export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation, away }: HoldOwners) {
-  const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, mic: 'off', boxHeld: false, ...IDLE });
+export function holdToTalk({ store, Recognition, touch, portrait, signal }: HoldPorts, { settings, session, composer, layout, connection, conversation, away }: HoldOwners) {
+  const slice = store.own<'holdToTalk', HoldState>('holdToTalk', { touch: touch?.matches === true, portrait: portrait?.matches === true, mic: 'off', boxHeld: false, ...IDLE });
   const voice = composer.voice;
   const set = (change: Partial<HoldState>): void => slice.set({ ...slice.get(), ...change });
   /**
@@ -243,10 +249,10 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   /** Whether the button shows for a hold of its own: the setting on and a touch screen, where a hold can go to a work item. */
   const alone = (): boolean => settings.holdToTalk() && slice.get().touch && holdable();
   /**
-   * Whether the button shows to hold the composer's mic: the setting on, a touch screen outside the phone's layout, whose thumb is far from the
-   * composer's mic, and a work item in view whose composer shows its mic.
+   * Whether the button shows to hold the composer's mic: the setting on, a touch screen in landscape outside the phone's layout, as a tablet held
+   * in both hands, whose thumb is far from the composer's mic (in portrait it is within reach), and a work item in view whose composer shows its mic.
    */
-  const boxed = (): boolean => settings.holdToTalk() && slice.get().touch && !layout.phone() && viewing() && composerShows() && composer.micShown();
+  const boxed = (): boolean => settings.holdToTalk() && slice.get().touch && !slice.get().portrait && !layout.phone() && viewing() && composerShows() && composer.micShown();
   /** Whether the button shows, for a hold of its own or of the composer's mic. */
   const present = (): boolean => alone() || boxed();
   /**
@@ -313,6 +319,7 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
   };
 
   touch?.addEventListener('change', () => set({ touch: touch.matches }), { signal });
+  portrait?.addEventListener('change', () => set({ portrait: portrait.matches }), { signal });
   // Another mic started: a hold, held or finishing, ends at once with nothing sent.
   signal.addEventListener('abort', voice.mics.join(yieldMic));
   // A hold ends with nothing sent when the page is hidden, as when you switch apps.
@@ -367,8 +374,9 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
   /**
    * The button's press while the composer shows: the composer's mic's own press, a tap turning dictation on or off and a hold sending the box;
-   * it looks held while the press it took lasts.
+   * it looks held while the press it took lasts (`boxPress`, its pointer and button).
    */
+  let boxPress: { pointerId: number; zone: Element } | null = null;
   const boxHandlers = {
     ...composer.micHandlers,
     onPointerDown: (event: PointerEvent): void => {
@@ -380,17 +388,23 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
 
       composer.micHandlers.onPointerDown(event);
       // The press took the pointer.
-      if (event.defaultPrevented) set({ boxHeld: true });
+      if (event.defaultPrevented) {
+        boxPress = { pointerId: event.pointerId, zone: event.currentTarget as Element };
+        set({ boxHeld: true });
+      }
     },
     onPointerUp: (event: PointerEvent): void => {
+      boxPress = null;
       set({ boxHeld: false });
       composer.micHandlers.onPointerUp(event);
     },
     onPointerCancel: (event: PointerEvent): void => {
+      boxPress = null;
       set({ boxHeld: false });
       composer.micHandlers.onPointerCancel(event);
     },
     onLostPointerCapture: (event: PointerEvent): void => {
+      boxPress = null;
       set({ boxHeld: false });
       composer.micHandlers.onLostPointerCapture(event);
     },
@@ -583,8 +597,13 @@ export function holdToTalk({ store, Recognition, touch, signal }: HoldPorts, { s
     const { micHold, dictation: mic } = composer.get();
     const look = micHold === 'away' ? 'cancel' : held ? 'held' : why === null ? 'idle' : 'unavailable';
 
-    // Gone under a press, it gets no release, so it does not come back looking held.
-    useLayoutEffect(() => () => slice.get().boxHeld && set({ boxHeld: false }), []);
+    // Gone under a press, as when the screen turns to portrait, it gets no release: the press ends as the button losing it does, sending nothing.
+    useLayoutEffect(
+      () => () => {
+        if (boxPress !== null) boxHandlers.onLostPointerCapture({ pointerId: boxPress.pointerId, currentTarget: boxPress.zone, timeStamp: performance.now() } as unknown as PointerEvent);
+      },
+      [],
+    );
 
     return (
       <button

@@ -14,7 +14,7 @@ export function conversationKind(tabs: Pick<TabCommands, 'choose'>, Pane: TabPan
     ...conversationStrip,
     id: 'conversation',
     shows: () => true,
-    pane: { Pane },
+    pane: { Pane, classes: () => ['conversation-pane'] },
     open: (route) => {
       if (route.t !== null) return false;
       tabs.choose(kind);

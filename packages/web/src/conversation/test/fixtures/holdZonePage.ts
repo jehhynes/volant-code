@@ -2,11 +2,14 @@
 // a fake server that opens one work item with a session that takes messages and turns hold-to-talk on. The browser's own touch emulation
 // decides whether the button shows; a browser with no speech recognition gets one that never starts, since the layout test only lays the page
 // out. Opened with `?speech=fake`, the page gets a recognition the test drives (`window.heard`), and records each message sent (`window.sent`).
+// Opened with `?question=1`, the session has a conversation taller than the screen and a question waiting at its end.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
 
 const scope = { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
-const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, limit: null, context: null };
+const asking = new URLSearchParams(location.search).get('question') === '1';
+const question = { shape: 'request', id: 'q1', title: 'Codex asks', kind: 'question', questions: [{ id: 'port', question: 'Port?', options: ['8765', '8799'] }], decisions: [] };
+const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: asking ? [question] : [], modes: { active: ['terminal'] }, background: null, limit: null, context: null };
 const row = { workItemId: 1, ticketId: null, title: 'Item 1', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null };
 const hello = {
   key: 'pk',
@@ -14,7 +17,9 @@ const hello = {
   header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }] },
   scope,
   sessions: [session],
-  items: [],
+  items: asking
+    ? Array.from({ length: 30 }, (_, ord) => ({ type: 'message', id: `m${ord}`, sessionId: 's', workItemId: 1, at: 1_000 + ord, ord, provisional: false, withdrawn: false, origin: 'typed', text: `Message ${ord}`, delivery: 'sent', error: null }))
+    : [],
   more: false,
   state: null,
   artifacts: [],

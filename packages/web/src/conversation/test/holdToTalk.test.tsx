@@ -100,6 +100,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
   let maximized = false;
   const layout = pageLayout(store, document.createElement('div'), { wanted: () => 1 }, () => onPhone);
   const media = { matches: touch, changed: [] as Array<() => void> };
+  const turned = { matches: false, changed: [] as Array<() => void> };
   /** A session the page has taken but not drawn yet. */
   let undrawn: SessionView | null | undefined;
   const session_ = { scope: () => shown.get().scope, session: () => (undrawn === undefined ? shown.get().session : undrawn), items: () => [], subscribe: shown.subscribe as never };
@@ -133,6 +134,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       store,
       Recognition: speechRecognition(window),
       touch: { get matches() { return media.matches; }, addEventListener: ((_type: string, listener: () => void) => media.changed.push(listener)) as never },
+      portrait: { get matches() { return turned.matches; }, addEventListener: ((_type: string, listener: () => void) => turned.changed.push(listener)) as never },
       signal: closing.signal,
     },
     { settings: { holdToTalk: () => setting.get().on, holdToTalkKey: () => key }, session: session_, composer, layout, connection: { connected: () => shown.get().connected }, conversation: { toEnd: () => void ends++ }, away: () => away },
@@ -185,6 +187,11 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
     touch: (value: boolean): void => {
       media.matches = value;
       for (const one of media.changed) one();
+    },
+    /** The screen turns to portrait, or back to landscape. */
+    portrait: (value: boolean): void => {
+      turned.matches = value;
+      for (const one of turned.changed) one();
     },
     /** The page takes another session before it draws again. */
     takeUndrawn: (next: SessionView | null): void => {
@@ -936,6 +943,21 @@ describe('the hold-to-talk button', () => {
     close();
   });
 
+  it("does not hold the composer's mic in portrait, whose composer's mic is within reach, and still shows for its own hold on another tab", async () => {
+    const { button, present, hold, portrait, chatTab, close } = start({}, { composerShown: true, phone: false });
+
+    portrait(true);
+    await flush();
+    expect([button(), present(), hold.boxed()]).toEqual([null, false, false]);
+    chatTab(false);
+    expect([button()?.getAttribute('aria-label'), present()]).toEqual([HOLD_NAME, true]);
+    chatTab(true);
+    portrait(false);
+    await flush();
+    expect([button()?.getAttribute('aria-label'), present(), hold.boxed()]).toEqual([HOLD_BOX_NAME, true, true]);
+    close();
+  });
+
   it("holds the composer's mic while the composer shows outside the phone's layout: the words go into the box, its mic shows it listens, and the release sends the whole box", async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { pointer, type, box, sends, mic, line, button, close } = start({}, { composerShown: true, phone: false });
@@ -998,6 +1020,25 @@ describe('the hold-to-talk button', () => {
     show({ session: session() });
     await flush();
     expect([button()!.className, button()!.getAttribute('aria-pressed'), composer.dictating()]).toEqual(['hold-talk idle off', 'false', false]);
+    close();
+  });
+
+  it("ends a hold of the composer's mic unsent, its words in the box, when the screen turns to portrait under it", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { pointer, portrait, type, box, sends, mic, button, composer, close } = start({}, { composerShown: true, phone: false });
+
+    type('draft');
+    pointer('pointerdown');
+    vi.advanceTimersByTime(HOLD_PRESS_MS);
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.hear(['fix it', true]);
+    await flush();
+    expect(mic().className).toBe('mic listening held');
+    portrait(true);
+    await flush();
+    FakeRecognition.last!.end();
+    await flush();
+    expect([button(), sends, box.value, mic().className, composer.dictating()]).toEqual([null, [], 'draft fix it', 'mic off', false]);
     close();
   });
 

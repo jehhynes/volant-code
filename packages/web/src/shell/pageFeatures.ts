@@ -27,7 +27,7 @@ import { cardDictation } from '../conversation/cardDictation.js';
 import { dictationRecognition, onIos } from '../conversation/dictation.js';
 import { pageVoice } from '../conversation/pageVoice.js';
 import { earlierItems } from '../conversation/earlierItems.js';
-import { holdToTalk, TOUCH_QUERY } from '../conversation/holdToTalk.js';
+import { holdToTalk, PORTRAIT_QUERY, TOUCH_QUERY } from '../conversation/holdToTalk.js';
 import { cardsSending, interactions } from '../conversation/interactions.js';
 import { replyFades } from '../conversation/replyFades.js';
 import { resume } from '../conversation/resume.js';
@@ -985,8 +985,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const conversation = conversationPane(panel, tabStorage, signal, { session, tabs, pool: links.pool, opened, cards, fades, scope: () => scrollScope(link) }, timeline);
 
   // The experimental hold-to-talk button (holdToTalk.tsx), which sends through the composer.
+  const query = (text: string): MediaQueryList | null => (typeof window.matchMedia === 'function' ? window.matchMedia(text) : null);
   const holdTalk = holdToTalk(
-    { store, Recognition: dictationRecognition(voice.microphone, window), touch: typeof window.matchMedia === 'function' ? window.matchMedia(TOUCH_QUERY) : null, signal },
+    { store, Recognition: dictationRecognition(voice.microphone, window), touch: query(TOUCH_QUERY), portrait: query(PORTRAIT_QUERY), signal },
     { settings: settingsShown, session, composer, layout: shownLayout, connection: link, conversation, away: () => away() || links.pool.row() !== null },
   );
 
