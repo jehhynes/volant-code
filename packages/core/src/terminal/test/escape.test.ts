@@ -57,6 +57,21 @@ describe('escapeOnce', () => {
     expect(await escapeOnce(io(['running'], { write: () => Promise.reject(new Error('lost')) }).io, RULES)).toBe('Whether Acme got the Esc is unknown: lost');
   });
 
+  it('writes nothing once the session ended or a Stop took the lane during the read, and stops waiting when the screen is gone after the Esc', async () => {
+    let checks = 0;
+    const ended = io(['running'], { check: () => (checks++ === 0 ? null : 'Session ended.') });
+
+    expect(await escapeOnce(ended.io, RULES)).toBe('Session ended.');
+    expect(ended.writes).toEqual([]);
+
+    let reads = 0;
+    const gone = io(['running'], { snapshot: async () => (reads++ === 0 ? { data: 'running', cols: 10, rows: 2, rev: 7, keyAt: null } : null) });
+
+    expect(await escapeOnce(gone.io, RULES)).toBe('The terminal host did not show the screen. Press Esc in the Console.');
+    expect(gone.writes).toEqual([{ data: '\u001b', rev: 7 }]);
+    expect(gone.released).toHaveBeenCalledTimes(1);
+  });
+
   it('says so when the turn still runs after the wait', async () => {
     expect(await escapeOnce(io(['running']).io, RULES)).toBe(`Acme still said "esc to stop" ${INTERRUPT_WAIT_MS / 1000} seconds after the Esc. Check the Console.`);
   });

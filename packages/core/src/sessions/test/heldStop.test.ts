@@ -45,4 +45,25 @@ describe('HeldStop', () => {
     await stops(ended({ releasing: false } as Partial<Session>)).subject.stop({ reason: 'release', sessionId: 's1', harness: 'acme', shortId: 'abc' }, settled);
     expect(settled).not.toHaveBeenCalled();
   });
+
+  it('skips a release when the session stopped waiting during the activity read, or its marker shows a new turn', async () => {
+    const idle = { ...ended(), state: 'idle', releasing: true, released: false, stateAt: 0 } as Session;
+    let current = idle;
+    const logs: string[] = [];
+    const stopping = stops(idle, {
+      session: () => current,
+      held: { stop: async () => null, heldActivity: async () => ((current = { ...idle, releasing: false }), { clients: 0, lastInputAt: null }), markers: () => new Map() },
+      log: (line) => logs.push(line),
+    });
+    const turn = stops(idle, {
+      held: { stop: async () => null, heldActivity: async () => ({ clients: 0, lastInputAt: null }), markers: () => new Map([['n1', { at: 9_000, observed: { state: 'running', detail: null } }]]) },
+      log: (line) => logs.push(line),
+    });
+    const settled = vi.fn(async () => {});
+
+    await stopping.subject.stop({ reason: 'release', sessionId: 's1', harness: 'acme', shortId: 'abc' }, settled);
+    await turn.subject.stop({ reason: 'release', sessionId: 's1', harness: 'acme', shortId: 'abc' }, settled);
+    expect(settled).not.toHaveBeenCalled();
+    expect(logs).toEqual(['end of open session s1 skipped: it no longer waits to end', 'end of open session s1 skipped: its last marker is not a turn end']);
+  });
 });
