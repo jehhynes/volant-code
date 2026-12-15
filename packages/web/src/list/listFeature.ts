@@ -178,7 +178,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     // Set only where it changes, so a redraw that changes nothing writes nothing.
     const set = (one: HTMLElement, index: number): void => { if (one.tabIndex !== index) one.tabIndex = index; };
     for (const one of stops) set(one, one === stop ? 0 : -1);
-    for (const control of list.querySelectorAll<HTMLElement>('[data-link], .row-head .questions')) set(control, control.closest('.row') === stop ? 0 : -1);
+    for (const control of list.querySelectorAll<HTMLElement>('[data-link], .row-details .questions')) set(control, control.closest('.row') === stop ? 0 : -1);
     fitListLinks();
   };
   window.addEventListener('resize', fitListLinks, { signal });
@@ -252,7 +252,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   list.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
     if (event.defaultPrevented || target.closest('.work-list') === null) return;
-    if (target.matches('[data-link], .row-head .questions') && (event.key === 'Enter' || event.key === ' ')) {
+    if (target.matches('[data-link], .row-details .questions') && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       target.click();
       return;

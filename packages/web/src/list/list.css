@@ -171,20 +171,21 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   &.stripe-turn::before { background: var(--vc-status-turn); }
   @media (hover: hover) {
     &:hover { background: var(--vc-hover);
-      & .row-source .priority { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--vc-hover), var(--vc-content)); }
+      & :is(.row-source .priority, .row-details .question-dot) { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--vc-hover), var(--vc-content)); }
     }
   }
   /* The selected row: the selection colour and its stripe the full height; no outline, so only a keyboard focus draws the focus ring. */
   &.selected { --vc-row-muted: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-foreground)); background: var(--vc-row-selected);
     &::before { top: 0; bottom: 0; opacity: 1; }
-    & .row-source .priority { box-shadow: 0 0 0 1.5px var(--vc-row-selected); }
+    & :is(.row-source .priority, .row-details .question-dot) { box-shadow: 0 0 0 1.5px var(--vc-row-selected); }
   }
-  /* A dimmed row keeps its waiting questions at full strength, so their icon keeps its 3:1 contrast. */
-  &.dim > :not(.row-head), &.dim > .row-head > :not(.questions) { opacity: 0.6; }
+  /* A dimmed row keeps its question dot at full strength, so it keeps its 3:1 contrast; the harness's mark under it dims as the line does. */
+  &.dim > :not(.row-details), &.dim > .row-details > :not(.questions), &.dim .questions > .row-harness { opacity: 0.6; }
+  &.dim .row-harness.idle { opacity: 0.3; }
 }
 /* The first row in its band has no rule and no rule's 1 px. */
 .rows > li:first-child > .row { border-top: none; }
-/* Line 1: the primary ticket's source icon (with the priority dot on its top-right corner), the title, the waiting questions and the time at its end, muted. */
+/* Line 1: the primary ticket's source icon (with the priority dot on its top-right corner), the title and the time at its end, muted. */
 .row-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); height: 18px; min-width: 0;
   & .row-source { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: 18px; border-radius: var(--vc-radius-mark);
     & .source-logo { flex: none; width: 14px; height: 14px; }
@@ -195,18 +196,6 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
     &:focus-visible { outline-offset: 1px; }
   }
   & .priority { position: absolute; top: -1px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--vc-priority); box-shadow: 0 0 0 1.5px var(--vc-content); }
-  /* Questions waiting on the operator, after the title: a "?" in the needs-you badge, never a count (the operator's decision, 2026-12-11); its
-     click opens the work item at its card. */
-  & .questions { flex: none; align-self: center; box-sizing: border-box; width: calc(var(--vc-font-size) * 16 / 13); height: calc(var(--vc-font-size) * 16 / 13); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-badge); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13); text-align: center; cursor: pointer;
-    @media (hover: hover) { &:hover { opacity: 0.85; } }
-    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; }
-    /* On a touch screen its target is 44 px square and invisible, centred across the mark, since its press does other than the row's; it starts
-       8 px above the mark, just inside the row's top edge, so it takes no press from the row above. */
-    @media (hover: none), (pointer: coarse) {
-      & { position: relative; }
-      &::after { content: ''; position: absolute; top: calc(var(--vc-space) * -2); left: 50%; width: var(--vc-target); height: var(--vc-target); transform: translateX(-50%); }
-    }
-  }
 }
 .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-strong); }
 /* The time: 8 px after the title. */
@@ -298,6 +287,28 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .row-details .row-harness { margin-left: auto; font-size: calc(var(--vc-font-size) * 14 / 13);
   &.idle { opacity: 0.5; }
 }
+/* Questions waiting on the operator: the needs-you dot on the harness's mark's top-right corner, placed, sized and ringed as the priority dot on
+   the source icon, or alone at the line's end with no harness; never a count (the operator's decision, 2026-12-14). The line does not clip, so
+   the dot's ring and touch target show whole. Its click opens the work item at its card. */
+.row-line.row-details { overflow: visible; }
+.row-details .questions { flex: none; position: relative; align-self: stretch; display: inline-flex; align-items: center; margin-left: auto; cursor: pointer;
+  & > .row-harness { display: flex; margin-left: 0; }
+  & > .question-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--vc-content);
+    @media (forced-colors: active) { background: CanvasText; }
+  }
+  & > .row-harness + .question-dot { position: absolute; top: -1px; right: -3px; }
+  @media (hover: hover) { &:hover { opacity: 0.85; } }
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 1px; }
+  /* On a touch screen its target is 44 px square and invisible, in the row's bottom right corner, since its press does other than the row's;
+     it ends at the row's edges, so it takes no press from the row below. */
+  @media (hover: none), (pointer: coarse) {
+    &::after { content: ''; position: absolute; right: calc(var(--vc-space) * -2); bottom: calc(var(--vc-space) * -2); width: var(--vc-target); height: var(--vc-target); }
+  }
+}
+/* The target reaches into line 2's end, which keeps clear of it, so a link there takes its own presses. */
+@media (hover: none), (pointer: coarse) {
+  .row:has(> .row-details > .questions) > .row-line:not(.row-details) { padding-right: calc(var(--vc-target) - var(--vc-space) * 2); }
+}
 /* At most half the page, and what leaves the icon strip (STRIP_WIDTH) and conversation (CHAT_MIN) their least widths; `sideWidth` in layout.ts mirrors this. */
 :where(html:not(.phone)) .side { width: var(--side-width, clamp(260px, 30vw, 340px)); min-width: 200px; max-width: min(50vw, calc(100vw - 448px)); }
 /*
@@ -330,7 +341,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
   &.error { background: var(--vc-danger); color: var(--vc-danger-foreground); }
   &.review { background: var(--vc-badge); color: var(--vc-badge-foreground); }
 }
-/* The needs-you badge (theme.css's attention-badge): Blocked on you's count on the strip, a pinned work item's dot and a row's question mark. */
+/* The needs-you badge (theme.css's attention-badge): Blocked on you's count on the strip, a pinned work item's dot and a row's question dot. */
 .icon-strip-badge.attention, .needs-you { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
 /* A pinned work item's needs-you dot: no count, since what matters is that it needs the operator. */
 .needs-you-dot { flex: none; width: 8px; height: 8px; border-radius: var(--vc-radius-pill); pointer-events: none; }

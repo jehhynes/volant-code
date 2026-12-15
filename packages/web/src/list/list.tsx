@@ -71,19 +71,21 @@ export function linkColor(color: { dark: string; light: string } | null): Record
 
 /**
  * A row of the list, drawn in three lines from the server's list row: line 1 the primary ticket's source logo (with the priority dot on its
- * top-right corner), the title, the questions waiting and the time; line 2, left out when empty, the repository, the ticket's reference in
+ * top-right corner), the title and the time; line 2, left out when empty, the repository, the ticket's reference in
  * its source when item numbers are shown, and secondary links (icon-only by default, with numbers when shown), then at its end the playbook unless a stand-in (in italic,
  * without its namespace prefix), the comment icon and Returned; line 3 the mark and the details, a muted " · " between them, in their tones, then the latest session's
- * harness's mark right-aligned (`harnesses`, the list header's), muted once that session has ended or failed. The row's stripe is on its left edge.
+ * harness's mark right-aligned (`harnesses`, the list header's), muted once that session has ended or failed, with the needs-you dot on its
+ * top-right corner while questions wait, the two a button to them. The row's stripe is on its left edge.
  * A work item's tile, with its icon or letter, sits before its title; in the Pinned group, the needs-you dot (`dot`) sits before the time.
  * The row has no tooltips: its card (rowCard.tsx) says each part in full.
  */
 function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons, showItemNumbers, showProjectBadges, harnesses, dot = false }: { row: PageRow; selected: boolean; menuState: RowMenuState; closeOn: string; pillsOpen: boolean; index?: number; total?: number; icons: Readonly<Record<string, SourceIcon>>; showItemNumbers: boolean; showProjectBadges: boolean; harnesses: readonly HarnessDescriptor[]; dot?: boolean | undefined }) {
   const actions = ListActionsContext.use();
   const kind = row.mark?.kind;
-  // Whether questions wait on the operator: a mark after the title on line 1, where only the title gives up room, so it is never cut or left out;
-  // it says that questions wait, not how many.
+  // Whether questions wait on the operator: a needs-you dot on the harness's mark at line 3's end, alone there without a harness, which never
+  // gives way; it says that questions wait, not how many (the operator's decision, 2026-12-14).
   const waiting = row.workItemId !== null && (row.questions ?? 0) > 0;
+  const harness = <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} tip={false} />;
   const mark =
     row.mark === null || kind === undefined ? null : (
       <span
@@ -280,14 +282,6 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {row.priority === null ? null : <span class="priority" role="img" aria-label={row.priority}></span>}
               </span>
               <span class="row-title">{row.title}</span>
-              {!waiting ? null : (
-                <span class="questions needs-you" role="button" tabIndex={-1} aria-label="Questions waiting" aria-description="Opens the work item at its questions" data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
-                    event.stopPropagation();
-                    actions.questions(key, row.workItemId!);
-                  }}>
-                  <span aria-hidden="true">?</span>
-                </span>
-              )}
               {dot ? <span class="needs-you needs-you-dot" aria-hidden="true"></span> : null}
               {row.time === null ? null : <span class="row-time">{row.time.text}</span>}
             </span>
@@ -302,11 +296,19 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
                 {end}
               </span>
             )}
-            {mark === null && details.length === 0 && row.harness === undefined ? null : (
+            {mark === null && details.length === 0 && row.harness === undefined && !waiting ? null : (
               <span class="row-line row-details">
                 {mark}
                 {details.length === 0 ? null : <span class="row-detail-list">{details}</span>}
-                <HarnessMark harness={row.harness?.id} mark={harnesses.find((one) => one.id === row.harness?.id)} class={`harness row-harness${row.harness?.live === false ? ' idle' : ''}`} tip={false} />
+                {!waiting ? harness : (
+                  <span class="questions" role="button" tabIndex={-1} aria-label="Questions waiting" aria-description="Opens the work item at its questions" data-action="goto-questions" data-work-item={String(row.workItemId)} onClick={(event) => {
+                      event.stopPropagation();
+                      actions.questions(key, row.workItemId!);
+                    }}>
+                    {harness}
+                    <span class="needs-you question-dot" aria-hidden="true"></span>
+                  </span>
+                )}
               </span>
             )}
           </div>
@@ -433,7 +435,7 @@ function WorkList({ groups, selected, collapsed, filtering, menuState, bands, pi
   // Each row's descriptors are its own environment's, so another computer's source or harness shows its own logo and mark.
   const iconsFor = typeof icons === 'function' ? icons : () => icons;
   const harnessesFor = typeof harnesses === 'function' ? harnesses : () => harnesses;
-  // The Pinned group's rows that need the operator, from the groups they are in, with no question mark to say so: Blocked on you's, which get the dot.
+  // The Pinned group's rows that need the operator, from the groups they are in, with no question dot to say so: Blocked on you's, which get the dot.
   const dots = new Set(pinnedEntries(groups.filter((group) => group.key !== 'pinned')).filter((entry) => pinnedNeedsYou(entry) && !((entry.row.questions ?? 0) > 0)).map((entry) => rowKey(entry.row)));
   const pinnedListed = groups.some((group) => group.key === 'pinned');
 

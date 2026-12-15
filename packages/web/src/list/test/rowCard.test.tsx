@@ -48,7 +48,9 @@ describe("a list row's card", () => {
       'Waits to start · 2 of 2 sessions runningVolant Code starts at most 2 sessions at once.',
       'Ticket left the assigned state',
     ]);
-    expect(host.querySelector('.rc-question')!.textContent).toBe('?2 questions wait in an earlier sessionShould refunds round half-even like the checkout does?');
+    expect(host.querySelector('.rc-question')!.textContent).toBe('2 questions wait in an earlier sessionShould refunds round half-even like the checkout does?');
+    // The row's question dot leads it.
+    expect(host.querySelector('.rc-question > .rc-ask')!.className).toBe('rc-ask needs-you');
   });
 
   it('names the ticket, repository with its folder, branch, playbook, session with its model and effort, times and priority, leaving out what has no value', () => {

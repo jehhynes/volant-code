@@ -329,11 +329,19 @@ describe('the theme copy', () => {
     expect(page).toContain('.row-line .returned { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 18px; font-size: 12px; line-height: 16px; color: var(--vc-row-muted); }');
     expect(page).toContain('.row-details .row-detail.warning { color: var(--vc-warning); }');
 
-    // A row's waiting questions: "?" in the needs-you badge the pinned work items' dots share, kept out of a dimmed row's opacity.
+    // A row's waiting questions: the needs-you dot the pinned work items' dots share, on the harness's mark's corner as the priority dot sits
+    // on the source icon, ringed in the row's background, and kept out of a dimmed row's opacity.
     expect(page).toContain('.icon-strip-badge.attention, .needs-you { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }');
-    expect(page).toContain('.row-head .questions { flex: none; align-self: center; box-sizing: border-box; width: 16px; height: 16px; border-radius: 10px; font-size: 10px; font-weight: 600; line-height: 16px; text-align: center; cursor: pointer; }');
-    expect(page).not.toMatch(/\.row-head \.questions[^{]*\{[^}]*(background|color):/);
-    expect(page).toContain('.row.dim > :not(.row-head), .row.dim > .row-head > :not(.questions) { opacity: 0.6; }');
+    expect(page).toContain('.row-details .questions > .question-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--vc-content); }');
+    expect(page).toContain('.row-details .questions > .row-harness + .question-dot { position: absolute; top: -1px; right: -3px; }');
+    expect(page).toContain('.row-line.row-details { overflow: visible; }');
+    // A dimmed row's ended session's harness mark keeps its own fade under the row's, with or without questions.
+    expect(page).toContain('.row.dim .row-harness.idle { opacity: 0.3; }');
+    // On a touch screen, an invisible 44 px target in the row's bottom right corner, which line 2's end keeps clear of.
+    expect(page).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*\.row:has\(> \.row-details > \.questions\) > \.row-line:not\(\.row-details\) \{ padding-right: 36px; \}/);
+    expect(page).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*\.row-details \.questions::after \{ content: ''; position: absolute; right: -8px; bottom: -8px; width: 44px; height: 44px; \}/);
+    expect(page).not.toMatch(/\.question-dot[^{]*\{[^}]*(background|color): (?!CanvasText)/);
+    expect(page).toContain('.row.dim > :not(.row-details), .row.dim > .row-details > :not(.questions), .row.dim .questions > .row-harness { opacity: 0.6; }');
     // Warning text (a warning detail) is 3:1 or more on every row background.
     for (const [scheme, { backgrounds }] of Object.entries(schemes)) {
       const warning = (scheme === 'dark' ? dark : light).get('--vc-warning')!;

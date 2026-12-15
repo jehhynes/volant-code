@@ -781,20 +781,27 @@ describe('drawing', () => {
     expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet.</p>');
   });
 
-  it('puts the waiting questions after the title on line 1 as a "?" in the needs-you badge, a button that never gives their count, on any row that has them', () => {
+  it("puts the waiting questions on line 3 as the needs-you dot on the harness's mark, the two a button that never gives their count, on any row that has them", () => {
     const root = document.createElement('div');
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', label: 'In your queue since', at: 0 }, questions: 2 }), listRow(2, { questions: 1 }), listRow(3, { questions: 0 }), listRow(4)])], null, new Set()));
-    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'questions needs-you', 'row-time']);
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', label: 'In your queue since', at: 0 }, questions: 2, harness: { id: 'codex', live: true } }), listRow(2, { questions: 1 }), listRow(3, { questions: 0, harness: { id: 'codex', live: true } }), listRow(4)])], null, new Set(), false, undefined, new Map(), false, {}, undefined, false, HARNESSES));
+    // Line 1 is the source, the title and the time alone.
+    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-source', 'row-title', 'row-time']);
+    expect([...root.querySelector('[data-work-item="1"] .row-details')!.children].map((child) => child.className)).toEqual(['questions']);
 
-    const badge = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
+    const button = root.querySelector<HTMLElement>('[data-work-item="1"] .questions')!;
 
-    expect([badge.getAttribute('role'), badge.getAttribute('aria-label'), badge.getAttribute('aria-description'), badge.dataset['action'], badge.dataset['workItem'], badge.tabIndex]).toEqual(['button', 'Questions waiting', 'Opens the work item at its questions', 'goto-questions', '1', -1]);
-    // What matters is that questions wait, not how many (the operator's decision, 2026-12-11): no count in its text or name; the row's card counts them.
-    expect([...badge.children].map((child) => [child.textContent, child.getAttribute('aria-hidden')])).toEqual([['?', 'true']]);
-    expect(badge.textContent).toBe('?');
-    expect(root.querySelector('[data-work-item="2"] .questions')!.getAttribute('aria-label')).toBe('Questions waiting');
-    expect(root.querySelectorAll('[data-work-item="3"] .questions, [data-work-item="4"] .questions')).toHaveLength(0);
+    expect([button.getAttribute('role'), button.getAttribute('aria-label'), button.getAttribute('aria-description'), button.dataset['action'], button.dataset['workItem'], button.tabIndex]).toEqual(['button', 'Questions waiting', 'Opens the work item at its questions', 'goto-questions', '1', -1]);
+    // What matters is that questions wait, not how many (the operator's decision, 2026-12-14): the harness's mark and the dot, no count in
+    // its text or name; the row's card counts them.
+    expect([...button.children].map((child) => [child.className, child.getAttribute('aria-hidden')])).toEqual([['harness row-harness', null], ['needs-you question-dot', 'true']]);
+    expect(button.querySelector('.row-harness')!.getAttribute('aria-label')).toBe('Codex');
+    expect(button.textContent).toBe('');
+    // With no harness and nothing else on line 3, the dot alone draws the line.
+    expect([...root.querySelector('[data-work-item="2"] .row-details')!.children].map((child) => [child.className, child.getAttribute('aria-label')])).toEqual([['questions', 'Questions waiting']]);
+    expect([...root.querySelector('[data-work-item="2"] .questions')!.children].map((child) => child.className)).toEqual(['needs-you question-dot']);
+    expect(root.querySelectorAll('[data-work-item="3"] .questions, [data-work-item="4"] .questions, [data-work-item="4"] .row-details')).toHaveLength(0);
+    expect([...root.querySelector('[data-work-item="3"] .row-details')!.children].map((child) => child.className)).toEqual(['harness row-harness']);
   });
 
   it("draws Done's rows under their date bands, Today and Yesterday open and the older ones closed, each with its count and a rule", () => {
