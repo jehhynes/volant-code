@@ -1,6 +1,5 @@
-/* The load meter (loadMeter.tsx): the icon strip's dial and its corner badge, the card it opens, Server's load line and its picker's notes.
-   Grey while every environment is below Busy; Busy takes the status amber and High the status red, with a second cue besides the hue: the badge
-   is outlined at Busy and filled at High, and the card and the line say the level in words. */
+/* The load meter (loadMeter.tsx): the icon strip's dials with their environments' icons, the card they open, Server's load line and its picker's
+   notes. Grey while below Busy; Busy takes the status amber and High the status red, and the card and the line say the level in words. */
 .load-anchor { position: relative; display: flex; flex: none; }
 .load-meter > .load-dial { width: 22px; height: 22px; overflow: visible; }
 .load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
@@ -11,11 +10,12 @@
   & .busy { color: var(--vc-status-warning); }
   & .high { color: var(--vc-status-error); }
 }
-/* The busiest environment's icon where the strip's count badges sit. */
-.load-badge { position: absolute; right: 2px; bottom: 2px; box-sizing: border-box; display: grid; place-items: center; width: 17px; height: 17px; border-radius: var(--vc-radius-pill); pointer-events: none;
-  & > .machine-icon { width: 10px; height: 10px; stroke-width: 2.5; font-size: calc(var(--vc-font-size) * 10 / 13); line-height: 1; }
-  &.busy { background: var(--vc-bar-background); box-shadow: inset 0 0 0 1.5px var(--vc-status-warning); color: var(--vc-warning); }
-  &.high { background: var(--vc-status-error); color: var(--vc-danger-foreground); }
+.load-dials { display: flex; flex-direction: column; gap: var(--vc-space); }
+/* A dial's environment icon, bare, at its lower right where the strip's count badges sit (operator decision 2026-12-15). */
+.load-machine { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; pointer-events: none;
+  & > .machine-icon { width: 11px; height: 11px; stroke-width: 2.5; font-size: calc(var(--vc-font-size) * 11 / 13); line-height: 1; }
+  &.busy { color: var(--vc-warning); }
+  &.high { color: var(--vc-error); }
 }
 
 /* The card: to the strip's right, its bottom at the meter's (placeCard), scrolling once taller than the room above. */

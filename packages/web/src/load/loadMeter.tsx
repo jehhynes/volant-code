@@ -1,7 +1,8 @@
 // The load meter (docs/product.md § Load meter): the `load` slice, each environment's last readings from its stream kept in memory only, and what
-// shows them: the icon strip's dial, the card it opens, Server's load line and the notes in Server's environment picker. Only this module writes the
+// shows them: the icon strip's dials, the card it opens, Server's load line and the notes in Server's environment picker. Only this module writes the
 // slice.
 import type { VNode } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
 import type { Environment } from '../connection/environment.js';
@@ -180,6 +181,33 @@ function placeCard(anchor: HTMLElement): void {
   }
 }
 
+/** The most dials the icon strip shows (operator decision 2026-12-15). */
+const SLOTS = 5;
+
+/**
+ * How many dials the icon strip has room for: its inner height less what the rest of it takes (the buttons above its bottom group, and the
+ * bottom group without the dials), by the dial and its gap; `SLOTS` outside a strip. It does not depend on the dials drawn, so successive draws
+ * agree.
+ */
+function fit(dials: HTMLElement): number {
+  const strip = dials.closest('.icon-strip');
+  const bottom = dials.closest('.icon-strip-bottom');
+  const above = bottom?.previousElementSibling;
+  const first = dials.firstElementChild;
+
+  if (strip === null || bottom === null || above == null || first === null) return SLOTS;
+
+  const px = (element: Element, property: 'rowGap' | 'paddingTop' | 'paddingBottom'): number => parseFloat(getComputedStyle(element)[property]) || 0;
+  const box = (element: Element): DOMRect => element.getBoundingClientRect();
+  const gap = px(dials, 'rowGap');
+  const slot = box(first).height + gap;
+  const inner = box(strip).height - px(strip, 'paddingTop') - px(strip, 'paddingBottom');
+  const rest = box(above).bottom - box(strip.firstElementChild!).top + px(strip, 'rowGap') + box(bottom).height - box(dials).height;
+
+  // A hidden strip, as on the phone, keeps the count it has.
+  return slot <= gap ? dials.children.length : Math.floor((inner - rest + gap + 0.01) / slot);
+}
+
 export function loadMeter(store: Store, deps: LoadMeterDeps) {
   const slice = store.own<'load', ReadonlyMap<string, Kept>>('load', new Map());
   const kept = (address: string): Kept => slice.get().get(address) ?? { host: null, key: null, load: null };
@@ -195,7 +223,7 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
       return { address: one.address, name: one.name === 'This computer' && host !== null ? host : one.name, icon: one.icon, local: one.local, state, load: state === 'read' ? load : null };
     });
 
-  /** The tooltip: every environment's level and values, or why it has none. */
+  /** A dial's tooltip: the level and values of each environment it stands for, or why it has none. */
   const tip = (shown: readonly LoadRow[]): string => shown.map((row) => `${row.name}: ${rowText(row)}`).join('\n');
 
   /** The card: a row per environment, each opening Server on it; the busiest one while Busy or High stands out. */
@@ -247,28 +275,75 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
   };
 
   /**
-   * The icon strip's meter: the dial of the busiest environment, with its icon in a corner badge while it is Busy (an amber outline) or High (red
-   * filled); a press opens the card. The same 44 px button for any number of environments.
+   * The icon strip's meter: a dial per environment, in the picker's order, as many as the strip's free height takes up to `SLOTS` (`fit`); when not
+   * all fit, the last dial stands for the rest, as their busiest. Each shows its environment's icon at its lower right, muted while normal; one
+   * environment's dial shows it only while Busy or High. A press on any opens the card.
    */
   const Meter = (): VNode => {
     useSlice(slice);
     const shown = rows();
-    const top = busiest(shown);
-    const level = top === null ? 'normal' : loadLevel(top.load);
+    const [room, setRoom] = useState(SLOTS);
+    const dials = useRef<HTMLSpanElement>(null);
+    // The dial last pressed, which shows as active while the card is open.
+    const pressed = useRef(0);
+    const count = Math.max(1, Math.min(room, SLOTS));
+    const groups = shown.length <= count ? shown.map((row) => [row]) : [...shown.slice(0, count - 1).map((row) => [row]), shown.slice(count - 1)];
+
+    // Measured after each draw, which a reading brings every 5 s, and on each resize of the strip.
+    useLayoutEffect(() => {
+      if (dials.current !== null) setRoom(fit(dials.current));
+    });
+    useLayoutEffect(() => {
+      const strip = dials.current?.closest('.icon-strip');
+
+      if (strip == null || typeof ResizeObserver !== 'function') return undefined;
+
+      const observer = new ResizeObserver(() => dials.current !== null && setRoom(fit(dials.current)));
+
+      observer.observe(strip);
+      return () => observer.disconnect();
+    }, []);
 
     return (
       <Menu
         class="load-anchor"
         place={placeCard}
+        // A change in the dials drawn can take away the one pressed.
+        closeOn={String(groups.length)}
         button={(open, toggle) => (
-          <button type="button" class={`icon-strip-button load-meter${open ? ' active' : ''}`} data-action="load-meter" data-level={level} aria-haspopup="menu" aria-expanded={open} aria-label="Load" data-tip={tip(shown)} onClick={toggle}>
-            <Dial load={top?.load ?? null} />
-            {top === null || level === 'normal' ? null : (
-              <span class={`load-badge ${level}`} data-value={top.address} aria-hidden="true">
-                <MachineIcon icon={top.icon} />
-              </span>
-            )}
-          </button>
+          <span class="load-dials" ref={dials}>
+            {groups.map((group, index) => {
+              const top = busiest(group) ?? group[0]!;
+              const level = top.load === null ? 'normal' : loadLevel(top.load);
+              const expanded = open && pressed.current === index;
+
+              return (
+                <button
+                  type="button"
+                  key={index}
+                  class={`icon-strip-button load-meter${expanded ? ' active' : ''}`}
+                  data-action="load-meter"
+                  data-level={level}
+                  data-value={top.address}
+                  aria-haspopup="menu"
+                  aria-expanded={expanded}
+                  aria-label={`Load: ${top.name}`}
+                  data-tip={tip(group)}
+                  onClick={(event) => {
+                    pressed.current = index;
+                    toggle(event);
+                  }}
+                >
+                  <Dial load={top.load} />
+                  {shown.length === 1 && level === 'normal' ? null : (
+                    <span class={`load-machine ${level}`} aria-hidden="true">
+                      <MachineIcon icon={top.icon} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </span>
         )}
       >
         {(close) => <Card shown={shown} close={close} />}

@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { decodePageEvent } from '@volant/shared/routes/pageEvents';
 import type { LoadSample, PageEvent } from '@volant/shared/routes/pageEvents';
 import type { EnvironmentChoice } from '../../connection/dialogEnvironment.js';
@@ -31,15 +31,26 @@ function event(type: 'hello' | 'load', payload: object): PageEvent {
   return decoded.value;
 }
 
-/** The meter over `choices`, each with the `load` capability unless `capabilities` names its own, drawn with Server's line for `line`. */
-function setup(choices: readonly EnvironmentChoice[], capabilities: Record<string, string[]> = {}, line = choices[0]!.address) {
+/**
+ * The meter over `choices`, each with the `load` capability unless `capabilities` names its own, drawn with Server's line for `line`; with `strip`,
+ * in an icon strip's bottom group after a button.
+ */
+function setup(choices: readonly EnvironmentChoice[], capabilities: Record<string, string[]> = {}, line = choices[0]!.address, strip?: HTMLElement) {
   const store = new Store();
   const opened: string[] = [];
   const offline = new Set(choices.filter((one) => !one.reached).map((one) => one.address));
   const meter = loadMeter(store, { choices: () => choices, capabilities: (address) => capabilities[address] ?? ['notice', 'load'], connected: (address) => !offline.has(address), openServer: (address) => void opened.push(address) });
   const host = document.createElement('div');
 
-  document.body.replaceChildren(host);
+  if (strip === undefined) document.body.replaceChildren(host);
+  else {
+    const bottom = document.createElement('div');
+
+    bottom.className = 'icon-strip-bottom';
+    bottom.append(host);
+    strip.replaceChildren(document.createElement('button'), bottom);
+    document.body.replaceChildren(strip);
+  }
   act(() =>
     render(
       <>
@@ -51,32 +62,38 @@ function setup(choices: readonly EnvironmentChoice[], capabilities: Record<strin
   );
 
   const feed = (environment: EnvironmentChoice, ...readings: Array<readonly [number, number]>) => act(() => readings.forEach(([cpu, ram]) => meter.apply(environment, event('load', { load: reading(cpu, ram) }))));
-  const button = () => host.querySelector<HTMLButtonElement>('[data-action="load-meter"]')!;
-  const badge = () => host.querySelector<HTMLElement>('.load-badge');
-  const open = () => {
-    act(() => button().click());
+  const dials = () => [...host.querySelectorAll<HTMLButtonElement>('[data-action="load-meter"]')];
+  const button = () => dials()[0]!;
+  /** Each dial's environment, level and icon's class and name; null for no icon. */
+  const shown = () => dials().map((one) => [one.dataset['value'], one.dataset['level'], one.querySelector('.load-machine')?.className ?? null, one.querySelector('.machine-icon')?.getAttribute('data-icon') ?? null]);
+  const open = (at = 0) => {
+    act(() => dials()[at]!.click());
     return [...host.querySelectorAll<HTMLButtonElement>('.load-card .load-row')];
   };
 
   act(() => meter.apply(ATLAS, event('hello', { host: 'atlas' })));
-  return { meter, host, opened, feed, button, badge, open, offline };
+  return { meter, host, opened, feed, dials, button, shown, open, offline };
 }
 
 describe('the load meter', () => {
-  it('shows one environment grey, its needle at CPU and its rim at RAM, with no badge, named by its host name', () => {
-    const { feed, button, badge, host } = setup([ATLAS]);
+  it('shows one environment grey in one dial, its needle at CPU and its rim at RAM, its icon only while Busy or High, named by its host name', () => {
+    const { feed, button, shown, host } = setup([ATLAS]);
 
     // Before a reading only the track shows.
     expect(host.querySelector('.load-dial-needle')).toBeNull();
 
     feed(ATLAS, [20, 50]);
 
-    expect([button().dataset['level'], host.querySelector<SVGElement>('.load-dial-needle')!.dataset['value'], host.querySelector<SVGElement>('.load-dial-rim')!.dataset['value'], badge()]).toEqual(['normal', '20', '50', null]);
-    expect(button().dataset['tip']).toBe('atlas: CPU 20% · RAM 50%');
+    expect([host.querySelector<SVGElement>('.load-dial-needle')!.dataset['value'], host.querySelector<SVGElement>('.load-dial-rim')!.dataset['value']]).toEqual(['20', '50']);
+    expect(shown()).toEqual([[ATLAS.address, 'normal', null, null]]);
+    expect([button().dataset['tip'], button().getAttribute('aria-label')]).toEqual(['atlas: CPU 20% · RAM 50%', 'Load: atlas']);
+
+    feed(ATLAS, [20, 80]);
+    expect(shown()).toEqual([[ATLAS.address, 'busy', 'load-machine busy', 'monitor']]);
   });
 
-  it('shows the busiest of seven: a High one in a filled red badge with its icon, the tooltip listing every level, and the card naming each', () => {
-    const { feed, button, badge, open, opened } = setup([ATLAS, CI, FORGE, HEARTH, KESTREL, NIMBUS, ORBIT], { [ORBIT.address]: ['notice'] });
+  it('shows five of seven, the last standing for the rest as their busiest, each with its icon and its own tooltip, and the card naming each', () => {
+    const { feed, dials, shown, open, opened } = setup([ATLAS, CI, FORGE, HEARTH, KESTREL, NIMBUS, ORBIT], { [ORBIT.address]: ['notice'] });
 
     feed(ATLAS, [18, 52]);
     feed(CI, [12, 92]);
@@ -84,21 +101,27 @@ describe('the load meter', () => {
     feed(KESTREL, [95, 40], [96, 40], [94, 40]);
     feed(NIMBUS, [30, 40]);
 
-    // kestrel's CPU (95%) is High, as ci-runner's RAM (92%) is; kestrel's peak is the higher.
-    expect([button().dataset['level'], badge()?.className, badge()?.dataset['value'], badge()?.querySelector('.machine-icon')?.getAttribute('data-icon')]).toEqual(['high', 'load-badge high', KESTREL.address, 'laptop']);
-    expect(button().dataset['tip']!.split('\n')).toEqual([
-      'atlas: CPU 18% · RAM 52%',
-      'ci-runner: High · CPU 12% · RAM 92%',
-      'forge: Busy · CPU 79% · RAM 60%',
-      'hearth: Not reached',
-      'kestrel: High · CPU 95% · RAM 40%',
-      'nimbus: CPU 30% · RAM 40%',
-      'orbit: Load not reported (older Volant Code)',
+    // The icons are muted while normal; hearth, not reached, shows its empty track; kestrel is the busiest of the last three.
+    expect(shown()).toEqual([
+      [ATLAS.address, 'normal', 'load-machine normal', 'monitor'],
+      [CI.address, 'high', 'load-machine high', 'vm'],
+      [FORGE.address, 'busy', 'load-machine busy', 'server'],
+      [HEARTH.address, 'normal', 'load-machine normal', 'house'],
+      [KESTREL.address, 'high', 'load-machine high', 'laptop'],
+    ]);
+    expect(dials()[3]!.querySelector('.load-dial-needle')).toBeNull();
+    expect(dials().map((one) => one.dataset['tip']!.split('\n'))).toEqual([
+      ['atlas: CPU 18% · RAM 52%'],
+      ['ci-runner: High · CPU 12% · RAM 92%'],
+      ['forge: Busy · CPU 79% · RAM 60%'],
+      ['hearth: Not reached'],
+      ['kestrel: High · CPU 95% · RAM 40%', 'nimbus: CPU 30% · RAM 40%', 'orbit: Load not reported (older Volant Code)'],
     ]);
 
-    const rows = open();
+    // Any dial opens the card, which only that dial shows as pressed.
+    const rows = open(2);
 
-    expect(button().classList.contains('active')).toBe(true);
+    expect(dials().map((one) => one.classList.contains('active'))).toEqual([false, false, true, false, false]);
     expect(rows.map((row) => [row.querySelector('.load-row-name')?.textContent, row.querySelector('.load-level')?.textContent ?? null, row.classList.contains('busiest'), row.disabled, row.querySelector('.load-row-why')?.textContent ?? null])).toEqual([
       ['atlas', null, false, false, null],
       ['ci-runner', 'High', false, false, null],
@@ -117,55 +140,93 @@ describe('the load meter', () => {
     expect(rows[4]!.querySelector('.load-own')?.textContent).toBe('Volant Code 2.4 GB, 3 sessions');
 
     act(() => rows[2]!.click());
-    expect([opened, open().length > 0]).toEqual([[FORGE.address], true]);
+    expect([opened, open(4).length > 0]).toEqual([[FORGE.address], true]);
   });
 
-  it('shows a Busy one in an outlined amber badge, and goes back to grey once every one clears 5 points below its threshold', () => {
-    const { feed, button, badge } = setup([ATLAS, FORGE]);
+  it('shows as many dials as the strip has free height for, the same on each draw, the busiest alone once it has none, and closes the card as it changes', () => {
+    const strip = document.createElement('div');
+    let height = 1000;
+    const drawn = () => strip.querySelectorAll('.load-meter').length;
+    const DIAL = 44.4;
+    const GAP = 4.4;
+    const dialsHeight = () => drawn() * (DIAL + GAP) - GAP;
+
+    strip.className = 'icon-strip';
+    // The strip's layout, in fractional pixels: the button above is 100 px, each dial 44.4 px after a 4.4 px gap, and the bottom group's other
+    // buttons 150 px.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const size = this === strip ? height : this.classList.contains('icon-strip-bottom') ? dialsHeight() + 150 : this.classList.contains('load-dials') ? dialsHeight() : this.classList.contains('load-meter') ? DIAL : 100;
+
+      return { top: 0, bottom: size, height: size } as DOMRect;
+    });
+
+    const { feed, shown, dials, open, host } = setup([ATLAS, CI, FORGE, KESTREL, NIMBUS, ORBIT], {}, ATLAS.address, strip);
+
+    host.querySelector<HTMLElement>('.load-dials')!.style.rowGap = `${GAP}px`;
+    feed(KESTREL, [95, 40], [95, 40], [95, 40]);
+    expect(shown().map(([address]) => address)).toEqual([ATLAS.address, CI.address, FORGE.address, KESTREL.address, NIMBUS.address]);
+
+    // Exactly room for three: the third stands for the rest, kestrel the busiest of them, on every draw. The card open on the fifth closes.
+    expect(open(4).length).toBe(6);
+    height = 250 + 3 * (DIAL + GAP) - GAP;
+    feed(NIMBUS, [20, 30]);
+    feed(NIMBUS, [20, 30]);
+    expect([shown().map(([address]) => address), host.querySelector('.load-card'), dials().map((one) => one.getAttribute('aria-expanded'))]).toEqual([[ATLAS.address, CI.address, KESTREL.address], null, ['false', 'false', 'false']]);
+
+    // No room: the busiest of all, as the only dial.
+    height = 200;
+    feed(NIMBUS, [20, 30]);
+    expect(shown()).toEqual([[KESTREL.address, 'high', 'load-machine high', 'laptop']]);
+
+    vi.restoreAllMocks();
+  });
+
+  it('shows a Busy one in amber, and goes back to grey once it clears 5 points below its threshold', () => {
+    const { feed, shown } = setup([ATLAS, FORGE]);
 
     feed(ATLAS, [10, 20]);
     feed(FORGE, [10, 78]);
-    expect([button().dataset['level'], badge()?.className, badge()?.dataset['value']]).toEqual(['busy', 'load-badge busy', FORGE.address]);
+    expect(shown()[1]).toEqual([FORGE.address, 'busy', 'load-machine busy', 'server']);
 
     feed(FORGE, [10, 72]);
-    expect(badge()?.className).toBe('load-badge busy');
+    expect(shown()[1]![1]).toBe('busy');
 
     feed(FORGE, [10, 69]);
-    expect([button().dataset['level'], badge()]).toEqual(['normal', null]);
+    expect(shown()[1]).toEqual([FORGE.address, 'normal', 'load-machine normal', 'server']);
   });
 
-  it('leaves the dial to the environments with readings: one not reached, on an older build or not yet read shows only in the tooltip and the card', () => {
+  it('shows an empty track for one not reached, on an older build or not yet read, and why in its tooltip and the card', () => {
     const waiting = choice('nimbus', 'cloud');
-    const { button, badge, host, open } = setup([ATLAS, HEARTH, ORBIT, waiting], { [ATLAS.address]: [], [ORBIT.address]: ['notice'] });
+    const { dials, host, open } = setup([ATLAS, HEARTH, ORBIT, waiting], { [ATLAS.address]: [], [ORBIT.address]: ['notice'] });
 
-    expect([button().dataset['level'], badge(), host.querySelector('.load-dial-needle')]).toEqual(['normal', null, null]);
-    expect(button().dataset['tip']!.split('\n')).toEqual(['atlas: No reading yet', 'hearth: Not reached', 'orbit: Load not reported (older Volant Code)', 'nimbus: No reading yet']);
+    expect([dials().map((one) => one.dataset['level']), host.querySelector('.load-dial-needle')]).toEqual([['normal', 'normal', 'normal', 'normal'], null]);
+    expect(dials().map((one) => one.dataset['tip'])).toEqual(['atlas: No reading yet', 'hearth: Not reached', 'orbit: Load not reported (older Volant Code)', 'nimbus: No reading yet']);
     expect(open().map((row) => row.dataset['state'])).toEqual(['waiting', 'off', 'older', 'waiting']);
   });
 
-  it('drops an environment the page no longer reaches, its own included, from the dial, and its readings from before a new stream', () => {
-    const { meter, feed, button, badge, offline, open } = setup([ATLAS, NIMBUS]);
+  it('drops the readings of an environment the page no longer reaches, its own included, and those from before a new stream', () => {
+    const { meter, feed, button, offline, open } = setup([ATLAS, NIMBUS]);
 
     act(() => meter.apply(ATLAS, event('hello', { key: 'k1' })));
     feed(ATLAS, [95, 40], [95, 40], [95, 40]);
     feed(NIMBUS, [20, 30]);
-    expect(badge()?.dataset['value']).toBe(ATLAS.address);
+    expect(button().dataset['level']).toBe('high');
 
-    // Its stream lost: Not reached, and nimbus takes the dial.
+    // Its stream lost: Not reached, with an empty track.
     act(() => void offline.add(ATLAS.address));
     act(() => meter.apply(NIMBUS, event('load', { load: reading(20, 30) })));
-    expect([button().dataset['level'], badge(), button().dataset['tip']!.split('\n')[0]]).toEqual(['normal', null, 'atlas: Not reached']);
+    expect([button().dataset['level'], button().querySelector('.load-dial-needle'), button().dataset['tip']]).toEqual(['normal', null, 'atlas: Not reached']);
 
     // Back on a new stream: no reading until one comes, which alone sets the level.
     act(() => void offline.delete(ATLAS.address));
     act(() => meter.apply(ATLAS, event('hello', { key: 'k2' })));
     expect(open()[0]!.dataset['state']).toBe('waiting');
     feed(ATLAS, [10, 40]);
-    expect([button().dataset['level'], button().dataset['tip']!.split('\n')[0]]).toEqual(['normal', 'atlas: CPU 10% · RAM 40%']);
+    expect([button().dataset['level'], button().dataset['tip']]).toEqual(['normal', 'atlas: CPU 10% · RAM 40%']);
 
     // A `hello` on the same stream, as a change of the work item shown sends, keeps the readings.
     act(() => meter.apply(ATLAS, event('hello', { key: 'k2' })));
-    expect(button().dataset['tip']!.split('\n')[0]).toBe('atlas: CPU 10% · RAM 40%');
+    expect(button().dataset['tip']).toBe('atlas: CPU 10% · RAM 40%');
   });
 
   it("gives Server's line Volant Code's parts, and its picker a note in the level's colour", () => {
