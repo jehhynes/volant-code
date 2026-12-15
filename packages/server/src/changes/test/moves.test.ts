@@ -28,7 +28,7 @@ describe('findMoves', () => {
     });
   });
 
-  it('pairs a block moved within a file, a re-indented one too, but not lines re-indented in place', () => {
+  it('pairs a block moved within a file, a re-indented one too, but not lines re-indented in place or reworked within one hunk', () => {
     const moved = patchOf('a.ts', 'a.ts', [
       [1, 1, [...block.map((line) => `-${line}`), ' middle']],
       [20, 17, [' end', ...block.map((line) => `+    ${line}`)]],
@@ -40,6 +40,9 @@ describe('findMoves', () => {
       { side: 'deletions', start: 1, end: 3, to: { path: 'a.ts', start: 18, end: 20 } },
     ]);
     expect(findMoves(changedLines(inPlace)).size).toBe(0);
+    // A block moved a few lines down within one hunk, with an unchanged line between its ends, shows both ends together: no move.
+    const reworked = patchOf('c.ts', 'c.ts', [[1, 1, [' top', ...block.map((line) => `-${line}`), ' kept', '+let started = 0;', ...block.map((line) => `+${line}`), ' bottom']]]);
+    expect(findMoves(changedLines(reworked)).size).toBe(0);
   });
 
   it('leaves out blocks under three lines or twenty letters and digits', () => {

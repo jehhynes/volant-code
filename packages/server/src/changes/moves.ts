@@ -11,12 +11,12 @@ export interface Move {
   to: { path: string; start: number; end: number };
 }
 
-/** A changed line: its number on its side, its text, and the stretch of changed lines it is in, which a hunk or an unchanged line ends. */
+/** A changed line: its number on its side, its text, and the patch's hunk it is in. */
 interface Line {
   line: number;
   text: string;
   key: string;
-  stretch: number;
+  hunk: number;
   used: boolean;
 }
 
@@ -36,7 +36,7 @@ const MAX_TRIES = 64;
 /** A line's text with its whitespace trimmed and runs of it made one space, so a re-indented block still matches. */
 const keyOf = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
-const lineOf = (line: number, text: string, stretch: number): Line => ({ line, text, key: keyOf(text), stretch, used: false });
+const lineOf = (line: number, text: string, hunk: number): Line => ({ line, text, key: keyOf(text), hunk, used: false });
 
 /** A path from a patch's `---` or `+++` line, without its `a/` or `b/`; null for `/dev/null` or a path git quoted, which is not matched. */
 function pathOf(text: string, prefix: string): string | null {
@@ -53,7 +53,7 @@ export function changedLines(patch: string): ChangedLines[] {
   let hunk = false;
   let old = 0;
   let now = 0;
-  let stretch = 0;
+  let hunks = 0;
 
   for (const text of patch.split('\n')) {
     const head = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(text);
@@ -61,7 +61,7 @@ export function changedLines(patch: string): ChangedLines[] {
     if (text.startsWith('diff --git ')) {
       [file, from, hunk] = [null, null, false];
     } else if (head !== null) {
-      [hunk, old, now, stretch] = [true, Number(head[1]), Number(head[2]), stretch + 1];
+      [hunk, old, now, hunks] = [true, Number(head[1]), Number(head[2]), hunks + 1];
     } else if (!hunk) {
       if (text.startsWith('--- ')) {
         from = pathOf(text.slice(4), 'a/');
@@ -72,11 +72,11 @@ export function changedLines(patch: string): ChangedLines[] {
         file === null || files.push(file);
       }
     } else if (file !== null && text.startsWith('-')) {
-      file.deleted.push(lineOf(old++, text.slice(1), stretch));
+      file.deleted.push(lineOf(old++, text.slice(1), hunks));
     } else if (file !== null && text.startsWith('+')) {
-      file.added.push(lineOf(now++, text.slice(1), stretch));
+      file.added.push(lineOf(now++, text.slice(1), hunks));
     } else if (text.startsWith(' ')) {
-      [old, now, stretch] = [old + 1, now + 1, stretch + 1];
+      [old, now] = [old + 1, now + 1];
     }
   }
 
@@ -115,8 +115,8 @@ function runLength(added: Line[], a: number, deleted: Line[], d: number): number
 /**
  * The moved blocks of each file, by its row's path: for each added line in order, the longest run of matching deleted lines that starts at one of
  * the first unused places its text was deleted, the first such place on a tie, kept when it has at least {@link MIN_LINES} lines and
- * {@link MIN_ALNUM} letters or digits. Each deleted line moves once. Lines deleted and added in one stretch of a file, as a re-indent leaves
- * them, are an edit in place, not a move.
+ * {@link MIN_ALNUM} letters or digits. Each deleted line moves once. Lines deleted and added in one hunk of a file, a re-indent's or a reworked
+ * stretch's whose two ends show together, are an edit in place, not a move (operator decision 2026-12-15).
  */
 export function findMoves(files: ChangedLines[]): Map<string, Move[]> {
   const places = new Map<string, { file: ChangedLines; index: number }[]>();
@@ -136,7 +136,7 @@ export function findMoves(files: ChangedLines[]): Map<string, Move[]> {
       for (const place of places.get(line.key) ?? []) {
         const source = place.file.deleted[place.index]!;
 
-        if (source.used || (place.file === file && source.stretch === line.stretch)) {
+        if (source.used || (place.file === file && source.hunk === line.hunk)) {
           continue;
         }
 
