@@ -72,6 +72,16 @@ describe('the agy hook script', () => {
 
     expect(hooks.subagents.size).toBe(1);
     expect(hookState(hooks)).toEqual({ state: 'idle', detail: null });
+    // The latest tool call of any conversation, with its command line, names what a permission prompt asks about.
+    expect(hooks.asked).toMatchObject({ e: 'PreToolUse', tool: expect.any(String) });
+  });
+
+  it('logs a tool call’s step and command line, which a permission card shows whole', () => {
+    const { run, files } = setup();
+    const asked = payloads('run1').find((payload) => payload['hookEventName'] === 'PreToolUse')!;
+
+    expect(run(asked)).toBe('');
+    expect(parseEvent(JSON.parse(readFileSync(files.events, 'utf8')) as Record<string, unknown>)).toMatchObject({ e: 'PreToolUse', tool: 'run_command', step: 2, cmd: 'git status --short' });
   });
 
   it('does nothing for an agy that another folder or no Volant Code started, or a launch it did not record', () => {

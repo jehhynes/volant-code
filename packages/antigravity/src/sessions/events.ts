@@ -13,6 +13,10 @@ export interface HookEvent {
   model: string | null;
   transcript: string | null;
   tool: string | null;
+  /** A tool call's step in its conversation's transcript. */
+  step: number | null;
+  /** A `run_command` call's command line, cut at 4,000 characters. */
+  cmd: string | null;
   /** A PreInvocation's model call within its turn, 0 for the turn's first. */
   inv: number | null;
   idle: boolean | null;
@@ -34,6 +38,8 @@ export function parseEvent(json: Record<string, unknown> | null): HookEvent | nu
     model: text('model'),
     transcript: text('transcript'),
     tool: text('tool'),
+    step: typeof json['step'] === 'number' ? json['step'] : null,
+    cmd: text('cmd'),
     inv: typeof json['inv'] === 'number' ? json['inv'] : null,
     idle: typeof json['idle'] === 'boolean' ? json['idle'] : null,
     reason: text('reason'),
@@ -51,6 +57,8 @@ export interface LaunchHooks {
   last: HookEvent | null;
   /** Each subagent seen, by conversation, with whether its last event was a `Stop` with nothing left running (AG26). */
   subagents: Map<string, { ended: boolean; at: number }>;
+  /** The latest `PreToolUse` of any of its conversations, which a permission prompt on screen asks about. */
+  asked: HookEvent | null;
   /** The transcript and model its own conversation's last event named. */
   transcript: string | null;
   model: string | null;
@@ -59,11 +67,13 @@ export interface LaunchHooks {
 }
 
 export function emptyHooks(): LaunchHooks {
-  return { conversation: null, started: false, last: null, subagents: new Map(), transcript: null, model: null, unrecognized: 0 };
+  return { conversation: null, started: false, last: null, asked: null, subagents: new Map(), transcript: null, model: null, unrecognized: 0 };
 }
 
 /** The launch's hooks with one more event. Its own conversation's events set its progress; a subagent's only its own entry. */
 export function withEvent(hooks: LaunchHooks, event: HookEvent): LaunchHooks {
+  if (event.e === 'PreToolUse') hooks = { ...hooks, asked: event };
+
   if (event.cid !== event.root) {
     hooks.subagents.set(event.cid, { ended: event.e === 'Stop' && event.idle === true, at: event.at });
 

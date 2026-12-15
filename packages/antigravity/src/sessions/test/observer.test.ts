@@ -9,7 +9,7 @@ import type { AgyScreen } from '../../terminal/screen.js';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 const PARENT = 'p-1';
-const event = (e: string, patch: Partial<HookEvent> = {}): HookEvent => ({ e, at: 0, cid: PARENT, root: PARENT, model: null, transcript: null, tool: null, inv: null, idle: null, reason: null, error: null, ...patch });
+const event = (e: string, patch: Partial<HookEvent> = {}): HookEvent => ({ e, at: 0, cid: PARENT, root: PARENT, model: null, transcript: null, tool: null, step: null, cmd: null, inv: null, idle: null, reason: null, error: null, ...patch });
 const hooksOf = (events: HookEvent[]) => events.reduce(withEvent, emptyHooks());
 const screen = (patch: Partial<AgyScreen>): AgyScreen => ({ waits: null, turn: false, ready: false, box: true, draft: '', interrupted: false, ...patch });
 

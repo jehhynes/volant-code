@@ -39,7 +39,7 @@ function waitOf(session: Pick<Session, 'state' | 'stateDetail'>): WaitKind | nul
   return session.state !== 'waiting' ? null : session.stateDetail === WAITS.permission ? 'permission' : 'question';
 }
 
-/** An Antigravity session as the server shows it: held in the terminal host, whose Console shows `agy`; its waits are answered there. */
+/** An Antigravity session as the server shows it: held in the terminal host, whose Console shows `agy`; its waits show as cards. */
 export function agyView(session: Session, harness: string): HarnessSessionView {
   const held = agyOf(session, harness) !== null;
   const waitsOn = waitOf(session);
@@ -54,7 +54,7 @@ export function agyView(session: Session, harness: string): HarnessSessionView {
     pending:
       waitsOn === null
         ? []
-        : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Antigravity asks for permission' : 'Antigravity asks you', asks: waitsOn === 'permission' ? 'Antigravity asks to approve a command; answer it in the Console.' : 'Antigravity asks you a question; answer it in the Console.' }],
+        : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Antigravity asks for permission' : 'Antigravity asks you', asks: waitsOn === 'permission' ? 'Antigravity asks to approve a command.' : 'Antigravity asks you a question.' }],
     held,
     noMessages: held ? null : noHold,
     noConsole: held ? null : noHold,

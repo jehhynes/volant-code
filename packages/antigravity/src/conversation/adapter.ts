@@ -1,11 +1,14 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
-import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
 import { reverse, splitVariant } from '../models.js';
+import { screenLines } from '@volant/core/terminal/screenLines';
 import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
+import { promptKeys, readPrompt, screenPrompt } from '../terminal/prompt.js';
+import { AgyPermissions } from '../sessions/permissions.js';
 import { readSteps, stepId, stepItem, userText } from '../transcript/steps.js';
 import type { Step, TranscriptSigns } from '../transcript/steps.js';
 import type { AgyObserver } from '../sessions/observer.js';
@@ -47,7 +50,7 @@ const NOTES: Record<keyof TranscriptSigns, string> = {
 
 /**
  * Antigravity's conversation adapter: replies and messages from the conversation's transcript, guarded typing and one-Esc interrupts through the
- * holder, and the model `agy` reports. Its sessions' waits, a permission prompt or a question, are answered in the Console.
+ * holder, and the model `agy` reports. Its permission prompts are permission cards, and its question menus prompt cards answered by digit keys.
  */
 export class AgyConversationAdapter implements ConversationAdapter {
   readonly #reads = new Map<string, Read>();
@@ -68,13 +71,49 @@ export class AgyConversationAdapter implements ConversationAdapter {
     switch: () => Promise.reject(new Error('Switch the model in the Console with /model.')),
   };
 
+  readonly #permissions: AgyPermissions;
+
+  readonly permissions: PermissionRequests = {
+    open: (session) => this.#permissions.cards(session),
+    blocker: (session) => this.#permissions.blocker(session),
+    answer: (session, id, answer, from, guard) => this.#permissions.answer(session, id, answer, from, guard),
+  };
+
+  /** Question menus read from the screen; a permission prompt shows there too, but only its card answers it. */
+  readonly prompts: TerminalPrompts = {
+    read: async (session) => {
+      const snapshot = await this.ports.screen(session.id, 0).catch(() => null);
+
+      if (snapshot === null) return null;
+
+      const rows = (await screenLines(snapshot)).drawn;
+      const prompt = readPrompt(rows);
+
+      return { prompt: prompt === null ? null : screenPrompt(prompt), rows, rev: snapshot.rev, keyAt: snapshot.keyAt };
+    },
+    keys: promptKeys,
+    same: (one, other) => one.id === other.id,
+    isPermission: (_session, prompt) => readPrompt(prompt.lines)?.kind !== 'question',
+  };
+
   constructor(
     private readonly ports: ConversationPorts,
     private readonly deps: AgyConversationDeps,
-  ) {}
+  ) {
+    this.#permissions = new AgyPermissions({
+      screen: (sessionId) => this.ports.screen(sessionId, 0),
+      write: (sessionId, data, rev) => this.ports.input.write(sessionId, data, rev),
+      hooks: (launchId) => this.deps.observer.hooks(launchId),
+      now: () => this.ports.now(),
+      ended: (sessionId, request, end) => this.ports.permissionEnded(sessionId, request, end),
+      changed: () => this.ports.viewChanged(),
+    });
+  }
 
   async poll(sessions: Session[]): Promise<void> {
     await this.deps.observed(sessions);
+    // Fresh from the store, which takes the states the observer sends.
+    await this.#permissions.refresh(sessions.map((session) => this.ports.store.sessions.session(session.id) ?? session));
 
     for (const session of sessions) this.#read(session);
   }

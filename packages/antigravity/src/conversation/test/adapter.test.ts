@@ -133,4 +133,31 @@ describe('AgyConversationAdapter', () => {
     expect(t.subject.commands()).toEqual([]);
     t.subject.close();
   });
+  it('reads a question menu as the page’s prompt and a permission prompt as a permission card, which prompt keys do not answer', async () => {
+    const waiting = session({ state: 'waiting' });
+    const t = adapter(waiting);
+    const ports = (t.subject as unknown as { ports: ConversationPorts }).ports as unknown as Record<string, unknown>;
+    const snapshot = (name: string) => ({ data: readFileSync(join(FIXTURES, `screen-${name}.txt`), 'utf8').trimEnd().split('\n').join('\r\n'), cols: 120, rows: 40, rev: 1, keyAt: null });
+    let shown = snapshot('question');
+
+    ports['screen'] = async () => shown;
+    ports['viewChanged'] = vi.fn();
+
+    const question = await t.subject.prompts.read(waiting);
+
+    expect(question?.prompt).toMatchObject({ options: [{ key: '1', label: 'Tea' }, { key: '2', label: 'Coffee' }], next: false });
+    expect(t.subject.prompts.isPermission!(waiting, question!.prompt!)).toBe(false);
+    expect(t.subject.prompts.same(question!.prompt!, question!.prompt!)).toBe(true);
+    expect(t.subject.prompts.keys(question!.rows, '2')).toEqual({ keys: ['2'], confirm: false });
+
+    shown = snapshot('permission');
+    expect(t.subject.prompts.isPermission!(waiting, (await t.subject.prompts.read(waiting))!.prompt!)).toBe(true);
+    await t.subject.poll([waiting]);
+    expect(t.subject.permissions.open(waiting)).toEqual([expect.objectContaining({ summary: 'git status --short' })]);
+    expect(t.subject.permissions.blocker(waiting)).not.toBeNull();
+    await expect(t.subject.permissions.answer(waiting, 'other', { decision: 'x' }, 'phone', { check: () => null })).rejects.toThrow('This prompt has changed');
+
+    ports['screen'] = async () => null;
+    expect(await t.subject.prompts.read(waiting)).toBeNull();
+  });
 });

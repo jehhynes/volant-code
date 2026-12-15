@@ -71,6 +71,7 @@ try {
         transcript: text(payload.transcriptPath),
         tool: text(payload.toolCall?.name),
         step: typeof payload.stepIdx === 'number' ? payload.stepIdx : null,
+        cmd: typeof payload.toolCall?.args?.CommandLine === 'string' ? payload.toolCall.args.CommandLine.slice(0, 4000) : null,
         inv: typeof payload.invocationNum === 'number' ? payload.invocationNum : null,
         idle: typeof payload.fullyIdle === 'boolean' ? payload.fullyIdle : null,
         reason: text(payload.terminationReason),

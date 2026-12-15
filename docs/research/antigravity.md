@@ -35,6 +35,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG25. Resume with `--model`, 2026-12-14](#ag25-resume-with---model-2026-12-14)
 - [AG26. Subagent environment and turn end, 2026-12-14](#ag26-subagent-environment-and-turn-end-2026-12-14)
 - [AG27. Coexistence with plain `agy` and the App, 2026-12-14](#ag27-coexistence-with-plain-agy-and-the-app-2026-12-14)
+- [AG29. Answering prompts with keys, 2026-12-15](#ag29-answering-prompts-with-keys-2026-12-15)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -273,6 +274,16 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **App:** while the hooks were installed (about 17 minutes) the hook recorded no call from the hub processes, but no App conversation ran a turn in that time, so nothing was exercised. Each CLI session's log has "loaded 1 named hooks from 1 hooks.json file(s)" (`hooks_manager.go`); the App's logs (45 files since 2026-12-11) have no `hooks_manager` line at all.
 - **Consequence:** an entry that checks its folder and a recorded launch stays inert for a plain `agy`. Whether App turns run global hooks is still open; the same check keeps them inert either way.
 - **Limits:** the App was observed only; starting an App turn needs the operator.
+
+## AG29. Answering prompts with keys, 2026-12-15
+
+- **Version:** `agy` 1.5.31, held at 120 by 40 with `--mode accept-edits` and AG22's `--settings`, no hooks acting; model Gemini 4 Hydrogen at low.
+- **Question:** "Question 1/1: …" with "> 1. Tea", "2. Coffee", "3. Write-in..." and "↑/↓ Navigate · enter Select · esc Skip". Writing `2` alone, with no Enter, chose Coffee: the menu closed and the history showed "> Coffee".
+- **Subagent panel:** drawn above the input box, each row behind a "┃" bar: "self needs approval for Bash", a rule, "● Bash(Get-Date -Format yyyy)", "ctrl+k approve · alt+j manage". The parent's status line read "? for shortcuts … · 1 subagent(s)", so the input box looked ready while the subagent waited; the agent row below the box ticked ("Blocked · Bash · 3s"). Alt+J opened the subagent's view with "⚠ Approval Required", "1. Yes, approve" and "2. No, deny"; Esc there kept the view open, and Ctrl+K approved it from that view; a second Esc returned to the conversation, where the subagent's result followed.
+- **Long command:** a command longer than a row wraps under "Requesting permission for:", and options 2 and 3 wrap too, each quoting the command's first 70 or so characters cut with "...". Continuation rows start in column 0.
+- **Deny:** `4` on the prompt showed "User declined the tool call" and then "Interrupted · What should Antigravity CLI do instead?": a denial ends the turn.
+- **Reason:** in `auto` (Shift+Tab from `accept-edits`), three commands asked to run with `BypassSandbox: true` ran with no prompt, so AG18's "Reason: …" prompt was not seen again.
+- **Limits:** one run; a multi-select question and a question with several pages were not tried.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 

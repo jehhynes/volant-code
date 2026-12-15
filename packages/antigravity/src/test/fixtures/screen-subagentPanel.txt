@@ -1,0 +1,40 @@
+
+      ▄▀▀▄        Antigravity CLI 1.5.31
+     ▀▀▀▀▀▀       user@example.com (Google AI Pro)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Hydrogen (Low)
+   ▄▀▀    ▀▀▄     C:/work/scratch
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Use your ask_question tool to ask me whether I prefer tea or coffee, with those two options.
+
+? Do you prefer tea or coffee?
+> Coffee
+
+  You selected Coffee.
+
+────────────────────────────────────────────────────────────
+> Launch one subagent that runs the shell command `Get-Date -Format yyyy` and sends you its output. Then tell me what
+  it said.
+
+● Spawned 1 subagent (ctrl+o to expand)
+
+  I've launched the subagent to run Get-Date -Format yyyy and will report back once it responds.
+
+
+
+
+
+
+ ┃ self needs approval for Bash
+ ┃ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ ┃
+ ┃ ● Bash(Get-Date -Format yyyy)
+ ┃
+ ┃ ctrl+k approve · alt+j manage
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ● Agent(self: Command Runner) · Gemini 4 Hydrogen  Blocked · Bash · 3s
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                   accept-edits · Gemini 4 Hydrogen · low · 1 subagent(s)

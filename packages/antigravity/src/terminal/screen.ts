@@ -1,3 +1,5 @@
+import { readPrompt } from './prompt.js';
+
 /**
  * What `agy`'s screen says, read from its visible rows in the alternate buffer (`altScreenMode: "always"`, AG22), where the input box and the
  * status line are pinned to the bottom: a rule, the input line starting with `>`, a rule, then the status line. Read from `agy` 1.5.31 screens.
@@ -49,14 +51,7 @@ export function readScreen(rows: readonly string[]): AgyScreen {
   const ready = /^\? for shortcuts\b/.test(status);
   const above = box === null ? shown : shown.slice(0, box.at - 1);
   const lastLines = above.filter((row) => row.trim() !== '').slice(-3);
-  const text = shown.join('\n');
-  const waits = /needs approval for/.test(text) && /ctrl\+k approve/.test(text)
-    ? 'subagent'
-    : /^Requesting permission for:/m.test(text) || /^Run this command\?/m.test(text)
-      ? 'permission'
-      : /^Question \d+\/\d+:/m.test(text)
-        ? 'question'
-        : null;
+  const waits = readPrompt(shown)?.kind ?? null;
 
   return {
     waits,

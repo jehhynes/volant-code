@@ -117,7 +117,7 @@ describe('Antigravity as a harness', () => {
     writeFileSync(join(t.folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 1, cid: 'conv-1', root: 'conv-1' })}\n`);
     writeFileSync(join(t.folder, 'activity', 'L2.agy.jsonl'), `${JSON.stringify({ e: 'SessionStart', at: 1, cid: 'conv-2', root: 'conv-2' })}\n`);
 
-    const adapter = t.runtime.conversation({} as ConversationPorts);
+    const adapter = t.runtime.conversation({ store: { sessions: { session: () => null } } } as unknown as ConversationPorts);
 
     await adapter.poll([running, starting]);
     await adapter.poll([running, starting]);
