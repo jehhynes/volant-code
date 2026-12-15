@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "Codex runner and classifier: app-server threads, run records, the conversation adapter, the Console terminal, hooks, hook trust and one-shot triage.",
+  "description": "Codex runner and classifier: app-server threads, run records, the conversation adapter, the Console terminal, hooks, hook trust and one-shot calls (triage, grouping by intent).",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

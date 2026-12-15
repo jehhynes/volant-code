@@ -185,7 +185,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     expect(await changes.file('p1', 'committed.ts', 'base')).toMatchObject({ status: 200, body: { contents: lines(2) } });
 
     for (const reply of [await changes.changes('p1', 'main'), await changes.diff('p1', 'edited.md', '0', 'HEAD', 'HEAD'), await changes.file('p1', 'edited.md', 'disk', 'HEAD~1')]) {
-      expect(reply).toEqual({ status: 400, body: { error: 'Expected from base, upstream, auto, HEAD or a commit, and to worktree or a commit.' } });
+      expect(reply).toEqual({ status: 400, body: { error: 'Expected from base, upstream, HEAD or a commit, and to worktree or a commit.' } });
     }
   });
 

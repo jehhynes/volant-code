@@ -150,6 +150,9 @@ describe('the Changes list', () => {
         host.replaceChildren(...(options.prefix === undefined ? [] : [options.prefix]), shown, ...(options.suffix === undefined ? [] : [options.suffix]), ...(options.meta === undefined ? [] : [options.meta]));
         return { set: (layout, wrap) => fileSets.push(`${layout} ${wrap}`), update: () => {}, dispose: () => {} };
       },
+      mountParts: () => {
+        throw new Error('No parts here.');
+      },
       mountChanges: (host, rows, options) => {
         const listeners: Array<() => void> = [];
         const fake: FakeChanges = {
@@ -310,7 +313,7 @@ describe('the Changes list', () => {
     answer();
     await flush();
 
-    expect(listGets()).toEqual(['/v1/conversation/changes?pageKey=pk&from=auto&to=worktree']);
+    expect(listGets()).toEqual(['/v1/conversation/changes?pageKey=pk']);
     // One Changes item in the strip, ever.
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
     expect(root.querySelector('.changes-button, .tab-close[data-action="diff-close"]')).toBeNull();
@@ -443,7 +446,7 @@ describe('the Changes list', () => {
     button().click();
     await rendered();
     await flush();
-    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=auto&to=worktree');
+    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk');
     expect(rangeButton().textContent).toBe('All changes');
   });
 
@@ -601,7 +604,7 @@ describe('the Changes list', () => {
     await rendered();
     await flush();
     expect(listGets()).toHaveLength(2);
-    expect(addresses().filter((one) => one.startsWith('/v1/conversation/changes?') && one.includes('from=auto')).map((one) => new URLSearchParams(one.slice(one.indexOf('?'))).get('wt'))).toEqual(['D:/checkout', 'D:/worktrees/case-fix']);
+    expect(addresses().filter((one) => one.startsWith('/v1/conversation/changes?') && !one.includes('from=')).map((one) => new URLSearchParams(one.slice(one.indexOf('?'))).get('wt'))).toEqual(['D:/checkout', 'D:/worktrees/case-fix']);
   });
 
   const openRow = async (index: number) => {
@@ -642,7 +645,7 @@ describe('the Changes list', () => {
     await flush();
     await flush();
     // logo.png is among the files read ahead, so its diff may be read too.
-    expect(gets.slice(before).filter((one) => !one.startsWith('/v1/conversation/diff?'))).toEqual(['VIEWED logo.png h-logo true 3', '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree']);
+    expect(gets.slice(before).filter((one) => !one.startsWith('/v1/conversation/diff?'))).toEqual(['VIEWED logo.png h-logo true 3', '/v1/conversation/changes?pageKey=pk']);
   });
 
   it('sends a file\'s ticks one at a time, ending on the last click', async () => {

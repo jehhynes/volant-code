@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import type { ChangesList } from '@volant/shared/routes/changeRoutes';
+import type { ChangesList, StackData } from '@volant/shared/routes/changeRoutes';
+import { STACK } from '../../files/test/repositoryFixtures.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
@@ -68,6 +69,8 @@ describe('the Changes list', () => {
   let root: HTMLElement;
   let answers: Array<{ status: number; body: unknown; wait?: Promise<void> }>;
   let gets: string[];
+  /** The stack read's answer, which names the upstream; null answers 404. */
+  let stack: StackData | null;
   /** The bodies of the viewed commands posted. */
   let ticks: Array<Record<string, unknown>>;
   /** Held while a test keeps the viewed commands' answers back. */
@@ -78,6 +81,7 @@ describe('the Changes list', () => {
     root = document.createElement('div');
     document.body.replaceChildren(root);
     localStorage.clear();
+    stack = null;
     answers = [];
     gets = [];
     ticks = [];
@@ -149,6 +153,9 @@ describe('the Changes list', () => {
         host.replaceChildren(...(options.prefix === undefined ? [] : [options.prefix]), shown, ...(options.suffix === undefined ? [] : [options.suffix]), ...(options.meta === undefined ? [] : [options.meta]));
         return { set: (layout, wrap) => fileSets.push(`${layout} ${wrap}`), update: () => {}, dispose: () => {} };
       },
+      mountParts: () => {
+        throw new Error('No parts here.');
+      },
       mountChanges: (host, rows, options) => {
         const listeners: Array<() => void> = [];
         const fake: FakeChanges = {
@@ -205,6 +212,11 @@ describe('the Changes list', () => {
 
       if (forTree) {
         treeGets.push(url);
+
+        if (stack !== null && url.startsWith('/v1/conversation/stack')) {
+          return { status: 200, ok: true, headers: new Headers(), json: async () => stack } as unknown as Response;
+        }
+
         return { status: 404, ok: false, headers: new Headers(), json: async () => ({ error: 'not found' }) } as unknown as Response;
       }
 
@@ -452,24 +464,37 @@ describe('the Changes list', () => {
     expect(diffGets().map((one) => /path=([^&]*)/.exec(one)![1])).toEqual(['f0.ts', 'f1.ts', 'f2.ts', 'f9.ts', 'f10.ts', 'f11.ts']);
   });
 
-  it('frees the three read slots when a push moves the automatic range while they are on their way', async () => {
+  it('reads a shown file again when a push moves where the chosen Outgoing starts while its read is on its way', async () => {
+    stack = { ...STACK, links: [], upstream: { ref: 'origin/work', state: 'tracking', ahead: 1, behind: 0, unpushed: [HEAD], fetchedAt: null } };
     const many: ChangesList = { ...LIST, rows: Array.from({ length: 12 }, (_, index) => ({ ...LIST.rows[0]!, path: `f${index}.ts`, hash: `h${index}` })), shown: 12, total: 12 };
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
+    const outgoingGets = () => diffGets().filter((one) => one.includes('from=upstream'));
 
-    answers.push({ status: 200, body: { ...many, from: 'upstream', start: FIRST } });
+    answers.push({ status: 200, body: many }, { status: 200, body: { ...many, from: 'upstream', start: BASE } });
     for (let index = 0; index < 12; index++) {
       diffAnswers[`f${index}.ts`] = { status: 200, body: { path: `f${index}.ts`, status: 'M', patch: 'diff --git a/x b/x', old: null, new: null, binary: false, tooLarge: null, partial: true }, wait: held } as never;
     }
 
     const { source } = await start();
-    visible = { first: 0, last: 2 };
-    await openRow(0);
+    button().click();
+    await rendered();
     await flush();
-    expect(diffGets()).toHaveLength(3);
+    act(() => rangeButton().click());
+    await rendered();
+    act(() => root.querySelector<HTMLElement>('.range-menu [data-action="range-outgoing"]')!.click());
+    await rendered();
+    await flush();
+    visible = { first: 0, last: 2 };
+    act(() => goToButton().click());
+    await rendered();
+    root.querySelectorAll<HTMLElement>('.change-row')[0]!.click();
+    await rendered();
+    await flush();
+    expect(outgoingGets()).toHaveLength(3);
 
-    // Pushed: the automatic list now answers All changes while the three reads are held.
-    answers.push({ status: 200, body: many }, { status: 200, body: many });
+    // Pushed: Outgoing now starts at the first commit while the three reads are held.
+    answers.push({ status: 200, body: { ...many, from: 'upstream', start: FIRST } }, { status: 200, body: { ...many, from: 'upstream', start: FIRST } });
     source.emit('session', { session: { ...session, state: 'running' } });
     await rendered();
     source.emit('session', { session: { ...session, state: 'idle' } });
@@ -483,9 +508,8 @@ describe('the Changes list', () => {
       await flush();
     }
 
-    // The answers for the old range are dropped and their slots freed, so the new range's diffs are read.
-    expect(diffGets().length).toBeGreaterThan(3);
-    expect(diffGets().slice(3).some((one) => !one.includes('from='))).toBe(true);
+    // The answers read for where Outgoing started are dropped, and the shown file read again from its new start.
+    expect(outgoingGets().filter((one) => one.includes('path=f0.ts'))).toHaveLength(2);
   });
 
   it('reads nothing up front for 142 files, then only the visible files and the next', async () => {

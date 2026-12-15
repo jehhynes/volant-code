@@ -4,6 +4,7 @@
 import { MARK_VIEWED } from '@volant/shared/routes/changeRoutes';
 import { WORKTREE_BASE } from '@volant/shared/routes/worktreeRoutes';
 import { changesSlice } from '../changes/changesSlice.js';
+import { intentsSlice } from '../changes/intents.js';
 import { changesKind } from '../changes/changesTabs.js';
 import { viewedTicks } from '../changes/viewedTicks.js';
 import { call } from '../connection/call.js';
@@ -129,6 +130,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     listRead: () => {
       ticks.listRead();
       changes.listRead();
+      void intents.read();
     },
     stale: () => changes.setRange(ALL_CHANGES),
     folderOpen: (dir) => files.folderOpen(dir),
@@ -136,11 +138,13 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     wants: () => ({ list: changes.get().open, tree: changes.get().open || files.get().open }),
     // The tabs keep showing the worktree before until the one chosen has been read, and drop what they held of it in the same change.
     switched: () => {
+      intents.reset();
       changes.worktreeMoved();
       files.folderMoved();
     },
   });
   const tab = { repository: repo, requests, key, quote: (text: string) => owners.composer.quote(text) };
+  const intents = intentsSlice(store, { repository: repo, requests, key, post: ports.post });
   const panePorts: PanePorts = {
     key,
     loadDiff,
@@ -262,6 +266,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
 
     // Another worktree of the work item shows once read (`switched`).
     if (moved === 'owner') {
+      intents.reset();
       changes.reset();
       files.reset();
     }
@@ -283,6 +288,7 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
       fallback = true;
     },
     panePorts,
+    intents,
   );
   const filesTab: TabKind = filesKind(files, drawn, panePorts);
 
@@ -368,6 +374,11 @@ export function repositoryFeature(ports: RepositoryPorts, owners: RepositoryOwne
     // Another device ticked a changed file viewed, or cleared its tick.
     if (data.type === 'viewed') {
       ticks.viewedEvent(data);
+    }
+
+    // A grouping of the worktree shown started, ended or failed, here or on another device.
+    if (data.type === 'intents' && data.workItemId === session.scope()?.workItemId && changes.get().open) {
+      void changes.refresh();
     }
 
     // Another device picked a worktree, or showed one.

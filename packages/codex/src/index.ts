@@ -4,7 +4,7 @@ export * from './hooks/install.js';
 export * from './triage/log.js';
 export * from './sessions/cliErrors.js';
 export * from './hooks/trust.js';
-export * from './triage/classifier.js';
+export * from './triage/oneShot.js';
 export * from './triage/routing.js';
 export * from './app-server/appServer.js';
 export * from './app-server/appServerRunner.js';

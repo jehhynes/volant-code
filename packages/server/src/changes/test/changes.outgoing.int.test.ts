@@ -39,7 +39,7 @@ const view = async (repo: Repo, from: string): Promise<ChangesView> => ((await r
 const paths = (one: ChangesView) => one.rows.map((row) => row.path);
 
 describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
-  it('reads a tracking branch from its upstream, and auto picks it only while a commit is not pushed', async () => {
+  it('reads a tracking branch from its upstream', async () => {
     const repo = workRepo();
 
     repo.git('update-ref', 'refs/remotes/origin/work', 'HEAD~1');
@@ -49,22 +49,19 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
 
     expect([outgoing.from, outgoing.start, paths(outgoing), outgoing.upstream]).toEqual(['upstream', repo.sha('HEAD~1'), ['edit.ts', 'local.ts'], { ref: 'origin/work', state: 'tracking' }]);
     expect(paths(await view(repo, 'base'))).toEqual(['edit.ts', 'local.ts', 'pushed.ts']);
-    expect((await view(repo, 'auto')).from).toBe('upstream');
 
-    // Pushed: Outgoing is the working tree alone, and auto is every change since the base again.
+    // Pushed: Outgoing is the working tree alone.
     repo.git('update-ref', 'refs/remotes/origin/work', 'HEAD');
     expect(paths(await view(repo, 'upstream'))).toEqual(['edit.ts']);
-    expect(await view(repo, 'auto')).toMatchObject({ from: 'base', start: repo.sha('origin/main') });
   });
 
-  it('reads every change with auto in a clone where no base resolves, keeping Outgoing for an explicit choice', async () => {
+  it('reads Outgoing in a clone where no base resolves', async () => {
     const repo = workRepo();
 
     repo.git('update-ref', 'refs/remotes/origin/work', 'HEAD~1');
     repo.git('branch', '-q', '--set-upstream-to=origin/work');
     repo.git('update-ref', '-d', 'refs/remotes/origin/main');
 
-    expect((await view(repo, 'auto')).from).toBe('base');
     expect(paths(await view(repo, 'upstream'))).toEqual(['edit.ts', 'local.ts']);
   });
 
@@ -85,7 +82,7 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
 
     repo.git('update-ref', 'refs/remotes/origin/work', 'HEAD~1');
 
-    expect(await view(repo, 'auto')).toMatchObject({ from: 'upstream', start: repo.sha('HEAD~1'), upstream: { ref: 'origin/work', state: 'untracked' } });
+    expect(await view(repo, 'upstream')).toMatchObject({ from: 'upstream', start: repo.sha('HEAD~1'), upstream: { ref: 'origin/work', state: 'untracked' } });
   });
 
   it('reads a branch never pushed, or one tracking the base, from the base: every commit is outgoing', async () => {
@@ -94,17 +91,12 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
     const never = await view(repo, 'upstream');
 
     expect([never.start, paths(never), never.upstream]).toEqual([all.start, paths(all), { ref: 'origin/work', state: 'none' }]);
-    expect((await view(repo, 'auto')).from).toBe('upstream');
 
     repo.git('branch', '-q', '--set-upstream-to=origin/main');
     expect(await view(repo, 'upstream')).toMatchObject({ start: all.start, upstream: { ref: 'origin/main', state: 'base' } });
-
-    // With no commit since the base there is nothing outgoing to choose.
-    repo.git('reset', '-q', '--hard', 'origin/main');
-    expect((await view(repo, 'auto')).from).toBe('base');
   });
 
-  it('refuses Outgoing as stale for a gone upstream or a detached HEAD, where auto reads every change since the base', async () => {
+  it('refuses Outgoing as stale for a gone upstream or a detached HEAD, where All changes still reads', async () => {
     const repo = workRepo();
 
     repo.git('update-ref', 'refs/remotes/origin/work', 'HEAD~1');
@@ -112,11 +104,11 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
     repo.git('update-ref', '-d', 'refs/remotes/origin/work');
 
     expect(await read(repo, 'upstream')).toEqual({ error: NO_UPSTREAM, stale: true });
-    expect(await view(repo, 'auto')).toMatchObject({ from: 'base', upstream: { ref: 'origin/work', state: 'gone' } });
+    expect(await view(repo, 'base')).toMatchObject({ from: 'base', upstream: { ref: 'origin/work', state: 'gone' } });
 
     repo.git('checkout', '-q', '--detach');
     expect(await read(repo, 'upstream')).toEqual({ error: NO_UPSTREAM, stale: true });
-    expect(await view(repo, 'auto')).toMatchObject({ from: 'base', upstream: null });
+    expect(await view(repo, 'base')).toMatchObject({ from: 'base', upstream: null });
   });
 
   it("reads every change since the view's or the repository's base, and says a missing one fell back", async () => {
@@ -131,11 +123,10 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
     expect([missing.base, missing.baseRef]).toEqual([repo.sha('origin/main'), { ref: 'origin/main', source: 'default', missing: 'upstream/release', repository: 'origin/main' }]);
   });
 
-  it('takes upstream and auto to disk only', () => {
+  it('takes upstream to disk only', () => {
     expect(parseRange('upstream', null)).toEqual({ from: 'upstream', to: 'worktree' });
-    expect(parseRange('auto', 'worktree')).toEqual({ from: 'auto', to: 'worktree' });
     expect(parseRange('upstream', 'HEAD')).toBeNull();
-    expect(parseRange('auto', 'a'.repeat(40))).toBeNull();
+    expect(parseRange('auto', 'worktree')).toBeNull();
     expect(parseRange(null, null)).toEqual({ from: 'base', to: 'worktree' });
   });
 });
@@ -143,7 +134,7 @@ describe('Outgoing: the changes not on the upstream', gitTimeout, () => {
 describe('PageChanges with Outgoing', gitTimeout, () => {
   const scope = (cwd: string): TestScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
 
-  it("answers a diff from the auto list's resolved range, and reads again once a push moves the upstream", async () => {
+  it("answers a diff from the Outgoing list's range, and reads again once a push moves the upstream", async () => {
     const repo = workRepo();
 
     repo.git('update-ref', 'refs/remotes/origin/work', 'HEAD~1');
@@ -151,7 +142,7 @@ describe('PageChanges with Outgoing', gitTimeout, () => {
 
     const changes = keyedChanges({ isPage: () => true, scope: () => scope(repo.root) });
 
-    expect(await changes.changes('p1', 'auto')).toMatchObject({ status: 200, body: { from: 'upstream', start: repo.sha('HEAD~1') } });
+    expect(await changes.changes('p1', 'upstream')).toMatchObject({ status: 200, body: { from: 'upstream', start: repo.sha('HEAD~1') } });
     expect(await changes.diff('p1', 'local.ts', '0', 'upstream')).toMatchObject({ status: 200, body: { path: 'local.ts' } });
     expect(await changes.diff('p1', 'pushed.ts', '0', 'upstream')).toMatchObject({ status: 404 });
 

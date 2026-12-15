@@ -113,6 +113,9 @@ describe('the Changes file view', () => {
       host.replaceChildren(...[options.prefix, options.suffix, options.meta].filter((one): one is HTMLElement => one !== undefined));
       return { set: () => {}, update: (contents) => updates.push(contents), dispose: () => void disposed++ };
     },
+    mountParts: () => {
+      throw new Error('No parts here.');
+    },
     mountChanges: (host, _rows, options) => {
       lineClick = options.onLine;
       host.textContent = 'diffs';

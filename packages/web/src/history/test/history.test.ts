@@ -816,7 +816,7 @@ describe("the page's History tab in use", () => {
     resizeTo(1800);
     await rendered();
     const { page, source } = start();
-    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree').length;
+    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
     await hello(source);
     await flush();
@@ -868,7 +868,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     const { page, source } = start();
     const side = () => root.querySelector('#detail [role="tab"][aria-selected="true"]');
-    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk&from=auto&to=worktree').length;
+    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
     source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned({ id: 'st-9', unread: true }), artifacts: [] });
     await rendered();

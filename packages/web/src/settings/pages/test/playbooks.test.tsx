@@ -173,11 +173,11 @@ describe('Settings playbooks', () => {
 
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
-    expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
+    expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Review', 'Reports', 'Run as', 'Prompt', 'Advanced']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Group changes when ready for review', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
-    expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
+    expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
     // One Model and harness selector, which inherits the harness in Models and harnesses and its model, which the server fills in; with none yet, it asks for one.
     expect(chooser().textContent).toBe('Choose a model in Claude');

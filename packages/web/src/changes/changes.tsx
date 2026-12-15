@@ -71,12 +71,14 @@ export function changesTab(changes: ChangesView, shown: boolean, open: () => voi
   const compared = kind === 'all' ? "Every changed file's diff since the base" : kind === 'uncommitted' ? "Every uncommitted file's diff" : `Every changed file's diff: ${rangeTitle(changes.range, list?.commits ?? [], list?.base ?? null)}`;
   // A list cut short holds only the first rows, so its counts say so; the rows left out are not known viewed or not.
   const counts = list === null ? null : list.rows.length < list.total ? `${viewed} of the first ${list.rows.length} of ${list.total} ${files} viewed` : `${viewed} of ${list.total} ${files} viewed`;
-  const title = counts === null ? compared : `${compared}\n${counts[0]!.toUpperCase()}${counts.slice(1)}`;
+  const grouped = list?.grouped === undefined ? null : `Grouped by intent: ${list.grouped.intents} ${list.grouped.intents === 1 ? 'intent' : 'intents'}${list.grouped.high > 0 ? `, ${list.grouped.high} high` : ''}`;
+  const title = [compared, ...(counts === null ? [] : [`${counts[0]!.toUpperCase()}${counts.slice(1)}`]), ...(grouped === null ? [] : [grouped])].join('\n');
 
   return (
     <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} data-tip={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
       <span class="codicon codicon-diff-multiple" aria-hidden="true"></span>
       {changesUnviewed(changes) ? <span class="unread-dot" aria-hidden="true"></span> : null}
+      {grouped === null ? null : <span class="grouped-dot" aria-hidden="true"></span>}
       <span class="tab-label">Changes</span>
     </button>
   );
@@ -122,6 +124,10 @@ export interface ChangesBarHandlers {
   compareFromHead(): void;
   /** The view's base chosen in the range menu, by its full ref or as typed; null for the repository's. */
   setBase(base: string | null): void;
+  /** Group by Files or Intent, Order by reading order or risk, and Group or Regroup; absent where changes are not grouped, as in the browser. */
+  groupBy?(choice: 'files' | 'intent'): void;
+  order?(choice: 'reading' | 'risk'): void;
+  group?(): void;
 }
 
 export const ChangesBarHandlersContext = handlersContext<ChangesBarHandlers>("The Changes tab's bar");
@@ -363,6 +369,8 @@ export interface BarTree {
   layout: 'auto' | 'split' | 'stacked';
   /** Commits show their committer dates rather than their author dates. */
   useCommitterDate?: boolean;
+  /** This device's Group by and Order, and the range's grouping: stored (`ready`) or on its way; absent where changes are not grouped. */
+  intents?: { groupBy: 'files' | 'intent'; order: 'reading' | 'risk'; ready: boolean; running: boolean };
 }
 
 /** The Compare picker under the bar: every other commit and base of the branch, filtered as typed; choosing one shows the changes between them. */
@@ -428,6 +436,29 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
   );
 }
 
+/** View options' Group by: Files or Intent, and while Intent, Order and Group or Regroup, which a stored grouping marks Ready. */
+function GroupBy({ intents, close }: { intents: NonNullable<BarTree['intents']>; close: () => void }): VNode {
+  const handlers = ChangesBarHandlersContext.use();
+  const radio = (action: string, checked: boolean, label: string, onClick: () => void, note?: string) => <MenuRow check="radio" checked={checked} action={action} label={label} note={note} onClick={onClick} />;
+  const intent = intents.groupBy === 'intent';
+
+  return (
+    <>
+      <div class="menu-heading">Group by</div>
+      {radio('changes-group-files', !intent, 'Files', () => handlers.groupBy?.('files'))}
+      {radio('changes-group-intent', intent, 'Intent', () => handlers.groupBy?.('intent'), intents.running ? 'Grouping…' : intents.ready ? 'Ready' : undefined)}
+      {intent ? (
+        <>
+          <div class="menu-heading">Order</div>
+          {radio('changes-order-reading', intents.order === 'reading', 'Reading order', () => handlers.order?.('reading'))}
+          {radio('changes-order-risk', intents.order === 'risk', 'Risk', () => handlers.order?.('risk'))}
+          <MenuRow action="changes-group" icon="sparkle" disabled={intents.running} label={intents.ready ? 'Regroup' : 'Group'} title={intents.ready ? 'A new grouping may differ from this one' : "Groups the changes by intent with Settings › Triage's model"} onClick={() => (close(), handlers.group?.())} />
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * View options, at the bar's end: Hide viewed files, Wrap long lines, Collapse all and Expand all, the layout, then Ignore whitespace, Ignore
  * blank lines, Mark moved code and which date commits show, and Refresh last, as the list reads itself again when the worktree's files change.
@@ -441,24 +472,27 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
   };
   const check = (action: string, onClick: () => void, label: string, on: boolean, disabled?: boolean, title?: string) => <MenuRow check="box" checked={on} action={action} disabled={disabled} title={title} label={label} onClick={onClick} />;
   const act = (action: string, icon: string, onClick: () => void, label: string, disabled?: boolean) => <MenuRow action={action} icon={icon} disabled={disabled} label={label} onClick={onClick} />;
+  // An intent's parts are patches of its changes alone: they hide, collapse and compare nothing.
+  const parted = tree.intents?.groupBy === 'intent' && tree.intents.ready;
   const layout = (value: 'auto' | 'split' | 'stacked', label: string) => <MenuRow check="radio" checked={tree.layout === value} action="changes-layout" data={{ 'data-layout': value }} label={label} onClick={() => handlers.layout(value)} />;
 
   return (
     <div class="glass changes-menu changes-more-menu" role="menu" aria-label="View options">
       <div class="menu-heading">View</div>
-      {check('changes-hide-viewed', handlers.hideViewed, 'Hide viewed files', changes.hideViewed, empty)}
+      {check('changes-hide-viewed', handlers.hideViewed, 'Hide viewed files', changes.hideViewed, empty || parted)}
       {check('changes-wrap', handlers.wrap, 'Wrap long lines', wrapped, empty)}
       <div class="menu-pair">
-        {act('changes-collapse-all', 'collapse-all', () => handlers.collapseAll(true), 'Collapse all', empty)}
-        {act('changes-expand-all', 'expand-all', () => handlers.collapseAll(false), 'Expand all', empty)}
+        {act('changes-collapse-all', 'collapse-all', () => handlers.collapseAll(true), 'Collapse all', empty || parted)}
+        {act('changes-expand-all', 'expand-all', () => handlers.collapseAll(false), 'Expand all', empty || parted)}
       </div>
+      {tree.intents === undefined ? null : <GroupBy intents={tree.intents} close={close} />}
       <div class="menu-heading">Layout</div>
       {layout('auto', 'Auto')}
       {layout('split', 'Split')}
       {layout('stacked', 'Stacked')}
       <div class="menu-heading">Compare</div>
-      {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace)}
-      {check('changes-blank-lines', then(handlers.blankLines), 'Ignore blank lines', changes.ignoreBlank)}
+      {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace, parted)}
+      {check('changes-blank-lines', then(handlers.blankLines), 'Ignore blank lines', changes.ignoreBlank, parted)}
       <MenuRow check="box" checked={changes.markMoves} action="changes-moves" label="Mark moved code" note={changes.movesLarge ? 'Not marked: change too large' : undefined} title={changes.movesLarge ? 'Moves not marked: change too large' : undefined} onClick={then(handlers.moves)} />
       {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, 'Unchecked, commits show their author dates, which a rebase or amend keeps')}
       <div class="menu-separator" role="separator"></div>

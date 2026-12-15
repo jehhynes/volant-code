@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fieldDefaults } from '@volant/domain/settings/settings';
-import type { ClassifyInput, Exec, HarnessValues } from '@volant/domain/contract/harness';
+import type { Exec, HarnessValues, OneShotInput } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { CLAUDE, claudeLaunch, claudeHarness, claudeReconcile, claudeStopTarget } from '../harness.js';
 import { CLAUDE_SETTINGS } from '../settings.js';
@@ -26,10 +26,10 @@ const reports = {} as ClaudeReportPorts;
 /** Claude's runners, given so the harness builds none: `held` the holder's. */
 const runners = (held: object = {}) => ({ held, nodePath: () => 'node', launch: () => ({ file: 'custom-claude', args: [], program: 'custom-claude' }) }) as unknown as ClaudeRunnerPorts;
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
-const INPUT: ClassifyInput = { systemPrompt: 'Classify the issue.', choices: [{ name: 'dev:develop', description: 'Build a change', focus: null }], rates: false, focusIds: [], context: 'Issue #1 text', model: null, effort: null, timeoutSeconds: 180, cwd: 'C:/home/.volant' };
+const INPUT: OneShotInput = { systemPrompt: 'Classify the issue.', schema: { properties: {} }, message: 'Issue #1 text', model: null, effort: null, timeoutSeconds: 180, cwd: 'C:/home/.volant', task: 'triage' };
 
 describe('claudeHarness', () => {
-  it("names Claude, lists its catalog's models, and runs triage with the launch detection found and Claude's settings", async () => {
+  it("names Claude, lists its catalog's models, and runs one-shot calls with the launch detection found and Claude's settings", async () => {
     const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
     const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
 
@@ -39,8 +39,11 @@ describe('claudeHarness', () => {
     expect(models.from).toBe('catalog');
     expect(models.models.map((one) => one.id)).toEqual(expect.arrayContaining(['opus', 'claude-opus-5-5', 'claude-haiku-4-5']));
     expect(CLAUDE.ownProvider).toBe('anthropic');
-    expect(await harness.classify(INPUT, settings({}))).toMatchObject({ playbook: 'dev:develop' });
+    expect(await harness.oneShot(INPUT, settings({}))).toMatchObject({ value: { playbook: 'dev:develop' } });
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');
+    // A grouping call passes the effort triage resolved, never the CLI's default.
+    await harness.oneShot({ ...INPUT, effort: 'low', task: 'grouping' }, settings({}));
+    expect(exec.mock.calls[1]![1].join(' ')).toContain('--effort low');
   });
 
   it("installs the hooks into Claude's settings file, and reports a settings file it must not change", async () => {

@@ -133,7 +133,7 @@ describe('Antigravity as a harness', () => {
     expect((await t.runtime.models({})).models.map((one) => one.id)).toEqual(['gemini-4-hydrogen']);
     expect(await t.runtime.start({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/w', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'accept-edits', model: 'gemini-4-hydrogen', effort: 'high', speed: null, mode: 'terminal', launchId: 'L1' })).toEqual({ error: expect.stringContaining('does not list gemini-4-hydrogen-high') });
     expect(await t.runtime.observe([held()])).toMatchObject({ lost: ['s1'] });
-    expect(t.runtime.classify).toBeUndefined();
+    expect(t.runtime.oneShot).toBeUndefined();
     expect(await t.runtime.exportConversation(held({ nativeSessionId: null }))).toEqual([]);
     expect(t.runtime.session(held())).toMatchObject({ terminal: expect.any(Function), resume: expect.any(Function), authorizeReport: expect.any(Function) });
     expect(t.runtime.session(held({ harnessRecord: null }))).toEqual({});

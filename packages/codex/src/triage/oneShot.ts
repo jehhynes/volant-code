@@ -1,20 +1,19 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { classifierPrompt, classifierSchema, validateClassification } from '@volant/domain/harnesses/classifier';
-import type { ClassifyInput, ClassifyResult, Exec, Launch } from '@volant/domain/contract/harness';
+import type { Exec, Launch, OneShotInput, OneShotResult } from '@volant/domain/contract/harness';
 import { modeArgs } from '../args.js';
 import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { lastErrorLine, parseRunLog } from './log.js';
 import { codexRouting } from './routing.js';
 
-export interface CodexClassifyInput extends ClassifyInput {
+export interface CodexOneShotInput extends OneShotInput {
   launch: Launch;
   env: Record<string, string>;
   /** Codex's config.toml, whose model endpoint the run keeps. */
   configPath: string;
 }
 
-export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Promise<ClassifyResult> {
+export async function oneShotCodex(input: CodexOneShotInput, exec: Exec): Promise<OneShotResult> {
   const routing = codexRouting(input.configPath);
 
   if ('error' in routing) {
@@ -22,19 +21,18 @@ export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Prom
   }
 
   mkdirSync(input.cwd, { recursive: true });
-  const dir = mkdtempSync(join(input.cwd, 'triage-'));
+  const dir = mkdtempSync(join(input.cwd, 'one-shot-'));
+  const { task } = input;
 
   try {
     const schemaPath = join(dir, 'schema.json');
     const outputPath = join(dir, 'answer.json');
-    const schema = classifierSchema(input);
     // Codex's strict output schema requires every property to be required.
-    schema.required = Object.keys(schema.properties);
-    writeFileSync(schemaPath, JSON.stringify(schema));
+    writeFileSync(schemaPath, JSON.stringify({ ...input.schema, required: Object.keys(input.schema.properties) }));
     const result = await exec(input.launch.file, [
       ...input.launch.args,
       'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check',
-      // Before the classifier's own overrides, so those win.
+      // Before the call's own overrides, so those win.
       ...routing.args,
       ...modeArgs('plan'),
       '-c', 'project_doc_max_bytes=0', '-c', 'web_search="disabled"',
@@ -44,9 +42,10 @@ export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Prom
       ...(input.model === null ? [] : ['--model', input.model]), '-',
     ], {
       cwd: dir,
-      stdin: `${classifierPrompt(input.systemPrompt, input.focusIds.length > 0)}\n\n${input.context}`,
+      stdin: `${input.systemPrompt}\n\n${input.message}`,
       env: input.env,
       timeoutMs: input.timeoutSeconds * 1000,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
 
     if (result.missing) {
@@ -54,28 +53,24 @@ export async function classifyCodex(input: CodexClassifyInput, exec: Exec): Prom
     }
 
     if (result.timedOut) {
-      return { error: `Codex did not finish triage within ${input.timeoutSeconds} seconds.` };
+      return { error: `Codex did not finish ${task} within ${input.timeoutSeconds} seconds.` };
     }
 
     const log = parseRunLog(result.stdout);
 
     if (log.end?.state === 'failed') {
-      return { error: `Codex did not finish triage: ${log.end.message}` };
+      return { error: `Codex did not finish ${task}: ${log.end.message}` };
     }
 
     if (result.code !== 0 || log.end === null) {
-      return { error: lastErrorLine(result.stderr) ?? `Codex did not finish triage (exit code ${String(result.code)}).` };
+      return { error: lastErrorLine(result.stderr) ?? `Codex did not finish ${task} (exit code ${String(result.code)}).` };
     }
-
-    let value: unknown;
 
     try {
-      value = JSON.parse(readFileSync(outputPath, 'utf8'));
+      return { value: JSON.parse(readFileSync(outputPath, 'utf8')) };
     } catch {
-      return { error: 'Codex returned no valid JSON triage result.' };
+      return { error: `Codex returned no valid JSON ${task} result.` };
     }
-
-    return validateClassification(value, input.choices, input.rates, input.focusIds, 'Codex');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fieldDefaults } from '@volant/domain/settings/settings';
-import type { ClassifyInput, Exec, HarnessValues } from '@volant/domain/contract/harness';
+import type { Exec, HarnessValues, OneShotInput } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { CODEX_SETTINGS } from '../settings.js';
 import { CODEX, codexInstructions, codexLaunch, codexHarness, codexStopTarget } from '../harness.js';
@@ -22,7 +22,7 @@ const consoles = { ensure: vi.fn(), end: vi.fn(), close: vi.fn(), unended: vi.fn
 const reads = {} as CodexReadPorts;
 /** Codex's runners, given so the harness builds none; unused unless a test passes its own. */
 const runners = (given: object = {}) => ({ thread: {}, launch: () => ({ file: 'custom-codex', args: [], program: 'custom-codex' }), nodePath: () => 'node', volantFolder: tmpdir(), ...given }) as unknown as CodexRunnerPorts;
-const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, effort: null, timeoutSeconds: 12, cwd: tmpdir() };
+const INPUT: OneShotInput = { systemPrompt: 'Classify.', schema: { properties: { playbook: { type: 'string' } } }, message: '[ticket] Fix a typo.', model: null, effort: null, timeoutSeconds: 12, cwd: tmpdir(), task: 'triage' };
 
 afterEach(() => {
   vi.useRealTimers();
@@ -47,7 +47,7 @@ describe('codexHarness', () => {
     await expect(codexHarness({ conversation: {} as never, exec: vi.fn<Exec>(), appServer: { request: async () => Promise.reject(new Error('unknown method')), close: () => {} }, codexHome: tmpdir(), env: {}, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } }).models(settings(''))).rejects.toThrow('unknown method');
   });
 
-  it("runs triage with the launch detection found, its environment and Codex's config.toml", async () => {
+  it("runs one-shot calls with the launch detection found, its environment and Codex's config.toml", async () => {
     const codexHome = mkdtempSync(join(tmpdir(), 'volant-codex-'));
 
     try {
@@ -58,9 +58,12 @@ describe('codexHarness', () => {
       });
       const harness = codexHarness({ conversation: {} as never, exec, appServer: { request: vi.fn() as never, close: () => {} }, codexHome, env: { CODEX_HOME: codexHome }, threads, stops, reads, consoles, runners: runners(), titles: { title: () => null } });
 
-      expect(await harness.classify(INPUT, settings(''))).toMatchObject({ playbook: 'dev:build' });
+      expect(await harness.oneShot(INPUT, settings(''))).toMatchObject({ value: { playbook: 'dev:build' } });
       expect(exec.mock.calls[0]![0]).toBe('custom-codex');
       expect(exec.mock.calls[0]![2].env).toEqual({ CODEX_HOME: codexHome });
+      // A grouping call passes the effort triage resolved, never the CLI's default.
+      await harness.oneShot({ ...INPUT, effort: 'low', task: 'grouping' }, settings(''));
+      expect(exec.mock.calls[1]![1].join(' ')).toContain('-c model_reasoning_effort="low"');
     } finally {
       rmSync(codexHome, { recursive: true, force: true });
     }

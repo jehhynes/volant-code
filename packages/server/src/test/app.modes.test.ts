@@ -84,7 +84,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => void calls.closed.push(`${id} runtime`),
     models: async () => ({ from: 'catalog', at: 0, models: calls.models ?? [], providers: [] }),
-    classify: async () => ({ error: 'No triage here.' }),
+    oneShot: async () => ({ error: 'No triage here.' }),
     prepare: (_values, _uuid, mode) => {
       prepared = mode;
       calls.prepared?.push(`${id} ${mode}`);

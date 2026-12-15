@@ -142,6 +142,9 @@ export function repositoryFixtures() {
       host.textContent = 'file';
       return { set: () => {}, update: () => {}, dispose: () => {} };
     },
+    mountParts: () => {
+      throw new Error('No parts here.');
+    },
     mountChanges: (host, rows, options) => {
       viewer = options;
       host.replaceChildren(...rows.map((one) => options.headerMeta?.(one.path)).filter((one): one is HTMLElement => one != null));
@@ -261,8 +264,7 @@ export function repositoryFixtures() {
 
       if (url.startsWith('/v1/conversation/changes')) {
         const params = new URLSearchParams(url.slice(url.indexOf('?')));
-        // As the server answers `auto` for a branch with nothing outgoing: every change since the base.
-        const from = params.get('from') === 'auto' ? 'base' : (params.get('from') ?? 'base');
+        const from = params.get('from') ?? 'base';
         const to = params.get('to') ?? 'worktree';
         const answer = changesAnswers.shift();
 

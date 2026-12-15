@@ -1,4 +1,4 @@
-import type { ClassifyInput, StartAction, StopAction, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
+import type { OneShotInput, StartAction, StopAction, HarnessContribution, HarnessPorts, HarnessRuntime } from '@volant/domain/contract/harness';
 import type { PolledTicket, SourcePlugin } from '@volant/domain/contract/source';
 import type { Session } from '@volant/domain/model';
 import type { ConversationPorts } from '@volant/domain/contract/conversation';
@@ -32,7 +32,7 @@ const ACME_LAUNCH = 'acme-launch-1';
 
 /** What the Acme runtime was asked to do, and what the test has it report next. */
 interface AcmeScript {
-  classified: ClassifyInput[];
+  classified: OneShotInput[];
   started: StartAction[];
   sent: string[];
   answers: Array<{ id: string; answer: unknown }>;
@@ -63,9 +63,9 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => {},
     models: async () => ({ from: 'listed', at: 0, providers: [], models: [{ harness: 'acme', id: 'acme-small', label: 'Acme small', coding: true, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in' }] }),
-    classify: async (input) => {
+    oneShot: async (input) => {
       script.classified.push(input);
-      return { playbook: 'desk:fix', immediacy: null, severity: null, focus: null };
+      return { value: { playbook: 'desk:fix' } };
     },
     prepare: () => ({ launchId: ACME_LAUNCH, harnessRecord: { version: 1, data: { acme: true } } }),
     start: async (action) => {
@@ -231,7 +231,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     // Triage: the desk's ticket is classified by Acme, the only and so default harness.
     expect(await toggleSource(app, { pageKey: page, name: 'desk', enabled: true })).toEqual({ status: 200, body: { done: true } });
     await vi.waitFor(() => expect(script.classified).toHaveLength(1), { timeout: 10_000 });
-    expect(script.classified[0]!.context).toContain('Ticket D-7: Printer jams');
+    expect(script.classified[0]!.message).toContain('Ticket D-7: Printer jams');
     await vi.waitFor(async () => expect((await rows()).find((one) => one.title === 'Printer jams')).toMatchObject({ sourceKind: 'acme-desk', playbook: 'desk:fix' }));
 
     // Conversation: a reply Acme reads reaches the page, and a message the page sends reaches Acme.

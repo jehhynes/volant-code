@@ -214,6 +214,18 @@ export const MIGRATIONS: readonly string[] = [
   `UPDATE sessions SET requested = NULL WHERE requested = '"default"';
   UPDATE workItems SET model = NULL WHERE model = '"default"';
   UPDATE workItems SET startChoice = json_remove(startChoice, '$.model') WHERE json_extract(startChoice, '$.model') = 'default';`,
+  // 137: a range's grouping by intent: the model's raw answer, each class's block hashes, the model that answered and the prompt's hash.
+  `CREATE TABLE changeIntents (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    worktree TEXT NOT NULL,
+    range TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    model TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    classes TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    PRIMARY KEY (workItemId, worktree, range)
+  );`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -574,6 +586,18 @@ export const SCHEMA = `
     PRIMARY KEY (workItemId, path)
   );
   CREATE UNIQUE INDEX worktreeViewsPicked ON worktreeViews (workItemId) WHERE picked = 1;
+
+  CREATE TABLE changeIntents (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    worktree TEXT NOT NULL,
+    range TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    model TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    classes TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    PRIMARY KEY (workItemId, worktree, range)
+  );
 
   CREATE TABLE eventChanges (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

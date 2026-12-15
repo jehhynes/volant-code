@@ -220,6 +220,9 @@ export const VIEWED: StreamEvent<'viewed', Viewed> = {
   payload: objectOf<Viewed>({ workItemId: numberSchema, worktree: stringSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, range: absentOr(stringSchema) }),
 };
 
+/** A grouping by intent of one of a work item's worktrees started, ended or failed: its pages read the grouping and their lists again. */
+export const INTENTS: StreamEvent<'intents', { workItemId: number; worktree: string }> = { name: 'intents', payload: objectOf<{ workItemId: number; worktree: string }>({ workItemId: numberSchema, worktree: stringSchema }) };
+
 /** Another page picked one of a work item's worktrees, or cleared its pick (null), or showed one, which clears its new-changes dot. */
 export interface WorktreeChosen {
   workItemId: number;
@@ -265,7 +268,7 @@ export const LOAD: StreamEvent<'load', { load: LoadSample }> = {
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, WORKTREE_PICK, TABS, LOAD, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, LOAD, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:

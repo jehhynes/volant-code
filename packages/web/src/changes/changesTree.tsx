@@ -211,15 +211,15 @@ function linkFacts(link: StackLink): LinkFact[] {
 }
 
 /** The tree's sections drawn from what has been read; `list` is the list the diffs show. */
-export function ChangesTreeView({ state, list, shown, selectedPath = null, now, pinned, canPin, mode = 'changes', loading = false, useCommitterDate = false }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath?: string | null; now: number; pinned: boolean; canPin: boolean; mode?: TreeMode; loading?: boolean; /** Commits show their committer dates rather than their author dates. */ useCommitterDate?: boolean }): VNode {
+export function ChangesTreeView({ state, list, shown, selectedPath = null, now, pinned, canPin, mode = 'changes', loading = false, useCommitterDate = false, outline }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath?: string | null; now: number; pinned: boolean; canPin: boolean; mode?: TreeMode; loading?: boolean; /** Commits show their committer dates rather than their author dates. */ useCommitterDate?: boolean; /** The intent outline, which takes CHANGES' place while the diffs are grouped by intent. */ outline?: VNode | undefined }): VNode {
   const stack = state.stack;
   // The stack names every commit it groups, past the list's 200 too.
   const commits = new Map<string, CommitInfo & { files?: string[] }>([...(list?.commits ?? []), ...(stack?.infos ?? [])].map((commit) => [commit.sha, commit]));
-  return <RepositoryTree state={state} pinned={pinned} canPin={canPin} mode={mode} loading={loading} changes={() => <Sections state={state} list={list} shown={shown} selectedPath={selectedPath} now={now} commits={commits} useCommitterDate={useCommitterDate} />} />;
+  return <RepositoryTree state={state} pinned={pinned} canPin={canPin} mode={mode} loading={loading} changes={() => <Sections state={state} list={list} shown={shown} selectedPath={selectedPath} now={now} commits={commits} useCommitterDate={useCommitterDate} outline={outline} />} />;
 }
 
 
-function Sections({ state, list, shown, selectedPath, now, commits, useCommitterDate }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath: string | null; now: number; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
+function Sections({ state, list, shown, selectedPath, now, commits, useCommitterDate, outline }: { state: TreeState; list: ChangesList | null; shown: TreeRange; selectedPath: string | null; now: number; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean; outline?: VNode | undefined }): VNode {
   const stack = state.stack;
   const uncommitted = state.uncommitted;
   const filesOpen = isOpen(state, 'files');
@@ -235,11 +235,15 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
   return (
     <>
       <div class="tree-section-head">
-        <ToggleRow depth={0} rowKey="files" open={filesOpen} label="CHANGES" sub={String(changed)} className="section">
-          <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title="Show the uncommitted changes" />
-        </ToggleRow>
+        {outline === undefined ? (
+          <ToggleRow depth={0} rowKey="files" open={filesOpen} label="CHANGES" sub={String(changed)} className="section">
+            <RangeLink range={{ from: 'HEAD', to: 'worktree' }} title="Show the uncommitted changes" />
+          </ToggleRow>
+        ) : (
+          <ToggleRow depth={0} rowKey="files" open={filesOpen} label="INTENTS" className="section" />
+        )}
       </div>
-      {!filesOpen ? null : <ChangedFiles state={state} shown={shown} selectedPath={selectedPath} />}
+      {!filesOpen ? null : (outline ?? <ChangedFiles state={state} shown={shown} selectedPath={selectedPath} />)}
       <div class="tree-section-head">
         <ToggleRow depth={0} rowKey="commits" open={commitsOpen} label="COMMITS" className="section" />
       </div>

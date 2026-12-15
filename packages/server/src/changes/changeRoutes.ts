@@ -1,4 +1,4 @@
-import { BASE_QUERY_EXPECTED, BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_FILE_RAW, BROWSE_SEARCH, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import { BASE_QUERY_EXPECTED, BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_FILE_RAW, BROWSE_SEARCH, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, GROUP_INTENTS, INTENTS, MARK_VIEWED, RANGE_EXPECTED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
 import type { FileQuery, ViewBase } from '@volant/shared/routes/changeRoutes';
 import { validBaseName } from '@volant/domain/git/baseName';
 import { pathKeyOn } from '../db/work.js';
@@ -9,7 +9,9 @@ import type { TabsTarget } from '../access/tabsTarget.js';
 import type { ScopeRefusal } from '../access/pageScopes.js';
 import { handleBrowseFile, handleBrowseRoute, handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { FileReply, RouteContext, RouteHandler, RouteReply, ScopedOptions } from '../routes/routeHandler.js';
+import { parseRange } from './changes.js';
 import type { PageChanges } from './changes.js';
+import type { IntentGroups } from './intentGroups.js';
 import type { PageStack } from './stack.js';
 import type { PageTree } from './tree.js';
 
@@ -26,7 +28,7 @@ export interface BaseSources {
 const NO_SOURCES: BaseSources = { stored: () => new Map(), repository: async () => null };
 
 /** The bases of a work item's read: its view's stored override, never one a request names, and its repository's. */
-async function itemBases(sources: BaseSources, target: TabsTarget): Promise<Bases> {
+export async function itemBases(sources: BaseSources, target: Pick<TabsTarget, 'workItemId' | 'folder'>): Promise<Bases> {
   const key = pathKeyOn();
   const stored = target.workItemId === null ? undefined : [...sources.stored(target.workItemId)].find(([path]) => key(path) === key(target.folder))?.[1];
 
@@ -69,7 +71,7 @@ function browseRoute<I extends { wt: string }, O>(route: Route<I, O>, targets: B
  * and its search, and in a work item a changed file ticked viewed, or its tick cleared, for every device. Each but `viewed` has a twin under
  * `browse/` for the worktree browser.
  */
-export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageTree, browse: BrowseTargets, sources: BaseSources = NO_SOURCES): RouteHandler[] {
+export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageTree, browse: BrowseTargets, sources: BaseSources = NO_SOURCES, intents: IntentGroups | null = null): RouteHandler[] {
   const search = (input: Record<string, string | undefined>, target: TabsTarget) =>
     tree.search(target, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[0] !== 'wt' && entry[1] !== undefined)));
   const fileRaw = async (input: FileQuery, target: ScopeRefusal | TabsTarget, bases: (target: TabsTarget) => Promise<Bases | { status: 400; body: { error: string } }>): Promise<FileReply> => {
@@ -88,6 +90,26 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
     return 'status' in bases ? bases : read(bases);
   };
   const item = (target: TabsTarget) => itemBases(sources, target);
+  /** A work item's grouping by intent of the range its input names: read, or grouped or cancelled. */
+  const grouping = async (input: { from?: string; to?: string; act?: 'group' | 'cancel' }, target: TabsTarget) => {
+    const range = parseRange(input.from ?? null, input.to ?? null);
+
+    if (range === null || intents === null || target.workItemId === null) {
+      return { status: 400 as const, body: { error: RANGE_EXPECTED } };
+    }
+
+    const bases = await item(target);
+    // The page may have moved on while the bases were read; a command acts only on the work item it still shows.
+    const moved = target.recheck();
+
+    if (moved !== null) {
+      return moved;
+    }
+
+    const acted = input.act === 'cancel' ? (intents.cancel(target.workItemId, target.folder), null) : input.act === 'group' ? await intents.group(target.workItemId, target.folder, range, bases) : null;
+
+    return acted === null ? intents.view(target.workItemId, target.folder, range, bases).then((view) => target.recheck() ?? view) : { status: 409 as const, body: acted };
+  };
 
   return [
     itemRoute(CHANGES, async ({ from, to }, target) => changes.changes(target, from ?? null, to ?? null, await item(target))),
@@ -97,6 +119,8 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
     itemRoute(STACK, async ({ refresh }, target) => stack.stack(target, refresh ?? null, await item(target))),
     itemRoute(TREE, async ({ dir }, target) => tree.tree(target, dir ?? null)),
     itemRoute(SEARCH, async (input, target) => search(input, target)),
+    itemRoute(INTENTS, grouping),
+    itemRoute(GROUP_INTENTS, grouping),
     itemRoute(MARK_VIEWED, async (input, target) => changes.viewedCommand(target, input, await item(target)), {
       before: (input, { key }) => changes.ticked(key, input),
       refused: (why, { key }, { opId }) => changes.remember(key, opId, why),

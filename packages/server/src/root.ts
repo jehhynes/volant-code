@@ -1,7 +1,7 @@
 import { manages as managesProject, soleProject, sourceProject } from '@volant/domain/settings/settings';
 import { startTicketRoutes } from './link/startTicket.js';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { registry } from '@volant/shared/registry';
@@ -42,7 +42,11 @@ import { PageScopes } from './access/pageScopes.js';
 import { projectsRoute, selectRoute } from './access/select.js';
 import { windowsDir } from './access/workspaces.js';
 import { NeedsAlerts } from './alerts/needsAlerts.js';
-import { changeRoutes } from './changes/changeRoutes.js';
+import { changeRoutes, itemBases } from './changes/changeRoutes.js';
+import { IntentGroups } from './changes/intentGroups.js';
+import { triageCall } from './triage/triageCall.js';
+import { groupOf } from '@volant/domain/list/group';
+import { taskPlaybook } from '@volant/domain/settings/playbook';
 import { PageChanges } from './changes/changes.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
 import type { ExplorerDeps } from './changes/explorer.js';
@@ -129,7 +133,7 @@ import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
 import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
-import { ENVIRONMENT_PAIRED, NOTICE, PLUGINS, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
+import { ENVIRONMENT_PAIRED, INTENTS, NOTICE, PLUGINS, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
 import { LoadSampler } from './page/loadSampler.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
@@ -624,6 +628,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       notices.observe(built.model.notices);
       notices.announce(built.model.info);
       alerts.published(built.snapshot);
+      groupOnReady(built.snapshot);
       void linkStates.refresh();
     },
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(volantFolder, 'volant.db'), windows } },
@@ -637,8 +642,30 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     settings,
     now,
   };
+  // Where a read's bases come from: a work item's view of a worktree, and the repository's in Settings.
+  const baseSources = { stored: (workItemId: number) => store.pageState.worktreeView(workItemId).bases, repository: (folder: string) => repositories.repoBase(folder) };
+  const intentGroups = new IntentGroups({
+    store: store.pageState,
+    call: (input) => triageCall({ settings, harnesses: registered, detection: services.detection, cwd: volantFolder }, 'grouping', input),
+    title: (id) => {
+      const item = store.work.workItem(id);
+
+      return item == null ? null : (item.name ?? store.work.ticket(item.ticketId)?.title ?? null);
+    },
+    changed: (workItemId, worktree) => scopes.listing(workItemId).forEach((key) => pageEvents.notify(key, INTENTS, { workItemId, worktree })),
+    now,
+    log,
+  });
+  // A work item entering Ready for review on a playbook with Group changes when ready for review groups the range its Changes tab shows first.
+  // Its newest worktree whose folder is there, as the tabs show, else its session's folder.
+  const groupOnReady = (snapshot: Snapshot): void =>
+    intentGroups.reviewed(
+      snapshot.workItems.filter((item) => groupOf(item) === 'review').map((item) => ({ workItemId: item.id, folder: item.worktrees.find((one) => existsSync(one.path))?.path ?? item.sessions.at(-1)?.cwd ?? null, groupChanges: taskPlaybook(config.current().playbooks, item.playbook)?.groupChanges === true })),
+      (workItemId, folder) => itemBases(baseSources, { workItemId, folder }),
+    );
   const pageChanges = new PageChanges({
     folders: (scope) => explorerFolders(explorer, scope),
+    grouped: (workItemId, folder, read) => intentGroups.summary(workItemId, folder, read),
     viewed: { list: (workItemId, worktree, range) => store.pageState.viewedFiles(workItemId, worktree, range), set: (workItemId, worktree, range, path, hash) => store.pageState.setViewedFile(workItemId, worktree, path, hash, now(), range) },
     viewedChanged: (workItemId, from, payload) => scopes.listing(workItemId, from).forEach((key) => pageEvents.notify(key, VIEWED, { workItemId, ...payload })),
   });
@@ -961,10 +988,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     // A row command is checked against the state as it is now, not the last build the page was sent.
     ...workItemActionRoutes(listedRowCommands({ views: () => builder.current(), workActions, send: (event) => flow.send(event).refused, launch, windows, log })),
     ...heldRoutes({ held, buildNow: () => builder.buildNow(), current: () => builder.current(), stopRefusal: (key, sessionId) => scopes.projectRefusal(key, { session: 'id' }, { id: sessionId })?.body.error ?? null }),
-    ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context), {
-      stored: (workItemId) => store.pageState.worktreeView(workItemId).bases,
-      repository: (folder) => repositories.repoBase(folder),
-    }),
+    ...changeRoutes(pageChanges, pageStack, pageTree, (wt, context) => pageWorktrees.target(wt, context), baseSources, intentGroups),
     ...worktreeRoutes(pageWorktrees),
     ...localFileRoutes(pageLocalFiles({ store, settings, harnessRoots: (session) => harnessRoots(registered, session), volantFolder, artifactAt: (scope, real) => conversation.pageArtifactAt(scope, real), uploads: UPLOADS })),
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
@@ -1007,6 +1031,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
           return conversation.stop();
         }),
         release: async () => {
+          await intentGroups.close();
           await pluginHost.stop();
           pageConsole.close();
           services.close();

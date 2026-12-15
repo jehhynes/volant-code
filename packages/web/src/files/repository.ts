@@ -6,7 +6,7 @@ import { read as readRoute } from '../connection/call.js';
 import type { RequestDeps } from '../connection/request.js';
 import type { ChangesList, SearchData } from '@volant/shared/routes/changeRoutes';
 import type { Store } from '../shell/store.js';
-import { ALL_CHANGES, AUTO, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, rangeOf, rangeQuery, sameRange } from './repositoryModel.js';
+import { ALL_CHANGES, UNCOMMITTED, PEEKS_KEPT, errorOf, newReads, rangeOf, rangeQuery, sameRange } from './repositoryModel.js';
 import type { ChangeRange, TreeChoices, TreeReads } from './repositoryModel.js';
 import { ownerKey, targetKey } from './repoTarget.js';
 import type { RepoRoutes, RepoTarget } from './repoTarget.js';
@@ -20,11 +20,10 @@ export interface Repository {
   /** Bumped when the page leaves the conversation or the range changes, so a diff or file read for another range is dropped. */
   readonly rangeGen: number;
   /**
-   * What the list compares: while `auto`, the range the server chose for the list (Outgoing while the branch has commits its upstream lacks,
-   * else every change since the base), until the Changes tab picks another, which lasts until the page leaves the conversation.
+   * What the list compares: every change since the base, until the Changes tab picks another, which lasts until the page leaves the
+   * conversation (operator decision 2026-12-15, which replaced Outgoing while the branch had commits its upstream lacked).
    */
   readonly range: ChangeRange;
-  readonly auto: boolean;
   /** The base the browser's view compares against in place of the repository's, kept in the page alone; null for the repository's, and always in a work item, whose server keeps it. */
   readonly base: string | null;
   /** The list as last read, whether a read is on its way, and why the last one failed. */
@@ -88,7 +87,7 @@ export type SearchAnswer = { readonly found: SearchData } | { readonly error: st
 
 /** Adds the repository slice to the store and gives its selector and the reads that fill it. */
 export function repository(store: Store, deps: RepositoryDeps) {
-  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, auto: true, base: null, list: null, loading: false, error: null, reads: newReads(), switching: null });
+  const slice = store.own<'repository', Repository>('repository', { for: null, wt: null, rangeGen: 0, range: ALL_CHANGES, base: null, list: null, loading: false, error: null, reads: newReads(), switching: null });
   /** The browser's base, as each read sends it; nothing in a work item. */
   const based = (): { base?: string } => (slice.get().base === null ? {} : { base: slice.get().base! });
   const { routes } = deps;
@@ -132,7 +131,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     update({ loading: true });
 
-    const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, ...rangeQuery(slice.get().auto ? AUTO : slice.get().range, slice.get().base) });
+    const answered = await readRoute(deps.requests, routes.changes, at.key, { wt: at.wt, ...rangeQuery(slice.get().range, slice.get().base) });
 
     if (reading !== listReads) {
       return;
@@ -152,10 +151,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
     if ('value' in answered) {
       const list = answered.value;
-      // An automatic list shows the range the server chose for it, which a push or a commit can change.
-      const moved = slice.get().auto && !sameRange(rangeOf(list), slice.get().range) ? { range: rangeOf(list), rangeGen: slice.get().rangeGen + 1 } : {};
-
-      update({ error: null, list, ...moved, ...(sameRange(rangeOf(list), UNCOMMITTED) ? { reads: { ...slice.get().reads, uncommitted: list } } : {}) });
+      update({ error: null, list, ...(sameRange(rangeOf(list), UNCOMMITTED) ? { reads: { ...slice.get().reads, uncommitted: list } } : {}) });
       deps.listRead();
     } else {
       update({ error: errorOf(answered) });
@@ -230,7 +226,7 @@ export function repository(store: Store, deps: RepositoryDeps) {
       key === null
         ? [null, null, null, null]
         : await Promise.all([
-            wants.list ? readRoute(deps.requests, routes.changes, key, { wt, ...rangeQuery(AUTO, null) }) : null,
+            wants.list ? readRoute(deps.requests, routes.changes, key, { wt, ...rangeQuery(ALL_CHANGES, null) }) : null,
             wants.tree ? readRoute(deps.requests, routes.stack, key, { wt }) : null,
             wants.tree ? readRoute(deps.requests, routes.tree, key, { wt }) : null,
             wants.tree ? readRoute(deps.requests, routes.changes, key, { wt, from: UNCOMMITTED.from, to: UNCOMMITTED.to }) : null,
@@ -252,7 +248,6 @@ export function repository(store: Store, deps: RepositoryDeps) {
       wt,
       rangeGen: slice.get().rangeGen + 1,
       range: listed === null ? ALL_CHANGES : rangeOf(listed),
-      auto: true,
       base: null,
       list: listed,
       loading: false,
@@ -417,30 +412,14 @@ export function repository(store: Store, deps: RepositoryDeps) {
 
       stopSwitch();
       dropReads();
-      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, auto: true, base: null, list: null, loading: false, error: null, reads: newReads(), switching: null });
+      slice.set({ for: id, wt: target?.wt ?? null, rangeGen: slice.get().rangeGen + 1, range: ALL_CHANGES, base: null, list: null, loading: false, error: null, reads: newReads(), switching: null });
       return moved;
     },
 
     /** Compares another range, the operator's choice from now on: the list read for the one before is dropped, and so are the diff and file reads on their way. */
     setRange(range: ChangeRange): void {
       listReads++;
-      update({ range, auto: false, rangeGen: slice.get().rangeGen + 1, list: null, error: null });
-    },
-
-    /**
-     * The operator chose `range`: it stays when the server would choose another. When it is the range shown, an automatic list read on its
-     * way is dropped and the range read instead, since its answer could be another range; another range is read as it is set.
-     */
-    keepRange(range: ChangeRange): void {
-      if (!slice.get().auto) {
-        return;
-      }
-
-      update({ auto: false });
-
-      if (slice.get().loading && sameRange(range, slice.get().range)) {
-        void readList();
-      }
+      update({ range, rangeGen: slice.get().rangeGen + 1, list: null, error: null });
     },
 
     /**

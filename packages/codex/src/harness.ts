@@ -9,7 +9,7 @@ import { ThreadResume } from './app-server/threadResume.js';
 import type { ThreadResumePorts } from './app-server/threadResume.js';
 import { CodexStop } from './app-server/threadStop.js';
 import type { CodexStopPorts } from './app-server/threadStop.js';
-import { classifyCodex } from './triage/classifier.js';
+import { oneShotCodex } from './triage/oneShot.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
 import { CODEX_PROGRAM } from './program.js';
 import { CODEX_SETTINGS, codexOwnsModel, codexSettings } from './settings.js';
@@ -120,7 +120,7 @@ export interface CodexReadPorts {
  * a read of its sessions that keeps failing, `consoles` its sessions' Console terminals, `runners` what its runners are built from, and `conversation` the app-server connection and runner its conversation adapter reads threads
  * through; each part takes the runners from here.
  */
-export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime & Required<Pick<HarnessRuntime, 'classify'>> {
+export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'request' | 'close'>; codexHome: string; env: Record<string, string>; threads: ThreadResumePorts; stops: Omit<CodexStopPorts, 'consoles' | 'thread'>; reads: CodexReadPorts; consoles: CodexConsoles; runners: CodexRunnerPorts; conversation: Pick<CodexConversationDeps, 'appServer' | 'runner' | 'sessionByNativeId'>; titles: TitleReader }): HarnessRuntime & Required<Pick<HarnessRuntime, 'oneShot'>> {
   const { thread, launch, nodePath, volantFolder, trust, log } = deps.runners;
   const threads = new ThreadResume(deps.threads);
   const stops = new CodexStop({ ...deps.stops, consoles: deps.consoles, thread });
@@ -133,7 +133,7 @@ export function codexHarness(deps: { exec: Exec; appServer: Pick<AppServer, 'req
     // A session that is not a thread is read by nothing, so one still active has ended.
     observe: (sessions) => observeRunners([{ name: 'Codex app-server', runner: thread, sessions: sessions.filter(isThread) }], deps.reads.repeated),
     models: () => codexModels(deps.appServer, Date.now()),
-    classify: (input, settings) => classifyCodex({ ...input, launch: launch(), env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
+    oneShot: (input) => oneShotCodex({ ...input, launch: launch(), env: deps.env, configPath: join(deps.codexHome, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
     conversation: (ports) => new CodexConversationAdapter({ ...ports, ...deps.conversation }),
     start: (action) => thread.start(action),

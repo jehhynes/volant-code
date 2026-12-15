@@ -45,10 +45,13 @@ export const spawnExec: Exec = (file, args, options) =>
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    const timer = setTimeout(() => {
+    const end = (): void => {
       timedOut = true;
       child.kill();
-    }, options.timeoutMs);
+    };
+    const timer = setTimeout(end, options.timeoutMs);
+
+    options.signal?.aborted === true ? end() : options.signal?.addEventListener('abort', end, { once: true });
 
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => (stdout += chunk));
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => (stderr += chunk));

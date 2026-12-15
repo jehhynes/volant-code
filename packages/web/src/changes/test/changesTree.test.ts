@@ -591,7 +591,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
     await rendered();
-    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Ignore blank lines', 'Mark moved code', 'Show commit dates as committed', 'Refresh']);
+    expect([...fixture.root.querySelectorAll('.changes-more-menu .menu-row .title')].map((one) => one.textContent)).toEqual(['Hide viewed files', 'Wrap long lines', 'Collapse all', 'Expand all', 'Files', 'Intent', 'Auto', 'Split', 'Stacked', 'Ignore whitespace', 'Ignore blank lines', 'Mark moved code', 'Show commit dates as committed', 'Refresh']);
 
     fixture.root.querySelector<HTMLElement>('[data-action="changes-layout"][data-layout="stacked"]')!.click();
     await rendered();
@@ -1148,34 +1148,6 @@ describe('the Changes tree', () => {
       ['drop HNSW rebuild job', '4 h ago'],
       ['origin/201-exact-scan', 'ahead 1 · never fetched here'],
     ]);
-  });
-
-  it('keeps Outgoing when it is chosen while an automatic read that would switch to All changes is on its way', async () => {
-    let release: () => void = () => {};
-
-    const stack: StackData = { ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 0, unpushed: [C3], fetchedAt: null } };
-
-    fixture.stackAnswers = [stack, stack, stack];
-    fixture.changesAnswers.push({ ...LIST, from: 'upstream' });
-    await fixture.start();
-    await fixture.openTab();
-    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
-
-    // Pushed: the next automatic read answers All changes, held until Outgoing is chosen again.
-    fixture.changesAnswers.push({ ...LIST, from: 'base' });
-    fixture.changesGates.push(new Promise<void>((resolve) => (release = resolve)));
-    (await viewOption(fixture.root, 'changes-refresh')).click();
-    await rendered();
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-range"]')!.click();
-    await rendered();
-    fixture.root.querySelector<HTMLElement>('[data-action="range-outgoing"]')!.click();
-    await rendered();
-    release();
-    await fixture.flush();
-    await fixture.flush();
-
-    expect(fixture.listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=upstream&to=worktree');
-    expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
   });
 
   it("on a phone, names the files on Go to, with the lines atop its menu, and keeps the range on the bar", async () => {

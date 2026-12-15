@@ -4,6 +4,7 @@ import type { ChangesView } from './changes.js';
 import { useLayoutEffect } from 'preact/hooks';
 import { ChangesPane } from './changesPane.js';
 import type { ChangesSlice } from './changesSlice.js';
+import type { IntentsSlice } from './intents.js';
 import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts } from '../files/repositoryPane.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
@@ -39,7 +40,7 @@ export function changesStrip(view: () => ChangesView, open: () => void): StripKi
  * The Changes kind: its file in the address (`f`); `follow` runs before it opens or answers whether it shows, so both are of the work item the
  * page shows. Its pane is drawn anew for each conversation.
  */
-export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: () => void, openAsFallback: () => void, ports: PanePorts): TabKind {
+export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: () => void, openAsFallback: () => void, ports: PanePorts, intents?: IntentsSlice): TabKind {
   return {
     ...changesStrip(() => changes.tabView(), () => changes.openChanges(null)),
     id: 'diff',
@@ -56,7 +57,7 @@ export function changesKind(changes: ChangesSlice, ticks: ViewedTicks, follow: (
         useLayoutEffect(() => {
           if (!open) openAsFallback();
         }, [open]);
-        return <ChangesPane key={ownerOfKey(changes.repository.get().for) ?? ''} changes={changes} ticks={ticks} ports={ports} />;
+        return <ChangesPane key={ownerOfKey(changes.repository.get().for) ?? ''} changes={changes} ticks={ticks} ports={ports} intents={intents} />;
       },
       classes: () => ['diff-pane'],
     },

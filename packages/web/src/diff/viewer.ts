@@ -8,8 +8,8 @@ import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
 import { onThemeChange, themeTokens } from '../shell/appearance.js';
-import type { DiffData, FileData, MovedBlock } from '@volant/shared/routes/changeRoutes';
-import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, RowContent } from './types.js';
+import type { DiffData, FileData, IntentPart, MovedBlock } from '@volant/shared/routes/changeRoutes';
+import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, PartsMount, PartsMountOptions, RowContent } from './types.js';
 
 registerCustomTheme('vc-dark-2026', () => import('./themes/vc-dark-2026.json').then((module) => module.default as never));
 registerCustomTheme('vc-light-2026', () => import('./themes/vc-light-2026.json').then((module) => module.default as never));
@@ -765,6 +765,90 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
       themed.abort();
       unsubscribe();
       resize?.disconnect();
+      view.cleanUp();
+    },
+  };
+}
+
+/**
+ * Draws an intent's file parts into `host` as one view: each part from its patch alone, with its real line numbers and no unchanged lines to
+ * expand, and its notes as rows under their lines; a part with no patch, a binary file's, is a note.
+ */
+export function mountParts(host: HTMLElement, parts: readonly IntentPart[], mount: PartsMountOptions): PartsMount {
+  let layout = mount.layout;
+  let wrap = mount.wrap;
+  const row = (part: IntentPart): ChangesRowInput => ({ path: part.path, ...(part.from === undefined ? {} : { from: part.from }), status: 'M', additions: part.additions, deletions: part.deletions, binary: part.patch === null });
+  const items = parts.map((part): CodeViewDiffItem<undefined> | null => {
+    let fileDiff: FileDiffMetadata | undefined;
+
+    try {
+      fileDiff = part.patch === null ? undefined : processFile(part.patch, { isGitDiff: true, cacheKey: `part ${part.path} ${++lastVersion}` });
+    } catch {
+      fileDiff = undefined;
+    }
+
+    if (fileDiff === undefined) {
+      return syntheticItem(row(part), 'note', part.patch === null ? 'A binary file, or a rename with no changed line.' : "This part's patch could not be read.", 1, ++lastVersion);
+    }
+
+    kinds.set(fileDiff, { kind: 'diff', path: part.path });
+    return { id: part.path, type: 'diff', fileDiff, annotations: [...new Map(part.notes.map((note) => [`${note.side} ${note.line}`, { side: note.side, lineNumber: note.line }])).values()] };
+  });
+  const noteRow = (path: string, side: string, line: number): HTMLElement | undefined => {
+    const notes = parts.find((part) => part.path === path)?.notes.filter((note) => note.side === side && note.line === line) ?? [];
+
+    if (notes.length === 0) return undefined;
+    const box = document.createElement('div');
+
+    box.className = 'diff-move intent-note';
+
+    for (const note of notes) {
+      const said = mount.note(note, path);
+      const line = document.createElement('div');
+      const link = document.createElement('button');
+
+      link.type = 'button';
+      link.className = 'diff-move-link';
+      link.dataset.action = 'intent-note';
+      link.textContent = said.link;
+      link.addEventListener('click', said.go);
+      line.append(said.text, link);
+      box.append(line);
+    }
+
+    return box;
+  };
+  const optionsNow = (): CodeViewOptions<undefined, undefined> =>
+    ({
+      ...options(host, layout, wrap),
+      unsafeCSS: BACKGROUND_CSS + CHANGES_CSS,
+      renderAnnotation: (annotation: { side: 'additions' | 'deletions'; lineNumber: number }, fileDiff: FileDiffMetadata) => noteRow(kinds.get(fileDiff)?.path ?? '', annotation.side, annotation.lineNumber),
+      renderHeaderMetadata: (fileDiff: FileDiffMetadata) => mount.headerMeta?.(kinds.get(fileDiff)?.path ?? '') ?? null,
+      onPostRender: (node: HTMLElement, instance: { fileDiff?: FileDiffMetadata }) => node.setAttribute('data-vc-item', (instance.fileDiff === undefined ? undefined : kinds.get(instance.fileDiff)?.kind) ?? 'diff'),
+      onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }, context: { item: { id: string } }) => mount.onLine?.(context.item.id, props.annotationSide === 'deletions' ? 'old' : 'new', props.lineNumber),
+    }) as unknown as CodeViewOptions<undefined, undefined>;
+  const view = new CodeView<undefined, undefined>(optionsNow(), workers());
+  const themed = new AbortController();
+
+  onThemeChange(() => view.setOptions(optionsNow()), themed.signal);
+  keepAtTop(view);
+  view.setup(host);
+  view.setItems(items.filter((item): item is CodeViewDiffItem<undefined> => item !== null));
+
+  return {
+    select(path, side, start, end) {
+      view.scrollTo({ type: 'line', id: path, lineNumber: start, side, align: 'center', behavior: 'instant' });
+      view.setSelectedLines({ id: path, range: { start, end, side } });
+    },
+    scrollToFile(path) {
+      view.scrollTo({ type: 'item', id: path, align: 'start', behavior: 'instant' });
+    },
+    set(nextLayout, nextWrap) {
+      [layout, wrap] = [nextLayout, nextWrap];
+      view.setOptions(optionsNow());
+    },
+    dispose() {
+      themed.abort();
       view.cleanUp();
     },
   };

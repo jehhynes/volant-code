@@ -50,6 +50,18 @@ export function decodeViewedFile(row: Record<string, unknown>): [path: string, h
   return [text('viewedFiles', row, 'path'), text('viewedFiles', row, 'hash')];
 }
 
+/** A range's grouping by intent as stored: the model's raw answer, each class's block hashes, and who answered when, with which prompt. */
+export interface StoredGrouping {
+  at: number;
+  model: string;
+  prompt: string;
+  classes: Record<string, string[]>;
+  answer: unknown;
+}
+
+/** How many groupings each work item keeps per worktree; the oldest go. */
+const GROUPINGS_KEPT = 20;
+
 /** A work item's choice among its worktrees and what the operator last saw of each (`worktreeViews`). */
 export interface WorktreeView {
   /** The worktree the operator picked, by its path in the work item's list; null while the view follows the newest. */
@@ -115,6 +127,9 @@ export class PageStateQueries {
   readonly #pick: StatementSync;
   readonly #see: StatementSync;
   readonly #setBase: StatementSync;
+  readonly #grouping: StatementSync;
+  readonly #saveGrouping: StatementSync;
+  readonly #pruneGroupings: StatementSync;
 
   constructor(db: DatabaseSync) {
     this.#workItem = db.prepare('SELECT 1 FROM workItems WHERE id = ?');
@@ -134,6 +149,11 @@ export class PageStateQueries {
     this.#unpick = db.prepare('UPDATE worktreeViews SET picked = 0 WHERE workItemId = ? AND picked = 1');
     this.#pick = db.prepare('INSERT INTO worktreeViews (workItemId, path, picked) VALUES (?, ?, 1) ON CONFLICT (workItemId, path) DO UPDATE SET picked = 1');
     this.#see = db.prepare('INSERT INTO worktreeViews (workItemId, path, seenStamp) VALUES (?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET seenStamp = excluded.seenStamp');
+    this.#grouping = db.prepare('SELECT at, model, prompt, classes, answer FROM changeIntents WHERE workItemId = ? AND worktree = ? AND range = ?');
+    this.#saveGrouping = db.prepare(
+      'INSERT INTO changeIntents (workItemId, worktree, range, at, model, prompt, classes, answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (workItemId, worktree, range) DO UPDATE SET at = excluded.at, model = excluded.model, prompt = excluded.prompt, classes = excluded.classes, answer = excluded.answer',
+    );
+    this.#pruneGroupings = db.prepare(`DELETE FROM changeIntents WHERE workItemId = ?1 AND worktree = ?2 AND range NOT IN (SELECT range FROM changeIntents WHERE workItemId = ?1 AND worktree = ?2 ORDER BY at DESC LIMIT ${GROUPINGS_KEPT})`);
     this.#setBase = db.prepare('INSERT INTO worktreeViews (workItemId, path, baseOverride) VALUES (?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET baseOverride = excluded.baseOverride');
   }
 
@@ -258,5 +278,24 @@ export class PageStateQueries {
   /** Keeps a folder of the worktree at `root` for Explore to show; whether it was new. */
   addExplorerFolder(root: string, path: string, at: number): boolean {
     return Number(this.#addExplorerFolder.run(root, path, at).changes) > 0;
+  }
+
+  /** A work item's grouping of a range in a worktree, or null; a row no reader can parse reads as none. */
+  grouping(workItemId: number, worktree: string, range: string): StoredGrouping | null {
+    const row = this.#grouping.get(workItemId, worktree, range);
+
+    try {
+      return row === undefined ? null : { at: Number(row['at']), model: text('changeIntents', row, 'model'), prompt: text('changeIntents', row, 'prompt'), classes: JSON.parse(text('changeIntents', row, 'classes')), answer: JSON.parse(text('changeIntents', row, 'answer')) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Keeps a range's grouping, replacing the one before, and the newest {@link GROUPINGS_KEPT} per worktree; none for a work item no longer stored. */
+  setGrouping(workItemId: number, worktree: string, range: string, grouping: StoredGrouping): void {
+    if (this.#workItem.get(workItemId) !== undefined) {
+      this.#saveGrouping.run(workItemId, worktree, range, grouping.at, grouping.model, grouping.prompt, JSON.stringify(grouping.classes), JSON.stringify(grouping.answer));
+      this.#pruneGroupings.run(workItemId, worktree);
+    }
   }
 }

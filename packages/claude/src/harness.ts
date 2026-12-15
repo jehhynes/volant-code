@@ -11,7 +11,7 @@ import { ClaudeSignals } from './sessions/signals.js';
 import type { ClaudeSignalPorts } from './sessions/signals.js';
 import { MarkerWatch } from './hooks/markerWatch.js';
 import type { MarkerWatchPorts } from './hooks/markerWatch.js';
-import { classify } from './triage/classifier.js';
+import { oneShot } from './triage/oneShot.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_PROGRAM } from './program.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel, claudeSettings } from './settings.js';
@@ -112,7 +112,7 @@ export async function claudeReconcile(sessions: Session[], runner: Pick<SessionR
 }
 
 /** Claude Code as a harness, which also reads its hook markers when asked, as its own timer and watch do once `open` starts them. */
-export interface ClaudeHarness extends Omit<HarnessRuntime, 'classify'>, Required<Pick<HarnessRuntime, 'classify'>> {
+export interface ClaudeHarness extends Omit<HarnessRuntime, 'oneShot'>, Required<Pick<HarnessRuntime, 'oneShot'>> {
   readMarkers(): void;
   open(): void;
 }
@@ -209,7 +209,7 @@ export function claudeHarness(deps: {
     readMarkers: () => signals.read(),
     titles,
     models: async () => claudeCatalog(Date.now()),
-    classify: (input, settings) => classify({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
+    oneShot: (input) => oneShot({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
       return new ClaudeConversationAdapter({ ...ports, transcripts, claudeConfig: deps.conversation.claudeConfig, claudeUsage: usage, structured: { sessions: streams, input }, terminalPermissions: permissions }, changed);

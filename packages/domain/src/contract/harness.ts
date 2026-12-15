@@ -171,7 +171,7 @@ export interface HarnessDeclaration extends Omit<HarnessDescriptor, 'id'> {
   program: HarnessProgram;
   /** The model provider its own sign-in serves, such as `anthropic`; another company's models it serves through a configured endpoint are hidden by default. */
   ownProvider?: string;
-  /** Why triage cannot run in it, for a harness without `classify`: settings refuse it as triage's harness and the triage runner fails with it. */
+  /** Why triage cannot run in it, for a harness without `oneShot`: settings refuse it as triage's harness, and triage and grouping by intent fail with it. */
   noTriage?: string;
 }
 
@@ -249,8 +249,8 @@ export interface HarnessKind extends HarnessDeclaration {
    * cannot be read.
    */
   models(values: HarnessValues): Promise<HarnessModels>;
-  /** Triage in its CLI; absent for a harness that does not triage, whose declaration says why (`noTriage`). */
-  classify?(input: ClassifyInput, settings: HarnessValues): Promise<ClassifyResult>;
+  /** One model call in its CLI with the caller's prompt and answer schema, as triage makes; absent for a harness with none, whose declaration says why (`noTriage`). */
+  oneShot?(input: OneShotInput, settings: HarnessValues): Promise<OneShotResult>;
   /** Its choices for a new session in `mode`, with `newUuid` for the IDs it picks; no side effect. */
   prepare(settings: HarnessValues, newUuid: () => string, mode: SessionMode): SessionLaunch;
   /**
@@ -281,22 +281,27 @@ export interface HarnessKind extends HarnessDeclaration {
   contextWindow(model: string): Promise<number | null>;
 }
 
-export interface ClassifyInput {
-  /** The triage playbook's body with the choices rendered in (core `triagePrompt`). */
+/** A one-shot call: no tools, settings, project instructions or saved transcript. */
+export interface OneShotInput {
   systemPrompt: string;
-  choices: PlaybookChoice[];
-  /** Whether the triage playbook rates immediacy and severity; without it, the schema has neither field. */
-  rates: boolean;
-  /** The anchor ids the context tags, such as `ticket`, `pr` and `c1`, one of which triage returns as the focus. */
-  focusIds: string[];
-  context: string;
+  /** The user message, sent on stdin. */
+  message: string;
+  /** The answer's JSON schema; Codex's strict mode gets every top-level property required. */
+  schema: { properties: Record<string, unknown>; required?: string[] } & Record<string, unknown>;
   model: string | null;
   /** The effort the model takes, or null for none. */
   effort: string | null;
   timeoutSeconds: number;
   /** A directory with no project instructions, such as the Volant Code folder. */
   cwd: string;
+  /** What the call is for, as its failures name it, such as `triage`. */
+  task: string;
+  /** Ends the call early, as a timeout does. */
+  signal?: AbortSignal;
 }
+
+/** The answer as the schema shaped it, unchecked, or why there is none. */
+export type OneShotResult = { value: unknown } | { error: string };
 
 export type ClassifyResult = { playbook: string; immediacy: Immediacy | null; severity: Severity | null; focus: string | null } | { error: string };
 
@@ -531,6 +536,8 @@ export interface ExecOptions {
   env?: Record<string, string>;
   /** `env` is the whole environment, not added to the server's, so a variable it leaves out is not set. */
   replaceEnv?: true;
+  /** Ends the process, reported as a timeout. */
+  signal?: AbortSignal;
 }
 
 /** Runs a CLI without a shell, so a prompt's leading slash command reaches it unchanged. */

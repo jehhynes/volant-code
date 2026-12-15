@@ -415,7 +415,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
 
     /** A range chosen in the range menu: the operator's choice from now on, even the range shown already. */
     chooseRange(range: ChangeRange, pinned: boolean): void {
-      repository.keepRange(range);
       closeFlyout(pinned);
       update({ focusPath: null });
       setRange(range);
@@ -441,7 +440,6 @@ export function changesSlice(store: Store, deps: ChangesDeps) {
       update({ focusPath: null });
       const chosen = sameRange(range, UNCOMMITTED) ? UNCOMMITTED : sameRange(range, ALL_CHANGES) ? ALL_CHANGES : range;
 
-      repository.keepRange(chosen);
       setRange(chosen);
       openChanges(null);
     },

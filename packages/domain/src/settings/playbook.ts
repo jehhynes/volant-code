@@ -43,6 +43,8 @@ export interface TaskPlaybook extends PlaybookBase {
   returnOf: string[];
   /** The page its focus must be on; null lets triage choose any page or comment. */
   focus: FocusPage | null;
+  /** Groups the work item's changes by intent when it enters Ready for review (`groupChanges`); left out while off, the default. */
+  groupChanges?: true;
 }
 
 /** A source's classifier instructions, never chosen for work. */
@@ -66,7 +68,7 @@ export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { erro
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 /** The key that names an entry's project, settings' `PROJECT_ENTRY_KEY`. */
 const PROJECT_KEY_FIELD = 'projectKey';
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus', 'groupChanges'];
 // `projectKey` is checked with the file's other entries (`parseSettings`).
 const KEYS = ['description', 'kind', 'rates', 'template', PROJECT_KEY_FIELD, ...TASK_KEYS];
 
@@ -122,7 +124,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { error: 'model must be a model ID or {"follow": family}.', key: 'model' };
   }
 
-  const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => [key, flag(value, key)]));
+  const flags = Object.fromEntries(['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'groupChanges'].map((key) => [key, flag(value, key)]));
   const lists = Object.fromEntries(['reports', 'returnOf'].map((key) => [key, list(value, key)]));
   const invalid = [...Object.values(strings), ...Object.values(flags), ...Object.values(lists)].find((field) => field !== null && typeof field === 'object' && 'error' in field);
 
@@ -136,7 +138,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
   const permissionMode = strings['permissionMode'] as string | null;
   const focus = strings['focus'] as string | null;
   const template = (strings['template'] as string | null) ?? '';
-  const [autoStart, requiresWorktree, rates, approvalSends] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean];
+  const [autoStart, requiresWorktree, rates, approvalSends, groupChanges] = ['autoStart', 'requiresWorktree', 'rates', 'approvalSends', 'groupChanges'].map((key) => flags[key] as boolean) as [boolean, boolean, boolean, boolean, boolean];
   const reports = lists['reports'] as string[];
 
   if (description === null || description === '') {
@@ -240,6 +242,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
       approvalSends,
       returnOf,
       focus: focus as FocusPage | null,
+      ...(groupChanges ? { groupChanges: true as const } : {}),
       template,
     },
   };

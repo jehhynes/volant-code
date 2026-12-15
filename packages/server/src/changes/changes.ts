@@ -50,8 +50,7 @@ export interface ChangeRow {
 
 /**
  * What a list compares: from the merge base (`base`), where the upstream parted (`upstream`), HEAD or a commit since the base, to disk
- * (`worktree`), HEAD or a commit since the base; `auto`, which the page's list asks for until the operator chooses, is `upstream` while the
- * branch has commits its upstream lacks, else `base`.
+ * (`worktree`), HEAD or a commit since the base.
  */
 export interface ChangeRange {
   from: string;
@@ -78,7 +77,7 @@ export interface ChangesView {
   /** The merge base, or null when the worktree shares no history with `origin/HEAD`, `origin/main` or `origin/master`: `base` then means HEAD. */
   base: string | null;
   head: string;
-  /** The range the rows compare, as the page asked for it, with `auto` resolved to `upstream` or `base`. */
+  /** The range the rows compare, as the page asked for it. */
   from: string;
   to: string;
   /** The commit the rows compare from: the merge base, where the upstream parted, HEAD or the range's commit. */
@@ -379,19 +378,19 @@ export function parseRaw(output: Buffer): Map<string, string> {
 }
 
 /**
- * The routes' `from` and `to`: from `base` (none), `upstream`, `auto`, `HEAD` or a commit's full ID, to `worktree` (none), `HEAD`, which
- * follows new commits, or a commit's; from `upstream`, `auto` or HEAD only to disk, and never a range from a point to itself. Null for anything
+ * The routes' `from` and `to`: from `base` (none), `upstream`, `HEAD` or a commit's full ID, to `worktree` (none), `HEAD`, which
+ * follows new commits, or a commit's; from `upstream` or HEAD only to disk, and never a range from a point to itself. Null for anything
  * else. Whether a commit is one since the base is checked when the changes are read.
  */
 export function parseRange(from: unknown, to: unknown): ChangeRange | null {
   const start = from ?? 'base';
   const end = to ?? 'worktree';
 
-  if (typeof start !== 'string' || typeof end !== 'string' || !(start === 'base' || start === 'upstream' || start === 'auto' || start === 'HEAD' || SHA.test(start)) || !(end === 'worktree' || end === 'HEAD' || SHA.test(end))) {
+  if (typeof start !== 'string' || typeof end !== 'string' || !(start === 'base' || start === 'upstream' || start === 'HEAD' || SHA.test(start)) || !(end === 'worktree' || end === 'HEAD' || SHA.test(end))) {
     return null;
   }
 
-  return start === end || ((start === 'HEAD' || start === 'upstream' || start === 'auto') && end !== 'worktree') ? null : { from: start, to: end };
+  return start === end || ((start === 'HEAD' || start === 'upstream') && end !== 'worktree') ? null : { from: start, to: end };
 }
 
 export const NO_UPSTREAM = 'This branch has no upstream now.';
@@ -462,15 +461,12 @@ export async function readChanges(
   const resolved = await resolveBase(root, table, bases, git);
   const base = resolved.mergeBase;
   const upstream = resolveUpstream(table, resolved);
-  const parted = range.from === 'upstream' || range.from === 'auto' ? await partedAt(root, upstream, base, head, git) : null;
+  const parted = range.from === 'upstream' ? await partedAt(root, upstream, base, head, git) : null;
 
-  // Outgoing needs an upstream, or a branch that has none yet; `auto` is Outgoing only while the branch has commits its upstream lacks, and a
-  // base resolves, so a clone without one shows every change.
+  // Outgoing needs an upstream, or a branch that has none yet.
   if (range.from === 'upstream' && parted === null) {
     return { error: NO_UPSTREAM, stale: true };
   }
-
-  const point = range.from === 'auto' ? (base !== null && parted !== null && parted !== head ? 'upstream' : 'base') : range.from;
 
   // A commit the range names must be one since the base, or a range's start the first parent of one, so only this branch's commits are read.
   // Every commit since the base counts, not only those the menu lists, so a commit chosen before more were made is still found.
@@ -478,7 +474,7 @@ export async function readChanges(
   // A range that names a commit is checked before git reads anything at it; any other is read while the commits are.
   const named = SHA.test(range.from) || SHA.test(range.to);
   const checked = named ? await commitsRead : null;
-  const ref = point === 'HEAD' ? head : point === 'base' ? (base ?? head) : point === 'upstream' ? parted! : point;
+  const ref = range.from === 'HEAD' ? head : range.from === 'base' ? (base ?? head) : range.from === 'upstream' ? parted! : range.from;
   const to = range.to === 'worktree' ? null : range.to === 'HEAD' ? head : range.to;
   const stale = ([log, listed]: Awaited<typeof commitsRead>): { error: string; stale?: true } | null => {
     if (log === null || (typeof listed !== 'string' && listed.code !== 0)) {
@@ -638,7 +634,7 @@ export async function readChanges(
     view: {
       base,
       head,
-      from: point,
+      from: range.from,
       to: range.to,
       start: ref,
       baseRef: { ref: resolved.ref, source: resolved.source, ...(resolved.missing === undefined ? {} : { missing: resolved.missing }), repository: resolved.repository },
@@ -843,6 +839,8 @@ export interface PageChangesDeps {
   viewedChanged?(workItemId: number, from: string, payload: { worktree: string; path: string; hash: string; viewed: boolean; range: string }): void;
   /** The ignored folders Explore shows for a scope (`explorerFolders`), whose files the file view reads too; without it, none. */
   folders?(scope: TabsTarget): Promise<string[]>;
+  /** A work item's stored grouping by intent of the range read, for the Changes tab's dot (`IntentGroups.summary`). */
+  grouped?(workItemId: number, folder: string, read: WorktreeChanges): { intents: number; high: number } | undefined;
 }
 
 /** The server's `file` answer: a file read whole, on disk or at the base, for the page's file view. */
@@ -1146,8 +1144,7 @@ export class PageChanges {
     const kept = this.#reads.get(scope.cache);
     const asked = `${range.from} ${range.to}`;
 
-    // A list read with `auto` answers a read of the range it resolved to.
-    if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === scope.folder && kept.workItemId === scope.workItemId && kept.bases === basesKey(bases) && (kept.range === asked || kept.range === `auto ${range.to}`)) {
+    if (kept !== undefined && kept.scopeGen === scope.scopeGen && kept.cwd === scope.folder && kept.workItemId === scope.workItemId && kept.bases === basesKey(bases) && kept.range === asked) {
       const read = await kept.read;
       const same = !('error' in read) && `${read.view.from} ${read.view.to}` === asked;
       const value = same && (await stillHolds(read as WorktreeChanges, rows(read as WorktreeChanges), this.deps.git ?? nodeGit)) ? await use(read as WorktreeChanges, true) : null;
@@ -1203,7 +1200,8 @@ export class PageChanges {
 
     const ticks = scope.workItemId === null || scope.tickKey === null ? null : (this.deps.viewed?.list(scope.workItemId, scope.tickKey, read.tickRange) ?? new Map<string, string>());
     const rows = ticks === null ? read.view.rows : read.view.rows.map((row) => ({ ...row, viewed: row.hash !== 'unreadable' && ticks.get(row.path) === row.hash }));
-    const body = { scopeGen: scope.scopeGen, ...read.view, rows };
+    const grouped = scope.workItemId === null ? undefined : this.deps.grouped?.(scope.workItemId, scope.folder, read);
+    const body = { scopeGen: scope.scopeGen, ...read.view, rows, ...(grouped === undefined ? {} : { grouped }) };
 
     return { status: 200, body, etag: etagOf(body) };
   }

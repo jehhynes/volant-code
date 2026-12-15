@@ -7,7 +7,7 @@ import type { Settings } from '@volant/domain/settings/settings';
 import type { Registry } from '@volant/shared/registry';
 import { nothingNew } from '@volant/domain/transitions/triage';
 import { harnessValues } from '@volant/domain/harnesses/harness';
-import { triageChoice } from '@volant/domain/harnesses/classifier';
+import { classifierPrompt, classifierSchema, triageChoice, validateClassification } from '@volant/domain/harnesses/classifier';
 import { resolveChoice } from '@volant/domain/harnesses/models';
 import { modelLayers } from '@volant/domain/transitions/sessionStart';
 import type { SourcesService } from '../sources/service.js';
@@ -15,7 +15,7 @@ import type { SourcesService } from '../sources/service.js';
 /** What running a triage reaches. */
 export interface TriageRunnerDeps {
   sources: Pick<SourcesService, 'source'>;
-  harnesses: Pick<Registry<HarnessDeclaration & Pick<HarnessKind, 'classify'>>, 'get' | 'all'>;
+  harnesses: Pick<Registry<HarnessDeclaration & Pick<HarnessKind, 'oneShot'>>, 'get' | 'all'>;
   settings(): Pick<Settings, 'models' | 'harnesses' | 'triage'>;
   /** Each harness's status: triage, which no one watches, runs only in a Ready harness, after one still Checking gets its result. */
   detection: Pick<HarnessDetection, 'settled' | 'status' | 'reason' | 'modelList'>;
@@ -98,16 +98,16 @@ export class TriageRunner {
     // the settle may have filled in its model (seedModel).
     const choice = resolveChoice(harness, [preference, ...modelLayers(deps.settings(), null, 'task', harness, kind?.settings)], deps.detection.modelList(harness));
     const runs = 'error' in choice ? null : choice;
+    const focusIds = (context.anchors ?? []).map((anchor) => anchor.id);
     const input = {
-      systemPrompt: action.systemPrompt,
-      choices: action.choices,
-      rates: action.rates,
-      focusIds: (context.anchors ?? []).map((anchor) => anchor.id),
-      context: text,
+      systemPrompt: classifierPrompt(action.systemPrompt, focusIds.length > 0),
+      message: text,
+      schema: classifierSchema({ choices: action.choices, focusIds, rates: action.rates }),
       model: runs?.launched ?? null,
       effort: runs?.effort ?? null,
       timeoutSeconds: Math.ceil(leftMs / 1000),
       cwd: deps.cwd,
+      task: 'triage',
     };
     const unready = kind === undefined || deps.detection.status(harness) === 'ready' ? null : deps.detection.reason(harness);
     const refusal = unready ?? ('error' in choice ? choice.error : null);
@@ -115,13 +115,13 @@ export class TriageRunner {
       ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
       : kind === undefined
         ? Promise.resolve({ error: `Triage needs a harness, and ${harness} is not one. Change ${deps.settings().triage.harness === '' ? 'Settings › Models and harnesses › Default model and harness' : 'Settings › Triage › Model and harness'}.` })
-        : kind.classify === undefined
+        : kind.oneShot === undefined
           ? Promise.resolve({ error: `Triage cannot run: ${kind.noTriage ?? `${kind.label} does not triage.`} Change Settings › Triage › Model and harness.` })
           : refusal !== null
             ? Promise.resolve({ error: `Triage cannot run: ${refusal}` })
             : leftMs <= 0
               ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds.` })
-              : kind.classify(input, harnessValues(deps.settings().harnesses, harness));
+              : kind.oneShot(input, harnessValues(deps.settings().harnesses, harness)).then((answer) => ('error' in answer ? answer : validateClassification(answer.value, action.choices, action.rates, focusIds, kind.label)));
     const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
     deps.send(

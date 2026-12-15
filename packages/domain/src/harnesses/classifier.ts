@@ -1,6 +1,6 @@
 import { IMMEDIACIES, SEVERITIES } from '../model.js';
 import type { Immediacy, Severity, Harness } from '../model.js';
-import type { ClassifyInput, ClassifyResult, HarnessDeclarations } from '../contract/harness.js';
+import type { ClassifyResult, HarnessDeclarations } from '../contract/harness.js';
 import type { TriageChoice } from '../transitions/triage.js';
 import type { Settings } from '../settings/settings.js';
 import { modelRefOf } from '@volant/shared/models';
@@ -36,7 +36,8 @@ export function classifierPrompt(systemPrompt: string, focus: boolean): string {
   ].join('\n');
 }
 
-export function classifierSchema(input: Pick<ClassifyInput, 'choices' | 'focusIds' | 'rates'>) {
+/** The triage answer's schema: `focusIds` are the anchor ids the context tags; without `rates`, it has no immediacy or severity. */
+export function classifierSchema(input: { choices: readonly TriageChoice[]; focusIds: string[]; rates: boolean }) {
   return {
     type: 'object',
     properties: {

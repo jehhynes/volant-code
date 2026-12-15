@@ -62,7 +62,7 @@ export interface ChangesList {
   readonly head: string;
   /**
    * The range the rows compare, as asked for with `from` and `to`: `base`, `upstream`, `HEAD` or a commit's ID, to `worktree`, `HEAD` or a
-   * commit's ID; `auto` is answered as the point it chose, `upstream` or `base`.
+   * commit's ID.
    */
   readonly from: string;
   readonly to: string;
@@ -78,6 +78,8 @@ export interface ChangesList {
   readonly stages: Record<ChangeStage, number>;
   readonly shown: number;
   readonly total: number;
+  /** The range's stored grouping by intent, as the Changes tab's dot names it; left out with none. */
+  readonly grouped?: { readonly intents: number; readonly high: number };
 }
 
 /** The `diff` answer: git's patch from the base to disk and both whole sides, null where the file has none or the server left it out. */
@@ -194,7 +196,7 @@ export interface SearchData {
   readonly more: boolean;
 }
 
-export const RANGE_EXPECTED = 'Expected from base, upstream, auto, HEAD or a commit, and to worktree or a commit.';
+export const RANGE_EXPECTED = 'Expected from base, upstream, HEAD or a commit, and to worktree or a commit.';
 
 export const BASE_QUERY_EXPECTED = 'Expected base as a branch git names, such as origin/develop.';
 
@@ -257,6 +259,7 @@ export const CHANGES: Route<Range & Worktree, ChangesList, 'GET'> = {
     stages: viewOf<ChangesList['stages']>({ committed: numberSchema, staged: numberSchema, working: numberSchema, untracked: numberSchema }),
     shown: numberSchema,
     total: numberSchema,
+    grouped: absentOr(viewOf<NonNullable<ChangesList['grouped']>>({ intents: numberSchema, high: numberSchema })),
   }),
   access: page,
   timeoutMs: READ_MS,
@@ -435,6 +438,104 @@ export const MARK_VIEWED: Route<ViewedTick, { path: string; hash: string; viewed
   path: `${PAGE_COMMAND_PATH}viewed`,
   input: expecting(VIEWED_EXPECTED, viewedSchema),
   response: objectOf<{ path: string; hash: string; viewed: boolean }>({ path: text, hash: text, viewed: booleanSchema }),
+  access: page,
+  timeoutMs: COMMAND_MS,
+};
+
+/** An intent's risk as the model rated it; null for a Medium or High whose evidence names none of its own changes (Not rated). */
+export type IntentRisk = 'low' | 'medium' | 'high' | null;
+
+/** Lines of a file part's diff, on the side its numbers count. */
+export interface IntentLines {
+  readonly path: string;
+  readonly side: 'additions' | 'deletions';
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * A row under a line of a file part: another intent's change next to the part's lines (`next`), which the part's diff leaves out, or another
+ * intent the change above also serves (`also`). `intent` is that intent's ID (0 for Not grouped); `start` and `end` are the other change's lines.
+ */
+export interface IntentNote {
+  readonly kind: 'next' | 'also';
+  readonly side: 'additions' | 'deletions';
+  readonly line: number;
+  readonly intent: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+/** One file's changes in one intent: a patch of them alone with their real line numbers, which part of the file's parts it is, and its notes. */
+export interface IntentPart {
+  readonly path: string;
+  readonly from?: string;
+  /** git's patch of the part's changes, or null for a binary file. */
+  readonly patch: string | null;
+  readonly additions: number;
+  readonly deletions: number;
+  readonly at: number;
+  readonly of: number;
+  readonly notes: readonly IntentNote[];
+}
+
+/** An intent of a grouping, in reading order; ID 0 is Not grouped, the changes no answer placed. Its texts are the model's. */
+export interface Intent {
+  readonly id: number;
+  readonly title: string;
+  readonly summary: string;
+  readonly risk: IntentRisk;
+  readonly invariant: string;
+  /** The lines the invariant is about. */
+  readonly evidence: readonly IntentLines[];
+  /** Changes another intent shows that also serve this one, each with that intent's ID. */
+  readonly also: readonly (IntentLines & { readonly intent: number })[];
+  readonly blocks: number;
+  readonly parts: readonly IntentPart[];
+}
+
+/** A range's grouping by intent, read on every device: who grouped it when, its intents, and the changes that came since and wait Not grouped. */
+export interface Grouping {
+  readonly at: number;
+  /** The model that grouped it, as its harness names it; empty when the range had one change, which needs no call. */
+  readonly model: string;
+  readonly intents: readonly Intent[];
+  readonly notGrouped: number;
+}
+
+/** `GET intents`: the range's change count, its grouping, a grouping on its way and why the last one failed. */
+export interface IntentsView {
+  readonly blocks: number;
+  readonly grouping: Grouping | null;
+  readonly running: { readonly since: number; readonly model: string } | null;
+  readonly error: string | null;
+}
+
+export const INTENTS_EXPECTED = 'Expected wt, from and to as for the changes, and act group or cancel.';
+
+const intentsView = viewOf<IntentsView>({
+  blocks: numberSchema,
+  grouping: nullOr(viewOf<Grouping>({ at: numberSchema, model: text, notGrouped: numberSchema, intents: arrayOf(viewOf<Intent>({ id: numberSchema, title: text, summary: text, invariant: text, blocks: numberSchema, risk: nullOr(oneOf('low', 'medium', 'high')), evidence: arrayOf(viewOf<IntentLines>({ path: text, side: oneOf('additions', 'deletions'), start: numberSchema, end: numberSchema })), also: arrayOf(viewOf<IntentLines & { intent: number }>({ path: text, start: numberSchema, end: numberSchema, intent: numberSchema })), parts: arrayOf(viewOf<IntentPart>({ path: text, patch: nullOr(text), at: numberSchema, of: numberSchema, notes: arrayOf(viewOf<IntentNote>({ kind: oneOf('next', 'also'), side: oneOf('additions', 'deletions'), line: numberSchema, intent: numberSchema })) })) })) })),
+  running: nullOr(viewOf<NonNullable<IntentsView['running']>>({ since: numberSchema, model: text })),
+  error: nullOr(text),
+});
+
+/** `GET intents`: the range's grouping by intent, read again from git so new changes wait Not grouped. */
+export const INTENTS: Route<Range & Worktree, IntentsView, 'GET'> = {
+  method: 'GET',
+  path: `${PAGE_COMMAND_PATH}intents`,
+  input: expecting(INTENTS_EXPECTED, objectOf<Range & Worktree>({ from: optionalText, to: optionalText, wt: text })),
+  response: intentsView,
+  access: page,
+  timeoutMs: READ_MS,
+};
+
+/** `POST intents-group`: groups the range by intent, or cancels its grouping; the answer comes at once, and the `intents` event says when it ends. */
+export const GROUP_INTENTS: Route<Range & Worktree & { act: 'group' | 'cancel' }, IntentsView> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}intents-group`,
+  input: expecting(INTENTS_EXPECTED, objectOf<Range & Worktree & { act: 'group' | 'cancel' }>({ from: optionalText, to: optionalText, wt: text, act: oneOf('group', 'cancel') })),
+  response: intentsView,
   access: page,
   timeoutMs: COMMAND_MS,
 };

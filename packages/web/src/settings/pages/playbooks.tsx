@@ -22,6 +22,8 @@ interface TaskPlaybookFields {
   speed: string | null;
   reports: string[];
   approvalSends: boolean;
+  /** Groups the work item's changes by intent when it enters Ready for review. */
+  groupChanges: boolean;
   returnOf: string[];
   template: string;
   harness: string | null;
@@ -46,7 +48,7 @@ interface UnknownKindPlaybookFields {
 
 export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | UnknownKindPlaybookFields;
 
-export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, returnOf: [], template: '', harness: null, focus: null };
+export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, groupChanges: false, returnOf: [], template: '', harness: null, focus: null };
 
 /** The New playbook page's namespace, name and playbook. */
 export interface NewPlaybook {
@@ -93,6 +95,7 @@ function playbookJson(playbook: PlaybookFields): JsonObject {
     speed: playbook.speed,
     reports: [...playbook.reports],
     approvalSends: playbook.approvalSends,
+    groupChanges: playbook.groupChanges,
     returnOf: [...playbook.returnOf],
     focus: playbook.focus,
     harness: playbook.harness,
@@ -119,6 +122,7 @@ function playbookEntry(playbook: PlaybookFields): JsonObject {
     requiresWorktree: playbook.requiresWorktree,
     ...(playbook.reports.length ? { reports: [...playbook.reports] } : {}),
     ...(playbook.approvalSends ? { approvalSends: true } : {}),
+    ...(playbook.groupChanges ? { groupChanges: true } : {}),
     ...(playbook.returnOf.length ? { returnOf: [...playbook.returnOf] } : {}),
     ...(playbook.focus === null ? {} : { focus: playbook.focus }),
     ...(playbook.harness === null ? {} : { harness: playbook.harness }),
@@ -164,6 +168,7 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     case 'autoStart':
     case 'requiresWorktree':
     case 'approvalSends':
+    case 'groupChanges':
       return { ...playbook, [key]: checked };
     case 'harness':
     case 'focus':
@@ -256,7 +261,7 @@ function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
 }
 
 /** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
-const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
+const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'groupChanges', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
 
 /**
  * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
@@ -341,6 +346,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     speed: textOf('speed'),
     reports: list('reports'),
     approvalSends: flag('approvalSends'),
+    groupChanges: flag('groupChanges'),
     returnOf: list('returnOf'),
     template: textOf('template') ?? '',
     harness: textOf('harness'),
@@ -408,6 +414,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
     fields.push({ path: 'approvalSends', label: 'Approve publishes', kind: 'boolean', help: APPROVAL_SENDS_HELP });
   }
 
+  fields.push({ path: 'groupChanges', label: 'Group changes when ready for review', kind: 'boolean', help: "When a work item on this playbook enters Ready for review, its changes are grouped by intent in the background with Settings › Triage's model, once, unless already grouped." });
   fields.push({ path: 'model', label: 'Model and harness', kind: 'model', help: 'The harness this playbook’s sessions run in, and its model, effort and speed. Each part left unset takes the harness and its choice in Models and harnesses.', companions: { harness: 'harness', effort: 'effort', speed: 'speed' } });
   // The selector's companions, which carry their errors to it.
   fields.push(...(['harness', 'effort', 'speed'] as const).map((path): Field => ({ path, label: path, kind: 'text', help: '' })));
@@ -651,6 +658,7 @@ function playbookPageSections(state: EditorState, playbook: PlaybookFields): Sec
   return [
     { heading: 'About', fields: of('description') },
     { heading: 'Start', fields: of('autoStart', 'requiresWorktree') },
+    { heading: 'Review', fields: of('groupChanges') },
     { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends') },
     { heading: 'Run as', fields: of('model', 'harness', 'effort', 'speed', 'permissionMode') },
     { heading: 'Prompt', fields: of('template') },
