@@ -98,6 +98,13 @@ describe("Claude's runner for both modes", () => {
     expect(await able.claude.leftovers([{ pid: 900, created: '7' }])).toEqual([{ pid: 900, created: '7' }]);
   });
 
+  it("reads a structured session's attached terminals and its turn end, not its pipe stamps, which Volant Code's own `initialize` writes", async () => {
+    const { claude } = dispatcher({ heldActivity: async () => ({ clients: 1, lastInputAt: 5, lastOutputAt: 6 }) }, [session({ stateAt: 3 }), terminalSession]);
+
+    expect(await claude.heldActivity('s1')).toEqual({ clients: 1, lastInputAt: null, lastOutputAt: 3 });
+    expect(await claude.heldActivity('s2')).toEqual({ clients: 1, lastInputAt: 5, lastOutputAt: 6 });
+  });
+
   it("interrupts a structured leg's turn and queued messages before its stop, but not a terminal leg's, a tree's or one with no launch (§6 Stop)", async () => {
     const { claude, runner, input } = dispatcher();
     let interrupted: () => void = () => {};

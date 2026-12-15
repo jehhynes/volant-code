@@ -741,6 +741,16 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session({ state: 'idle' })])).toMatchObject({ idle: ['vc-1'], idleSince: { 'vc-1': 5_000 } });
   });
 
+  it("measures a structured session idle from its turn end, not the pipe stamps of Volant Code's own `initialize`", async () => {
+    clock = CODE_MODE_IDLE_MS + 10_000;
+    holder.entries = [{ ...entry('vc-1'), lastInputAt: clock - 1_000, lastOutputAt: clock - 1_000 }];
+    const structured = (patch: Partial<Session>) => session({ harnessRecord: heldRecord(false, 'structured'), ...patch });
+
+    expect(await runner({ structuredQuiet: () => true }).observe([structured({ state: 'idle', stateAt: 5_000 })])).toMatchObject({ idle: ['vc-1'], idleSince: { 'vc-1': 5_000 } });
+    // A running turn's output is activity.
+    expect(await runner({ structuredQuiet: () => true }).observe([structured({ state: 'running', stateAt: 5_000 })])).toMatchObject({ idle: [], idleSince: { 'vc-1': clock - 1_000 } });
+  });
+
   it('starts the idle time at a turn end the roster read finds, though the stored state is older', async () => {
     clock = CODE_MODE_IDLE_MS + 10_000;
     marker(NATIVE, { event: 'Stop', launch: LAUNCH, at: clock - 1_000 });

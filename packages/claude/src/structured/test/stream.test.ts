@@ -256,15 +256,28 @@ describe('StreamReader', () => {
     expect(reader.crons).toBe(1);
   });
 
-  it('trusts no quiet point after a gap until a fresh initialize and a later result', () => {
-    const reader = new StreamReader();
+  it('trusts no quiet point after a gap until a fresh initialize answers idle with nothing pending, or a later result', () => {
+    const answer = (state: string, background = 0, crons = 0) => ({ type: 'control_response', response: { subtype: 'success', request_id: 'i', response: { session_state: state, work_in_flight: { background_tasks: background, session_crons: crons } }, pending_permission_requests: [] } });
 
-    reader.gap();
-    expect(reader.busy()).not.toBeNull();
-    reader.initialized({ type: 'control_response', response: { subtype: 'success', request_id: 'i', response: { session_state: 'idle', work_in_flight: { background_tasks: 0, session_crons: 0 } }, pending_permission_requests: [] } });
-    expect(reader.busy()).not.toBeNull();
-    reader.line(5, JSON.stringify({ type: 'result', subtype: 'success', is_error: false }));
-    expect(reader.busy()).toBeNull();
+    // A reattach to an idle session, which writes no `result` until its next turn.
+    for (const lost of [true, false]) {
+      const reader = new StreamReader();
+
+      reader.gap(lost);
+      expect(reader.busy()).not.toBeNull();
+      reader.initialized(answer('idle'));
+      expect(reader.busy()).toBeNull();
+    }
+
+    for (const [state, background, crons] of [['running', 0, 0], ['idle', 1, 0], ['idle', 0, 1]] as const) {
+      const reader = new StreamReader();
+
+      reader.gap();
+      reader.initialized(answer(state, background, crons));
+      expect(reader.busy()).not.toBeNull();
+      reader.line(5, JSON.stringify({ type: 'result', subtype: 'success', is_error: false }));
+      expect(reader.busy()).toBeNull();
+    }
   });
 
   it('reads a turn ended at a usage limit as a limit, not a failure', () => {

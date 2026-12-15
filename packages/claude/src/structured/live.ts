@@ -147,8 +147,8 @@ export class StructuredSessions {
 
     const live = known?.launch === launch ? known : new Live(sessionId, launch, holder);
 
-    // A reattach cannot know what the CLI did while nobody followed it: no quiet point counts until its `initialize` and a later `result`, and no
-    // replayed request takes an answer until that `initialize` says it is still pending (G-R).
+    // A reattach cannot know what the CLI did while nobody followed it: no quiet point counts until its `initialize` answers idle or a later
+    // `result` comes, and no replayed request takes an answer until that `initialize` says it is still pending (G-R).
     // Its lines are read on after the last one read, so a launch followed before loses none of its texts or tool calls.
     if (!fresh) {
       live.reader.gap(false);

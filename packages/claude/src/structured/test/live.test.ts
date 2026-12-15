@@ -230,6 +230,31 @@ describe('a structured leg reattached after a server restart (G-R, D1)', () => {
     expect(writes.every((line) => !line.includes('control_response'))).toBe(true);
   });
 
+  it('counts a reattached idle session at a quiet point once its initialize answers idle with nothing pending, though it writes no result', async () => {
+    const first = setup('multiturn');
+    const live = await first.sessions.follow('s1', 'L1', first.holder.access(), true);
+
+    void first.sessions.control(live, { subtype: 'initialize' });
+    await tick();
+    await first.send(`m-${recordedUuid('multiturn', 0)}`);
+    first.holder.emit({ type: 'command_lifecycle', command_uuid: recordedUuid('multiturn', 0), state: 'completed' });
+    expect(first.sessions.quiet('s1')).toBe(true);
+    first.fire(1_000);
+    await tick();
+    first.holder.disconnect();
+    first.sessions.close();
+
+    const again = setup('multiturn');
+    const reattached = await again.sessions.follow('s1', 'L1', { ...first.holder.access(), writePipe: async (_s: string, _l: string, data: string) => {
+      const sent = JSON.parse(data) as Record<string, unknown>;
+
+      first.holder.emit({ type: 'control_response', response: { subtype: 'success', request_id: sent['request_id'], response: { pid: 4242, session_state: 'idle', work_in_flight: { background_tasks: 0, session_crons: 0 } }, pending_permission_requests: [] } });
+    } } as never, false);
+
+    await vi.waitFor(() => expect(reattached.uncertain).toBeNull());
+    expect(again.sessions.quiet('s1')).toBe(true);
+  });
+
   it('trusts no quiet point after a reattach until its initialize and a later result, after acking a started or a queued command with no output since', async () => {
     for (const ack of ['started', 'queued'] as const) {
       const first = setup('multiturn');

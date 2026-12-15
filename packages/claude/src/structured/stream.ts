@@ -179,7 +179,10 @@ export class StreamReader {
   readonly agents = new Map<string, string>();
   /** `system/init`'s slash commands and skills, from the latest turn. */
   init: { commands: string[]; skills: string[] } | null = null;
-  /** Lines were lost (`gap`) or the replay started after the floor: no quiet point counts until a fresh `initialize` and a later `result`. */
+  /**
+   * Lines were lost (`gap`) or the replay started after the floor: no quiet point counts until a fresh `initialize` answers idle with nothing
+   * pending, or a `result` follows it.
+   */
   needsEvidence = false;
   #evidence: 'none' | 'initialized' = 'none';
   /** The command a turn started for, so an interrupt knows which `cancelled` settles it. */
@@ -297,8 +300,8 @@ export class StreamReader {
   }
 
   /**
-   * A lost stretch of lines (`gap`), or a reattach after the server went away: what the CLI did meanwhile is known only from a fresh `initialize`
-   * and a later `result`, so no quiet point counts before both (§5.1 step 6, G-R).
+   * A lost stretch of lines (`gap`), or a reattach after the server went away: what the CLI did meanwhile is known only from a fresh `initialize`,
+   * so no quiet point counts before it answers idle with nothing pending, or a `result` follows it (§5.1 step 6, G-R).
    */
   gap(lost = true): void {
     this.needsEvidence = true;
@@ -351,7 +354,11 @@ export class StreamReader {
 
     this.#inTurn = session === 'running' || session === 'requires_action';
 
-    if (this.needsEvidence) {
+    // An idle answer with nothing pending is the turn end a `result` would give, which an idle session never writes.
+    if (this.needsEvidence && session === 'idle' && answer.pending.length === 0 && answer.background === 0 && answer.crons === 0) {
+      this.needsEvidence = false;
+      this.#evidence = 'none';
+    } else if (this.needsEvidence) {
       this.#evidence = 'initialized';
     }
 

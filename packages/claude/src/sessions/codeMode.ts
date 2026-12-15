@@ -669,9 +669,10 @@ export class CodeModeRunner implements SessionRunner {
       const tree = entry.tree === undefined ? {} : { tree: entry.tree };
       const record = heldOf(session);
 
-      // A structured session's state comes from its stream, never from hook markers (§9); the holder says only that it runs.
+      // A structured session's state comes from its stream, never from hook markers (§9); the holder says only that it runs. Its idle time
+      // starts at its turn end, since Volant Code's own `initialize` writes stamp its pipes; a running turn's output counts as activity.
       if (record?.mode === 'structured') {
-        const since = Math.max(entry.startedAt, entry.lastInputAt ?? 0, entry.lastOutputAt ?? 0);
+        const since = Math.max(entry.startedAt, session.stateAt, session.state === 'running' ? (entry.lastOutputAt ?? 0) : 0);
 
         idleSinces[session.id] = since;
 

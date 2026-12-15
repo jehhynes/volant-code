@@ -61,8 +61,15 @@ export class ClaudeRunner implements SessionRunner {
     return this.terminal.markers(sessions.filter((session) => !isStructured(session)));
   }
 
-  heldActivity(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt?: number | null } | { error: string }> {
-    return this.terminal.heldActivity?.(sessionId) ?? Promise.resolve({ clients: 0, lastInputAt: null });
+  /**
+   * A structured session's pipe stamps say nothing of typed input or a turn, since Volant Code's own `initialize` writes them: its activity is
+   * its attached terminals and its turn end (`stateAt`) as its last output, and its stream gives its quiet point.
+   */
+  async heldActivity(sessionId: string): Promise<{ clients: number; lastInputAt: number | null; lastOutputAt?: number | null } | { error: string }> {
+    const activity = (await this.terminal.heldActivity?.(sessionId)) ?? { clients: 0, lastInputAt: null };
+    const session = this.session(sessionId);
+
+    return 'error' in activity || session === null || !isStructured(session) ? activity : { clients: activity.clients, lastInputAt: null, lastOutputAt: session.stateAt };
   }
 
   resumeHeld(
