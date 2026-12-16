@@ -138,6 +138,13 @@ describe('a work item with a child session settles', () => {
     h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
     expect(h.status(1)).toBe('blocked');
 
+    // The child's process disappears from the roster mid-turn: its end settles the work item.
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'running', detail: null });
+    expect(h.status(1)).toBe('running');
+    h.act({ type: 'roster', sessions: [] });
+    expect(h.store.sessions.session('c1')!.state).toBe('ended');
+    expect(h.status(1)).toBe('blocked');
+
     // A work item its parent's failure blocked stays blocked when the child runs again.
     const failed = withChild('idle');
 

@@ -221,6 +221,11 @@ function applyRoster(store: ObservationStore, context: ObservationContext, event
   for (const session of store.sessions.activeSessions()) {
     if (session.state !== 'starting' && !listed.has(session.id) && (looked === null || looked.has(session.id))) {
       apply(unlisted(session, now));
+
+      // A child the operator ran, whose process is gone, may have been all its work item waited on.
+      if (session.kind === 'child') {
+        settleAfterChildren(store, context, session.workItemId);
+      }
     }
   }
 

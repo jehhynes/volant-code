@@ -83,11 +83,15 @@ export class ChildResults {
     this.#ends.delete(open.id);
   }
 
-  /** The child announced the file at `path` as an artifact: one of its open result, unless that result's turn already ended. */
+  /**
+   * The child announced the file at `path` as an artifact: one of its open result, also from a reply read late after the turn ended, unless a
+   * message the parent did not send started another turn since.
+   */
   announced(childId: string, path: string): void {
     const open = this.deps.results.open(childId);
+    const end = open === null ? undefined : this.#ends.get(open.id);
 
-    if (open !== null && !this.#ends.has(open.id)) {
+    if (open !== null && (end === undefined || this.deps.conversations.firstMessageSince(childId, open.fromOrd, end.at, open.parentId) === null)) {
       this.deps.results.announced(childId, path);
     }
   }

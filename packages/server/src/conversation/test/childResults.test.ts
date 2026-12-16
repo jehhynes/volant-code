@@ -359,4 +359,27 @@ describe('ChildResults', () => {
     results.check();
     expect([sent, settles]).toEqual([[], [1]]);
   });
+
+  it("takes an artifact the turn's reply announces after the turn ended, and keeps a follow-up whose transcript time is rounded down out", () => {
+    const { store, results, clock, reply, turn, settled, sent } = resulting();
+
+    results.opened('c1', 's1', null);
+    turn('running');
+    clock.now = 200_200;
+    turn('idle');
+    results.check();
+    // The final reply and its artifact are read late.
+    reply('The review.');
+    results.announced('c1', 'D:/acme/.wip/review.md');
+    // The operator's follow-up, typed after the end, which its transcript dates to the whole second before it.
+    clock.now = 200_700;
+    store.conversations.addMessage({ id: 'op1', sessionId: 'c1', workItemId: 1, at: 200_000, origin: 'typed', text: 'And the docs?', transcriptUuid: 'op1', provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op1', pastedAt: 200_700 });
+    turn('running');
+    results.announced('c1', 'D:/acme/.wip/docs.md');
+    reply('The docs are fine.');
+    results.check();
+    settled();
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nThe review.\n\nArtifacts:\n- D:/acme/.wip/review.md`]]);
+  });
 });
+

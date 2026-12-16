@@ -468,9 +468,12 @@ export class ConversationQueries implements ConversationStore {
     );
   }
 
-  /** The session's first message after the place `ord`, written at `at` or later, that session `except` did not send; null with none. */
+  /**
+   * The session's first message after the place `ord`, typed (else written) at `at` or later, that session `except` did not send; null with none.
+   * The typing time comes first, since a transcript's time can be rounded down to the second.
+   */
   firstMessageSince(sessionId: string, ord: number, at: number, except: string): ConversationMessage | null {
-    return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND ord > ? AND at >= ? AND (fromSession IS NULL OR fromSession <> ?) ORDER BY ord LIMIT 1', sessionId, ord, at, except)[0] ?? null;
+    return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND ord > ? AND COALESCE(pastedAt, at) >= ? AND (fromSession IS NULL OR fromSession <> ?) ORDER BY ord LIMIT 1', sessionId, ord, at, except)[0] ?? null;
   }
 
   /** A session's newest replies, newest first. */
