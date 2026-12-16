@@ -20,7 +20,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
 
     expect(task).toEqual({ text: 'Work on 7 as {{session.id}}.\n\n' });
     expect(sessionPrompt((task as { text: string }).text, 's-1')).toBe('Work on 7 as s-1.');
-    expect(sessionContract('s-1', 'node "C:/h/server.js" report', ['done'], TOOLS).split('\n').slice(0, 2)).toEqual([
+    expect(sessionContract('s-1', 'node "C:/h/server.js" report', ['done'], TOOLS, 'task').split('\n').slice(0, 2)).toEqual([
       'Report to Volant Code with these commands:',
       'Run `node "C:/h/server.js" report <command> s-1 <arguments>`, where `<command> <arguments>` is one of:',
     ]);
@@ -29,16 +29,32 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   it('lists the offered reports in registry order, and tells a session with neither done nor approval to end its turn', () => {
     const lines = (contract: string) => contract.split('\n').filter((line) => line.startsWith('- `')).map((line) => line.slice(3, line.indexOf('`', 3)));
 
-    expect(lines(sessionContract('s-2', 'R', ['link', 'approval', 'done', 'worktree', 'stage'], TOOLS))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'approval --prompt <prompt> --summary <text> [--report <absolute path>]', 'link --label <text> --target <url>']);
-    expect(sessionContract('s-2', 'R', ['stage', 'link'], TOOLS).endsWith('\n\nWhen the work is finished, end your turn; the operator reviews it.')).toBe(true);
-    expect(sessionContract('s-3', 'R', ['stage', 'approval', 'link'], TOOLS)).not.toContain('end your turn; the operator reviews it');
+    expect(lines(sessionContract('s-2', 'R', ['link', 'approval', 'done', 'worktree', 'stage'], TOOLS, 'child'))).toEqual(['stage <headline>', 'worktree <path>', 'done', 'approval --prompt <prompt> --summary <text> [--report <absolute path>]', 'link --label <text> --target <url>']);
+    expect(sessionContract('s-2', 'R', ['stage', 'link'], TOOLS, 'task')).toContain('\n\nWhen the work is finished, end your turn; the operator reviews it.\n\n');
+    expect(sessionContract('s-3', 'R', ['stage', 'approval', 'link'], TOOLS, 'task')).not.toContain('end your turn; the operator reviews it');
   });
 
   it('lists nothing for a report an earlier server offered a session, such as the task, claim and question reports', () => {
-    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task', 'claim', 'question'], TOOLS);
+    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task', 'claim', 'question'], TOOLS, 'child');
 
     expect(contract.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(2);
     expect(contract).not.toMatch(/task|claim|question/);
+  });
+
+  it('gives every session that is not a child the session commands, as the same program as its reports, and a child none', () => {
+    const contract = sessionContract('s-5', 'node "C:/h/server.js" report', ['stage', 'done'], TOOLS, 'setup');
+    const child = sessionContract('c-6', 'node "C:/h/server.js" report', ['stage', 'link'], TOOLS, 'child');
+
+    expect(contract.split('\n').slice(-6)).toEqual([
+      '',
+      'Start and message other sessions with these commands:',
+      'Run `node "C:/h/server.js" session <command> s-5 <arguments>`, where `<command> <arguments>` is one of:',
+      '- `start [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.',
+      '- `list`: list the other live sessions on this environment, and your child sessions.',
+      'Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.',
+    ]);
+    expect(child).not.toContain('session <command>');
+    expect(child.endsWith('\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.')).toBe(true);
   });
 });
 describe('templateError', () => {

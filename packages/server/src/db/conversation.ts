@@ -122,6 +122,9 @@ const STATE: Columns<ConversationState> = {
   headline: text,
 };
 
+/** A state's session is not a child session, whose state is its own and never its work item's. */
+const NOT_A_CHILD = "(sessionId IS NULL OR sessionId NOT IN (SELECT id FROM sessions WHERE kind = 'child'))";
+
 /** Reads a `states` row; throws naming the column when the row does not hold a state. */
 export function decodeState(row: StoredRow): ConversationState {
   return readRow('states', STATE, row);
@@ -540,14 +543,14 @@ export class ConversationQueries implements ConversationStore {
     return this.#states('SELECT * FROM states WHERE sessionId = ? ORDER BY seq DESC LIMIT 1', sessionId)[0] ?? null;
   }
 
-  /** A work item's newest state, from any of its sessions or the migration; null with none. */
+  /** A work item's newest state, from any of its sessions but a child session, or the migration; null with none. */
   workItemState(workItemId: number): ConversationState | null {
-    return this.#states('SELECT * FROM states WHERE workItemId = ? ORDER BY seq DESC LIMIT 1', workItemId)[0] ?? null;
+    return this.#states(`SELECT * FROM states WHERE workItemId = ? AND ${NOT_A_CHILD} ORDER BY seq DESC LIMIT 1`, workItemId)[0] ?? null;
   }
 
-  /** The newest state of each of `workItemIds` that has one, in one read. */
+  /** The newest state of each of `workItemIds` that has one, from a session that is not a child, in one read. */
   workItemStatesAmong(workItemIds: readonly number[]): ConversationState[] {
-    return this.#states('SELECT * FROM states WHERE seq IN (SELECT MAX(seq) FROM states WHERE workItemId IN (SELECT value FROM json_each(?)) GROUP BY workItemId)', JSON.stringify(workItemIds));
+    return this.#states(`SELECT * FROM states WHERE seq IN (SELECT MAX(seq) FROM states WHERE workItemId IN (SELECT value FROM json_each(?)) AND ${NOT_A_CHILD} GROUP BY workItemId)`, JSON.stringify(workItemIds));
   }
 
   /** A work item's kept states, oldest first. */

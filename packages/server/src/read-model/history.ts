@@ -358,7 +358,7 @@ class Builder {
       case 'work-item-added':
         return all ? [] : [`Work item created: ${STATUS_WORDS[change.status] ?? change.status}${change.playbook ? `, ${change.playbook}` : ''}`];
       case 'session-added':
-        return [`${change.kind === 'setup' ? 'Worktree setup' : 'Task'} session starting in ${change.cwd}`];
+        return [`${change.kind === 'setup' ? 'Worktree setup' : change.kind === 'child' ? 'Child' : 'Task'} session starting in ${change.cwd}`];
       case 'triage-added':
         return all ? [] : [change.workItemId === null ? 'Pool triage started' : 'Triage started'];
       case 'worktree-added':

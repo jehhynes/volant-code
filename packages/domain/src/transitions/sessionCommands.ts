@@ -1,4 +1,5 @@
-import type { Session } from '../model.js';
+import type { Harness, Session, WorkItem, WorkItemStatus } from '../model.js';
+import type { Outcome } from './domain.js';
 
 /** A session command an agent runs through `server.js session <verb>`. */
 export type SessionVerb = 'start' | 'send' | 'stop' | 'list';
@@ -6,6 +7,20 @@ export type SessionVerb = 'start' | 'send' | 'stop' | 'list';
 export const CHILD_COMMANDS = 'A child session runs no session commands; only its reply reaches its parent.';
 
 export const NOT_CURRENT = "This session is no longer the work item's current session.";
+
+/** The reports a child session's contract offers: its progress and links, never its work item's approval, done, worktree or playbook. */
+export const CHILD_REPORTS: readonly string[] = ['stage', 'link'];
+
+/** The statuses in which a work item takes no new child session: it is done, or the server is triaging, queueing or setting it up. */
+const NO_CHILD: ReadonlySet<WorkItemStatus> = new Set(['done', 'triaging', 'queued', 'setup']);
+
+export const CHILD_START_STATUS = 'Volant Code starts no session in a work item that is done, triaging, queued or setting up a worktree.';
+
+/**
+ * `session start` from session `sessionId`: a child session of its work item in `harness` (`label` as History names it), started with `prompt`,
+ * with the model, effort and speed given, else its harness's in Settings, in `folder`, else the caller's own.
+ */
+export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: string; harness: Harness; label: string; model?: string; effort?: string; speed?: string; folder?: string };
 
 /**
  * Why `caller` may not run `verb`; null when it may. A child session runs none. A session another one replaced as its work item's current
@@ -21,4 +36,30 @@ export function callerRefusal(caller: Pick<Session, 'id' | 'kind'>, sessions: re
   }
 
   return null;
+}
+
+/** What `session start` reads: the caller, its work item's sessions with the current one last, and the work item. */
+export interface ChildStartRecords {
+  caller: Pick<Session, 'id' | 'kind' | 'cwd'> | null;
+  sessions: readonly Pick<Session, 'id'>[];
+  item: Pick<WorkItem, 'status'> | null;
+}
+
+/** Whether `session start` may start a child, and the folder it starts in, the caller's when the event names none; or why not. */
+export function childStart({ caller, sessions, item }: ChildStartRecords, event: ChildStartEvent): Outcome<{ folder: string }> {
+  if (caller === null || item === null) {
+    return { refused: `Unknown session ${event.sessionId}.` };
+  }
+
+  const refused = callerRefusal(caller, sessions, 'start');
+
+  if (refused !== null) {
+    return { refused };
+  }
+
+  if (NO_CHILD.has(item.status)) {
+    return { refused: CHILD_START_STATUS };
+  }
+
+  return { changes: { folder: event.folder ?? caller.cwd } };
 }

@@ -965,6 +965,15 @@ export class ConversationService {
     }
   }
 
+  /** Adds a note Volant Code writes to the session's conversation, such as a session command it ran; nothing for an unknown session. */
+  sessionNote(sessionId: string, text: string): void {
+    const session = this.deps.sessions.session(sessionId);
+
+    if (session !== null) {
+      this.#noteLog(session).note(text);
+    }
+  }
+
   /**
    * The name of the work item's artifact whose file is at `path`, as an approval's draft: the file, a relative path against `cwd`, is announced
    * now, keeping the title and kind an earlier announcement gave it; or why it is none.

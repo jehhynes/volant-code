@@ -150,6 +150,24 @@ export const SESSION_LIST: ControlRoute<SessionCaller, { lines: string[] }, 'POS
   access: token,
 };
 
+/** What `session start` asks for: the first message, and any harness, model, effort, speed and folder named; the caller's or Settings' otherwise. */
+export type ChildStart = { text: string; harness?: string; model?: string; effort?: string; speed?: string; folder?: string };
+
+/** `server.js session start`: starts a child session of the caller's work item and answers its ID at once; 409 with why not. */
+export const CHILD_START: ControlRoute<SessionCaller & ChildStart, { id: string }, 'POST'> = {
+  method: 'POST',
+  path: '/session/start',
+  input: sessionCommand('Expected {sessionId, text}, with any harness, model, effort, speed and folder as text.', (body) => {
+    const named = ['harness', 'model', 'effort', 'speed', 'folder'].filter((key) => body[key] !== undefined);
+
+    return typeof body['text'] !== 'string' || body['text'].trim() === '' || named.some((key) => typeof body[key] !== 'string' || body[key] === '')
+      ? null
+      : { text: body['text'], ...Object.fromEntries(named.map((key) => [key, body[key] as string])) };
+  }),
+  response: objectOf<{ id: string }>({ id: stringSchema }),
+  access: token,
+};
+
 const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty }));
 
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */

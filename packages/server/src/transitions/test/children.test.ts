@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
+import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
+import type { ChildStartEvent } from '@volant/domain/transitions/sessionCommands';
 import { itemHarness, queueWaits, usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
 import { Rig, issue } from '../../flow/test/flowRig.js';
@@ -54,5 +56,61 @@ describe('child sessions', () => {
 
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: 'c1' })).toMatchObject({ refused: null, actions: [] });
     expect(h.store.sessions.sessionsFor(1).at(-1)?.id).toBe(parent);
+  });
+});
+
+describe("a child session's reports", () => {
+  it("records its stage as its own state, never its work item's, and refuses the reports that stay its parent's", () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+    const child = h.started(h.send({ type: 'child-start', sessionId: parent, prompt: 'Review.', harness: 'codex', label: 'Codex' }).actions[0], 'c1short');
+
+    expect(h.report(child, { kind: 'stage', stage: 'Reviewing the diff' }).refused).toBeNull();
+    expect(h.store.conversations.latestState(child)?.headline).toBe('Reviewing the diff');
+    expect(h.store.conversations.workItemState(1)).toBeNull();
+    expect(h.report(child, { kind: 'done' }).refused).toBe("This session's report contract does not offer the done report.");
+    expect(h.status(1)).toBe('running');
+  });
+});
+
+describe('session start', () => {
+  const start = (sessionId: string, more: Partial<ChildStartEvent> = {}): ChildStartEvent => ({ type: 'child-start', sessionId, prompt: '[from parent Claude session s1]\nReview the diff.', harness: 'codex', label: 'Codex', ...more });
+
+  it("starts a child in the caller's folder in the harness named, under a child's contract, leaving the work item's status and current session as they were", () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+    const result = h.send(start(parent));
+
+    expect(result.refused).toBeNull();
+    expect(result.made).toEqual({ workItemId: 1, sessionId: 's2' });
+    expect(result.actions).toEqual([
+      expect.objectContaining({ type: 'start-session', sessionId: 's2', kind: 'child', harness: 'codex', cwd: h.store.sessions.session(parent)!.cwd, prompt: '[from parent Claude session s1]\nReview the diff.', contract: expect.stringMatching(/your last reply goes to the session that started you\.$/) }),
+    ]);
+    expect(h.store.sessions.session('s2')).toMatchObject({ kind: 'child', parentId: parent, reports: ['stage', 'link'], state: 'starting' });
+    expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s2', parent]);
+    expect(h.status(1)).toBe('running');
+  });
+
+  it("refuses a child caller, a replaced parent, a work item that is done, triaging, queued or setting up, a harness that is not Ready, and a folder not the work item's", () => {
+    const { h, parent } = withChild();
+
+    expect(h.send(start('c1')).refused).toBe(CHILD_COMMANDS);
+    h.unready.set('codex', 'Codex is signed out.');
+    expect(h.send(start(parent)).refused).toBe('Codex is signed out.');
+    h.unready.clear();
+    expect(h.send(start(parent, { folder: 'D:/elsewhere' })).refused).toBe("D:/elsewhere is not one of this work item's folders: give a linked worktree or a folder one of its sessions runs in.");
+
+    for (const status of ['done', 'triaging', 'queued', 'setup'] as const) {
+      h.store.work.updateWorkItem(1, { status });
+      expect(h.send(start(parent)).refused).toBe(CHILD_START_STATUS);
+    }
+
+    h.store.work.updateWorkItem(1, { status: 'running' });
+    const { currentAt: _currentAt, currents: _currents, ...row } = h.store.sessions.session(parent)!;
+    h.store.sessions.insertSession({ ...row, id: 's9', startedAt: h.now });
+    expect(h.send(start(parent)).refused).toBe(NOT_CURRENT);
+    expect(h.send(start('s9', { folder: h.store.sessions.session(parent)!.cwd })).refused).toBeNull();
   });
 });

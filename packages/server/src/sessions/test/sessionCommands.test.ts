@@ -3,6 +3,7 @@ import { registry } from '@volant/shared/registry';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import { CHILD_COMMANDS } from '@volant/domain/transitions/sessionCommands';
 import type { Store } from '../../db/store.js';
+import type { FlowEvent } from '../../flow/flow.js';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 import { SessionCommands } from '../sessionCommands.js';
@@ -44,6 +45,8 @@ function commanding() {
 
   for (const id of ['claude', 'codex']) harnesses.add(id, { session: () => ({}) } as unknown as HarnessKind);
 
+  const sent: FlowEvent[] = [];
+  const notes: Array<[string, string]> = [];
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
@@ -52,10 +55,13 @@ function commanding() {
     now: () => 0,
     sleep: async () => {},
     harnessLabel: (harness) => ({ claude: 'Claude', codex: 'Codex' })[harness] ?? harness,
+    // The flow starts child c3, or refuses with the event's harness named `refused`.
+    send: (event) => (sent.push(event), event.type === 'child-start' && event.harness === 'refused' ? { actions: [], refused: 'Choose Claude or Codex.' } : { actions: [], refused: null, made: { workItemId: 1, sessionId: 'c3' } }),
+    note: (sessionId, text) => notes.push([sessionId, text]),
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller };
+  return { store, commands, caller, sent, notes };
 }
 
 describe('SessionCommands.list', () => {
@@ -85,5 +91,30 @@ describe('SessionCommands.list', () => {
     // A relaunch makes the earlier credential stale.
     store.sessions.updateSession('s1', { launchId: 'L-s1-next' });
     expect(await commands.list(caller('s1'))).toEqual({ refused: expect.stringMatching(/^This command's credential is not session s1's current one, so it was not run\./) });
+  });
+});
+
+describe('SessionCommands.start', () => {
+  it("starts a child with the parent's message under a line naming the parent, in the caller's harness unless named, notes it in the parent's conversation and answers its ID", async () => {
+    const { commands, caller, sent, notes } = commanding();
+
+    expect(await commands.start({ ...caller('s1'), text: 'Review the diff on main.\nThen reply.' })).toEqual({ id: 'c3' });
+    expect(await commands.start({ ...caller('s1'), text: 'Review it.', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' })).toEqual({ id: 'c3' });
+    expect(sent).toEqual([
+      { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview the diff on main.\nThen reply.', harness: 'claude', label: 'Claude' },
+      { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview it.', harness: 'codex', label: 'Codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' },
+    ]);
+    expect(notes).toEqual([
+      ['s1', 'Started a Claude session, c3: Review the diff on main.'],
+      ['s1', 'Started a Codex session, c3: Review it.'],
+    ]);
+  });
+
+  it("answers the flow's refusal and the caller check's, sending nothing for a refused caller and noting nothing", async () => {
+    const { commands, caller, sent, notes } = commanding();
+
+    expect(await commands.start({ ...caller('s1'), text: 'Go.', harness: 'refused' })).toEqual({ refused: 'Choose Claude or Codex.' });
+    expect(await commands.start({ ...caller('c1'), text: 'Go.' })).toEqual({ refused: CHILD_COMMANDS });
+    expect([sent.length, notes]).toEqual([1, []]);
   });
 });

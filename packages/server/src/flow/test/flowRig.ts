@@ -108,6 +108,8 @@ export class Rig {
   readonly modelLists = new Map<string, HarnessModels>();
   /** The sessions the server's resume guard holds leftover pids for. */
   readonly guarded = new Set<string>();
+  /** Why each harness here is not Ready, which refuses a start that continues work (`StartKind` `continue`), as a child's. */
+  readonly unready = new Map<string, string>();
   /** Folders a test removed: a worktree here no longer counts as linked nor takes a session; every other folder exists. */
   readonly goneFolders = new Set<string>();
   /** Modes a test declares for a built-in harness in place of its own; one that switches keeps its mode setting in `harnesses.<harness>.mode`. */
@@ -149,7 +151,7 @@ export class Rig {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : null), stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
+      handle(this.store, event, { ...(this.environment === undefined ? {} : { environment: this.environment }), now: this.now, harnessWaits: {}, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, prepare: (harness, mode) => this.prepare(harness, mode), modes: (harness) => this.#modes[harness] ?? this.#harnesses[harness]?.modes, harnessRefusal: (harness, kind) => (this.#harnesses[harness] === undefined ? 'Choose Claude or Codex.' : kind === 'continue' ? (this.unready.get(harness) ?? null) : null), stopTarget: (session) => this.#harnesses[session.harness]?.stopTarget(session) ?? null, view: (session) => sessionViewOf(HARNESSES, session), harnessSettings: (harness) => this.harnessSettings(harness), modelList: (harness) => this.modelLists.get(harness) ?? null, questionCard: (id) => this.questionCards.has(id), guarded: (id) => this.guarded.has(id), refusesMessages: (session) => this.noMessages.get(session.id) ?? null, isFolder: (path) => !this.goneFolders.has(path) }),
     );
   }
 

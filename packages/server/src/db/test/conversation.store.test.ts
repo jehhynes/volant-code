@@ -159,6 +159,13 @@ describe('conversation store', () => {
     expect(store.conversations.workItemState(2)).toBeNull();
     expect(store.conversations.workItemStates(1).map((kept) => kept.id)).toEqual(['a', 'b', 'other', 'c']);
 
+    // A child session's state is its own: History keeps it, and its work item's State stays its other sessions' newest.
+    store.sessions.updateSession('s2', { workItemId: 1 });
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's1', currentAt: undefined as never, currents: undefined as never });
+    state('child', 'c1');
+    expect([store.conversations.workItemState(1)?.id, store.conversations.workItemStatesAmong([1, 2]).map((kept) => kept.id)]).toEqual(['c', ['c']]);
+    expect(store.conversations.workItemStates(1).map((kept) => kept.id)).toEqual(['a', 'b', 'other', 'c', 'child']);
+
     for (let index = 0; index < CONVERSATION_RETENTION; index++) {
       state(`n${index}`);
     }

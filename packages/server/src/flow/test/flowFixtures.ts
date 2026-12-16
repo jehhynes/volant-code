@@ -25,6 +25,12 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
     `Run \`${REPORT} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
     ...Object.keys(lines).filter((kind) => reports.includes(kind)).flatMap((kind) => lines[kind]!),
     ...finish,
+    '',
+    'Start and message other sessions with these commands:',
+    `Run \`${REPORT.replace(/report$/, 'session')} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
+    '- `start [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.',
+    '- `list`: list the other live sessions on this environment, and your child sessions.',
+    'Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.',
   ].join('\n');
 };
 export const QUESTION_REPORTS = ['stage', 'approval', 'link'];

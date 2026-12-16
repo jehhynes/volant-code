@@ -24,7 +24,12 @@ import { endHeldSessions, fail, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
 import type { StopSession } from '@volant/domain/transitions/sessionStop';
 import type { SessionQueries } from '../db/sessions.js';
+import { pathKeyOn } from '../db/work.js';
 import type { WorkQueries } from '../db/work.js';
+import { CHILD_REPORTS, childStart } from '@volant/domain/transitions/sessionCommands';
+import type { ChildStartEvent } from '@volant/domain/transitions/sessionCommands';
+import type { Applied } from '@volant/domain/transitions/domain';
+import type { SessionFact } from '@volant/domain/transitions/sessionHistory';
 
 /** What the queue reads: the work queries, the sessions that have not ended, and work items' sessions. */
 export interface QueueStore {
@@ -97,7 +102,7 @@ export interface StartContext extends StartConfig, StatusContext {
 /** What a start reads and writes. */
 export interface StartStore extends StatusStore {
   work: StatusStore['work'] & Pick<WorkQueries, 'worktreesFor' | 'reposBySource' | 'triagesFor'>;
-  sessions: StatusStore['sessions'] & Pick<SessionQueries, 'insertSession'>;
+  sessions: StatusStore['sessions'] & Pick<SessionQueries, 'insertSession' | 'session'>;
 }
 
 /** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
@@ -328,7 +333,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     cwd,
     ...(resolved.repo !== null && cwd === repoRoot ? { clone: resolved.repo } : {}),
     prompt: full,
-    contract: sessionContract(id, context.report, reports, context.reports),
+    contract: sessionContract(id, context.report, reports, context.reports, kind),
     name: interactive ? '' : sessionName(kind, item, ticket),
     permissionMode: launchOptions(settings, launchPlaybook, kind, harness, declared).permissionMode,
     model: choice.launched,
@@ -340,6 +345,108 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   });
 
   return id;
+}
+
+/** What `session start` reads besides `StartContext`: whether the harness takes a start that continues work now, and History's facts. */
+export interface ChildStartContext extends StartContext {
+  harnessRefusal(harness: Harness, kind: 'continue'): string | null;
+}
+
+/**
+ * `session start`: starts a child session of the caller's work item, with the caller's message as its prompt, in a Ready harness, under that
+ * harness's permission mode and model in Settings unless the event names a model, effort or speed. It changes neither the work item's status nor
+ * its current session, and stops nothing. Its folder is the caller's, or one of the work item's own: a linked worktree whose folder exists, or a
+ * folder one of its sessions runs in. Makes the child, or refuses with why not.
+ */
+export function applyChildStart(store: StartStore, context: ChildStartContext, event: ChildStartEvent): Applied<SessionFact> {
+  const caller = store.sessions.session(event.sessionId);
+  const item = caller === null ? null : store.work.workItem(caller.workItemId);
+  const sessions = item === null ? [] : store.sessions.sessionsFor(item.id);
+  const outcome = childStart({ caller, sessions, item }, event);
+
+  if ('refused' in outcome) {
+    return outcome;
+  }
+
+  const { now, settings } = context;
+  const { folder } = outcome.changes;
+  const key = pathKeyOn();
+  const own = [...store.work.worktreesFor(item!.ticketId).map((worktree) => worktree.path).filter((path) => context.isFolder(path)), ...sessions.map((one) => one.cwd)];
+
+  if (!own.some((path) => key(path) === key(folder))) {
+    return { refused: `${folder} is not one of this work item's folders: give a linked worktree or a folder one of its sessions runs in.` };
+  }
+
+  const harness = event.harness;
+  const refused = context.harnessRefusal(harness, 'continue');
+
+  if (refused !== null) {
+    return { refused };
+  }
+
+  const declared = context.harnessSettings(harness);
+  const support = context.modes(harness);
+  const choice = resolveChoice(harness, [preference(event.model === undefined ? null : { id: event.model }, event.effort, event.speed), ...modelLayers(settings, null, 'child', harness, declared)], context.modelList(harness));
+
+  if ('error' in choice) {
+    return { refused: choice.error };
+  }
+
+  const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, null);
+  const launch = context.prepare(harness, mode);
+  const id = context.newSessionId();
+  const reports = CHILD_REPORTS.filter((report) => context.reports.get(report) !== undefined);
+  const ticket = store.work.ticket(item!.ticketId)!;
+
+  store.sessions.insertSession({
+    id,
+    workItemId: item!.id,
+    kind: 'child',
+    parentId: caller!.id,
+    harness,
+    nativeSessionId: launch.nativeSessionId ?? null,
+    shortId: null,
+    cwd: folder,
+    state: 'starting',
+    stateAt: now,
+    turnAt: now,
+    stateDetail: null,
+    outcome: null,
+    outcomeDetail: null,
+    startedAt: now,
+    endedAt: null,
+    released: false,
+    releasing: false,
+    question: null,
+    reports,
+    retiredIds: [],
+    harnessRecord: launch.harnessRecord ?? null,
+    launchId: launch.launchId ?? null,
+    promptless: false,
+    requested: choice.requested,
+    launched: choice.launched,
+    effort: choice.effort,
+    speed: choice.speed,
+  });
+  context.actions.push({
+    type: 'start-session',
+    sessionId: id,
+    workItemId: item!.id,
+    kind: 'child',
+    harness,
+    cwd: folder,
+    prompt: event.prompt,
+    contract: sessionContract(id, context.report, reports, context.reports, 'child'),
+    name: sessionName('child', item!, ticket),
+    permissionMode: launchOptions(settings, null, 'child', harness, declared).permissionMode,
+    model: choice.launched,
+    effort: choice.effort,
+    speed: choice.speed,
+    mode,
+    ...launch,
+  });
+
+  return { made: { workItemId: item!.id, sessionId: id }, fact: { type: 'child-started', harness: event.label, child: id, model: choice.launched } };
 }
 
 /**

@@ -28,7 +28,7 @@ describe('the report tools', () => {
   it('write the command once with the session ID, then a line for each offered report, and the finish line only without done or approval', () => {
     const command = 'node "C:/h/server.js" report';
 
-    expect(sessionContract('s-1', command, ['stage', 'worktree', 'done', 'approval', 'link', 'playbook'], tools)).toBe(`Report to Volant Code with these commands:
+    expect(sessionContract('s-1', command, ['stage', 'worktree', 'done', 'approval', 'link', 'playbook'], tools, 'child')).toBe(`Report to Volant Code with these commands:
 Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command> <arguments>\` is one of:
 - \`stage <headline>\`, when you start a new phase of the work: it sets your state's headline, written as the \`[state]\` rule says.
 - \`worktree <path>\`, when you create or move to a worktree.
@@ -39,7 +39,7 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
   - The report is the drafted text Approve publishes, written where you write artifacts; leave it out when nothing is drafted.
 - \`link --label <text> --target <url>\`, for each GitHub issue or pull request that tracks or delivers this work, but not a related, base or parent one.
 - \`playbook <name>\`, when you hand the work to another playbook's skill, such as dev:review-pr.`);
-    expect(sessionContract('s-1', command, ['stage', 'link'], tools)).toMatch(/\n- `link [^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.$/);
+    expect(sessionContract('s-1', command, ['stage', 'link'], tools, 'task')).toMatch(/\n- `link [^\n]*\n\nWhen the work is finished, end your turn; the operator reviews it\.\n\nStart and message other sessions/);
   });
 
   it('give the usage text of the reports the CLI sends', () => {

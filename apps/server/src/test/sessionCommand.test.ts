@@ -1,9 +1,10 @@
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { runSession, SESSION_USAGE } from '../sessionCommand.js';
 import type { SessionCommandDeps } from '../sessionCommand.js';
 
 /** Runs `server.js session …` against a server stub that answers `reply`, recording what it posted and printed. */
-async function run(argv: string[], reply: Awaited<ReturnType<SessionCommandDeps['post']>>, credential: string | null = 'vsc_own') {
+async function run(argv: string[], reply: Awaited<ReturnType<SessionCommandDeps['post']>>, credential: string | null = 'vsc_own', files: Record<string, string> = {}) {
   const posted: Array<{ path: string; body: unknown }> = [];
   const out: string[] = [];
   const err: string[] = [];
@@ -12,6 +13,12 @@ async function run(argv: string[], reply: Awaited<ReturnType<SessionCommandDeps[
     noServer: () => 'The Volant Code server is not running',
     credential,
     environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' },
+    readText: (path) => {
+      const text = files[path];
+
+      if (text === undefined) throw new Error('ENOENT: no such file');
+      return text;
+    },
     out: (text) => out.push(text),
     err: (text) => err.push(text),
   });
@@ -50,5 +57,36 @@ describe('runSession', () => {
     expect(await run(['list', 'a1b2c3d4'], { status: 409, error: 'A child session runs no session commands.', body: null })).toMatchObject({ code: 3, out: '', err: 'Refused: A child session runs no session commands.\n' });
     expect(await run(['list', 'a1b2c3d4'], { status: 503, error: null, body: null })).toMatchObject({ code: 3, err: 'Refused: status 503\n' });
     expect(await run(['list', 'a1b2c3d4'], { status: 400, error: 'Expected {sessionId}.', body: null })).toMatchObject({ code: 1, err: 'Refused: Expected {sessionId}.\n' });
+  });
+
+  it('starts a session with the flags named, either way, the folder and an @file resolved from the shell folder, and prints its ID', async () => {
+    const started = { status: 200, error: null, body: { id: 'c9d0e1f2' } };
+    const message = resolve('msg.md');
+    const result = await run(['start', 'a1b2c3d4', '--harness', 'codex', '--model=gpt-5.5', '--effort', 'high', '--speed=fast', '--folder', 'wt', '--text', '@msg.md'], started, 'vsc_own', { [message]: 'Review the diff — then reply.\n' });
+
+    expect(result).toEqual({
+      code: 0,
+      posted: [{ path: '/session/start', body: { sessionId: 'a1b2c3d4', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: resolve('wt'), text: 'Review the diff — then reply.', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' } }],
+      out: 'c9d0e1f2\n',
+      err: '',
+    });
+    expect((await run(['start', 'a1b2c3d4', '--text', 'Review it.'], started)).posted[0]!.body).toMatchObject({ sessionId: 'a1b2c3d4', text: 'Review it.' });
+  });
+
+  it('exits 1 for a start without --text, with an empty text or file, a file it cannot read, or a flag without its value', async () => {
+    const missing = resolve('gone.md');
+    const empty = resolve('empty.md');
+
+    for (const [argv, why] of [
+      [['start', 'a1b2c3d4'], 'start needs --text <text or @file>.\n'],
+      [['start', 'a1b2c3d4', '--text'], 'start needs --text <text or @file>.\n'],
+      [['start', 'a1b2c3d4', '--text', ' '], '--text is empty.\n'],
+      [['start', 'a1b2c3d4', '--text', '@empty.md'], `${empty} is empty.\n`],
+      [['start', 'a1b2c3d4', '--text', '@gone.md'], `Cannot read ${missing}: ENOENT: no such file\n`],
+      [['start', 'a1b2c3d4', '--harness', '--text', 'Go.'], '--harness needs a value.\n'],
+      [['start', 'a1b2c3d4', '--model=', '--text', 'Go.'], '--model needs a value.\n'],
+    ] as const) {
+      expect(await run([...argv], listed, 'vsc_own', { [empty]: '\n' })).toEqual({ code: 1, posted: [], out: '', err: `${why}${SESSION_USAGE}` });
+    }
   });
 });

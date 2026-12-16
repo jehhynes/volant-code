@@ -2,8 +2,9 @@ import type { Session } from '@volant/domain/model';
 import { shownTitle } from '@volant/domain/model';
 import { callerRefusal } from '@volant/domain/transitions/sessionCommands';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
-import { SESSION_LIST } from '@volant/shared/routes/controlRoutes';
-import type { SessionCaller } from '@volant/shared/routes/controlRoutes';
+import { CHILD_START, SESSION_LIST } from '@volant/shared/routes/controlRoutes';
+import type { ChildStart, SessionCaller } from '@volant/shared/routes/controlRoutes';
+import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Activity } from '../activity.js';
@@ -24,6 +25,16 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   work: Pick<WorkQueries, 'workItem' | 'workItems' | 'ticket'>;
   /** A harness's name as the page shows it, such as Claude; its ID for an unknown one. */
   harnessLabel(harness: string): string;
+  send(event: FlowEvent): FlowResult;
+  /** Adds a note to the session's conversation. */
+  note(sessionId: string, text: string): void;
+}
+
+/** A note's first line of a message, cut to about 80 characters. */
+function gist(text: string): string {
+  const line = text.trim().split('\n')[0]!.trim();
+
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
 
 /** The commands a session runs through `server.js session <verb>`, each as that session, checked by its credential. */
@@ -56,6 +67,42 @@ export class SessionCommands {
     return { lines: [...current, ...children.map((child) => this.#line(child, 'your child session', ''))] };
   }
 
+  /**
+   * Starts a child session of the caller's work item, with the caller's message, in the harness named or the caller's own, and answers its ID
+   * at once. The message starts with the line that names the parent, so the child does not take it for the operator's.
+   */
+  async start(input: SessionCaller & ChildStart): Promise<{ id: string } | { refused: string }> {
+    const refused = await this.#refused(input, 'start');
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const caller = this.deps.sessions.session(input.sessionId)!;
+    const harness = input.harness ?? caller.harness;
+    const label = this.deps.harnessLabel(harness);
+    const result = this.deps.send({
+      type: 'child-start',
+      sessionId: caller.id,
+      prompt: `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${input.text}`,
+      harness,
+      label,
+      ...(input.model === undefined ? {} : { model: input.model }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.speed === undefined ? {} : { speed: input.speed }),
+      ...(input.folder === undefined ? {} : { folder: input.folder }),
+    });
+    const id = result.made?.sessionId;
+
+    if (result.refused !== null || id === undefined) {
+      return { refused: result.refused ?? 'The session was not started.' };
+    }
+
+    this.deps.note(caller.id, `Started a ${label} session, ${id}: ${gist(input.text)}`);
+
+    return { id };
+  }
+
   #line(session: Session, title: string, mark: string): string {
     return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${session.state} · ${title}${mark}`;
   }
@@ -80,6 +127,9 @@ function replyOf<O>(outcome: O | { refused: string }): RouteReply<O> {
 }
 
 /** The session commands' control routes, each tracked as activity, so a restart onto a new build waits for it. */
-export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
-  return [handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller))))];
+export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
+  return [
+    handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller)))),
+    handleRoute(CHILD_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.start(input)))),
+  ];
 }

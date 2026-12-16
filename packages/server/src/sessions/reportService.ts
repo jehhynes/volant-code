@@ -76,7 +76,7 @@ export class ReportService {
 
   /** The session's report contract. */
   sessionContract(session: Session): string {
-    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports);
+    return sessionContract(session.id, this.reportCommand(), session.reports, this.deps.reports, session.kind);
   }
 
   /**

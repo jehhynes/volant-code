@@ -69,8 +69,9 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
       records.ticketId = item.ticketId;
     }
 
+    // A child session's reports, its stage and links, apply while its work item is open, though it is never the current session.
     if (reads.includes('latest')) {
-      records.latest = item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
+      records.latest = item.status !== 'done' && (session.kind === 'child' || store.sessions.sessionsFor(item.id).at(-1)?.id === session.id) ? item : null;
     }
 
   }

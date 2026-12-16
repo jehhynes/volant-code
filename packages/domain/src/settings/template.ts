@@ -3,6 +3,7 @@ import type { ReportTool } from '../reports/reports.js';
 import type { Registry } from '@volant/shared/registry';
 import type { FocusPage } from '../contract/source.js';
 import type { PlaybookChoice } from '../contract/harness.js';
+import type { SessionKind } from '../model.js';
 
 export type TemplateResult = { text: string } | { error: string };
 
@@ -79,15 +80,25 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 
 /**
  * The report contract, which every process of the session gets in its system prompt, because a skill does not know its session ID or the
- * report commands: the command `report`, the session ID, then one line for each report the session may send. Its heading is the text the
- * operator's skills look for.
+ * report commands: the command `report`, the session ID, then one line for each report the session may send; then, for a session that is not a
+ * child, the session commands. Its headings are the text the operator's skills look for.
  */
-export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>): string {
-  const finish = reports.includes('done') || reports.includes('approval') ? '' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
+export function sessionContract(sessionId: string, report: string, reports: readonly string[], tools: Registry<ReportTool>, kind: SessionKind): string {
+  const finish = reports.includes('done') || reports.includes('approval') ? '' : kind === 'child' ? '\n\nWhen the work is finished, end your turn; your last reply goes to the session that started you.' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
+  // The report command is `<node> "<folder>/server.js" report`, so the session command is the same program's.
+  const session = report.replace(/ report$/, ' session');
+  const commands =
+    kind === 'child'
+      ? ''
+      : `\n\nStart and message other sessions with these commands:
+Run \`${session} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
+- \`start [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>\`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.
+- \`list\`: list the other live sessions on this environment, and your child sessions.
+Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.`;
 
   return `Report to Volant Code with these commands:
 Run \`${report} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
-${contractLines(tools, reports).join('\n')}${finish}`;
+${contractLines(tools, reports).join('\n')}${finish}${commands}`;
 }
 
 /**
