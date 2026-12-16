@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
+import { activeChild, activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
 import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
@@ -320,5 +320,26 @@ describe('a background session waiting on the operator', () => {
     expect(groupOf(item('done', 'waiting', 'ended'))).toBe('done');
     // The current session waiting is no background wait.
     expect(waitingInBackground(item('running', 'ended', 'waiting'))).toBeNull();
+  });
+});
+
+describe('a child session', () => {
+  const child = (state: SessionState, stateDetail: string | null = null) => ({ kind: 'child' as const, state, stateDetail, outcome: null as SessionOutcome | null, view: { waitsOn: null } });
+
+  it("puts its work item in Blocked on you with a question card, as a background session's prompt does, while its parent is current", () => {
+    const parent = item('running', 'idle').sessions[0]!;
+    const asking = { ...item('running', 'idle'), sessions: [child('idle', QUESTION_CARD), parent] };
+
+    expect(waitingInBackground(asking)).toBe(asking.sessions[0]);
+    expect([groupOf(asking), markOf({ ...asking, interactive: false, doneReason: null, approvalSends: false })]).toEqual(['blocked', 'question']);
+    // An earlier session that is not a child keeps its card to itself.
+    expect(waitingInBackground({ ...asking, sessions: [{ ...child('idle', QUESTION_CARD), kind: 'task' as const }, parent] })).toBeNull();
+  });
+
+  it('is active while starting, in a turn, waiting or asking in a card, and not once its turn ended', () => {
+    expect(['starting', 'running', 'waiting'].map((state) => activeChild([child(state as SessionState)]) !== null)).toEqual([true, true, true]);
+    expect(activeChild([child('idle', QUESTION_CARD)])).not.toBeNull();
+    expect(activeChild([child('idle'), child('failed'), child('ended')])).toBeNull();
+    expect(activeChild([{ ...child('running'), kind: 'task' as const }])).toBeNull();
   });
 });

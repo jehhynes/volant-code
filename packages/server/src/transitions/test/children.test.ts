@@ -1,3 +1,4 @@
+import { groupOf, QUESTION_CARD } from '@volant/domain/list/group';
 import { describe, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
@@ -82,6 +83,57 @@ describe('child sessions', () => {
 
     expect(h.send({ type: 'pick-session', workItemId: 1, sessionId: 'c1' })).toMatchObject({ refused: null, actions: [] });
     expect(h.store.sessions.sessionsFor(1).at(-1)?.id).toBe(parent);
+  });
+});
+
+describe('a work item with a child session settles', () => {
+  it("once its child's turn ends, not at its parent's turn end while the child runs", () => {
+    const { h, parent } = withChild();
+
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    expect(h.status(1)).toBe('running');
+    // The turn end the parent's was: its playbook offers done, which it did not report.
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
+    expect(h.status(1)).toBe('blocked');
+  });
+
+  it("not at its child's turn end while a result for the parent is open or waits for delivery, which starts the parent's next turn", () => {
+    const { h, parent } = withChild();
+
+    h.store.results.openFor('c1', parent, 0, h.now);
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
+    expect(h.status(1)).toBe('running');
+
+    const result = h.store.results.open('c1')!;
+
+    h.store.results.freeze(result.id, 'done', 'Done.', null, h.now);
+    h.act({ type: 'state-observed', sessionId: parent, state: 'running', detail: null });
+    expect(h.status(1)).toBe('running');
+    h.store.results.claim(result.id, h.now);
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    expect(h.status(1)).toBe('blocked');
+  });
+
+  it("blocks on its parent's failure at once, and waits on a child's question card, which blocks it on the operator", () => {
+    const { h, parent } = withChild();
+
+    h.questionCards.add('c1');
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
+    expect(h.store.sessions.session('c1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
+    expect(groupOf({ ...h.item(1), sessions: h.store.sessions.sessionsFor(1), triage: null })).toBe('blocked');
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    expect(h.status(1)).toBe('running');
+    h.act({ type: 'state-observed', sessionId: parent, state: 'failed', detail: 'boom' });
+    expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: boom.' });
+  });
+
+  it('refuses done from the parent while a child is active, and takes it once it is not', () => {
+    const { h, parent } = withChild();
+
+    expect(h.report(parent, { kind: 'done' }).refused).toBe('Stop c1 or let it finish first.');
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
+    expect(h.report(parent, { kind: 'done' }).refused).toBeNull();
   });
 });
 

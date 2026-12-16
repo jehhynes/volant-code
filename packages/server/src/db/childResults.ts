@@ -67,6 +67,11 @@ export class ChildResultQueries {
     return this.#statements.prepared('SELECT * FROM childResults WHERE outcome IS NOT NULL AND deliveredAt IS NULL ORDER BY frozenAt, id').all().map(decodeResult);
   }
 
+  /** Whether a result for the parent is open or waits for delivery, so a child's work for it goes on. */
+  pending(parentId: string): boolean {
+    return this.#statements.prepared('SELECT 1 FROM childResults WHERE parentId = ? AND deliveredAt IS NULL LIMIT 1').get(parentId) !== undefined;
+  }
+
   /** Takes the result for delivery; false when a run took it already. */
   claim(id: number, at: number): boolean {
     return Number(this.#statements.prepared('UPDATE childResults SET deliveredAt = ? WHERE id = ? AND outcome IS NOT NULL AND deliveredAt IS NULL').run(at, id).changes) > 0;

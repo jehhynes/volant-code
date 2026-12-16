@@ -125,10 +125,16 @@ export function waitsOnQuestion(item: Asking): boolean {
 
 /**
  * A session other than the work item's current one waits on the operator: a permission or question prompt in its turn, which nothing else
- * answers, as when the operator replied in an earlier session while the one it replaced was still running. Its first such session, or null.
+ * answers, as when the operator replied in an earlier session while the one it replaced was still running, or a child session's question card.
+ * Its first such session, or null.
  */
-export function waitingInBackground<S extends Pick<Session, 'state'>>(item: { status: WorkItem['status']; sessions: readonly S[] }): S | null {
-  return item.status === 'done' ? null : (item.sessions.slice(0, -1).find((one) => one.state === 'waiting') ?? null);
+export function waitingInBackground<S extends Pick<Session, 'state'> & { kind?: Session['kind']; stateDetail?: string | null }>(item: { status: WorkItem['status']; sessions: readonly S[] }): S | null {
+  return item.status === 'done' ? null : (item.sessions.slice(0, -1).find((one) => one.state === 'waiting' || (one.kind === 'child' && waitsOnCard(one))) ?? null);
+}
+
+/** A child session that keeps its work item from settling: one starting or in a turn, or one waiting on the operator's answer; else null. */
+export function activeChild<S extends Pick<Session, 'kind' | 'state'> & { stateDetail?: string | null }>(sessions: readonly S[]): S | null {
+  return sessions.find((one) => one.kind === 'child' && (one.state === 'starting' || one.state === 'running' || one.state === 'waiting' || waitsOnCard(one))) ?? null;
 }
 
 /** The work item waits on the operator's answer or fix: it is blocked or failed, a question waits on the operator, or a background session waits. */

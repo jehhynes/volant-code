@@ -1,4 +1,5 @@
 import type { FactLog } from '@volant/domain/transitions/historyLine';
+import { activeChild } from '@volant/domain/list/group';
 import { keptReport } from '@volant/domain/reports/reports';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from '@volant/domain/reports/reports';
 import type { Session } from '@volant/domain/model';
@@ -60,6 +61,13 @@ export function applySessionReport(store: ReportStore, config: ReportConfig, too
 export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, context: StatusContext): string | null {
   const { now } = context;
   const reads = tool.reads ?? [];
+  // The work item settles only once its children have: a done or approval report waits for them.
+  const working = kind === 'done' || kind === 'approval' ? activeChild(store.sessions.sessionsFor(session.workItemId)) : null;
+
+  if (working !== null) {
+    return `Stop ${working.id} or let it finish first.`;
+  }
+
   const records: { session: Session } & Partial<ReportReads> = { session };
 
   if (reads.some((read) => ITEM_READS.has(read))) {

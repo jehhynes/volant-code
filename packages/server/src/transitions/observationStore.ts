@@ -1,4 +1,6 @@
 import type { SessionQueries } from '../db/sessions.js';
+import type { ChildResultQueries } from '../db/childResults.js';
+import { activeChild } from '@volant/domain/list/group';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
 import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
@@ -20,6 +22,7 @@ import { block, endHeld, endRun, fail, markDone, queue, release, restoreApproval
 /** What the session observation transitions read and write. */
 export interface ObservationStore extends StartStore {
   sessions: StartStore['sessions'] & Pick<SessionQueries, 'session' | 'activeSessions'>;
+  results: Pick<ChildResultQueries, 'pending'>;
 }
 
 /** What the loads read besides the store, and what the writes that settle a work item or start its task read. */
@@ -45,10 +48,16 @@ function openItem(store: Pick<ObservationStore, 'work'>, session: Session): Work
 }
 
 function stateRecords(store: ObservationStore, context: ObservationContext, session: Session): StateRecords {
-  const item = latest(store, session);
+  const child = session.kind === 'child';
+  const item = child ? openItem(store, session) : latest(store, session);
+  const sessions = () => (item === null ? [] : store.sessions.sessionsFor(item.id));
+  const parent = child ? (sessions().at(-1) ?? null) : null;
 
   return {
     session,
+    parent,
+    // A child's own state is the one changing, so only the others count; results are its parent's, or the session's own.
+    deferred: () => activeChild(sessions().filter((one) => one.id !== session.id)) !== null || store.results.pending(child ? (parent?.id ?? '') : session.id),
     waitsOn: context.view(session).waitsOn,
     item,
     approval: item === null ? null : store.work.approval(item.id),
