@@ -637,6 +637,34 @@ describe('Store', () => {
     after.close();
   });
 
+  it('rolls a migration back, leaving the database at the version before it, when a row then references a missing one, as foreign keys are off while it runs', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 140, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 140 - FIRST_VERSION).join(' ')}`);
+
+    // A message whose session is gone, which only a migration with foreign keys off could leave.
+    const raw = new DatabaseSync(path);
+    raw.exec("PRAGMA foreign_keys = OFF; INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text) VALUES (1, 'm1', 'gone', 1, 3, 'typed', 'Hello');");
+    raw.close();
+
+    expect(() => Store.open(path)).toThrow('Migration 141 left a row that references a missing one.');
+    expect(version(path)).toBe(140);
+
+    const after = new DatabaseSync(path);
+    expect(after.prepare("SELECT COUNT(*) AS columns FROM pragma_table_info('messages') WHERE name = 'fromSession'").get()).toEqual({ columns: 0 });
+    after.close();
+  });
+
+  it('enforces foreign keys again once the migrations ran', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 140, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 140 - FIRST_VERSION).join(' ')}`);
+    const store = Store.open(path);
+
+    expect(() => store.sessions.insertSession({ id: 'c1', workItemId: 9, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'C:/r', state: 'starting', stateAt: 1, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 1, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] })).toThrow(/FOREIGN KEY constraint failed/);
+    store.close();
+  });
+
   it('opens a database at the current version as it is', () => {
     const path = join(dir, 'volant.db');
 

@@ -245,6 +245,46 @@ describe('Codex app-server resume', () => {
     h.services.stop(); h.store.close();
   });
 
+  it('resumes an ended child thread for a message, though a newer session of its work item is current', async () => {
+    const h = await stopped();
+    const resumes: Json[] = [];
+    vi.spyOn(h.appServer, 'request').mockImplementation(async (method, params = {}) => {
+      if (method === 'thread/resume') resumes.push(params);
+      return {};
+    });
+    const { currentAt: _currentAt, currents: _currents, ...row } = h.started;
+
+    // s1 is the child of the current session p1.
+    h.store.sessions.insertSession({ ...row, id: 'p1', nativeSessionId: 'thread-p1', startedAt: T0 + 1, state: 'idle', endedAt: null });
+    h.store.sessions.updateSession('s1', { kind: 'child', parentId: 'p1' });
+    expect(h.store.sessions.sessionsFor(h.started.workItemId).at(-1)?.id).toBe('p1');
+    expect(await resume(h, 's1')).toBeNull();
+    expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId })]);
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
+    h.services.stop(); h.store.close();
+  });
+
+  it("names no work item after a child thread's Codex name", async () => {
+    const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    const listen = vi.spyOn(appServer, 'listen');
+    const h = setup(config({ harness: 'codex' }), () => T0, { appServer });
+    h.services.flow.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    await h.activity.settled();
+    const thread = h.store.sessions.session('s1')!;
+    const { currentAt: _currentAt, currents: _currents, ...row } = thread;
+    h.store.sessions.insertSession({ ...row, id: 'p1', nativeSessionId: 'thread-p1', startedAt: T0 + 1 });
+    h.store.sessions.updateSession('s1', { kind: 'child', parentId: 'p1' });
+    const titles: Array<[number, string]> = [];
+    const unexpected = () => { throw new Error('Unexpected call'); };
+
+    h.services.harnesses.get('codex')!.conversation({ store: h.store, changed: () => {}, sink: unexpected, sessionLog: unexpected, screen: unexpected, input: { reserve: unexpected, write: unexpected, cannotType: unexpected }, now: () => T0, newId: () => 'id', harnessTitle: (workItemId, title) => titles.push([workItemId, title]), viewChanged: () => {}, permissionEnded: unexpected, delivery: unexpected, undelivered: unexpected, modelSwitched: unexpected, log: () => {} });
+    for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: thread.nativeSessionId!, threadName: 'volant · child · adhoc 1' } });
+    for (const [listener] of listen.mock.calls) listener({ method: 'thread/name/updated', params: { threadId: 'thread-p1', threadName: 'Named in Codex' } });
+
+    expect(titles).toEqual([[thread.workItemId, 'Named in Codex']]);
+    h.services.stop(); h.store.close();
+  });
+
   it('leaves the session ended with why when Codex refuses, and follows a resume another Codex client made', async () => {
     const h = await stopped();
     const configure = vi.spyOn(AppServerRunner.prototype, 'configure').mockRejectedValueOnce(new Error('thread not found'));
