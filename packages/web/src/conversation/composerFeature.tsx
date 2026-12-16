@@ -10,6 +10,7 @@ import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
+import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
@@ -124,6 +125,8 @@ export interface ComposerOwners {
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
   /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
   readonly keyOf?: (workItemId: number) => string;
+  /** The shown environment's registered harnesses, whose marks the model chip shows for one its harness list leaves out. */
+  readonly harnesses?: () => readonly HarnessDescriptor[];
   /**
    * What a not-started work item's start draft reads: the selected work item's row and its changes, and the starts sent to other environments;
    * with none, no start draft shows.
@@ -139,7 +142,7 @@ export interface ComposerOwners {
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts, keyOf = String, starting, cover }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, keyOf = String, harnesses, starting, cover }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   /** The choice of another work item or session waiting for the operator to discard the draft's message (`mayLeave`); null with none. */
@@ -282,7 +285,7 @@ export function composerFeature(
       editing.changed('');
       keep();
     },
-  });
+  }, harnesses);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.

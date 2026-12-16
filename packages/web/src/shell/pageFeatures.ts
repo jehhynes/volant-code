@@ -405,6 +405,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       cards,
       parts: () => ({ links }),
       keyOf: shown.keyOf,
+      harnesses: () => listed.shownHeader()?.harnesses ?? [],
       cover,
       starting: {
         row: () => listed.row(),

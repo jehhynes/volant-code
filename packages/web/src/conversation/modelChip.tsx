@@ -106,6 +106,7 @@ export function modelChip(
   selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>,
   keyOf: (workItemId: number) => string,
   reply: { text(): string; sent(): void },
+  registered: () => readonly HarnessDescriptor[] = () => [],
 ) {
   const slice = store.own<'modelChip', ModelChipState>('modelChip', EMPTY);
   const set = (change: Partial<ModelChipState>): void => slice.set({ ...slice.get(), ...change });
@@ -212,7 +213,8 @@ export function modelChip(
       set({ lists: { key, answer: null } });
       void server.callRoute(HARNESS_LIST, {}).then((answer) => {
         if (slice.get().lists?.key !== key) return;
-        set({ lists: { key, answer: 'value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {} } : null } });
+        // A failed read is made again at the next follow, not kept for the page key.
+        set({ lists: 'value' in answer ? { key, answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {} } } : null });
       });
     },
     /** The chip for the session shown, null for one with no model to show. */
@@ -225,7 +227,8 @@ export function modelChip(
 
       const { busy, refused: last, lists } = slice.get();
       const answer = lists !== null && lists.key === connection.key() ? lists.answer : null;
-      const mark = (id: string) => answer?.harnesses.find((one) => one.id === id) ?? { id, label: id, icon: '' };
+      // The list names only the harnesses a start may use now, so a harness it leaves out, or a list not read, takes its registered mark.
+      const mark = (id: string) => answer?.harnesses.find((one) => one.id === id) ?? registered().find((one) => one.id === id) ?? { id, label: id, icon: '' };
       // The session's own harness, then each other one the page lists, which a handoff continues in while it is Ready.
       const others = (answer?.harnesses ?? []).filter((one) => one.id !== own);
       const earlier = session.scope()?.earlier === true;

@@ -247,4 +247,33 @@ describe("a running session's model chip", () => {
     expect(stuck.chip.chip()!.note).not.toBeNull();
     expect(stuck.chip.chip()!.harnesses[1]!.refuses).toBeUndefined();
   });
+
+  it("shows the session's harness mark when its harness list failed, reading it again at the next follow, or leaves that harness out", async () => {
+    const registered = [{ id: 'codex', label: 'Codex', icon: 'M1 1' }];
+    const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session({ harness: 'codex', model: running }) } as Shown };
+    const answers: Answer[] = [{ failed: { status: 0, body: { error: 'The server did not answer.' } } }, { value: { ...lists, harnesses: [lists.harnesses[1]!], lists: { claude: lists.lists.claude } } }];
+    let reads = 0;
+    const chip = modelChip(
+      new Store(),
+      { callRoute: (async () => (reads++, answers.shift()!)) as never, callRetrying: (async () => ({ value: {} })) as never, newOp: () => 'op' },
+      { scope: () => page.state.scope, session: () => page.state.session },
+      { key: () => keyOf(page.state.key), connected: () => page.state.connected },
+      { choice: () => 0, latest: () => true, wanted: () => 1, followCurrent: () => undefined },
+      String,
+      { text: () => '', sent: () => undefined },
+      () => registered,
+    );
+
+    chip.follow();
+    await flush();
+    expect(chip.chip()!.harnesses[0]!.mark).toEqual(registered[0]);
+
+    // The same page key reads the list again, which leaves out the session's harness, as one no start may use now: it keeps its mark.
+    chip.follow();
+    await flush();
+    expect(reads).toBe(2);
+    expect(chip.chip()!.harnesses.map((one) => [one.id, one.mark.icon])).toEqual([['codex', 'M1 1'], ['claude', 'M0 0']]);
+    chip.follow();
+    expect(reads).toBe(2);
+  });
 });
