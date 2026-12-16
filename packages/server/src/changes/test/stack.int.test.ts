@@ -92,7 +92,30 @@ function githubAnswer(pr: Record<string, unknown> | null, stack: Record<string, 
 }
 
 describe('PageStack from the reflog', gitTimeout, () => {
-  it("names a merge commit's paths against its first parent, so the tree's filter finds it by a path", async () => {
+  it("names a merge commit's paths from its remerge diff, as the Changes tab shows it, so the tree's filter finds it by what it changed itself", async () => {
+    const repo = stackRepo();
+
+    repo.commit('w1');
+    repo.git('checkout', '-q', '-b', 'side');
+    repo.commit('s1');
+    repo.git('checkout', '-q', 'work');
+    repo.git('merge', '-q', '--no-ff', '-m', 'merge side', 'side');
+    repo.git('checkout', '-q', '-b', 'side2', 'side');
+    repo.commit('s2');
+    repo.git('checkout', '-q', 'work');
+    repo.git('merge', '-q', '--no-ff', '--no-commit', 'side2');
+    repo.commit('edited-in-merge');
+
+    const result = await view(page(repo.root).stack);
+    const clean = result.infos.find((one) => one.subject === 'merge side');
+    const edited = result.infos.find((one) => one.subject === 'edited-in-merge');
+
+    expect(clean).toMatchObject({ sha: repo.sha('work~1'), merge: true, files: [] });
+    expect(edited).toMatchObject({ sha: repo.sha('work'), merge: true, files: ['edited-in-merge.txt'] });
+    expect(result.infos.find((one) => one.subject === 's1')?.merge).toBeUndefined();
+  });
+
+  it("names a merge commit's paths against its first parent where git has no remerge diff", async () => {
     const repo = stackRepo();
 
     repo.commit('w1');
@@ -101,11 +124,16 @@ describe('PageStack from the reflog', gitTimeout, () => {
     repo.git('checkout', '-q', 'work');
     repo.git('merge', '-q', '--no-ff', '-m', 'merge side', 'side');
 
-    const result = await view(page(repo.root).stack);
-    const merge = result.infos.find((one) => one.subject === 'merge side');
+    // git before 2.36 refuses `--diff-merges=remerge`.
+    const git: Git = (args, cwd, options) => (args.includes('--diff-merges=remerge') ? Promise.resolve({ code: 128, stdout: Buffer.alloc(0), stderr: 'fatal: unknown value for --diff-merges: remerge', tooLarge: false }) : nodeGit(args, cwd, options));
+    const result = await view(page(repo.root, { git }).stack);
 
-    expect(merge?.sha).toBe(repo.sha('work'));
-    expect(merge?.files).toEqual(['s1.txt']);
+    expect(result.infos.find((one) => one.subject === 'merge side')).toMatchObject({ merge: true, files: ['s1.txt'] });
+
+    // Any other failure lists no commit's paths, rather than a merge's first parent's.
+    const failing: Git = (args, cwd, options) => (args.includes('--diff-merges=remerge') ? Promise.resolve({ code: 128, stdout: Buffer.alloc(0), stderr: 'fatal: bad object', tooLarge: false }) : nodeGit(args, cwd, options));
+
+    expect((await view(page(repo.root, { git: failing }).stack)).infos).toEqual([]);
   });
 
   it("gives each commit's author and committer dates, apart once a rebase rewrites the committer date", async () => {

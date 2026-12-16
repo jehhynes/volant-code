@@ -26,15 +26,27 @@ export function tickRange(list: ChangesList): string {
  */
 export type RangeKind = 'all' | 'outgoing' | 'uncommitted' | 'commit' | 'compare';
 
+/** The commit a range ends at, HEAD being the newest of `commits`; undefined for the working tree or a commit not listed. */
+export function rangeEnd(range: ChangeRange, commits: readonly CommitInfo[]): CommitInfo | undefined {
+  const to = range.to === 'HEAD' ? commits[0]?.sha : range.to;
+
+  return commits.find((one) => one.sha === to);
+}
+
 export function rangeKind(range: ChangeRange, commits: readonly CommitInfo[], base: string | null = null): RangeKind {
   if (range.to === 'worktree') {
     return range.from === 'base' ? 'all' : range.from === 'upstream' ? 'outgoing' : range.from === 'HEAD' ? 'uncommitted' : 'compare';
   }
 
-  const commit = commits.find((one) => one.sha === range.to);
+  const commit = rangeEnd(range, commits);
   const from = range.from === 'base' ? base : range.from;
 
   return commit !== undefined && commit.parent !== null && commit.parent === from ? 'commit' : 'compare';
+}
+
+/** Whether a range is a merge commit alone, which the server reads as its remerge diff: each file's patch alone, with no whole sides. */
+export function mergeAlone(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): boolean {
+  return rangeKind(range, commits, base) === 'commit' && rangeEnd(range, commits)?.merge === true;
 }
 
 /** A point of a range by name: the base, the working tree, HEAD, or a commit by its short ID. */
@@ -45,7 +57,7 @@ export function pointLabel(point: string, base: string | null): string {
 /** What the range button says: the range in a few words, a commit's as its short SHA and its subject. */
 export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): { sha: string | null; text: string } {
   const kind = rangeKind(range, commits, base);
-  const commit = commits.find((one) => one.sha === range.to);
+  const commit = rangeEnd(range, commits);
 
   return kind === 'commit' ? { sha: short(commit!.sha), text: commit!.subject } : { sha: null, text: kind === 'all' ? 'All changes' : kind === 'outgoing' ? 'Outgoing' : kind === 'uncommitted' ? 'Uncommitted' : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}` };
 }
@@ -81,7 +93,7 @@ export function outgoingTitle(stack: StackData | null): string {
 /** The range in full, for the range button's tooltip and the bar note's; `stack` names the upstream for Outgoing. */
 export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], base: string | null, stack: StackData | null = null): string {
   const kind = rangeKind(range, commits, base);
-  const commit = commits.find((one) => one.sha === range.to);
+  const commit = rangeEnd(range, commits);
 
   return kind === 'outgoing'
     ? outgoingTitle(stack)
@@ -92,7 +104,9 @@ export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], b
     : kind === 'uncommitted'
       ? 'Uncommitted changes, against the last commit'
       : kind === 'commit'
-        ? `Commit ${short(commit!.sha)}: ${commit!.subject}`
+        ? commit!.merge === true
+          ? `Merge ${short(commit!.sha)}: ${commit!.subject}, only what the merge itself changed`
+          : `Commit ${short(commit!.sha)}: ${commit!.subject}`
         : `From ${pointLabel(range.from, base)} to ${pointLabel(range.to, base)}`;
 }
 

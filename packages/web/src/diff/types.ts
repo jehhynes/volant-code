@@ -63,8 +63,8 @@ export type RowContent = { data: DiffData } | { note: string; formatting?: true 
 export interface ChangesMountOptions {
   layout: 'split' | 'stacked';
   wrap: boolean;
-  /** Reads a file's diff with both sides, when an unchanged region of its patch-only diff is expanded; null when it cannot be read. */
-  loadSides(path: string): Promise<DiffData | null>;
+  /** Reads a file's diff with both sides, when an unchanged region of its patch-only diff is expanded; null when it cannot be read. Without it nothing expands. */
+  loadSides?(path: string): Promise<DiffData | null>;
   /** A line number was clicked in a file's diff: the old side's or the new side's line. */
   onLine?(path: string, side: 'old' | 'new', line: number): void;
   /** What a file's own header shows after its counts, and before its name. */

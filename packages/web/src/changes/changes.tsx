@@ -9,7 +9,7 @@ import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { MenuButton, MenuRow, iconOf } from '../shell/menu.js';
 import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
-import { branchName, commitCount, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
+import { branchName, commitCount, mergeAlone, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
 import type { ChangeRange } from '../files/repositoryModel.js';
 import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData, StackData } from '@volant/shared/routes/changeRoutes';
@@ -184,12 +184,15 @@ export function listBase(list: ChangesList): string {
 
 /** What the Go to menu and the Changes tab say when the list has no rows. */
 export function emptyNote(list: ChangesList): string {
-  const kind = rangeKind(rangeOf(list), list.commits, list.base);
+  const range = rangeOf(list);
+  const kind = rangeKind(range, list.commits, list.base);
 
   return kind === 'uncommitted'
     ? 'No uncommitted changes.'
     : kind === 'commit'
-      ? 'This commit changes no files.'
+      ? mergeAlone(range, list.commits, list.base)
+        ? 'This merge has no changes of its own.'
+        : 'This commit changes no files.'
       : kind === 'compare'
         ? 'No changes between these points.'
         : list.base === null

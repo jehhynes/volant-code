@@ -106,7 +106,7 @@ describe('the Changes list', () => {
   let moduleGate: Promise<void> | undefined;
   let diffAnswers: Record<string, { status: number; body: unknown }>;
   /** What each mountChanges was given and asked, and the rows the fake view says are on screen. */
-  type FakeChanges = { header: (path: string) => void; meta: (path: string) => HTMLElement | null; rows: string[]; layout: string; wrap: boolean; layouts: string[]; scrolls: string[]; sets: Array<[string, string]>; collapsed: string[]; disposed: boolean; onLine?: (path: string, side: 'old' | 'new', line: number) => void; loadSides: (path: string) => Promise<unknown>; want: () => void };
+  type FakeChanges = { header: (path: string) => void; meta: (path: string) => HTMLElement | null; rows: string[]; layout: string; wrap: boolean; layouts: string[]; scrolls: string[]; sets: Array<[string, string]>; collapsed: string[]; disposed: boolean; onLine?: (path: string, side: 'old' | 'new', line: number) => void; loadSides: ((path: string) => Promise<unknown>) | undefined; want: () => void };
   const changesMounts: FakeChanges[] = [];
   let visible: { first: number; last: number } | null;
   /** The row the fake view says has its header at the top. */
@@ -886,6 +886,15 @@ describe('the Changes list text', () => {
     expect(emptyNote({ ...LIST, from: BASE, to: HEAD })).toBe('No changes between these points.');
     expect(emptyNote({ ...LIST, base: null })).toBe('No uncommitted changes; no merge base.');
     expect(emptyNote(LIST)).toBe('No changes since the merge base.');
+    expect(emptyNote({ ...LIST, from: FIRST, to: HEAD })).toBe('This commit changes no files.');
+    // A merge chosen alone shows only what it changed itself.
+    const merged = { ...LIST, from: FIRST, to: HEAD, commits: LIST.commits.map((one) => (one.sha === HEAD ? { ...one, subject: 'Merge main', merge: true as const } : one)) };
+
+    expect(listBase(merged)).toBe('Merge fedcba9: Merge main, only what the merge itself changed');
+    expect(emptyNote(merged)).toBe('This merge has no changes of its own.');
+    // Compare names HEAD itself, the newest commit.
+    expect(listBase({ ...merged, to: 'HEAD' })).toBe('Merge fedcba9: Merge main, only what the merge itself changed');
+    expect(emptyNote({ ...merged, from: 'base', to: 'HEAD' })).toBe('No changes between these points.');
     // A cached diff against HEAD is read again after a commit.
     expect(listRef(LIST)).toBe(LIST.base);
     expect(listRef({ ...LIST, base: null })).toBe(`HEAD ${LIST.head}`);

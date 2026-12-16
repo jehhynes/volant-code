@@ -538,23 +538,29 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
   let currentWrap = mount.wrap;
   let metrics = hostMetrics(host);
   let lastMetrics = metricsKey(metrics);
+  const loadSides = mount.loadSides;
+  // Without `loadSides`, as for a merge's remerge diff, which has no whole sides, a patch's unchanged lines stay folded.
+  const loadDiffFiles =
+    loadSides === undefined
+      ? undefined
+      : async (fileDiff: FileDiffMetadata) => {
+          const path = [...items.values()].find((item) => item.fileDiff === fileDiff)?.id ?? (items.has(fileDiff.name) ? fileDiff.name : undefined);
+          const data = path === undefined ? null : await loadSides(path);
+
+          if (data === null || data.patch === null || (data.old === null && data.new === null)) {
+            throw new Error(`The whole of ${path ?? fileDiff.name} could not be read.`);
+          }
+
+          const newFile = { name: data.path, contents: lf(data.new ?? '', data.patch) };
+
+          // Pierre takes a pure rename's new side alone.
+          return fileDiff.type === 'rename-pure' ? { oldFile: null, newFile } : { oldFile: { name: data.from ?? data.path, contents: lf(data.old ?? '', data.patch) }, newFile };
+        };
   const optionsFor = (layout: 'split' | 'stacked', wrap: boolean, itemMetrics = metrics): CodeViewOptions<undefined, undefined> =>
     ({
       ...options(host, layout, wrap, itemMetrics),
       unsafeCSS: BACKGROUND_CSS + CHANGES_CSS,
-      loadDiffFiles: async (fileDiff: FileDiffMetadata) => {
-        const path = [...items.values()].find((item) => item.fileDiff === fileDiff)?.id ?? (items.has(fileDiff.name) ? fileDiff.name : undefined);
-        const data = path === undefined ? null : await mount.loadSides(path);
-
-        if (data === null || data.patch === null || (data.old === null && data.new === null)) {
-          throw new Error(`The whole of ${path ?? fileDiff.name} could not be read.`);
-        }
-
-        const newFile = { name: data.path, contents: lf(data.new ?? '', data.patch) };
-
-        // Pierre takes a pure rename's new side alone.
-        return fileDiff.type === 'rename-pure' ? { oldFile: null, newFile } : { oldFile: { name: data.from ?? data.path, contents: lf(data.old ?? '', data.patch) }, newFile };
-      },
+      ...(loadDiffFiles === undefined ? {} : { loadDiffFiles }),
       renderHeaderFilenameSuffix: (fileDiff: FileDiffMetadata) => headerSuffix(fileDiff, collapsed),
       renderAnnotation: (annotation: { side: 'additions' | 'deletions'; lineNumber: number }, fileDiff: FileDiffMetadata) => {
         const kind = kinds.get(fileDiff);

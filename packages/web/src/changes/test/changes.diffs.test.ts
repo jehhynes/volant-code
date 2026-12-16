@@ -108,7 +108,7 @@ describe('the Changes list', () => {
   let fileGate: Promise<void> | undefined;
   let diffAnswers: Record<string, { status: number; body: unknown }>;
   /** What each mountChanges was given and asked, and the rows the fake view says are on screen. */
-  type FakeChanges = { header: (path: string) => void; meta: (path: string) => HTMLElement | null; rows: string[]; layout: string; wrap: boolean; layouts: string[]; scrolls: string[]; sets: Array<[string, string]>; collapsed: string[]; disposed: boolean; onLine?: (path: string, side: 'old' | 'new', line: number) => void; loadSides: (path: string) => Promise<unknown>; want: () => void };
+  type FakeChanges = { header: (path: string) => void; meta: (path: string) => HTMLElement | null; rows: string[]; layout: string; wrap: boolean; layouts: string[]; scrolls: string[]; sets: Array<[string, string]>; collapsed: string[]; disposed: boolean; onLine?: (path: string, side: 'old' | 'new', line: number) => void; loadSides: ((path: string) => Promise<unknown>) | undefined; want: () => void };
   const changesMounts: FakeChanges[] = [];
   let visible: { first: number; last: number } | null;
   /** The row the fake view says has its header at the top. */
@@ -431,7 +431,7 @@ describe('the Changes list', () => {
     ]);
 
     // Expanding a folded region reads both sides of that file.
-    await expect(changesMounts[0]!.loadSides('docs/a.md')).resolves.toMatchObject({ path: 'docs/a.md', old: 'a' });
+    await expect(changesMounts[0]!.loadSides!('docs/a.md')).resolves.toMatchObject({ path: 'docs/a.md', old: 'a' });
     expect(diffGets().at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md');
   });
 
@@ -616,7 +616,7 @@ describe('the Changes list', () => {
     await openRow(0);
     await flush();
     diffAnswers['docs/a.md'] = { status: 200, body: { path: 'docs/a.md', status: 'M', patch: 'diff --git a/y b/y', old: 'a', new: 'b', binary: false, tooLarge: null } };
-    await expect(changesMounts[0]!.loadSides('docs/a.md')).resolves.toBeNull();
+    await expect(changesMounts[0]!.loadSides!('docs/a.md')).resolves.toBeNull();
     await flush();
     await flush();
     expect(diffGets().filter((one) => one.includes('docs%2Fa.md') && one.endsWith('sides=0'))).toHaveLength(2);
@@ -1088,6 +1088,22 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.rows).toEqual(['docs/a.md', 'src/new.ts', 'logo.png']);
   });
 
+  it("offers no unchanged lines to expand in a merge's own changes, which have no whole sides", async () => {
+    const merged = { ...LIST, commits: LIST.commits.map((one) => (one.sha === HEAD ? { ...one, merge: true as const } : one)) };
+
+    answers.push({ status: 200, body: structuredClone(merged) }, { status: 200, body: structuredClone({ ...merged, from: FIRST, to: HEAD }) });
+    await start();
+    await openRow(0);
+    expect(changesMounts[0]!.loadSides).toBeDefined();
+
+    await pick('Second change');
+    await flush();
+    await flush();
+
+    expect(changesMounts).toHaveLength(2);
+    expect(changesMounts[1]!.loadSides).toBeUndefined();
+  });
+
   it('drops the diffs and reads them and the files for a new scope', async () => {
     const commit = structuredClone({ ...LIST, from: FIRST, to: HEAD });
     const range = `&from=${FIRST}&to=${HEAD}`;
@@ -1106,7 +1122,7 @@ describe('the Changes list', () => {
     expect(changesMounts).toHaveLength(2);
     expect(changesMounts[0]!.disposed).toBe(true);
     expect(diffGets().at(-1)).toBe(`/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md&sides=0${range}`);
-    await expect(changesMounts[1]!.loadSides('docs/a.md')).resolves.toMatchObject({ path: 'docs/a.md' });
+    await expect(changesMounts[1]!.loadSides!('docs/a.md')).resolves.toMatchObject({ path: 'docs/a.md' });
     expect(diffGets().at(-1)).toBe(`/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md${range}`);
 
     // A line's file on the old side is the file in the commit's parent, and on the new side the file in the commit.

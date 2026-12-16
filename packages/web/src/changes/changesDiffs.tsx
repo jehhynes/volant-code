@@ -7,6 +7,7 @@ import { useLayoutEffect, useReducer, useRef } from 'preact/hooks';
 import { Chevron, DiffTools, emptyNote, rowShape } from './changes.js';
 import type { DiffToolHandlers } from './changes.js';
 import type { ChangesSlice } from './changesSlice.js';
+import { mergeAlone } from './rangeModel.js';
 import type { ViewedTicks } from './viewedTicks.js';
 import type { PanePorts, Shown } from '../files/repositoryPane.js';
 import type { ChangeRow } from '@volant/shared/routes/changeRoutes';
@@ -266,10 +267,13 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
 
     element.replaceChildren();
 
+    const read = changes.repository.get();
+    const merge = read.list !== null && mergeAlone(read.range, read.list.commits, read.list.base);
     const mount = module.mountChanges(element, [...rows], {
       layout,
       wrap,
-      loadSides: (path) => changes.diffs.loadSides(path),
+      // A merge's remerge diff has no whole sides to expand into.
+      ...(merge ? {} : { loadSides: (path: string) => changes.diffs.loadSides(path) }),
       onLine: (path, side, line) => changes.openFileView(path, side, line),
       headerMeta: (path) => slot(metas, path),
       headerPrefix: (path) => slot(prefixes, path),

@@ -4,7 +4,8 @@ import type { CodeHost, PullStack, StackPull, StackQuery, StackResult } from '@v
 import type { Link } from '@volant/domain/model';
 import { isPullRequest, linkKey } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
-import { etagOf } from './changes.js';
+import { commitInfo, etagOf } from './changes.js';
+import type { CommitInfo } from './changes.js';
 import { NO_BASES, readRefs, refPatterns, resolveBase, resolveUpstream, shortRef } from './baseRef.js';
 import type { Bases, BaseSource, ResolvedBase, ResolvedUpstream, UpstreamState } from './baseRef.js';
 import type { RouteReply } from '../routes/routeHandler.js';
@@ -55,7 +56,7 @@ export interface StackView {
   /** The current branch's own commits, from its nearest base's fork point, newest first. */
   commitIds: string[];
   /** Each listed commit's first parent, subject and author and committer dates, for commits past the `changes` answer's 200, and the paths it changes, at most {@link MAX_INFO_FILES}, so the tree's filter finds a commit by a file. */
-  infos: { sha: string; parent: string | null; subject: string; authored: number; committed: number; files: string[] }[];
+  infos: (CommitInfo & { files: string[] })[];
   more: boolean;
   /** A link was unknown, could not be measured, or the chain hit its bound. */
   incomplete: boolean;
@@ -805,7 +806,10 @@ export class PageStack {
     const own = await this.#ids(repo, ownFrom, 'HEAD');
     const listed = [...own.ids, ...below.flatMap((link) => link.commitIds)];
     // Each record starts with a record separator: the commit's fields, then the paths it changes, NUL-separated.
-    const logged = listed.length === 0 ? null : await git(['log', '-z', '--no-walk=unsorted', '--no-color', '--no-show-signature', '--no-renames', '--diff-merges=first-parent', '--name-only', '--format=%x1e%H%x1f%P%x1f%at%x1f%ct%x1f%s', ...listed, '--'], repo.root);
+    // A merge's paths are those of its remerge diff, as the Changes tab shows the merge; git before 2.36 lists its first parent's.
+    const logOf = (merges: string) => git(['log', '-z', '--no-walk=unsorted', '--no-color', '--no-show-signature', '--no-renames', `--diff-merges=${merges}`, '--name-only', '--format=%x1e%H%x1f%P%x1f%at%x1f%ct%x1f%s', ...listed, '--'], repo.root);
+    const remerged = listed.length === 0 ? null : await logOf('remerge');
+    const logged = remerged !== null && remerged.code !== 0 && remerged.stderr.includes('remerge') ? await logOf('first-parent') : remerged;
     const infos =
       logged === null || logged.code !== 0
         ? []
@@ -817,7 +821,7 @@ export class PageStack {
               const [sha = '', parents = '', authored = '0', committed = '0', ...subject] = head.split('\x1f');
               const files = paths.map((path) => path.replace(/^\n/, '')).filter((path) => path !== '');
 
-              return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed), files: files.slice(0, MAX_INFO_FILES) };
+              return { ...commitInfo(sha, parents, subject.join('\x1f'), authored, committed), files: files.slice(0, MAX_INFO_FILES) };
             });
     const [behindMain, fetched, upstream] = await Promise.all([
       repo.resolved.full === null ? null : git(['rev-list', '--count', `HEAD..${repo.resolved.full}`, '--'], repo.root),

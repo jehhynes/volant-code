@@ -35,6 +35,8 @@ export interface CommitInfo {
   readonly authored: number;
   /** git's committer date (`%ct`), which those rewrite. */
   readonly committed: number;
+  /** A merge of two parents: chosen alone, it shows only what the merge itself changed, against git's re-merge of its parents. */
+  readonly merge?: true;
 }
 
 /** Where the base comes from: the view's choice, the repository's `base` in Settings, or the remote's default branch. */
@@ -225,7 +227,9 @@ export type Range = { from?: string; to?: string };
 const baseSource = oneOf<BaseSource>('view', 'repository', 'default');
 const upstreamState = oneOf<UpstreamState>('tracking', 'untracked', 'none', 'gone', 'base');
 
-const commit = viewOf<CommitInfo>({ sha: text, parent: nullOr(text), subject: text, authored: numberSchema, committed: numberSchema });
+const merge = absentOr(trueSchema);
+
+const commit = viewOf<CommitInfo>({ sha: text, parent: nullOr(text), subject: text, authored: numberSchema, committed: numberSchema, merge });
 
 const row = viewOf<ChangeRow>({
   path: text,
@@ -370,7 +374,7 @@ export const STACK: Route<{ refresh?: string } & Worktree, StackData, 'GET'> = {
     branch: nullOr(text),
     head: text,
     commitIds: arrayOf(text),
-    infos: arrayOf(viewOf<NonNullable<StackData['infos']>[number]>({ sha: text, parent: nullOr(text), subject: text, authored: numberSchema, committed: numberSchema, files: arrayOf(text) })),
+    infos: arrayOf(viewOf<NonNullable<StackData['infos']>[number]>({ sha: text, parent: nullOr(text), subject: text, authored: numberSchema, committed: numberSchema, merge, files: arrayOf(text) })),
     more: booleanSchema,
     incomplete: booleanSchema,
     pending: booleanSchema,

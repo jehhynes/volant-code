@@ -118,8 +118,8 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
         data={{ key, sha, from: range.from, to: range.to }}
         open={open}
         label={subject}
-        sub={info === undefined ? '' : ago(commitTime(info, useCommitterDate), now)}
-        title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}`}
+        sub={info === undefined ? '' : `${info.merge === true ? 'merge · ' : ''}${ago(commitTime(info, useCommitterDate), now)}`}
+        title={info === undefined ? sha : `${sha}\n${subject}\n${commitDates(info, useCommitterDate)}${info.merge === true ? '\nA merge: shows only what it changed itself' : ''}`}
         selected={chosen}
         current={chosen && !childSelected}
         className="commit"

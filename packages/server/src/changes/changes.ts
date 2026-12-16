@@ -59,13 +59,17 @@ export interface ChangeRange {
 
 export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
 
-/** A commit since the merge base, for the page's range menu: its first parent, subject, and author (`%at`) and committer (`%ct`) dates in seconds. */
+/**
+ * A commit since the merge base, for the page's range menu: its first parent, subject, and author (`%at`) and committer (`%ct`) dates in
+ * seconds; `merge` for a commit of two parents, which shows alone as its remerge diff (`readChanges`).
+ */
 export interface CommitInfo {
   sha: string;
   parent: string | null;
   subject: string;
   authored: number;
   committed: number;
+  merge?: true;
 }
 
 /** The most commits since the base a list names; the oldest past it cannot be chosen. */
@@ -105,6 +109,8 @@ export interface WorktreeChanges {
   ref: string;
   /** The commit the rows compare to, or null for disk. */
   to: string | null;
+  /** `to` when the range is that merge commit alone, read as git's remerge diff (`rangeDiff`); else null. */
+  merge: string | null;
   /** What the rows' viewed ticks are kept under: empty for a range to disk, whose hash is the file on disk, else `<from>..<to>`. */
   tickRange: string;
   view: ChangesView;
@@ -356,10 +362,30 @@ async function readCommits(root: string, base: string, git: Git): Promise<{ comm
   const commits = fields(log.stdout).map((entry) => {
     const [sha = '', parents = '', authored = '0', committed = '0', ...subject] = entry.replace(/^\n/, '').split('\x1f');
 
-    return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed) };
+    return commitInfo(sha, parents, subject.join('\x1f'), authored, committed);
   });
 
   return { commits: commits.slice(0, MAX_COMMITS), more: commits.length > MAX_COMMITS };
+}
+
+/** A commit's {@link CommitInfo} from git's `%H`, `%P`, `%s`, `%at` and `%ct`. */
+export function commitInfo(sha: string, parents: string, subject: string, authored: string, committed: string): CommitInfo {
+  const ids = parents.split(' ').filter((one) => one !== '');
+
+  return { sha, parent: ids[0] ?? null, subject, authored: Number(authored), committed: Number(committed), ...(ids.length === 2 ? { merge: true as const } : {}) };
+}
+
+/** Why a merge commit's own changes cannot be read: git before 2.36 has no `--remerge-diff`. */
+export const REMERGE_NEEDS_GIT = "Showing a merge commit's own changes needs git 2.36 or later; update git.";
+
+/**
+ * git's diff of a range with `options`, limited to `paths`: `git diff <ref> [<to>]`, or for a merge commit chosen alone, `git show --remerge-diff`,
+ * which compares the merge with git's automatic re-merge of its parents, so only its conflict resolutions and the edits made in it show.
+ */
+function rangeDiff(range: Pick<WorktreeChanges, 'ref' | 'to' | 'merge'>, options: readonly string[], paths: readonly string[] = []): string[] {
+  return range.merge !== null
+    ? ['show', '--remerge-diff', '--format=', '--no-notes', '--no-show-signature', ...options, range.merge, '--', ...paths]
+    : ['diff', ...options, range.ref, ...(range.to === null ? [] : [range.to]), '--', ...paths];
 }
 
 /** Parses `git diff -z --raw --no-abbrev` into each file's blob ID at the range's end, by its path now. */
@@ -471,17 +497,19 @@ export async function readChanges(
   // A commit the range names must be one since the base, or a range's start the first parent of one, so only this branch's commits are read.
   // Every commit since the base counts, not only those the menu lists, so a commit chosen before more were made is still found.
   const commitsRead = Promise.all([base === null ? { commits: [], more: false } : readCommits(root, base, git), base === null ? '' : git(['rev-list', '--parents', `${base}..HEAD`, '--'], root)]);
-  // A range that names a commit is checked before git reads anything at it; any other is read while the commits are.
-  const named = SHA.test(range.from) || SHA.test(range.to);
+  // A range that names a commit is checked before git reads anything at it, and one to a commit, HEAD too, is read once its parents are known, since
+  // a merge alone reads otherwise; any other is read while the commits are.
+  const named = SHA.test(range.from) || range.to !== 'worktree';
   const checked = named ? await commitsRead : null;
   const ref = range.from === 'HEAD' ? head : range.from === 'base' ? (base ?? head) : range.from === 'upstream' ? parted! : range.from;
   const to = range.to === 'worktree' ? null : range.to === 'HEAD' ? head : range.to;
+  const parentsOf = (listed: Awaited<typeof commitsRead>[1]): string[][] => (typeof listed === 'string' ? [] : listed.stdout.toString('utf8').split('\n').filter((line) => line !== '').map((line) => line.split(' ')));
   const stale = ([log, listed]: Awaited<typeof commitsRead>): { error: string; stale?: true } | null => {
     if (log === null || (typeof listed !== 'string' && listed.code !== 0)) {
       return { error: 'git could not read the commits since the base.' };
     }
 
-    const lines = typeof listed === 'string' ? [] : listed.stdout.toString('utf8').split('\n').filter((line) => line !== '').map((line) => line.split(' '));
+    const lines = parentsOf(listed);
     const commitIds = new Set(lines.map(([sha = '']) => sha));
     const starts = new Set([...(base === null ? [] : [base]), ...commitIds, ...lines.map(([, parent = '']) => parent)]);
 
@@ -493,18 +521,22 @@ export async function readChanges(
     return refused;
   }
 
-  const diff = ['diff', '-z', '--no-ext-diff', '--no-textconv', '--no-color'];
+  // A merge commit chosen alone, from its first parent, is read as its remerge diff; a range that starts or ends elsewhere is not.
+  const parents = checked === null ? [] : (parentsOf(checked[1]).find(([sha]) => sha === to)?.slice(1) ?? []);
+  const merge = to !== null && parents.length === 2 && parents[0] === ref ? to : null;
+  const read = { ref, to, merge };
+  const diff = ['-z', '--no-ext-diff', '--no-textconv', '--no-color'];
   // To disk: the commits from `ref` to HEAD, then the index, the working tree and the untracked files; to a commit, that commit's tree alone.
   const onDisk = to === null;
   const [[committed, staged, working, untracked, conflicts, numstat, raw], commits] = await Promise.all([
     Promise.all([
-      to !== null ? git([...diff, '--name-status', '-M', ref, to], root) : ref === head ? null : git([...diff, '--name-status', '-M', ref, 'HEAD'], root),
-      onDisk ? git([...diff, '--cached', '--name-status', '-M'], root) : null,
-      onDisk ? git([...diff, '--name-status'], root) : null,
+      to !== null ? git(rangeDiff(read, [...diff, '--name-status', '-M']), root) : ref === head ? null : git(['diff', ...diff, '--name-status', '-M', ref, 'HEAD'], root),
+      onDisk ? git(['diff', ...diff, '--cached', '--name-status', '-M'], root) : null,
+      onDisk ? git(['diff', ...diff, '--name-status'], root) : null,
       onDisk ? git(['ls-files', '-z', '--others', '--exclude-standard'], root) : null,
-      onDisk ? git([...diff, '--name-only', '--diff-filter=U'], root) : null,
-      git([...diff, '--numstat', '-M', ref, ...(to === null ? [] : [to])], root),
-      to === null ? null : git([...diff, '--raw', '--no-abbrev', '-M', ref, to], root),
+      onDisk ? git(['diff', ...diff, '--name-only', '--diff-filter=U'], root) : null,
+      git(rangeDiff(read, [...diff, '--numstat', '-M']), root),
+      to === null ? null : git(rangeDiff(read, [...diff, '--raw', '--no-abbrev', '-M']), root),
     ]),
     checked ?? commitsRead,
   ]);
@@ -518,7 +550,7 @@ export async function readChanges(
   const failed = [committed, staged, working, untracked, conflicts, numstat, raw].find((result) => result !== null && result.code !== 0);
 
   if (failed !== undefined) {
-    return { error: `git could not read the changes: ${failed!.stderr.trim() || `exit ${String(failed!.code)}`}` };
+    return { error: merge !== null && failed!.stderr.includes('remerge-diff') ? REMERGE_NEEDS_GIT : `git could not read the changes: ${failed!.stderr.trim() || `exit ${String(failed!.code)}`}` };
   }
 
   const parsed = (result: GitResult | null): ChangedPath[] => (result === null ? [] : parseNameStatus(result.stdout));
@@ -624,6 +656,7 @@ export async function readChanges(
     root,
     ref,
     to,
+    merge,
     tickRange: to === null ? '' : `${ref}..${to}`,
     // No stamp read: one that never matches, so the read is never used again.
     stamp: stamp ?? '',
@@ -668,7 +701,7 @@ export interface DiffView {
   new: string | null;
   binary: boolean;
   tooLarge: 'sides' | 'patch' | null;
-  /** True when the sides were not asked for (`readDiff`'s `withSides` false): the patch alone, its unchanged lines read only on request. */
+  /** True when the sides were not asked for (`readDiff`'s `withSides` false): the patch alone, its unchanged lines read only on request; never for a merge's remerge diff, which has no sides. */
   partial?: true;
   /** Read ignoring whitespace or blank lines (`ws`) and the file differs only in those: the patch is empty. */
   same?: true;
@@ -683,7 +716,7 @@ export interface Ignoring {
   blank?: boolean;
 }
 
-const DIFF_ARGS = ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/'];
+const DIFF_ARGS = ['--no-ext-diff', '--no-textconv', '--no-color', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/'];
 
 /** A side of a diff read whole: a blob at one of the range's commits by `<ref>:<path>`, or the file on disk by real path inside the worktree; `large` past the cap. */
 async function readSide(changes: WorktreeChanges, side: { path: string; ref: string | null }, git: Git): Promise<Buffer | 'large' | null> {
@@ -707,8 +740,8 @@ const BINARY_PATCH = /^(Binary files .* differ|GIT binary patch)$/m;
 
 /**
  * One change row's diff, `path` being its path now (a deleted file's at the base): git's patch, from `git diff --no-index` against nothing for
- * an untracked file and `git diff -M1% <from> [<to>]` limited to the row's paths otherwise, so a rename pairs as the row does, and, unless
- * `withSides` is false, both whole sides; null for a path that is not one of the rows. Only the rows' own paths are read: a git-side path as
+ * an untracked file and `git diff -M1% <from> [<to>]` (`rangeDiff`) limited to the row's paths otherwise, so a rename pairs as the row does, and, unless
+ * `withSides` is false or the range is a merge's remerge diff, both whole sides; null for a path that is not one of the rows. Only the rows' own paths are read: a git-side path as
  * `<commit>:<path>` at a commit of the range `readChanges` checked, and a disk-side path by real path inside the worktree. Without the sides no side is read:
  * a binary file is known by git's numstat or its patch's binary line.
  */
@@ -720,18 +753,19 @@ export async function readDiff(changes: WorktreeChanges, path: string, git: Git 
     return null;
   }
 
-  const base: DiffView = { path, ...(row.from === undefined ? {} : { from: row.from }), status: row.status, patch: null, old: null, new: null, binary: false, tooLarge: null, ...(withSides ? {} : { partial: true as const }) };
+  const base: DiffView = { path, ...(row.from === undefined ? {} : { from: row.from }), status: row.status, patch: null, old: null, new: null, binary: false, tooLarge: null, ...(withSides || changes.merge !== null ? {} : { partial: true as const }) };
   const paths = [...new Set([sides.original?.path, sides.modified?.path].filter((one): one is string => one !== undefined))];
   const ignoreSpace = ignoring.space === true || ignoring.blank === true;
   const args = [...DIFF_ARGS, ...(ignoring.space === true ? ['-w'] : []), ...(ignoring.blank === true ? ['--ignore-blank-lines'] : [])];
   const patchRead = () =>
     sides.untracked
-      ? git([...args, '--no-index', '--', '/dev/null', path], changes.root, { maxBytes: PATCH_MAX_BYTES })
-      : git([...args, '-M1%', changes.ref, ...(changes.to === null ? [] : [changes.to]), '--', ...paths], changes.root, { maxBytes: PATCH_MAX_BYTES });
+      ? git(['diff', ...args, '--no-index', '--', '/dev/null', path], changes.root, { maxBytes: PATCH_MAX_BYTES })
+      : git(rangeDiff(changes, [...args, '-M1%'], paths), changes.root, { maxBytes: PATCH_MAX_BYTES });
   // Ignoring whitespace or blank lines, a file that differs only in those has an empty patch, said so rather than shown as unreadable.
   const sameIgnoringSpace = (patch: GitResult) => ignoreSpace && (patch.code === 0 || (sides.untracked && patch.code === 1)) && patch.stdout.length === 0 && !patch.tooLarge;
 
-  if (!withSides) {
+  // A merge's remerge diff starts from a re-merge that is in no commit, so it has no whole sides: its patch shows alone.
+  if (!withSides || changes.merge !== null) {
     if (row.binary) {
       return { ...base, binary: true };
     }
@@ -798,7 +832,7 @@ export const MOVES_MAX_BYTES = 16 * 1024 * 1024;
  * text file's lines added; `large` when they pass {@link MOVES_MAX_BYTES}, and none when git cannot read the range.
  */
 export async function readMoves(changes: WorktreeChanges, git: Git = nodeGit): Promise<Map<string, Move[]> | 'large'> {
-  const patch = await git([...DIFF_ARGS, '-M', changes.ref, ...(changes.to === null ? [] : [changes.to])], changes.root, { maxBytes: MOVES_MAX_BYTES });
+  const patch = await git(rangeDiff(changes, [...DIFF_ARGS, '-M']), changes.root, { maxBytes: MOVES_MAX_BYTES });
 
   if (patch.tooLarge) {
     return 'large';

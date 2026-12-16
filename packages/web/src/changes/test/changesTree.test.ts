@@ -372,6 +372,20 @@ describe('the Changes tree', () => {
     expect(document.activeElement).toBe(fixture.root.querySelector('[data-action="changes-menu"]'));
   });
 
+  it('marks a merge commit, which shows only what it changed itself', async () => {
+    const C4 = sha('4');
+    const merge = { sha: C4, parent: C3, subject: 'Merge main into 201-exact-scan', authored: NOW - 600, committed: NOW - 600, merge: true as const };
+
+    fixture.changesAnswers.push({ ...LIST, head: C4, commits: [merge, ...COMMITS] });
+    fixture.stackAnswers.push({ ...STACK, head: C4, commitIds: [C4, C3, C2], infos: [{ ...merge, files: [] }, ...(STACK.infos ?? [])] });
+    await fixture.start();
+    await fixture.openTab();
+
+    expect(fixture.rows()).toContainEqual(['Merge main into 201-exact-scan', 'merge · 10 min ago']);
+    expect(fixture.rows()).toContainEqual(['query the match pool by exact distance', '3 h ago']);
+    expect(fixture.row('Merge main into 201-exact-scan').querySelector('.tree-row')!.getAttribute('data-tip')).toMatch(/\nA merge: shows only what it changed itself$/);
+  });
+
   it("closes a commit's … menu when a refresh puts another commit in its row", async () => {
     const C4 = sha('4');
     const newest = { sha: C4, parent: C3, subject: 'scan the pool once', authored: NOW - 600, committed: NOW - 600 };
