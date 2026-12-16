@@ -37,6 +37,13 @@ export function latest(store: Pick<ObservationStore, 'work' | 'sessions'>, sessi
   return item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
 }
 
+/** The session's work item while it is not done. */
+function openItem(store: Pick<ObservationStore, 'work'>, session: Session): WorkItem | null {
+  const item = store.work.workItem(session.workItemId)!;
+
+  return item.status === 'done' ? null : item;
+}
+
 function stateRecords(store: ObservationStore, context: ObservationContext, session: Session): StateRecords {
   const item = latest(store, session);
 
@@ -243,7 +250,8 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       return { fact: observedFact('marker', event.limit ?? null, changes.observations) };
     }
     case 'limit-found':
-      write(store, context, session === null ? [] : limitFound(session, latest(store, session), event.limit, now));
+      // A child session's limit is its own: it waits on it while its work item is open, and never settles the work item.
+      write(store, context, session === null ? [] : limitFound(session, session.kind === 'child' ? openItem(store, session) : latest(store, session), event.limit, now));
       break;
     case 'limit-attempt':
       write(store, context, limitAttempted(session, now));

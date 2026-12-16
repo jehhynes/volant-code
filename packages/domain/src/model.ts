@@ -287,8 +287,8 @@ export interface Session {
    */
   currentAt?: number;
   /**
-   * Each time it became its work item's current session, oldest first: its insert's `currentAt`, then each reply in it as an earlier session.
-   * The store sets it at insert when absent.
+   * Each time it became its work item's current session, oldest first: its insert's `currentAt`, then each reply in it as an earlier session;
+   * none for a child session. The store sets it at insert when absent.
    */
   currents?: readonly number[];
   /** The session that started this child session; null or absent for any other kind. */

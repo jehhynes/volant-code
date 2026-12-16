@@ -633,7 +633,7 @@ export interface HarnessPorts<Holder> {
     byNativeId(nativeSessionId: string): Session | null;
     /** The native session IDs of every session the store holds, retired ones included. */
     nativeIds(): Set<string>;
-    /** Whether the session is its work item's latest, which alone continues the work. */
+    /** Whether the session is its work item's latest, which alone continues the work, or a child session, which continues its own. */
     latest(session: Session): boolean;
     /** Whether the session is its work item's latest and the work item is not done, so a client outside Volant Code may continue it. */
     revivable(session: Session): boolean;

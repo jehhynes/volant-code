@@ -566,9 +566,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     return file;
   }
 
-  /** The session's work item and ticket when Claude Code's titles name its work item, else null. */
+  /** The session's work item and ticket when Claude Code's titles name its work item, never a child session's, else null. */
   #titled(session: Session): { item: WorkItem; ticket: Ticket } | null {
-    if (this.deps.harnessTitle === undefined) return null;
+    if (this.deps.harnessTitle === undefined || session.kind === 'child') return null;
     const item = this.deps.store.work.workItem(session.workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
     return item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || !item.interactive ? null : { item, ticket };

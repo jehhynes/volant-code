@@ -1,6 +1,7 @@
 import type { Session } from '@volant/domain/model';
 import { shownTitle } from '@volant/domain/model';
-import { callerRefusal } from '@volant/domain/transitions/sessionCommands';
+import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, SESSION_LIST, SESSION_SEND } from '@volant/shared/routes/controlRoutes';
 import type { ChildStart, SessionCaller, SessionSend } from '@volant/shared/routes/controlRoutes';
@@ -28,6 +29,10 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   send(event: FlowEvent): FlowResult;
   /** Adds a note to the session's conversation. */
   note(sessionId: string, text: string): void;
+  /** Why a harness takes no start or message that continues work now, with its status; null while it is Ready. */
+  harnessRefusal(harness: string): string | null;
+  /** The headline of the session's latest state, as its `stage` report or a reply set it; null with none. */
+  stage(sessionId: string): string | null;
   /** Sends `text` from session `from` to session `to` on the operator's message path (`ConversationService.sessionMessage`). */
   message(from: string, to: string, text: string): { queued: boolean } | { refused: string };
 }
@@ -66,7 +71,14 @@ export class SessionCommands {
     const own = sessions.session(caller.sessionId)!;
     const children = sessions.sessionsFor(own.workItemId).filter((one) => one.parentId === own.id);
 
-    return { lines: [...current, ...children.map((child) => this.#line(child, 'your child session', ''))] };
+    return { lines: [...current, ...children.map((child) => this.#line(child, `your child session${this.#stageOf(child.id)}`, ''))] };
+  }
+
+  /** `: <headline>` of the session's latest state, or nothing. */
+  #stageOf(sessionId: string): string {
+    const stage = this.deps.stage(sessionId);
+
+    return stage === null ? '' : `: ${stage}`;
   }
 
   /**
@@ -83,10 +95,12 @@ export class SessionCommands {
     const caller = this.deps.sessions.session(input.sessionId)!;
     const harness = input.harness ?? caller.harness;
     const label = this.deps.harnessLabel(harness);
+    // A credential in the message, as from pasted output, goes nowhere: not into the child, its conversation or the parent's note.
+    const text = redactCredentials(input.text);
     const result = this.deps.send({
       type: 'child-start',
       sessionId: caller.id,
-      prompt: `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${input.text}`,
+      prompt: `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${text}`,
       harness,
       label,
       ...(input.model === undefined ? {} : { model: input.model }),
@@ -100,7 +114,7 @@ export class SessionCommands {
       return { refused: result.refused ?? 'The session was not started.' };
     }
 
-    this.deps.note(caller.id, `Started a ${label} session, ${id}: ${gist(input.text)}`);
+    this.deps.note(caller.id, `Started a ${label} session, ${id}: ${gist(text)}`);
 
     return { id };
   }
@@ -117,9 +131,10 @@ export class SessionCommands {
     }
 
     const caller = this.deps.sessions.session(input.sessionId)!;
+    const closed = itemRefusal(this.deps.work.workItem(caller.workItemId)!);
 
-    if (this.deps.work.workItem(caller.workItemId)?.status === 'done') {
-      return { refused: 'Volant Code sends no message in a work item that is done.' };
+    if (closed !== null) {
+      return { refused: closed };
     }
 
     const target = this.deps.sessions.sessionsFor(caller.workItemId).find((one) => one.parentId === caller.id && (one.id === input.target || one.shortId === input.target));
@@ -128,13 +143,24 @@ export class SessionCommands {
       return { refused: `${input.target} is not one of your child sessions; \`list\` names them.` };
     }
 
-    const sent = this.deps.message(caller.id, target.id, `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${input.text}`);
+    if (target.state === 'starting') {
+      return { refused: `${target.id} is still starting; send again once \`list\` shows it running.` };
+    }
+
+    const unready = this.deps.harnessRefusal(target.harness);
+
+    if (unready !== null) {
+      return { refused: unready };
+    }
+
+    const text = redactCredentials(input.text);
+    const sent = this.deps.message(caller.id, target.id, `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${text}`);
 
     if ('refused' in sent) {
       return sent;
     }
 
-    this.deps.note(caller.id, `Sent a message to the ${this.deps.harnessLabel(target.harness)} session ${target.id}: ${gist(input.text)}`);
+    this.deps.note(caller.id, `Sent a message to the ${this.deps.harnessLabel(target.harness)} session ${target.id}: ${gist(text)}`);
 
     return { outcome: sent.queued ? 'queued' : 'sent' };
   }

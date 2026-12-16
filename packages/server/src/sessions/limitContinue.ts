@@ -83,7 +83,8 @@ export class LimitContinue {
 
   /**
    * Why the server no longer continues a session after `limit`, or null while it still should: the session still waits on that limit, under the
-   * launch it was found in, as its work item's latest session, with the work item running and its ticket not snoozed.
+   * launch it was found in, as its work item's latest session, with the work item running, or as a child session of a work item not done; and
+   * its ticket not snoozed.
    */
   #stale(sessionId: string, limit: SessionLimit): string | null {
     const session = this.ports.sessions.session(sessionId);
@@ -93,7 +94,9 @@ export class LimitContinue {
       return 'The session no longer waits on that usage limit.';
     }
 
-    if ((item.status !== 'running' && item.status !== 'setup') || this.ports.sessions.sessionsFor(item.id).at(-1)?.id !== session.id || this.ports.work.ticket(item.ticketId)?.snoozed === true) {
+    const runs = session.kind === 'child' ? item.status !== 'done' : (item.status === 'running' || item.status === 'setup') && this.ports.sessions.sessionsFor(item.id).at(-1)?.id === session.id;
+
+    if (!runs || this.ports.work.ticket(item.ticketId)?.snoozed === true) {
       return 'The work item no longer runs that session.';
     }
 

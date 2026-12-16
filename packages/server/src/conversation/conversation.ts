@@ -690,11 +690,14 @@ export class ConversationService {
     }
   }
 
-  /** Whether an earlier session takes a reply, which makes it the work item's session: a task session whose view takes messages. */
+  /**
+   * Whether a session that is not current takes a reply whose view takes messages: a task session, which the reply makes the work item's
+   * session, or a child session, which it reaches beside its parent.
+   */
   repliable(sessionId: string): boolean {
     const session = this.deps.sessions.session(sessionId);
 
-    return session !== null && session.kind === 'task' && this.#view(session).conversation === 'full';
+    return session !== null && (session.kind === 'task' || session.kind === 'child') && this.#view(session).conversation === 'full';
   }
 
   /** Why the session takes no message from the page now, as its composer shows it; null while it takes one. */
@@ -798,7 +801,8 @@ export class ConversationService {
     const item = change.type === 'message' ? this.#messageView(change.message) : itemView({ type: 'reply', ...change.reply });
     const keys = new Set(this.deps.pageScopes.showing(sessionId));
 
-    if (change.type === 'message' && change.message.delivery !== 'not-sent' && !change.message.withdrawn && change.message.workItemId !== null) {
+    // A child's messages, from its parent, never name its work item.
+    if (change.type === 'message' && change.message.delivery !== 'not-sent' && !change.message.withdrawn && change.message.workItemId !== null && change.message.fromSession === undefined) {
       this.deps.messageAdded?.(change.message.workItemId, change.message.text);
     }
 
@@ -1451,7 +1455,8 @@ export class ConversationService {
       pasting: (at) => this.deps.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
-      blocked: () => this.#blocked(sessionId),
+      // Another session's message also waits on a question card that opened while it waited for the session's input.
+      blocked: () => this.#blocked(sessionId) ?? (options.from !== undefined && this.deps.questions.questionOpen(sessionId) ? { on: 'question' } : null),
       // Messages for the same launch may be typed as one, the operator's apart from other sessions'; the usage limit's continue text has a guard
       // of its own, so it goes alone.
       ...(options.guard === undefined ? { combine: `${options.from === undefined ? '' : 'session '}${toLaunch ?? ''}` } : {}),

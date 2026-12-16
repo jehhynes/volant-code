@@ -14,7 +14,12 @@ export const CHILD_REPORTS: readonly string[] = ['stage', 'link'];
 /** The statuses in which a work item takes no new child session: it is done, or the server is triaging, queueing or setting it up. */
 const NO_CHILD: ReadonlySet<WorkItemStatus> = new Set(['done', 'triaging', 'queued', 'setup']);
 
-export const CHILD_START_STATUS = 'Volant Code starts no session in a work item that is done, triaging, queued or setting up a worktree.';
+export const CHILD_START_STATUS = 'Volant Code starts or messages no session in a work item that is done, triaging, queued or setting up a worktree.';
+
+/** Why a session command starts or messages nothing in the work item now, by its status; null when it may. */
+export function itemRefusal(item: Pick<WorkItem, 'status'>): string | null {
+  return NO_CHILD.has(item.status) ? CHILD_START_STATUS : null;
+}
 
 /**
  * `session start` from session `sessionId`: a child session of its work item in `harness` (`label` as History names it), started with `prompt`,
@@ -57,8 +62,10 @@ export function childStart({ caller, sessions, item }: ChildStartRecords, event:
     return { refused };
   }
 
-  if (NO_CHILD.has(item.status)) {
-    return { refused: CHILD_START_STATUS };
+  const closed = itemRefusal(item);
+
+  if (closed !== null) {
+    return { refused: closed };
   }
 
   return { changes: { folder: event.folder ?? caller.cwd } };

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { registry } from '@volant/shared/registry';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import { CHILD_COMMANDS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
+import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
 import type { Store } from '../../db/store.js';
 import type { FlowEvent } from '../../flow/flow.js';
 import { migrated } from '../../test/migrated.js';
@@ -48,6 +48,7 @@ function commanding() {
   const sent: FlowEvent[] = [];
   const notes: Array<[string, string]> = [];
   const messages: Array<[string, string, string]> = [];
+  const unready = new Map<string, string>();
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
@@ -60,11 +61,13 @@ function commanding() {
     send: (event) => (sent.push(event), event.type === 'child-start' && event.harness === 'refused' ? { actions: [], refused: 'Choose Claude or Codex.' } : { actions: [], refused: null, made: { workItemId: 1, sessionId: 'c3' } }),
     note: (sessionId, text) => notes.push([sessionId, text]),
     // The conversation takes a message to c1 at once and queues one to c2, a running session.
-    message: (from, to, text) => (messages.push([from, to, text]), { queued: to !== 'c1' }),
+    message: (from, to, text) => (messages.push([from, to, text]), { queued: store.sessions.session(to)?.state === 'running' }),
+    harnessRefusal: (harness) => unready.get(harness) ?? null,
+    stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller, sent, notes, messages };
+  return { store, commands, caller, sent, notes, messages, unready };
 }
 
 describe('SessionCommands.list', () => {
@@ -128,7 +131,7 @@ describe('SessionCommands.send', () => {
 
     expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Now check the tests.' })).toEqual({ outcome: 'sent' });
     store.sessions.updateSession('c1', { state: 'running' });
-    expect(await commands.send({ ...caller('s1'), target: 'short-c1', text: 'And the docs.' })).toEqual({ outcome: 'sent' });
+    expect(await commands.send({ ...caller('s1'), target: 'short-c1', text: 'And the docs.' })).toEqual({ outcome: 'queued' });
     expect(messages).toEqual([
       ['s1', 'c1', '[from parent Claude session s1]\nNow check the tests.'],
       ['s1', 'c1', '[from parent Claude session s1]\nAnd the docs.'],
@@ -139,16 +142,47 @@ describe('SessionCommands.send', () => {
     ]);
   });
 
-  it("refuses a session that is not the caller's child, a replaced parent, a child caller and a done work item", async () => {
-    const { store, commands, caller, messages } = commanding();
+  it("refuses a session that is not the caller's child or still starting, a harness not Ready, a replaced parent, a child caller and a work item done, triaging, queued or setting up", async () => {
+    const { store, commands, caller, messages, notes, unready } = commanding();
 
     expect(await commands.send({ ...caller('s1'), target: 'c2', text: 'Hi.' })).toEqual({ refused: 'c2 is not one of your child sessions; `list` names them.' });
     expect(await commands.send({ ...caller('c1'), target: 's1', text: 'Hi.' })).toEqual({ refused: CHILD_COMMANDS });
-    store.work.updateWorkItem(1, { status: 'done' });
-    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: 'Volant Code sends no message in a work item that is done.' });
+    store.sessions.updateSession('c1', { state: 'starting' });
+    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: 'c1 is still starting; send again once `list` shows it running.' });
+    store.sessions.updateSession('c1', { state: 'idle' });
+    unready.set('codex', 'Codex is signed out.');
+    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: 'Codex is signed out.' });
+    unready.clear();
+
+    for (const status of ['done', 'triaging', 'queued', 'setup'] as const) {
+      store.work.updateWorkItem(1, { status });
+      expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: CHILD_START_STATUS });
+    }
+
     store.work.updateWorkItem(1, { status: 'running' });
     store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's4', startedAt: 9, currentAt: undefined as never, currents: undefined as never });
     expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: NOT_CURRENT });
-    expect(messages).toEqual([]);
+    expect([messages, notes]).toEqual([[], []]);
+  });
+});
+
+describe('session commands and credentials in a message', () => {
+  it('redact a credential before it reaches the child, its conversation or the parent\'s note', async () => {
+    const { commands, caller, sent, messages, notes } = commanding();
+    const secret = `vsc_${'A'.repeat(43)}`;
+
+    await commands.start({ ...caller('s1'), text: `Use ${secret} here.` });
+    await commands.send({ ...caller('s1'), target: 'c1', text: `And ${secret}.` });
+    expect(JSON.stringify([sent, messages, notes])).not.toContain(secret);
+    expect(messages[0]![2]).toBe('[from parent Claude session s1]\nAnd vsc_[redacted].');
+  });
+});
+
+describe("a child's stage in list", () => {
+  it('follows the child session, from its latest state', async () => {
+    const { store, commands, caller } = commanding();
+
+    store.conversations.setState({ id: 'st1', sessionId: 'c1', workItemId: 1, replyId: null, at: 5, headline: 'Reviewing the diff' });
+    expect((await commands.list(caller('s1'))) as { lines: string[] }).toMatchObject({ lines: expect.arrayContaining(['c1 · Codex · idle · your child session: Reviewing the diff']) });
   });
 });

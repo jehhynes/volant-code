@@ -59,7 +59,8 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
   const { store, lanes, held } = deps;
   const sessions = () => deps.config().settings.sessions;
   const harnesses = () => deps.config().settings.harnesses;
-  const latest = (session: Session) => store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
+  // A child session continues its own work beside its parent, which stays the work item's current session.
+  const latest = (session: Session) => session.kind === 'child' || store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
 
   return {
     osHome: deps.osHome,

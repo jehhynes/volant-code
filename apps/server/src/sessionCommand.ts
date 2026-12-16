@@ -43,19 +43,39 @@ ${Object.values(VERBS)
   .join('')}A --text of @<file> sends the file's text.
 `;
 
-/** A flag's value, given as `--name value` or `--name=value`; null when it is given without one, undefined when it is not given. */
-function flagValue(argv: readonly string[], name: string): string | null | undefined {
-  const at = argv.indexOf(`--${name}`);
+/**
+ * The flags of `rest`, each given once as `--name value` or `--name=value`, by name; or why not: a flag the command does not take, one without a
+ * value or given twice, or a word that is no flag.
+ */
+function flagsOf(command: string, rest: readonly string[], names: readonly string[]): { flags: Record<string, string> } | { usage: string } {
+  const given: Record<string, string> = {};
 
-  if (at !== -1) {
-    const value = argv[at + 1];
+  for (let index = 0; index < rest.length; index++) {
+    const match = /^--([a-z-]+)(?:=([\s\S]*))?$/.exec(rest[index]!);
 
-    return value === undefined || value.startsWith('--') ? null : value;
+    if (match === null || !names.includes(match[1]!)) {
+      return { usage: `${command} takes no ${match === null ? rest[index] : `--${match[1]}`}.\n` };
+    }
+
+    const name = match[1]!;
+    let value = match[2];
+
+    if (value === undefined && rest[index + 1] !== undefined && !rest[index + 1]!.startsWith('--')) {
+      value = rest[++index];
+    }
+
+    if (value === undefined || value === '') {
+      return { usage: `--${name} needs a value.\n` };
+    }
+
+    if (name in given) {
+      return { usage: `--${name} is given twice.\n` };
+    }
+
+    given[name] = value;
   }
 
-  const inline = argv.find((argument) => argument.startsWith(`--${name}=`));
-
-  return inline === undefined ? undefined : inline.slice(name.length + 3) || null;
+  return { flags: given };
 }
 
 /** The text of a `--text` value: the file's text for `@<file>`, resolved from the caller's folder, without its last line break; else the value. */
@@ -101,12 +121,16 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
     fields['target'] = target;
   }
 
-  for (const flag of verb.flags) {
-    const value = flagValue(argv, flag);
+  const parsed = flagsOf(name, argv.slice(verb.target === true ? 3 : 2), verb.text ? [...verb.flags, 'text'] : verb.flags);
 
-    if (value === null) {
-      return { usage: `--${flag} needs a value.\n` };
-    }
+  if ('usage' in parsed) {
+    return parsed;
+  }
+
+  const { flags } = parsed;
+
+  for (const flag of verb.flags) {
+    const value = flags[flag];
 
     if (value !== undefined) {
       fields[flag] = flag === 'folder' ? resolve(value) : value;
@@ -114,8 +138,8 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
   }
 
   if (verb.text) {
-    const value = flagValue(argv, 'text');
-    const text = value == null ? { usage: `${name} needs --text <text or @file>.\n` } : textOf(value, readText);
+    const value = flags['text'];
+    const text = value === undefined ? { usage: `${name} needs --text <text or @file>.\n` } : textOf(value, readText);
 
     if (typeof text !== 'string') {
       return text;

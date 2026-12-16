@@ -301,7 +301,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       try {
         const thread = await this.deps.runner.follow(session);
         if (this.#closed) return;
-        if (typeof thread['name'] === 'string') this.deps.harnessTitle?.(session.workItemId, thread['name'], 'harness-manual');
+        if (typeof thread['name'] === 'string') this.#title(session, thread['name']);
         await this.#history(session);
         if (this.#closed) return;
         this.#followed.set(session.id, this.#revision(session));
@@ -344,11 +344,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   /** Follows the session's thread and imports its history and the live items held for it now, as a poll does, so its last reply is stored. */
+  /** Hears the thread's name, which names the work item unless it is a child session's. */
+  #title(session: Session, name: string): void {
+    if (session.kind !== 'child') this.deps.harnessTitle?.(session.workItemId, name, 'harness-manual');
+  }
   async catchUp(session: Session): Promise<void> {
     if (!this.pending(session)) return;
     const thread = await this.deps.runner.follow(session);
     if (this.#closed) return;
-    if (typeof thread['name'] === 'string') this.deps.harnessTitle?.(session.workItemId, thread['name'], 'harness-manual');
+    if (typeof thread['name'] === 'string') this.#title(session, thread['name']);
     await this.#history(session);
     if (this.#closed) return;
     this.#followed.set(session.id, this.#revision(session));
@@ -414,7 +418,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       return;
     }
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {
-      this.deps.harnessTitle?.(session.workItemId, params['threadName'], 'harness-manual');
+      this.#title(session, params['threadName']);
       return;
     }
     if (event['method'] === 'thread/settings/updated') {
@@ -764,13 +768,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
           text = `$${text.slice(1)}`;
         }
         this.deps.store.conversations.updateMessage(message.id, { pastedAt: this.deps.now() });
-        // A pending switch goes with this message; an unknown outcome keeps it, so the next message sends the same values again.
+        // A pending switch goes with this message; an unknown outcome keeps it, so the next message sends the same values again. The thread is the
+        // one stored now, as a message sent while the session started was given it before its thread ID was known.
         const current = this.deps.store.sessions.session(session.id) ?? session;
+        if (current.nativeSessionId === null) { done({ delivery: 'not-sent', error: 'The session has not started its Codex thread yet.' }); return; }
         const switching = this.#pendingSwitch(current);
 
         if (switching !== undefined) switching.sending = true;
         try {
-          await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments, undefined, check, ...(switching === undefined ? [] : [turnOverrides(switching.to)]));
+          await this.deps.runner.send(current.nativeSessionId, message.id, text, attachments, undefined, check, ...(switching === undefined ? [] : [turnOverrides(switching.to)]));
         } finally {
           if (switching !== undefined) switching.sending = false;
         }

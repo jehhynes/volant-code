@@ -4,6 +4,7 @@ import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/
 import type { ChildStartEvent } from '@volant/domain/transitions/sessionCommands';
 import { itemHarness, queueWaits, usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
+import { currentSpans } from '../../conversation/conversation.js';
 import { Rig, issue } from '../../flow/test/flowRig.js';
 
 /** A work item running its task session `s1`, with a child session `c1` that `s1` started a minute later. */
@@ -49,6 +50,21 @@ describe('child sessions', () => {
 
     h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
     expect(waitsOf(h)).toEqual([]);
+  });
+
+  it("have no time they became current, so the parent's span stays open for the artifacts it announces", () => {
+    const { h, parent } = withChild();
+
+    expect(h.store.sessions.session('c1')!.currents).toEqual([]);
+    expect(currentSpans(h.store.sessions.sessionsFor(1)).get(parent)).toEqual([{ from: h.store.sessions.session(parent)!.currentAt }]);
+  });
+
+  it('wait on their own usage limit while the work item is open, leaving the work item as it was', () => {
+    const { h } = withChild('idle');
+
+    h.act({ type: 'limit-found', sessionId: 'c1', limit: { kind: 'usage', window: null, resetsAt: h.now + 3_600_000, exact: true, cli: false, message: null } });
+    expect(h.store.sessions.session('c1')!.rateLimit).toMatchObject({ kind: 'usage', resetsAt: h.now + 3_600_000 });
+    expect(h.status(1)).toBe('running');
   });
 
   it('take a reply from the page without becoming current', () => {

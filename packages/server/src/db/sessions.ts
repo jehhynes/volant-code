@@ -129,7 +129,8 @@ export class SessionQueries {
 
     const currentAt = session.currentAt ?? Math.max(session.startedAt, typeof above === 'number' ? above : -Infinity);
 
-    session = { ...session, currentAt, currents: session.currents ?? [currentAt] };
+    // A child session is never current, so it has no time it became so.
+    session = { ...session, currentAt, currents: session.currents ?? (session.kind === 'child' ? [] : [currentAt]) };
     insertRow(this.#statements, 'sessions', SESSION, session);
 
     if (this.#recorder.recording()) {

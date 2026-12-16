@@ -309,6 +309,19 @@ class FakeSession {
 }
 
 describe('SessionInput', () => {
+  it("holds another session's message when Claude's turn starts between the screen read and the read under the reservation", async () => {
+    const session = new FakeSession();
+    let reads = 0;
+    const { deps } = session.deps({
+      // Idle at the first read, in a turn from the second on.
+      snapshot: async () => ({ data: [++reads === 1 ? '✻ Baked for 1s' : '✶ Boogieing… (esc to interrupt)', '', RULE, `❯ ${session.box}`, RULE].join('\r\n'), cols: 40, rows: 8, rev: session.rev, keyAt: null }),
+    });
+    const outcomes: InputOutcome[] = [];
+
+    await new SessionInput('s1', deps).send('[from parent Codex session s9]\nReview the diff.', (outcome) => outcomes.push(outcome), { fromSession: true });
+    expect([outcomes, session.writes]).toEqual([[{ delivery: 'held', hold: { on: 'session', reason: IN_TURN } }], []]);
+  });
+
   it("holds another session's message while Claude is in its turn, never typing it into Claude Code's queue, types the operator's, and types it once the turn ends", async () => {
     const session = new FakeSession();
     const turn = { on: true };

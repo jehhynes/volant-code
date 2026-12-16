@@ -560,6 +560,20 @@ describe("Codex's conversation adapter", () => {
     expect(c.adapter.details(thread()).parts).toBeNull();
   });
 
+  it('sends a message given while the session started to the thread its start confirmed since, and none while it has no thread yet', async () => {
+    const c = setup([thread({ nativeSessionId: null, state: 'starting' })]);
+    const starting = thread({ nativeSessionId: null, state: 'starting' });
+
+    expect(await c.send(starting, c.message('m1'), 'hello')).toEqual({ delivery: 'not-sent', error: 'The session has not started its Codex thread yet.' });
+    expect(c.runner.send).not.toHaveBeenCalled();
+
+    // The start confirmed its thread after the message took the session as it was.
+    const c2 = setup([thread({ nativeSessionId: 'thread-9' })]);
+
+    expect(await c2.send(starting, c2.message('m2'), 'hello')).toEqual({ delivery: 'sent' });
+    expect(c2.runner.send).toHaveBeenLastCalledWith('thread-9', 'm2', 'hello', [], undefined, expect.any(Function));
+  });
+
   it('sends a message by its ID, a skill as its attachment and /compact as a compaction, and refuses an unknown skill or a releasing session', async () => {
     const c = setup();
 

@@ -901,7 +901,8 @@ export class SessionInput {
           const again = await this.#screen(steps);
 
           still = check() ?? blockedBy(again.screen, again.keyAt, this.deps.now()) ?? this.#awaitsBox(again.screen, againIn);
-          hold = still === null ? (holds?.() ?? null) : null;
+          // A turn that started since the first read holds another session's message too.
+          hold = still === null ? (betweenTurns && again.screen.turn ? { on: 'session', reason: IN_TURN } : (holds?.() ?? null)) : null;
         } catch (error) {
           reservation.release();
           throw error;

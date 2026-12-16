@@ -79,12 +79,17 @@ describe('runSession', () => {
 
     for (const [argv, why] of [
       [['start', 'a1b2c3d4'], 'start needs --text <text or @file>.\n'],
-      [['start', 'a1b2c3d4', '--text'], 'start needs --text <text or @file>.\n'],
+      [['start', 'a1b2c3d4', '--text'], '--text needs a value.\n'],
       [['start', 'a1b2c3d4', '--text', ' '], '--text is empty.\n'],
       [['start', 'a1b2c3d4', '--text', '@empty.md'], `${empty} is empty.\n`],
       [['start', 'a1b2c3d4', '--text', '@gone.md'], `Cannot read ${missing}: ENOENT: no such file\n`],
       [['start', 'a1b2c3d4', '--harness', '--text', 'Go.'], '--harness needs a value.\n'],
       [['start', 'a1b2c3d4', '--model=', '--text', 'Go.'], '--model needs a value.\n'],
+      [['start', 'a1b2c3d4', '--worktree', '--text', 'Go.'], 'start takes no --worktree.\n'],
+      [['start', 'a1b2c3d4', '--harnes', 'codex', '--text', 'Go.'], 'start takes no --harnes.\n'],
+      [['start', 'a1b2c3d4', '--text', 'Go.', 'now'], 'start takes no now.\n'],
+      [['start', 'a1b2c3d4', '--text', 'Go.', '--text=Again.'], '--text is given twice.\n'],
+      [['list', 'a1b2c3d4', '--all'], 'list takes no --all.\n'],
     ] as const) {
       expect(await run([...argv], listed, 'vsc_own', { [empty]: '\n' })).toEqual({ code: 1, posted: [], out: '', err: `${why}${SESSION_USAGE}` });
     }

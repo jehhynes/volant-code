@@ -41,4 +41,42 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     service.sessionMessage('s2', 'c1', '[from parent Claude session s2]\nReview it.');
     await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ sessionId: 'c1', fromSession: 's2', delivery: 'sent' }));
   });
+
+  it('waits on a question card that opened while it waited for the session\'s input, and goes once the card is answered', async () => {
+    const { service, store, held, open } = setupSend();
+    const { frames } = open(2);
+    const reserve = held.reserve.bind(held);
+    let asked = false;
+
+    // The question arrives after the queue let the message go, while it takes the session's input.
+    held.reserve = async (sessionId, launch, kind) => {
+      if (!asked) {
+        asked = true;
+        store.conversations.addReply({ id: 'q1', sessionId: 's2', workItemId: 2, at: NOW, kind: 'reply', answers: null, opening: ASK, source: 'transcript', withdrawn: false, transcriptUuid: 'q1' });
+      }
+
+      return reserve(sessionId, launch, kind);
+    };
+    service.sessionMessage('s3', 's2', FROM);
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'open', hold: { on: 'question' } } }));
+    expect(held.writes).toEqual([]);
+  });
+});
+
+describe("a page's reply in a child session", { timeout: 20_000 }, () => {
+  it('goes to the child, which the page shows beside its parent, and leaves the parent current', async () => {
+    const calls: string[] = [];
+    const context = setupSend(undefined, { pick: (workItemId, sessionId) => (calls.push(`pick ${workItemId} ${sessionId}`), null) });
+    const { service, store, scopes, open } = context;
+
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    const { key } = open(2);
+
+    expect(scopes.select(key, 2, 'c1')).toBe(true);
+    const sent = await sendVia(service, { pageKey: key, scopeGen: scopes.scope(key)!.scopeGen, opId: 'r-1', sessionId: 'c1', launch: 'launch-1', text: 'Look at the tests too.' });
+
+    expect(sent).toMatchObject({ status: 200, body: { message: { sessionId: 'c1', text: 'Look at the tests too.' } } });
+    await settled(() => expect(store.conversations.messageByOpId('c1', 'r-1')?.delivery).toBe('sent'));
+    expect(store.sessions.sessionsFor(2).at(-1)?.id).toBe('s2');
+  });
 });
