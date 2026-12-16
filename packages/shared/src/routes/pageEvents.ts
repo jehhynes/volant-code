@@ -242,33 +242,11 @@ export const WORKTREE_PICK: StreamEvent<'worktree-pick', WorktreeChosen> = {
 /** A work item's tabs changed; `opId` goes to the page whose request changed them. */
 export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opId?: string }> = { name: 'tabs', payload: objectOf<{ workItemId: number; tabs: PageTabs; opId?: string }>({ workItemId: numberSchema, tabs: pageTabsSchema, opId: absentOr(stringSchema) }) };
 
-/**
- * One reading of the environment's machine, every 5 s while a page is open: CPU in use over the interval, as a percentage of all cores; RAM in use
- * (total less free) and the total, in bytes; and Volant Code's own resident memory: the server's, the terminal host's (null before it was read)
- * and its sessions' process trees with their count, from the terminal host's 30 s read.
- */
-export interface LoadSample {
-  cpu: number;
-  memUsed: number;
-  memTotal: number;
-  server: number;
-  holder: number | null;
-  sessions: number;
-  sessionCount: number;
-}
-
-export const LOAD: StreamEvent<'load', { load: LoadSample }> = {
-  name: 'load',
-  payload: objectOf<{ load: LoadSample }>({
-    load: objectOf<LoadSample>({ cpu: numberSchema, memUsed: numberSchema, memTotal: numberSchema, server: numberSchema, holder: nullOr(numberSchema), sessions: numberSchema, sessionCount: numberSchema }),
-  }),
-};
-
 /** The server's keep-alive, which the page's watchdog sees. */
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, LOAD, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:

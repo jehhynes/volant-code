@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LoadSample } from '@volant/shared/routes/pageEvents';
+import type { LoadSample } from '../sample.js';
 import { busiest, cpuOf, KEPT, levelOf, ramOf, withSample } from '../loadLevels.js';
 import type { EnvironmentLoad } from '../loadLevels.js';
 

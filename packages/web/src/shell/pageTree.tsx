@@ -72,7 +72,6 @@ import { useLayoutEffect } from 'preact/hooks';
 import { EnvironmentNotices } from '../list/environmentsDialog.js';
 import type { EnvironmentsDialog } from '../list/environmentsDialog.js';
 import type { PageEnvironments } from '../connection/environments.js';
-import type { LoadMeter } from '../load/loadMeter.js';
 
 /** The hosts the tree draws into through portals. */
 export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'sheetDialog'>;
@@ -133,9 +132,7 @@ export interface PageTreeOwners {
   /** Mermaid's diagrams in Markdown output, none without Mermaid, and what a link in Markdown output opens. */
   readonly diagrams: Diagrams | null;
   readonly markdownLinks: MarkdownLinks;
-  /** The load meter on the icon strip, Server's load line and its picker's notes. */
-  readonly load: Pick<LoadMeter, 'Meter' | 'Line' | 'note'>;
-  /** The plugins' page modules: an app's view, and the gauge, which takes the load meter's places. */
+  /** The plugins' page modules: an app's view, and the gauge on the icon strip, Server's load line and its picker's notes. */
   readonly plugins: PluginPages;
 }
 
@@ -180,13 +177,13 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
   /** The environment picker of Server. */
-  // The gauge's three places: a plugin's gauge, else the load meter.
-  const gauge = (): GaugeParts => {
+  // The gauge's three places, empty without a plugin's gauge.
+  const gauge = (): GaugeParts | null => {
     const found = owners.plugins.gauge();
 
-    return found !== null ? gaugeParts(found) : { strip: h(owners.load.Meter, null), line: (address) => h(owners.load.Line, { address }), note: owners.load.note };
+    return found === null ? null : gaugeParts(found, owners.plugins);
   };
-  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: (address: string) => gauge().note(address) });
+  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: (address: string) => gauge()?.note(address) });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
     return h(HeaderDialogs, {
@@ -376,7 +373,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
         // Keyed by its environment, so its log reads anew from another.
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gauge().line(address), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gauge()?.line(address) ?? null, held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
       ];
     }
 
@@ -501,7 +498,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(view === 'settings' ? header.settings.SideNav() : view === 'task-manager' ? h(ServerNav, { held: header.held }) : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
-      createPortal(h(list.IconStrip, { meter: gauge().strip }), hosts.iconStrip),
+      createPortal(h(list.IconStrip, { meter: gauge()?.strip ?? null }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),

@@ -38,7 +38,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
   const browsing = browserHistory(root, shell, { layout, selection, environments: page.environments, session, opened, routing, selecting, pool: links.pool, cover: page.cover, held: page.header.held, settings: page.settings, choice, worktrees: page.header.worktrees, apps: page.header.apps, opening: page.opening, routeTab: workTabs.routeTab, focusAfterDraw: focus.after }, signal);
   // Every event of the page's stream (streamEvents.ts).
   const onEvent = streamEvents(
-    { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, load: page.load, plugins: page.plugins, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab, paired: (paired) => {
+    { environments: page.environments, shown: () => selection.wantedEnvironment(), list: listed, plugins: page.plugins, webSettings: page.webSettings, session, tabs, documents: page.documents, selection, rowControl, seen: page.seen, settings: page.settings, toast, selecting, answers, interactions: page.interactions, composer, opened, routing, choice, routeTab: workTabs.routeTab, paired: (paired) => {
         page.header.environmentsDialog.paired(paired);
         browsing.listed();
       } },
@@ -53,7 +53,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { close(): void } 
       store, link, listed, list, header: page.header, session, selecting, layout, choice, kinds: page.tabKinds, tabFit: page.tabFit, tabs, composer, holdTalk: page.holdTalk,
       resuming: page.resuming, pool: links.pool, cover: page.cover, links, layers: page.layers, consoles: page.consoles, seen: page.seen,
       cards: page.cards, workTabs, browsing, connection, focus, opening: page.opening, openingActions: answers.opening,
-      diagrams: page.diagrams, markdownLinks: page.markdownLinks, load: page.load, plugins: page.plugins,
+      diagrams: page.diagrams, markdownLinks: page.markdownLinks, plugins: page.plugins,
     },
     { now: () => deps.now(), fetch: deps.fetch, frame: deps.frame, signal },
   );

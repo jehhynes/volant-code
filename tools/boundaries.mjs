@@ -35,6 +35,7 @@ export const LAYERS = {
   'packages/codex': 'module',
   'packages/antigravity': 'module',
   'apps/server': 'app',
+  'plugins/load-meter': 'plugin',
 };
 
 /**
@@ -52,7 +53,25 @@ export const MAY_IMPORT = {
   web: ['shared', 'domain', 'web'],
   extension: ['shared', 'domain', 'extension'],
   app: ['shared', 'domain', 'core', 'holder', 'module', 'server', 'web', 'extension', 'app'],
+  plugin: [],
 };
+
+/** The packages an included plugin's production code imports, besides Node's modules and types of core's root and packages/web/src (`pluginRefusal`). */
+const PLUGIN_PACKAGES = new Set(['@volant/page', 'preact', 'preact/hooks', 'preact/jsx-runtime']);
+const PLUGIN_RULE = "an included plugin imports only @volant/page, preact, preact/hooks, preact/jsx-runtime and Node's modules, and as types @volant/core's root and packages/web/src";
+
+/**
+ * Why an included plugin's production code in `from` may not import `specifier`, which names `target`; null when it may. It is built against
+ * the contract a plugin of its own repository has: the page's exports at run time, and types alone of core's root and the page's source.
+ */
+function pluginRefusal(from, specifier, typeOnlyImport, target) {
+  if (target.node) return null;
+  if (target.workspace === from) return null;
+  if (target.workspace === undefined) return target.outside === undefined && PLUGIN_PACKAGES.has(specifier) ? null : PLUGIN_RULE;
+  if (typeOnlyImport && target.workspace.layer === 'core' && ['', 'index'].includes(target.subpath)) return null;
+  if (typeOnlyImport && target.relative && target.path.startsWith('packages/web/src/') && !isTest(`${target.path}/`)) return null;
+  return PLUGIN_RULE;
+}
 
 /** The browser's composition roots: entry files that list the link kinds and import a module's links entry only. */
 export const ENTRY_FILES = ['packages/web/src/entry.ts', 'extensions/chrome/src/entry.ts', 'extensions/firefox/src/entry.ts'];
@@ -231,6 +250,8 @@ const listed = (layers) => `${layers.slice(0, -1).join(', ')}${layers.length > 1
 /** Why production code in `from` (a workspace) may not import `specifier`, which names `target`; null when it may. */
 function refusal(from, path, specifier, typeOnlyImport, target) {
   const layer = from.layer;
+
+  if (layer === 'plugin') return pluginRefusal(from, specifier, typeOnlyImport, target);
 
   if (target.outside !== undefined) return `${layer} imports nothing outside the workspaces`;
   if (target.node) return ['shared', 'domain'].includes(layer) ? `${layer} imports no Node module` : null;

@@ -1,0 +1,24 @@
+{
+  "name": "@volant/plugin-load-meter",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "The load meter, a plugin included with Volant Code: each environment's CPU and RAM on the icon strip, Server's load line and its picker's notes.",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "preact": "^11.2.0",
+    "typescript": "7.1.1-rc",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@volant/core": "*"
+  }
+}

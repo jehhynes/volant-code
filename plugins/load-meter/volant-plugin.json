@@ -1,0 +1,8 @@
+{
+  "id": "load-meter",
+  "name": "Load meter",
+  "version": "0.0.0",
+  "server": "server.mjs",
+  "page": "page.mjs",
+  "defaultOn": true
+}

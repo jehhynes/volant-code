@@ -3,7 +3,7 @@ import { startTicketRoutes } from './link/startTicket.js';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { arch, homedir, release, type, version } from 'node:os';
+import { arch, homedir, hostname, release, type, version } from 'node:os';
 import { dirname, join } from 'node:path';
 import { registry } from '@volant/shared/registry';
 import { reportTools } from '@volant/domain/reports/reports';
@@ -143,7 +143,6 @@ import { listedRowCommands } from './work-item-actions/listedRowCommands.js';
 import { workItemActionRoutes } from './work-item-actions/rowCommands.js';
 import { ENVIRONMENT_PAIRED, INTENTS, NOTICE, PLUGINS, VIEWED, WORKTREE_PICK } from '@volant/shared/routes/pageEvents';
 import { PageEvents } from './page/pageEvents.js';
-import { LoadSampler } from './page/loadSampler.js';
 import { TabChoice, tabChoiceRoute } from './page/tabChoice.js';
 import { PageSettings } from './settings/pageSettings.js';
 import { backgroundImages, backgroundRoutes, backgroundVersions } from './settings/background.js';
@@ -864,7 +863,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // is paired with, which its own page also reaches.
   pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: `https://${one.machine}` })) }) });
   // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
-  // Volant Code's own memory, which the load meter shows: the terminal host's last read, and its live sessions' process trees.
+  // Volant Code's own memory, which plugins read (the load meter): the terminal host's last read, and its live sessions' process trees.
   const usage = {
     holder: () => services.holder.connected()?.memoryBytes ?? null,
     sessions: () => {
@@ -918,12 +917,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
   // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
   config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
-  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost) }) });
+  // The host name names the page's own environment on a loopback address, as in the load meter.
+  pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost), host: hostname() }) });
   pageEvents.register(pluginHost);
-  // The load meter's readings of this machine, sent while a page is open; the sessions' memory is the terminal host's last read.
-  const load = new LoadSampler({ events: pageEvents, ...usage });
-
-  pageEvents.register(load);
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
   // Each colour scheme's background image in the Volant Code folder, which every page shows in that scheme; each change reaches every page with
   // its view settings.
@@ -1124,7 +1120,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       config.stop();
       services.stop();
       linkStates.stop();
-      load.stop();
       void linkSender.stop();
       void linkDevices.stop();
       remote.stop();

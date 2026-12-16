@@ -74,7 +74,7 @@ export function EnvironmentPicker({ choice, disabled = false, note }: { choice: 
             lead={<MachineIcon icon={one.icon} />}
             label={one.name}
             // A page at a loopback address already names its own environment "This computer".
-            // Server's picker also notes each environment's load (loadMeter.tsx).
+            // Server's picker also notes each environment's load (the load meter's gauge, plugins/load-meter).
             note={!one.reached ? 'Not reached' : (note?.(one.address) ?? (one.local && one.name !== 'This computer' ? 'this computer' : undefined))}
             onClick={() => {
               close(true);

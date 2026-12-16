@@ -1,41 +1,42 @@
-// The load meter (docs/product.md § Load meter): the `load` slice, each environment's last readings from its stream kept in memory only, and what
-// shows them: the icon strip's dials, the card it opens, Server's load line and the notes in Server's environment picker. Only this module writes the
-// slice.
+// The load meter's gauge (docs/product.md § Load meter): each environment's last readings from its stream, kept in the plugin's slice in memory
+// only, and what shows them: the icon strip's dials, the card it opens, Server's load line and the notes in Server's environment picker.
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import type { PageEvent } from '@volant/shared/routes/pageEvents';
-import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
-import type { Environment } from '../connection/environment.js';
-import { MachineIcon } from '../connection/machineIcon.js';
-import { Menu } from '../shell/menu.js';
-import type { Store } from '../shell/store.js';
-import { useSlice } from '../shell/store.js';
+import { MachineIcon, Menu, useSlice } from '@volant/page';
+import type { EnvironmentChoice } from '../../../packages/web/src/connection/dialogEnvironment.js';
+import type { PluginSlice, PluginState } from '../../../packages/web/src/plugins/pluginPages.js';
 import { busiest, cpuOf, KEPT, loadLevel, ramOf, withSample } from './loadLevels.js';
 import type { EnvironmentLoad, Level } from './loadLevels.js';
+import type { LoadSample } from './sample.js';
 
 /** What the page holds of an environment: the host name and page key its last `hello` gave, and its readings since; null before any. */
-interface Kept {
+export interface Kept {
   readonly host: string | null;
   readonly key: string | null;
   readonly load: EnvironmentLoad | null;
 }
 
-/** An environment as the meter shows it: reached with readings, waiting for its first, on a build that sends none, or not reached. */
+/**
+ * An environment as the meter shows it: reached with readings, waiting for its first, on a build that sends none, not reached, or one where the
+ * load meter does not run (`why` says how).
+ */
 export interface LoadRow {
   readonly address: string;
   readonly name: string;
   readonly icon: EnvironmentChoice['icon'];
   /** The page is on its computer. */
   readonly local: boolean;
-  readonly state: 'read' | 'waiting' | 'older' | 'off';
+  readonly state: 'read' | 'waiting' | 'older' | 'off' | 'unavailable';
+  /** For `unavailable`: whether the load meter is off there, has a problem there, or is not there at all. */
+  readonly plugin?: PluginState;
   readonly load: EnvironmentLoad | null;
 }
 
 export interface LoadMeterDeps {
   /** The environments shown, in the environment picker's order: Server's picker's choices. */
   choices(): readonly EnvironmentChoice[];
-  /** The capabilities the environment at `address` named at its last ping; none before one. */
-  capabilities(address: string): readonly string[];
+  /** Whether the environment at `address` runs the load meter, as its last `hello` said. */
+  state(address: string): PluginState;
   /** Whether the page reaches the environment at `address` now, its own included. */
   connected(address: string): boolean;
   /** Opens Server on the environment at `address`. */
@@ -59,6 +60,7 @@ const ownBytes = (sample: EnvironmentLoad['samples'][number]): number => sample.
 /** A row's line in the meter's tooltip, and in Server's picker its note. */
 export function rowText(row: LoadRow): string {
   if (row.state === 'off') return 'Not reached';
+  if (row.state === 'unavailable') return row.plugin === 'off' ? 'Load meter is off' : row.plugin === 'problem' ? 'Load meter has a problem' : 'Load not reported';
   if (row.state === 'older') return 'Load not reported (older Volant Code)';
   if (row.state === 'waiting') return 'No reading yet';
 
@@ -153,6 +155,10 @@ function Measures({ load, detail = false }: { load: EnvironmentLoad; detail?: bo
 
 /** Why a row shows no readings; null for one with them. */
 function why(row: LoadRow): string | null {
+  if (row.state === 'unavailable') {
+    return row.plugin === 'off' ? `Load meter is off on ${row.name}.` : row.plugin === 'problem' ? `Load meter has a problem on ${row.name}; see Settings › Plugins there.` : `Load not reported: ${row.name} does not run the load meter.`;
+  }
+
   return row.state === 'off' ? 'Not reached' : row.state === 'older' ? `Load not reported: ${row.name} runs an older Volant Code. Update Volant Code on ${row.name}.` : row.state === 'waiting' ? 'No reading yet.' : null;
 }
 
@@ -198,19 +204,19 @@ function fit(dials: HTMLElement): number {
   return slot <= gap ? dials.children.length : Math.floor((inner - rest + gap + 0.01) / slot);
 }
 
-export function loadMeter(store: Store, deps: LoadMeterDeps) {
-  const slice = store.own<'load', ReadonlyMap<string, Kept>>('load', new Map());
+export function loadMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: LoadMeterDeps) {
   const kept = (address: string): Kept => slice.get().get(address) ?? { host: null, key: null, load: null };
   const keep = (address: string, change: Partial<Kept>): void => slice.set(new Map(slice.get()).set(address, { ...kept(address), ...change }));
 
   /** Every environment shown, in the picker's order; the page's own on a loopback address is named by its host name. */
   const rows = (): LoadRow[] =>
     deps.choices().map((one) => {
-      const { host, load } = kept(one.address);
-      const capabilities = deps.capabilities(one.address);
-      const state = !deps.connected(one.address) ? 'off' : capabilities.length > 0 && !capabilities.includes('load') ? 'older' : load === null || capabilities.length === 0 ? 'waiting' : 'read';
+      const { host, key, load } = kept(one.address);
+      const plugin = deps.state(one.address);
+      // Before its first `hello` an environment has said nothing of its plugins.
+      const state = !deps.connected(one.address) ? 'off' : plugin === 'older' ? 'older' : key === null || (plugin === 'on' && load === null) ? 'waiting' : plugin === 'on' ? 'read' : 'unavailable';
 
-      return { address: one.address, name: one.name === 'This computer' && host !== null ? host : one.name, icon: one.icon, local: one.local, state, load: state === 'read' ? load : null };
+      return { address: one.address, name: one.name === 'This computer' && host !== null ? host : one.name, icon: one.icon, local: one.local, state, ...(state === 'unavailable' ? { plugin } : {}), load: state === 'read' ? load : null };
     });
 
   /** A dial's tooltip: the level and values of each environment it stands for, or why it has none. */
@@ -351,22 +357,21 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
   };
 
   return {
-    /** Takes an environment's `hello`, for its host name, and its `load` readings. */
-    apply: (environment: Pick<Environment, 'address'>, data: PageEvent): void => {
-      // A new stream's `hello` names a new page key: readings from before it, perhaps long ago, would pass for current.
-      if (data.type === 'hello') {
-        const before = kept(environment.address);
+    /** Takes an environment's `hello`, for its host name and page key: a new stream's key drops readings from before it, perhaps long ago. */
+    hello: (address: string, hello: { key: string | null; host: string | null }): void => {
+      const before = kept(address);
 
-        keep(environment.address, { host: data.host ?? before.host, key: data.key ?? before.key, load: data.key !== undefined && data.key !== before.key ? null : before.load });
-      }
-      if (data.type === 'load') keep(environment.address, { load: withSample(kept(environment.address).load, data.load) });
+      keep(address, { host: hello.host ?? before.host, key: hello.key ?? before.key, load: hello.key !== null && hello.key !== before.key ? null : before.load });
     },
+    /** Takes an environment's reading. */
+    reading: (address: string, sample: LoadSample): void => keep(address, { load: withSample(kept(address).load, sample) }),
     rows,
     /** Server's environment picker's note for the environment at `address`: its level and values, in the warning colour while Busy or High. */
     note: (address: string): VNode | undefined => {
       const row = rows().find((one) => one.address === address);
 
       if (row === undefined || row.state === 'off' || row.state === 'waiting') return undefined;
+      if (row.state === 'unavailable') return <span class="load-note normal">{rowText(row)}</span>;
 
       return <span class={`load-note ${row.load === null ? 'normal' : loadLevel(row.load)}`}>{row.state === 'older' ? 'Load not reported' : rowText(row)}</span>;
     },

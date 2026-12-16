@@ -1,11 +1,11 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { decodePageEvent } from '@volant/shared/routes/pageEvents';
-import type { LoadSample, PageEvent } from '@volant/shared/routes/pageEvents';
-import type { EnvironmentChoice } from '../../connection/dialogEnvironment.js';
-import { Store } from '../../shell/store.js';
+import type { EnvironmentChoice } from '../../../../packages/web/src/connection/dialogEnvironment.js';
+import type { PluginSlice, PluginState } from '../../../../packages/web/src/plugins/pluginPages.js';
 import { loadMeter } from '../loadMeter.js';
+import type { Kept } from '../loadMeter.js';
+import type { LoadSample } from '../sample.js';
 
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
@@ -23,23 +23,31 @@ const ORBIT = choice('orbit', 'apple');
 /** A reading at `cpu`% CPU and `ram`% of 16 GB, with Volant Code using 300 MB, 140 MB and 2 GB over 3 sessions. */
 const reading = (cpu: number, ram: number): LoadSample => ({ cpu, memUsed: (ram / 100) * 16 * GB, memTotal: 16 * GB, server: 300 * MB, holder: 140 * MB, sessions: 2 * GB, sessionCount: 3 });
 
-/** An event of an environment's stream, decoded as the page decodes it. */
-function event(type: 'hello' | 'load', payload: object): PageEvent {
-  const decoded = decodePageEvent(type, JSON.stringify({ v: 1, seq: 1, type, at: 0, ...payload }));
+/** A plugin's kept value, as `host.slice` gives it. */
+function sliceOf<T>(initial: T): PluginSlice<T> {
+  let value = initial;
+  const listeners = new Set<(next: T, before: T) => void>();
 
-  if (decoded === null || 'error' in decoded) throw new Error(`Undecodable ${type}`);
-  return decoded.value;
+  return {
+    get: () => value,
+    set: (next) => {
+      const before = value;
+
+      value = next;
+      for (const listener of listeners) listener(next, before);
+    },
+    subscribe: (listener) => (listeners.add(listener), () => void listeners.delete(listener)),
+  };
 }
 
 /**
- * The meter over `choices`, each with the `load` capability unless `capabilities` names its own, drawn with Server's line for `line`; with `strip`,
- * in an icon strip's bottom group after a button.
+ * The meter over `choices`, each running the load meter unless `states` says otherwise and each past its first `hello`, drawn with Server's line
+ * for `line`; with `strip`, in an icon strip's bottom group after a button.
  */
-function setup(choices: readonly EnvironmentChoice[], capabilities: Record<string, string[]> = {}, line = choices[0]!.address, strip?: HTMLElement) {
-  const store = new Store();
+function setup(choices: readonly EnvironmentChoice[], states: Record<string, PluginState> = {}, line = choices[0]!.address, strip?: HTMLElement) {
   const opened: string[] = [];
   const offline = new Set(choices.filter((one) => !one.reached).map((one) => one.address));
-  const meter = loadMeter(store, { choices: () => choices, capabilities: (address) => capabilities[address] ?? ['notice', 'load'], connected: (address) => !offline.has(address), openServer: (address) => void opened.push(address) });
+  const meter = loadMeter(sliceOf<ReadonlyMap<string, Kept>>(new Map()), { choices: () => choices, state: (address) => states[address] ?? 'on', connected: (address) => !offline.has(address), openServer: (address) => void opened.push(address) });
   const host = document.createElement('div');
 
   if (strip === undefined) document.body.replaceChildren(host);
@@ -61,7 +69,7 @@ function setup(choices: readonly EnvironmentChoice[], capabilities: Record<strin
     ),
   );
 
-  const feed = (environment: EnvironmentChoice, ...readings: Array<readonly [number, number]>) => act(() => readings.forEach(([cpu, ram]) => meter.apply(environment, event('load', { load: reading(cpu, ram) }))));
+  const feed = (environment: EnvironmentChoice, ...readings: Array<readonly [number, number]>) => act(() => readings.forEach(([cpu, ram]) => meter.reading(environment.address, reading(cpu, ram))));
   const dials = () => [...host.querySelectorAll<HTMLButtonElement>('[data-action="load-meter"]')];
   const button = () => dials()[0]!;
   /** Each dial's environment, level and icon's class and name; null for no icon. */
@@ -71,7 +79,7 @@ function setup(choices: readonly EnvironmentChoice[], capabilities: Record<strin
     return [...host.querySelectorAll<HTMLButtonElement>('.load-card .load-row')];
   };
 
-  act(() => meter.apply(ATLAS, event('hello', { host: 'atlas' })));
+  act(() => choices.forEach((one) => meter.hello(one.address, { key: 'k0', host: one === ATLAS ? 'atlas' : null })));
   return { meter, host, opened, feed, dials, button, shown, open, offline };
 }
 
@@ -94,7 +102,7 @@ describe('the load meter', () => {
   });
 
   it('shows five of seven, the last standing for the rest as their busiest, each with its icon and its own tooltip, and the card naming each', () => {
-    const { feed, dials, shown, open, opened } = setup([ATLAS, CI, FORGE, HEARTH, KESTREL, NIMBUS, ORBIT], { [ORBIT.address]: ['notice'] });
+    const { feed, dials, shown, open, opened } = setup([ATLAS, CI, FORGE, HEARTH, KESTREL, NIMBUS, ORBIT], { [ORBIT.address]: 'older' });
 
     feed(ATLAS, [18, 52]);
     feed(CI, [12, 92]);
@@ -198,7 +206,7 @@ describe('the load meter', () => {
 
   it('shows an empty track for one not reached, on an older build or not yet read, and why in its tooltip and the card', () => {
     const waiting = choice('nimbus', 'cloud');
-    const { dials, host, open } = setup([ATLAS, HEARTH, ORBIT, waiting], { [ATLAS.address]: [], [ORBIT.address]: ['notice'] });
+    const { dials, host, open } = setup([ATLAS, HEARTH, ORBIT, waiting], { [ORBIT.address]: 'older' });
 
     expect([dials().map((one) => one.dataset['level']), host.querySelector('.load-dial-needle')]).toEqual([['normal', 'normal', 'normal', 'normal'], null]);
     expect(dials().map((one) => one.dataset['tip'])).toEqual(['atlas: No reading yet', 'hearth: Not reached', 'orbit: Load not reported (older Volant Code)', 'nimbus: No reading yet']);
@@ -208,30 +216,47 @@ describe('the load meter', () => {
   it('drops the readings of an environment the page no longer reaches, its own included, and those from before a new stream', () => {
     const { meter, feed, button, offline, open } = setup([ATLAS, NIMBUS]);
 
-    act(() => meter.apply(ATLAS, event('hello', { key: 'k1' })));
+    act(() => meter.hello(ATLAS.address, { key: 'k1', host: null }));
     feed(ATLAS, [95, 40], [95, 40], [95, 40]);
     feed(NIMBUS, [20, 30]);
     expect(button().dataset['level']).toBe('high');
 
     // Its stream lost: Not reached, with an empty track.
     act(() => void offline.add(ATLAS.address));
-    act(() => meter.apply(NIMBUS, event('load', { load: reading(20, 30) })));
+    act(() => meter.reading(NIMBUS.address, reading(20, 30)));
     expect([button().dataset['level'], button().querySelector('.load-dial-needle'), button().dataset['tip']]).toEqual(['normal', null, 'atlas: Not reached']);
 
     // Back on a new stream: no reading until one comes, which alone sets the level.
     act(() => void offline.delete(ATLAS.address));
-    act(() => meter.apply(ATLAS, event('hello', { key: 'k2' })));
+    act(() => meter.hello(ATLAS.address, { key: 'k2', host: null }));
     expect(open()[0]!.dataset['state']).toBe('waiting');
     feed(ATLAS, [10, 40]);
     expect([button().dataset['level'], button().dataset['tip']]).toEqual(['normal', 'atlas: CPU 10% · RAM 40%']);
 
     // A `hello` on the same stream, as a change of the work item shown sends, keeps the readings.
-    act(() => meter.apply(ATLAS, event('hello', { key: 'k2' })));
+    act(() => meter.hello(ATLAS.address, { key: 'k2', host: null }));
     expect(button().dataset['tip']).toBe('atlas: CPU 10% · RAM 40%');
   });
 
+  it('says where the load meter is off, has a problem or is not run, in the tooltip, the card and the picker note', () => {
+    const { meter, dials, open } = setup([ATLAS, FORGE, KESTREL, NIMBUS], { [FORGE.address]: 'off', [KESTREL.address]: 'problem', [NIMBUS.address]: 'absent' });
+
+    expect(dials().map((one) => one.dataset['tip'])).toEqual(['atlas: No reading yet', 'forge: Load meter is off', 'kestrel: Load meter has a problem', 'nimbus: Load not reported']);
+    expect(open().map((row) => [row.dataset['state'], row.querySelector('.load-row-why')?.textContent])).toEqual([
+      ['waiting', 'No reading yet.'],
+      ['unavailable', 'Load meter is off on forge.'],
+      ['unavailable', 'Load meter has a problem on kestrel; see Settings › Plugins there.'],
+      ['unavailable', 'Load not reported: nimbus does not run the load meter.'],
+    ]);
+
+    const drawn = document.createElement('div');
+
+    render(meter.note(FORGE.address) ?? null, drawn);
+    expect(drawn.innerHTML).toBe('<span class="load-note normal">Load meter is off</span>');
+  });
+
   it("gives Server's line Volant Code's parts, and its picker a note in the level's colour", () => {
-    const { meter, feed, host } = setup([ATLAS, KESTREL, ORBIT], { [ORBIT.address]: ['notice'] });
+    const { meter, feed, host } = setup([ATLAS, KESTREL, ORBIT], { [ORBIT.address]: 'older' });
 
     feed(ATLAS, [20, 50]);
     feed(KESTREL, [95, 40], [95, 40], [95, 40]);

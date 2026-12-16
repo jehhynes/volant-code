@@ -21,6 +21,7 @@
     "packages/server",
     "extensions/chrome",
     "extensions/firefox",
+    "plugins/load-meter",
     "apps/server"
   ],
   "scripts": {

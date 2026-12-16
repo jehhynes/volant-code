@@ -8,7 +8,7 @@ import { pageEnvironments } from '../connection/environments.js';
 import { shownClient } from '../connection/shownClient.js';
 import { dialogEnvironment, EnvironmentPicker } from '../connection/dialogEnvironment.js';
 import { environmentName } from '../connection/environment.js';
-import { ENVIRONMENT_ICON, PROTOCOL } from '@volant/shared/routes/pageRoutes';
+import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import { projectJoins } from '../settings/pages/projects.js';
 import type { Environment } from '../connection/environment.js';
 import { keptEnvironments } from '../connection/deviceEnvironments.js';
@@ -98,7 +98,6 @@ import { holdViewport } from './viewportHold.js';
 import { showMessages } from './showMessage.js';
 import { tips } from './tip.js';
 import { workItemTabs } from './workItemTabs.js';
-import { loadMeter } from '../load/loadMeter.js';
 
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
@@ -915,22 +914,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       newSession: { isNew: cover.isNew, open: sessionForm.open, end: cover.end, pool: cover.pool, openPool: (key) => (cover.showPool(key), showCover()), mayLeave: (go) => composer.mayLeave(go) } },
   );
 
-  // The load meter (loadMeter.tsx): the environments Server's picker offers, each card row opening Server on its environment.
-  const load = loadMeter(store, {
-    choices: () => dialogs.choices(),
-    // The page's own environment served this page, so it speaks the page's protocol; a page at a loopback address never pings it.
-    capabilities: (address) => {
-      const client = environments.of(address);
-
-      return client?.environment.own === true ? PROTOCOL.capabilities : (client?.link.capabilities() ?? []);
-    },
-    connected: (address) => environments.of(address)?.link.connected() ?? false,
-    openServer: (address) => {
-      dialogs.choose(address);
-      listView.views.show('task-manager');
-    },
-  });
-
   // The plugins' page modules (pluginPages.tsx), from the page's own environment.
   const plugins = pluginPages(store, {
     environments,
@@ -1076,7 +1059,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     workTabs,
     opening: openingShown,
     cover,
-    load,
     plugins,
   };
 }

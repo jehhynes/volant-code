@@ -214,6 +214,23 @@ describe('the boundary rule', () => {
     ]);
   });
 
+  it("holds an included plugin to the page's exports, preact, Node's modules, and types of core's root and the page's source", () => {
+    write('package.json', JSON.stringify({ workspaces: [...Object.keys(WORKSPACES), 'plugins/load-meter'] }));
+    write('plugins/load-meter/package.json', JSON.stringify({ name: '@volant/plugin-load-meter' }));
+    write('plugins/load-meter/src/server.ts', "import { cpus } from 'node:os';\nimport type { PluginModule } from '@volant/core';\nimport { sampleOf } from './sample.js';\n");
+    write('plugins/load-meter/src/page.tsx', "import { useState } from 'preact/hooks';\nimport { Menu } from '@volant/page';\nimport type { PluginHost } from '../../../packages/web/src/plugins/pluginPages.js';\n");
+    write('plugins/load-meter/src/bad.ts', "import { Menu } from '../../../packages/web/src/shell/menu.js';\nimport { PluginRegistry } from '@volant/server';\nimport { log } from '@volant/core/log';\nimport esbuild from 'esbuild';\n");
+
+    const rule = "an included plugin imports only @volant/page, preact, preact/hooks, preact/jsx-runtime and Node's modules, and as types @volant/core's root and packages/web/src";
+
+    expect(checkBoundaries(root)).toEqual([
+      `plugins/load-meter/src/bad.ts imports ../../../packages/web/src/shell/menu.js: ${rule}`,
+      `plugins/load-meter/src/bad.ts imports @volant/server: ${rule}`,
+      `plugins/load-meter/src/bad.ts imports @volant/core/log: ${rule}`,
+      `plugins/load-meter/src/bad.ts imports esbuild: ${rule}`,
+    ]);
+  });
+
   it('fails on a workspace that has no layer', () => {
     write('package.json', JSON.stringify({ workspaces: [...Object.keys(WORKSPACES), 'packages/notes'] }));
     write('packages/notes/package.json', JSON.stringify({ name: '@volant/notes' }));
