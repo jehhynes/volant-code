@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { join } from 'node:path';
 import { volantFolderOf } from '@volant/core/folders/paths';
 import type { PluginEntry } from '@volant/domain/settings/settings';
+import type { ScanSummary } from './scans.js';
 
 /** A file a release installed: its path in the plugin's folder with `/`, its size and its SHA-256. */
 export interface InventoryFile {
@@ -17,7 +18,19 @@ export interface InventoryFile {
 export interface InstallRecord {
   id: string;
   source: 'release' | 'development';
-  release: { repository: string; repoId: number; tag: string; commit: string; sha256: string; folder: string; inventory: InventoryFile[]; listed: boolean; installedAt: number };
+  release: {
+    repository: string;
+    repoId: number;
+    tag: string;
+    commit: string;
+    sha256: string;
+    folder: string;
+    inventory: InventoryFile[];
+    listed: boolean;
+    installedAt: number;
+    /** A listed release's scan, as verified at install. */
+    scan?: ScanSummary;
+  };
 }
 
 /** The folder of a plugin's installs, `~/.volant/plugins/<id>`, which holds its record and one folder per release, named by the zip's SHA-256. */
