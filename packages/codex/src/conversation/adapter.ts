@@ -7,6 +7,7 @@ import type { AnswerGuard, ConversationAdapter, ConversationPorts, ConversationS
 import { STANDARD_SPEED } from '@volant/shared/models';
 import type { MessageHold, PermissionAnswer, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { answerRefusal } from '@volant/domain/conversation/permissions';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import type { ContextParts, ContextView, NativeRequest, HarnessContextDetails, SlashCommand } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionDecision } from '@volant/shared/conversation/permission';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
@@ -404,12 +405,12 @@ export class CodexConversationAdapter implements ConversationAdapter {
     // A retry gets one note per turn; an error that ends the turn fails it through turn/completed.
     if (event['method'] === 'error') {
       const message = object(params['error'])['message'];
-      if (params['willRetry'] === true) this.#log(session).note(`Codex is retrying: ${typeof message === 'string' ? message : 'an error'}`.slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
+      if (params['willRetry'] === true) this.#log(session).note(redactCredentials(`Codex is retrying: ${typeof message === 'string' ? message : 'an error'}`).slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
       return;
     }
     // A warning is noted once per launch.
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
-      this.#log(session).note(`Codex warns: ${params['message']}`.slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
+      this.#log(session).note(redactCredentials(`Codex warns: ${params['message']}`).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
       return;
     }
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {

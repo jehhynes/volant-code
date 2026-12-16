@@ -206,10 +206,21 @@ export interface SessionOps {
   /** The terminal the Console shows for the session; none for a session the terminal holder never holds. */
   terminal?(): SessionTerminal;
   /**
-   * Why a report from the caller whose variables `environment` holds is refused, such as one from a copy that is not the session's current one;
-   * null to take it. Every caller may report for a session without it.
+   * Why a report from the caller whose variables `environment` holds is refused, beyond its credential, such as one from a copy that is not the
+   * session's current one; null to take it. `reread`: a read that may settle it, after which the server asks again once.
    */
-  authorizeReport?(environment: Readonly<Record<string, string>>): string | null;
+  authorizeReport?(environment: Readonly<Record<string, string>>): { refused: string; reread?(): Promise<void> } | null;
+}
+
+/** The sessions' report credentials, which a harness delivers into the process or thread it starts for a session. */
+export interface CredentialPort {
+  /**
+   * A new credential for the session's launch `pendingLaunchId`, kept pending until the transition that confirms that launch, while the session
+   * runs under `expectedLaunchId`; null when it does not. `value` gives one already sent, as a request sent again must carry the same.
+   */
+  issue(sessionId: string, expectedLaunchId: string, pendingLaunchId: string, value?: string): string | null;
+  /** Makes the session's pending credential `value` current, for a delivery under the launch it already runs under. */
+  settle(sessionId: string, value: string): void;
 }
 
 /** An agent a session can run in. The server registers each by its ID; what knows the agent's CLI stays in its package. */
@@ -352,8 +363,11 @@ export type HarnessEvent =
    * A resume of this ended session is about to start under this launch, stored first so a server restart during the spawn can recognize it.
    */
   | { type: 'resuming'; sessionId: string; launchId: string }
-  /** The ended session runs again under this launch, resumed by the server or found live under its stored launch. */
-  | { type: 'resumed'; sessionId: string; launchId: string }
+  /**
+   * The ended session runs again under this launch, resumed by the server or found live under its stored launch. `confirmed: false`: the terminal
+   * host has not confirmed the process, so the roster read that finds it running confirms its credential.
+   */
+  | { type: 'resumed'; sessionId: string; launchId: string; confirmed?: false }
   /** A step of a switch of the session's mode that a restarted server's recovery settles (§10.2); applied only on its expected launch and record. */
   | { type: 'mode-switch'; sessionId: string; step: SwitchStep };
 
@@ -479,10 +493,11 @@ export interface SessionRunner {
   /**
    * The Code Mode runner only: resumes an ended session in the holder under a new launch, with its current report `contract` in the system
    * prompt. `fresh` names a session started with no prompt, which starts again under that name when it has no transcript. `unconfirmed` says
-   * why the holder did not confirm the spawn, which may have run.
+   * why the holder did not confirm the spawn, which may have run. The session's `launchId` is the launch stored now, which the spawn's report
+   * credential is issued against.
    */
   resumeHeld?(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
     permissionMode: PermissionMode,
     label: string,
     launchId: string | undefined,
@@ -648,6 +663,7 @@ export interface HarnessPorts<Holder> {
   lanes: SessionLanesPort;
   /** Records the leftover pids a resume was refused for, or clears them with null. */
   guard(sessionId: string, pids: number[] | null): void;
+  credentials: CredentialPort;
   /** Reads every session's state again. */
   readRoster(): Promise<void>;
   /** Applies an event to the flow. */

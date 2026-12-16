@@ -36,7 +36,7 @@ import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred, setup } from './servicesFixtures.js';
+import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred, setup, caller } from './servicesFixtures.js';
 
 useServicesHome();
 
@@ -101,7 +101,7 @@ describe('Services', () => {
       const reads = source.polls;
 
       expect(store.sessions.session(sessionId)).toMatchObject({ cwd: 'D:/git/widgets', state: 'running' });
-      expect(await services.reports.report({ sessionId, kind: 'done' })).toEqual({ refused: null });
+      expect(await services.reports.report({ sessionId, kind: 'done' }, ...caller(store, sessionId))).toEqual({ refused: null });
       expect(source.polls).toBe(reads);
       expect(services.snapshot().workItems.find((item) => item.sessions[0]?.id === sessionId)).toMatchObject({ status: 'done', returned: 0, ticket: { source: 'schedule', sourceKey: 'cleanup' } });
       services.flow.send({ type: 'roster', sessions: [], checked: [sessionId] });
@@ -210,8 +210,8 @@ describe('Services', () => {
       return { refused: target.endsWith('/13') ? 'Pull request #13 does not close #8.' : null };
     };
 
-    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: 'Pull request #13 does not close #8.' });
-    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' }, ...caller(store, 's1'))).toEqual({ refused: 'Pull request #13 does not close #8.' });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(checked).toEqual([['8', 'https://github.com/o/r/pull/13'], ['8', 'https://github.com/o/r/pull/12']]);
     expect(store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/pull/12']);
     expect(store.ticketHistory(1)!.events.find((event) => event.refused !== null && event.type === 'report')).toMatchObject({ sessionId: 's1', fact: { type: 'report', report: { kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' } }, refused: 'Pull request #13 does not close #8.' });
@@ -224,13 +224,13 @@ describe('Services', () => {
     await activity.settled();
 
     source.checkLink = async () => ({ error: 'GitHub is down.' });
-    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' }, ...caller(store, 's1'))).toEqual({ refused: null });
     source.checkLink = async () => {
       throw new Error('boom');
     };
-    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' }, ...caller(store, 's1'))).toEqual({ refused: null });
     source.checkLink = () => new Promise(() => {});
-    const report = services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #14', target: 'https://github.com/o/r/pull/14' });
+    const report = services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #14', target: 'https://github.com/o/r/pull/14' }, ...caller(store, 's1'));
     late.resolve();
 
     expect(await report).toEqual({ refused: null });
@@ -263,8 +263,8 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
-    expect(await services.reports.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' }, ...caller(store, 's1'))).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' }, ...caller(store, 'nope'))).toEqual({ refused: 'Unknown session nope.' });
     expect(services.snapshot().workItems[0]).toMatchObject({ returned: 0, links: [{ label: 'PR #12', target: 'https://github.com/o/r/pull/12' }] });
 
     // The started earlier work item is counted after it leaves the Done list; work item 2 started no session, so it is not. Work item 4 has

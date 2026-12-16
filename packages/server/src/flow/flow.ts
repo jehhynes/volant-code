@@ -42,6 +42,7 @@ import { autoStartOf, manages, soleProject, sourceProject } from '@volant/domain
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from '@volant/domain/transitions/triage';
 import type { TriageAction, TriageEvent } from '@volant/domain/transitions/triage';
 import { applyTriageEnd, scheduleTriages } from '../transitions/triageStore.js';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import { alwaysLogged, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
 import { applyChangeStart, applyItemSession, applyMarkDone, applyPickSession, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
@@ -125,8 +126,11 @@ export interface FlowResult {
 }
 
 /** Decides what one event changes and which actions the server runs. Call it inside one store transaction. */
-export function handle(store: Store, event: FlowEvent, context: FlowContext): FlowResult {
+export function handle(store: Store, given: FlowEvent, context: FlowContext): FlowResult {
   const flow = new Flow(store, context);
+  // A session's event can carry text from outside, such as a failed start's output or a report's fields, which never keeps a report credential.
+  const text = 'sessionId' in given ? JSON.stringify(given) : '';
+  const event = text.includes('vsc_') ? (JSON.parse(redactCredentials(text)) as FlowEvent) : given;
 
   try {
     store.beginEvent({ at: context.now, type: 'wake', actor: 'server', ticketId: null, workItemId: null, sessionId: null, triageId: null });
@@ -158,6 +162,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       throw error;
     }
 
+    promoteCredentials(store, event);
     releaseUnownedClaims(store, context.now, (project) => managesProject(context, project));
     scheduleTriages(store, { playbooks: context.playbooks, sources: context.settings.sources, triage: context.settings.triage, manages: (project) => managesProject(context, project) }, flow.actions, context.now);
     scheduleStarts(store, flow.writes);
@@ -385,6 +390,25 @@ class Flow {
     }
 
     this.fact = result.fact ?? this.fact;
+  }
+}
+
+/**
+ * Makes current, in the event's transaction, the pending report credential of each session whose launch the event confirmed: a start, a confirmed
+ * resume, a switch's or restart's last step, and a roster read that finds a process running under a launch only a deadline held it under.
+ */
+function promoteCredentials(store: Store, event: FlowEvent): void {
+  const confirmed =
+    event.type === 'roster' ? event.sessions.map((entry) => entry.sessionId)
+    : event.type === 'session-started' || (event.type === 'resumed' && event.confirmed !== false) || (event.type === 'mode-switch' && event.step.step === 'done') ? [event.sessionId]
+    : [];
+
+  for (const sessionId of confirmed) {
+    const session = store.sessions.session(sessionId);
+
+    if (session?.launchId != null && session.state !== 'ended' && session.state !== 'starting') {
+      store.credentials.promote(sessionId, session.launchId, event.type === 'roster');
+    }
   }
 }
 

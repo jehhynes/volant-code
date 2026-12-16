@@ -169,8 +169,8 @@ export function parseReport(body: unknown, tools: Registry<ReportCommand>): Repo
   return input === null ? null : { ...input, sessionId: body['sessionId'], kind: String(body['kind']) };
 }
 
-/** A session's report, with the caller's variables. */
-export type SessionReport = { report: ReportBody; environment: CallerEnvironment };
+/** A session's report, with the caller's variables and the report credential its shell holds, which stays out of the report itself. */
+export type SessionReport = { report: ReportBody; environment: CallerEnvironment; credential: string | null };
 
 /** A session's report by the reports `tools` holds; 409 with the flow's refusal. */
 export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<SessionReport, { recorded: true }, 'POST'> {
@@ -183,7 +183,7 @@ export function reportRoute(tools: Registry<ReportCommand>): ControlRoute<Sessio
 
         return report === null
           ? { error: 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.' }
-          : { value: { report, environment: environmentOf(body) } };
+          : { value: { report, environment: environmentOf(body), credential: isObject(body) && typeof body['credential'] === 'string' && body['credential'] !== '' ? body['credential'] : null } };
       },
     },
     response: objectOf<{ recorded: true }>({ recorded: trueSchema }),

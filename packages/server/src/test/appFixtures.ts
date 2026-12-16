@@ -27,6 +27,7 @@ import type { ServiceParts, Services } from '../root.js';
 import { LINK_KINDS } from './linkKinds.js';
 import { WORK_ACTIONS } from './workActions.js';
 import { migrated } from './migrated.js';
+import { caller } from './servicesFixtures.js';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
 /** By default the caller is this computer's page that holds the body's `pageKey`; a scoped route is checked against the app's pages' scopes. */
@@ -137,6 +138,13 @@ export function runningSession(app: { services: Services; store: Store }, cwd: s
   });
 
   return id;
+}
+
+/** The fields the report command adds to a report body for session `sessionId` from its own process: its variables and its credential. */
+export function fromSession(app: { store: Store }, sessionId: string): { environment: Record<string, string>; credential: string | null } {
+  const [environment, credential] = caller(app.store, sessionId);
+
+  return { environment, credential };
 }
 
 /** Claude's model as settings name it, so detection fills in none while a test reads or writes settings.json. */

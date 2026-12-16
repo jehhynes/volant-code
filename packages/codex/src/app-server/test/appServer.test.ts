@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppServer, AppServerError, object, writeSocket } from '../appServer.js';
+import { AppServer, AppServerError, daemonEnvironment, lines, object, writeSocket } from '../appServer.js';
 import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
 import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
@@ -591,5 +591,28 @@ describe('Codex app-server runner', () => {
     expect(await p.runner.stop({sessionId:'s1',shortId:'thread-1'},'operator')).toBeNull();
     await expect(p.runner.follow(p.session)).rejects.toThrow('inject refused');
     expect(p.sent.some(m=>m['method']==='thread/resume')).toBe(true);
+  });
+});
+
+describe('report credentials at the daemon connection', () => {
+  const sentinel = `vsc_${'P'.repeat(43)}`;
+
+  it("starts the daemon without the server's report credential or artifact folder, so no thread inherits them (P7)", () => {
+    const env = daemonEnvironment({ PATH: '/bin', VOLANT_SESSION_TOKEN: sentinel, CLAUDE_ARTIFACTS_DIR: '/art', KEEP: 'yes' }, { env: {}, codexHome: '/cx' }, { file: 'codex', args: [], program: 'codex' });
+
+    expect(env).toMatchObject({ KEEP: 'yes', CODEX_HOME: '/cx' });
+    expect(env).not.toHaveProperty('VOLANT_SESSION_TOKEN');
+    expect(env).not.toHaveProperty('CLAUDE_ARTIFACTS_DIR');
+  });
+
+  it('logs proxy output by line, redacting a credential split across chunks, and echoes no credential in an error', () => {
+    const logged: string[] = [];
+    const write = lines((line) => logged.push(line));
+
+    write(`first ${sentinel.slice(0, 20)}`);
+    write(`${sentinel.slice(20)} end\n\nsecond`);
+    write('\n');
+    expect(logged).toEqual(['first vsc_[redacted] end', 'second']);
+    expect(new AppServerError(`invalid config: ${sentinel}`, true).message).toBe('invalid config: vsc_[redacted]');
   });
 });

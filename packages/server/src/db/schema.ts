@@ -230,6 +230,17 @@ export const MIGRATIONS: readonly string[] = [
   `ALTER TABLE states DROP COLUMN body;
   ALTER TABLE states DROP COLUMN seenAt;
   ALTER TABLE states DROP COLUMN turnEnded;`,
+  // 139: each session's report credential, by its hash, with the launch it was delivered to, and one pending for a delivery in flight. None is
+  // carried over: a session running at the upgrade reports again once resumed.
+  `CREATE TABLE sessionCredentials (
+    sessionId TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    hash TEXT,
+    launchId TEXT,
+    pendingHash TEXT,
+    pendingLaunchId TEXT
+  );
+  CREATE INDEX sessionCredentialsHash ON sessionCredentials (hash);
+  CREATE INDEX sessionCredentialsPending ON sessionCredentials (pendingHash);`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -454,6 +465,16 @@ export const SCHEMA = `
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);
+
+  CREATE TABLE sessionCredentials (
+    sessionId TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+    hash TEXT,
+    launchId TEXT,
+    pendingHash TEXT,
+    pendingLaunchId TEXT
+  );
+  CREATE INDEX sessionCredentialsHash ON sessionCredentials (hash);
+  CREATE INDEX sessionCredentialsPending ON sessionCredentials (pendingHash);
 
   CREATE TABLE comments (
     id INTEGER PRIMARY KEY,

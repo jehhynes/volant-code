@@ -11,7 +11,6 @@ import type { HarnessModels } from '@volant/shared/models';
 import type { HolderLookup } from '@volant/holder';
 import { AgyConversationAdapter, modelLabel, transcriptPath } from './conversation/adapter.js';
 import { installAgyHooks, removeAgyHooks } from './hooks/install.js';
-import { LAUNCH_VARIABLE } from './hooks/script.js';
 import { agyWindow, ANTIGRAVITY_ID, antigravityModels, GOOGLE, variantOf } from './models.js';
 import { AGY_PROGRAM } from './program.js';
 import { AgyObserver } from './sessions/observer.js';
@@ -47,7 +46,6 @@ export const ANTIGRAVITY: HarnessDeclaration = {
   ownsModel: agyOwnsModel,
   view: (session) => agyView(session, ANTIGRAVITY_ID),
   modes: { run: 'only', mode: 'terminal' },
-  environment: [LAUNCH_VARIABLE],
   ownProvider: GOOGLE,
   noTriage: NO_TRIAGE,
 };
@@ -55,13 +53,6 @@ export const ANTIGRAVITY: HarnessDeclaration = {
 /** What stops a held Antigravity session once Delete removes it: its process in the terminal holder in any state, a starting one included. */
 export function agyStopTarget(session: Session): StopTarget | null {
   return session.state === 'ended' || !isAgy(session) ? null : { sessionId: session.id, harness: session.harness, shortId: session.shortId };
-}
-
-/** Why a report is refused: one from another launch than the session's current one, such as an older process still running. */
-export function authorizeAgy(session: Pick<Session, 'launchId'>, environment: Readonly<Record<string, string>>): string | null {
-  const launch = environment[LAUNCH_VARIABLE];
-
-  return !launch || session.launchId == null || launch === session.launchId ? null : 'The report came from an earlier run of this session, so it was not recorded.';
 }
 
 /** How long a launch's files stay after its session no longer runs under it. */
@@ -114,6 +105,7 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     idleMs: ports.idleMs,
     now: ports.now,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    credentials: ports.credentials,
     log: ports.log,
   });
   const held = new HeldResume({
@@ -206,7 +198,7 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     session: (session): SessionOps =>
       !isAgy(session)
         ? {}
-        : { authorizeReport: (environment) => authorizeAgy(session, environment), resume: () => held.resume(session.id), terminal: () => ({ kind: 'session' as const, id: session.id }) },
+        : { resume: () => held.resume(session.id), terminal: () => ({ kind: 'session' as const, id: session.id }) },
     stopTarget: agyStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => pruneLaunches(ports.volantFolder, new Set(sessions.active().flatMap((one) => (one.launchId == null ? [] : [one.launchId]))), ports.now()),

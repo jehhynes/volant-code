@@ -67,7 +67,8 @@ Run live acceptance on demand after changing a runner, source fetch, or report p
 2. Open its web UI via `server.js web --home=...` in a separate browser profile.
 3. Verify read-only source polling (every playbook set to `autoStart: false`; **never** pick, approve, or run a skill that writes to a real source).
 4. Run an ad-hoc Claude session, a Codex thread and an Antigravity (`agy`) session in a scratch git repo under `.wip/`: verify reporting (`stage`, `worktree`, `done`), question cards, resume/stop, console replay, idle timeout, and server restart recovery.
-5. Stop the acceptance server with `server.js --stop --home=...` and record the date, CLI/browser versions, and results in [docs/research/acceptance-runs.md](research/acceptance-runs.md).
+5. For a change to the report check: two concurrent sessions per harness (two threads of one Codex daemon among them) each record their own reports and are refused another's credential; an ended session is refused; a resume, a Claude mode switch and a Codex rejoin (`resumeThread` then `follow`) report with the new credential and a replay of the old one is refused; a Codex Console open across a server-only restart is refused until Stop and resume; and a Codex subagent thread's report is recorded as its parent or refused, never recorded with another session's credential.
+6. Stop the acceptance server with `server.js --stop --home=...` and record the date, CLI/browser versions, and results in [docs/research/acceptance-runs.md](research/acceptance-runs.md).
 
 ### Permission prompts
 

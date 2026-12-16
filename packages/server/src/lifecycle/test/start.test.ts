@@ -41,6 +41,14 @@ describe("the server's log writer", () => {
     }
   });
 
+  it('writes no report credential a line carries', () => {
+    home = mkdtempSync(join(tmpdir(), 'volant-start-'));
+    const written: string[] = [];
+
+    logWriter(join(home, 'server.log'), (text) => void written.push(text), 1)(`Codex proxy: vsc_${'L'.repeat(43)} rejected\n`);
+    expect(written).toEqual(['Codex proxy: vsc_[redacted] rejected\n']);
+  });
+
   it('tells its output from the server.log that replaced it when their inodes are equal only as numbers, as NTFS file IDs above 2^53 are', async () => {
     home = mkdtempSync(join(tmpdir(), 'volant-start-'));
     mkdirSync(volantFolderOf(home), { recursive: true });

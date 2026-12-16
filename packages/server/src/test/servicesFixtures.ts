@@ -510,6 +510,23 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
 
 
 /**
+ * What the report command sends for session `sessionId` from the process Volant Code started for it: its Claude conversation, when it has one,
+ * and a current credential for the launch it is stored under, as that process holds; nothing for a session the store does not hold.
+ */
+export function caller(store: Store, sessionId: string): [Record<string, string>, string | null] {
+  const session = store.sessions.session(sessionId);
+
+  if (session === null) return [{}, null];
+  if (session.launchId == null) store.sessions.updateSession(sessionId, { launchId: `${sessionId}-launch` });
+
+  const launch = store.sessions.session(sessionId)!.launchId!;
+  const credential = store.credentials.issue(sessionId, launch, launch);
+
+  store.credentials.promote(sessionId, launch);
+  return [session.nativeSessionId === null ? {} : { CLAUDE_CODE_SESSION_ID: session.nativeSessionId }, credential];
+}
+
+/**
  * Has detection find every harness Ready at once, with no check run, as for an installed, signed-in CLI, so starts go ahead as before detection;
  * its launches stay the configured path or the bare command. Detection's own tests check its results.
  */

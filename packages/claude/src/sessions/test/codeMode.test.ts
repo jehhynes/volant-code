@@ -354,6 +354,8 @@ let lookup: HolderLookup;
 let onSleep: ((now: number) => void) | null;
 let roster: Array<{ sessionId: string; pid?: number }>;
 let made: string[];
+/** Each credential issued, as `session expected→pending`. */
+let issued: string[];
 
 function marker(sessionId: string, fields: Record<string, unknown>): void {
   mkdirSync(join(volantFolder, 'activity'), { recursive: true });
@@ -378,6 +380,7 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
     platform: 'linux',
     makeArtifactsDir: (dir) => made.push(dir),
     artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, '.wip/artifacts'),
+    credentials: { issue: (sessionId, expected, pending) => (issued.push(`${sessionId} ${expected}→${pending}`), `vsc_${pending}`) },
     ...extra,
   });
 }
@@ -390,6 +393,7 @@ beforeEach(() => {
   onSleep = null;
   roster = [];
   made = [];
+  issued = [];
 });
 
 afterEach(() => {
@@ -415,11 +419,13 @@ describe('CodeModeRunner.start', () => {
         file: 'claude',
         args: codeModeStartArgs({ ...ACTION, artifacts: W1 }, NATIVE),
         cwd: 'D:/work',
-        env: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') },
+        env: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1'), VOLANT_SESSION_TOKEN: `vsc_${LAUNCH}` },
         cols: 120,
         rows: 40,
       },
     ]);
+    // A start's launch is stored before its spawn, so it is both the launch the credential is issued against and the one it is for.
+    expect(issued).toEqual([`vc-1 ${LAUNCH}→${LAUNCH}`]);
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(holder.killed).toEqual([]);
   });
@@ -467,7 +473,7 @@ describe('CodeModeRunner.start', () => {
     expect(clock).toBe(3_000);
     expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs({ ...regular, artifacts: W1 }, NATIVE, false));
     expect(holder.spawned[0]!.args[holder.spawned[0]!.args.indexOf('--settings') + 1]).toBe(codeModeSettings(false));
-    expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') });
+    expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', VOLANT_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1'), VOLANT_SESSION_TOKEN: `vsc_${LAUNCH}` });
     expect(holder.killed).toEqual([]);
 
     // A refusal line means nothing to a session that never asked for Code Mode.
@@ -925,6 +931,16 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(holder.spawned[0]).toMatchObject({ session: 'vc-1', label: 'label', owner: { session: 'vc-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'C', join('D:/work', '.wip', 'artifacts', 'w1')), env: { VOLANT_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', 'label', undefined, 'C')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
+  });
+
+  it('issues each spawn its own credential against the launch stored now, passes no inherited one, and spawns nothing when the session moved on', async () => {
+    expect(await runner({ environment: { PATH: 'C:/bin', VOLANT_SESSION_TOKEN: 'vsc_inherited' } }).resumeHeld(session({ launchId: 'stored' }), 'auto', 'label', 'l2', 'C')).toEqual({ launchId: 'l2' });
+    expect(await runner().resumeHeld(session({ launchId: 'l2' }), 'auto', 'label', 'l3', 'C')).toEqual({ launchId: 'l3' });
+    expect(issued).toEqual(['vc-1 stored→l2', 'vc-1 l2→l3']);
+    expect(holder.spawned.map((one) => one.env['VOLANT_SESSION_TOKEN'])).toEqual(['vsc_l2', 'vsc_l3']);
+
+    expect(await runner({ credentials: { issue: () => null } }).resumeHeld(session(), 'auto', 'label', 'l4', 'C')).toEqual({ error: 'The session changed while it started; try again.' });
+    expect(holder.spawned).toHaveLength(2);
   });
 
   it('resumes unconfirmed when the spawn answer was lost, since the process may run, and fails a refused or unsent spawn', async () => {

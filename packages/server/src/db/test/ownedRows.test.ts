@@ -21,6 +21,7 @@ const OWNED: Record<string, string[]> = {
   questionCarry: ['sessions'],
   questionDismissals: ['sessions'],
   doneChecks: ['sessions'],
+  sessionCredentials: ['sessions'],
   pageTabs: ['workItems'],
   viewedFiles: ['workItems'],
   worktreeViews: ['workItems'],
@@ -33,6 +34,7 @@ const KEYS: Record<string, (row: Record<string, unknown>) => string> = {
   questionCarry: (row) => `${row['sessionId']}`,
   questionDismissals: (row) => `${row['sessionId']}/${row['slug']}`,
   doneChecks: (row) => `${row['sessionId']}`,
+  sessionCredentials: (row) => `${row['sessionId']}`,
   pageTabs: (row) => `${row['workItemId']}`,
   artifactFolderMoves: (row) => `${row['workItemId']}`,
   viewedFiles: (row) => `${row['workItemId']}/${row['path']}`,
@@ -67,6 +69,7 @@ const ROWS = `
   INSERT INTO questionCarry (sessionId, records) VALUES ('z1', '[]'), ('s2', '[]');
   INSERT INTO questionDismissals (sessionId, replyId, slug, at) VALUES ('z1', 'r1', 'port', 7), ('z1', 'r1', 'colour', 7), ('s2', 'r2', 'route', 7);
   INSERT INTO doneChecks (sessionId) VALUES ('a1'), ('s2');
+  INSERT INTO sessionCredentials (sessionId, hash, launchId) VALUES ('z1', 'h1', 'L1'), ('s2', 'h2', 'L2');
   INSERT INTO pageTabs (workItemId, tab) VALUES (1, 'console'), (2, 'browser');
   INSERT INTO viewedFiles (workItemId, path, hash, at) VALUES (1, 'src/a.ts', 'h1', 1), (2, 'src/b.ts', 'h2', 1);
   INSERT INTO links (ticketId, label, target, reportedAt) VALUES (1, 'PR', 'https://example.test/pr/1', 1);
@@ -183,6 +186,7 @@ describe('rows a work item owns', () => {
       questionCarry: ['z1'],
       questionDismissals: ['z1/colour', 'z1/port'],
       replies: ['r1'],
+      sessionCredentials: ['z1'],
       sessions: ['a1', 'z1'],
       states: ['st1', 'stage-1'],
       triages: ['1'],

@@ -28,11 +28,12 @@ const entry = (patch: Partial<SessionEntry> = {}): SessionEntry => ({ session: '
 const action = (patch: Partial<StartAction> = {}): StartAction => ({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/work', prompt: 'Fix it', contract: 'Report.', name: 'Task', permissionMode: 'accept-edits', model: 'gemini-4-hydrogen', effort: 'low', speed: null, mode: 'terminal', launchId: 'L1', ...patch });
 
 /** A runner over a temp Volant Code folder and a fake holder; `hooked` appends the launch's first hook when the spawn happens. */
-function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: HolderAccess['spawn']; variants?: Set<string> | null; screen?: string } = {}) {
+function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: HolderAccess['spawn']; variants?: Set<string> | null; screen?: string; refuseIssue?: boolean } = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
   let at = 0;
   const spawned: Array<{ args: string[]; env: Record<string, string> }> = [];
   const killed: Array<[string, string | undefined]> = [];
+  const issued: Array<[string, string, string]> = [];
 
   dirs.push(folder);
 
@@ -62,10 +63,11 @@ function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: H
     idleMs: 1_000,
     now: () => at,
     sleep: async (ms) => void (at += ms),
+    credentials: { issue: (sessionId, expected, pending) => (issued.push([sessionId, expected, pending]), options.refuseIssue === true ? null : `vsc_${pending}`) },
     log: () => {},
   });
 
-  return { subject, folder, spawned, killed, observer, setNow: (ms: number) => void (at = ms) };
+  return { subject, folder, spawned, killed, issued, observer, setNow: (ms: number) => void (at = ms) };
 }
 
 describe('AgyRunner.start', () => {
@@ -74,7 +76,8 @@ describe('AgyRunner.start', () => {
 
     expect(await t.subject.start(action())).toEqual({ shortId: 'conv-123', nativeSessionId: 'conv-12345678', launchId: 'L1' });
     expect(t.spawned[0]!.args).toEqual(['-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--settings', launchFiles(t.folder, 'L1').settings]);
-    expect(t.spawned[0]!.env).toMatchObject({ VOLANT_LAUNCH: 'L1', VOLANT_FOLDER: t.folder.replaceAll('\\', '/') });
+    expect(t.spawned[0]!.env).toMatchObject({ VOLANT_LAUNCH: 'L1', VOLANT_FOLDER: t.folder.replaceAll('\\', '/'), VOLANT_SESSION_TOKEN: 'vsc_L1' });
+    expect(t.issued).toEqual([['s1', 'L1', 'L1']]);
     expect(readFileSync(launchFiles(t.folder, 'L1').instructions, 'utf8')).toBe('Report. Rules.');
   });
 
@@ -103,11 +106,21 @@ describe('AgyRunner.start', () => {
 describe('AgyRunner resume, observe, stop and reconcile', () => {
   const ended = (patch: Partial<Session> = {}) => ({ id: 's1', harness: 'antigravity', nativeSessionId: 'conv-1', cwd: 'C:/work', workItemId: 1, harnessRecord: null, effort: 'low', launched: 'gemini-4-neon', ...patch }) as Session;
 
+  it('spawns nothing when the session no longer runs under the launch its credential is issued against', async () => {
+    const t = runner({ refuseIssue: true });
+
+    expect(await t.subject.resumeHeld(ended({ launchId: 'L1' }), 'accept-edits', 'Task', 'L2', 'C')).toEqual({ error: expect.stringContaining('changed') });
+    expect(t.spawned).toEqual([]);
+  });
+
   it('resumes the conversation on its recorded model and effort under a new launch', async () => {
     const t = runner();
 
-    expect(await t.subject.resumeHeld(ended(), 'accept-edits', 'Task', 'L2', 'C')).toEqual({ launchId: 'L2' });
+    expect(await t.subject.resumeHeld(ended({ launchId: 'L1' }), 'accept-edits', 'Task', 'L2', 'C')).toEqual({ launchId: 'L2' });
     expect(t.spawned[0]!.args.slice(0, 4)).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low']);
+    // Issued for the new launch while the session runs under the one stored now, as a restart's resume is.
+    expect(t.issued).toEqual([['s1', 'L1', 'L2']]);
+    expect(t.spawned[0]!.env['VOLANT_SESSION_TOKEN']).toBe('vsc_L2');
     expect(await t.subject.resumeHeld(ended({ nativeSessionId: null }), 'accept-edits', 'Task', 'L2', 'C')).toEqual({ error: expect.stringContaining('never reported') });
   });
 

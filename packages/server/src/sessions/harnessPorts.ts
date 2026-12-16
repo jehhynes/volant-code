@@ -35,7 +35,7 @@ export interface HarnessPortsDeps {
   config(): Config;
   run: Pick<RunState, 'running'>;
   idleMs: number;
-  store: { sessions: Pick<Store['sessions'], 'session' | 'startedSessions' | 'activeSessions' | 'sessionByNativeId' | 'nativeSessionIds' | 'sessionsFor' | 'updateSession'>; work: Pick<Store['work'], 'workItem' | 'ticket'> };
+  store: { sessions: Pick<Store['sessions'], 'session' | 'startedSessions' | 'activeSessions' | 'sessionByNativeId' | 'nativeSessionIds' | 'sessionsFor' | 'updateSession'>; work: Pick<Store['work'], 'workItem' | 'ticket'>; credentials: Pick<Store['credentials'], 'issue' | 'settle'> };
   /** The registered harnesses, whose settings and conversation rules a session's resume and rules read. */
   harnesses: Pick<Harnesses, 'get'>;
   reports: Pick<ReportService, 'sessionContract'>;
@@ -123,6 +123,7 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
       resumeInFlight: (sessionId) => lanes.resumeInFlight(sessionId),
     },
     guard: (sessionId, pids) => held.guard(sessionId, pids),
+    credentials: { issue: (sessionId, expected, pending, value) => store.credentials.issue(sessionId, expected, pending, value), settle: (sessionId, value) => store.credentials.settle(sessionId, value) },
     readRoster: () => deps.readRoster(),
     send: (event) => deps.send(event),
     run: (reason, work) => deps.activity.run(reason, work),

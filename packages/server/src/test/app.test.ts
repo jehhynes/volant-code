@@ -24,7 +24,7 @@ import { tempHome, until } from './helpers.js';
 import type { ServerApp } from '../lifecycle/serve.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import type { ServiceParts } from '../root.js';
-import { useAppHome, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject, CHOSEN } from './appFixtures.js';
+import { useAppHome, routeOf, runningSession, toggleSource, temp, closers, noCli, writeSettings, start, inProject, CHOSEN , fromSession } from './appFixtures.js';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
 import { SOURCES_POLL } from '@volant/shared/routes/listHeaderRoutes';
 import { LINK_KINDS } from './linkKinds.js';
@@ -542,7 +542,11 @@ describe('createServerApp', () => {
 
     runningSession(app, 'D:/repo');
     const sessionId = app.services.snapshot().workItems[0]!.sessions[0]!.id;
-    expect(await routeOf(app, '/report')({ sessionId, kind: 'link', label: 'PR', target: 'https://github.com/acme/app/pull/12' })).toMatchObject({ status: 200 });
+    const from = fromSession(app, sessionId);
+
+    expect(await routeOf(app, '/report')({ sessionId, kind: 'link', label: 'PR', target: 'https://github.com/acme/app/pull/12', ...from })).toMatchObject({ status: 200 });
+    // The credential travels beside the report, never in it, so History keeps none.
+    expect(JSON.stringify(app.store.ticketHistory(app.store.work.tickets('adhoc').at(-1)!.id))).not.toContain(from.credential!);
 
     expect(await toggleSource(app, { name: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();

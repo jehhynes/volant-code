@@ -7,6 +7,7 @@ import { isProfileFolder, lockAddress } from '@volant/core/folders/hookFolders';
 import { logLine } from '@volant/core/log';
 import { PreflightStop, SchemaVersionRefused } from '@volant/server';
 import { reportTools, reportUsage } from '@volant/domain/reports/reports';
+import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
 import { antigravity } from '@volant/antigravity';
@@ -102,7 +103,7 @@ function flag(argv: readonly string[], name: string): string | null {
 }
 
 /** Exit codes: 0 recorded, 1 usage, 2 no server, 3 refused. */
-async function report(home: string, argv: readonly string[]): Promise<number> {
+async function report(home: string, argv: readonly string[], credential: string | null): Promise<number> {
   const body = reportBody(argv, gitBashRoot(process.env), REPORT_TOOLS);
 
   if (body === null) {
@@ -113,8 +114,8 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     return 1;
   }
 
-  // The session's harness tells the reporting copy by its variables, so the server can refuse a copy that is not the session's.
-  const reply = await postCommand(home, '/report', { ...body, environment: callerEnvironment() }, REPORT_TIMEOUT_MS);
+  // The session's credential names the process Volant Code started for it, and its harness tells the reporting copy by its variables.
+  const reply = await postCommand(home, '/report', { ...body, environment: callerEnvironment(), ...(credential === null ? {} : { credential }) }, REPORT_TIMEOUT_MS);
 
   if (reply === null) {
     process.stderr.write(`${noServer(home)}, so the report was not recorded.\n`);
@@ -678,6 +679,10 @@ async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
   const invocation = parseInvocation(argv);
+  // Only a report sends the session's credential; a server, terminal host or daemon started from a session's shell never inherits it.
+  const credential = process.env[CREDENTIAL_VARIABLE] || null;
+
+  delete process.env[CREDENTIAL_VARIABLE];
 
   if (invocation.kind === 'help') {
     process.stdout.write(USAGE);
@@ -696,7 +701,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => argument !== '--home' && !argument.startsWith('--home='));
 
-    const commands = { report, holder, web, restart, start, autostart, tray, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
+    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), holder, web, restart, start, autostart, tray, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
 
     return commands[invocation.command](home, rest);
   }

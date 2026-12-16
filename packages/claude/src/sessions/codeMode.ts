@@ -4,7 +4,8 @@ import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { executableDirOnPath, executableFile } from '@volant/core/exec';
 import { PERMISSION_MODES } from '../settings.js';
-import type { LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, Launch } from '@volant/domain/contract/harness';
+import type { CredentialPort, LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, Launch } from '@volant/domain/contract/harness';
+import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { PermissionMode, Session } from '@volant/domain/model';
 import { HolderError, processSystem } from '@volant/holder';
@@ -46,14 +47,14 @@ const CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_A
 const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
 
 /**
- * Removed from the server's environment: VS Code's runtime, Node.js options, credentials, and the markers a parent Claude session
- * leaves, which make a child think it is a subprocess. Other `CLAUDE_CODE_*` settings pass through.
+ * Removed from the server's environment: VS Code's runtime, Node.js options, credentials, a report credential the server inherited, and the
+ * markers a parent Claude session leaves, which make a child think it is a subprocess. Other `CLAUDE_CODE_*` settings pass through.
  * `NO_COLOR` and `FORCE_COLOR` go too: a Claude session's Bash tool sets `NO_COLOR=1`, so a server started from one passes it on, and Claude Code
  * without colour draws its suggested prompt as plain text, which typing then reads as a draft. `CLAUDE_CODE_EFFORT_LEVEL` goes, since it
  * overrides `--effort` and the effort picker's in-place switch (M196).
  */
 const REMOVED =
-  /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_PID|CLAUDE_AGENT_SDK_VERSION|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED|MESSAGING_\w+|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|ENABLE_SDK_FILE_CHECKPOINTING|QUESTION_PREVIEW_FORMAT|ENABLE_TASKS|NO_FLICKER|EFFORT_LEVEL)|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY|NO_COLOR|FORCE_COLOR)$/i;
+  /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_PID|CLAUDE_AGENT_SDK_VERSION|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED|MESSAGING_\w+|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|ENABLE_SDK_FILE_CHECKPOINTING|QUESTION_PREVIEW_FORMAT|ENABLE_TASKS|NO_FLICKER|EFFORT_LEVEL)|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY|NO_COLOR|FORCE_COLOR|VOLANT_SESSION_TOKEN)$/i;
 
 /**
  * The environment of a Code Mode session's process, from the server's: Code Mode on, the direct API, the launch, the work item's artifact folder
@@ -61,7 +62,7 @@ const REMOVED =
  * passes through. A held session without Code Mode (`codeMode` false) gets neither Code Mode nor the direct API and keeps the credential
  * variables, so it runs as the operator's own `claude` does.
  */
-export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string | null, codeMode = true): Record<string, string> {
+export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, claudePath: string, artifacts: string | null, codeMode = true, credential: string | null = null): Record<string, string> {
   const env: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(base)) {
@@ -74,7 +75,7 @@ export function codeModeEnvironment(base: NodeJS.ProcessEnv, launchId: string, c
   const mode = codeMode ? { [CODE_MODE_VARIABLE]: '1', ANTHROPIC_BASE_URL: DIRECT_API } : {};
 
   // The holder emulates an xterm; without TERM, as under VS Code on Windows, Claude Code draws its prompt as ">" and its warnings in ASCII.
-  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', VOLANT_LAUNCH: launchId, ...(artifacts === null ? {} : { [ARTIFACTS_ENV]: artifacts }) };
+  return { ...env, ...executableDirOnPath(claudePath, env), ...mode, TERM: 'xterm-256color', VOLANT_LAUNCH: launchId, ...(artifacts === null ? {} : { [ARTIFACTS_ENV]: artifacts }), ...(credential === null ? {} : { [CREDENTIAL_VARIABLE]: credential }) };
 }
 
 /**
@@ -299,6 +300,8 @@ export interface CodeModeRunnerDeps {
   artifactsDir?(cwd: string, workItemId: number): string | null;
   /** The work item's key, `<source> <source key>`, which the holder lists with the session (`TerminalOwner`); none when left out. */
   workItemKey?(workItemId: number): string | null;
+  /** Issues each spawn's report credential. */
+  credentials: Pick<CredentialPort, 'issue'>;
 }
 
 /** Kills a session under `launch`, so a later launch is left running, returning what to add to a failure's message when that fails too, since Claude may still run. */
@@ -377,7 +380,7 @@ export class CodeModeRunner implements SessionRunner {
     const artifacts = this.artifactsDir(action.cwd, action.workItemId);
     const args = codeModeStartArgs({ ...action, artifacts }, nativeSessionId, codeMode);
     const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
-    const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifacts, codeMode);
+    const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, { launchId, expected: launchId }, artifacts, codeMode);
     // The process may run, so the start stays unconfirmed until the server's next check with the holder (reconcile).
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
@@ -400,7 +403,7 @@ export class CodeModeRunner implements SessionRunner {
    * next roster read finds it or ends the session.
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
     permissionMode: PermissionMode,
     label: string,
     launch: string | undefined,
@@ -418,7 +421,7 @@ export class CodeModeRunner implements SessionRunner {
     const args = again
       ? codeModeStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, prompt: '', artifacts }, session.nativeSessionId, codeMode)
       : codeModeResumeArgs(session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session));
-    const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
+    const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, { launchId, expected: session.launchId ?? null }, artifacts, codeMode);
 
     if ('error' in spawned) {
       return spawned.mayRun === true ? { launchId, unconfirmed: spawned.error } : { error: spawned.error };
@@ -437,10 +440,11 @@ export class CodeModeRunner implements SessionRunner {
   }
 
   /**
-   * Spawns a Claude process in the holder: in a pseudo-terminal, or with `io` `'pipe'` as a structured leg that reads and writes JSON lines.
-   * `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run.
+   * Spawns a Claude process in the holder under `launchId`, with a report credential issued for it while the session runs under `expected`: in a
+   * pseudo-terminal, or with `io` `'pipe'` as a structured leg that reads and writes JSON lines. `mayRun`: the spawn failed without the holder
+   * refusing it, as when its answer was lost, so the process may run.
    */
-  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string | null, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
+  async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, { launchId, expected }: { launchId: string; expected: string | null }, artifacts: string | null, codeMode = true, io: 'pty' | 'pipe' = 'pty'): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
@@ -474,8 +478,14 @@ export class CodeModeRunner implements SessionRunner {
       }
     }
 
+    const credential = expected === null ? null : this.deps.credentials.issue(owner.session, expected, launchId);
+
+    if (credential === null) {
+      return { error: 'The session changed while it started; try again.' };
+    }
+
     try {
-      const env = codeModeEnvironment(this.deps.environment ?? process.env, launchId, launch.program, artifacts, codeMode);
+      const env = codeModeEnvironment(this.deps.environment ?? process.env, launchId, launch.program, artifacts, codeMode, credential);
 
       await found.holder.spawn({ session: owner.session, label, owner: { ...owner, launch: launchId }, file, args: [...launch.args, ...args], cwd, env, ...(io === 'pipe' ? { io } : { cols: COLS, rows: ROWS }) });
     } catch (error) {

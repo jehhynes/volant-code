@@ -16,6 +16,7 @@ function setup() {
   const sessions = new Map<string, Session>([['s1', codex()]]);
   const entries: SessionEntry[] = [];
   const calls: string[] = [];
+  const joined: string[] = [];
   const spawns: SpawnRequest[] = [];
   const logs: string[] = [];
   let lookup: HolderLookup | null = null;
@@ -60,6 +61,7 @@ function setup() {
     codexHome: 'D:\\cxh',
     env: { EXTRA: '1' },
     hasTurns: async () => turns,
+    join: async (session) => void joined.push(`${session.id} before ${spawns.length} spawns`),
     lanes: {
       terminal: async (_id, work, _late, stopped) => {
         await lane.gate;
@@ -92,6 +94,7 @@ function setup() {
     logs,
     lane,
     lookup: (value: HolderLookup | null) => (lookup = value),
+    joined,
     noTurns: () => (turns = false),
     failKill: (why: string | null) => (killError = why),
     /** Holds the holder's lookup until `open` is called. */
@@ -122,6 +125,8 @@ describe('Codex terminals in the holder', () => {
     await t.terminals.ensure('s1');
     await t.terminals.ensure('s1');
     expect(t.calls).toEqual(['holder true', 'spawn s1/console', 'holder true']);
+    // Volant Code joins the thread first, delivering its report credential before another client subscribes.
+    expect(t.joined).toEqual(['s1 before 0 spawns']);
 
     const [spawn] = t.spawns;
 

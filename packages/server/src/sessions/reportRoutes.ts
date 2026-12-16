@@ -28,8 +28,8 @@ export function reportRoutes({ reports, tools, activity, sessions, harnesses }: 
   return [
     handleRoute(
       reportRoute(tools),
-      async ({ report, environment }) => {
-        const { refused } = await activity.run(REPORTING, () => reports.report(report, environment));
+      async ({ report, environment, credential }) => {
+        const { refused } = await activity.run(REPORTING, () => reports.report(report, environment, credential));
 
         return refused === null ? { status: 200, body: { recorded: true as const } } : { status: 409, body: { error: refused } };
       },

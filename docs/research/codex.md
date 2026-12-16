@@ -14,6 +14,7 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - [M190. Version and sign-in status for detection, 2026-12-12](#m190-version-and-sign-in-status-for-detection-2026-12-12)
 - [M191. Codex's model list and model provider, live, 2026-12-12](#m191-codexs-model-list-and-model-provider-live-2026-12-12)
 - [M193. Switching a thread's model, effort and tier with turn/start, 2026-12-12](#m193-switching-a-threads-model-effort-and-tier-with-turnstart-2026-12-12)
+- [M199. A thread's own shell variable, and when a resume applies it, 2026-12-15](#m199-a-threads-own-shell-variable-and-when-a-resume-applies-it-2026-12-15)
 
 ## M42. Codex triage
 
@@ -133,3 +134,17 @@ Codex CLI app-server daemon, triage, terminal attach, models, and Windows sandbo
 - **Result:** a `turn/start` naming `model`, `effort` or `serviceTier` is answered at once, and before its answer the thread gets `thread/settings/updated` with the new `model`, `effort` and `serviceTier`; a `turn/start` that changes nothing emits none. An unknown model ID is not refused: the thread's settings take it and the turn fails later. `serviceTier: null` sets the tier to `"default"`; `effort: null` and `model: null` change nothing. A `turn/start` while a turn runs answers that turn's ID (the message joins it) and still applies its settings. A `thread/start` of GPT 6 Sol (`defaultServiceTier: "priority"`) naming no tier answers `serviceTier: null`.
 - **Not verified:** that a turn ran on the switched model, effort and tier, with a sign-in; whether `"default"` is billed as the standard tier on a model whose default is `priority`.
 - **Current use:** the in-conversation switch (`packages/codex/src/conversation/adapter.ts`): a pending switch rides on the next `turn/start`, a Standard speed as `serviceTier: null`, and a model's default effort is named, since `effort: null` cannot clear one.
+
+## M199. A thread's own shell variable, and when a resume applies it, 2026-12-15
+
+- **Versions:** Codex CLI 0.177.4, Windows 11 Pro 10.0.26300; the operator's `config.toml` with `[shell_environment_policy] inherit = "core"` and a `set` table.
+- **Method:** a separate `codex app-server --listen unix://<private folder> --disable hooks` stopped by PID, with clients through `codex app-server proxy --sock`, as Volant Code connects. Each value was a disposable `vsc_` sentinel, set by the `config` override `shell_environment_policy.set.VOLANT_SESSION_TOKEN` on `thread/start` or `thread/resume`; a recorder script printed only the first 8 hex digits of the SHA-256 of what a thread's shell saw, through `thread/shellCommand` and once through a model turn.
+- **P1, isolation:** three threads on one server each saw only their own value, under `inherit = "core"` and `"all"`; the model's shell tool saw what `thread/shellCommand` saw. The config file's own `set` entries stayed beside the override. Under `inherit = "none"` and `include_only = ["PATH"]` Node.js itself did not start.
+- **P2, P3, X1, Y, when a resume applies its override:** a resume's override applies exactly when no client, the requesting one included, is subscribed to the thread. While any client is subscribed, a resume from another client or from the same one, with another value or none, keeps the thread's value, also for Volant Code's own `thread/resume`, `thread/inject_items`, then a second `thread/resume` on one connection (the first value stays); the same value sent twice ends as it. A thread whose last client unsubscribed unloaded after 55 to 60 s; a load from disk with an override sets it, without one the thread has none.
+- **P4:** no sentinel appeared in any of 828 app-server messages (`thread/read`, `thread/list` and notifications included) or in the 14 rollouts.
+- **P6:** a resume with an override and another client's without, sent together on an unloaded thread, ended with the override in both orders; two overrides at once ended with the first.
+- **P7:** a server started with a value in its environment gave it to a thread without an override under `inherit = "all"`, also without `ignore_default_excludes`, and none under `"core"`; an override took precedence.
+- **Rerun on 0.178.0 (the managed daemon's version), 2026-12-15:** P1, P2, P3, P4 (722 messages, 14 rollouts), P6, P7, X1 and Y1 to Y3 gave the same results; a resume with no override while no client is subscribed left the thread with no value. The socket's folder must be private to the user, or the app-server exits with "socket directory is not private to the current user".
+- **P5, live:** a subagent thread the model starts with `spawn_agent` inherits its parent's `shell_environment_policy.set` value ([acceptance-runs.md](acceptance-runs.md) M200).
+- **Current use:** the report credential of a Codex session (`packages/codex/src/app-server/appServerRunner.ts`): sent with `thread/start` and with the first `thread/resume` Volant Code sends on a connection while it holds no subscription of the thread, never on a redundant one; the daemon Volant Code starts gets no `VOLANT_SESSION_TOKEN`. `inherit = "all"` is unsupported for the report check.
+

@@ -25,7 +25,7 @@ function ports(stored: Session | null, patch: Partial<ThreadResumePorts> = {}) {
   const state = { current: true };
   // Its join checks `check` before its write, as the runner's does.
   const runner = {
-    resumeThread: vi.fn(async (_session: Session, check?: () => string | null) => {
+    resumeThread: vi.fn(async (_session: Session, check?: () => string | null, _launchId?: string) => {
       const why = check?.() ?? null;
 
       if (why !== null) throw new Error(why);
@@ -82,6 +82,8 @@ describe('ThreadResume', () => {
     expect(h.runner.resumeThread).toHaveBeenCalledTimes(1);
     expect(h.events).toEqual([{ type: 'resumed', sessionId: 's1', launchId: expect.any(String) }]);
     expect(h.sessions.get('s1')!.launchId).not.toBe('launch-1');
+    // The join delivered its credential for the launch the `resumed` holds it under, minted before the join.
+    expect(h.runner.resumeThread.mock.calls[0]![2]).toBe(h.sessions.get('s1')!.launchId);
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');
     // A live session needs no resume.
     expect(await threads.resume('s1')).toBeNull();
@@ -105,6 +107,18 @@ describe('ThreadResume', () => {
     expect(await new ThreadResume(h.ports).resume('s1')).toBe('Codex could not resume the session: Error: thread not found');
     expect(h.events).toEqual([]);
     expect(h.logs).toContain('session s1 could not resume in the Codex daemon: Error: thread not found');
+  });
+
+  it('leaves a thread it joined before its instructions failed, so a retry joins with no subscriber and delivers a new credential', async () => {
+    const h = ports(session());
+
+    h.runner.resumeThread.mockImplementationOnce(async (_session, check) => {
+      check?.();
+      throw new Error('inject_items failed');
+    });
+    expect(await new ThreadResume(h.ports).resume('s1')).toBe('Codex could not resume the session: Error: inject_items failed');
+    expect(h.runner.stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: 'thread-1', launchId: 'launch-1' }, 'release');
+    expect(h.events).toEqual([]);
   });
 
   it('runs after a Stop admitted before it, and leaves the thread when a newer session started during the resume', async () => {

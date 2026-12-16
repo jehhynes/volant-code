@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
+import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { executableDirOnPath } from '@volant/core/exec';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { AGY_MODE } from '../settings.js';
@@ -13,15 +14,16 @@ export const ROWS = 40;
 
 /**
  * Removed from the server's environment: VS Code's runtime, Node.js options, and the markers of an agent session the server may have been
- * started from. `ANTIGRAVITY_CONVERSATION_ID` goes, since `agy` sets its own for each conversation.
+ * started from, its report credential among them. `ANTIGRAVITY_CONVERSATION_ID` goes, since `agy` sets its own for each conversation.
  */
-const REMOVED = /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_CODE_.*|ANTIGRAVITY_CONVERSATION_ID|NO_COLOR|FORCE_COLOR)$/i;
+const REMOVED = /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_CODE_.*|ANTIGRAVITY_CONVERSATION_ID|NO_COLOR|FORCE_COLOR|VOLANT_SESSION_TOKEN)$/i;
 
 /**
  * The environment of a session's `agy`: the server's, less what `REMOVED` names and any artifact folder it inherited, with `TERM` for the holder's
- * xterm, the program's folder first on PATH, the Volant Code folder and launch the hook script checks, and the work item's artifact folder.
+ * xterm, the program's folder first on PATH, the Volant Code folder and launch the hook script checks, the work item's artifact folder and the
+ * launch's report credential.
  */
-export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantFolder: string, launchId: string, artifacts: string | null): Record<string, string> {
+export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantFolder: string, launchId: string, artifacts: string | null, credential: string): Record<string, string> {
   const env: Record<string, string> = {};
 
   for (const [name, value] of Object.entries(base)) {
@@ -35,6 +37,7 @@ export function agyEnvironment(base: NodeJS.ProcessEnv, program: string, volantF
     [FOLDER_VARIABLE]: volantFolder.replaceAll('\\', '/'),
     [LAUNCH_VARIABLE]: launchId,
     ...(artifacts === null ? {} : { [ARTIFACTS_ENV]: artifacts }),
+    [CREDENTIAL_VARIABLE]: credential,
   };
 }
 

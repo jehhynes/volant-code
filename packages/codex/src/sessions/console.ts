@@ -29,6 +29,8 @@ export interface CodexTerminalsDeps {
   env: Record<string, string>;
   /** Whether the thread has a turn, which a terminal needs to join it. */
   hasTurns(session: Session): Promise<boolean>;
+  /** Joins the thread as Volant Code first, so a terminal never joins a thread before Volant Code delivered its report credential. */
+  join(session: Session): Promise<unknown>;
   /** The session's lane, which a start runs in after the operations admitted before it, such as a Stop, and which a Stop takes from it. */
   lanes: Pick<SessionLanesPort, 'terminal'>;
   log(line: string, level?: LogLevel): void;
@@ -143,6 +145,8 @@ export class CodexTerminals {
     if (!(await this.deps.hasTurns(session!))) {
       throw new Error(NO_FIRST_TURN);
     }
+
+    await this.deps.join(session!);
 
     // Decided again at the spawn: a Stop may have taken the lane, or the session ended or resumed, during the reads above.
     const now = this.deps.session(sessionId);

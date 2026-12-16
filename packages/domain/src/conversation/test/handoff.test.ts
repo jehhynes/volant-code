@@ -141,6 +141,16 @@ describe('a tool call as a line', () => {
     expect(error.endsWith('aaa Error: 2 failed')).toBe(true);
     expect(toolError('Exit code 1\nnot found')).toBe('Exit code 1 not found');
   });
+
+  it('carries no report credential that a failed env call printed, before it clips, nor one a message holds', () => {
+    const sentinel = `vsc_${'E'.repeat(43)}`;
+    const error = toolError(`PATH=/bin\nVOLANT_SESSION_TOKEN=${sentinel}\n${'a'.repeat(400)}`);
+    const file = handoffFile([{ harness: 'Codex', startedAt: 0, carried: [{ role: 'user', text: `Use ${sentinel}` }, { role: 'tool', text: toolLine('shell', `env | grep ${sentinel}`), error }] }]);
+
+    expect(error).toContain('VOLANT_SESSION_TOKEN=vsc_[redacted]');
+    expect(file.markdown).not.toContain(sentinel);
+    expect(file.markdown).toContain('Use vsc_[redacted]');
+  });
 });
 
 describe('the size against a context window', () => {

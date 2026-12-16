@@ -89,7 +89,7 @@ export const CLAUDE_MODES = { run: 'switch' } as const satisfies ModeSupport;
 export const CLAUDE: HarnessDeclaration = { label: 'Claude', icon: ICON, color: { dark: '#D97757', light: '#C96442' }, program: CLAUDE_PROGRAM, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView, modes: CLAUDE_MODES, environment: [SESSION_VARIABLE], ownProvider: ANTHROPIC.id };
 
 /** What Claude's Code Mode runner is built from. */
-export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'launch' | 'volantFolder' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey' | 'artifactsDir'> {
+export interface ClaudeRunnerPorts extends Pick<CodeModeRunnerDeps, 'launch' | 'volantFolder' | 'holder' | 'now' | 'sleep' | 'idleMs' | 'makeArtifactsDir' | 'workItemKey' | 'artifactsDir' | 'credentials'> {
   /** The Node.js the hooks run (`sessions.nodePath`). */
   nodePath(): string;
   /** Logs the hook entries an install or a removal took out. */
@@ -300,6 +300,7 @@ function claudePorts(ports: HarnessPorts<HolderLookup>, options: ClaudeOptions):
       holder: ports.holder,
       workItemKey: ports.workItemKey,
       artifactsDir: ports.artifactsDir,
+      credentials: ports.credentials,
       now: ports.now,
       sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
       idleMs: ports.idleMs,

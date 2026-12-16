@@ -44,7 +44,7 @@ describe('a structured start (§4, §5)', () => {
     const one = runnerOf();
 
     expect(await one.runner.start(ACTION)).toEqual({ shortId: 'native-1', nativeSessionId: 'native-1', launchId: 'L1' });
-    expect(one.spawn.mock.calls[0]).toMatchObject([{ session: 's1', nativeSessionId: 'native-1' }, 'Task 1 native-1', expect.any(Array), 'C:/work/repo', 'L1', expect.any(String), false, 'pipe']);
+    expect(one.spawn.mock.calls[0]).toMatchObject([{ session: 's1', nativeSessionId: 'native-1' }, 'Task 1 native-1', expect.any(Array), 'C:/work/repo', { launchId: 'L1', expected: 'L1' }, expect.any(String), false, 'pipe']);
     expect(one.args()).toEqual(expect.arrayContaining(['--session-id', 'native-1', '--permission-mode', 'auto', '-n', 'Task 1']));
     expect(one.args()).not.toContain('--resume');
     expect(one.types()).toEqual(['control_request', 'user']);

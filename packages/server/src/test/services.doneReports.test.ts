@@ -35,7 +35,7 @@ import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { useServicesHome, T0, config, issue, deferred, setup } from './servicesFixtures.js';
+import { useServicesHome, T0, config, issue, deferred, setup, caller } from './servicesFixtures.js';
 
 useServicesHome();
 
@@ -46,7 +46,7 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    expect(await services.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: null });
     expect(store.sessions.session('s1')?.outcome).toBe('done');
 
@@ -62,7 +62,7 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
     expect(source.polls).toBe(2);
     source.result = { tickets: [] };
     recheck.resolve();
@@ -73,7 +73,7 @@ describe('Services', () => {
     failed.source.result = { tickets: [issue('8')] };
     await failed.services.sources.poll('github');
     await failed.activity.settled();
-    await failed.services.reports.report({ sessionId: 's1', kind: 'done' });
+    await failed.services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(failed.store, 's1'));
     failed.source.result = { error: 'GitHub is down.' };
     failed.recheck.resolve();
     await vi.waitFor(() => expect(failed.store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
@@ -99,7 +99,7 @@ describe('Services', () => {
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
     expect(store.sessions.doneCheck('s1')).not.toBeNull();
 
     await services.startup();
@@ -117,10 +117,10 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
     const first = store.sessions.doneCheck('s1')?.attempt;
     now += 1_000;
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
     expect(store.sessions.doneCheck('s1')?.attempt).not.toBe(first);
 
     recheck.resolve();
@@ -132,7 +132,7 @@ describe('Services', () => {
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
 
     source.gate = new Promise(() => {});
     recheck.resolve();
@@ -147,7 +147,7 @@ describe('Services', () => {
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
 
     // A scheduled read still lists the ticket and is in flight when the recheck fires.
     const slow = deferred();
@@ -165,7 +165,7 @@ describe('Services', () => {
     stopped.source.result = { tickets: [issue('8')] };
     await stopped.services.sources.poll('github');
     await stopped.activity.settled();
-    await stopped.services.reports.report({ sessionId: 's1', kind: 'done' });
+    await stopped.services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(stopped.store, 's1'));
     stopped.services.stop();
     stopped.recheck.resolve();
     await new Promise((done) => setTimeout(done, 0));
@@ -176,7 +176,7 @@ describe('Services', () => {
     queued.source.result = { tickets: [issue('8')] };
     await queued.services.sources.poll('github');
     await queued.activity.settled();
-    await queued.services.reports.report({ sessionId: 's1', kind: 'done' });
+    await queued.services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(queued.store, 's1'));
     const held = deferred();
     queued.source.gate = held.promise;
     const inFlight = queued.services.sources.poll('github');
@@ -191,13 +191,13 @@ describe('Services', () => {
   });
 
   it('does not read the source again after a done report the read accepts', async () => {
-    const { source, services, activity, recheck } = setup();
+    const { store, source, services, activity, recheck } = setup();
     source.result = { tickets: [issue('8')] };
     await services.sources.poll('github');
     await activity.settled();
 
     source.result = { tickets: [] };
-    await services.reports.report({ sessionId: 's1', kind: 'done' });
+    await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
     recheck.resolve();
     await activity.settled();
     await new Promise((done) => setTimeout(done, 0));
@@ -211,7 +211,7 @@ describe('Services', () => {
     await activity.settled();
 
     source.result = { tickets: [{ ...issue('8'), assigned: false }] };
-    expect(await services.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' });
     expect(store.work.ticket(1)?.assigned).toBe(false);
   });
@@ -223,7 +223,7 @@ describe('Services', () => {
     await activity.settled();
 
     source.result = { error: 'GitHub is down.' };
-    expect(await services.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('done');
     // One failed read is not yet shown (POLL_FAILURES_SHOWN); the next poll that fails shows it.
     expect(services.snapshot().errors.sources).toEqual({});
@@ -241,7 +241,7 @@ describe('Services', () => {
     const scheduled = services.sources.poll('github');
     await vi.waitFor(() => expect(source.polls).toBe(2));
     source.result = { tickets: [] };
-    const report = services.reports.report({ sessionId: 's1', kind: 'done' });
+    const report = services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'));
     late.resolve();
 
     expect(await report).toEqual({ refused: null });

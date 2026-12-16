@@ -11,8 +11,11 @@ export interface ThreadResumePorts {
   latest(session: Session): boolean;
   /** The session's lane, which a resume runs in after the operations admitted before it, such as a Stop. */
   lanes: Pick<SessionLanesPort, 'resume' | 'resuming'>;
-  /** The app-server runner, which joins the thread again, checking `check` before each write, and leaves it. */
-  runner: { resumeThread(session: Session, check?: () => string | null): Promise<void> } & Pick<SessionRunner, 'stop'>;
+  /**
+   * The app-server runner, which joins the thread again, checking `check` before each write, with a report credential for `launchId`, and leaves
+   * it.
+   */
+  runner: { resumeThread(session: Session, check?: () => string | null, launchId?: string): Promise<void> } & Pick<SessionRunner, 'stop'>;
   /** Tells the flow the session is held again under a launch. */
   send(event: Extract<HarnessEvent, { type: 'resumed' }>): void;
   /** Runs a resume as an operation the server's restart waits for. */
@@ -104,6 +107,8 @@ export class ThreadResume {
     }
 
     let written = false;
+    // Minted before the join, which delivers a report credential for it, so the `resumed` that holds the session under it confirms that credential.
+    const launchId = randomUUID();
     // Each write of the join, its resume and its instructions, goes only while it holds the lane, so a join a Stop or a later operation took the
     // lane from writes nothing more; the first one written registers the join for its SessionStart hook.
     const check = (): string | null => {
@@ -114,10 +119,14 @@ export class ThreadResume {
     };
 
     try {
-      await this.ports.runner.resumeThread(session, check);
+      await this.ports.runner.resumeThread(session, check, launchId);
     } catch (error) {
       if (operation.current()) {
         this.ports.log(`session ${sessionId} could not resume in the Codex daemon: ${String(error)}`, 'warn');
+
+        // A join that subscribed before it failed is left, so a retry joins with no subscriber and delivers its own credential.
+        if (written) await this.#leave(sessionId, session.nativeSessionId, 'release', session.launchId ?? null);
+
         return `Codex could not resume the session: ${String(error)}`;
       }
 
@@ -150,7 +159,7 @@ export class ThreadResume {
     // A roster read may have held it again meanwhile, after a turn the operator started in its terminal.
     if (after.state === 'ended') {
       this.ports.log(`session ${sessionId} resumed in the Codex daemon`);
-      this.ports.send({ type: 'resumed', sessionId, launchId: randomUUID() });
+      this.ports.send({ type: 'resumed', sessionId, launchId });
     }
 
     return null;

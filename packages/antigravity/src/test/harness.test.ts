@@ -6,7 +6,7 @@ import type { ConversationPorts } from '@volant/domain/contract/conversation';
 import type { ExecResult, HarnessEvent, HarnessPorts } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HolderLookup } from '@volant/holder';
-import { agyStopTarget, antigravity, ANTIGRAVITY, authorizeAgy, NO_TRIAGE, pruneLaunches } from '../harness.js';
+import { agyStopTarget, antigravity, ANTIGRAVITY, NO_TRIAGE, pruneLaunches } from '../harness.js';
 import { agySettings, REPORT_PROMPT_NOTE } from '../settings.js';
 import { agyRecord } from '../view.js';
 
@@ -20,7 +20,8 @@ const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'a
 
 describe('Antigravity’s declaration and view', () => {
   it('runs terminal sessions only, does not triage, and serves Google’s models by its own sign-in', () => {
-    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'only', mode: 'terminal' }, ownProvider: 'google', noTriage: NO_TRIAGE, environment: ['VOLANT_LAUNCH'] });
+    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'only', mode: 'terminal' }, ownProvider: 'google', noTriage: NO_TRIAGE });
+    expect(ANTIGRAVITY).not.toHaveProperty('environment');
     expect(ANTIGRAVITY.ownsModel('gemini-4-neon')).toBe(true);
     expect(ANTIGRAVITY.ownsModel('claude-opus-5-5')).toBe(false);
   });
@@ -40,10 +41,7 @@ describe('Antigravity’s declaration and view', () => {
     expect(ANTIGRAVITY.view(held({ harnessRecord: null }))).toMatchObject({ held: false, noConsole: expect.any(String), messageResumes: false });
   });
 
-  it('refuses a report from an earlier launch, and stops a held session in any state but ended', () => {
-    expect(authorizeAgy(held(), { VOLANT_LAUNCH: 'L1' })).toBeNull();
-    expect(authorizeAgy(held(), {})).toBeNull();
-    expect(authorizeAgy(held(), { VOLANT_LAUNCH: 'L0' })).toContain('earlier run');
+  it('stops a held session in any state but ended', () => {
     expect(agyStopTarget(held({ state: 'starting' }))).toEqual({ sessionId: 's1', harness: 'antigravity', shortId: 'abcd1234' });
     expect(agyStopTarget(held({ state: 'ended' }))).toBeNull();
     expect(agyStopTarget(held({ harnessRecord: null }))).toBeNull();
@@ -135,7 +133,7 @@ describe('Antigravity as a harness', () => {
     expect(await t.runtime.observe([held()])).toMatchObject({ lost: ['s1'] });
     expect(t.runtime.oneShot).toBeUndefined();
     expect(await t.runtime.exportConversation(held({ nativeSessionId: null }))).toEqual([]);
-    expect(t.runtime.session(held())).toMatchObject({ terminal: expect.any(Function), resume: expect.any(Function), authorizeReport: expect.any(Function) });
+    expect(Object.keys(t.runtime.session(held())).sort()).toEqual(['resume', 'terminal']);
     expect(t.runtime.session(held({ harnessRecord: null }))).toEqual({});
     // A refused start writes no launch files.
     expect(existsSync(join(t.folder, 'activity', 'L1.agy-instructions.md'))).toBe(false);

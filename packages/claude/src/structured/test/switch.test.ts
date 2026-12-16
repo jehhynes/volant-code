@@ -370,7 +370,7 @@ describe('a switch whose outcome or quiet point moves while it runs (G-S)', () =
 
   it('leaves a session in a switch unobserved by a roster read, also while neither leg runs or when the switch began during the read', async () => {
     const between = session({ harnessRecord: heldRecord(false, 'structured', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [] }) });
-    const terminal = new CodeModeRunner({ launch: () => ({ file: 'claude', args: [], program: 'claude' }), volantFolder: 'C:/v', holder: async () => ({ holder: { list: async () => [] } as never }), now: () => 0, sleep: async () => {} });
+    const terminal = new CodeModeRunner({ launch: () => ({ file: 'claude', args: [], program: 'claude' }), volantFolder: 'C:/v', holder: async () => ({ holder: { list: async () => [] } as never }), now: () => 0, sleep: async () => {}, credentials: { issue: () => null } });
 
     expect(await terminal.observe([between])).toMatchObject({ sessions: [], unobserved: ['s1'] });
 

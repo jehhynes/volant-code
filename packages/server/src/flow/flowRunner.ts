@@ -25,6 +25,7 @@ import type { SessionLanes } from '../sessions/lanes.js';
 import type { SessionStarts } from '../sessions/sessionStarts.js';
 import type { TriageRunner } from '../triage/triageRunner.js';
 import type { ModelRef } from '@volant/shared/models';
+import { redactCredentials } from '@volant/domain/reports/credential';
 
 const STOPPING = 'The server is stopping, so no new session started.';
 
@@ -231,7 +232,7 @@ export class FlowRunner {
 
   /** Records an event the server refused before the flow saw it, such as a report it could not read. */
   refuse(event: FlowEvent, message: string): void {
-    this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), message));
+    this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), redactCredentials(message)));
     this.deps.changed();
   }
 

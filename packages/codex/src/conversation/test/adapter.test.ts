@@ -154,6 +154,16 @@ describe("Codex's conversation adapter", () => {
     expect(c.written[3]!.slice(-18)).not.toBe(c.written[4]!.slice(-18));
   });
 
+  it('stores no report credential that a retry or a warning echoes, redacting it before the note is clipped', () => {
+    const c = setup();
+    const sentinel = `vsc_${'N'.repeat(43)}`;
+
+    c.emit({ method: 'error', params: { threadId: 'thread-1', turnId: 'turn-9', willRetry: true, error: { message: `${'x'.repeat(250)} ${sentinel}`, codexErrorInfo: null } } });
+    c.emit({ method: 'warning', params: { threadId: 'thread-1', message: `Bad config value ${sentinel}` } });
+    expect(c.written.join('\n')).not.toContain('vsc_N');
+    expect(c.written[1]).toContain('Bad config value vsc_[redacted]');
+  });
+
   it('holds a live item back until the thread is followed, then writes it after the history', async () => {
     const c = setup();
 

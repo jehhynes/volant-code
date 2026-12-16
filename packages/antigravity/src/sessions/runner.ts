@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { executableFile } from '@volant/core/exec';
 import { heldActivity, stopHeld } from '@volant/core/sessions/heldHost';
-import type { Launch, LiveState, MarkerReading, ObservedSession, Reconciled, SessionTarget, StartAction, StartResult, StopFailure } from '@volant/domain/contract/harness';
+import type { CredentialPort, Launch, LiveState, MarkerReading, ObservedSession, Reconciled, SessionTarget, StartAction, StartResult, StopFailure } from '@volant/domain/contract/harness';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import { HolderError } from '@volant/holder';
@@ -38,6 +38,8 @@ export interface AgyRunnerDeps {
   sleep(ms: number): Promise<void>;
   newId?(): string;
   environment?: NodeJS.ProcessEnv;
+  /** Issues each spawn's report credential. */
+  credentials: Pick<CredentialPort, 'issue'>;
   log(line: string, level?: LogLevel): void;
 }
 
@@ -79,7 +81,7 @@ export class AgyRunner {
     if ('error' in chosen) return chosen;
 
     const settings = writeLaunch(this.deps.volantFolder, launchId, this.deps.instructions(action.contract, action.cwd, action.workItemId), launchSettings(action.cwd, this.deps.nodePath(), this.deps.volantFolder, action.sessionId));
-    const spawned = await this.#spawn(action.sessionId, action.workItemId, null, `${action.name} ${launchId.slice(0, 8)}`.trim(), startArgs(action.prompt, chosen.variant, settings), action.cwd, launchId);
+    const spawned = await this.#spawn(action.sessionId, action.workItemId, null, `${action.name} ${launchId.slice(0, 8)}`.trim(), startArgs(action.prompt, chosen.variant, settings), action.cwd, { launchId, expected: launchId });
 
     if ('error' in spawned) {
       return spawned.mayRun === true ? { launchId, unconfirmed: `The terminal host did not confirm the start: ${spawned.error}` } : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
@@ -120,7 +122,7 @@ export class AgyRunner {
    * Resumes an ended session's conversation in the holder under a new launch, on its recorded variant, with its current instructions, which the
    * hook script injects at the first model call. A spawn whose answer was lost resumes `unconfirmed`.
    */
-  async resumeHeld(session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>, _permissionMode: string, label: string, launch: string | undefined, contract: string): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
+  async resumeHeld(session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>, _permissionMode: string, label: string, launch: string | undefined, contract: string): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) return { error: 'The session never reported its conversation, so it cannot be resumed.' };
 
     const launchId = launch ?? this.newLaunchId();
@@ -129,15 +131,18 @@ export class AgyRunner {
     if ('error' in chosen) return chosen;
 
     const settings = writeLaunch(this.deps.volantFolder, launchId, this.deps.instructions(contract, session.cwd, session.workItemId), launchSettings(session.cwd, this.deps.nodePath(), this.deps.volantFolder, session.id));
-    const spawned = await this.#spawn(session.id, session.workItemId, session.nativeSessionId, label, resumeArgs(session.nativeSessionId, chosen.variant, settings), session.cwd, launchId);
+    const spawned = await this.#spawn(session.id, session.workItemId, session.nativeSessionId, label, resumeArgs(session.nativeSessionId, chosen.variant, settings), session.cwd, { launchId, expected: session.launchId ?? null });
 
     if ('error' in spawned) return spawned.mayRun === true ? { launchId, unconfirmed: spawned.error } : { error: spawned.error };
 
     return { launchId };
   }
 
-  /** Spawns `agy` in a pseudo-terminal. `mayRun`: the spawn failed without the holder refusing it, so the process may run. */
-  async #spawn(sessionId: string, workItemId: number, nativeSessionId: string | null, label: string, args: string[], cwd: string, launchId: string): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
+  /**
+   * Spawns `agy` in a pseudo-terminal under `launchId`, with a report credential issued for it while the session runs under `expected`. `mayRun`:
+   * the spawn failed without the holder refusing it, so the process may run.
+   */
+  async #spawn(sessionId: string, workItemId: number, nativeSessionId: string | null, label: string, args: string[], cwd: string, { launchId, expected }: { launchId: string; expected: string | null }): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) return { error: 'error' in found ? found.error : 'The terminal host did not start.' };
@@ -155,8 +160,12 @@ export class AgyRunner {
 
     if (artifacts !== null) makeArtifactsDir(artifacts);
 
+    const credential = expected === null ? null : this.deps.credentials.issue(sessionId, expected, launchId);
+
+    if (credential === null) return { error: 'The session changed while it started; try again.' };
+
     try {
-      const env = agyEnvironment(this.deps.environment ?? process.env, launch.program, this.deps.volantFolder, launchId, artifacts);
+      const env = agyEnvironment(this.deps.environment ?? process.env, launch.program, this.deps.volantFolder, launchId, artifacts, credential);
 
       await found.holder.spawn({ session: sessionId, label, owner: { session: sessionId, workItemId, key: this.deps.workItemKey(workItemId), nativeSessionId, role: 'agent', launch: launchId }, file, args: [...launch.args, ...args], cwd, env, cols: COLS, rows: ROWS });
     } catch (error) {

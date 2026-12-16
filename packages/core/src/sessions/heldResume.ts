@@ -77,7 +77,7 @@ export class HeldResume {
         }
 
         this.ports.log(`session ${sessionId}: ${why}, so the next roster read decides whether it runs`, 'warn');
-        this.ports.send({ type: 'resumed', sessionId, launchId: spawning.launchId });
+        this.ports.send({ type: 'resumed', sessionId, launchId: spawning.launchId, confirmed: false });
 
         return `${why}; it may still start. Try again in a moment.`;
       }, () => `Session ${name} was stopped while it resumed.`);
@@ -225,7 +225,8 @@ export class HeldResume {
     const resumed = this.ports.runner.resumeHeld === undefined
       ? { error: 'The runner cannot resume sessions.' }
       : await this.ports.runner.resumeHeld(
-          held,
+          // As stored now, under the launch `resuming` stored, which its credential is issued for.
+          { ...held, launchId },
           launch.permissionMode,
           launch.label,
           launchId,
@@ -264,7 +265,7 @@ export class HeldResume {
     }
 
     this.ports.guard(sessionId, null);
-    this.ports.send({ type: 'resumed', sessionId, launchId: resumed.launchId });
+    this.ports.send({ type: 'resumed', sessionId, launchId: resumed.launchId, ...(resumed.unconfirmed === undefined ? {} : { confirmed: false as const }) });
 
     if (resumed.unconfirmed === undefined) {
       return null;

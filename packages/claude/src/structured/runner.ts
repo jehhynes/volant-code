@@ -63,7 +63,7 @@ export class StructuredRunner {
     const launchId = action.launchId ?? this.ports.newId();
     const codeMode = heldOf(action)?.codeMode !== false;
     const artifacts = this.ports.held.artifactsDir(action.cwd, action.workItemId);
-    const spawned = await this.ports.held.spawn(this.ports.held.owner(action.sessionId, action.workItemId, nativeSessionId), `${action.name} ${nativeSessionId}`, structuredStartArgs({ ...action, artifacts }, nativeSessionId, codeMode), action.cwd, launchId, artifacts, codeMode, 'pipe');
+    const spawned = await this.ports.held.spawn(this.ports.held.owner(action.sessionId, action.workItemId, nativeSessionId), `${action.name} ${nativeSessionId}`, structuredStartArgs({ ...action, artifacts }, nativeSessionId, codeMode), action.cwd, { launchId, expected: launchId }, artifacts, codeMode, 'pipe');
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal host did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
@@ -81,7 +81,7 @@ export class StructuredRunner {
    * another Claude process runs the session (§10.3).
    */
   async resumeHeld(
-    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched'>,
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
     permissionMode: PermissionMode,
     label: string,
     launch: string,
@@ -104,7 +104,7 @@ export class StructuredRunner {
     const args = again
       ? structuredStartArgs({ permissionMode, name: fresh.name, model: resumeModel(session), effort: session.effort ?? null, contract, artifacts }, session.nativeSessionId, codeMode)
       : structuredResumeArgs(session.nativeSessionId, permissionMode, contract, artifacts, codeMode, session.effort ?? null, resumeModel(session));
-    const spawned = await this.ports.held.spawn(this.ports.held.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launch, artifacts, codeMode, 'pipe');
+    const spawned = await this.ports.held.spawn(this.ports.held.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, { launchId: launch, expected: session.launchId ?? null }, artifacts, codeMode, 'pipe');
 
     if ('error' in spawned) {
       return spawned.mayRun === true ? { launchId: launch, unconfirmed: spawned.error } : { error: spawned.error };

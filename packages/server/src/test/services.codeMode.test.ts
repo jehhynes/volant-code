@@ -37,7 +37,7 @@ import type { ServiceParts } from '../root.js';
 import { doneSince } from '../read-model/rows.js';
 import { readModel } from '../read-model/readModel.js';
 import { questionIndex } from '../conversation/questions.js';
-import { useServicesHome, T0, home, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, caller, claudeCopy, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession, sessionOwner, readMarkersOf } from './servicesFixtures.js';
 import { busyWith } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { migrated } from './migrated.js';
@@ -1017,11 +1017,14 @@ describe('Code Mode sessions', () => {
     services.stop();
   });
 
-  it('refuses a report from another Claude session ID than the held session\'s', async () => {
+  it("refuses a report from another Claude session ID than the held session's, or with the other session's credential", async () => {
     const { services, store } = await twoSessions(fakeRunner());
+    const [, own] = caller(store, 's2');
+    const [, other] = caller(store, 's1');
 
-    expect(await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('other-native-uuid'))).toEqual({ refused: 'Session other-na is not the session Volant Code started, so the report was not recorded.' });
-    expect(await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('s2-native'))).toEqual({ refused: null });
+    expect((await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('other-native-uuid'), own)).refused).toContain('This report came from Claude conversation other-na');
+    expect((await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('s2-native'), other)).refused).toContain("another session's credential");
+    expect(await services.reports.report({ sessionId: 's2', kind: 'stage', stage: 'testing' } as never, claudeCopy('s2-native'), own)).toEqual({ refused: null });
     expect(store.conversations.workItemState(store.sessions.session('s2')!.workItemId)?.headline).toBe('testing');
     services.stop();
   });

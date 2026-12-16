@@ -5,14 +5,15 @@ import { Duplex } from 'node:stream';
 import WebSocket from 'ws';
 import { cliEnvironment, executableDirOnPath } from '@volant/core/exec';
 import { auditShape } from '@volant/core/shapes';
+import { CREDENTIAL_VARIABLE, redactCredentials } from '@volant/domain/reports/credential';
 import { CODEX_IGNORED, CODEX_READ } from './shapes.js';
 
 export type Json = Record<string, unknown>;
 export const object = (value: unknown): Json => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Json : {};
 
-/** A refused request is known not to have succeeded; a lost connection or timeout is not. */
+/** A refused request is known not to have succeeded; a lost connection or timeout is not. Its message never holds a report credential. */
 export class AppServerError extends Error {
-  constructor(message: string, readonly refused = false, readonly notSent = false) { super(message); }
+  constructor(message: string, readonly refused = false, readonly notSent = false) { super(redactCredentials(message)); }
 }
 
 export interface RpcConnection {
@@ -151,10 +152,19 @@ export class AppServer {
   }
 }
 
+/**
+ * The environment of the daemon Volant Code starts and its proxy. A thread's CLAUDE_ARTIFACTS_DIR and report credential are its own
+ * (`artifactsConfig`, `credentialConfig`), never ones the server inherited from a session that started it: under `inherit = "all"` a thread
+ * without its own would take the daemon's (codex.md P7).
+ */
+export function daemonEnvironment(base: NodeJS.ProcessEnv, deps: Pick<AppServerDeps, 'env' | 'codexHome'>, launch: Launch): NodeJS.ProcessEnv {
+  const { CLAUDE_ARTIFACTS_DIR: _inherited, [CREDENTIAL_VARIABLE]: _credential, ...inherited } = cliEnvironment(base);
+
+  return { ...inherited, ...deps.env, ...executableDirOnPath(launch.program), CODEX_HOME: deps.codexHome };
+}
+
 async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (message: Json) => void, closed: (error: string) => void): Promise<RpcConnection> {
-  // A thread's CLAUDE_ARTIFACTS_DIR is its own (`artifactsConfig`), never one the server inherited from a session that started it.
-  const { CLAUDE_ARTIFACTS_DIR: _inherited, ...inherited } = cliEnvironment(process.env);
-  const env = { ...inherited, ...deps.env, ...executableDirOnPath(launch.program), CODEX_HOME: deps.codexHome };
+  const env = daemonEnvironment(process.env, deps, launch);
   await new Promise<void>((resolve, reject) => {
     const child = spawn(launch.file, [...launch.args, 'app-server', 'daemon', 'start'], { env, stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
     let stderr = '';
@@ -171,7 +181,10 @@ async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (mess
     handshakeTimeout: 10_000,
     maxPayload: 64 * 1024 * 1024,
   });
-  proxy.stderr.on('data', (data: Buffer) => deps.log(`Codex proxy: ${data.toString().trim()}`));
+  // By line, so a report credential split across chunks is still redacted whole.
+  const stderr = lines((line) => deps.log(`Codex proxy: ${line}`));
+  proxy.stderr.on('data', stderr);
+  proxy.stderr.on('end', () => stderr('\n'));
   proxy.on('error', (error) => { socket.terminate(); closed(error.message); });
   proxy.on('exit', () => { socket.terminate(); closed('The connection to Codex closed.'); });
   socket.on('message', (data) => {
@@ -183,6 +196,19 @@ async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (mess
   try { await new Promise<void>((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); }); }
   catch (error) { proxy.kill(); throw error; }
   return { send: message => writeSocket(socket, message), close: () => { socket.terminate(); proxy.kill(); } };
+}
+
+/** Calls `each` with each complete, non-empty line of the chunks it is given, with no report credential. */
+export function lines(each: (line: string) => void): (data: Buffer | string) => void {
+  let rest = '';
+
+  return (data) => {
+    const text = rest + data.toString();
+    const parts = text.split('\n');
+
+    rest = parts.pop()!;
+    for (const part of parts) if (part.trim() !== '') each(redactCredentials(part.trim()));
+  };
 }
 
 export function writeSocket(socket: Pick<WebSocket, 'readyState' | 'send'>, message: Json): Promise<void> {

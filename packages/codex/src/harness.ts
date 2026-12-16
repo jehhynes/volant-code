@@ -201,9 +201,10 @@ function createCodex(ports: HarnessPorts<HolderLookup>, options: CodexOptions): 
     artifactsDir: ports.artifactsDir,
     state: (sessionId, state, detail, limit) => ports.send({ type: 'state-observed', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }),
     limitFound: (sessionId, limit) => ports.send({ type: 'limit-found', sessionId, limit }),
+    credentials: ports.credentials,
     now: ports.now,
   });
-  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `volant ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, launch, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), lanes, log: ports.log });
+  const consoles = new CodexTerminals({ holder: ports.holder, session: sessions.session, label: (session) => ports.resumeLaunch(session)?.label ?? `volant ${session.nativeSessionId ?? ''}`, workItemKey: ports.workItemKey, launch, codexHome, env, hasTurns: (session) => runner.hasTurns(session.nativeSessionId!), join: (session) => runner.follow(session), lanes, log: ports.log });
   const thread = options.thread ?? runner;
 
   return codexHarness({

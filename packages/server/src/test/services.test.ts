@@ -39,7 +39,7 @@ import type { Contributions } from '../contributions.js';
 import { doneSince } from '../read-model/rows.js';
 import { questionIndex } from '../conversation/questions.js';
 import { migrated } from './migrated.js';
-import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testHarnesses, fakeRunner, FakeCodex, writeMarker, readMarkersOf } from './servicesFixtures.js';
+import { useServicesHome, T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, testHarnesses, fakeRunner, FakeCodex, writeMarker, readMarkersOf, caller } from './servicesFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
 import { ServerRestart } from '../lifecycle/restart.js';
 import { WORK_ACTIONS } from './workActions.js';
@@ -842,33 +842,33 @@ describe('Services', () => {
     await services.sources.poll('github');
     await activity.settled();
 
-    expect(await services.reports.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.conversations.workItemState(1)?.headline).toBe('Planning');
 
-    expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:\\git\\widgets-wt\\7-fix\\' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:\\git\\widgets-wt\\7-fix\\' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.worktreesFor(1)[0] ?? null).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'report' });
     expect(cli.calls.at(-1)).toEqual(['git', 'worktree', 'list', '--porcelain']);
 
-    expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' }, ...caller(store, 's1'))).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
     // The flow never sees this report, so the server logs the refusal itself.
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', actor: 'session', sessionId: 's1', fact: { type: 'report', report: { kind: 'worktree', path: 'D:/elsewhere' } }, refused: 'D:/elsewhere is not a git worktree.' });
     // A request the server rejects keeps only the report's kind and short fields, never its prompt.
     services.reports.refuse('s1', { sessionId: 's1', kind: 'approval', prompt: 'secret plan', summary: 'Fix', report: 7 }, 'Expected {…}.');
     expect(store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'report', sessionId: 's1', fact: { type: 'report', report: { kind: 'approval' } }, refused: 'Expected {…}.' });
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
-    expect(await services.reports.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
-    expect(await services.reports.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's9', kind: 'done' }, ...caller(store, 's9'))).toEqual({ refused: 'Unknown session s9.' });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
     expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: '@1/review.md', state: 'none', approved: false });
     source.result = { tickets: [] };
-    expect(await services.reports.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
+    expect(await services.reports.report({ sessionId: 's1', kind: 'done' }, ...caller(store, 's1'))).toEqual({ refused: null });
     expect(store.work.workItem(1)?.status).toBe('done');
 
     source.result = { tickets: [issue('9')] };
     await services.sources.poll('github');
     await activity.settled();
     store.sessions.updateSession('s2', { reports: ['stage', 'link'] });
-    expect(await services.reports.report({ sessionId: 's2', kind: 'done' })).toEqual({ refused: "This session's report contract does not offer the done report." });
+    expect(await services.reports.report({ sessionId: 's2', kind: 'done' }, ...caller(store, 's2'))).toEqual({ refused: "This session's report contract does not offer the done report." });
     expect(store.work.workItem(2)?.status).toBe('running');
   });
 

@@ -17,9 +17,14 @@ import type { SourcesService } from '../sources/service.js';
 import type { ReportBody } from '@volant/shared/routes/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
 import { sessionOpsOf } from './sessionOps.js';
+import type { CredentialQueries } from '../db/credentials.js';
+import { redactCredentials } from '@volant/domain/reports/credential';
 
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds. */
 export const RECHECK_MS = 30_000;
+
+/** How long a report may take from its receipt, inside the report command's 10-second wait, so the command never fails a report the server then applies. */
+export const REPORT_DEADLINE_MS = 9_000;
 
 /** What the session reports reach. */
 export interface ReportServiceDeps {
@@ -28,6 +33,7 @@ export interface ReportServiceDeps {
   /** The report tools: the reports the server takes, their checks and transitions. */
   reports: Registry<ReportTool>;
   harnesses: Pick<Registry<Pick<HarnessKind, 'session'>>, 'get'>;
+  credentials: Pick<CredentialQueries, 'owner'>;
   sources: Pick<SourcesService, 'source' | 'assignedNow'>;
   starts: Pick<SessionStarts, 'unsettled' | 'reconcile'>;
   git: Git;
@@ -39,6 +45,7 @@ export interface ReportServiceDeps {
   refuse(event: FlowEvent, message: string): void;
   /** Whether the server stopped, so a second read after a done report reads no source. */
   stopped(): boolean;
+  now(): number;
   sleep(ms: number): Promise<void>;
   /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
@@ -57,7 +64,7 @@ export class ReportService {
    * Only the report's kind and its short text fields are kept: never a prompt.
    */
   refuse(sessionId: string, fields: Record<string, unknown>, message: string): void {
-    const kept = Object.fromEntries(keptFields(this.deps.reports).filter((key) => typeof fields[key] === 'string').map((key) => [key, fields[key]]));
+    const kept = Object.fromEntries(keptFields(this.deps.reports).filter((key) => typeof fields[key] === 'string').map((key) => [key, redactCredentials(fields[key] as string)]));
 
     this.deps.refuse({ type: 'report', sessionId, report: kept } as unknown as FlowEvent, message);
   }
@@ -73,22 +80,21 @@ export class ReportService {
   }
 
   /**
-   * A report from the `report` command, with the caller's variables its session's harness tells the reporting copy by. A worktree must be one
-   * `git worktree list` shows in that path.
+   * A report from the `report` command, with its credential and the caller's variables its session's harness tells the reporting copy by. A
+   * worktree must be one `git worktree list` shows in that path. Every wait shares one deadline, `REPORT_DEADLINE_MS` from receipt, and a report
+   * past it is not applied.
    */
-  async report(body: ReportBody, environment: Readonly<Record<string, string>> = {}): Promise<{ refused: string | null }> {
+  async report(body: ReportBody, environment: Readonly<Record<string, string>> = {}, credential: string | null = null): Promise<{ refused: string | null }> {
+    const deadline = this.deps.now() + REPORT_DEADLINE_MS;
     const { sessionId, kind, ...given } = body;
-    const refuse = (refused: string) => {
+    // A report tool's refusal can quote a field, such as a worktree path.
+    const refuse = (message: string) => {
+      const refused = redactCredentials(message);
+
       this.refuse(sessionId, { kind, ...given }, refused);
 
       return { refused };
     };
-    // Checked again before the report is applied, because a roster read can continue the session as a fork during the checks.
-    const early = this.callerRefused(sessionId, environment);
-
-    if (early !== null) {
-      return refuse(early);
-    }
 
     const recovering = this.deps.sessions.session(sessionId);
     if (recovering?.state === 'starting' && this.deps.starts.unsettled(recovering.id)) {
@@ -98,6 +104,14 @@ export class ReportService {
       }
     }
 
+    // A roster read the harness asks for leaves the report tool's check its own time; checked again before the report is applied, because a
+    // roster read can move the session's launch during the checks.
+    const early = await this.callerRefused(sessionId, credential, environment, deadline - REPORT_CHECK_MS - 500);
+
+    if (early !== null) {
+      return refuse(early);
+    }
+
     const check = this.deps.reports.get(kind)?.check;
     const checked = check === undefined ? { input: given } : await check(given, sessionId, this.readers);
 
@@ -105,10 +119,14 @@ export class ReportService {
       return refuse(checked.refused);
     }
 
-    const late = this.callerRefused(sessionId, environment);
+    const late = await this.callerRefused(sessionId, credential, environment, deadline - 250);
 
     if (late !== null) {
       return refuse(late);
+    }
+
+    if (this.deps.now() > deadline) {
+      return refuse('Volant Code took too long to check the report, so it was not recorded. Report again.');
     }
 
     const refused = this.deps.send({ type: 'report', sessionId, report: { kind, ...checked.input } }).refused;
@@ -134,11 +152,52 @@ export class ReportService {
     }
   }
 
-  /** Why the caller whose variables `environment` holds may not report for the session: its harness alone judges. */
-  private callerRefused(sessionId: string, environment: Readonly<Record<string, string>>): string | null {
+  /**
+   * Why the caller holding `credential`, with the variables `environment` holds, may not report for the session: it must carry the session's
+   * current credential, under the session's current launch, while the session has not ended, and pass its harness's check. A harness check that
+   * asks for a read gets it once, until `until`, and is asked again.
+   */
+  private async callerRefused(sessionId: string, credential: string | null, environment: Readonly<Record<string, string>>, until: number): Promise<string | null> {
     const session = this.deps.sessions.session(sessionId);
 
-    return session === null ? null : (sessionOpsOf(this.deps.harnesses, session).authorizeReport?.(environment) ?? null);
+    // An unknown session is the flow's refusal.
+    if (session === null) {
+      return null;
+    }
+
+    const short = sessionId.slice(0, 8);
+    const owner = credential === null ? null : this.deps.credentials.owner(credential);
+
+    if (credential === null) {
+      return `This shell has no Volant Code credential for session ${short}, so the report was not recorded. Ask the operator to stop and resume the session from Volant Code, then report again; if another Codex window or terminal has this session open, close it first.`;
+    }
+
+    if (owner !== null && owner.sessionId !== sessionId) {
+      return `This report carries another session's credential, so it was not recorded for session ${short}. Report only for your own session, with the session ID in your instructions.`;
+    }
+
+    if (owner?.pending === true) {
+      return `Volant Code is still confirming this run of session ${short}, so the report was not recorded. Retry in a few seconds.`;
+    }
+
+    if (owner === null || owner.launchId !== session.launchId) {
+      return `This report's credential is not session ${short}'s current one, so it was not recorded. Ask the operator to close any other window that has this session open, then stop and resume it from Volant Code.`;
+    }
+
+    if (session.state === 'ended') {
+      return `Session ${short} has ended in Volant Code, so the report was not recorded. If you were just resumed, retry in a few seconds; otherwise ask the operator to resume the session.`;
+    }
+
+    const harness = sessionOpsOf(this.deps.harnesses, session).authorizeReport?.(environment) ?? null;
+    const wait = until - this.deps.now();
+
+    if (harness?.reread === undefined || wait <= 0) {
+      return harness?.refused ?? null;
+    }
+
+    await Promise.race([harness.reread().catch(() => undefined), this.deps.sleep(wait)]);
+
+    return this.callerRefused(sessionId, credential, environment, -Infinity);
   }
 
   /** The reads the report tools' checks use. */

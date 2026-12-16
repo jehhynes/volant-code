@@ -8,6 +8,7 @@ import { ownPrompt } from '@volant/domain/list/group';
 import type { ConversationState } from '@volant/domain/conversation/conversation';
 import { ConversationQueries } from './conversation.js';
 import { ClaimQueries } from './claims.js';
+import { CredentialQueries } from './credentials.js';
 import { ScheduleStateQueries } from './scheduleStates.js';
 import { EnvironmentQueries } from './environment.js';
 import { LinkQueries } from './link.js';
@@ -149,6 +150,8 @@ export class Store {
   readonly conversations: ConversationQueries;
   /** Assignment claims. */
   readonly claims: ClaimQueries;
+  /** Sessions' report credentials, by hash; written outside the activity log. */
+  readonly credentials: CredentialQueries;
   /** Commands that created work, by sign-in, command and operation ID. */
   readonly operations: OperationQueries;
   /** Each schedule's last check. */
@@ -173,6 +176,7 @@ export class Store {
     this.sessions = new SessionQueries(db, recorder);
     this.conversations = new ConversationQueries(db, this.sessions);
     this.claims = new ClaimQueries(db);
+    this.credentials = new CredentialQueries(db);
     this.operations = new OperationQueries(db);
     this.schedules = new ScheduleStateQueries(db);
     this.environment = new EnvironmentQueries(db);

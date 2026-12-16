@@ -121,7 +121,7 @@ describe("a Claude session's operations", () => {
     const unheld = checking.session(stored({ harnessRecord: null, nativeSessionId: 'native-1' }));
 
     expect(unheld.authorizeReport?.({ CLAUDE_CODE_SESSION_ID: 'native-1' })).toBeNull();
-    expect(unheld.authorizeReport?.({ CLAUDE_CODE_SESSION_ID: 'old-copy-1' })).toBe('Session old-copy is not the session Volant Code started, so the report was not recorded.');
+    expect(unheld.authorizeReport?.({ CLAUDE_CODE_SESSION_ID: 'old-copy-1' })?.refused).toContain('conversation old-copy');
   });
 
   it('holds a held session again when a roster read finds it running, and never one that was not held', async () => {

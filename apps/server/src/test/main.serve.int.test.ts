@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -6,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { serverRecordPath, volantFolderOf } from '@volant/core/folders/paths';
 import { FIRST_VERSION, holdServerLock, releaseServerLock, SCHEMA_VERSION } from '@volant/server';
 import { describe, expect, it } from 'vitest';
-import { home, useTestHome, start, startWith, record, recorded, status, until, stopAndWait, withFakeAgents } from './serverProcess.js';
+import { home, useTestHome, start, startWith, record, recorded, serverLog, status, until, stopAndWait, withFakeAgents } from './serverProcess.js';
 
 useTestHome();
 
@@ -202,6 +203,39 @@ describe('server entry point', () => {
     expect(ended.code).toBe(0);
     // The operator's Antigravity, whose hooks file no variable moves, is out of reach: not on the test's PATH nor in its usual folder.
     expect(ended.stdout).toContain('harnesses: antigravity is not-found');
+  });
+
+  it("records a session's report only with its own credential, also after a server-only restart, and refuses others with exit 3", async () => {
+    const credential = `vsc_${'A'.repeat(43)}`;
+    const own = { VOLANT_SESSION_TOKEN: credential, CLAUDE_CODE_SESSION_ID: 'native-1' };
+    const server = startWith({}, '--idle-ms=60000');
+
+    await recorded();
+
+    // A running Claude session s1 under launch L1, holding its current credential, as its start's confirmation leaves it.
+    const db = new DatabaseSync(join(volantFolderOf(home), 'volant.db'));
+
+    db.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', 'k1', 'One', '', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, nativeSessionId, cwd, state, stateAt, startedAt, released, launchId) VALUES ('s1', 1, 'task', 'claude', 'native-1', '${home.replaceAll('\\', '/')}', 'running', 1, 1, 0, 'L1');
+      INSERT INTO sessionCredentials (sessionId, hash, launchId) VALUES ('s1', '${createHash('sha256').update(credential).digest('hex')}', 'L1');`);
+    db.close();
+
+    expect(await startWith(own, 'report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
+    expect(await startWith({ VOLANT_SESSION_TOKEN: undefined, CLAUDE_CODE_SESSION_ID: 'native-1' }, 'report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 3, stderr: expect.stringMatching(/^Refused: This shell has no Volant Code credential for session s1, so the report was not recorded\./) });
+    expect(await startWith({ ...own, VOLANT_SESSION_TOKEN: `vsc_${'B'.repeat(43)}` }, 'report', 'stage', 's1', 'Planning').exited).toMatchObject({ code: 3, stderr: expect.stringMatching(/^Refused: This report's credential is not session s1's current one/) });
+
+    await stopAndWait();
+    expect((await server.exited).code).toBe(0);
+
+    const again = startWith({}, '--idle-ms=60000');
+
+    await recorded();
+    expect(await startWith(own, 'report', 'stage', 's1', 'Testing').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
+    // The server log keeps no credential.
+    expect(serverLog()).not.toContain(credential);
+    await stopAndWait();
+    expect((await again.exited).code).toBe(0);
   });
 
   it('prints a web page link, pairs, lists and signs browsers out through the server, with exit codes for usage, refusals and no server', async () => {

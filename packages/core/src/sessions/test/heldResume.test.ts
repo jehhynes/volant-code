@@ -127,7 +127,8 @@ describe('HeldResume resume', () => {
       return resume(...args);
     });
     expect(await Promise.all([held.resume('s1'), held.resume('s1')])).toEqual([null, null]);
-    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1' }), 'auto', 'Task 1 native-1', 'launch-2', LAUNCH.contract, undefined]]);
+    // The session as stored once its resume stored the new launch, which the spawn's credential is issued against.
+    expect(h.resumes).toEqual([[expect.objectContaining({ id: 's1', launchId: 'launch-2' }), 'auto', 'Task 1 native-1', 'launch-2', LAUNCH.contract, undefined]]);
     expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
     expect(h.guarded.get('s1')).toBeNull();
     expect(h.resuming.size).toBe(0);
@@ -149,7 +150,7 @@ describe('HeldResume resume', () => {
     });
     expect(await new HeldResume(failing.ports).resume('s1')).toBe('The terminal host holds its lock but does not answer.');
     // It is held under its new launch for the next roster read to decide, as any unconfirmed spawn.
-    expect(failing.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
+    expect(failing.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2', confirmed: false }]);
 
     const gone = ports(session());
 
@@ -282,7 +283,8 @@ describe('HeldResume resume', () => {
 
     h.runner.resumeHeld.mockImplementationOnce(async (_session, _mode, _label, launchId) => (h.expire(), await held, { launchId: launchId! }));
     expect(await new HeldResume(h.ports).resume('s1')).toEqual('The resume did not finish within 60 seconds; it may still start. Try again in a moment.');
-    expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2' }]);
+    // Unconfirmed, so the roster read that finds the process confirms its credential.
+    expect(h.events).toEqual([{ type: 'resuming', sessionId: 's1', launchId: 'launch-2' }, { type: 'resumed', sessionId: 's1', launchId: 'launch-2', confirmed: false }]);
     release();
     await vi.waitFor(() => expect(h.logs).toContain('session s1 resumed in the terminal host'));
     expect(h.runner.stop).not.toHaveBeenCalled();

@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, statSync } from 'node:fs';
 import { serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { rotateLog } from '@volant/core/log';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import { spawnEnvironment } from './processEnvironment.js';
 
 /** The serving flags `server.js start` passes on to the server it starts. */
@@ -43,7 +44,9 @@ export function startDetached(runtime: string, bundle: string, home: string, arg
  * at each line, which costs two stats, so no line goes to the rotated file.
  */
 export function logWriter(path: string, out: (text: string) => void, outFd = 1): (text: string) => void {
-  return (text) => {
+  return (written) => {
+    // Text from outside, such as a harness's output, can hold a report credential.
+    const text = redactCredentials(written);
     let byPath: boolean;
 
     try {

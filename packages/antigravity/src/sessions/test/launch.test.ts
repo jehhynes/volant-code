@@ -33,9 +33,9 @@ describe('the launch recipe', () => {
   });
 
   it('gives the process the folder and launch the hook script checks, and none of an agent session’s markers', () => {
-    const env = agyEnvironment({ PATH: 'C:\\bin', VSCODE_PID: '1', ANTIGRAVITY_CONVERSATION_ID: 'x', CLAUDE_ARTIFACTS_DIR: 'old', KEEP: 'yes' }, 'agy', 'C:\\h\\.volant', 'L1', 'C:/art');
+    const env = agyEnvironment({ PATH: 'C:\\bin', VSCODE_PID: '1', ANTIGRAVITY_CONVERSATION_ID: 'x', CLAUDE_ARTIFACTS_DIR: 'old', VOLANT_SESSION_TOKEN: 'inherited', KEEP: 'yes' }, 'agy', 'C:\\h\\.volant', 'L1', 'C:/art', 'vsc_own');
 
-    expect(env).toMatchObject({ KEEP: 'yes', TERM: 'xterm-256color', VOLANT_FOLDER: 'C:/h/.volant', VOLANT_LAUNCH: 'L1', CLAUDE_ARTIFACTS_DIR: 'C:/art' });
+    expect(env).toMatchObject({ KEEP: 'yes', TERM: 'xterm-256color', VOLANT_FOLDER: 'C:/h/.volant', VOLANT_LAUNCH: 'L1', CLAUDE_ARTIFACTS_DIR: 'C:/art', VOLANT_SESSION_TOKEN: 'vsc_own' });
     expect(env).not.toHaveProperty('VSCODE_PID');
     expect(env).not.toHaveProperty('ANTIGRAVITY_CONVERSATION_ID');
   });

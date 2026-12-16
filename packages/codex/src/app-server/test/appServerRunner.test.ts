@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppServerRunner, codexInput, notMaterialized } from '../appServerRunner.js';
-import { AppServerError } from '../appServer.js';
+import { AppServer as RealAppServer, AppServerError, object } from '../appServer.js';
 import type { AppServer, Json } from '../appServer.js';
+import type { Session } from '@volant/domain/model';
 
 const clean:Array<()=>void>=[];afterEach(()=>clean.splice(0).forEach(f=>f()));
 describe('Codex structured inputs',()=>{
@@ -100,5 +101,127 @@ describe('a turn that carries a switch (M193)', () => {
     await runner.send('thread-1', 'm2', 'hi', [], 'D:/repo', undefined, { model: 'gpt-b', effort: 'high', serviceTier: null });
     expect(request).toHaveBeenLastCalledWith('turn/start', expect.objectContaining({ threadId: 'thread-1', model: 'gpt-b', effort: 'high', serviceTier: null }), undefined);
     expect(runner.startSettings(session)).toMatchObject({ model: 'gpt-b', effort: 'high' });
+  });
+});
+
+describe("a thread's report credential", () => {
+  /**
+   * A runner over a real connection to a fake daemon, whose `thread/resume` answers unless `silent` holds, and a credential port that hands out
+   * `vsc_1`, `vsc_2`… and records each issue and settlement. Session s1 runs thread-1 under launch L1.
+   */
+  function delivery(state: 'running' | 'ended' = 'running') {
+    const sent: Json[] = [];
+    const issued: string[] = [];
+    const settled: string[] = [];
+    const silent = { resume: false, written: () => {} };
+    let disconnect = (_error: string): void => {};
+    const connect = vi.fn(async (receive: (message: Json) => void, closed: (error: string) => void) => {
+      disconnect = closed;
+      return {
+        close: () => {},
+        send(message: Json) {
+          if (message['method'] === undefined || message['id'] === undefined) return;
+          sent.push(message);
+          if (message['method'] === 'thread/resume' && silent.resume) return silent.written();
+          const result = message['method'] === 'thread/start' ? { thread: { id: 'thread-1' } } : { thread: { id: 'thread-1', status: { type: 'idle' } } };
+          queueMicrotask(() => receive({ id: message['id'], result }));
+        },
+      };
+    });
+    const appServer = new RealAppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect, timeoutMs: 40 });
+    clean.push(() => appServer.close());
+    const session = { id: 's1', workItemId: 1, harness: 'codex', cwd: 'D:/repo', nativeSessionId: 'thread-1', launchId: 'L1', state, released: false } as Session;
+    let next = 0;
+    const runner = new AppServerRunner({
+      appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0,
+      credentials: {
+        issue: (sessionId, expected, pending, value) => (issued.push(`${sessionId} ${expected}→${pending}${value === undefined ? '' : ` again ${value}`}`), value ?? `vsc_${++next}`),
+        settle: (sessionId, value) => void settled.push(`${sessionId} ${value}`),
+      },
+    });
+    const token = (method: string): unknown[] => sent.filter((one) => one['method'] === method).map((one) => object(object(one['params'])['config'])['shell_environment_policy.set.VOLANT_SESSION_TOKEN']);
+
+    return { runner, session, sent, issued, settled, silent, token, disconnect: () => disconnect('connection lost') };
+  }
+
+  it("sends a fresh credential with the start and the first join on each connection, settled under the session's launch, and none on a redundant join", async () => {
+    const d = delivery();
+
+    await d.runner.start({ sessionId: 's1', workItemId: 1, cwd: mkdtempSync(join(tmpdir(), 'vc-start-')), permissionMode: 'auto', model: null, prompt: '', name: '', launchId: 'L1' } as never);
+    expect(d.token('thread/start')).toEqual(['vsc_1']);
+
+    // Joining before /compact on Volant Code's own subscription sends nothing, which Codex would ignore (Y1).
+    await d.runner.configure(d.session);
+    expect(d.token('thread/resume')).toEqual([undefined]);
+
+    d.disconnect();
+    await d.runner.follow(d.session);
+    expect(d.token('thread/resume')).toEqual([undefined, 'vsc_2']);
+    expect(d.issued).toEqual(['s1 L1→L1', 's1 L1→L1']);
+    expect(d.settled).toEqual(['s1 vsc_2']);
+  });
+
+  it("joins an ended session's thread with one credential for the launch its resume holds it under, sends none on the follow after, and carries none across a stop", async () => {
+    const d = delivery('ended');
+
+    await d.runner.resumeThread(d.session, undefined, 'L2');
+    await d.runner.follow(d.session);
+    expect(d.token('thread/resume')).toEqual(['vsc_1', undefined]);
+    expect(d.issued).toEqual(['s1 L1→L2']);
+    // The `resumed` that holds the session under L2 confirms it, not the join.
+    expect(d.settled).toEqual([]);
+
+    expect(await d.runner.stop({ sessionId: 's1', shortId: 'thread-1' }, 'operator')).toBeNull();
+    await d.runner.resumeThread(d.session, undefined, 'L3');
+    expect(d.token('thread/resume')).toEqual(['vsc_1', undefined, 'vsc_2']);
+  });
+
+  it('sends the same credential again after a lost answer on the same connection, and a new one on a new connection', async () => {
+    const d = delivery();
+
+    d.silent.resume = true;
+    await expect(d.runner.follow(d.session)).rejects.toThrow('did not answer');
+    d.silent.resume = false;
+    await d.runner.follow(d.session);
+    expect(d.token('thread/resume')).toEqual(['vsc_1', 'vsc_1']);
+    expect(d.issued).toEqual(['s1 L1→L1', 's1 L1→L1 again vsc_1']);
+
+    d.disconnect();
+    await d.runner.follow(d.session);
+    expect(d.token('thread/resume')).toEqual(['vsc_1', 'vsc_1', 'vsc_2']);
+  });
+
+  it('sends a new credential after a stop, never one a lost answer left before it', async () => {
+    const d = delivery();
+
+    d.silent.resume = true;
+    await expect(d.runner.follow(d.session)).rejects.toThrow('did not answer');
+    d.silent.resume = false;
+    expect(await d.runner.stop({ sessionId: 's1', shortId: 'thread-1' }, 'operator')).toBeNull();
+    await d.runner.resumeThread(d.session, undefined, 'L2');
+    expect(d.token('thread/resume')).toEqual(['vsc_1', 'vsc_2']);
+    expect(d.issued).toEqual(['s1 L1→L1', 's1 L1→L2']);
+  });
+
+  it('runs concurrent joins one at a time, so only the first sends a credential', async () => {
+    const d = delivery();
+
+    await Promise.all([d.runner.follow(d.session), d.runner.configure(d.session)]);
+    expect(d.token('thread/resume')).toEqual(['vsc_1', undefined]);
+    expect(d.issued).toHaveLength(1);
+  });
+
+  it('settles nothing for a join a Stop refused before its write, or whose connection was lost after it', async () => {
+    const d = delivery();
+
+    await expect(d.runner.configure(d.session, () => 'The session was stopped.')).rejects.toThrow('The session was stopped.');
+    d.silent.resume = true;
+    const written = new Promise<void>((resolve) => (d.silent.written = resolve));
+    const lost = d.runner.follow(d.session);
+
+    await written;
+    d.disconnect();
+    await expect(lost).rejects.toThrow('connection lost');
+    expect(d.settled).toEqual([]);
   });
 });

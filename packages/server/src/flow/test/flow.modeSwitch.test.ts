@@ -28,14 +28,18 @@ describe('a switch of a session mode in the flow', () => {
   it('applies each step on the record the step before stored, moves the session to the new launch at done, and records History once', () => {
     const { h, sessionId, launch, record: first } = running();
     const step = (one: SwitchStep) => h.send({ type: 'mode-switch', sessionId, step: one }).refused;
+    // The new leg's credential, issued against the old launch at its spawn, is current only once the switch is done.
+    const credential = h.store.credentials.issue(sessionId, launch, 'L2')!;
 
     expect(step({ step: 'begun', to: 'terminal', expectedLaunch: launch, previousRecord: first, harnessRecord: record('ending') })).toBeNull();
     expect(step({ step: 'ended-old', to: 'terminal', expectedLaunch: launch, previousRecord: record('ending'), harnessRecord: record('starting') })).toBeNull();
+    expect(h.store.credentials.owner(credential)?.pending).toBe(true);
     expect(step({ step: 'done', to: 'terminal', expectedLaunch: launch, previousRecord: record('starting'), launchId: 'L2', harnessRecord: record('done') })).toBeNull();
 
     const session = h.store.sessions.session(sessionId)!;
 
     expect(session).toMatchObject({ launchId: 'L2', harnessRecord: record('done'), state: 'idle' });
+    expect(h.store.credentials.owner(credential)).toEqual({ sessionId, pending: false, launchId: 'L2' });
     expect(h.store.ticketHistory(1)!.events.filter((event) => event.fact?.type === 'mode-switched').map((event) => event.fact)).toEqual([{ type: 'mode-switched', to: 'terminal' }]);
   });
 

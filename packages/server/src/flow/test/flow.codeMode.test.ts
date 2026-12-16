@@ -458,6 +458,53 @@ describe('Code Mode resume and the resume guard', () => {
     expect(live.store.sessions.session(running)).toMatchObject({ state: 'running', launchId: 'launch-1' });
   });
 
+  it("makes a pending credential current at a confirmed resume, and after a deadline's unconfirmed one only at the roster read that finds it", () => {
+    const h = new Rig();
+    const id = ended(h);
+    const resume = (launchId: string, confirmed: boolean): string => {
+      h.act({ type: 'resuming', sessionId: id, launchId });
+      const credential = h.store.credentials.issue(id, launchId, launchId)!;
+
+      h.act({ type: 'resumed', sessionId: id, launchId, ...(confirmed ? {} : { confirmed: false as const }) });
+      return credential;
+    };
+
+    const unconfirmed = resume('launch-2', false);
+
+    expect(h.store.credentials.owner(unconfirmed)?.pending).toBe(true);
+    h.act({ type: 'roster', checked: [id], sessions: [{ sessionId: id, state: 'idle', detail: null }] });
+    expect(h.store.credentials.owner(unconfirmed)).toEqual({ sessionId: id, pending: false, launchId: 'launch-2' });
+
+    h.act({ type: 'session-ended', sessionId: id, cause: MESSAGES.holderStopped });
+    const confirmed = resume('launch-3', true);
+
+    expect(h.store.credentials.owner(confirmed)).toEqual({ sessionId: id, pending: false, launchId: 'launch-3' });
+    expect(h.store.credentials.owner(unconfirmed)).toBeNull();
+  });
+
+  it('makes a start’s credential current when the session starts under its launch', () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('7'));
+
+    h.triaged(triage, 'dev:question');
+    const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
+    const credential = h.store.credentials.issue(start.sessionId, start.launchId!, start.launchId!)!;
+
+    // A roster read never confirms a starting session.
+    h.act({ type: 'roster', checked: [start.sessionId], sessions: [{ sessionId: start.sessionId, state: 'running', detail: null }] });
+    expect(h.store.credentials.owner(credential)?.pending).toBe(true);
+    held(h, start, start.launchId);
+    expect(h.store.credentials.owner(credential)).toEqual({ sessionId: start.sessionId, pending: false, launchId: start.launchId });
+  });
+
+  it('keeps no report credential that a session event carries, such as a failed turn echoing its environment', () => {
+    const h = new Rig();
+    const id = heldTask(h);
+
+    h.act({ type: 'state-observed', sessionId: id, state: 'failed', detail: `exited: VOLANT_SESSION_TOKEN=vsc_${'F'.repeat(43)}` });
+    expect(h.store.sessions.session(id)!.stateDetail).toBe('exited: VOLANT_SESSION_TOKEN=vsc_[redacted]');
+  });
+
   it('ignores a resume of a live session', () => {
     const h = new Rig();
     const id = heldTask(h);

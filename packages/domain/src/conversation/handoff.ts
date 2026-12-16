@@ -1,6 +1,8 @@
 // A handoff to another harness: the conversation a new session in another harness reads first, its size against the target's context
 // window, and the new session's first message. Pure: harnesses export the entries, the server writes the file and starts the session.
 
+import { redactCredentials } from '../reports/credential.js';
+
 /** A user or assistant message of a session's conversation, as text, read from its harness's own transcript. */
 export interface CarriedMessage {
   role: 'user' | 'assistant';
@@ -55,16 +57,19 @@ export function readBudget(window: number): number {
 /** A text on one line, its runs of white space each made one space. */
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-/** A tool call's line: `name: target` on one line, at most `TOOL_CHARS` long; the name alone without a target. */
+/** A tool call's line: `name: target` on one line, at most `TOOL_CHARS` long, with no report credential; the name alone without a target. */
 export function toolLine(name: string, target: string): string {
-  const line = oneLine(target === '' ? name : `${name}: ${target}`);
+  const line = oneLine(redactCredentials(target === '' ? name : `${name}: ${target}`));
 
   return line.length <= TOOL_CHARS ? line : `${line.slice(0, TOOL_CHARS - 1)}…`;
 }
 
-/** A failed call's error on one line, at most `ERROR_CHARS` long: its start, which names the failure, and its end, where output ends. */
+/**
+ * A failed call's error on one line, at most `ERROR_CHARS` long, with no report credential: its start, which names the failure, and its end,
+ * where output ends.
+ */
 export function toolError(text: string): string {
-  const line = oneLine(text);
+  const line = oneLine(redactCredentials(text));
   const head = Math.floor(ERROR_CHARS / 3);
 
   return line.length <= ERROR_CHARS ? line : `${line.slice(0, head)} … ${line.slice(line.length - (ERROR_CHARS - head - 3))}`;
@@ -215,7 +220,7 @@ function withGaps(items: readonly Item[], kept: ReadonlySet<number>): (Item | Ga
  * first.
  */
 export function handoffFile(sessions: readonly CarriedSession[], budget = READ_FIRST_TOKENS): HandoffFile {
-  const items: Item[] = sessions.flatMap((one, session): Item[] => (Array.isArray(one.carried) ? one.carried.map((entry) => ({ session, entry })) : [{ session, error: one.carried.error }]));
+  const items: Item[] = sessions.flatMap((one, session): Item[] => (Array.isArray(one.carried) ? one.carried.map((entry) => ({ session, entry: { ...entry, text: redactCredentials(entry.text) } })) : [{ session, error: one.carried.error }]));
   const whole = ['# Conversation so far', '', INTRO, ...itemLines(items, sessions, 2)];
   const markdown = `${whole.join('\n')}\n`;
 
