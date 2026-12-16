@@ -16,7 +16,7 @@ describe('the session slice', () => {
     expect(shown.items().map((item) => item.id)).not.toContain('m3');
     shown.apply({ type: 'unread', workItemId: 1, count: 5 });
     expect(shown.get().unread).toBe(5);
-    shown.apply({ type: 'state', state: { id: 'st-x', sessionId: 'other', at: 1, headline: 'x', body: null, stale: 'session', unread: false } });
+    shown.apply({ type: 'state', state: { id: 'st-x', sessionId: 'other', at: 1, headline: 'x', stale: 'session' } });
     expect(shown.state()).toMatchObject({ id: 'st-x', headline: 'x' });
     shown.apply({ type: 'state', state: null });
     expect(shown.state()).toBeNull();
@@ -73,7 +73,7 @@ describe('the session slice', () => {
     expect(shown.session()).toMatchObject({ id: 's', state: 'idle' });
     shown.apply({ type: 'session', session: session({ state: 'running' }) });
     expect(shown.session()).toMatchObject({ id: 's', state: 'running' });
-    shown.apply({ type: 'state', state: { id: 'st-1', sessionId: 's', at: 1, headline: 'Working', body: null, stale: null, unread: true } });
+    shown.apply({ type: 'state', state: { id: 'st-1', sessionId: 's', at: 1, headline: 'Working', stale: null } });
     expect(states).toEqual(['st-1']);
   });
 });

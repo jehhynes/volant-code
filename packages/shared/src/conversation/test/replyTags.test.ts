@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitState, startsArtifactLine, stateParts, stripAside } from '../replyTags.js';
+import { endsInOpenTag, parseReply, folderTag, isArtifactLine, isDetailsLine, isStateLine, splitArtifacts, splitHeard, splitPrimary, splitState, startsArtifactLine, stripAside } from '../replyTags.js';
 
 describe('screen tag lines', () => {
   it.each([
@@ -42,8 +42,8 @@ describe('reply tags', () => {
   it('parses a reply into its kind, text and status, keeps any other bracketed word as text', () => {
     expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', artifacts: [] });
     expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', opening: 'Reading files.', state: null, primaryResponse: null, artifacts: [] });
-    expect(parseReply('Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, primaryResponse: 'Fixed.', artifacts: [] });
-    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', opening: '', state: { headline: 'All green.', body: null }, primaryResponse: null, artifacts: [] });
+    expect(parseReply('Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', opening: 'Fixed.\n\n- the badge', state: 'Done', primaryResponse: 'Fixed.\n\n- the badge', artifacts: [] });
+    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', opening: '', state: 'All green.', primaryResponse: null, artifacts: [] });
   });
 
   it("drops the [rewrite] tag an earlier session's reply opens with, and keeps one anywhere else as text", () => {
@@ -87,26 +87,29 @@ describe('reply tags', () => {
   });
 
   it('splits a status at its own [status] line outside fenced code, never at a quoted or indented tag', () => {
-    expect(splitState('Done.\n[state]\n2/5 fixing tests\n\n- one')).toEqual({ reply: 'Done.', state: { headline: '2/5 fixing tests', body: '- one' } });
+    expect(splitState('Done.\n[state]\n2/5 fixing tests')).toEqual({ reply: 'Done.', state: '2/5 fixing tests' });
     // [status], which earlier sessions write, is the same tag.
-    expect(splitState('Done.\n[status]\n# Where it stands\n\n- one')).toEqual({ reply: 'Done.', state: { headline: 'Where it stands', body: '- one' } });
-    expect(splitState('Done.\n  [STATE]  \nx')).toEqual({ reply: 'Done.', state: { headline: 'x', body: null } });
+    expect(splitState('Done.\n[status]\nWhere it stands')).toEqual({ reply: 'Done.', state: 'Where it stands' });
+    expect(splitState('Done.\n  [STATE]  \nx')).toEqual({ reply: 'Done.', state: 'x' });
     expect(splitState('Done.\n[state]\n')).toEqual({ reply: 'Done.', state: null });
     expect(splitState('Write `[state]` on its own line.')).toEqual({ reply: 'Write `[state]` on its own line.', state: null });
     expect(splitState('See:\n```md\n[state]\nx\n```\nend')).toEqual({ reply: 'See:\n```md\n[state]\nx\n```\nend', state: null });
     expect(splitState('Code:\n    [state]\nx').state).toBeNull();
     expect(splitState('[state] Done').state).toBeNull();
     expect(splitState('[states]\nDone').state).toBeNull();
-    expect(splitState('~~~\n```\n[state]\n~~~\n[status]\nafter')).toEqual({ reply: '~~~\n```\n[state]\n~~~', state: { headline: 'after', body: null } });
+    expect(splitState('~~~\n```\n[state]\n~~~\n[status]\nafter')).toEqual({ reply: '~~~\n```\n[state]\n~~~', state: 'after' });
   });
 
-  it("takes a state's first non-empty line, without leading Markdown marks, as its headline and the rest as its body", () => {
-    expect(stateParts('\n\n## **Reviewing** the plan\n\nBody.')).toEqual({ headline: 'Reviewing the plan', body: 'Body.' });
-    expect(stateParts('- **3/4 verifying**\n  - sub')).toEqual({ headline: '3/4 verifying', body: '- sub' });
-    expect(stateParts('> quoted')).toEqual({ headline: 'quoted', body: null });
+  it("takes a state's first non-empty line, without leading Markdown marks, as its headline, and leaves the lines after it in the reply", () => {
+    expect(splitState('Done.\n[state]\n\n## **Reviewing** the plan\n\n- one\n- two')).toEqual({ reply: 'Done.\n\n- one\n- two', state: 'Reviewing the plan' });
+    expect(splitState('[state]\n- **3/4 verifying**\n  - sub')).toEqual({ reply: '  - sub', state: '3/4 verifying' });
+    expect(splitState('[state]\n> quoted').state).toBe('quoted');
     // A line of marks alone stays as written rather than empty.
-    expect(stateParts('***\nrest')).toEqual({ headline: '***', body: 'rest' });
-    expect(stateParts('  \n ')).toBeNull();
+    expect(splitState('[state]\n***\nrest')).toEqual({ reply: 'rest', state: '***' });
+    expect(splitState('Done.\n[state]\n  \n ')).toEqual({ reply: 'Done.', state: null });
+    // An indented code block after the headline stays code, so a tag in it stays text.
+    expect(splitState('Before\n[state]\nReady\n\n    [details]\n    sample')).toEqual({ reply: 'Before\n\n    [details]\n    sample', state: 'Ready' });
+    expect(parseReply('Before\n[state]\nReady\n    [details]\n    sample').primaryResponse).toBe('Before\n\n    [details]\n    sample');
   });
 
   it('tells a tag or comment still being drawn', () => {
@@ -136,7 +139,7 @@ describe('artifact tags', () => {
       { path: 'plans/a plan.md', title: 'The plan', kind: 'plan' },
       { path: 'C:/x y/z.html', title: null, kind: 'page' },
     ]);
-    expect(parseReply(text)).toMatchObject({ opening: 'Report written.\nNext.', state: { headline: 'Working.', body: null }, artifacts: [{ path: 'D:/git/research/topic/2026-11-23/report/summary.md' }, { path: 'plans/a plan.md' }, { path: 'C:/x y/z.html' }] });
+    expect(parseReply(text)).toMatchObject({ opening: 'Report written.\nNext.', state: 'Working.', artifacts: [{ path: 'D:/git/research/topic/2026-11-23/report/summary.md' }, { path: 'plans/a plan.md' }, { path: 'C:/x y/z.html' }] });
   });
 
   it('leaves a tag in a fenced or indented code block, in inline code or inside a sentence as text, and one with no path', () => {

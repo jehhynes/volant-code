@@ -4,29 +4,20 @@ import { MenuRow } from '../shell/menu.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { StripKind, TabKind, TabPane } from '../tabs/tabs.js';
 
-/** What the History tab reads: whether it is open, whether the state it shows is unread, whether a work item is open to show it for, and how More's row opens it. */
+/** What the History tab reads: whether it is open, whether a work item is open to show it for, and how More's row opens it. */
 export interface HistoryStripInput {
   open(): boolean;
-  unread(): boolean;
   available(): boolean;
   ask(): void;
 }
 
 /**
- * History while open, and while closed a row in More that opens it for the open work item; the unread dot while the state it shows is unread and
- * another tab shows. Its close mark closes the tab, giving the focus to the tab shown next when it had it (`focused`).
+ * History while open, and while closed a row in More that opens it for the open work item. Its close mark closes the tab, giving the focus to
+ * the tab shown next when it had it (`focused`).
  */
 export function historyStrip(input: HistoryStripInput, closeTab: (focused: boolean) => void): StripKind {
   return {
-    tabs: (context) => {
-      if (!input.open()) {
-        return [];
-      }
-
-      const unread = input.unread() && context.shown !== 'history';
-
-      return [closableTab('history', 'History', 'history', context, 2, unread, closeTab)];
-    },
+    tabs: (context) => (input.open() ? [closableTab('history', 'History', 'history', context, 2, closeTab)] : []),
     more: () => (input.open() || !input.available() ? [] : [{ unread: false, leads: true as const, tab: 'history', row: () => <MenuRow note="" action="open-history" icon="history" label="History" unread={false} onClick={input.ask} /> }]),
   };
 }

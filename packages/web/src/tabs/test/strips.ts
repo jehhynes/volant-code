@@ -24,7 +24,6 @@ import { sourceIcons } from '../../list/list.js';
 /** What each kind of a strip reads, as a test gives it. */
 export interface StripInputs {
   shown: string;
-  stateUnread: boolean;
   /** Whether History is open. */
   history?: boolean | undefined;
   /** Whether the Browser tab shows while there are no link tabs. */
@@ -56,7 +55,7 @@ export function inputKinds(inputs: StripInputs): StripKind[] {
   return [
     conversationStrip,
     ...(inputs.changes ? [changesStrip(() => inputs.changesView ?? newChanges(), noop), filesStrip] : []),
-    historyStrip({ open: () => inputs.history === true, unread: () => inputs.stateUnread, available: () => inputs.history !== undefined, ask: noop }, noop),
+    historyStrip({ open: () => inputs.history === true, available: () => inputs.history !== undefined, ask: noop }, noop),
     linksStrip({ links: () => inputs.links, link: () => inputs.link, browser: () => inputs.browser, icons: () => inputs.icons ?? {}, open: noop, close: noop }),
     artifactsStrip({ artifacts: () => inputs.artifacts, open: () => inputs.open, closed: () => inputs.closed, unread: () => inputs.unread ?? new Set(), archived: () => inputs.archived ?? new Set(), now: () => inputs.now ?? 0, show: noop, closeTab: noop }),
     fileStrip(() => inputs.files, { open: noop, close: noop }),
@@ -95,7 +94,6 @@ const NONE: DrawnStrip = { openArtifactPath: null, now: 0 };
 export function drawnKinds(state: Shown, browser: boolean, strip: DrawnStrip, console: boolean): StripKind[] {
   return inputKinds({
     shown: '',
-    stateUnread: state.state?.unread === true,
     history: strip.history,
     browser,
     links: strip.links,

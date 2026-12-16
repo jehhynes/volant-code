@@ -15,7 +15,7 @@ import type { MoreRow, PaneContext, StripKind, StripLayout, TabFit, TabView } fr
  */
 export function TabButton({ selected, label, icon, unread = false, attrs, onClick }: { selected: boolean; label: string; icon: string; unread?: boolean; attrs: Record<string, string>; onClick?: () => void }) {
   return (
-    <button class={`tab${selected ? ' selected' : ''}`} type="button" role="tab" {...attrs} onClick={onClick} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={unread ? `${label}, unread` : label}>
+    <button class={`tab${selected ? ' selected' : ''}`} type="button" role="tab" {...attrs} onClick={onClick} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={label}>
       <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
       {unread ? <UnreadDot /> : null}
       <span class="tab-label">{label}</span>
@@ -51,7 +51,7 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
     closable: false,
     subject: '',
     tab: () => TabButton({ selected, label, icon, unread, attrs: { [attr]: tab }, onClick: () => context.pick(tab) }),
-    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} unread={unread} onClick={() => context.pick(tab)} />,
+    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} onClick={() => context.pick(tab)} />,
   };
 }
 
@@ -59,7 +59,7 @@ export function fixedTab(tab: string, label: string, icon: string, context: Pane
  * A fixed tab with a close mark, as an artifact's, named by its kind's id: closing runs `closeTab` with whether the tab held the focus. It is
  * closed and listed in More by its kind (`StripKind.more`).
  */
-export function closableTab(tab: string, label: string, icon: string, context: PaneContext, fit: number, unread: boolean, closeTab: (focused: boolean) => void): TabView {
+export function closableTab(tab: string, label: string, icon: string, context: PaneContext, fit: number, closeTab: (focused: boolean) => void): TabView {
   const attr = fixedAttr(context.layout);
   const selected = context.shown === tab;
 
@@ -67,14 +67,13 @@ export function closableTab(tab: string, label: string, icon: string, context: P
     id: tab,
     fit,
     selected,
-    unread,
+    unread: false,
     closable: true,
     subject: '',
     tab: () => (
       <span class={`tab ${tab}-tab${selected ? ' selected' : ''}`} role="presentation">
-        <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={unread ? `${label}, unread` : label}>
+        <button class="tab-open" type="button" role="tab" {...{ [attr]: tab }} onClick={() => context.pick(tab)} aria-selected={selected} tabindex={selected ? 0 : -1} data-tip={label} aria-label={label}>
           <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
-          {unread ? <UnreadDot /> : null}
           <span class="tab-label">{label}</span>
         </button>
         <button
@@ -90,7 +89,7 @@ export function closableTab(tab: string, label: string, icon: string, context: P
         </button>
       </span>
     ),
-    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} unread={unread} onClick={() => context.pick(tab)} />,
+    row: () => <MenuRow note="" data={{ [attr]: tab }} icon={icon} label={label} onClick={() => context.pick(tab)} />,
   };
 }
 

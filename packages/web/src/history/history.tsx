@@ -5,21 +5,12 @@ import type { SourceIcon, PageRow } from '@volant/shared/routes/listHeaderRoutes
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView } from '@volant/shared/routes/historyRoutes';
 import { fullTime } from '../shell/formatTime.js';
-import { stripQuestionMarkup } from '../conversation/questionDisplay.js';
 import { timeAt, timeAgo as ago } from '@volant/shared/time';
 import { SourceLogo } from '../list/listHeader.js';
-import { createContext } from 'preact';
-import { useContext } from 'preact/hooks';
-import { renderPlaced } from '../markdown/markdown.js';
-import { keyText } from '../connection/environment.js';
-import { placeName, replyPicture } from '../files/localLinks.js';
-import type { ReplyPlace } from '../files/localLinks.js';
 import { dayLabel } from '../conversation/timelineText.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
-import { trusted } from '../markdown/trusted.js';
-import { MarkdownBody } from '../markdown/markdownLinks.js';
 import { handlersContext } from '../shell/handlersContext.js';
-import { filtersLook, MenuButton, MenuRow, PopupButton, UnreadDot } from '../shell/menu.js';
+import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
 /** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
@@ -128,7 +119,7 @@ export function entryShown(entry: HistoryEntry, ui: HistoryUi): boolean {
 
   return (
     query === '' ||
-    [entry.text, entry.body ?? '', entry.detail ?? '', entry.refused ?? '', entry.shortId ?? '', ...entry.lines, ...entry.links.map((link) => link.label)].some(
+    [entry.text, entry.detail ?? '', entry.refused ?? '', entry.shortId ?? '', ...entry.lines, ...entry.links.map((link) => link.label)].some(
       (text) => text.toLowerCase().includes(query),
     )
   );
@@ -329,7 +320,6 @@ export interface HistoryState {
   id: string;
   at: number;
   headline: string;
-  body: string | null;
   /** The short ID of the session that wrote it; null without one. */
   shortId: string | null;
   stage: boolean;
@@ -337,7 +327,7 @@ export interface HistoryState {
 
 /**
  * The states of the History group `sectionKey`, oldest first, one per state: its state entries, and for the open work item's group the
- * pinned state too, which a read made before it was written does not hold yet. The pinned state's headline and body are the current ones.
+ * pinned state too, which a read made before it was written does not hold yet. The pinned state's headline is the current one.
  */
 export function historyStates(view: HistoryView, sectionKey: string, state: StateView | null, head: HistoryHead): HistoryState[] {
   const section = view.sections.find((one) => one.key === sectionKey);
@@ -359,7 +349,6 @@ export function historyStates(view: HistoryView, sectionKey: string, state: Stat
       id: entry.stateId,
       at: known?.at ?? entry.at,
       headline: entry.text,
-      body: entry.body ?? known?.body ?? null,
       shortId: entry.shortId ?? known?.shortId ?? null,
       stage: entry.stage || (known?.stage ?? false),
     });
@@ -372,7 +361,6 @@ export function historyStates(view: HistoryView, sectionKey: string, state: Stat
       id: state.id,
       at: known?.at ?? state.at,
       headline: state.headline,
-      body: state.body ?? known?.body ?? null,
       shortId: state.shortId ?? known?.shortId ?? null,
       stage: known?.stage ?? false,
     });
@@ -416,7 +404,7 @@ export function stateOption(state: HistoryState, several: boolean, now: number):
 }
 
 /**
- * The States dialog (operator decision 2026-11-27): one state at a time, its headline, time, session and whole body, with Older and
+ * The States dialog (operator decision 2026-11-27): one state at a time, its headline, time and session, with Older and
  * Newer, where it stands as "n of N", a picker of every state newest first, and Back to latest once paged back.
  */
 function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string; now: number }) {
@@ -467,11 +455,6 @@ function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string;
           {state.stage ? <span class="hist-tag">stage report</span> : null}
         </p>
         <h3 class="hist-state-headline">{state.headline}</h3>
-        {state.body !== null ? (
-          <Markdown class="hist-state-body" text={state.body} />
-        ) : (
-          <p class="hist-state-none">No detail.</p>
-        )}
       </article>
     </ModalFrame>
   );
@@ -549,17 +532,6 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
       </fieldset>
     </ModalFrame>
   );
-}
-
-/** Where a state's body's pictures are read, as the conversation reads its replies' (`ReplyPlace`); null before the page has a key. */
-export const HistoryPlaceContext = createContext<ReplyPlace | null>(null);
-
-/** A state's body as a document, its local pictures read in History's place, each opening the picture viewer as a document's does. */
-function Markdown({ text, class: name }: { text: string; class: string }) {
-  const place = useContext(HistoryPlaceContext);
-  const html = renderPlaced(stripQuestionMarkup(text), place === null ? null : `${keyText(place.key)}\n${placeName(place)}`, (src) => (place === null ? null : replyPicture(place, src)));
-
-  return <MarkdownBody class={`${name} md-doc body`}>{trusted(html)}</MarkdownBody>;
 }
 
 function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pinned: boolean; local: boolean; stateSection: string | null }) {
@@ -675,8 +647,8 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
 
 /**
  * The pinned state, the head of the timeline's rail: Now while its session is the work item's latest, Last state once a newer
- * session started or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. Only it
- * carries `data-unread`, so only it reports seen. With earlier states in its group `section`, Earlier states opens the States dialog at it.
+ * session started or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. With earlier states
+ * in its group `section`, Earlier states opens the States dialog at it.
  */
 function Pinned({ state, head, now, section, states }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; states: HistoryState[] }) {
   const actions = HistoryActionsContext.use();
@@ -711,9 +683,8 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
 
   return (
     <li
-      class={`hist-now${state.stale === null ? '' : ' stale'}${state.unread ? ' unread' : ''}`}
+      class={`hist-now${state.stale === null ? '' : ' stale'}`}
       key="now"
-      data-unread={state.unread ? state.id : undefined}
       data-state={state.id}
     >
       <div class="hist-now-card">
@@ -727,11 +698,9 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
           <div class="hist-now-head">
             <span class="hist-now-label">{label}</span>
             <span class="hist-now-sub">{sub}</span>
-            {state.unread ? <UnreadDot /> : null}
           </div>
         </div>
         <h3 class="hist-now-headline">{state.headline}</h3>
-        {state.body === null ? null : <Markdown class="hist-now-body" text={state.body} />}
         {section === null || states.length < 2 ? null : (
           <div class="hist-now-foot">
             <button

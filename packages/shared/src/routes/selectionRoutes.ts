@@ -1,4 +1,4 @@
-// The page's routes for opening a work item, the replies and states it saw and its focus. The conversation's reads are declared in
+// The page's routes for opening a work item, the replies it saw and its focus. The conversation's reads are declared in
 // conversationRoutes.ts.
 import { COMMAND_MS, NAVIGATION_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
@@ -15,7 +15,7 @@ const withOpId = <T>(schema: Schema<T>): Schema<T> => ({
   },
 });
 
-/** The most replies and states one `seen` marks. */
+/** The most replies one `seen` marks. */
 export const SEEN_MAX_IDS = 200;
 
 export type Select = {
@@ -48,7 +48,7 @@ export type Seen = {
 };
 
 /**
- * Marks replies and states of the page's current session seen. 403 outside the page's scope or for an ID that is not a reply or state of that
+ * Marks replies of the page's current session seen. 403 outside the page's scope or for an ID that is not a reply of that
  * session, marking none, and 409 for a stale `scopeGen`. Marking again changes nothing, so a repeat is safe. The answer is the session's unread
  * count, which the page does not read: it takes it from the stream.
  */

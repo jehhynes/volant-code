@@ -27,7 +27,6 @@ const links = [frameLink(LINK_KINDS, 'https://github.com/o/r/issues/1', 'Issue 1
 /** Every tab applying: Changes, Files, History open, two links, three artifacts out of order, two file tabs and Console. */
 const full: StripInputs = {
   shown: 'history',
-  stateUnread: false,
   history: true,
   browser: true,
   links,
@@ -92,26 +91,11 @@ describe('stripTabs', () => {
     expect(selected(inputTabs({ ...full, open: 'chat/a2.md', files: { tabs: [read], open: 7 } }, 'wide'))).toEqual(['history']);
   });
 
-  it('marks only Status when it is unread', () => {
-    const tabs = inputTabs({ ...full, shown: 'conversation', stateUnread: true }, 'narrow');
-
-    expect(tabs.filter((tab) => tab.unread).map((tab) => tab.id)).toEqual(['history']);
-    expect(inputTabs(full, 'narrow').some((tab) => tab.unread)).toBe(false);
-  });
-
-  it('drops History\'s unread dot when shown', () => {
-    expect(inputTabs({ ...full, shown: 'history', stateUnread: true }, 'narrow').some((tab) => tab.unread)).toBe(false);
-  });
-
-  it('leaves History and its unread dot out until opened', () => {
+  it('leaves History out until opened', () => {
     const { history: _history, ...closed } = full;
 
-    // Not open by default: no tab, so no unread dot for the state anywhere in the strip, nor in More.
     for (const state of [closed, { ...full, history: false }]) {
-      const tabs = inputTabs({ ...state, shown: 'conversation', stateUnread: true }, 'narrow');
-
-      expect(ids(tabs)).toEqual(['conversation', ...ORDER.filter((id) => id !== 'history')]);
-      expect(tabs.some((tab) => tab.unread)).toBe(false);
+      expect(ids(inputTabs({ ...state, shown: 'conversation' }, 'narrow'))).toEqual(['conversation', ...ORDER.filter((id) => id !== 'history')]);
     }
   });
 
@@ -160,20 +144,17 @@ describe('the strips drawn from stripTabs', () => {
   it('draws a close mark on an open History tab and none while closed', () => {
     const host = document.createElement('div');
 
-    mount(host, drawSideSwitch('history', { ...state, state: { id: 'st', sessionId: null, at: 0, headline: 'Built', body: null, stale: null, unread: true } }, true, { ...strip, history: true }, true));
+    mount(host, drawSideSwitch('history', { ...state, state: { id: 'st', sessionId: null, at: 0, headline: 'Built', stale: null } }, true, { ...strip, history: true }, true));
     const tab = host.querySelector<HTMLElement>('.history-tab')!;
 
     expect(tab.querySelector('[data-side="history"]')!.getAttribute('aria-selected')).toBe('true');
     expect(tab.querySelector('.tab-close')!.getAttribute('data-action')).toBe('close-history');
     expect(tab.querySelector('.tab-close')!.getAttribute('aria-label')).toBe('Close History');
-    // Shown, its state is being read, so no dot; another tab shown, the dot is on History's icon.
+    // A state never marks History unread.
     expect(tab.querySelector('.unread-dot')).toBeNull();
-    mount(host, drawSideSwitch('diff', { ...state, state: { id: 'st', sessionId: null, at: 0, headline: 'Built', body: null, stale: null, unread: true } }, true, { ...strip, history: true }, true));
-    expect(host.querySelector('.history-tab [data-side="history"] .unread-dot')).not.toBeNull();
-    // Closed, there is no History tab and no unread dot at all.
-    mount(host, drawSideSwitch('diff', { ...state, state: { id: 'st', sessionId: null, at: 0, headline: 'Built', body: null, stale: null, unread: true } }, true, strip, true));
+    // Closed, there is no History tab.
+    mount(host, drawSideSwitch('diff', { ...state, state: { id: 'st', sessionId: null, at: 0, headline: 'Built', stale: null } }, true, strip, true));
     expect(host.querySelector('[data-side="history"]')).toBeNull();
-    expect(host.querySelector('.unread-dot')).toBeNull();
   });
 
   it('uses a link tab\'s full name and URL as its tooltip', () => {
@@ -305,11 +286,11 @@ describe('a kind of tab the strip does not know', () => {
     const parked: StripKind = { tabs: () => [], more: () => [{ unread: true, row: () => h('button', { class: 'menu-row', role: 'menuitem', 'data-parked': 'x' }, 'Parked') as VNode }] };
 
     // The closed artifact is the artifact kind's row; with that kind left out, More neither lists nor counts it.
-    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false, available: () => true, ask: () => {} }, () => {}), parked] }, true));
+    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, available: () => true, ask: () => {} }, () => {}), parked] }, true));
     openMore(host);
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['x']);
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('1 more tab, 1 unread');
-    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, unread: () => false, available: () => true, ask: () => {} }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
+    mount(host, drawSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip({ open: () => true, available: () => true, ask: () => {} }, () => {}), artifactsStrip({ artifacts: () => state.artifacts, open: () => null, closed: () => closed, unread: () => new Set(), archived: () => new Set(), now: () => 0, show: () => {}, closeTab: () => {} }), parked] }, true));
     // The artifact kind lists every artifact, those with tabs too, before the parked kind's row.
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['chat/a9.md', 'chat/a5.md', 'chat/a2.md', 'x']);
   });

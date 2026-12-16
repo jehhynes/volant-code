@@ -351,7 +351,7 @@ describe('sessions', () => {
     h.now += 10;
     h.report(session, { kind: 'stage', stage: ' Planning ' });
     // A stage report is a headline-only state of the session, seen.
-    expect(h.store.conversations.workItemState(item)).toMatchObject({ sessionId: session, workItemId: item, replyId: null, headline: 'Planning', body: null, at: T0 + 10, seenAt: T0 + 10 });
+    expect(h.store.conversations.workItemState(item)).toMatchObject({ sessionId: session, workItemId: item, replyId: null, headline: 'Planning', at: T0 + 10 });
     expect(h.store.sessions.session(session)?.turnAt).toBe(h.store.sessions.session(session)?.startedAt);
     // An empty one sets nothing.
     h.report(session, { kind: 'stage', stage: '  ' });

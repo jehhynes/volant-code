@@ -120,8 +120,6 @@ const STATE: Columns<ConversationState> = {
   replyId: optionalText,
   at: number,
   headline: text,
-  body: optionalText,
-  seenAt: optionalNumber,
 };
 
 /** Reads a `states` row; throws naming the column when the row does not hold a state. */
@@ -510,32 +508,21 @@ export class ConversationQueries implements ConversationStore {
 
   /**
    * Adds a state, or updates the one with its ID in place, keeping its place; keeps the newest `CONVERSATION_RETENTION` states of the session.
-   * Only a body marks a state unread: a new state whose body is not null and differs from the session's latest body,
-   * or an update that changes its body to another one; any other new state is stored seen, and an update keeps its `seenAt`. A new state of a
-   * session or work item no longer stored is not kept, and the result is false.
+   * A new state of a session or work item no longer stored is not kept, and the result is false.
    */
-  setState(state: Omit<ConversationState, 'seenAt'>): boolean {
-    const { id, sessionId, workItemId, replyId, at, headline, body } = state;
-    const stored = this.state(id);
+  setState(state: ConversationState): boolean {
+    const { id, sessionId, workItemId, replyId, at, headline } = state;
 
-    if (stored !== null) {
-      const unread = body !== null && body !== stored.body;
-
-      this.#statements.update('states', writeRow('states', STATE, { at, headline, body, seenAt: unread ? null : stored.seenAt }), id);
+    if (this.state(id) !== null) {
+      this.#statements.update('states', writeRow('states', STATE, { at, headline }), id);
       return true;
     }
 
-    const session = sessionId === null ? null : this.#sessions.session(sessionId);
-
-    if ((sessionId !== null && session === null) || (workItemId !== null && this.#get('SELECT 1 FROM workItems WHERE id = ?', workItemId) === undefined)) {
+    if ((sessionId !== null && this.#sessions.session(sessionId) === null) || (workItemId !== null && this.#get('SELECT 1 FROM workItems WHERE id = ?', workItemId) === undefined)) {
       return false;
     }
 
-    // The body the operator last had to read: a headline-only state between keeps it.
-    const previous = sessionId === null ? undefined : this.#get('SELECT body FROM states WHERE sessionId = ? AND body IS NOT NULL ORDER BY seq DESC LIMIT 1', sessionId);
-    const unread = body !== null && body !== (previous === undefined ? null : text.read(previous['body'], 'states', 'body'));
-
-    this.#statements.insert('states', writeRow('states', STATE, { id, sessionId, workItemId, replyId, at, headline, body, seenAt: unread ? null : at }));
+    this.#statements.insert('states', writeRow('states', STATE, { id, sessionId, workItemId, replyId, at, headline }));
 
     if (sessionId !== null) {
       this.#run('DELETE FROM states WHERE sessionId = :id AND seq < (SELECT MIN(seq) FROM (SELECT seq FROM states WHERE sessionId = :id ORDER BY seq DESC LIMIT :keep))', { id: sessionId, keep: CONVERSATION_RETENTION });
@@ -568,45 +555,35 @@ export class ConversationQueries implements ConversationStore {
     return this.#states('SELECT * FROM states WHERE workItemId = ? ORDER BY seq', workItemId);
   }
 
-  /**
-   * How many items of a session are unread: its replies that `countsUnread` and that were not seen, and its latest
-   * state when it was not seen.
-   */
+  /** How many replies of a session are unread: those that `countsUnread` and that were not seen. */
   unreadCount(sessionId: string): number {
-    const row = this.#get(
-      `SELECT (SELECT COUNT(*) FROM replies WHERE sessionId = :id AND ${UNREAD_REPLY}) + COALESCE((SELECT seenAt IS NULL FROM states WHERE sessionId = :id ORDER BY seq DESC LIMIT 1), 0) AS unread`,
-      { id: sessionId },
-    )!;
+    const row = this.#get(`SELECT COUNT(*) AS unread FROM replies WHERE sessionId = :id AND ${UNREAD_REPLY}`, { id: sessionId })!;
 
     return number.read(row['unread'], 'replies', 'unread');
   }
 
   /**
-   * Marks a session's replies and states seen at `at`, each on its own; one already seen keeps its time. Returns the IDs it marked, or null, marking
-   * nothing, when an ID is not a reply or state of the session.
+   * Marks a session's replies seen at `at`, each on its own; one already seen keeps its time. Returns the IDs it marked, or null, marking
+   * nothing, when an ID is not a reply of the session.
    */
-  markSeen(sessionId: string, ids: readonly string[], at: number): { replies: string[]; states: string[] } | null {
+  markSeen(sessionId: string, ids: readonly string[], at: number): string[] | null {
     const wanted = [...new Set(ids)];
-    const known = (table: 'replies' | 'states'): Array<{ id: string; seenAt: number | null }> =>
+    const replies =
       wanted.length === 0
         ? []
-        : this.#all(`SELECT id, seenAt FROM ${table} WHERE sessionId = ? AND id IN (${wanted.map(() => '?').join(', ')})`, sessionId, ...wanted).map((row) => ({
-            id: text.read(row['id'], table, 'id'),
-            seenAt: optionalNumber.read(row['seenAt'], table, 'seenAt'),
+        : this.#all(`SELECT id, seenAt FROM replies WHERE sessionId = ? AND id IN (${wanted.map(() => '?').join(', ')})`, sessionId, ...wanted).map((row) => ({
+            id: text.read(row['id'], 'replies', 'id'),
+            seenAt: optionalNumber.read(row['seenAt'], 'replies', 'seenAt'),
           }));
-    const replies = known('replies');
-    const states = known('states');
 
-    if (replies.length + states.length !== wanted.length) {
+    if (replies.length !== wanted.length) {
       return null;
     }
 
-    const marked = { replies: replies.filter((one) => one.seenAt === null).map((one) => one.id), states: states.filter((one) => one.seenAt === null).map((one) => one.id) };
+    const marked = replies.filter((one) => one.seenAt === null).map((one) => one.id);
 
-    for (const [table, list] of [['replies', marked.replies], ['states', marked.states]] as const) {
-      for (const id of list) {
-        this.#run(`UPDATE ${table} SET seenAt = ? WHERE id = ? AND seenAt IS NULL`, at, id);
-      }
+    for (const id of marked) {
+      this.#run('UPDATE replies SET seenAt = ? WHERE id = ? AND seenAt IS NULL', at, id);
     }
 
     return marked;

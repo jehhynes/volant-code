@@ -284,42 +284,41 @@ describe('ConversationService', () => {
     expect(latest()).toMatchObject({ open: 1, carried: [expect.stringMatching(/^reply:/)] });
   });
 
-  it("counts its session's unread replies and status, marks each seen on its own, and tells its own windows", async () => {
+  it("counts its session's unread replies, marks each seen on its own, and tells its own windows", async () => {
     const { view, service, transcript, reply, open, store } = setup();
 
     const mine = open(2);
     const theirs = open(3);
 
     expect(mine.frames[0]).toMatchObject({ type: 'hello', unread: 0 });
-    transcript('D:/w12', 'n2', [reply('a1', 'One.'), reply('a2', 'Two.\n[state]\nDone\nAll green.')]);
+    transcript('D:/w12', 'n2', [reply('a1', 'One.'), reply('a2', 'Two.\n[state]\nDone')]);
     transcript('D:/w3', 'n3', [reply('b1', 'Theirs.')]);
     await service.poll();
 
     expect(mine.frames.filter((frame) => frame.type === 'reply')).toMatchObject([{ reply: { opening: 'One.', unread: true } }, { reply: { opening: 'Two.', unread: true } }]);
     expect(mine.frames.filter((frame) => frame.type === 'reply')[0]!['reply']).not.toHaveProperty('seenAt');
-    expect(mine.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { headline: 'Done', body: 'All green.', unread: true } }]);
-    expect(mine.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 3 });
+    expect(mine.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { headline: 'Done' } }]);
+    expect(mine.frames.filter((frame) => frame.type === 'state')[0]!['state']).not.toHaveProperty('unread');
+    expect(mine.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 2 });
     expect(theirs.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 1 });
 
     const [one, two] = store.conversations.conversation('s2', null, 10).items.map((item) => item.id) as [string, string];
-    const statusId = store.conversations.latestState('s2')!.id;
     const before = { mine: mine.frames.length, theirs: theirs.frames.length };
 
     // Another window's item, an unknown ID, another session and a stale scope mark nothing.
-    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two, store.conversations.conversation('s3', null, 10).items[0]!.id] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
-    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: ['forged'] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two, store.conversations.conversation('s3', null, 10).items[0]!.id] })).toEqual({ status: 403, body: { error: 'That reply is not in the session this page shows.', code: 'out-of-scope' } });
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: ['forged'] })).toEqual({ status: 403, body: { error: 'That reply is not in the session this page shows.', code: 'out-of-scope' } });
     expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's3', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await seenVia(service, { pageKey: theirs.key, scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await seenVia(service, { pageKey: mine.key, scopeGen: 0, sessionId: 's2', ids: [two] })).toEqual({ status: 409, body: { error: "You switched to another session, so that was not done. Try again.", code: 'scope-changed' } });
-    expect(store.conversations.unreadCount('s2')).toBe(3);
+    expect(store.conversations.unreadCount('s2')).toBe(2);
     expect(mine.frames.length).toBe(before.mine);
 
-    // The second reply and the state are seen; the first stays unread.
-    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two, statusId] })).toEqual({ status: 200, body: { unread: 1 } });
+    // The second reply is seen; the first stays unread.
+    expect(await seenVia(service, { pageKey: mine.key, scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 200, body: { unread: 1 } });
     const after = mine.frames.slice(before.mine);
 
     expect(after.filter((frame) => frame.type === 'reply')).toMatchObject([{ reply: { id: two, unread: false } }]);
-    expect(after.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { id: statusId, unread: false } }]);
     expect(after.filter((frame) => frame.type === 'unread')).toMatchObject([{ count: 1 }]);
     expect(theirs.frames.length).toBe(before.theirs);
     expect(store.conversations.reply(one!)?.seenAt).toBeNull();
@@ -332,14 +331,14 @@ describe('ConversationService', () => {
 
     // Any change counts again, as a message that pushes an unread reply past the retention limit.
     store.conversations.markSeen('s2', [one!], NOW);
-    transcript('D:/w12', 'n2', [reply('a1', 'One.'), reply('a2', 'Two.\n[state]\nDone\nAll green.'), JSON.stringify({ type: 'user', uuid: 'u3', timestamp: new Date(NOW).toISOString(), message: { role: 'user', content: 'Next?' } })]);
+    transcript('D:/w12', 'n2', [reply('a1', 'One.'), reply('a2', 'Two.\n[state]\nDone'), JSON.stringify({ type: 'user', uuid: 'u3', timestamp: new Date(NOW).toISOString(), message: { role: 'user', content: 'Next?' } })]);
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 0 });
     store.conversations.updateReply(one!, { seenAt: null });
 
     // A reconnect's hello carries the count and each item's state.
     mine.stream.close();
-    expect(open(2).frames[0]).toMatchObject({ type: 'hello', unread: 1, items: [{ id: one, unread: true }, { id: two, unread: false }, { type: 'message', text: 'Next?' }], state: { unread: false } });
+    expect(open(2).frames[0]).toMatchObject({ type: 'hello', unread: 1, items: [{ id: one, unread: true }, { id: two, unread: false }, { type: 'message', text: 'Next?' }], state: { headline: 'Done' } });
   });
 
   it('reads a live session\'s transcript at once when the server asks before a turn end, and nothing for an unknown session', () => {
@@ -399,17 +398,17 @@ describe('ConversationService', () => {
   it("says hello with the stage before the session's first status, then each window its own session's latest status, once", async () => {
     const { view, service, transcript, reply, open, store } = setup();
 
-    store.conversations.setState({ id: 'stage-s2-1', sessionId: 's2', workItemId: 2, replyId: null, at: NOW - 60_000, headline: 'Reading the inbox code', body: null });
+    store.conversations.setState({ id: 'stage-s2-1', sessionId: 's2', workItemId: 2, replyId: null, at: NOW - 60_000, headline: 'Reading the inbox code' });
 
     const mine = open(2);
     const theirs = open(3);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', state: { id: 'stage-s2-1', sessionId: 's2', at: NOW - 60_000, headline: 'Reading the inbox code', body: null, unread: false } });
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', state: { id: 'stage-s2-1', sessionId: 's2', at: NOW - 60_000, headline: 'Reading the inbox code' } });
     // Item 3 has no state.
     expect(theirs.frames[0]).toMatchObject({ type: 'hello', state: null });
 
     // A new stage reaches the window with the next snapshot, once.
-    store.conversations.setState({ id: 'stage-s2-2', sessionId: 's2', workItemId: 2, replyId: null, at: NOW, headline: 'Writing the fix', body: null });
+    store.conversations.setState({ id: 'stage-s2-2', sessionId: 's2', workItemId: 2, replyId: null, at: NOW, headline: 'Writing the fix' });
     service.sessionsChanged();
     service.sessionsChanged();
     expect(mine.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { headline: 'Writing the fix' } }]);
@@ -419,9 +418,10 @@ describe('ConversationService', () => {
     await service.poll();
     service.sessionsChanged();
 
-    expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { sessionId: 's2', headline: 'Done', body: '- the badge', unread: true } });
+    expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { sessionId: 's2', headline: 'Done' } });
     expect(mine.frames.filter((frame) => frame.type === 'state')).toHaveLength(2);
-    expect(mine.frames.find((frame) => frame.type === 'reply')).toMatchObject({ reply: { opening: 'Fixed.' } });
+    // The lines after the headline are no state: they stay in the reply.
+    expect(mine.frames.find((frame) => frame.type === 'reply')).toMatchObject({ reply: { opening: 'Fixed.\n\n- the badge' } });
     expect(JSON.stringify(mine.frames)).not.toContain('Not yours.');
     expect(theirs.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { sessionId: 's3', headline: 'Not yours.' } }]);
     // The store's work item and reply fields stay in the server.
@@ -432,13 +432,12 @@ describe('ConversationService', () => {
 
     // A reconnect gets the latest state in its hello.
     mine.stream.close();
-    expect(open(2).frames[0]).toMatchObject({ state: { headline: 'Done', body: '- the badge' } });
+    expect(open(2).frames[0]).toMatchObject({ state: { headline: 'Done' } });
 
-    // A state of another session of the work item, or one the migration carried over, is taken for a session with none, never unread.
+    // A state of another session of the work item, or one the migration carried over, is taken for a session with none.
     store.sessions.insertSession({ ...session({ id: 's9', workItemId: 3, cwd: 'D:/w3', state: 'ended', startedAt: NOW - 10 * 60_000 }), currentAt: NOW - 10 * 60_000 } as StoredSession);
-    store.conversations.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session', body: 'Unread there.' });
-    expect(store.conversations.state('other')?.seenAt).toBeNull();
-    expect(service.state({ workItemId: 3, sessionId: 's-new' } as never)).toMatchObject({ id: 'other', headline: 'Earlier session', stale: 'session', unread: false });
+    store.conversations.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session' });
+    expect(service.state({ workItemId: 3, sessionId: 's-new' } as never)).toMatchObject({ id: 'other', headline: 'Earlier session', stale: 'session' });
   });
 
   it('keeps a state current after its turn and session end, and dims it once a newer session starts', async () => {

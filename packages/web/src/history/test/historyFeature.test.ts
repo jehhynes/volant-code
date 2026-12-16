@@ -10,7 +10,7 @@ import { parseRoute } from '../../shell/route.js';
 import { Store } from '../../shell/store.js';
 import { opened as openedSlice } from '../../tabs/tabs.js';
 import { listGroup, showKindPane, showPane } from '../../test/pageFixtures.js';
-import { OWN, ownOnly, pageKey } from '../../test/pageKeys.js';
+import { OWN, ownOnly } from '../../test/pageKeys.js';
 import { listSlice } from '../../list/listSlice.js';
 import { sessionSlice } from '../../conversation/sessionSlice.js';
 import { h } from 'preact';
@@ -20,8 +20,8 @@ const row: PageRow = { workItemId: 1, ticketId: null, title: 'Inbox badge', prio
 const REFRESH_MS = 30_000;
 /** Soon after a list change or a new pinned state, well within the refresh. */
 const SOON_MS = 5_000;
-const pinned = (id: string): StateView => ({ id, sessionId: 's1', at: 0, headline: `State ${id}`, body: null, stale: null, unread: false });
-const entry = (key: string, at: number): HistoryEntry => ({ key, at, category: 'session', icon: 'pulse', text: `State ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, refused: null, stateChange: true, stateId: null, body: null, stage: false });
+const pinned = (id: string): StateView => ({ id, sessionId: 's1', at: 0, headline: `State ${id}`, stale: null });
+const entry = (key: string, at: number): HistoryEntry => ({ key, at, category: 'session', icon: 'pulse', text: `State ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, refused: null, stateChange: true, stateId: null, stage: false });
 /** A ticket's History whose work item's group holds a run of seven state changes, more than a run shows before it collapses. */
 const runView: HistoryView = {
   key: 'gh 77',
@@ -66,7 +66,7 @@ describe('the History feature (historyFeature.ts)', () => {
     list.apply(OWN, { type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
       { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, statesHost },
-      { list, session, connection: { local: () => true, key: () => pageKey('pk') }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
+      { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
     );
     /** A draw that shows History's tab (`history`), or none, with the History pane drawn as the page draws it. */
     const follow = (tab: string | null): void => {
@@ -130,7 +130,7 @@ describe('the History feature (historyFeature.ts)', () => {
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts).toHaveLength(3);
     // The same state again, as the server sends it after a turn.
-    session.apply({ type: 'state', state: { ...pinned('a'), unread: true } });
+    session.apply({ type: 'state', state: { ...pinned('a') } });
     await vi.advanceTimersByTimeAsync(SOON_MS);
     expect(posts).toHaveLength(3);
 
@@ -299,28 +299,5 @@ describe('the History feature (historyFeature.ts)', () => {
     sheet()!.querySelector<HTMLElement>('[data-action="history-all"][data-all="close"]')!.click();
     expect(sheet()).toBeNull();
     expect(pane.querySelector('.hist-group-toggle')?.getAttribute('aria-expanded')).toBe('false');
-  });
-  it("reads a state's local pictures as the conversation reads a reply's, in the pinned state and the States dialog, each opening the picture viewer", async () => {
-    const body = 'Screenshot:\n\n![Before](D:/w/.wip/before.png)\n\n![After](after.png)';
-    const view: HistoryView = { ...runView, sections: [{ ...runView.sections[0]!, entries: [{ ...entry('st', 60_000), category: 'state', stateId: 'r1', body }] }] };
-    const { follow, pane, session, statesHost } = build(() => ({ status: 200, body: { view, categories: [] }, failure: null }));
-    // The server answers a picture's address only while the page still shows the session and folder it names.
-    const address = (path: string) => `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent(path)}&shown=${encodeURIComponent('s1\nD:/w')}`;
-    const pictures = (host: ParentNode) => [...host.querySelectorAll<HTMLImageElement>('img[data-picture]')].map((img) => [img.getAttribute('src'), img.alt, img.dataset['action'], img.parentElement!.classList.contains('broken')]);
-
-    session.apply({ type: 'state', state: { ...pinned('p1'), body } });
-    follow('history');
-    await vi.waitFor(() => expect(pane.querySelector('.hist-state-link')).not.toBeNull());
-    expect(pictures(pane.querySelector('.hist-now-body')!)).toEqual([
-      [address('D:/w/.wip/before.png'), 'Before', 'picture', false],
-      [address('after.png'), 'After', 'picture', false],
-    ]);
-
-    pane.querySelector<HTMLElement>('.hist-state-link')!.click();
-    await vi.waitFor(() => expect(statesHost.querySelector('.hist-state-body')).not.toBeNull());
-    expect(pictures(statesHost.querySelector('.hist-state-body')!)).toEqual([
-      [address('D:/w/.wip/before.png'), 'Before', 'picture', false],
-      [address('after.png'), 'After', 'picture', false],
-    ]);
   });
 });

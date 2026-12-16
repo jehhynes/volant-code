@@ -90,10 +90,7 @@ export interface StateView {
   sessionId: string | null;
   at: number;
   headline: string;
-  body: string | null;
   stale: 'session' | null;
-  /** A state of the scoped session the operator has not seen; never another session's. */
-  unread: boolean;
   /** The writing session's short ID, as History shows it (a Codex thread ID's last 8 characters), and when it ended; null without one. */
   shortId: string | null;
   endedAt: number | null;
@@ -103,15 +100,13 @@ export interface StateView {
 export type ArtifactView = Artifact;
 
 /** `state` as the page shows it, with `shown`, its session's harness view, giving the session's short ID, and its work item's latest session. */
-export function stateView(state: ConversationState, session: Session | null, latestSessionId: string | null, shown: HarnessSessionView | null, own = true): StateView {
+export function stateView(state: ConversationState, session: Session | null, latestSessionId: string | null, shown: HarnessSessionView | null): StateView {
   return {
     id: state.id,
     sessionId: state.sessionId,
     at: state.at,
     headline: state.headline,
-    body: state.body,
     stale: stateStale(state, latestSessionId),
-    unread: own && state.seenAt === null,
     shortId: shown?.displayId ?? null,
     endedAt: session?.endedAt ?? null,
   };
@@ -788,7 +783,6 @@ export class ConversationService {
     if (this.#closed) return;
     if (change.type === 'state') {
       this.#stateChanged(this.deps.pageScopes.showing(sessionId));
-      this.#unreadChanged(sessionId);
       // The list row shows the work item's state.
       this.deps.stateAdded?.();
       return;
@@ -1157,19 +1151,18 @@ export class ConversationService {
 
   /**
    * The state of a window's scope: its current session's latest, else its work item's latest from another session or
-   * the migration, never unread; else null.
+   * the migration; else null.
    */
   state(scope: PageScope): StateView | null {
-    const own = scope.sessionId === null ? null : this.deps.conversations.latestState(scope.sessionId);
-    const latest = own ?? (scope.workItemId === null ? null : this.deps.conversations.workItemState(scope.workItemId));
+    const latest = (scope.sessionId === null ? null : this.deps.conversations.latestState(scope.sessionId)) ?? (scope.workItemId === null ? null : this.deps.conversations.workItemState(scope.workItemId));
 
     const session = latest === null || latest.sessionId === null ? null : this.deps.sessions.session(latest.sessionId);
     const newest = session === null ? null : (this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id ?? null);
 
-    return latest === null ? null : stateView(latest, session, newest, session === null ? null : this.deps.harnessView(session), own !== null);
+    return latest === null ? null : stateView(latest, session, newest, session === null ? null : this.deps.harnessView(session));
   }
 
-  /** Sends each of the windows its state again when it changed: a new or updated state, a mark seen, or a newer session of its work item. */
+  /** Sends each of the windows its state again when it changed: a new or updated state, or a newer session of its work item. */
   #stateChanged(keys: Iterable<string>): void {
     for (const key of keys) {
       const scope = this.deps.pageScopes.scope(key);
@@ -1741,8 +1734,8 @@ export class ConversationService {
   }
 
   /**
-   * `seen`: replies and states of the window's current session that its view showed in a focused window for a
-   * second, each marked seen on its own. Refused with 403 for an ID that is not a reply or state of that session, marking none. The windows showing the session get each marked reply and state again
+   * `seen`: replies of the window's current session that its view showed in a focused window for a second, each marked seen on its own.
+   * Refused with 403 for an ID that is not a reply of that session, marking none. The windows showing the session get each marked reply again
    * and the new unread count. Marking again changes nothing, so a repeated `opId` is safe.
    */
   seen({ sessionId, ids }: Seen): ReplyTo<typeof SEEN> {
@@ -1752,12 +1745,8 @@ export class ConversationService {
       return { status: 403, body: { error: NOT_IN_SESSION, code: REFUSAL.outOfScope } };
     }
 
-    for (const id of marked.replies) {
+    for (const id of marked) {
       this.#changed(sessionId, { type: 'reply', reply: this.deps.conversations.reply(id)! });
-    }
-
-    if (marked.states.length > 0) {
-      this.#stateChanged(this.deps.pageScopes.showing(sessionId));
     }
 
     this.#unreadChanged(sessionId);

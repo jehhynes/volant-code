@@ -74,7 +74,7 @@ describe('the page in use', () => {
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) => {
     shown = (patch['items'] as Array<MessageView | ReplyView> | undefined) ?? [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })];
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: shown, more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch, questions: { ...questionsOf(shown), ...(patch['questions'] as object | undefined) } });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: shown, more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch, questions: { ...questionsOf(shown), ...(patch['questions'] as object | undefined) } });
     await rendered();
   };
   /** A `questions` event for the items of the last `hello`, with what `patch` gives in their place. */

@@ -66,58 +66,9 @@ describe('question cards in replies', () => {
     expect(host.querySelector('.question-card.qc-collapsed .qc-progress')?.textContent).toBe('Question answered');
   });
 
-  it("shows a status's questions on the Status tab as plain Markdown, with no card or fold", () => {
-    const host = document.createElement('div');
-    const state = { id: 'st-r1', sessionId: 's', at: 1, headline: 'Blocked on a choice', body: ending, stale: null, unread: false } as const;
-
-    host.innerHTML = html(renderState(state, 2));
-    expect(host.querySelector('.hist-now-headline')?.textContent).toBe('Blocked on a choice');
-    expect(host.querySelectorAll('.hist-now-body ol > li')).toHaveLength(1);
-    // The body is a Markdown document, typeset as an artifact's (`md-doc`).
-    expect(host.querySelector('.hist-now-body')!.className).toBe('hist-now-body md-doc body');
-    expect(host.querySelector('.question-card')).toBeNull();
-    expect(host.querySelector('.questions-fold')).toBeNull();
-    // A headline alone draws no body.
-    host.innerHTML = html(renderState({ ...state, body: null }, 2));
-    expect(host.querySelector('.hist-now-body')).toBeNull();
-  });
-
-  it('marks an unread status with the unread dot, not a New label, on the Status tab in the strip and the column and in its head', () => {
-    const host = document.createElement('div');
-    const unread = { ...pageState([]), state: { id: 'st-1', sessionId: 's', at: 1, headline: 'Built', body: 'All green.', stale: null, unread: true } };
-    const seen = { ...unread, state: { ...unread.state, unread: false } };
-    const dot = (markup: string, selector: string) => {
-      host.innerHTML = markup;
-      return host.querySelector(selector);
-    };
-
-    const opened = { openArtifactPath: null, now: 0, history: true };
-
-    for (const [markup, tab] of [[html(drawTabs('conversation', unread, false, opened)), '[data-tab="history"]'], [html(drawSideSwitch('console', unread, false, opened)), '[data-side="history"]']] as const) {
-      const shown = dot(markup, `${tab} .unread-dot`);
-
-      expect(shown?.getAttribute('role')).toBe('img');
-      // Between the icon and the label, so page.css draws it on the icon's top-right corner.
-      expect(shown?.previousElementSibling?.className).toBe('codicon codicon-history');
-      expect(shown?.nextElementSibling?.className).toBe('tab-label');
-      expect(shown?.getAttribute('aria-label')).toBe('Unread');
-      expect(shown?.getAttribute('data-tip')).toBe('Unread');
-      expect(host.querySelector(tab)?.textContent).toBe('History');
-    }
-    expect(dot(html(renderState(unread.state, 2)), '.hist-now-head .unread-dot')?.getAttribute('aria-label')).toBe('Unread');
-    expect(host.querySelector('.hist-now-head')?.textContent).not.toContain('New');
-
-    // A seen state has none, nor a closed History, which has no tab.
-    expect(dot(html(drawTabs('conversation', seen, false, opened)), '.unread-dot')).toBeNull();
-    expect(dot(html(drawSideSwitch('console', seen, false, opened)), '.unread-dot')).toBeNull();
-    expect(dot(html(drawTabs('conversation', unread)), '.unread-dot')).toBeNull();
-    expect(dot(html(drawSideSwitch('console', unread)), '.unread-dot')).toBeNull();
-    expect(dot(html(renderState(seen.state, 2)), '.unread-dot')).toBeNull();
-  });
-
   it('labels a current state Now, dims one from an older session as the last state, and says when there is none', () => {
     const host = document.createElement('div');
-    const state = { id: 'st-1', sessionId: 's', at: 1, headline: 'fixing tests', body: null, unread: false } as const;
+    const state = { id: 'st-1', sessionId: 's', at: 1, headline: 'fixing tests' } as const;
     const drawn = (stale: 'session' | null) => {
       host.innerHTML = html(renderState({ ...state, stale }, 2));
       return { label: host.querySelector('.hist-now-label')?.textContent, dim: host.querySelector('.hist-now')!.classList.contains('stale') };

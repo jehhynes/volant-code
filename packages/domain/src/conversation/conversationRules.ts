@@ -16,7 +16,7 @@ export function conversationRules(artifactsDir: string | null, instructions: Har
 The operator reads your replies in Volant Code's conversation view. Put each tag below on a line of its own.
 
 - \`[details]\`: before the part of a reply the operator can skip and still act correctly, such as evidence, how you checked, file lists and background; results, decisions, questions and risks stay above it. Leave it out when nothing can be skipped.
-- \`[state]\`: at the end of a turn that changed where the work stands, then the headline on the next line, then optional Markdown detail; everything after the tag is the state, which the work item list and History show. The headline, also the \`stage\` report's, is an -ing or result phrase of at most 40 characters with no ending punctuation, optionally after a step count, such as \`2/5 fixing tests\` or \`ready for review\`.${view}
+- \`[state]\`: at the end of a turn that changed where the work stands, then the headline on the next line and nothing more; the work item list and History show it. The headline, also the \`stage\` report's, is an -ing or result phrase of at most 40 characters with no ending punctuation, optionally after a step count, such as \`2/5 fixing tests\` or \`ready for review\`.${view}
 
 ### Questions
 Ask with a card only for a real decision between known alternatives that blocks or shapes your work. Ask for a description in a plain sentence, never ask while the operator is mid-thought, and when the choice is low-stakes and easy to undo, act on your recommendation and say what you chose. Ask only in a reply, never in a file: at its end, before any \`[state]\`, at most four questions, in this shape, which the view draws as a card answered one question at a time, often on a phone:

@@ -31,7 +31,7 @@ export interface LocalRoots {
   files?: string[];
   /**
    * The upload folder (`root`), the folder in it the files attached in the page's work item are written to, and the names Volant Code gives
-   * them there: such a file, directly in the folder, may be read, so an attached picture's preview and a reply's or state's picture of it show.
+   * them there: such a file, directly in the folder, may be read, so an attached picture's preview and a reply's picture of it show.
    * Nothing else in the upload folder is read, whatever other root holds it. Outside Windows, `owner` is the user ID both folders must belong to.
    */
   uploads?: { root: string; folder: string; names: RegExp; owner?: number };

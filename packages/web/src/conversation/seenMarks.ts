@@ -1,5 +1,5 @@
 // Seen marks: what the page tells the server the operator sees. While the page is focused and visible, an unread
-// reply or state in view for `SEEN_MS` is reported seen (`seen`). Its timer ends with `signal`.
+// reply in view for `SEEN_MS` is reported seen (`seen`). Its timer ends with `signal`.
 import { SEEN } from '@volant/shared/routes/selectionRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
@@ -9,7 +9,7 @@ import { keyText } from '../connection/environment.js';
 import { useAfterDraw } from '../shell/frame.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** How long an unread reply or state must be visible on a focused page before it counts as seen. */
+/** How long an unread reply must be visible on a focused page before it counts as seen. */
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
 
@@ -118,8 +118,6 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
       hostFocused = focused;
       check();
     },
-    /** A state whose body changed is unread again under the same ID, so it is reported seen again once it shows. */
-    unreadAgain: (id: string): void => void reported.delete(id),
   };
 }
 

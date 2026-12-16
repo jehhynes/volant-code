@@ -26,7 +26,7 @@ function QuestionsFold({ fold, count, open, skipped, children }: { fold: string;
 }
 
 /**
- * A reply's or a state's Markdown when its card draws its questions: questions that end it are left out; questions with text after them stay
+ * A reply's Markdown when its card draws its questions: questions that end it are left out; questions with text after them stay
  * in place, folded into one line that opens them (`QuestionsFold`). `ends` is false for text the details follow, whose questions all fold.
  * `markdown` draws a piece of the text; `skipped` keeps the folds from the keyboard, as in a folded reply's fade.
  */

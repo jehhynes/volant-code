@@ -72,9 +72,10 @@ describe('the page in use', () => {
     panel.querySelectorAll('.reply-fade-text').forEach((glimpse) => glimpse.remove());
     return panel.textContent;
   };
+  const diagram = (source: string) => reply('d1', 3, { opening: `\`\`\`mermaid\n${source}\`\`\`` });
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
     {
-  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
   await rendered();
 };
 
@@ -116,8 +117,7 @@ describe('the page in use', () => {
 
     const { page, source } = start(async () => true);
 
-    await hello(source);
-    await openHistory();
+    await hello(source, { items: [diagram('graph TD; A-->B;\n')] });
     await flush();
     expect(drawn).toEqual(['graph TD; A-->B;\n']);
     expect(root.querySelector('pre.mermaid')!.textContent).toBe('svg');
@@ -151,19 +151,16 @@ describe('the page in use', () => {
     vi.stubGlobal('mermaid', mermaid);
 
     const { page, source } = start(async () => true);
-    const workState = (body: string) => ({ id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body, stale: null, unread: false });
-
-    await hello(source);
-    await openHistory();
+    await hello(source, { items: [diagram('graph TD; A-->B;\n')] });
     await flush();
     expect(drawn).toEqual(['graph TD; A-->B;\n']);
-    source.emit('state', { state: workState('```mermaid\ngraph TD; A-->C;\n```') });
+    source.emit('reply', { reply: diagram('graph TD; A-->C;\n') });
     await rendered();
     await flush();
     expect(drawn).toEqual(['graph TD; A-->B;\n', 'graph TD; A-->C;\n']);
     expect([...root.querySelectorAll('pre.mermaid')].map((node) => node.textContent)).toEqual(['svg of graph TD; A-->C;\n']);
     // The same source again keeps its drawing.
-    source.emit('state', { state: { ...workState('```mermaid\ngraph TD; A-->C;\n```'), at: 6_000 } });
+    source.emit('reply', { reply: { ...diagram('graph TD; A-->C;\n'), at: 6_000 } });
     await rendered();
     await flush();
     expect(drawn).toHaveLength(2);
@@ -1016,13 +1013,12 @@ describe('the page in use', () => {
   });
 
   it('switches tabs, opens artifacts in the page, and draws a Markdown artifact with its pictures from its own folder', async () => {
-    const { page, source, mermaid } = start();
+    const { page, source } = start();
 
     answers['/artifact/'] = { status: 200, body: {}, text: '---\ntitle: Plan\n---\n# Plan\n\n![pic](plan/pic.png) ![up](../x.png)' };
     await hello(source);
     await openHistory();
     expect(root.querySelector('#panel')!.innerHTML).toContain('hist-now');
-    expect(mermaid).toHaveBeenCalled();
     // Each artifact has its own tab, newest first, and no Artifacts tab lists them.
     expect(root.querySelector('[data-tab="artifacts"]')).toBeNull();
     expect([...root.querySelectorAll<HTMLElement>('#head .artifact-tab[data-path]')].map((tab) => tab.dataset['path'])).toHaveLength(2);

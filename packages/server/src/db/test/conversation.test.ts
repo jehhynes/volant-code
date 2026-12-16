@@ -47,7 +47,7 @@ const REPLY_ROW = {
   primaryResponse: 'Done.',
 };
 
-const STATE_ROW = { seq: 3, id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, turnEnded: 1, seenAt: 12 };
+const STATE_ROW = { seq: 3, id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing' };
 
 const message = (id: string, at: number, patch: Partial<ConversationMessage> = {}): Omit<ConversationMessage, 'ord'> => ({
   id, sessionId: 's1', workItemId: 1, at, origin: 'terminal', text: id, transcriptUuid: null, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null, ...patch,
@@ -67,9 +67,9 @@ describe('conversation row decoders', () => {
 
   it('reads a reply, a state, a checkpoint, a dismissal and an artifact without the columns their models lack', () => {
     expect(decodeReply(REPLY_ROW)).toEqual({ ord: 8, id: 'r1', sessionId: 's1', workItemId: 1, at: 12, kind: 'reply', answers: 'm1', opening: 'Done.', source: 'transcript', withdrawn: false, transcriptUuid: 'u1', seenAt: null, primaryResponse: 'Done.' });
-    expect(decodeState(STATE_ROW)).toEqual({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing', body: null, seenAt: 12 });
+    expect(decodeState(STATE_ROW)).toEqual({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 12, headline: 'Fixing' });
     // The page receives states in this key order, as before the decoder.
-    expect(Object.keys(decodeState(STATE_ROW))).toEqual(['id', 'sessionId', 'workItemId', 'replyId', 'at', 'headline', 'body', 'seenAt']);
+    expect(Object.keys(decodeState(STATE_ROW))).toEqual(['id', 'sessionId', 'workItemId', 'replyId', 'at', 'headline']);
     expect(decodeCheckpoint({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: null, lastAt: 9 })).toEqual({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: null, lastAt: 9 });
     expect(decodeDismissal({ replyId: 'r1', slug: 'port-choice', at: 20, afterId: null, reportedIn: 'm1' })).toEqual({ replyId: 'r1', slug: 'port-choice', at: 20, afterId: null, reportedIn: 'm1' });
     expect(decodeArtifact({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5, announcedAt: 6, legacyName: 'chat/notes.md' })).toEqual({ id: 1, path: 'D:/acme/notes.md', title: null, kind: 'doc', at: 5, announcedAt: 6, legacyName: 'chat/notes.md' });
@@ -116,8 +116,8 @@ describe('ConversationQueries', () => {
     conversations.updateMessage('m1', { provisional: false, delivery: 'sent', transcriptUuid: 'u1' });
     conversations.placeLast('m1');
     conversations.setApiMessage('r2', 'api-2', [{ uuid: 'u2', text: 'r2' }]);
-    conversations.setState({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r2', at: 10_001, headline: 'Fixing', body: 'The port.' });
-    conversations.setState({ id: 'st0', sessionId: 's1', workItemId: 1, replyId: null, at: 50, headline: 'Earlier', body: null });
+    conversations.setState({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r2', at: 10_001, headline: 'Fixing' });
+    conversations.setState({ id: 'st0', sessionId: 's1', workItemId: 1, replyId: null, at: 50, headline: 'Earlier' });
     conversations.setCheckpoint({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: 'u2', lastAt: 12 });
 
     expect(conversations.conversation('s1', null, 10).items.map((item) => item.id)).toEqual(['r2', 'm1', 'r1']);
@@ -125,8 +125,7 @@ describe('ConversationQueries', () => {
     expect(conversations.messageByOpId('s1', 'op1')?.id).toBe('m1');
     expect(conversations.replyOfApiMessage('s1', 'api-2')).toEqual({ replyId: 'r2', blocks: [{ uuid: 'u2', text: 'r2' }] });
     expect(conversations.replyBlocks('s1', 5)).toEqual(['r2']);
-    expect(conversations.state('st1')).toMatchObject({ seenAt: null });
-    expect(conversations.state('st0')).toMatchObject({ seenAt: 50 });
+    expect(conversations.state('st1')).toMatchObject({ headline: 'Fixing' });
     expect(conversations.workItemStates(1).map((one) => one.id)).toEqual(['st1', 'st0']);
     expect(conversations.unreadCount('s1')).toBe(2);
     expect(conversations.checkpoint('s1')).toEqual({ sessionId: 's1', transcript: 'D:/acme/s1.jsonl', offset: 40, lastUuid: 'u2', lastAt: 12 });

@@ -56,9 +56,7 @@ export interface StateView {
   readonly sessionId: string | null;
   readonly at: number;
   readonly headline: string;
-  readonly body: string | null;
   readonly stale: 'session' | null;
-  readonly unread: boolean;
   /** The short ID of the session that wrote it, and when that session ended; null without a session or before it has one. */
   readonly shortId?: string | null;
   readonly endedAt?: number | null;
@@ -84,7 +82,7 @@ export const itemSchema: Schema<ItemView> = {
   parse: (value) => ((value as { type?: unknown } | null)?.type === 'reply' ? replySchema.parse(value) : messageSchema.parse(value)),
 };
 
-export const stateSchema = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema, unread: booleanSchema });
+export const stateSchema = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema });
 
 /**
  * A message typed in the composer, or a card's answers, whose text the server writes; `command` for a slash command from the composer's list,

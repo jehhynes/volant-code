@@ -21,35 +21,21 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 /** A line that is only the state tag, kept apart when the screen's wrapped lines are joined. */
 export const isStateLine = (line: string): boolean => STATE_LINE.test(line);
 
-/** A state a reply carries: its headline, for the list row, and its Markdown body, or null. */
-export interface ReplyState {
-  headline: string;
-  body: string | null;
-}
-
 /** Markdown marks at the start of a headline line, which the row would show as text: a heading, a bullet or a quote. */
 const HEADLINE_MARKS = /^(?:#{1,6}\s+|[-*+]\s+|>\s*)+/;
 
-/** A state's text split into its first non-empty line, without leading Markdown marks or bold, and the rest, trimmed; null for empty text. */
-export function stateParts(text: string): ReplyState | null {
-  const trimmed = text.trim();
+/** A headline line without leading Markdown marks or bold, so the row shows the words alone. */
+function headlineOf(line: string): string {
+  const headline = line.trim().replace(HEADLINE_MARKS, '').replace(/(\*\*|__)(.+?)\1/g, '$2').trim();
 
-  if (trimmed === '') {
-    return null;
-  }
-
-  const [first, ...rest] = trimmed.split('\n');
-  // Bold is unwrapped too, so the row shows the words alone.
-  const headline = first!.trim().replace(HEADLINE_MARKS, '').replace(/(\*\*|__)(.+?)\1/g, '$2').trim();
-
-  return { headline: headline === '' ? first!.trim() : headline, body: rest.join('\n').trim() || null };
+  return headline === '' ? line.trim() : headline;
 }
 
 /**
- * Splits a reply's text at its first `[state]` or `[status]` line outside fenced code: the text before it is
- * the reply, the text after it, to the end, the state, or null when it is empty. A tag quoted inline or in a code block is text.
+ * Splits a reply's text at its first `[state]` or `[status]` line outside fenced code: the first non-empty line after it is the state's
+ * headline, or null with none; the rest is the reply. A tag quoted inline or in a code block is text.
  */
-export function splitState(text: string): { reply: string; state: ReplyState | null } {
+export function splitState(text: string): { reply: string; state: string | null } {
   const lines = text.split('\n');
   let fence: string | null = null;
 
@@ -68,7 +54,13 @@ export function splitState(text: string): { reply: string; state: ReplyState | n
     }
 
     if (fence === null && STATE_LINE.test(line)) {
-      return { reply: lines.slice(0, index).join('\n').trim(), state: stateParts(lines.slice(index + 1).join('\n')) };
+      const after = lines.slice(index + 1);
+      const at = after.findIndex((one) => one.trim() !== '');
+      // Only blank lines go from the start of the rest, so a line indented as code stays indented.
+      const rest = at === -1 ? '' : after.slice(at + 1).join('\n').replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+      const parts = [lines.slice(0, index).join('\n').trim(), rest.trim() === '' ? '' : rest];
+
+      return { reply: parts.filter((part) => part !== '').join('\n\n'), state: at === -1 ? null : headlineOf(after[at]!) };
     }
   }
 
@@ -157,10 +149,11 @@ export interface ParsedReply {
   kind: 'reply' | 'aside';
   /** Empty for a reply that is only a state. */
   opening: string;
-  state: ReplyState | null;
+  /** The state's headline. */
+  state: string | null;
   /** The primary response (`splitPrimary`), shown first, which `opening` holds too, without the `[details]` line. Null for an aside or a reply with none. */
   primaryResponse: string | null;
-  /** The artifact tags, which `opening` and `state` leave out, in order. */
+  /** The artifact tags, which `opening` leaves out, in order. */
   artifacts: ArtifactTag[];
 }
 

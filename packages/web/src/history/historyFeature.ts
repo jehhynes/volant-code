@@ -4,11 +4,9 @@ import { createPortal, h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { Post } from '../connection/call.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
-import { keyText, selectedKey } from '../connection/environment.js';
 import type { Answer } from '../connection/request.js';
 import type { SessionSlice } from '../conversation/sessionSlice.js';
 import type { Documents } from '../documents/documents.js';
-import type { ReplyPlace } from '../files/localLinks.js';
 import type { List } from '../list/listFeature.js';
 import type { ListSlice } from '../list/listSlice.js';
 import { tabUrl } from '../tabs/linkTab.js';
@@ -36,7 +34,7 @@ export interface HistoryPorts {
   /** Ends its reads, timers and subscriptions with the page. */
   signal: AbortSignal;
   now(): number;
-  /** The host the States dialog is drawn into, through a portal of the History pane, whose Markdown links and the page's layers it takes. */
+  /** The host the States dialog is drawn into, through a portal of the History pane, whose layers it takes. */
   statesHost: HTMLElement;
 }
 
@@ -46,8 +44,8 @@ export interface HistoryOwners {
   list: Pick<ListSlice, 'row' | 'iconsOf' | 'subscribe'>;
   /** The open work item's scope and the state the page pins; a new pinned state moves the timeline. */
   session: Pick<SessionSlice, 'scope' | 'state' | 'subscribe'>;
-  /** Whether this is this computer's page, which can open a folder in VS Code, and its page key, which a state's pictures are read with. */
-  connection: Pick<ConnectionSlice, 'local' | 'key'>;
+  /** Whether this is this computer's page, which can open a folder in VS Code. */
+  connection: Pick<ConnectionSlice, 'local'>;
   /** The work item opened last (tabs.ts `opened`): each new one starts with History closed. */
   opened: Pick<ReturnType<typeof openedSlice>, 'item' | 'subscribe'>;
   tabs: Pick<TabCommands, 'choose' | 'show' | 'closeTab' | 'showing'>;
@@ -141,23 +139,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
       }
     },
   };
-  let place: ReplyPlace | null = null;
-  /**
-   * Where a state's pictures are read, as the conversation reads its replies' (timelineView.ts): the page key the work item is selected on and the shown session and its
-   * folder, which the server reads them in; the same object while they stay, so a body is not rendered again.
-   */
-  const placeNow = (): ReplyPlace | null => {
-    const scope = session.scope();
-    const key = selectedKey(owners.connection.key(), scope);
-    const next = key === null || scope === null ? null : { key, sessionId: scope.sessionId, cwd: scope.cwd ?? scope.folder };
-
-    if (next === null || place === null || keyText(next.key) !== keyText(place.key) || next.sessionId !== place.sessionId || next.cwd !== place.cwd) {
-      place = next;
-    }
-
-    return place;
-  };
-  const drawn = (): HistoryDrawn => ({ open: history.shown(), head: head(), state: session.state(), now: now(), phone: isPhone(), place: placeNow(), actions });
+  const drawn = (): HistoryDrawn => ({ open: history.shown(), head: head(), state: session.state(), now: now(), phone: isPhone(), actions });
 
   /**
    * The History tab's pane, which keeps its body's place: not while the ticket's History loads, as a body too short for the place would lose it;
@@ -187,7 +169,7 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
       createPortal(shows && offered() ? h(HistoryStates, drawn()) : null, statesHost),
     ];
   };
-  const kind: TabKind = historyKind({ open, unread: () => session.state()?.unread === true, available: () => session.scope()?.workItemId != null, ask: () => openTab() }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
+  const kind: TabKind = historyKind({ open, available: () => session.scope()?.workItemId != null, ask: () => openTab() }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);
 
   /** Opens the open work item's History tab, selects it and gives it the focus. */
   const openTab = (): void => {

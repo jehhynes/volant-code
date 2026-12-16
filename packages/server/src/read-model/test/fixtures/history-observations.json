@@ -54,7 +54,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -73,7 +72,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -95,7 +93,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -126,7 +123,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -157,7 +153,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -188,7 +183,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -219,7 +213,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -250,7 +243,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -267,7 +259,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -284,7 +275,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -301,7 +291,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -318,7 +307,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -338,7 +326,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -368,7 +355,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -429,7 +415,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -448,7 +433,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -470,7 +454,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -487,7 +470,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -518,7 +500,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -549,7 +530,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -566,7 +546,6 @@
               "refused": null,
               "stateChange": true,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -596,7 +575,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -657,7 +635,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -676,7 +653,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -698,7 +674,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -729,7 +704,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -748,7 +722,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -767,7 +740,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -797,7 +769,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -850,7 +821,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -881,7 +851,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -900,7 +869,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -930,7 +898,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -997,7 +964,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -1014,7 +980,6 @@
               "refused": "The claim changed; the release was not applied.",
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -1041,7 +1006,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             },
             {
@@ -1058,7 +1022,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -1108,7 +1071,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]
@@ -1138,7 +1100,6 @@
               "refused": null,
               "stateChange": false,
               "stateId": null,
-              "body": null,
               "stage": false
             }
           ]

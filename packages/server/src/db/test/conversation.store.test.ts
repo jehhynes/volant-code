@@ -143,7 +143,7 @@ describe('conversation store', () => {
   it("keeps a session's statuses in the order read, updates one in place and keeps the newest CONVERSATION_RETENTION", () => {
     const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
-    const state = (id: string, sessionId = 's1', body: string | null = id) => store.conversations.setState({ id, sessionId, workItemId: 1, replyId: `r-${id}`, at: 10, headline: `h-${id}`, body });
+    const state = (id: string, sessionId = 's1', headline = `h-${id}`) => store.conversations.setState({ id, sessionId, workItemId: 1, replyId: `r-${id}`, at: 10, headline });
 
     expect(store.conversations.latestState('s1')).toBeNull();
     state('a');
@@ -151,9 +151,9 @@ describe('conversation store', () => {
     state('other', 's2');
     state('c');
     // A later line of the same reply updates its state and keeps its place.
-    state('a', 's1', 'a, longer');
+    state('a', 's1', 'h-a, longer');
 
-    expect(store.conversations.state('a')).toEqual({ id: 'a', sessionId: 's1', workItemId: 1, replyId: 'r-a', at: 10, headline: 'h-a', body: 'a, longer', seenAt: null });
+    expect(store.conversations.state('a')).toEqual({ id: 'a', sessionId: 's1', workItemId: 1, replyId: 'r-a', at: 10, headline: 'h-a, longer' });
     expect(store.conversations.latestState('s1')?.id).toBe('c');
     expect(store.conversations.workItemState(1)?.id).toBe('c');
     expect(store.conversations.workItemState(2)).toBeNull();
@@ -287,13 +287,13 @@ describe('conversation store', () => {
     store.conversations.addReply(reply('r1', 1, { workItemId: item.id }));
     store.conversations.addMessage({ id: 'm1', sessionId: 's1', workItemId: item.id, at: 1, origin: 'terminal', text: 'x', transcriptUuid: null, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
     store.conversations.setCheckpoint({ sessionId: 's1', transcript: 'a', offset: 1, lastUuid: null, lastAt: null });
-    store.conversations.setState({ id: 'st1', sessionId: 's1', workItemId: item.id, replyId: 'r1', at: 1, headline: 'x', body: null });
-    store.conversations.setState({ id: 'stage-1', sessionId: null, workItemId: item.id, replyId: null, at: 1, headline: 'x', body: null });
+    store.conversations.setState({ id: 'st1', sessionId: 's1', workItemId: item.id, replyId: 'r1', at: 1, headline: 'x' });
+    store.conversations.setState({ id: 'stage-1', sessionId: null, workItemId: item.id, replyId: null, at: 1, headline: 'x' });
     // A ticket has one work item that is not done.
     store.work.updateWorkItem(item.id, { status: 'done', doneAt: 1, doneReason: 'operator' });
     const other = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 0 } as never);
     store.sessions.insertSession({ id: 's9', workItemId: other.id, kind: 'task', harness: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state: 'running', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [] });
-    store.conversations.setState({ id: 'st2', sessionId: 's9', workItemId: other.id, replyId: 'r9', at: 1, headline: 'y', body: null });
+    store.conversations.setState({ id: 'st2', sessionId: 's9', workItemId: other.id, replyId: 'r9', at: 1, headline: 'y' });
     store.deleteWorkItem(item.id);
 
     expect(store.conversations.conversation('s1', null, 10).items).toEqual([]);
@@ -334,7 +334,7 @@ describe('conversation store', () => {
     expect(store.conversations.openMessages()).toHaveLength(3);
   });
 
-  it('counts unread replies the timeline shows and the latest status, and marks each seen on its own', () => {
+  it('counts unread replies the timeline shows and marks each seen on its own', () => {
     const store = migrated.open();
     storeOwners(store, [1, 2], { s1: 1, s2: 2, s9: 2 });
 
@@ -350,43 +350,22 @@ describe('conversation store', () => {
     expect(store.conversations.unreadCount('s1')).toBe(4);
     expect(store.conversations.reply('r1')?.seenAt).toBeNull();
 
-    // Only the latest state counts; one that a newer state replaced no longer shows.
-    store.conversations.setState({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 1, headline: 'one', body: 'one' });
-    store.conversations.setState({ id: 'st2', sessionId: 's1', workItemId: 1, replyId: 'r2', at: 2, headline: 'two', body: 'two' });
-    expect(store.conversations.unreadCount('s1')).toBe(5);
-
     // Marking one leaves the earlier ones unread, and a second mark keeps the first time.
-    expect(store.conversations.markSeen('s1', ['r2', 'st2', 'r2'], 50)).toEqual({ replies: ['r2'], states: ['st2'] });
+    expect(store.conversations.markSeen('s1', ['r2', 'r2'], 50)).toEqual(['r2']);
     expect(store.conversations.reply('r2')?.seenAt).toBe(50);
     expect(store.conversations.reply('r1')?.seenAt).toBeNull();
-    expect(store.conversations.state('st2')?.seenAt).toBe(50);
     expect(store.conversations.unreadCount('s1')).toBe(3);
-    expect(store.conversations.markSeen('s1', ['r2'], 60)).toEqual({ replies: [], states: [] });
+    expect(store.conversations.markSeen('s1', ['r2'], 60)).toEqual([]);
     expect(store.conversations.reply('r2')?.seenAt).toBe(50);
-    // A later line that changes only the headline keeps the state seen; one that changes the body marks it unread again.
-    store.conversations.setState({ id: 'st2', sessionId: 's1', workItemId: 1, replyId: 'r2', at: 2, headline: 'two, longer', body: 'two' });
-    expect(store.conversations.state('st2')).toMatchObject({ headline: 'two, longer', seenAt: 50 });
-    store.conversations.setState({ id: 'st2', sessionId: 's1', workItemId: 1, replyId: 'r2', at: 2, headline: 'two, longer', body: 'two, more' });
-    expect(store.conversations.state('st2')?.seenAt).toBeNull();
-    // Nor does a headline-only line clear a body still unread.
-    store.conversations.setState({ id: 'st2', sessionId: 's1', workItemId: 1, replyId: 'r2', at: 2, headline: 'two, again', body: 'two, more' });
-    expect(store.conversations.state('st2')?.seenAt).toBeNull();
-    expect(store.conversations.unreadCount('s1')).toBe(4);
-    store.conversations.markSeen('s1', ['st2'], 55);
 
-    // A new state is unread only with a body unlike the latest one's: a headline alone, as from a stage report, or the same body is stored seen.
-    store.conversations.setState({ id: 'st3', sessionId: 's1', workItemId: 1, replyId: null, at: 3, headline: 'three', body: null });
-    store.conversations.setState({ id: 'st4', sessionId: 's1', workItemId: 1, replyId: 'r4', at: 4, headline: 'four', body: null });
-    expect(store.conversations.state('st3')?.seenAt).toBe(3);
-    store.conversations.setState({ id: 'st5', sessionId: 's1', workItemId: 1, replyId: 'r5', at: 5, headline: 'five', body: 'two, more' });
-    expect(store.conversations.state('st5')?.seenAt).toBe(5);
-    expect(store.conversations.unreadCount('s1')).toBe(3);
-
+    // A state is no reply, so it marks nothing.
+    store.conversations.setState({ id: 'st1', sessionId: 's1', workItemId: 1, replyId: 'r1', at: 1, headline: 'one' });
+    expect(store.conversations.markSeen('s1', ['r1', 'st1'], 70)).toBeNull();
     // Another session's item, or an unknown ID, marks nothing.
     expect(store.conversations.markSeen('s1', ['r1', 'theirs'], 70)).toBeNull();
     expect(store.conversations.markSeen('s1', ['r1', 'nope'], 70)).toBeNull();
     expect(store.conversations.reply('r1')?.seenAt).toBeNull();
-    expect(store.conversations.markSeen('s1', [], 70)).toEqual({ replies: [], states: [] });
+    expect(store.conversations.markSeen('s1', [], 70)).toEqual([]);
     expect(store.conversations.unreadCount('nobody')).toBe(0);
   });
 
@@ -418,6 +397,6 @@ describe('conversation store', () => {
     old.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`);
     old.close();
     // The refusal is the one Store.open gives (store.test.ts).
-    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 138, and this build needs version 137\. A newer build wrote it/);
+    expect(() => Store.openReadOnly(path)).toThrow(/^The database is schema version 139, and this build needs version 138\. A newer build wrote it/);
   });
 });

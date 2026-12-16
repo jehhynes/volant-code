@@ -99,8 +99,8 @@ export function inTranscript(item: ({ type: 'message'; provisional: boolean } | 
 }
 
 /**
- * A state a session set: the part of a reply after its `[state]` line, read from the transcript only, one per reply, so
- * a later line of the same reply updates it in place; or a `stage` report, which sets a headline alone. The newest is the session's state.
+ * A state a session set: the headline after a reply's `[state]` line, read from the transcript only, one per reply, so
+ * a later line of the same reply updates it in place; or a `stage` report's. The newest is the session's state.
  */
 export interface ConversationState {
   id: string;
@@ -110,12 +110,8 @@ export interface ConversationState {
   /** The reply it was written in; null for a `stage` report. */
   replyId: string | null;
   at: number;
-  /** The first line, which the list row shows. */
+  /** What the list row and History show. */
   headline: string;
-  /** The Markdown after the headline, or null. */
-  body: string | null;
-  /** When the operator saw it on the History tab; null while unread. Only the latest state counts as unread. */
-  seenAt: number | null;
 }
 
 /**

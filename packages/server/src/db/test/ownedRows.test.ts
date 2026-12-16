@@ -204,8 +204,8 @@ describe('rows a work item owns', () => {
 
     store.conversations.addMessage({ id: 'm9', sessionId: 'z1', workItemId: 1, at: 9, origin: 'terminal', text: 'Late', transcriptUuid: null, provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null });
     store.conversations.addReply({ id: 'r9', sessionId: 'z1', workItemId: 1, at: 9, kind: 'reply', answers: null, opening: 'Late.', source: 'transcript', withdrawn: false, transcriptUuid: null });
-    store.conversations.setState({ id: 'st9', sessionId: 'z1', workItemId: 1, replyId: null, at: 9, headline: 'Late', body: null });
-    store.conversations.setState({ id: 'stage-9', sessionId: null, workItemId: 1, replyId: null, at: 9, headline: 'Late', body: null });
+    store.conversations.setState({ id: 'st9', sessionId: 'z1', workItemId: 1, replyId: null, at: 9, headline: 'Late' });
+    store.conversations.setState({ id: 'stage-9', sessionId: null, workItemId: 1, replyId: null, at: 9, headline: 'Late' });
     store.conversations.setCheckpoint({ sessionId: 'z1', transcript: 'D:/t/z1.jsonl', offset: 30, lastUuid: null, lastAt: null });
     store.conversations.setQuestionCarry('z1', [{ key: 'reply:r1#port' }]);
     store.conversations.addDismissal('z1', 'r1', 'port', 9);

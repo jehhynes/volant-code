@@ -69,8 +69,6 @@ export interface Entry {
   stateChange: boolean;
   /** For a `state` entry, the state it shows: a reply's, or the one a stage report stored; null otherwise. */
   stateId: string | null;
-  /** A reply state's Markdown body; null for a headline alone and for other entries. */
-  body: string | null;
   /** A stage report's state, whose entry comes from the activity log. */
   stage: boolean;
 }
@@ -444,7 +442,6 @@ class Builder {
       refused: event.refused,
       stateChange: false,
       stateId: null,
-      body: null,
       stage: false,
     };
     const skip = new Set<string>();
@@ -777,7 +774,6 @@ function withStates(entries: Entry[], states: readonly ConversationState[], buil
         refused: null,
         stateChange: false,
         stateId: state.id,
-        body: state.body,
         stage: false,
       }),
     );

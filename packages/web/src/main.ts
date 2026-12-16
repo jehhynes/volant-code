@@ -88,7 +88,7 @@ export function loadDiff(): Promise<DiffModule | null> {
   );
 }
 
-/** Loads Mermaid from the server once, for diagrams in replies, states and artifacts; false when the server has none. */
+/** Loads Mermaid from the server once, for diagrams in replies and artifacts; false when the server has none. */
 export function loadMermaid(): Promise<boolean> {
   return new Promise((resolve) => {
     const script = document.createElement('script');

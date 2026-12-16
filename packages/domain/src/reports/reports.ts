@@ -85,7 +85,7 @@ export type ReportRecords<R extends keyof ReportReads = keyof ReportReads> = {
 
 /** What a report transition writes. */
 export interface ReportChanges {
-  state?: Omit<ConversationState, 'seenAt'>;
+  state?: ConversationState;
   worktree?: Omit<Worktree, 'id'>;
   link?: Omit<Link, 'id'>;
   /** The work item's new playbook. */
@@ -192,11 +192,11 @@ const stage = reportTool({
   offer: 'always',
   contract: "- `stage <headline>`, when you start a new phase of the work: it sets your state's headline, written as the `[state]` rule says.",
   reads: ['latest'],
-  // The alias of a `[state]` headline, stored seen, with no body.
+  // The alias of a `[state]` headline.
   apply: ({ session, latest }, input, now) => {
     const headline = input.stage.trim();
 
-    return { changes: latest === null || headline === '' ? {} : { state: { id: `stage-${session.id}-${now}`, sessionId: session.id, workItemId: latest.id, replyId: null, at: now, headline, body: null } } };
+    return { changes: latest === null || headline === '' ? {} : { state: { id: `stage-${session.id}-${now}`, sessionId: session.id, workItemId: latest.id, replyId: null, at: now, headline } } };
   },
   history: (detail) => ({ state: true, icon: 'pulse', text: str(detail['stage']).trim(), says: ['stage'] }),
 });

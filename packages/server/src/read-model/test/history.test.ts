@@ -637,20 +637,20 @@ describe('History model', () => {
   it('adds reply states to their work item, names the state a stage report stored, and keeps a state before a log event at the same time', () => {
     const run = approvedRun();
     const stageAt = T0 + 4 * MINUTE;
-    const reply = { sessionId: 's1', workItemId: 1, at: stageAt, headline: 'Reading the code', body: 'Found **two** callers.' };
+    const reply = { sessionId: 's1', workItemId: 1, at: stageAt, headline: 'Reading the code' };
 
     run.store.conversations.setState({ id: 'r-1', replyId: 'reply-1', ...reply });
-    run.store.conversations.setState({ id: 'r-2', replyId: 'reply-2', ...reply, at: stageAt + MINUTE, headline: 'Headline only', body: null });
+    run.store.conversations.setState({ id: 'r-2', replyId: 'reply-2', ...reply, at: stageAt + MINUTE, headline: 'Later' });
     // A refused stage report stored no state.
     run.send({ type: 'report', sessionId: 'missing', report: { kind: 'stage', stage: 'refused stage' } });
 
     const entries = historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries;
     const states = entries.filter((entry) => entry.category === 'state');
 
-    expect(states.map((entry) => [entry.text, entry.stateId, entry.body, entry.stage])).toEqual([
-      ['Reading the code', 'r-1', 'Found **two** callers.', false],
-      ['researching', `stage-s1-${stageAt}`, null, true],
-      ['Headline only', 'r-2', null, false],
+    expect(states.map((entry) => [entry.text, entry.stateId, entry.stage])).toEqual([
+      ['Reading the code', 'r-1', false],
+      ['researching', `stage-s1-${stageAt}`, true],
+      ['Later', 'r-2', false],
     ]);
     expect(states[0]).toMatchObject({ key: 'state:r-1', shortId: 'abc12345', icon: 'pulse', links: [] });
     // Oldest first: the reply state written at the stage report's time comes before the report's log entry.

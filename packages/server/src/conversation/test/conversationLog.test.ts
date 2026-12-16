@@ -91,7 +91,9 @@ describe('ConversationLog native entries', () => {
     expect(store.conversations.latestState('s1')).toBeNull();
 
     log.publish({ ...copy, text: 'Fixed.\n\n[state]\n## Where it stands\n- All green.', at: 100, via: 'transcript', replaces: reply });
-    expect(store.conversations.latestState('s1')).toMatchObject({ id: `st-${reply}`, replyId: reply, at: 100, headline: 'Where it stands', body: '- All green.' });
+    expect(store.conversations.latestState('s1')).toEqual({ id: `st-${reply}`, sessionId: 's1', workItemId: 1, replyId: reply, at: 100, headline: 'Where it stands' });
+    // The lines after the headline are no state: they stay in the reply.
+    expect(store.conversations.reply(reply)).toMatchObject({ opening: 'Fixed.\n\n- All green.' });
     expect(changes.filter((change) => change.type === 'state')).toHaveLength(1);
 
     const only = log.publish({ ...copy, text: '[state]\nNext: ship it.', at: 200, via: 'transcript' });
@@ -108,12 +110,15 @@ describe('ConversationLog native entries', () => {
     const log = new ConversationLog('s1', 1, { store: store.conversations, now: () => 1000, newId: () => String(++id), log: () => {}, onChange: (change) => changes.push(change) });
     const copy = { answers: null, transcriptUuid: 'a1', via: 'transcript' as const, at: 1 };
 
-    const reply = log.publish({ ...copy, text: 'Done.\n[state]\nFirst part.' });
-    log.publish({ ...copy, text: 'Done.\n[state]\nFirst part.\n\nSecond part.', replaces: reply, transcriptUuid: null, move: false });
+    const reply = log.publish({ ...copy, text: 'Done.\n[state]\nFixing' });
+    log.publish({ ...copy, text: 'Done.\n[state]\nFixing tests', replaces: reply, transcriptUuid: null, move: false });
+    // A line after the headline joins the reply, not the state.
+    log.publish({ ...copy, text: 'Done.\n[state]\nFixing tests\n\nSecond part.', replaces: reply, transcriptUuid: null, move: false });
 
     const states = changes.flatMap((change) => (change.type === 'state' ? [change.state] : []));
 
-    expect(states.map((state) => [state.headline, state.body])).toEqual([['First part.', null], ['First part.', 'Second part.']]);
+    expect(states.map((state) => state.headline)).toEqual(['Fixing', 'Fixing tests']);
+    expect(store.conversations.reply(reply)).toMatchObject({ opening: 'Done.\n\nSecond part.' });
     expect(new Set(states.map((state) => state.id)).size).toBe(1);
     expect(store.conversations.workItemStates(1)).toHaveLength(1);
     store.close();

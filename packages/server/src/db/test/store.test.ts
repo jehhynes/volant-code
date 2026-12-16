@@ -517,7 +517,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('migrates a database at version 135, clearing the "default" an older build stored for the harness\'s own model', () => {
+  it('migrates a database at version 135, clearing the "default" an older build stored for the harness\'s own model, and keeps a state\'s headline without its body', () => {
     const path = join(dir, 'volant.db');
     const store = Store.open(path);
     const ticket = store.work.insertTicket({ project: 'p', source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
@@ -533,12 +533,17 @@ describe('Store', () => {
     raw.exec(`UPDATE sessions SET requested = '"default"', launched = NULL WHERE id = 's1';
       UPDATE workItems SET model = '"default"', startChoice = '{"harness":"claude","model":"default","effort":"high"}' WHERE id = ${id};
       DROP TABLE changeIntents;
+      ALTER TABLE states ADD COLUMN body TEXT;
+      ALTER TABLE states ADD COLUMN turnEnded INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE states ADD COLUMN seenAt INTEGER;
+      INSERT INTO states (id, sessionId, workItemId, replyId, at, headline, body, seenAt) VALUES ('st1', 's1', ${id}, 'r1', 5, 'Fixing tests', '- one\n- two', NULL);
       PRAGMA user_version = 135;`);
     raw.close();
 
     const reopened = Store.open(path);
     expect(version(path)).toBe(SCHEMA_VERSION);
     expect(reopened.sessions.session('s1')).toMatchObject({ requested: null, launched: null });
+    expect(reopened.conversations.state('st1')).toEqual({ id: 'st1', sessionId: 's1', workItemId: id, replyId: 'r1', at: 5, headline: 'Fixing tests' });
     expect(reopened.work.workItem(id)).toMatchObject({ model: null, startChoice: { harness: 'claude', effort: 'high' } });
     expect(reopened.work.workItem(id)!.startChoice).not.toHaveProperty('model');
     // Any other model stays as it was.
@@ -579,7 +584,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 137. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 138. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -595,8 +600,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 137. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [138, 'The database is schema version 138, and this build needs version 137. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 138. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [139, 'The database is schema version 139, and this build needs version 138. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -618,17 +623,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 137\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 138\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-137 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-138 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 137, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 138, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

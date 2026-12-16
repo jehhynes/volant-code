@@ -38,7 +38,6 @@ export interface HistoryEntry {
   readonly stateChange: boolean;
   /** For a `state` entry, the state it shows; null otherwise. */
   readonly stateId: string | null;
-  readonly body: string | null;
   /** A stage report's state, drawn from the activity log. */
   readonly stage: boolean;
 }
@@ -82,7 +81,6 @@ const entry = viewOf<HistoryEntry>({
   text: stringSchema,
   lines: arrayOf(stringSchema),
   links: arrayOf(link),
-  body: optionalText,
   detail: optionalText,
   refused: optionalText,
   shortId: optionalText,

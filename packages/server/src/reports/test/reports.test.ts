@@ -52,7 +52,7 @@ Run \`node "C:/h/server.js" report <command> s-1 <arguments>\`, where \`<command
 
   it('set a stage as the latest session state, and change nothing for a blank stage or a superseded session', () => {
     expect(transition('stage')(RECORDS, { stage: ' Fixing tests ' }, 1000)).toEqual({
-      changes: { state: { id: 'stage-s1-1000', sessionId: 's1', workItemId: 3, replyId: null, at: 1000, headline: 'Fixing tests', body: null } },
+      changes: { state: { id: 'stage-s1-1000', sessionId: 's1', workItemId: 3, replyId: null, at: 1000, headline: 'Fixing tests' } },
     });
     expect(transition('stage')(RECORDS, { stage: '  ' }, 1000)).toEqual({ changes: {} });
     expect(transition('stage')(SUPERSEDED, { stage: 'Fixing tests' }, 1000)).toEqual({ changes: {} });

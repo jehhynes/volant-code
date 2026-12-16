@@ -17,7 +17,7 @@ export interface ConsoleStripInput {
 /** Console, last, while the session has one and its tab is open; while closed, a row in More that opens it again. */
 export function consoleStrip(input: ConsoleStripInput): StripKind {
   return {
-    tabs: (context) => (input.available() && !input.closed() ? [closableTab('console', 'Console', 'terminal', context, FIT_REST, false, input.close)] : []),
+    tabs: (context) => (input.available() && !input.closed() ? [closableTab('console', 'Console', 'terminal', context, FIT_REST, input.close)] : []),
     more: () => (input.available() && input.closed() ? [{ unread: false, leads: true as const, tab: 'console', row: () => <MenuRow note="" action="open-console" icon="terminal" label="Console" onClick={input.reopen} /> }] : []),
   };
 }

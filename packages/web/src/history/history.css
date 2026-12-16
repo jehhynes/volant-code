@@ -133,14 +133,9 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
 .hist-now-top { display: grid; grid-template-columns: var(--hist-time) 24px minmax(0, 1fr); column-gap: var(--hist-gap); align-items: center;
   & time { text-align: right; white-space: nowrap; font-size: var(--vc-text-secondary); font-weight: var(--vc-weight-strong); color: var(--vc-link); font-variant-numeric: tabular-nums; }
 }
-.hist-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); min-width: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);
-  & .unread-dot { margin-left: auto; }
-}
+.hist-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); min-width: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .hist-now-label { font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.06em; text-transform: uppercase; color: var(--vc-link); }
 .hist-now-headline { margin: calc(var(--vc-space) * 2.5) 0 calc(var(--vc-space) * 1.5); padding-left: calc(var(--vc-space) * 4); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
-.hist-now-body { padding-left: calc(var(--vc-space) * 4); }
-.hist-now-body.md-doc > :first-child, .hist-state-body.md-doc > :first-child { margin-top: 0; }
-.hist-now-body.md-doc > :last-child, .hist-state-body.md-doc > :last-child { margin-bottom: 0; }
 .hist-now-foot { padding: calc(var(--vc-space) * 2.5) 0 0 calc(var(--vc-space) * 4); }
 .hist-now-earlier { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: var(--vc-target, calc(var(--vc-space) * 7)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); font: inherit; font-size: var(--vc-text-secondary); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
@@ -160,12 +155,11 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   & .hist-tag { margin-left: 0; }
 }
 .hist-state-headline { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2.5); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.35; overflow-wrap: anywhere; }
-.hist-state-none { margin: 0; color: var(--vc-muted); }
 .hist-now-none { margin: 0; color: var(--vc-muted); }
 .hist-now.stale .hist-now-card, .hist-now.empty .hist-now-card { border-color: var(--vc-raised-border, transparent); background: var(--vc-raised); }
 .hist-now.stale .hist-dot, .hist-now.empty .hist-dot { background: var(--hist-bg); color: var(--vc-muted); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vc-foreground) 22%, transparent); }
 .hist-now.stale .hist-now-top time, .hist-now.stale .hist-now-label { color: var(--vc-muted); }
-.hist-now.stale .hist-now-headline, .hist-now.stale .hist-now-body { color: var(--vc-muted); }
+.hist-now.stale .hist-now-headline { color: var(--vc-muted); }
 /* A narrow pane, a phone's or a narrow column: a narrower time column, the bar's heading on its own line. */
 @container (max-width: 560px) {
   .hist-body { --hist-time: 52px; --hist-gap: 8px; --hist-rail: 69px; padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 3.5) calc(var(--vc-space) * 12 + var(--vc-end)); }
@@ -174,7 +168,7 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   .hist-tl-title { flex-basis: 100%; }
   .hist-head-links { margin-left: calc(-1 * var(--vc-space) * 1.5); }
   .hist-now-card { padding-right: calc(var(--vc-space) * 3); }
-  .hist-now-headline, .hist-now-body, .hist-now-foot { padding-left: calc(var(--vc-space) * 3); }
+  .hist-now-headline, .hist-now-foot { padding-left: calc(var(--vc-space) * 3); }
   .hist-day { padding-left: calc(var(--hist-rail) + var(--vc-space) * 3); }
 }
 /* On a touch screen the filter, Filters, Earlier states and the States dialog's controls are 44 px targets. The links,

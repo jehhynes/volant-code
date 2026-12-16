@@ -80,7 +80,7 @@ describe('the page in use', () => {
   };
   const hello = async (source: FakeSource, patch: Record<string, unknown> = {}) =>
     {
-  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, ...patch });
+  source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side' })])], scope, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', stale: null }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: HARNESSES }, ...patch });
   await rendered();
 };
 
@@ -198,42 +198,6 @@ describe('the page in use', () => {
     await hostFocus('chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
     await hostFocus('chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije');
     expect(posts.find((post) => post.url.endsWith('/seen'))?.body).toMatchObject({ sessionId: 's', ids: ['r1'] });
-    page.close();
-  });
-
-  it('marks a state seen on History, and again when its body changes under the same ID', async () => {
-    vi.useFakeTimers();
-
-    let now = 10_000;
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
-      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
-    });
-    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
-    const seenState = () => posts.filter((post) => post.url.endsWith('/seen') && (post.body['ids'] as string[]).includes('st-r1')).length;
-
-    await hello(FakeSource.last!);
-    await openHistory();
-    now += 1_100;
-    await vi.advanceTimersByTimeAsync(300);
-    await rendered();
-    expect(seenState()).toBe(1);
-    // Seen, it is not reported again while it stays as it was.
-    FakeSource.last!.emit('state', { state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: 'Same.', stale: null, unread: false } });
-    await rendered();
-    now += 1_100;
-    await vi.advanceTimersByTimeAsync(300);
-    await rendered();
-    expect(seenState()).toBe(1);
-    // A changed body marks it unread again, and it is reported once more.
-    FakeSource.last!.emit('state', { state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: 'More.', stale: null, unread: true } });
-    await rendered();
-    await vi.advanceTimersByTimeAsync(300);
-    await rendered();
-    now += 1_100;
-    await vi.advanceTimersByTimeAsync(300);
-    await rendered();
-    expect(seenState()).toBe(2);
     page.close();
   });
 

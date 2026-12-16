@@ -39,7 +39,7 @@ const CATEGORIES: HistoryCategory[] = [
   { key: 'session', label: 'Sessions', icon: 'terminal' },
   { key: 'ticket', label: 'Ticket', icon: 'issues' },
 ];
-const entry = (key: string, at: number, patch: Partial<HistoryEntry> = {}): HistoryEntry => ({ key, at, category: 'you', icon: 'play', text: `Entry ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, refused: null, stateChange: false, stateId: null, body: null, stage: false, ...patch });
+const entry = (key: string, at: number, patch: Partial<HistoryEntry> = {}): HistoryEntry => ({ key, at, category: 'you', icon: 'play', text: `Entry ${key}`, lines: [], detail: null, shortId: null, links: [], tone: null, refused: null, stateChange: false, stateId: null, stage: false, ...patch });
 const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
   key: 'gh 77',
   title: 'Inbox <badge>',
@@ -72,7 +72,7 @@ const view = (patch: Partial<HistoryView> = {}): HistoryView => ({
 const open = (patch: Partial<HistoryOpen> = {}): HistoryOpen => ({ ticketId: 77, key: 'gh 77', view: view(), categories: CATEGORIES, error: null, ui: { ...EMPTY_HISTORY_UI }, ...patch });
 
 const HEAD: HistoryHead = { key: 'gh 77', title: 'Inbox badge from the row', sourceKind: 'github', sourceIcon: GITHUB_ICON, playbook: 'dev:build', status: 'Running', needsYou: null, workItemId: 1, sessionId: 's1' };
-const pinned = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's1', at: T0 - 4 * MINUTE, headline: '2/5 fixing tests', body: 'Two **left**.', stale: null, unread: true, shortId: 'abc12345', endedAt: null, ...patch });
+const pinned = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's1', at: T0 - 4 * MINUTE, headline: '2/5 fixing tests', stale: null, shortId: 'abc12345', endedAt: null, ...patch });
 const draw = (o: HistoryOpen | null, state: StateView | null = null, head: Partial<HistoryHead> = {}, now = T0 + 25 * 60 * MINUTE, local = true): HTMLElement => {
   const root = document.createElement('div');
 
@@ -143,36 +143,33 @@ describe("the page's History", () => {
     expect(root.querySelector('.hist-now')?.closest('.hist-group')?.getAttribute('data-section')).toBe('w1');
   });
 
-  it('pins the state at the head of the open work item\'s timeline: Now, as of the last turn, the last state, or another session\'s, unread only while its own', () => {
+  it('pins the state at the head of the open work item\'s timeline: Now, as of the last turn, the last state, or another session\'s', () => {
     let root = draw(open(), pinned(), {}, T0);
     const now = root.querySelector('.hist-now')!;
 
     expect(now.closest('[data-section]')?.getAttribute('data-section')).toBe('w1');
     expect(now.parentElement!.firstElementChild).toBe(now);
-    expect(now.getAttribute('data-unread')).toBe('st-1');
-    expect(root.querySelectorAll('[data-unread]')).toHaveLength(1);
+    // A state is its headline alone, never unread.
+    expect(root.querySelectorAll('[data-unread], .unread-dot')).toHaveLength(0);
     expect(now.querySelector('.hist-now-label')?.textContent).toBe('Now');
     expect(now.querySelector('.hist-now-sub')?.textContent).toBe('State from session abc12345 · 4 min ago');
     expect(now.querySelector('h3')?.textContent).toBe('2/5 fixing tests');
-    expect(now.querySelector('.hist-now-body strong')?.textContent).toBe('left');
-    expect(now.querySelector('.unread-dot')).not.toBeNull();
-    root = draw(open(), pinned({ stale: 'session', unread: false, endedAt: new Date(2026, 9, 7, 9, 30).getTime() }), {}, T0);
+    root = draw(open(), pinned({ stale: 'session', endedAt: new Date(2026, 9, 7, 9, 30).getTime() }), {}, T0);
     expect(root.querySelector('.hist-now')?.className).toBe('hist-now stale');
     expect(root.querySelector('.hist-now-label')?.textContent).toBe('Last state');
-    expect(root.querySelector('[data-unread]')).toBeNull();
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('Session abc12345 ended 9:30 AM · state from 4 min ago');
-    root = draw(open(), pinned({ sessionId: 's0', shortId: '7c21', stale: 'session', unread: false }), {}, T0);
+    root = draw(open(), pinned({ sessionId: 's0', shortId: '7c21', stale: 'session' }), {}, T0);
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('From session 7c21 · 4 min ago');
-    root = draw(open(), pinned({ sessionId: null, shortId: null, stale: 'session', unread: false }), {}, T0);
+    root = draw(open(), pinned({ sessionId: null, shortId: null, stale: 'session' }), {}, T0);
     expect(root.querySelector('.hist-now-sub')?.textContent).toBe('State from 4 min ago');
   });
 
   it('draws one timeline newest first: day headings, state entries as headlines that open the States sheet, with no Details, groups and their facts', () => {
     const states = [
-      entry('s1', T0 + MINUTE, { category: 'state', icon: 'pulse', text: 'Oldest', stateId: 'r1', body: 'Body one' }),
-      entry('s2', T0 + 2 * MINUTE, { category: 'state', icon: 'pulse', text: 'Second', stateId: 'r2', body: 'Body two' }),
-      entry('s3', T0 + 3 * MINUTE, { category: 'state', icon: 'pulse', text: 'Third', stateId: 'r3', body: 'Body three' }),
-      entry('s4', T0 + 4 * MINUTE, { category: 'state', icon: 'pulse', text: 'Fourth', stateId: 'r4', body: 'Body four' }),
+      entry('s1', T0 + MINUTE, { category: 'state', icon: 'pulse', text: 'Oldest', stateId: 'r1' }),
+      entry('s2', T0 + 2 * MINUTE, { category: 'state', icon: 'pulse', text: 'Second', stateId: 'r2' }),
+      entry('s3', T0 + 3 * MINUTE, { category: 'state', icon: 'pulse', text: 'Third', stateId: 'r3' }),
+      entry('s4', T0 + 4 * MINUTE, { category: 'state', icon: 'pulse', text: 'Fourth', stateId: 'r4' }),
       entry('g', T0 + 5 * MINUTE, { category: 'state', icon: 'pulse', text: 'Planning', stateId: 'stage-s1-5', stage: true }),
     ];
     const timeline = view({ sections: [{ ...view().sections[0]!, entries: [...view().sections[0]!.entries, ...states].sort((a, b) => a.at - b.at) }, view().sections[1]!, { key: 'w0', workItemId: 0, title: 'dev:plan', status: 'Done', tone: 'success', facts: ['Created 2026-10-06 09:00'], prompt: null, entries: [entry('p', T0 - 1440 * MINUTE, { category: 'state', icon: 'pulse', text: 'Plan written', stateId: 'p1' })] }] });
@@ -181,9 +178,8 @@ describe("the page's History", () => {
     expect(texts(root, '[data-section="w1"] .hist-entry .hist-words')).toEqual(['Entry c', 'Planning', 'Fourth', 'Third', 'Second', 'Session started', 'Oldest', 'Entry a']);
     expect(texts(root, '[data-section="w1"] .hist-day')).toEqual(['Today', 'Yesterday']);
     expect(root.querySelector('[data-entry="g"] .hist-tag')?.textContent).toBe('stage report');
-    // A state entry shows its headline and time only: the headline is a button opening the dialog at it in its group, and its body is not drawn.
+    // A state entry shows its headline and time only: the headline is a button opening the dialog at it in its group.
     expect(root.querySelectorAll('.hist-entry details, .hist-entry .md-doc')).toHaveLength(0);
-    expect(root.textContent).not.toContain('Body four');
     const link = root.querySelector<HTMLElement>('[data-entry="s1"] button.hist-words')!;
 
     expect([link.textContent, link.dataset['action'], link.dataset['section'], link.dataset['state'], link.getAttribute('aria-haspopup')]).toEqual(['Oldest', 'history-state', 'w1', 'r1', 'dialog']);
@@ -206,7 +202,7 @@ describe("the page's History", () => {
 
   it("leaves the pinned reply state out of the timeline and names its stage entry Stage report, keeping that entry's attribution and details", () => {
     const entries = [
-      entry('r', T0, { category: 'state', icon: 'pulse', text: '2/5 fixing tests', stateId: 'st-1', body: 'Two left.' }),
+      entry('r', T0, { category: 'state', icon: 'pulse', text: '2/5 fixing tests', stateId: 'st-1' }),
       entry('g', T0 + MINUTE, { category: 'state', icon: 'pulse', text: 'Planning', stateId: 'stage-1', stage: true, shortId: 'abc12345', lines: ['Status: Running → Blocked'], refused: null }),
     ];
     let root = draw(open({ view: view({ sections: [{ ...view().sections[0]!, entries }] }) }), pinned());
@@ -234,7 +230,7 @@ describe("the page's History", () => {
     expect(root.querySelector('.hist-toolbar .hist-chip, .hist-toolbar [data-action="history-all"]')).toBeNull();
   });
 
-  it('filters by chip and text, a body included, counting what matches, keeps the pinned state when a filter hides everything, and collapses a long run', () => {
+  it('filters by chip and text, a detail included, counting what matches, keeps the pinned state when a filter hides everything, and collapses a long run', () => {
     let root = draw(open({ ui: { ...EMPTY_HISTORY_UI, hidden: ['session'] } }), pinned());
 
     expect(root.querySelector('[data-section="w1"] .hist-group-facts')?.textContent).toBe('Started 09:00 · 2 of 3 match');
@@ -243,7 +239,7 @@ describe("the page's History", () => {
     expect(root.querySelectorAll('.hist-entry')).toHaveLength(0);
     expect(root.querySelector('.hist-now-headline')?.textContent).toBe('2/5 fixing tests');
     expect(root.querySelector('[data-section="w1"] .hist-empty')?.textContent).toBe('No entries match. Reset filters');
-    expect(entryShown(entry('x', T0, { body: 'The **retry** loop' }), { ...EMPTY_HISTORY_UI, query: 'retry' })).toBe(true);
+    expect(entryShown(entry('x', T0, { detail: 'The retry loop' }), { ...EMPTY_HISTORY_UI, query: 'retry' })).toBe(true);
     expect(entryShown(entry('x', T0, { links: [{ label: 'PR #9', icon: 'git-pull-request', title: '', open: { type: 'openUrl', url: 'https://x' } }] }), { ...EMPTY_HISTORY_UI, query: 'pr #9' })).toBe(true);
     expect(entryShown(entry('x', T0, { category: 'state' }), { ...EMPTY_HISTORY_UI, hidden: ['state'] })).toBe(false);
 
@@ -510,10 +506,10 @@ describe("the page's History tab in use", () => {
     await openTab();
     await flush();
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
-    // An entry whose body is not text, which the filter could not search.
+    // An entry whose detail is not text, which the filter could not search.
     const first = view().sections[0]!;
 
-    answers['/page-history'] = { status: 200, body: { view: view({ title: 'Broken', sections: [{ ...first, entries: [{ ...first.entries[0]!, body: 42 as unknown as string }] }] }), categories: CATEGORIES } };
+    answers['/page-history'] = { status: 200, body: { view: view({ title: 'Broken', sections: [{ ...first, entries: [{ ...first.entries[0]!, detail: 42 as unknown as string }] }] }), categories: CATEGORIES } };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     source.emit('list', { groups: groups(rows) });
     await rendered();
@@ -521,7 +517,7 @@ describe("the page's History tab in use", () => {
     await rendered();
     expect(histories()).toEqual([77, 77]);
     expect(root.querySelector('.hist-error')?.textContent).toBe('That did not work. Try again.');
-    expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] body: Expected text.']]);
+    expect(warn.mock.calls).toEqual([['Volant Code: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] detail: Expected text.']]);
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
     page.close();
   });
@@ -551,7 +547,7 @@ describe("the page's History tab in use", () => {
 
   it('reads History again soon after a new pinned state, not after the same state changes', async () => {
     vi.useFakeTimers();
-    const older = Array.from({ length: 4 }, (_, index) => entry(`r${index}`, T0 + index * MINUTE, { category: 'state', icon: 'pulse', text: `State ${index}`, stateId: `r${index}`, body: `Body ${index}` }));
+    const older = Array.from({ length: 4 }, (_, index) => entry(`r${index}`, T0 + index * MINUTE, { category: 'state', icon: 'pulse', text: `State ${index}`, stateId: `r${index}` }));
 
     answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: older }] }), categories: CATEGORIES } };
     const { page, source } = start();
@@ -562,7 +558,7 @@ describe("the page's History tab in use", () => {
     expect(histories()).toEqual([77]);
     source.emit('state', { state: pinned({ id: 'st-9' }) });
     await rendered();
-    source.emit('state', { state: pinned({ id: 'st-9', body: 'Grown.' }) });
+    source.emit('state', { state: pinned({ id: 'st-9', headline: '3/5 fixing tests' }) });
     await rendered();
     await vi.advanceTimersByTimeAsync(1_000);
     await rendered();
@@ -577,30 +573,9 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it("opens the pinned state's local pictures in the picture viewer, as the conversation opens a reply's", async () => {
-    vi.useFakeTimers();
-    answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
-    const { page, source } = start();
-    const lightbox = () => root.querySelector<HTMLElement>('#lightbox > .lightbox');
-
-    await hello(source);
-    source.emit('state', { state: pinned({ body: 'Before and after:\n\n![Before](D:/w/.wip/before.png) ![After](.wip/after.png)' }) });
-    await openTab();
-    await flush();
-    const after = root.querySelector<HTMLImageElement>('.hist-now-body img[alt="After"]')!;
-
-    expect(new URL(after.src).searchParams.get('path')).toBe('.wip/after.png');
-    act(() => after.click());
-    await rendered();
-    expect(lightbox()!.querySelector('.lightbox-count')!.textContent).toBe('2 of 2');
-    expect(lightbox()!.querySelector('.lightbox-caption')!.textContent).toBe('After');
-    expect(lightbox()!.querySelector('.lightbox-slide:not([aria-hidden]) img')!.getAttribute('src')).toBe(after.getAttribute('src'));
-    page.close();
-  });
-
   it('pages through the work item\'s states in a sheet from Earlier states or a timeline headline, by buttons, picker and keys', async () => {
     vi.useFakeTimers();
-    const older = Array.from({ length: 3 }, (_, index) => entry(`r${index}`, T0 + index * MINUTE, { category: 'state', icon: 'pulse', text: `State ${index}`, stateId: `r${index}`, body: `Body ${index}`, shortId: index === 0 ? '7c21' : 'abc12345' }));
+    const older = Array.from({ length: 3 }, (_, index) => entry(`r${index}`, T0 + index * MINUTE, { category: 'state', icon: 'pulse', text: `State ${index}`, stateId: `r${index}`, shortId: index === 0 ? '7c21' : 'abc12345' }));
 
     answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: older }] }), categories: CATEGORIES } };
     const { page, source } = start();
@@ -628,7 +603,6 @@ describe("the page's History tab in use", () => {
     root.querySelector<HTMLElement>('[data-action="history-state-step"][data-step="-1"]')!.click();
     await rendered();
     expect(shown()).toEqual(['State 2', '3 of 4']);
-    expect(dialog()?.querySelector('.hist-state-body')?.textContent?.trim()).toBe('Body 2');
     // Left from the dialog's buttons steps older; at the oldest it stays.
     const older1 = root.querySelector<HTMLElement>('[data-action="history-state-step"][data-step="-1"]')!;
 
@@ -697,7 +671,7 @@ describe("the page's History tab in use", () => {
 
   it("gives the focus back to Earlier states when Escape closes the States dialog from the toast's Dismiss", async () => {
     vi.useFakeTimers();
-    const older = [entry('r0', T0, { category: 'state', icon: 'pulse', text: 'State 0', stateId: 'r0', body: 'Body 0', shortId: 'abc12345' })];
+    const older = [entry('r0', T0, { category: 'state', icon: 'pulse', text: 'State 0', stateId: 'r0', shortId: 'abc12345' })];
 
     answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: older }] }), categories: CATEGORIES } };
     const { page, source } = start();
@@ -861,7 +835,7 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it('leaves the column on Changes with no unread dot when History is closed on a wide page', async () => {
+  it('leaves the column on Changes when History is closed on a wide page', async () => {
     vi.useFakeTimers();
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
@@ -870,14 +844,13 @@ describe("the page's History tab in use", () => {
     const side = () => root.querySelector('#detail [role="tab"][aria-selected="true"]');
     const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
-    source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned({ id: 'st-9', unread: true }), artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned({ id: 'st-9' }), artifacts: [] });
     await rendered();
     await flush();
-    // Closed, the column shows Changes, its first tab, and reads its list; nothing anywhere marks the unread state.
+    // Closed, the column shows Changes, its first tab, and reads its list.
     expect(root.querySelector('#detail [data-side="history"]')).toBeNull();
     expect(side()?.classList.contains('changes-tab')).toBe(true);
     expect(changesReads()).toBe(1);
-    expect(root.querySelector('.tabs .unread-dot, .tab-more .unread-dot')).toBeNull();
     expect(histories()).toEqual([]);
 
     // Opened from the menu it is selected after Changes; the close mark leaves the column on Changes again.
@@ -890,7 +863,6 @@ describe("the page's History tab in use", () => {
     await rendered();
     expect(side()?.classList.contains('changes-tab')).toBe(true);
     expect(root.querySelector('#detail [data-side="history"]')).toBeNull();
-    expect(root.querySelector('.tabs .unread-dot')).toBeNull();
     page.close();
   });
 
@@ -1086,34 +1058,6 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
-  it("opens a web link in the States dialog's state as a conversation link opens, ahead of the dialog's own controls", async () => {
-    vi.spyOn(window, 'parent', 'get').mockReturnValue(extensionHost());
-    vi.useFakeTimers();
-    const url = 'https://forum.example.com/t/5';
-    const older = entry('r0', T0, { category: 'state', icon: 'pulse', text: 'State 0', stateId: 'r0', body: 'Body 0' });
-
-    answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: [older] }] }), categories: CATEGORIES } };
-    // The extension embeds links, but does not open them in its tab group.
-    const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
-
-    source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: true } });
-    await rendered();
-    await flush();
-    await openTab();
-    await flush();
-    source.emit('state', { state: pinned({ id: 'st-9', at: T0 + 10 * MINUTE, body: `See [the thread](${url}).` }) });
-    await rendered();
-    root.querySelector<HTMLElement>('.hist-now [data-action="history-state"]')!.click();
-    await rendered();
-    root.querySelector<HTMLElement>(`.hist-state-dialog .hist-state-body a[href="${url}"]`)!.click();
-    await rendered();
-    await flush();
-
-    expect(root.querySelector<HTMLElement>('[data-action="iframe-open"][aria-selected="true"]')?.dataset['url']).toBe(url);
-    expect(opened).toEqual([]);
-    page.close();
-  });
-
   it("puts History in a phone's one tab strip after Conversation and Changes, selected once the menu opens it", async () => {
     vi.stubGlobal('innerWidth', 390);
     vi.useFakeTimers();
@@ -1135,7 +1079,7 @@ describe("the page's History tab in use", () => {
 });
 
 describe("History's States (operator decision 2026-11-27)", () => {
-  const stateEntry = (key: string, minutes: number, patch: Partial<HistoryEntry> = {}) => entry(key, T0 + minutes * MINUTE, { category: 'state', icon: 'pulse', text: `State ${key}`, stateId: key, body: `Body ${key}`, shortId: 'abc12345', ...patch });
+  const stateEntry = (key: string, minutes: number, patch: Partial<HistoryEntry> = {}) => entry(key, T0 + minutes * MINUTE, { category: 'state', icon: 'pulse', text: `State ${key}`, stateId: key, shortId: 'abc12345', ...patch });
   const drawDialog = (o: HistoryOpen, state: StateView | null, now: number): HTMLElement => {
     const root = document.createElement('div');
 
@@ -1146,17 +1090,17 @@ describe("History's States (operator decision 2026-11-27)", () => {
     view({ sections: [{ ...view().sections[0]!, entries: [...view().sections[0]!.entries, ...entries].sort((a, b) => a.at - b.at) }, { ...view().sections[0]!, key: 'w2', workItemId: 2, entries: other }] });
 
   it('lists a group\'s states oldest first, one per state, the pinned state added and current, and none for a group it does not know', () => {
-    const states = withStates([stateEntry('a', 1, { shortId: '7c21' }), stateEntry('b', 2, { stage: true, body: null }), stateEntry('b', 3, { text: 'State b again' }), stateEntry('c', 4)], [stateEntry('x', 1)]);
+    const states = withStates([stateEntry('a', 1, { shortId: '7c21' }), stateEntry('b', 2, { stage: true }), stateEntry('b', 3, { text: 'State b again' }), stateEntry('c', 4)], [stateEntry('x', 1)]);
 
-    expect(historyStates(states, 'w1', null, HEAD).map((one) => [one.id, one.headline, one.body, one.shortId, one.stage])).toEqual([
-      ['a', 'State a', 'Body a', '7c21', false],
-      // A state logged twice, as a stage entry and a reply, is one state at its first time, keeping its body and stage mark.
-      ['b', 'State b again', 'Body b', 'abc12345', true],
-      ['c', 'State c', 'Body c', 'abc12345', false],
+    expect(historyStates(states, 'w1', null, HEAD).map((one) => [one.id, one.headline, one.shortId, one.stage])).toEqual([
+      ['a', 'State a', '7c21', false],
+      // A state logged twice, as a stage entry and a reply, is one state at its first time, keeping its stage mark.
+      ['b', 'State b again', 'abc12345', true],
+      ['c', 'State c', 'abc12345', false],
     ]);
-    // The pinned state the read does not hold yet is the newest; one it holds takes the current headline and body.
+    // The pinned state the read does not hold yet is the newest; one it holds takes the current headline.
     expect(historyStates(states, 'w1', pinned({ id: 'n', at: T0 + 9 * MINUTE }), HEAD).map((one) => one.id)).toEqual(['a', 'b', 'c', 'n']);
-    expect(historyStates(states, 'w1', pinned({ id: 'c', at: T0 + 4 * MINUTE, headline: 'Now', body: 'Grown' }), HEAD).at(-1)).toMatchObject({ id: 'c', headline: 'Now', body: 'Grown' });
+    expect(historyStates(states, 'w1', pinned({ id: 'c', at: T0 + 4 * MINUTE, headline: 'Now' }), HEAD).at(-1)).toMatchObject({ id: 'c', headline: 'Now' });
     // Another work item's group pages through its own states, without the pinned state.
     expect(historyStates(states, 'w2', pinned({ id: 'n' }), HEAD).map((one) => one.id)).toEqual(['x']);
     expect(historyStates(states, 'gone', pinned(), HEAD)).toEqual([]);
@@ -1198,7 +1142,7 @@ describe("History's States (operator decision 2026-11-27)", () => {
   });
 
   it('draws the sheet with one state, where it stands, Older and Newer disabled at the ends, a picker newest first, and Back to latest once paged back', () => {
-    const states = withStates([stateEntry('a', -9, { shortId: '7c21' }), stateEntry('b', -8, { stage: true, body: null })]);
+    const states = withStates([stateEntry('a', -9, { shortId: '7c21' }), stateEntry('b', -8, { stage: true })]);
     const dialog = (id: string, now = T0) => drawDialog(open({ view: states, ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id, opener: '.hist-now-earlier' } } }), pinned(), now).querySelector<HTMLElement>('.dialog')!;
     const disabled = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('.hist-state-step')].map((one) => [one.getAttribute('aria-label'), one.disabled]);
     let root = dialog('st-1');
@@ -1209,7 +1153,6 @@ describe("History's States (operator decision 2026-11-27)", () => {
     expect(root.closest('.dialog-backdrop')).not.toBeNull();
     expect(root.querySelector('.hist-state-count')?.textContent).toBe('3 of 3 · latest');
     expect(root.querySelector('.hist-state-headline')?.textContent).toBe('2/5 fixing tests');
-    expect(root.querySelector('.hist-state-body strong')?.textContent).toBe('left');
     expect(texts(root, '.hist-state-meta > *')).toEqual([expect.stringMatching(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:56 AM$/), 'Session abc12345']);
     expect(root.querySelector('[data-action="history-state-latest"]')).toBeNull();
     expect(disabled(root)).toEqual([['Older state', false], ['Newer state', true]]);
@@ -1222,15 +1165,12 @@ describe("History's States (operator decision 2026-11-27)", () => {
       ['b', '8:52 AM · State b · session abc12345', false],
       ['a', '8:51 AM · State a · session 7c21', false],
     ]);
-    // Paged back: both steps, Back to latest, and a stage report with no body says so.
+    // Paged back: both steps, Back to latest, and a stage report says so.
     root = dialog('b');
     expect(root.querySelector('.hist-state-count')?.textContent).toBe('2 of 3');
     expect(disabled(root)).toEqual([['Older state', false], ['Newer state', false]]);
     expect(root.querySelector('[data-action="history-state-latest"]')?.textContent).toBe('Back to latest');
     expect(root.querySelector('.hist-state-meta .hist-tag')?.textContent).toBe('stage report');
-    expect(root.querySelector('.hist-state-none')?.textContent).toBe('No detail.');
-    // A reply state with no body says only that.
-    expect(drawDialog(open({ view: withStates([stateEntry('h', -9, { body: null }), stateEntry('i', -8)]), ui: { ...EMPTY_HISTORY_UI, state: { section: 'w1', id: 'h', opener: '.hist-now-earlier' } } }), pinned(), T0).querySelector('.hist-state-none')?.textContent).toBe('No detail.');
     root = dialog('a');
     expect(disabled(root)).toEqual([['Older state', true], ['Newer state', false]]);
     expect(texts(root, '.hist-state-meta > *')).toEqual([expect.stringMatching(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:51 AM$/), 'Session 7c21']);

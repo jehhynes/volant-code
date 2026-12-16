@@ -19,8 +19,8 @@ export const NOT_SHOWN = 'This page now shows another work item or session, so t
 export const GONE_ITEM = 'Volant Code has no such work item, or that session is not one of its sessions.';
 /** Why the server refuses a route that acts in the page's project when this environment runs none of the page's projects (403). */
 export const NO_PROJECT_HERE = 'This environment does not run the project this page shows, so that was not done here.';
-/** Why the server refuses to mark seen a reply or status that is not in the session the page shows (403). */
-export const NOT_IN_SESSION = 'That reply or status is not in the session this page shows.';
+/** Why the server refuses to mark seen a reply that is not in the session the page shows (403). */
+export const NOT_IN_SESSION = 'That reply is not in the session this page shows.';
 /** Why the server refuses a page key that another browser sign-in or origin holds (403). */
 export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in or address. Reload the page.";
 

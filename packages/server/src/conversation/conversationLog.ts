@@ -6,7 +6,7 @@ import type { ConversationChange, ConversationSink, ReplyCopy, SessionLog, Via }
 import type { ConversationQueries } from '../db/conversation.js';
 import { parseReply } from '@volant/shared/conversation/replyTags';
 import { questionLines, withdrawals } from '@volant/shared/conversation/questions';
-import type { ArtifactTag, ReplyState } from '@volant/shared/conversation/replyTags';
+import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {
@@ -159,19 +159,19 @@ export class ConversationLog implements ConversationSink, SessionLog {
    * The state a reply's transcript copy carries, stored as the reply's own, so a later line of the same reply updates it in place. A screen copy's
    * state is never published: it may be withdrawn, and is still being drawn.
    */
-  protected state(replyId: string, via: Via, state: ReplyState | null, at: number): void {
-    if (via !== 'transcript' || state === null) {
+  protected state(replyId: string, via: Via, headline: string | null, at: number): void {
+    if (via !== 'transcript' || headline === null) {
       return;
     }
 
     const id = `st-${replyId}`;
     const stored = this.deps.store.state(id);
 
-    if (stored?.headline === state.headline && stored.body === state.body) {
+    if (stored?.headline === headline) {
       return;
     }
 
-    if (!this.deps.store.setState({ id, sessionId: this.sessionId, workItemId: this.workItemId, replyId, at: stored?.at ?? at, headline: state.headline, body: state.body })) {
+    if (!this.deps.store.setState({ id, sessionId: this.sessionId, workItemId: this.workItemId, replyId, at: stored?.at ?? at, headline })) {
       return;
     }
 

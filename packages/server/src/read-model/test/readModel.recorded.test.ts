@@ -111,7 +111,7 @@ function seeded(): StoreType {
   store.work.addLink({ ticketId: badge.id, label: 'Itself', target: 'https://github.com/acme/app/issues/101', reportedAt: T0 - HOUR, mentioned: false });
   store.work.addComment({ workItemId: running.id, at: T0 - 3 * HOUR, text: 'Check the mobile layout.' });
   store.work.addComment({ workItemId: running.id, at: T0 - 2 * HOUR, text: 'The count is right on desktop.' });
-  store.conversations.setState({ id: 'st-1', sessionId: 'aaaa1111', workItemId: running.id, replyId: null, at: T0 - 5 * 60_000, headline: 'Counting the unread badge', body: null });
+  store.conversations.setState({ id: 'st-1', sessionId: 'aaaa1111', workItemId: running.id, replyId: null, at: T0 - 5 * 60_000, headline: 'Counting the unread badge' });
 
   const task = ticket(104, { title: 'Fix the flaky test' });
 

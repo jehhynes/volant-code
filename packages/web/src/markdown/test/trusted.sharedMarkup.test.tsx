@@ -39,7 +39,7 @@ const message = (id: string, patch: Partial<MessageView> = {}): MessageView => (
 const reply = (id: string, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, withdrawn: false, unread: false, primaryResponse: null, ...patch });
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, context: null, limit: null, ...patch });
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, harness: 'codex' }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
-const workState = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's', at: AT, headline: 'Done', body: '\`\`\`\ncode\n\`\`\`\n\nPick:\n- A) x\n- B) y', stale: null, unread: true, ...patch });
+const workState = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's', at: AT, headline: 'Done', stale: null, ...patch });
 const state = (patch: Partial<Shown> = {}): Shown => ({ ...NOTHING, connected: true, scope, session: session({ harness: 'codex' } as Partial<SessionView>), ...patch });
 
 const HISTORY_HEAD: HistoryHead = { key: 'gh 1', title: 'Fix it', sourceKind: null, sourceIcon: undefined, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' };
@@ -51,7 +51,7 @@ describe('HTML from the shared renderers', () => {
   });
 
   it('is drawn as nodes in History, with its time as a time element', () => {
-    for (const one of [workState(), workState({ stale: 'session', body: null, headline: 'Build' })]) {
+    for (const one of [workState(), workState({ stale: 'session', headline: 'Build' })]) {
       const host = document.createElement('div');
 
       const drawn = renderHistory(null, one, AT + 23 * 3_600_000, HISTORY_HEAD);

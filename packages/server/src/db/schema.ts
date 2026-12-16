@@ -226,6 +226,10 @@ export const MIGRATIONS: readonly string[] = [
     answer TEXT NOT NULL,
     PRIMARY KEY (workItemId, worktree, range)
   );`,
+  // 138: a state is its headline alone, which is never unread, and no state dims by its turn: their body, seen time and turn mark go.
+  `ALTER TABLE states DROP COLUMN body;
+  ALTER TABLE states DROP COLUMN seenAt;
+  ALTER TABLE states DROP COLUMN turnEnded;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -514,11 +518,7 @@ export const SCHEMA = `
     workItemId INTEGER REFERENCES workItems(id) ON DELETE CASCADE,
     replyId TEXT,
     at INTEGER NOT NULL,
-    headline TEXT NOT NULL,
-    body TEXT,
-    -- Unused: no state dims by its turn any more; kept because the schema has no migration to drop it.
-    turnEnded INTEGER NOT NULL DEFAULT 0,
-    seenAt INTEGER
+    headline TEXT NOT NULL
   );
   CREATE INDEX statesBySession ON states (sessionId, seq);
   CREATE INDEX statesByWorkItem ON states (workItemId, seq);

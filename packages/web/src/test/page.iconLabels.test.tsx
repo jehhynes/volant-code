@@ -24,7 +24,7 @@ const room = (n: number): TabFit => ({ width: n * 100 + 50, more: 50, plain: 100
 const artifact = (n: number): ArtifactView => ({ path: `chat/a${n}.${n % 2 === 0 ? 'md' : 'png'}`, owner: 'o', kind: 'notes', title: `A ${n}`, ext: n % 2 === 0 ? 'md' : 'png', type: n % 2 === 0 ? 'markdown' : 'image', updatedAt: n });
 const session: SessionView = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, interactions: [], modes: { active: ['terminal'] }, background: null, context: null, limit: null };
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix it', sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0 }, workItemId: 1, cwd: 'D:/w', worktrees: ['D:/w'], sessionFolder: 'D:/w', sessionId: 's' };
-const state: Shown = { ...NOTHING, connected: true, scope, session, artifacts: [1, 2, 3, 4].map(artifact), state: { id: 'st', sessionId: 's', at: 1, headline: 'Done', body: null, stale: null, unread: true } };
+const state: Shown = { ...NOTHING, connected: true, scope, session, artifacts: [1, 2, 3, 4].map(artifact), state: { id: 'st', sessionId: 's', at: 1, headline: 'Done', stale: null } };
 const changes = { ...newChanges(), list: { total: 2, rows: [] } as never };
 
 /** Draws a tree into a host of its own; with `press`, then clicks the control it selects, as a menu's button. */
@@ -78,8 +78,7 @@ describe('the tab strips', () => {
     // Agent is Volant Code's own vc-agent glyph (Lucide's bot), not the codicons robot; Console keeps its codicon.
     expect(strips[0]!.querySelector('[data-tab="conversation"] .codicon')?.className).toBe('codicon codicon-vc-agent');
     expect(strips[0]!.querySelector('.codicon-robot')).toBeNull();
-    // History's unread dot stays in its name once the label is hidden.
-    expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Agent', 'Files', 'History, unread', 'Browser', 'Console']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-label'))).toEqual(['Agent', 'Files', 'History', 'Browser', 'Console']);
     expect(strips[0]!.querySelector('.changes-tab ~ .console-tab [data-tab="console"]')).not.toBeNull();
     // History has a close mark, as an artifact's tab.
     expect(strips.map((strip) => strip.querySelector('.history-tab > [data-action="close-history"]')?.getAttribute('aria-label'))).toEqual(['Close History', 'Close History']);

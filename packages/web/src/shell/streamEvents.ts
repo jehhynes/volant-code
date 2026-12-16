@@ -54,7 +54,7 @@ export interface StreamOwners {
   readonly documents: Pick<Documents, 'apply'>;
   readonly selection: Pick<SelectionSlice, 'wanted' | 'scoped' | 'hello' | 'rebind' | 'ask'>;
   readonly rowControl: Pick<RowControlSlice, 'take' | 'waitsFor'>;
-  readonly seen: Pick<SeenMarks, 'unreadAgain' | 'check'>;
+  readonly seen: Pick<SeenMarks, 'check'>;
   readonly settings: Pick<Settings, 'reload' | 'paired' | 'environmentPaired'>;
   readonly toast: Pick<Toast, 'show'>;
   readonly selecting: Pick<SelectCommands, 'select'>;
@@ -205,9 +205,6 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
     if (!keep) tabs.apply(data, scopeBefore);
     documents.apply(data, keep);
     const scope = session.scope();
-    const pinnedState = session.state();
-    // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
-    if (type === 'state' && pinnedState?.unread === true) seen.unreadAgain(pinnedState.id);
     // A pending choice ends with a scope that comes while no select is outstanding, its own or one the server showed itself; a late scope of an
     // earlier choice, a reconnect's hello with none, or any other event leaves it.
     if (scope != null && scope !== scopeBefore) selection.scoped();

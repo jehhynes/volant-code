@@ -91,7 +91,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
 
   store.close();
   const started: HistoryEvent = { id: 1, at: T0 - 300_000, type: 'session-started', actor: 'server', ticketId: 1, workItemId: 1, sessionId: 's1', refused: null, fact: { type: 'session-started' }, changes: [] };
-  const state = { id: 'st-1', sessionId: 's1', workItemId: 1, replyId: null, at: T0, headline: 'Working', body: null, seenAt: null };
+  const state = { id: 'st-1', sessionId: 's1', workItemId: 1, replyId: null, at: T0, headline: 'Working'};
 
   return {
     rows: {
