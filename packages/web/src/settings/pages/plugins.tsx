@@ -1,4 +1,4 @@
-import type { EnvironmentInstall, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
+import type { EnvironmentInstall, IndexPlugin, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import { type Section, declaredField, getAt, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -65,6 +65,7 @@ export const PLUGINS: SettingsPage = {
       const heads = [
         { command: 'add-plugin', label: 'Add plugin…', primary: true },
         { command: 'install-plugin', label: 'Install from GitHub…', tip: "Installs a plugin from its repository's latest GitHub release" },
+        { command: 'browse-plugins', label: 'Browse…', tip: 'Plugins listed in the Volant Code plugin index' },
       ];
 
       return settingsPage(state, 'Plugins', [{ heading: '', fields: [], block: 'plugins' }], state.local ? heads : [], [], LEDE);
@@ -91,34 +92,51 @@ export const PLUGINS: SettingsPage = {
     // A section with no fields draws no card; its error paths only place the plugin's problem on this page.
     const sections = pluginFields(state, id).filter((section) => section.fields.length > 0);
     const problem = plugin?.problem == null ? [] : [plugin.problem.charAt(0).toUpperCase() + plugin.problem.slice(1)];
-    const shown = release === undefined ? [] : releaseState(release, update);
+    const shown = release === undefined ? [] : releaseState(release, update, state.pluginIndex);
     const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) ? ['It is off, so nothing of it loads.'] : []), ...(shown.length === 0 || (shown.length === 1 && shown[0] === `Release ${release?.tag}`) ? [] : [`${shown.join('. ')}.${state.local || !installHere ? '' : " Install it from that computer's page."}`]), ...problem];
     // What an installed release is, a fact, heads the page; what this computer runs against the pin asks for the operator's action.
-    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, release === undefined ? null : releaseFacts(release));
+    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, release === undefined ? null : releaseFacts(release, state.pluginIndex));
 
     return sections.length === 0 && notes.length === 0 ? { ...view, message: `${plugin?.name ?? id} has no settings.` } : view;
   },
 };
 
-/** A pinned plugin's release, whether it was listed at install and its scan line, and how this computer differs from the pin. */
-function releaseFacts(release: PluginRelease): string {
+/**
+ * A pinned plugin's release, whether the plugin index lists it (now, once read, else at install; nothing for a release not installed here
+ * before the index is read), its scan line, and how this computer differs from the pin.
+ */
+function releaseFacts(release: PluginRelease, index: readonly IndexPlugin[] | null): string {
   const from = `${release.tag} from ${release.repository}, commit ${release.commit.slice(0, 7)}`;
-  const listed = release.listed ? 'Listed' : 'Not listed';
+  const now = index?.some((one) => one.repoId === release.repoId);
+  const listing =
+    now === true ? ' Listed in the Volant Code plugin index.' : now === false ? ` ${release.listed ? 'No longer listed' : 'Not listed'} in the Volant Code plugin index.` : release.installed ? ` ${release.listed ? 'Listed' : 'Not listed'} in the Volant Code plugin index at install.` : '';
   const runs = release.installed && release.development ? (release.source === 'release' ? ' This computer runs the release, not the development folder.' : ' This computer runs the development folder, not the release.') : '';
 
   const scan = release.scan === null ? '' : ` ${release.scan}.`;
 
-  return `${release.installed ? 'Installed from' : 'settings.json pins'} release ${from}. ${listed} in the Volant Code plugin index.${scan}${runs}`;
+  return `${release.installed ? 'Installed from' : 'settings.json pins'} release ${from}.${listing}${scan}${runs}`;
 }
 
 const reportCount = (open: number): string => `${open} open report${open === 1 ? '' : 's'} (unverified)`;
 
 /**
+ * What the plugin index says of an installed release, once read: "No longer listed in the plugin index" for one listed at install, its
+ * repository's unavailability, and its open reports.
+ */
+function indexState(release: PluginRelease, index: readonly IndexPlugin[] | null): string[] {
+  const entry = index?.find((one) => one.repoId === release.repoId);
+
+  if (index === null || !release.installed) return [];
+  if (entry === undefined) return release.listed ? ['No longer listed in the plugin index'] : [];
+  return [...(typeof entry.available === 'string' ? [`Unavailable: ${entry.available.replace(/\.$/, '')}`] : []), ...(entry.reports !== null && entry.reports.open > 0 ? [reportCount(entry.reports.open)] : [])];
+}
+
+/**
  * What this computer runs of a pinned plugin against settings.json's pin (design § 3.5), with its update check: "Release v1.0.0", "Runs v1.0.0;
  * settings pin v1.1.0", "Not installed here; settings pin v1.1.0" or "Runs development folder; settings pin v1.0.0", then "Update available:
- * v1.2.0" or why none is offered.
+ * v1.2.0" or why none is offered, and what the plugin index says of it.
  */
-export function releaseState(release: PluginRelease, update?: PluginUpdate): string[] {
+export function releaseState(release: PluginRelease, update?: PluginUpdate, index: readonly IndexPlugin[] | null = null): string[] {
   const runs =
     release.source === 'development'
       ? `Runs development folder; settings pin ${release.pinTag}`
@@ -130,7 +148,7 @@ export function releaseState(release: PluginRelease, update?: PluginUpdate): str
   // An update to the tag the pin already names is Update here's.
   const check = update?.latest != null ? (update.latest === release.pinTag && !release.current ? null : `Update available: ${update.latest}`) : (update?.note?.replace(/\.$/, '') ?? null);
 
-  return check === null ? [runs] : [runs, check];
+  return [runs, ...(check === null ? [] : [check]), ...indexState(release, index)];
 }
 
 /**
@@ -158,7 +176,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
             <button type="button" class="settings-row plugin-row" onClick={() => on.navigate(`plugin:${one.id}`)}>
               <span class="settings-caption">
                 <span class="settings-label">{one.name}</span>
-                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id))), one.release?.scan ?? null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
+                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id), state.pluginIndex)), one.release?.scan ?? null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
               </span>
               <span class="plugin-row-end">
                 {off ? <span>Off</span> : null}
@@ -302,6 +320,8 @@ export interface PluginInstall {
   outcome: { done: boolean; message: string; others: readonly EnvironmentInstall[] } | null;
   /** Install and turn on saves the draft first. */
   saves: boolean;
+  /** The command whose button opened the dialog, which takes the focus back when it closes. */
+  opener: string;
 }
 
 export type PluginInstallAction =
@@ -510,6 +530,9 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
 
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
+/** The plugin index's reports, where a count could not be read. */
+const INDEX_ISSUES = 'https://github.com/jehhynes/volant-plugin-index/issues?q=is%3Aissue%20is%3Aopen%20label%3Areport%3Amalicious';
+
 /**
  * The confirm's listing: for a listed release, its scan line with its details and run, and its open reports or that the count is unavailable;
  * for another, that it is not listed and needs no scan; then the zip's VirusTotal page.
@@ -539,7 +562,13 @@ function ReleaseListing({ found }: { found: ReleaseInspection }) {
       )}
       <p class="dialog-detail">
         {found.reports === null ? (
-          'Report count unavailable.'
+          <>
+            Report count unavailable (
+            <a href={INDEX_ISSUES} {...external}>
+              open the reports
+            </a>
+            ).
+          </>
         ) : (
           <a href={found.reports.url} {...external}>
             {reportCount(found.reports.open)}
@@ -548,5 +577,99 @@ function ReleaseListing({ found }: { found: ReleaseInspection }) {
         · {virusTotal}
       </p>
     </>
+  );
+}
+
+/** Browse: the plugin index's entries read, busy while the server reads it, and why it failed. */
+export interface PluginBrowse {
+  plugins: readonly IndexPlugin[] | null;
+  /** The repository IDs of the releases installed here, whose rows say Installed. */
+  installed: readonly number[];
+  busy: boolean;
+  error: string | null;
+}
+
+export type PluginBrowseAction = { kind: 'close' } | { kind: 'retry' } | { kind: 'install'; repository: string };
+
+const BROWSE_LEDE = "Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access.";
+
+/** Browse's dialog: the header, then each listed plugin with Official, its availability, its open reports and Install…, or Installed. */
+export function PluginBrowseView({ dialog, on }: { dialog: PluginBrowse; on: (action: PluginBrowseAction) => void }) {
+  const close = (): void => on({ kind: 'close' });
+
+  return (
+    <ModalFrame
+      title="Browse plugins"
+      titleId="settings-ask-title"
+      dismiss={close}
+      escape={close}
+      backdrop="settings-ask"
+      focus=".dialog-foot [data-dismiss]"
+      buttons={
+        <>
+          {dialog.error === null ? null : (
+            <button type="button" class="dialog-button" data-action="plugin-browse-retry" disabled={dialog.busy} onClick={() => on({ kind: 'retry' })}>
+              Retry
+            </button>
+          )}
+          <button type="button" class="dialog-button primary" data-dismiss onClick={close}>
+            Close
+          </button>
+        </>
+      }
+    >
+      <p class="dialog-detail">{BROWSE_LEDE}</p>
+      {dialog.busy ? <p class="settings-help">Reading the plugin index…</p> : null}
+      {dialog.error === null ? null : (
+        <p class="dialog-error" role="alert">
+          {dialog.error}
+        </p>
+      )}
+      {dialog.plugins === null ? null : dialog.plugins.length === 0 ? (
+        <p class="settings-help">The plugin index lists no plugins yet.</p>
+      ) : (
+        <ul class="plugin-browse">
+          {dialog.plugins.map((one) => (
+            <li class="plugin-browse-item" data-plugin={one.id}>
+              <span class="settings-caption">
+                <span class="settings-label">
+                  {one.name}
+                  {one.official ? <span class="plugin-official">Official</span> : null}
+                </span>
+                <span class="settings-help">{one.description}</span>
+                <span class="settings-help">
+                  By {one.author} ·{' '}
+                  <a href={one.repository} {...external}>
+                    {one.repository.replace('https://github.com/', '')}
+                  </a>{' '}
+                  ·{' '}
+                  {one.reports === null ? (
+                    <>
+                      Report count unavailable (
+                      <a href={INDEX_ISSUES} {...external}>
+                        open the reports
+                      </a>
+                      )
+                    </>
+                  ) : (
+                    <a href={one.reports.url} {...external}>
+                      {reportCount(one.reports.open)}
+                    </a>
+                  )}
+                </span>
+                {typeof one.available === 'string' ? <span class="settings-help plugin-row-problem">Unavailable: {one.available}</span> : null}
+              </span>
+              {dialog.installed.includes(one.repoId) ? (
+                <span class="plugin-row-end">Installed</span>
+              ) : (
+                <button type="button" class="dialog-button" data-action="plugin-browse-install" disabled={dialog.busy || typeof one.available === 'string'} onClick={() => on({ kind: 'install', repository: one.repository })}>
+                  Install…
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </ModalFrame>
   );
 }

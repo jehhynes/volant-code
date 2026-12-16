@@ -2319,7 +2319,7 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 is on.');
         button('Done').click();
         await settle();
-        expect(host.querySelector('.settings-page')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index.');
+        expect(host.querySelector('.settings-page')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index at install.');
       });
 
       it("confirms a listed release with Official, its scan line and details, its open reports and its VirusTotal page", async () => {
@@ -2353,7 +2353,7 @@ describe('Settings on the web page', () => {
         } finally {
           Object.assign(inspection, { listed: false });
         }
-        expect(host.querySelector('.settings-ask')?.textContent).toContain('Report count unavailable.');
+        expect(host.querySelector('.settings-ask')?.textContent).toContain('Report count unavailable (open the reports).');
         expect(host.querySelector('.settings-ask .plugin-official')).toBeNull();
         button('Back').click();
         await settle();
@@ -2362,13 +2362,56 @@ describe('Settings on the web page', () => {
         expect(host.querySelector(`.settings-ask a[href="https://www.virustotal.com/gui/file/${SHA}"]`)).not.toBeNull();
       });
 
-      it('says on an installed listed release its scan line', async () => {
+      it('browses the plugin index: Official, unavailability, reports and Installed, and Install… inspects the chosen repository', async () => {
+        const listed = (id: string, repoId: number, extra: Record<string, unknown> = {}) => ({ id, name: id, description: `${id} does things.`, author: 'octo', repository: `https://github.com/octo/${id}`, repoId, official: false, available: true, reports: { open: 0, url: `https://github.com/jehhynes/volant-plugin-index/issues?q=${id}` }, ...extra });
+
+        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release: { ...release, repoId: 7 } }] }) };
+        await opened(true, 'plugins');
+        answers['plugin-index'] = { status: 409, body: { error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com' } };
+        button('Browse…').click();
+        await settle();
+        expect(host.querySelector('.settings-ask')?.textContent).toContain("Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access.");
+        expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('Could not read the plugin index. GitHub answered: error connecting to api.github.com');
+
+        answers['plugin-index'] = { status: 200, body: { plugins: [listed('week-log', 7), listed('official-one', 8, { official: true, reports: null }), listed('gone', 9, { available: 'The repository is archived.', reports: { open: 3, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=gone' } })] } };
+        button('Retry').click();
+        await settle();
+
+        const row = (id: string) => host.querySelector(`.plugin-browse-item[data-plugin="${id}"]`)!;
+
+        expect(row('week-log').textContent).toContain('Installed');
+        expect(row('official-one').querySelector('.plugin-official')?.textContent).toBe('Official');
+        expect(row('official-one').textContent).toContain('Report count unavailable');
+        expect(row('week-log').querySelector('.plugin-official')).toBeNull();
+        expect(row('gone').textContent).toContain('Unavailable: The repository is archived.');
+        expect(row('gone').textContent).toContain('3 open reports (unverified)');
+        expect(row('gone').querySelector<HTMLButtonElement>('[data-action="plugin-browse-install"]')!.disabled).toBe(true);
+
+        answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, repository: 'https://github.com/octo/official-one' } };
+        row('official-one').querySelector<HTMLButtonElement>('[data-action="plugin-browse-install"]')!.click();
+        await settle();
+        expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/official-one' });
+        expect(button('Install and turn on')).toBeDefined();
+        button('Back').click();
+        await settle();
+        button('Cancel').click();
+        await settle();
+        expect(document.activeElement?.getAttribute('data-command')).toBe('browse-plugins');
+      });
+
+      it('says on an installed listed release its scan line, and what the plugin index now says of it', async () => {
         const scanned = { ...release, repoId: 7, listed: true, scan: 'Scan verified at install (2026-12-15): reported no findings' };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release: scanned }] }) };
+        answers['plugin-index'] = { status: 200, body: { plugins: [] } };
         await opened(true, 'plugins');
-        expect(host.querySelector('.plugin-item[data-plugin="week-log"]')?.textContent).toContain('Release v1.0.0 · Scan verified at install (2026-12-15): reported no findings');
+        await settle();
+        expect(host.querySelector('.plugin-item[data-plugin="week-log"]')?.textContent).toContain('Release v1.0.0 · No longer listed in the plugin index · Scan verified at install (2026-12-15): reported no findings');
+
+        answers['plugin-index'] = { status: 200, body: { plugins: [{ id: 'week-log', name: 'Week log', description: 'x', author: 'octo', repository: release.repository, repoId: 7, official: false, available: 'The repository is gone or private.', reports: { open: 1, url: 'https://github.com/jehhynes/volant-plugin-index/issues' } }] } };
         await opened(true, 'plugin:week-log');
+        await settle();
+        expect(texts('.settings-note').join(' ')).toContain('Unavailable: The repository is gone or private. 1 open report (unverified).');
         expect(host.querySelector('.settings-page')?.textContent).toContain('Listed in the Volant Code plugin index. Scan verified at install (2026-12-15): reported no findings.');
       });
 
@@ -2436,7 +2479,8 @@ describe('Settings on the web page', () => {
       it('offers a paired device no Install from GitHub…, Reinstall… or switch of source', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...weekLog, release: { ...release, changed: true, development: true } }] }) };
         await opened(false, 'plugins');
-        expect(button('Install from GitHub…')).toBeUndefined();
+        expect([button('Install from GitHub…'), button('Browse…')]).toEqual([undefined, undefined]);
+        expect(named('plugin-index')).toEqual([]);
         host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="week-log"] .plugin-row')!.click();
         await settle();
         expect([button('Reinstall…'), button('Use development folder')]).toEqual([undefined, undefined]);

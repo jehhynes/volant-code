@@ -6,7 +6,7 @@ import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domai
 import { PLUGIN_ID } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
-import { PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
 import { FRAME_FILES, PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
@@ -19,6 +19,8 @@ import { readManifest } from '../sources/plugins.js';
 import type { LoadedPlugin, PluginSet } from '../sources/plugins.js';
 import { BASE_CSS, UI_JS } from './frameAssets.js';
 import type { PluginHost } from './pluginHost.js';
+import { OFFICIAL_OWNER } from './pluginIndex.js';
+import type { PluginIndex } from './pluginIndex.js';
 import type { PluginReleases } from './releases.js';
 import { installedScanLine, scanDetails, scanLine } from './scans.js';
 
@@ -250,11 +252,12 @@ export interface PluginRoutesDeps {
   /** Puts settings.json in force now, each changed server module imported anew, and answers once the plugins run, with why the file was refused, or null. */
   reload(): Promise<string | null>;
   releases: Pick<PluginReleases, 'inspect' | 'install' | 'use' | 'updates'>;
+  index: Pick<PluginIndex, 'read'>;
   /** The machine names of the paired environments, which "Also update my other environments" installs on. */
   environments(): string[];
 }
 
-export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases, environments }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases, index, environments }: PluginRoutesDeps): RouteHandler[] {
   return [
     handleRoute(PLUGIN_RELEASE_INSPECT, async ({ repository, tag }) => {
       const staged = await releases.inspect(repository, tag);
@@ -269,6 +272,21 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases
         status: 200,
         body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, official, scan: shown, reports },
       };
+    }),
+    handleRoute(PLUGIN_INDEX, async () => {
+      const read = await index.read();
+
+      if ('error' in read) return { status: 409, body: { error: read.error } };
+
+      const { entries, status, reports } = read.value;
+      const listed = entries.map((entry) => ({
+        ...entry,
+        official: status?.[entry.id]?.owner === OFFICIAL_OWNER,
+        available: status === null ? null : (status[entry.id]?.available ?? null),
+        reports: reports === null ? null : (reports[entry.id] ?? null),
+      }));
+
+      return { status: 200, body: { plugins: listed } };
     }),
     handleRoute(PLUGIN_RELEASE_INSTALL, async ({ token, pinOnly, everywhere }) => {
       const installed = await releases.install(token, { pinOnly: pinOnly === true, everywhere: everywhere === true });

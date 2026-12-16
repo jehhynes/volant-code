@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -19,7 +19,7 @@ import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
-import type { PluginAddAction, PluginInstallAction } from './pages/plugins.js';
+import type { PluginAddAction, PluginBrowseAction, PluginInstallAction } from './pages/plugins.js';
 import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
@@ -131,7 +131,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, build: () => deps.machine?.build() ?? null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, pluginBrowse: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, build: () => deps.machine?.build() ?? null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -383,7 +383,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // While a question is open, the editor behind it takes no focus or clicks.
       for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null || view.pluginInstall !== null);
+        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null || view.pluginInstall !== null || view.pluginBrowse !== null);
       }
     }
 
@@ -739,7 +739,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (action.kind === 'close') {
       view.pluginInstall = null;
       draw();
-      focusLater(() => queryRoot.querySelector<HTMLElement>('[data-command="install-plugin"]'));
+      focusLater(() => queryRoot.querySelector<HTMLElement>(`[data-command="${dialog.opener}"]`));
       return;
     }
 
@@ -802,8 +802,39 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     await load();
   };
 
+  /** The plugin index as Settings › Plugins or Browse opens on this computer's page; Browse shows why it was not read. */
+  const pluginIndex = async (): Promise<void> => {
+    const current = state;
+    const dialog = view.pluginBrowse;
+    const answer = await call(deps.post, PLUGIN_INDEX, {});
+
+    if (state !== current || current === null) return;
+    current.pluginIndex = 'failed' in answer ? null : answer.value.plugins;
+    if (dialog !== null && view.pluginBrowse === dialog) {
+      dialog.busy = false;
+      dialog.plugins = current.pluginIndex;
+      dialog.error = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Could not read the plugin index.') : null;
+    }
+    redraw();
+  };
+
+  /** Browse: Retry reads the plugin index again; Install… opens Install from GitHub… at the plugin's repository and inspects its latest release. */
+  const pluginBrowse = (action: PluginBrowseAction): void => {
+    const dialog = view.pluginBrowse;
+
+    if (dialog === null) return;
+    view.pluginBrowse = action.kind === 'retry' ? { ...dialog, busy: true, error: null } : null;
+    if (action.kind === 'install') {
+      view.pluginInstall = { ...installDialog('install', action.repository, null), opener: 'browse-plugins' };
+      void pluginInstall({ kind: 'next' });
+    }
+    if (action.kind === 'retry') void pluginIndex();
+    draw();
+    if (action.kind === 'close') focusLater(() => queryRoot.querySelector<HTMLElement>('[data-command="browse-plugins"]'));
+  };
+
   /** Install from GitHub…'s dialog, before its first step. */
-  const installDialog = (mode: 'install' | 'pin', repository: string, tag: string | null, compare: string | null = null): NonNullable<View['pluginInstall']> => ({ mode, repository, tag, compare, found: null, everywhere: false, busy: false, error: null, outcome: null, saves: false });
+  const installDialog = (mode: 'install' | 'pin', repository: string, tag: string | null, compare: string | null = null): NonNullable<View['pluginInstall']> => ({ mode, repository, tag, compare, found: null, everywhere: false, busy: false, error: null, outcome: null, saves: false, opener: 'install-plugin' });
 
   /** The update check of the pinned plugins as Settings › Plugins opens (the server checks at most once a day), or of one plugin as its page opens. */
   const pluginUpdates = async (id?: string): Promise<void> => {
@@ -1177,6 +1208,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         view.pluginInstall = installDialog('install', '', null);
         draw();
         break;
+      case 'browse-plugins':
+        view.pluginBrowse = { plugins: null, installed: (state!.config.plugins ?? []).flatMap((one) => (one.release?.installed === true ? [one.release.repoId] : [])), busy: true, error: null };
+        void pluginIndex();
+        draw();
+        break;
       case 'set-release-pin':
         view.pluginInstall = installDialog('pin', '', null);
         draw();
@@ -1425,7 +1461,11 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     state.page = target;
     view.drill = 'page';
-    if (state.local && (target === 'plugins' || target.startsWith('plugin:')) && (state.config.plugins ?? []).some((one) => one.release !== undefined)) void pluginUpdates(named(target, 'plugin:') ?? undefined);
+    if (state.local && (target === 'plugins' || target.startsWith('plugin:')) && (state.config.plugins ?? []).some((one) => one.release !== undefined)) {
+      void pluginUpdates(named(target, 'plugin:') ?? undefined);
+      // What the plugin index says of each installed release: no longer listed, unavailable, or reported.
+      void pluginIndex();
+    }
     // The group holding the new page opens, even one the operator closed.
     view.collapsed.clear();
 
@@ -1594,6 +1634,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     themeDialog: (action) => void themeDialog(action),
     pluginAdd: (action) => void pluginAdd(action),
     pluginInstall: (action) => void pluginInstall(action),
+    pluginBrowse,
     pluginOn: (id, on) => {
       const value = state?.value ?? null;
 

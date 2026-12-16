@@ -19,7 +19,7 @@ import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
 import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView } from './pages/theme.js';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
-import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginsBlock } from './pages/plugins.js';
+import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginBrowse, type PluginBrowseAction, PluginBrowseView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginsBlock } from './pages/plugins.js';
 import { EnvironmentBlock } from './pages/environment.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
@@ -71,6 +71,7 @@ export interface View {
   pluginAdd: PluginAdd | null;
   /** Install from GitHub… or Reinstall…, while open. */
   pluginInstall: PluginInstall | null;
+  pluginBrowse: PluginBrowse | null;
   /**
    * The machine of the page's own environment, which This environment's pages show, and why its icon was not kept; null outside the page; and
    * the build of its server.
@@ -147,6 +148,7 @@ export interface Handlers {
   pluginAdd(action: PluginAddAction): void;
   /** Install from GitHub…'s controls. */
   pluginInstall(action: PluginInstallAction): void;
+  pluginBrowse(action: PluginBrowseAction): void;
   /** A plugin's On switch, which sets `plugins.<id>.off` in the draft. */
   pluginOn(id: string, on: boolean): void;
   /** Detects every harness again, or only `harness`, and shows the result. */
@@ -340,7 +342,7 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
 
 /** Settings confirmation modal (`AskDialog`) rendered into `#settings` above the panes. */
 export function renderSettingsAsk(view: View, on: Handlers): VNode | null {
-  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : view.themeDialog !== null ? <ThemeDialogView dialog={view.themeDialog} on={on.themeDialog} /> : view.pluginAdd !== null ? <PluginAddView dialog={view.pluginAdd} on={on.pluginAdd} /> : view.pluginInstall !== null ? <PluginInstallView dialog={view.pluginInstall} on={on.pluginInstall} /> : null;
+  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : view.themeDialog !== null ? <ThemeDialogView dialog={view.themeDialog} on={on.themeDialog} /> : view.pluginAdd !== null ? <PluginAddView dialog={view.pluginAdd} on={on.pluginAdd} /> : view.pluginInstall !== null ? <PluginInstallView dialog={view.pluginInstall} on={on.pluginInstall} /> : view.pluginBrowse !== null ? <PluginBrowseView dialog={view.pluginBrowse} on={on.pluginBrowse} /> : null;
 }
 
 /** Settings standalone dialog (used by unit tests without the page shell): header, navigation and page side by side, and bar under both. */

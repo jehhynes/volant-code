@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
-import { PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_INDEX, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
 import { fakeGh, indexEntry, pluginRelease } from './ghRelease.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
@@ -213,13 +213,39 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
 });
 
-it('refuses a listed release without a valid scan record', async () => {
+it("lists the plugin index for Browse with Official, availability and reports, and refuses a listed release without a valid scan record", async () => {
   const repo = { full: 'octo/volant-week-log', id: 812345678, description: 'Shows done work.', releases: [pluginRelease('week-log', 'v1.0.0', weekLogFiles())] };
+  const own = { full: 'jehhynes/volant-notes', id: 9, description: null, releases: [] };
+  const reports = { 'week-log': { open: 2, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log' } };
+  const index = {
+    'plugins.json': [indexEntry(repo), indexEntry(own, 'notes')],
+    'status.json': { 'week-log': { available: true, owner: 'octo' }, notes: { available: 'The repository is archived.', owner: 'jehhynes' } },
+    'reports.json': reports,
+  };
 
   writeSettings({});
 
-  const app = await start(undefined, fakeGh([repo], noCli, { index: { 'plugins.json': [indexEntry(repo)], 'status.json': {}, 'reports.json': {} } }));
+  const app = await start(undefined, fakeGh([repo], noCli, { index }));
+  const key = app.page!.opened();
+  const post = (path: string, body: unknown) => routeOf(app, path)(body, { key, remote: false });
 
-  expect(await routeOf(app, PLUGIN_RELEASE_INSPECT.path)({ repository: 'octo/volant-week-log' }, { key: app.page!.opened(), remote: false })).toEqual({ status: 409, body: { error: expect.stringMatching(/^No valid scan record found for this zip\. gh said: /) } });
+  expect(await post(PLUGIN_INDEX.path, {})).toEqual({
+    status: 200,
+    body: {
+      plugins: [
+        { ...indexEntry(repo), official: false, available: true, reports: reports['week-log'] },
+        { ...indexEntry(own, 'notes'), official: true, available: 'The repository is archived.', reports: null },
+      ],
+    },
+  });
+  expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toEqual({ status: 409, body: { error: expect.stringMatching(/^No valid scan record found for this zip\. gh said: /) } });
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
+});
+
+it('says the plugin index could not be read', async () => {
+  writeSettings({});
+
+  const app = await start(undefined, fakeGh([], noCli, { index: null }));
+
+  expect(await routeOf(app, PLUGIN_INDEX.path)({}, { key: app.page!.opened(), remote: false })).toEqual({ status: 409, body: { error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com' } });
 });

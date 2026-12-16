@@ -83,7 +83,7 @@ Each plugin's page checks the repository's latest release when it opens, and Set
 
 ## Listing
 
-The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and its bot's checks, and its maintainer merges entries at his discretion. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
+The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and its bot's checks, and its maintainer merges entries at his discretion. Settings › Plugins › Browse… shows the listed plugins, with "Official" on Volant Code's own, each one's availability and its open, unverified reports. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
 
 ```yaml
 scan:

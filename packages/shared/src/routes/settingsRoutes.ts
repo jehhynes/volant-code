@@ -535,3 +535,49 @@ export const PLUGIN_SOURCE: Route<{ id: string; source: 'release' | 'development
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
+
+/** A plugin the plugin index lists, as Browse shows it: its entry, Official, its availability (null where status.json was not read) and its open reports (null where reports.json was not). */
+export interface IndexPlugin {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  repository: string;
+  repoId: number;
+  official: boolean;
+  available: true | string | null;
+  reports: { open: number; url: string } | null;
+}
+
+/** Browse: the plugins the plugin index lists, read with the operator's gh; 409 with "Could not read the plugin index." and why. */
+export const PLUGIN_INDEX: Route<Record<string, never>, { plugins: IndexPlugin[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-index`,
+  input: { parse: () => ({ value: {} }) },
+  response: object('Expected {plugins}.', (body) =>
+    Array.isArray(body['plugins'])
+      ? {
+          plugins: body['plugins'].flatMap((one) =>
+            isObject(one) && ['id', 'name', 'description', 'author', 'repository'].every((key) => typeof one[key] === 'string') && typeof one['repoId'] === 'number'
+              ? [
+                  {
+                    id: String(one['id']),
+                    name: String(one['name']),
+                    description: String(one['description']),
+                    author: String(one['author']),
+                    repository: String(one['repository']),
+                    repoId: one['repoId'],
+                    official: one['official'] === true,
+                    available: one['available'] === true ? true : text(one['available']),
+                    reports: reportsOf(one['reports']),
+                  },
+                ]
+              : [],
+          ),
+        }
+      : null,
+  ),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  // gh reads three files, each in up to 30 s.
+  timeoutMs: 60_000,
+};
