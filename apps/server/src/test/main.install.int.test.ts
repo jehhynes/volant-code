@@ -283,12 +283,12 @@ describe('a fresh install', () => {
       expect([signedIn.status, signedIn.headers.location]).toEqual([303, '/page/']);
       expect(await fetchText(`${origin}/page/`, { headers: { Cookie: cookie } })).toMatchObject({ status: 200, body: expect.stringContaining('<title>Volant Code</title>') });
 
-      // A New session from the page launches the holder from the installed build, which takes only the Volant Code folder.
+      // Choose a model explicitly: the fake CLI lists none. This starts the installed holder, which takes only the Volant Code folder.
       stream = await openStream(`${origin}/v1/conversation/events?page=1`, { Cookie: cookie });
       const hello = JSON.parse(stream.first) as { key: string };
       const post = (path: string, body: object) => fetchText(`${origin}${path}`, { method: 'POST', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: hello.key, ...body }) });
 
-      const made = await post('/v1/conversation/page-new-session', { opId: 'o1', folder: work, harness: 'claude', run: 'now' });
+      const made = await post('/v1/conversation/page-new-session', { opId: 'o1', folder: work, harness: 'claude', model: 'claude-opus-5-5', run: 'now' });
 
       expect(made.status, made.body).toBe(200);
 
