@@ -21,6 +21,8 @@ export interface SessionCommandDeps {
 interface Verb {
   target?: true;
   flags: readonly string[];
+  /** Flags that take no value. */
+  switches?: readonly string[];
   text: boolean;
   usage: string;
   print(body: unknown): string;
@@ -29,8 +31,9 @@ interface Verb {
 const VERBS: Readonly<Record<string, Verb>> = {
   start: {
     flags: ['harness', 'model', 'effort', 'speed', 'folder'],
+    switches: ['worktree'],
     text: true,
-    usage: 'start [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] --text <text or @file>    Start a child session with that message; prints its ID',
+    usage: 'start [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path> | --worktree] --text <text or @file>    Start a child session with that message, in a new worktree from your folder with --worktree; prints its ID',
     print: (body) => `${(body as { id: string }).id}\n`,
   },
   send: { target: true, flags: [], text: true, usage: 'send <id> --text <text or @file>    Send a message to your child session, or to any session list shows; prints sent, or queued while it is in a turn', print: (body) => `${(body as { outcome: string }).outcome}\n` },
@@ -48,11 +51,18 @@ ${Object.values(VERBS)
  * The flags of `rest`, each given once as `--name value` or `--name=value`, by name; or why not: a flag the command does not take, one without a
  * value or given twice, or a word that is no flag.
  */
-function flagsOf(command: string, rest: readonly string[], names: readonly string[]): { flags: Record<string, string> } | { usage: string } {
+function flagsOf(command: string, rest: readonly string[], names: readonly string[], switches: readonly string[] = []): { flags: Record<string, string> } | { usage: string } {
   const given: Record<string, string> = {};
 
   for (let index = 0; index < rest.length; index++) {
     const match = /^--([a-z-]+)(?:=([\s\S]*))?$/.exec(rest[index]!);
+
+    if (match !== null && switches.includes(match[1]!) && match[2] === undefined) {
+      if (match[1]! in given) return { usage: `--${match[1]} is given twice.\n` };
+
+      given[match[1]!] = 'true';
+      continue;
+    }
 
     if (match === null || !names.includes(match[1]!)) {
       return { usage: `${command} takes no ${match === null ? rest[index] : `--${match[1]}`}.\n` };
@@ -122,7 +132,7 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
     fields['target'] = target;
   }
 
-  const parsed = flagsOf(name, argv.slice(verb.target === true ? 3 : 2), verb.text ? [...verb.flags, 'text'] : verb.flags);
+  const parsed = flagsOf(name, argv.slice(verb.target === true ? 3 : 2), verb.text ? [...verb.flags, 'text'] : verb.flags, verb.switches);
 
   if ('usage' in parsed) {
     return parsed;
@@ -136,6 +146,14 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
     if (value !== undefined) {
       fields[flag] = flag === 'folder' ? resolve(value) : value;
     }
+  }
+
+  for (const flag of verb.switches ?? []) {
+    if (flags[flag] !== undefined) fields[flag] = true;
+  }
+
+  if (fields['worktree'] === true && fields['folder'] !== undefined) {
+    return { usage: '--folder and --worktree cannot both be given.\n' };
   }
 
   if (verb.text) {

@@ -202,6 +202,16 @@ describe('session start', () => {
     expect(h.status(1)).toBe('running');
   });
 
+  it('starts a child in the worktree the server added for it, which the next task session never starts in', () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+
+    expect(h.send({ ...start(parent), folder: 'D:/repo.worktrees/c-1', worktree: true }).actions).toEqual([expect.objectContaining({ kind: 'child', cwd: 'D:/repo.worktrees/c-1' })]);
+    expect(h.store.work.worktreesFor(h.item(1).ticketId)).toEqual([]);
+    expect(h.send({ ...start(parent), folder: 'D:/repo.worktrees/c-2' }).refused).toMatch(/is not one of this work item's folders/);
+  });
+
   it("refuses a child caller, a replaced parent, a work item that is done, triaging, queued or setting up, a harness that is not Ready, and a folder not the work item's", () => {
     const { h, parent } = withChild();
 

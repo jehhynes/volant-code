@@ -66,6 +66,7 @@ function commanding() {
     message: (from, to, text) => (messages.push([from, to, text]), { queued: store.sessions.session(to)?.state === 'running', id: `m-${messages.length}` }),
     opened: (childId, parentId, messageId) => opened.push([childId, parentId, messageId]),
     stoppedByParent: (childId) => stopped.push(childId),
+    addWorktree: async (folder) => (folder === 'C:/broken' ? { error: "fatal: 'C:/r.worktrees/c-1' already exists" } : { path: 'C:/r.worktrees/c-1' }),
     harnessRefusal: (harness) => unready.get(harness) ?? null,
     stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
   });
@@ -131,6 +132,18 @@ describe('SessionCommands.start', () => {
     expect(await commands.start({ ...caller('s1'), text: 'Go.', harness: 'refused' })).toEqual({ refused: 'Choose Claude or Codex.' });
     expect(await commands.start({ ...caller('c1'), text: 'Go.' })).toEqual({ refused: CHILD_COMMANDS });
     expect([sent.length, notes]).toEqual([1, []]);
+  });
+});
+
+describe('SessionCommands.start --worktree', () => {
+  it("starts the child in the worktree git added from the caller's folder, and refuses with git's line when git fails", async () => {
+    const { store, commands, caller, sent, notes } = commanding();
+
+    expect(await commands.start({ ...caller('s1'), text: 'Try it.', worktree: true })).toEqual({ id: 'c3' });
+    expect(sent.at(-1)).toMatchObject({ type: 'child-start', folder: 'C:/r.worktrees/c-1', worktree: true });
+    store.sessions.updateSession('s1', { cwd: 'C:/broken' });
+    expect(await commands.start({ ...caller('s1'), text: 'Try it.', worktree: true })).toEqual({ refused: "git could not add a worktree: fatal: 'C:/r.worktrees/c-1' already exists" });
+    expect(notes).toHaveLength(1);
   });
 });
 

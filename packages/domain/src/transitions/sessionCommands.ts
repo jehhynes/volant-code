@@ -23,9 +23,10 @@ export function itemRefusal(item: Pick<WorkItem, 'status'>): string | null {
 
 /**
  * `session start` from session `sessionId`: a child session of its work item in `harness` (`label` as History names it), started with `prompt`,
- * with the model, effort and speed given, else its harness's in Settings, in `folder`, else the caller's own.
+ * with the model, effort and speed given, else its harness's in Settings, in `folder`, else the caller's own; `worktree`: `folder` is the
+ * worktree the server just added for it.
  */
-export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: string; harness: Harness; label: string; model?: string; effort?: string; speed?: string; folder?: string };
+export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: string; harness: Harness; label: string; model?: string; effort?: string; speed?: string; folder?: string; worktree?: true };
 
 /**
  * A message session `sessionId` sent to another work item's session (`sent`), or got from one: `other` names that session, such as `Codex

@@ -118,6 +118,7 @@ import { harnessDefects, harnessModesRefusal, harnessPorts, registerHarnesses } 
 import type { Harnesses } from './sessions/harnessPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
+import { addChildWorktree, isFolder } from './git/worktrees.js';
 import { SessionCommands, sessionCommandRoutes } from './sessions/sessionCommands.js';
 import { ChildResults } from './conversation/childResults.js';
 import { Roster } from './sessions/roster.js';
@@ -351,7 +352,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, addWorktree: (folder) => addChildWorktree(folder, parts.git, parts.isFolder ?? isFolder), message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,

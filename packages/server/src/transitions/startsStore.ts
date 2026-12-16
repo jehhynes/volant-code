@@ -373,7 +373,7 @@ export function applyChildStart(store: StartStore, context: ChildStartContext, e
   const key = pathKeyOn();
   const own = [...store.work.worktreesFor(item!.ticketId).map((worktree) => worktree.path).filter((path) => context.isFolder(path)), ...sessions.map((one) => one.cwd)];
 
-  if (!own.some((path) => key(path) === key(folder))) {
+  if (event.worktree !== true && !own.some((path) => key(path) === key(folder))) {
     return { refused: `${folder} is not one of this work item's folders: give a linked worktree or a folder one of its sessions runs in.` };
   }
 

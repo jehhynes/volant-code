@@ -38,6 +38,8 @@ const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
 const REPORT_TIMEOUT_MS = 10_000;
 /** Longer than the holder's kill, which a held session's stop waits for, 15 seconds. */
 const STOP_TIMEOUT_MS = 30_000;
+/** How long `session start --worktree` waits: git's checkout of the worktree, then the start. */
+const WORKTREE_START_TIMEOUT_MS = 120_000;
 
 /** The report tools the `report` command parses. */
 const REPORT_TOOLS = reportTools();
@@ -135,7 +137,8 @@ async function report(home: string, argv: readonly string[], credential: string 
 /** A session command, sent with the session's credential. Exit codes as `report`'s. */
 function session(home: string, argv: readonly string[], credential: string | null): Promise<number> {
   return runSession(argv, {
-    post: (path, body) => postCommand(home, path, body, REPORT_TIMEOUT_MS),
+    // A start with --worktree waits for git to check out the worktree.
+    post: (path, body) => postCommand(home, path, body, path === '/session/start' && (body as { worktree?: true }).worktree === true ? WORKTREE_START_TIMEOUT_MS : REPORT_TIMEOUT_MS),
     noServer: () => noServer(home),
     credential,
     environment: callerEnvironment(),

@@ -71,6 +71,7 @@ describe('runSession', () => {
       err: '',
     });
     expect((await run(['start', 'a1b2c3d4', '--text', 'Review it.'], started)).posted[0]!.body).toMatchObject({ sessionId: 'a1b2c3d4', text: 'Review it.' });
+    expect((await run(['start', 'a1b2c3d4', '--worktree', '--text', 'Review it.'], started)).posted[0]!.body).toMatchObject({ worktree: true, text: 'Review it.' });
   });
 
   it('exits 1 for a start without --text, with an empty text or file, a file it cannot read, or a flag without its value', async () => {
@@ -85,7 +86,9 @@ describe('runSession', () => {
       [['start', 'a1b2c3d4', '--text', '@gone.md'], `Cannot read ${missing}: ENOENT: no such file\n`],
       [['start', 'a1b2c3d4', '--harness', '--text', 'Go.'], '--harness needs a value.\n'],
       [['start', 'a1b2c3d4', '--model=', '--text', 'Go.'], '--model needs a value.\n'],
-      [['start', 'a1b2c3d4', '--worktree', '--text', 'Go.'], 'start takes no --worktree.\n'],
+      [['start', 'a1b2c3d4', '--worktree=yes', '--text', 'Go.'], 'start takes no --worktree.\n'],
+      [['start', 'a1b2c3d4', '--worktree', '--folder', 'wt', '--text', 'Go.'], '--folder and --worktree cannot both be given.\n'],
+      [['start', 'a1b2c3d4', '--worktree', '--worktree', '--text', 'Go.'], '--worktree is given twice.\n'],
       [['start', 'a1b2c3d4', '--harnes', 'codex', '--text', 'Go.'], 'start takes no --harnes.\n'],
       [['start', 'a1b2c3d4', '--text', 'Go.', 'now'], 'start takes no now.\n'],
       [['start', 'a1b2c3d4', '--text', 'Go.', '--text=Again.'], '--text is given twice.\n'],

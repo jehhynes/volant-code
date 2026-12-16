@@ -31,6 +31,8 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   send(event: FlowEvent): FlowResult;
   /** Adds a note to the session's conversation. */
   note(sessionId: string, text: string): void;
+  /** Adds a worktree detached at the HEAD of `folder` for a child (`addChildWorktree`): its path, or git's error line. */
+  addWorktree(folder: string): Promise<{ path: string } | { error: string }>;
   /** Why a harness takes no start or message that continues work now, with its status; null while it is Ready. */
   harnessRefusal(harness: string): string | null;
   /** The headline of the session's latest state, as its `stage` report or a reply set it; null with none. */
@@ -98,7 +100,21 @@ export class SessionCommands {
       return { refused };
     }
 
-    const caller = this.deps.sessions.session(input.sessionId)!;
+    let caller = this.deps.sessions.session(input.sessionId)!;
+    let folder = input.folder;
+
+    if (input.worktree === true) {
+      const added = await this.deps.addWorktree(caller.cwd);
+
+      if ('error' in added) {
+        return { refused: `git could not add a worktree: ${added.error}` };
+      }
+
+      // The caller may have ended or been replaced while git ran; the flow checks it again.
+      caller = this.deps.sessions.session(input.sessionId) ?? caller;
+      folder = added.path;
+    }
+
     const harness = input.harness ?? caller.harness;
     const label = this.deps.harnessLabel(harness);
     // A credential in the message, as from pasted output, goes nowhere: not into the child, its conversation or the parent's note.
@@ -112,7 +128,8 @@ export class SessionCommands {
       ...(input.model === undefined ? {} : { model: input.model }),
       ...(input.effort === undefined ? {} : { effort: input.effort }),
       ...(input.speed === undefined ? {} : { speed: input.speed }),
-      ...(input.folder === undefined ? {} : { folder: input.folder }),
+      ...(folder === undefined ? {} : { folder }),
+      ...(input.worktree === true ? { worktree: true as const } : {}),
     });
     const id = result.made?.sessionId;
 

@@ -52,6 +52,37 @@ export async function listWorktrees(cwd: string, git: Git): Promise<GitWorktree[
   return result.code === 0 ? parseWorktrees(result.stdout.toString('utf8')) : null;
 }
 
+/** How long `git worktree add` may check out a child's worktree. */
+export const CHILD_WORKTREE_TIMEOUT_MS = 100_000;
+
+/**
+ * Adds a worktree for a child session, detached at the HEAD of `folder`, as `<checkout>.worktrees/c-<n>` beside the repository's main
+ * checkout, with the lowest free `n`; its path, or git's last error line. It never makes, checks out, fetches or pushes a branch, and a
+ * per-command `core.longpaths` is never passed, since later git commands could not read the worktree it makes.
+ */
+export async function addChildWorktree(folder: string, git: Git, exists: (path: string) => boolean): Promise<{ path: string } | { error: string }> {
+  const main = (await listWorktrees(folder, git))?.[0];
+
+  if (main === undefined) {
+    return { error: `git worktree list failed in ${folder}.` };
+  }
+
+  let n = 1;
+
+  while (exists(`${main.path}.worktrees/c-${n}`)) n++;
+
+  const path = `${main.path}.worktrees/c-${n}`;
+  const result = await git(['worktree', 'add', '--detach', path, 'HEAD'], folder, { timeoutMs: CHILD_WORKTREE_TIMEOUT_MS });
+
+  if (result.code === 0) {
+    return { path };
+  }
+
+  const line = result.stderr.split(/\r?\n/).map((one) => one.trim()).filter((one) => one !== '').at(-1);
+
+  return { error: line ?? `git worktree add ended without a worktree${result.code === null ? ', stopped at its deadline' : ''}.` };
+}
+
 function samePath(a: string, b: string): boolean {
   const normal = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
 

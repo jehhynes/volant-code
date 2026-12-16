@@ -45,14 +45,15 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     const contract = sessionContract('s-5', 'node "C:/h/server.js" report', ['stage', 'done'], TOOLS, 'setup');
     const child = sessionContract('c-6', 'node "C:/h/server.js" report', ['stage', 'link'], TOOLS, 'child');
 
-    expect(contract.split('\n').slice(-8)).toEqual([
+    expect(contract.split('\n').slice(-9)).toEqual([
       '',
       'Start and message other sessions with these commands:',
       'Run `node "C:/h/server.js" session <command> s-5 <arguments>`, where `<command> <arguments>` is one of:',
-      '- `start [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.',
+      '- `start [--harness <id>] [--model <id>] [--folder <path> | --worktree] --text <text or @file>`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.',
       "- `send <id> --text <text or @file>`: send a message to your child session, or to any session `list` shows; to answer a session's message, send it a message.",
       '- `list`: list the other live sessions on this environment, and your child sessions.',
       "- `stop <id>`: stop your child session's turn; it sends you no result of that turn.",
+      "--worktree starts the session in a new worktree from your folder's last commit, without its uncommitted changes.",
       'Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.',
     ]);
     expect(child).not.toContain('session <command>');
