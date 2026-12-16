@@ -50,6 +50,8 @@ export const newChoices = (): TreeChoices => ({ open: new Set(), closed: new Set
 /** A tree with nothing read or chosen, whose folders read are a map of its own to fill. */
 export const newTree = (): TreeState & { ignored: Map<string, readonly string[] | { readonly error: string } | 'loading'> } => ({ ...newReads(), ...newChoices(), ignored: new Map() });
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+/** An OS path's last part, a folder's or a file's, with either separator; a repository path's is {@link baseName}. */
+export const leafName = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? '';
 export const dirName = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
 /** Whether a tree row starts open: REPOSITORIES, FILES, COMMITS, this branch and its Not pushed and Pushed groups do; a base, a commit and a folder do not. */

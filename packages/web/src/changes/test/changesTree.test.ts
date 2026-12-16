@@ -52,6 +52,13 @@ describe('the Changes tree', () => {
     expect(worktreeLine()).toEqual({ parts: ['jessy-201', C3.slice(0, 7), '· /wt/jessy-201'], icon: 'commit', title: `/wt/jessy-201 · detached at ${C3.slice(0, 7)}` });
   });
 
+  it("names a Windows worktree by its folder, not its whole path", async () => {
+    fixture.stackAnswers = [{ ...STACK, root: 'D:\\wt\\jessy-201' }];
+    await fixture.start();
+    await fixture.openTab();
+    expect(worktreeLine().parts).toEqual(['jessy-201', '201-exact-scan', '· D:\\wt\\jessy-201']);
+  });
+
   it('shows the worktree and its path alone where the stack names no branch or commit', async () => {
     fixture.stackAnswers = [{ ...STACK, branch: null, head: '' }];
     await fixture.start();

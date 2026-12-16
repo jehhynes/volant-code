@@ -7,7 +7,7 @@ import type { RequestDeps } from '../connection/request.js';
 import type { DiffModule } from '../diff/types.js';
 import { filesKind, filesSlice } from '../files/files.js';
 import { repository } from '../files/repository.js';
-import { ALL_CHANGES } from '../files/repositoryModel.js';
+import { ALL_CHANGES, leafName } from '../files/repositoryModel.js';
 import type { PanePorts } from '../files/repositoryPane.js';
 import { BROWSE_ROUTES } from '../files/repoTarget.js';
 import type { Readable, Store } from '../shell/store.js';
@@ -31,9 +31,7 @@ export interface BrowseTabsPorts {
 
 /** The worktree the browser shows as a work item's worktree row: its folder's name, and its branch once its stack is read. */
 function browsedRow(wt: string, stack: Pick<StackData, 'branch' | 'head'> | null): WorktreeRow {
-  const name = wt.replaceAll('\\', '/').replace(/\/$/, '');
-
-  return { path: wt, name: name.slice(name.lastIndexOf('/') + 1), repo: null, branch: stack?.branch ?? null, head: stack?.head ?? null, upstream: null, ahead: null, behind: null, changed: null, fresh: false, session: false, stamp: null };
+  return { path: wt, name: leafName(wt), repo: null, branch: stack?.branch ?? null, head: stack?.head ?? null, upstream: null, ahead: null, behind: null, changed: null, fresh: false, session: false, stamp: null };
 }
 
 /** The browser's two tabs over a worktree, their slices in `store`, the browser's own, and following the worktree chosen. */

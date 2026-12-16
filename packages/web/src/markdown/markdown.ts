@@ -2,6 +2,7 @@ import MarkdownIt, { type StateBlock, type StateCore, type StateInline, type Tok
 import { full as emoji } from 'markdown-it-emoji';
 import footnote from 'markdown-it-footnote';
 import { KEPT_CHARS, KEPT_ENTRIES, KEPT_LONGEST, textCache } from './lru.js';
+import { leafName } from '../files/repositoryModel.js';
 
 /**
  * GitHub-flavoured Markdown. Raw HTML stays off, so a reply's text can never inject markup; the few
@@ -797,8 +798,8 @@ function linkify(html: string, base?: (path: string) => string | null, link?: (h
  * `to` is escaped.
  */
 function picture(to: string | null, src: string, alt: string, rest: string): string {
-  // Without alt text, the file name, decoded as written (`anchorTarget` undoes markdown-it's escaping and encoding).
-  const named = alt !== '' ? alt : escape(anchorTarget(`#${src.split(/[?#]/)[0]!.split('/').pop() ?? ''}`));
+  // Without alt text, the file name, decoded as written (`anchorTarget` undoes markdown-it's escaping and encoding), after either separator.
+  const named = alt !== '' ? alt : escape(leafName(anchorTarget(`#${src.split(/[?#]/)[0]!}`)));
   const open = webLink(src) ? ` <a href="${src}" target="_blank" rel="noopener noreferrer">Open</a>` : '';
   const note = `<span class="picture-missing" data-tip="${src}">Picture not shown: ${named}${open}</span>`;
 

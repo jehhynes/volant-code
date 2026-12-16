@@ -205,6 +205,7 @@ describe('GitHub-flavoured Markdown', () => {
 
   it('puts a note in the place of a picture with no source the page can read, naming it by its alt text or file name', () => {
     expect(dom('![](shots/my%20shot.png)').querySelector('.picture.broken .picture-missing')!.textContent).toBe('Picture not shown: my shot.png');
+    expect(dom('![](D:\\wt\\shot.png)').querySelector('.picture.broken .picture-missing')!.textContent).toBe('Picture not shown: shot.png');
     expect(dom('![The list](shots/a.png)').querySelector('.picture.broken .picture-missing')!.getAttribute('data-tip')).toBe('shots/a.png');
     expect(dom('![x](shots/a.png)').querySelector('img')).toBeNull();
     // Hidden until the picture fails.

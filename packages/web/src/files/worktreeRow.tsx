@@ -6,7 +6,7 @@ import type { Ref, VNode } from 'preact';
 import type { WorktreeRow } from '@volant/shared/routes/worktreeRoutes';
 import { MachineIcon } from '../connection/machineIcon.js';
 import type { Machine } from '../connection/machineIcon.js';
-import { isOpen } from './repositoryModel.js';
+import { leafName, isOpen } from './repositoryModel.js';
 import type { TreeChoices } from './repositoryModel.js';
 import { ToggleRow, TreeRow } from './repositoryTree.js';
 
@@ -98,7 +98,7 @@ export function WorktreeRowView({ row, selected, depth, onChoose }: { row: Workt
           {row.fresh ? <span class="worktree-dot" role="img" aria-label="New changes since you last looked"></span> : null}
           <span class="worktree-branch">
             <span class="codicon codicon-git-branch" aria-hidden="true"></span>
-            {branchOf(row)}
+            <span class="worktree-branch-name">{branchOf(row)}</span>
           </span>
         </>
       }
@@ -163,9 +163,6 @@ export function RepositoriesSection({ state }: { state: TreeChoices }): VNode | 
   );
 }
 
-/** A path's last folder, with either separator. */
-const folderName = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? '';
-
 /**
  * The bar's worktree chip, the one way to the tree in every repository bar (operator decision 2026-12-12): the folder shown, the dot when
  * another worktree has changes not seen, and a chevron. It shows and hides the tree, pressed while the tree is open or pinned. It names the
@@ -174,7 +171,7 @@ const folderName = (path: string): string => path.split(/[\\/]/).filter((part) =
  */
 export function WorktreeChip({ choice, folder, canPin, pressed, onClick, buttonRef }: { choice: WorktreeChoice | null; folder: string; canPin: boolean; pressed: boolean; onClick: () => void; buttonRef?: Ref<HTMLButtonElement> }): VNode {
   const shown = choice?.rows.find((row) => row.path === folder) ?? choice?.rows.find((row) => row.path === choice.selected) ?? null;
-  const name = shown?.name ?? (folderName(folder) || 'Worktree');
+  const name = shown?.name ?? (leafName(folder) || 'Worktree');
   const where = shown === null ? folder : shown.branch === null && shown.head === null ? shown.path : `${shown.path}\n${branchOf(shown)}`;
 
   return (

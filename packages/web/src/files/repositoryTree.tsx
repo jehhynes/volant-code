@@ -5,7 +5,7 @@ import { FileIcon } from './fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
-import { baseName, dirName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
+import { baseName, dirName, leafName, matches, isOpen, folderEntries, ignoredSet, isIgnored } from './repositoryModel.js';
 import type { TreeMode, TreeOption, TreeState, IgnoredSet } from './repositoryModel.js';
 import { RepositoriesSection, useWorktreeChoice } from './worktreeRow.js';
 
@@ -87,7 +87,7 @@ function WorktreeLine({ root, branch, head }: { root: string; branch: string | n
 
   return (
     <div class="tree-worktree" data-tip={label === '' ? root : `${root} · ${label}`}>
-      <span class="tree-worktree-name">{baseName(root)}</span>
+      <span class="tree-worktree-name">{leafName(root)}</span>
       {at === null ? (
         <span class="tree-sub">worktree · {root}</span>
       ) : (

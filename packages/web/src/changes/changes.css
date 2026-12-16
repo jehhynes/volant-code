@@ -363,16 +363,32 @@
 .diff-view :is(button, a):focus-visible { outline: none; }
 
 /* REPOSITORIES: the Changes tree's first section, hidden with one worktree. A row is a tree row: the folder name, the amber dot for changes
-   the operator has not seen, the branch dim, then the uncommitted files as a badge, or `session` for the session's own folder. */
-.tree-item.worktree-row .tree-label { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; }
-.tree-item.worktree-row .worktree-name { overflow: hidden; text-overflow: ellipsis; }
-/* The machine REPOSITORIES names while two or more run the open project: its icon and name, in the tree's own case and weight. */
+   the operator has not seen, the branch dim, ahead and behind, then the uncommitted files as a badge, or `session` for the session's own folder.
+   The rows share one grid's columns (icon, name, dot, branch, room, ahead and behind, badge), so each column starts at one x on every row whatever
+   the names' widths; the name and branch give way evenly as the tree narrows, the name keeping a few letters. The row's button takes every
+   column up to ahead and behind, so all of it chooses the worktree. A column no row uses is empty, so items space themselves with a
+   margin rather than the grid's gap. */
+.repos-section { display: grid; grid-template-columns: auto minmax(min(6em, 35%), max-content) auto minmax(0, max-content) minmax(0, 1fr) auto auto; }
+/* A row's indent is its one level's, without the tree's 50% cap: a percentage padding counts as none when the subgrid sizes its first column. */
+.tree-item.worktree-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 0; padding-left: calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
+  & > .tree-twisty { grid-column: 1; }
+  & > .tree-row { grid-column: 2 / 6; display: grid; grid-template-columns: subgrid; column-gap: 0; }
+  & .tree-label { display: contents; }
+  & .worktree-name { grid-column: 1; min-width: 0; margin-left: var(--vc-gap-inline); overflow: hidden; text-overflow: ellipsis; }
+  & .worktree-dot { grid-column: 2; margin-left: var(--vc-gap-inline); }
+  & .worktree-branch { grid-column: 3; margin-left: var(--vc-gap-inline); }
+  & > .ab { grid-column: 6; justify-self: end; margin: 0 0 0 var(--vc-gap-inline); }
+  & > :is(.worktree-count, .worktree-tag) { grid-column: 7; justify-self: end; margin: 0 var(--vc-space) 0 var(--vc-gap-inline); }
+}
+/* The machine REPOSITORIES names while two or more run the open project: its icon and name, in the tree's own case and weight, centred on the
+   label's line as the label is a flex row. */
+.tree-section-head[data-section="repos"] .tree-label { display: flex; align-items: center; }
 .repos-machine { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); margin-left: calc(var(--vc-space) * 2); font-size: var(--vc-text-secondary); font-weight: normal; letter-spacing: normal; color: var(--vc-muted); }
-.worktree-branch { display: inline-flex; align-items: center; gap: var(--vc-gap-tight); min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--vc-text-secondary); color: var(--vc-muted);
-  & .codicon { font-size: var(--vc-icon); }
+.worktree-branch { display: inline-flex; align-items: center; gap: var(--vc-gap-tight); min-width: 0; overflow: hidden; font-size: var(--vc-text-secondary); color: var(--vc-muted);
+  & .codicon { flex: none; font-size: var(--vc-icon); }
+  & > .worktree-branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 .tree-item.worktree-row.selected .worktree-branch { color: color-mix(in srgb, var(--vc-muted) 70%, var(--vc-selection-foreground)); }
-.tree-item.worktree-row > .worktree-count, .tree-item.worktree-row > .worktree-tag { align-self: center; margin-right: var(--vc-space); }
 .worktree-dot { flex: none; width: calc(var(--vc-space) * 2); height: calc(var(--vc-space) * 2); border-radius: 50%; background: var(--vc-attention-badge); }
 .worktree-tag { flex: none; padding: 0 var(--vc-space); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-small); font-size: var(--vc-text-caption); line-height: calc(var(--vc-space) * 3.5); color: var(--vc-muted); }
 .tree-item.worktree-row.selected .worktree-tag { color: inherit; }
