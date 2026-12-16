@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOW } from '../../test/viewFixtures.js';
-import { useTempDir, setupSend, settled } from './conversationFixtures.js';
+import { FakeHeld, useTempDir, setupSend, settled } from './conversationFixtures.js';
 import { sendVia } from './sessionRouteCalls.js';
 
 useTempDir();
@@ -12,7 +12,7 @@ describe('a message from another session', { timeout: 20_000 }, () => {
   it('goes as the operator\'s does, its text starting with the line naming its sender, keeps its sender and answers no question', async () => {
     const { service, store, held } = setupSend();
 
-    expect(service.sessionMessage('s3', 's2', FROM)).toEqual({ queued: true });
+    expect(service.sessionMessage('s3', 's2', FROM)).toEqual({ queued: true, id: 'm-2' });
     // Its operation ID takes the first ID, and its message the next.
     await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ fromSession: 's3', text: FROM, delivery: 'sent', answers: [] }));
     expect(held.writes[0]).toBe(`\u001b[200~${FROM}\u001b[201~`);
@@ -40,6 +40,20 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     expect(store.sessions.sessionsFor(2).at(-1)?.id).toBe('s2');
     service.sessionMessage('s2', 'c1', '[from parent Claude session s2]\nReview it.');
     await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ sessionId: 'c1', fromSession: 's2', delivery: 'sent' }));
+  });
+
+  it("fails its child's result when it never reaches the child, and has the results checked as the child's conversation changes", async () => {
+    const lost: Array<[string, string]> = [];
+    let checks = 0;
+    const held = new FakeHeld();
+    const { service, store } = setupSend(held, { results: { check: () => void checks++, announced: () => {}, lost: (message, error) => void lost.push([message.id, error]) } });
+
+    held.refuse = 'Session ended.';
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    service.sessionMessage('s2', 'c1', '[from parent Claude session s2]\nReview it.');
+    await settled(() => expect(lost).toEqual([['m-2', 'Session ended.']]));
+    expect(store.conversations.message('m-2')).toBeNull();
+    expect(checks).toBeGreaterThan(0);
   });
 
   it('waits on a question card that opened while it waited for the session\'s input, and goes once the card is answered', async () => {

@@ -9,6 +9,7 @@ import type { ConversationState } from '@volant/domain/conversation/conversation
 import { ConversationQueries } from './conversation.js';
 import { ClaimQueries } from './claims.js';
 import { CredentialQueries } from './credentials.js';
+import { ChildResultQueries } from './childResults.js';
 import { ScheduleStateQueries } from './scheduleStates.js';
 import { EnvironmentQueries } from './environment.js';
 import { LinkQueries } from './link.js';
@@ -162,6 +163,8 @@ export class Store {
   readonly claims: ClaimQueries;
   /** Sessions' report credentials, by hash; written outside the activity log. */
   readonly credentials: CredentialQueries;
+  /** Child sessions' results for their parents; written outside the activity log. */
+  readonly results: ChildResultQueries;
   /** Commands that created work, by sign-in, command and operation ID. */
   readonly operations: OperationQueries;
   /** Each schedule's last check. */
@@ -187,6 +190,7 @@ export class Store {
     this.conversations = new ConversationQueries(db, this.sessions);
     this.claims = new ClaimQueries(db);
     this.credentials = new CredentialQueries(db);
+    this.results = new ChildResultQueries(db);
     this.operations = new OperationQueries(db);
     this.schedules = new ScheduleStateQueries(db);
     this.environment = new EnvironmentQueries(db);

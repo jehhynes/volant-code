@@ -49,6 +49,7 @@ function commanding() {
   const notes: Array<[string, string]> = [];
   const messages: Array<[string, string, string]> = [];
   const unready = new Map<string, string>();
+  const opened: Array<[string, string, string | null]> = [];
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
@@ -61,13 +62,14 @@ function commanding() {
     send: (event) => (sent.push(event), event.type === 'child-start' && event.harness === 'refused' ? { actions: [], refused: 'Choose Claude or Codex.' } : { actions: [], refused: null, made: { workItemId: 1, sessionId: 'c3' } }),
     note: (sessionId, text) => notes.push([sessionId, text]),
     // The conversation takes a message to c1 at once and queues one to c2, a running session.
-    message: (from, to, text) => (messages.push([from, to, text]), { queued: store.sessions.session(to)?.state === 'running' }),
+    message: (from, to, text) => (messages.push([from, to, text]), { queued: store.sessions.session(to)?.state === 'running', id: `m-${messages.length}` }),
+    opened: (childId, parentId, messageId) => opened.push([childId, parentId, messageId]),
     harnessRefusal: (harness) => unready.get(harness) ?? null,
     stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller, sent, notes, messages, unready };
+  return { store, commands, caller, sent, notes, messages, unready, opened };
 }
 
 describe('SessionCommands.list', () => {
@@ -102,7 +104,7 @@ describe('SessionCommands.list', () => {
 
 describe('SessionCommands.start', () => {
   it("starts a child with the parent's message under a line naming the parent, in the caller's harness unless named, notes it in the parent's conversation and answers its ID", async () => {
-    const { commands, caller, sent, notes } = commanding();
+    const { commands, caller, sent, notes, opened } = commanding();
 
     expect(await commands.start({ ...caller('s1'), text: 'Review the diff on main.\nThen reply.' })).toEqual({ id: 'c3' });
     expect(await commands.start({ ...caller('s1'), text: 'Review it.', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' })).toEqual({ id: 'c3' });
@@ -113,6 +115,11 @@ describe('SessionCommands.start', () => {
     expect(notes).toEqual([
       ['s1', 'Started a Claude session, c3: Review the diff on main.'],
       ['s1', 'Started a Codex session, c3: Review it.'],
+    ]);
+    // Each start opens the child's result.
+    expect(opened).toEqual([
+      ['c3', 's1', null],
+      ['c3', 's1', null],
     ]);
   });
 
@@ -127,7 +134,7 @@ describe('SessionCommands.start', () => {
 
 describe('SessionCommands.send', () => {
   it("sends the parent's message to its child, by its ID or short ID, under the line naming the parent, notes it, and answers sent or queued", async () => {
-    const { store, commands, caller, messages, notes } = commanding();
+    const { store, commands, caller, messages, notes, opened } = commanding();
 
     expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Now check the tests.' })).toEqual({ outcome: 'sent' });
     store.sessions.updateSession('c1', { state: 'running' });
@@ -139,6 +146,11 @@ describe('SessionCommands.send', () => {
     expect(notes).toEqual([
       ['s1', 'Sent a message to the Codex session c1: Now check the tests.'],
       ['s1', 'Sent a message to the Codex session c1: And the docs.'],
+    ]);
+    // Each message opens or joins the child's result.
+    expect(opened).toEqual([
+      ['c1', 's1', 'm-1'],
+      ['c1', 's1', 'm-2'],
     ]);
   });
 

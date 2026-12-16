@@ -2,9 +2,9 @@ import { manages as managesProject, soleProject, sourceProject } from '@volant/d
 import { startTicketRoutes } from './link/startTicket.js';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { arch, homedir, release, type, version } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { registry } from '@volant/shared/registry';
 import { reportTools } from '@volant/domain/reports/reports';
 import { RepeatedLog } from '@volant/core/log';
@@ -119,6 +119,7 @@ import type { Harnesses } from './sessions/harnessPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
 import { SessionCommands, sessionCommandRoutes } from './sessions/sessionCommands.js';
+import { ChildResults } from './conversation/childResults.js';
 import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
@@ -206,7 +207,9 @@ export interface ServiceParts {
   /** Adds a note to the session's conversation (`ConversationService.sessionNote`). */
   sessionNote(sessionId: string, text: string): void;
   /** Sends a message from one session to another (`ConversationService.sessionMessage`). */
-  sessionMessage(from: string, to: string, text: string): { queued: boolean } | { refused: string };
+  sessionMessage(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
+  /** The parent's start or message opened or joined its child's result (`ChildResults.opened`). */
+  resultOpened(childId: string, parentId: string, messageId: string | null): void;
   /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
 }
@@ -346,7 +349,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, message: parts.sessionMessage, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, message: parts.sessionMessage, opened: parts.resultOpened, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -493,6 +496,20 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const windows = windowsDir(options.home);
   const environment = environmentIdentity({ store: store.environment, machineId: await readMachineId(exec), now: now(), log });
   let services: Services;
+  const results = new ChildResults({
+    results: store.results,
+    sessions: store.sessions,
+    conversations: store.conversations,
+    folder: join(volantFolder, 'results'),
+    writeFile: (path, text) => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    },
+    now,
+    later: (ms, check) => void setTimeout(check, ms).unref(),
+    frozen: (result) => log(`session ${result.childId}: its result for session ${result.parentId} ended ${result.outcome}`),
+    log,
+  });
 
   if (options.idleReleaseMs !== undefined) {
     log(`Idle timeout: ${options.idleReleaseMs} ms`);
@@ -526,6 +543,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       artifactNamed: (workItemId, cwd, path) => conversation.artifactNamed(workItemId, cwd, path),
       sessionNote: (sessionId, text) => conversation.sessionNote(sessionId, text),
       sessionMessage: (from, to, text) => conversation.sessionMessage(from, to, text),
+      resultOpened: (childId, parentId, messageId) => results.opened(childId, parentId, messageId),
       ...(options.idleReleaseMs === undefined ? {} : { idleReleaseMs: options.idleReleaseMs }),
       ...options.deps,
     });
@@ -763,6 +781,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   });
   const conversation: ConversationService = new ConversationService({
     activity,
+    results,
     adapters: (changed, sink, sessionLog, delivery) =>
       new Map(
         registered.all().map(([id, kind]) => [

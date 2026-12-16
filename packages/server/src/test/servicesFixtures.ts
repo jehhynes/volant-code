@@ -494,6 +494,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     artifactNamed: (_workItemId, _cwd, path) => ({ name: `@1/${path.split(/[\\/]/).at(-1)}` }),
     sessionNote: () => {},
     sessionMessage: () => ({ refused: 'No conversation service in this test.' }),
+    resultOpened: () => {},
     // The fixtures' folders are only names, as their git is faked; a folder under D:/git holds a checkout, and any other is checked on disk.
     checkFolder: () => null,
     hasCheckout: (folder) => folder.startsWith('D:/git/') || existsSync(join(folder, '.git')),

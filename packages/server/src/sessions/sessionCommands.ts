@@ -34,7 +34,9 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   /** The headline of the session's latest state, as its `stage` report or a reply set it; null with none. */
   stage(sessionId: string): string | null;
   /** Sends `text` from session `from` to session `to` on the operator's message path (`ConversationService.sessionMessage`). */
-  message(from: string, to: string, text: string): { queued: boolean } | { refused: string };
+  message(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
+  /** The parent's start (`messageId` null) or message opened or joined its child's result (`ChildResults.opened`). */
+  opened(childId: string, parentId: string, messageId: string | null): void;
 }
 
 /** A note's first line of a message, cut to about 80 characters. */
@@ -114,6 +116,7 @@ export class SessionCommands {
       return { refused: result.refused ?? 'The session was not started.' };
     }
 
+    this.deps.opened(id, caller.id, null);
     this.deps.note(caller.id, `Started a ${label} session, ${id}: ${gist(text)}`);
 
     return { id };
@@ -160,6 +163,7 @@ export class SessionCommands {
       return sent;
     }
 
+    this.deps.opened(target.id, caller.id, sent.id);
     this.deps.note(caller.id, `Sent a message to the ${this.deps.harnessLabel(target.harness)} session ${target.id}: ${gist(text)}`);
 
     return { outcome: sent.queued ? 'queued' : 'sent' };

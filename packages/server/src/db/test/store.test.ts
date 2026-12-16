@@ -33,8 +33,9 @@ describe('Store', () => {
     raw.close();
   }
 
-  /** SQL that takes an empty `messages` table back to before migration 141, which added its sender. */
+  /** SQL that takes an empty `messages` table and the result table back to before migrations 141 and 142, which added them. */
   const MESSAGES_BEFORE_141 = [
+    'DROP TABLE childResults;',
     'DROP TABLE messages;',
     SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL', ''),
     ...SCHEMA.match(/CREATE INDEX messages\w+ ON messages [^;]*;/g)!,
@@ -698,7 +699,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 141. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 142. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -714,8 +715,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 141. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [142, 'The database is schema version 142, and this build needs version 141. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 142. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [143, 'The database is schema version 143, and this build needs version 142. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -737,17 +738,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 141\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 142\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-141 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-142 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 141, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 142, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

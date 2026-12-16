@@ -286,6 +286,21 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
   // 141: a message another session sent, as its parent's to a child: the sender, which the message keeps while the sender is stored.
   'ALTER TABLE messages ADD COLUMN fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL;',
+  // 142: each child session's results for its parent, at most one open per child, kept until the parent has them.
+  `CREATE TABLE childResults (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    childId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    parentId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    fromOrd INTEGER NOT NULL,
+    openedAt INTEGER NOT NULL,
+    artifacts TEXT NOT NULL DEFAULT '[]',
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped')),
+    reply TEXT,
+    cause TEXT,
+    frozenAt INTEGER,
+    CHECK ((outcome IS NULL) = (frozenAt IS NULL))
+  );
+  CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -512,6 +527,21 @@ export const SCHEMA = `
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);
+
+  CREATE TABLE childResults (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    childId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    parentId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    fromOrd INTEGER NOT NULL,
+    openedAt INTEGER NOT NULL,
+    artifacts TEXT NOT NULL DEFAULT '[]',
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped')),
+    reply TEXT,
+    cause TEXT,
+    frozenAt INTEGER,
+    CHECK ((outcome IS NULL) = (frozenAt IS NULL))
+  );
+  CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;
 
   CREATE TABLE sessionCredentials (
     sessionId TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,

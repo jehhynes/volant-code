@@ -44,6 +44,7 @@ import { basename } from 'node:path';
 import { openFileSync } from '../files/openFile.js';
 import { realPathSync, under } from '../files/realPath.js';
 import { EARLIER_SESSION, NOT_IN_SESSION } from '../access/pageScopes.js';
+import type { ChildResults } from './childResults.js';
 import type { PageScope, PageScopes, SessionScope, WorkItemScope } from '../access/pageScopes.js';
 import { SessionTitles } from './sessionTitles.js';
 
@@ -309,6 +310,8 @@ export interface ConversationServiceDeps {
   volantFolder?: string;
   /** Hears each file an artifact tag named, by real path, with its session's folder, so Explore learns its ignored folder (`learnExplorerFolder`). */
   artifactTagged?(cwd: string, real: string): void;
+  /** Child sessions' results, which follow their conversations and states (`ChildResults`). */
+  results?: Pick<ChildResults, 'check' | 'announced' | 'lost'>;
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
   models?(harness: string): { label: string; list: HarnessModels | null };
   /**
@@ -793,6 +796,9 @@ export class ConversationService {
       return;
     }
 
+    // A reply or a message's delivery may end a child's result.
+    this.deps.results?.check();
+
     if (change.type === 'artifacts') {
       this.#tagged(sessionId, change.replyId, change.artifacts);
       return;
@@ -958,6 +964,10 @@ export class ConversationService {
 
       if (session.cwd) {
         this.deps.artifactTagged?.(session.cwd, real);
+      }
+
+      if (session.kind === 'child') {
+        this.deps.results?.announced(sessionId, real);
       }
 
       if (this.deps.conversations.announceArtifact(workItemId, real, tag.title, tag.kind, at)) {
@@ -1223,6 +1233,7 @@ export class ConversationService {
 
   /** Sends each window its current session again when its state changed, which the header's icon shows. */
   sessionsChanged(): void {
+    this.deps.results?.check();
     this.#sendSessions();
     // A permission request that ended, or a view that changed, may let held messages go.
     this.#pumpAll();
@@ -1386,7 +1397,7 @@ export class ConversationService {
    * the operator's. It takes the operator's path: it starts a turn, joins or queues behind the running one, resumes a session the idle release
    * ended, and waits behind an open permission or question card, which it never answers. `queued` when it does not start a turn now.
    */
-  sessionMessage(from: string, to: string, text: string): { queued: boolean } | { refused: string } {
+  sessionMessage(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string } {
     const session = this.deps.sessions.session(to);
 
     if (session === null) {
@@ -1401,7 +1412,7 @@ export class ConversationService {
 
     const message = this.#type(session, null, session.launchId ?? null, text, { opId: `session-${this.deps.newId()}`, command: false, from });
 
-    return { queued: TURN_IN_PROGRESS.includes(session.state) || this.#holds.has(message.id) };
+    return { queued: TURN_IN_PROGRESS.includes(session.state) || this.#holds.has(message.id), id: message.id };
   }
 
   /**
@@ -1721,6 +1732,10 @@ export class ConversationService {
     // Nothing was typed, or Claude Code did not take it, so the message leaves the conversation; its last event tells the windows to drop it,
     // and the one that sent it puts its text back in the composer with why.
     if (outcome.delivery === 'not-sent') {
+      if (message.fromSession !== undefined) {
+        this.deps.results?.lost(message, outcome.error);
+      }
+
       this.deps.conversations.deleteMessage(id);
       // Its answers reopen with the message gone, the card's picks still in its draft; the dismissals it told are told by the next one.
       this.deps.questions.notSent(message.sessionId, id);

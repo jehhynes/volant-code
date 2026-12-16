@@ -1,0 +1,79 @@
+import type { Session } from '../model.js';
+import type { ConversationMessage } from './conversation.js';
+
+/** How a child session's result ended: its turn finished, failed, or was stopped. */
+export type ResultOutcome = 'done' | 'failed' | 'stopped';
+
+/**
+ * A child session's result for its parent: it opens when the server accepts the parent's start or message, and runs until the child is idle with
+ * no background work; messages the parent sends meanwhile join it. `fromOrd` is the conversation place of the message that opened it, 0 for the
+ * start, so the result's reply is the child's last reply after it. Frozen once `outcome` is set.
+ */
+export interface ChildResult {
+  id: number;
+  childId: string;
+  parentId: string;
+  fromOrd: number;
+  openedAt: number;
+  /** The files the child announced as artifacts while the result was open. */
+  artifacts: string[];
+  outcome: ResultOutcome | null;
+  /** The child's last reply of the span, cut to `RESULT_REPLY_CHARS` with the path of the whole text after it; null with none. */
+  reply: string | null;
+  /** Why a failed or stopped result ended. */
+  cause: string | null;
+  frozenAt: number | null;
+}
+
+/** How long a result's reply may be before it is cut and the whole text written to a file. */
+export const RESULT_REPLY_CHARS = 16 * 1024;
+
+export const CHILD_STOPPED = 'stopped by the operator';
+
+/**
+ * How long a turn's end must stand before its result freezes: a harness reports the end (a hook, a roster read) apart from the transcript that
+ * holds the turn's last reply, which the conversation reads moments later.
+ */
+export const RESULT_SETTLE_MS = 3000;
+
+/** What freezes a result: its outcome, why for a failure, and the child's last reply of the span. */
+export type Frozen = { outcome: ResultOutcome; cause: string | null };
+
+/**
+ * Whether an open result freezes now, and how. It waits while a message of its span is not delivered yet, and while the child is in a turn or
+ * runs background work, whose state stays a turn's. A turn-ended state counts only once it is newer than the span's last message was written,
+ * so the idle state from before a message never ends that message's result, and only once it stood `RESULT_SETTLE_MS` at `now`. An ended child
+ * ends the result: stopped when the operator stopped it, else failed with why. A message whose delivery is uncertain fails it.
+ */
+export function frozenNow(
+  now: number,
+  result: Pick<ChildResult, 'openedAt'>,
+  child: Pick<Session, 'state' | 'stateAt' | 'stateDetail' | 'outcome' | 'outcomeDetail'> | null,
+  span: ReadonlyArray<Pick<ConversationMessage, 'delivery' | 'error' | 'pastedAt' | 'at'>>,
+): Frozen | null {
+  if (child === null) {
+    return { outcome: 'failed', cause: 'The child session is gone.' };
+  }
+
+  if (span.some((message) => message.delivery === 'open')) {
+    return null;
+  }
+
+  const lost = span.find((message) => message.delivery === 'uncertain');
+
+  if (lost !== undefined) {
+    return { outcome: 'failed', cause: `Volant Code could not confirm that the message reached the session: ${lost.error ?? 'unknown'}` };
+  }
+
+  if (child.state === 'ended') {
+    return child.outcome === 'stopped' ? { outcome: 'stopped', cause: CHILD_STOPPED } : { outcome: 'failed', cause: child.outcomeDetail ?? 'The session ended.' };
+  }
+
+  const since = Math.max(result.openedAt, ...span.map((message) => message.pastedAt ?? message.at));
+
+  if ((child.state !== 'idle' && child.state !== 'failed') || child.stateAt <= since || now < child.stateAt + RESULT_SETTLE_MS) {
+    return null;
+  }
+
+  return child.state === 'failed' ? { outcome: 'failed', cause: `The turn failed: ${child.stateDetail ?? 'unknown error'}` } : { outcome: 'done', cause: null };
+}

@@ -22,6 +22,7 @@ const OWNED: Record<string, string[]> = {
   questionDismissals: ['sessions'],
   doneChecks: ['sessions'],
   sessionCredentials: ['sessions'],
+  childResults: ['sessions', 'sessions'],
   pageTabs: ['workItems'],
   viewedFiles: ['workItems'],
   worktreeViews: ['workItems'],

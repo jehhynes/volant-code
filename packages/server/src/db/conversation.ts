@@ -453,6 +453,16 @@ export class ConversationQueries implements ConversationStore {
     return this.#replies('SELECT * FROM replies WHERE id = ?', id)[0] ?? null;
   }
 
+  /** The messages session `from` sent the session from the place `ord` on, in order. */
+  messagesFrom(sessionId: string, from: string, ord: number): ConversationMessage[] {
+    return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND fromSession = ? AND ord >= ? ORDER BY ord', sessionId, from, ord);
+  }
+
+  /** The session's last reply that shows, after the place `ord`; null with none. */
+  lastReplyAfter(sessionId: string, ord: number): ConversationReply | null {
+    return this.#replies(`SELECT * FROM replies WHERE sessionId = ? AND ord > ? AND kind = 'reply' AND withdrawn = 0 AND opening <> '' ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT 1`, sessionId, ord)[0] ?? null;
+  }
+
   /** A session's newest replies, newest first. */
   latestReplies(sessionId: string, limit: number): ConversationReply[] {
     return this.#replies(`SELECT * FROM replies WHERE sessionId = :id ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT :limit`, { id: sessionId, limit });
