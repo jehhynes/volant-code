@@ -93,7 +93,7 @@ function retiredStop(session: Pick<Session, 'shortId'>, shortId: string | null |
 
 /**
  * The session ended. A stop the operator asked for blocks its work item with why, or returns it to the approval it waited on, since a stop is not
- * a decision on the approval; a release, or a stop of a session that already reported done, ends it as its process would, so a finished
+ * a decision on the approval; a stopped child session leaves its work item as it is; a release, or a stop of a session that already reported done, ends it as its process would, so a finished
  * setup still starts its task.
  */
 export function stopSucceeded({ session, item, approval }: EndRecords, event: Extract<StopResultEvent, { type: 'stop-succeeded' }>, now: number): Outcome<SessionStep[]> {
@@ -130,7 +130,8 @@ export function stopSucceeded({ session, item, approval }: EndRecords, event: Ex
     return { changes: [...steps, { type: 'ended', session: { ...session, state: 'ended' } }] };
   }
 
-  if (item === null) {
+  // A stopped child ends its parent's result; its work item goes on with its parent.
+  if (item === null || session.kind === 'child') {
     return { changes: steps };
   }
 

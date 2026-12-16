@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { RESULT_REPLY_CHARS, RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
-import type { ChildResult } from '@volant/domain/conversation/childResults';
 import type { Store } from '../../db/store.js';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 import { ChildResults } from '../childResults.js';
+import type { ChildResultsDeps } from '../childResults.js';
 
 const stores: Store[] = [];
 
@@ -12,29 +12,39 @@ afterEach(() => {
   for (const store of stores.splice(0)) store.close();
 });
 
-/** Child c1 of parent s1 in work item 1, idle since time 10, with the results service at time `clock.now`. */
+const FINISHED = '[from child Codex session c1] finished:';
+
+/** Codex child c1 of Claude parent s1 in work item 1, both idle since time 10, with the results service at time `clock.now`. */
 function resulting() {
   const store = migrated.open();
 
   stores.push(store);
   storeOwners(store, [1], { s1: 1 });
-  store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 'c1', kind: 'child', parentId: 's1', state: 'idle', stateAt: 10, currentAt: undefined as never, currents: undefined as never });
+  store.sessions.updateSession('s1', { state: 'idle', stateAt: 10 });
+  store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 'c1', kind: 'child', parentId: 's1', harness: 'codex', state: 'idle', stateAt: 10, currentAt: undefined as never, currents: undefined as never });
 
   const clock = { now: 100 };
-  const frozen: ChildResult[] = [];
   const files = new Map<string, string>();
   const later: Array<() => void> = [];
-  const results = new ChildResults({
+  const sent: Array<[string, string, string]> = [];
+  const notes: Array<[string, string]> = [];
+  /** Why the parent takes no message now; null while it does. */
+  const busy: { refused: string | null } = { refused: null };
+  const deps: ChildResultsDeps = {
     results: store.results,
     sessions: store.sessions,
+    work: store.work,
     conversations: store.conversations,
+    harnessLabel: (harness) => (harness === 'codex' ? 'Codex' : 'Claude'),
+    message: (from, to, text) => (busy.refused !== null ? { refused: busy.refused } : (sent.push([from, to, text]), { queued: false, id: `m-${sent.length}` })),
+    note: (sessionId, text) => void notes.push([sessionId, text]),
     folder: 'C:/home/.volant/results',
     writeFile: (path, text) => void files.set(path, text),
     now: () => clock.now,
     later: (_ms, check) => void later.push(check),
-    frozen: (result) => frozen.push(result),
     log: () => {},
-  });
+  };
+  const results = new ChildResults(deps);
   let ord = 0;
   const reply = (opening: string, kind: 'reply' | 'aside' = 'reply') => store.conversations.addReply({ id: `r${++ord}`, sessionId: 'c1', workItemId: 1, at: clock.now, kind, answers: null, opening, source: 'transcript', withdrawn: false, transcriptUuid: `r${ord}` });
   const message = (id: string, delivery: 'open' | 'sent', pastedAt: number | null) =>
@@ -45,13 +55,22 @@ function resulting() {
     clock.now += RESULT_SETTLE_MS;
     for (const check of later.splice(0)) check();
   };
+  /** A turn of the child from now that ends with `text`, its result then frozen. */
+  const answers = (text: string) => {
+    turn('running');
+    reply(text);
+    clock.now += 10;
+    turn('idle');
+    results.check();
+    settled();
+  };
 
-  return { store, results, clock, frozen, files, reply, message, turn, settled };
+  return { store, results, deps, clock, files, reply, message, turn, settled, answers, sent, notes, busy };
 }
 
 describe('ChildResults', () => {
-  it("freezes the start's result with the child's last reply once it is idle, and the artifacts it announced meanwhile", () => {
-    const { store, results, clock, frozen, reply, turn, settled } = resulting();
+  it("pushes the start's result to the parent once the child is idle, with its last reply and the artifacts it announced meanwhile", () => {
+    const { store, results, clock, reply, turn, sent, settled } = resulting();
 
     results.opened('c1', 's1', null);
     turn('running');
@@ -60,22 +79,24 @@ describe('ChildResults', () => {
     results.announced('c1', 'D:/acme/.wip/review.md');
     reply('Two findings.');
     results.check();
-    expect(frozen).toEqual([]);
+    expect(sent).toEqual([]);
 
     clock.now = 200;
     turn('idle');
     results.check();
-    expect(frozen).toEqual([]);
+    // Not before the turn's end stood long enough for the conversation to read its last reply.
+    expect(sent).toEqual([]);
     settled();
-    expect(frozen).toEqual([expect.objectContaining({ childId: 'c1', parentId: 's1', outcome: 'done', reply: 'Two findings.', artifacts: ['D:/acme/.wip/review.md'], cause: null, frozenAt: 200 + RESULT_SETTLE_MS })]);
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nTwo findings.\n\nArtifacts:\n- D:/acme/.wip/review.md`]]);
     expect(store.results.allOpen()).toEqual([]);
-    // Frozen once.
+    expect(store.results.undelivered()).toEqual([]);
+    // Delivered once.
     results.check();
-    expect(frozen).toHaveLength(1);
+    expect(sent).toHaveLength(1);
   });
 
-  it("joins a parent's later message into the open result, and gives a new message after the freeze its own, whose reply is after it", () => {
-    const { store, results, clock, frozen, reply, message, turn, settled } = resulting();
+  it("joins a parent's later message into the open result, and gives a message after the push its own result", () => {
+    const { store, results, clock, reply, message, turn, settled, sent } = resulting();
 
     turn('running');
     message('m1', 'sent', 100);
@@ -88,51 +109,109 @@ describe('ChildResults', () => {
     turn('idle');
     results.check();
     // m2 is not written yet.
-    expect(frozen).toEqual([]);
+    expect(sent).toEqual([]);
 
     // m2 is typed after that turn ended, so only the turn after it ends the result.
     clock.now = 130;
     store.conversations.updateMessage('m2', { delivery: 'sent', pastedAt: 130 });
     results.check();
-    expect(frozen).toEqual([]);
+    expect(sent).toEqual([]);
     turn('running');
     reply('Second answer.');
     clock.now = 140;
     turn('idle');
     settled();
-    expect(frozen).toEqual([expect.objectContaining({ outcome: 'done', reply: 'Second answer.' })]);
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nSecond answer.`]]);
 
-    clock.now = 150 + RESULT_SETTLE_MS;
+    clock.now += 10;
     message('m3', 'sent', clock.now);
     results.opened('c1', 's1', 'm3');
-    results.check();
-    expect(frozen).toHaveLength(1);
     clock.now += 10;
     turn('idle');
+    results.check();
     settled();
     // No reply after m3.
-    expect(frozen[1]).toMatchObject({ outcome: 'done', reply: null, fromOrd: store.conversations.message('m3')!.ord });
+    expect(sent[1]).toEqual(['c1', 's1', `${FINISHED}\n(no reply)`]);
   });
 
-  it('cuts a long reply, writing the whole of it to a file it names, and fails a result whose message never reached the child', () => {
-    const { store, results, clock, frozen, files, reply, message, turn, settled } = resulting();
+  it('cuts a long reply, writing the whole of it to a file it names, and pushes a failure for a message that never reached the child', () => {
+    const { store, results, files, message, sent, answers } = resulting();
     const long = 'x'.repeat(RESULT_REPLY_CHARS + 10);
 
     results.opened('c1', 's1', null);
-    turn('running');
-    reply(long);
-    clock.now = 200;
-    turn('idle');
-    results.check();
-    settled();
-    const path = `C:/home/.volant/results/c1-${frozen[0]!.id}.md`;
-    expect([...files.keys()].map((one) => one.replaceAll('\\', '/'))).toEqual([path]);
+    answers(long);
+    const path = [...files.keys()][0]!.replaceAll('\\', '/');
+    expect(path).toMatch(/^C:\/home\/\.volant\/results\/c1-\d+\.md$/);
     expect([...files.values()]).toEqual([long]);
-    expect(frozen[0]!.reply).toBe(`${'x'.repeat(RESULT_REPLY_CHARS)}\n\n[The reply is cut here; the whole reply is in ${path}.]`);
+    expect(sent[0]![2]).toBe(`${FINISHED}\n${'x'.repeat(RESULT_REPLY_CHARS)}\n\n[The reply is cut here; the whole reply is in ${path}.]`);
 
     message('m3', 'open', null);
     results.opened('c1', 's1', 'm3');
     results.lost(store.conversations.message('m3')!, 'The session ended.');
-    expect(frozen[1]).toMatchObject({ outcome: 'failed', cause: 'The message did not reach the session: The session ended.' });
+    expect(sent[1]).toEqual(['c1', 's1', '[from child Codex session c1] failed: The message did not reach the session: The session ended.']);
+  });
+
+  it('pushes a stop by the operator and a failed turn, and nothing for a stop by the parent', () => {
+    const { store, results, clock, settled, sent } = resulting();
+
+    results.opened('c1', 's1', null);
+    store.sessions.updateSession('c1', { state: 'running', stateAt: clock.now });
+    results.stoppedByParent('c1');
+    store.sessions.updateSession('c1', { state: 'ended', outcome: 'stopped', stateAt: clock.now });
+    results.check();
+    expect(sent).toEqual([]);
+
+    results.opened('c1', 's1', null);
+    results.check();
+    expect(sent).toEqual([['c1', 's1', '[from child Codex session c1] stopped by the operator']]);
+
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'running', outcome: null, stateAt: clock.now });
+    results.opened('c1', 's1', null);
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'failed', stateDetail: 'rate_limit', stateAt: clock.now });
+    results.check();
+    settled();
+    expect(sent[1]).toEqual(['c1', 's1', '[from child Codex session c1] failed: The turn failed: rate_limit']);
+  });
+
+  it('keeps a result a busy parent refused, and its later results behind it, for a later run, as after a restart', () => {
+    const { store, results, deps, busy, answers, sent } = resulting();
+
+    busy.refused = 'The session cannot take a message now.';
+    results.opened('c1', 's1', null);
+    answers('First.');
+    results.opened('c1', 's1', null);
+    answers('Second.');
+    expect(sent).toEqual([]);
+    expect(store.results.undelivered()).toHaveLength(2);
+
+    // A new server delivers them in the order they froze.
+    busy.refused = null;
+    new ChildResults(deps).check();
+    expect(sent).toEqual([
+      ['c1', 's1', `${FINISHED}\nFirst.`],
+      ['c1', 's1', `${FINISHED}\nSecond.`],
+    ]);
+  });
+
+  it('notes in the conversation of a parent that is gone that the result did not reach it, and sends nothing', () => {
+    const { store, results, answers, sent, notes } = resulting();
+
+    results.opened('c1', 's1', null);
+    store.sessions.updateSession('s1', { state: 'ended', outcome: 'stopped' });
+    answers('Done.');
+    // A newer session replaced it.
+    store.sessions.updateSession('s1', { outcome: null });
+    store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's2', startedAt: 2_000, currentAt: undefined as never, currents: undefined as never });
+    results.opened('c1', 's1', null);
+    answers('Again.');
+
+    expect(sent).toEqual([]);
+    expect(notes).toEqual([
+      ['s1', 'The Codex session c1 finished; its result did not reach the Claude session.'],
+      ['s1', 'The Codex session c1 finished; its result did not reach the Claude session.'],
+    ]);
+    expect(store.results.undelivered()).toEqual([]);
   });
 });

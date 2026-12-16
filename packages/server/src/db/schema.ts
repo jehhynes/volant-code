@@ -286,7 +286,7 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
   // 141: a message another session sent, as its parent's to a child: the sender, which the message keeps while the sender is stored.
   'ALTER TABLE messages ADD COLUMN fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL;',
-  // 142: each child session's results for its parent, at most one open per child, kept until the parent has them.
+  // 142: each child session's results for its parent, at most one open per child; `deliveredAt` claims one for delivery to the parent.
   `CREATE TABLE childResults (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     childId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -298,6 +298,7 @@ export const MIGRATIONS: readonly string[] = [
     reply TEXT,
     cause TEXT,
     frozenAt INTEGER,
+    deliveredAt INTEGER,
     CHECK ((outcome IS NULL) = (frozenAt IS NULL))
   );
   CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;`,
@@ -539,6 +540,7 @@ export const SCHEMA = `
     reply TEXT,
     cause TEXT,
     frozenAt INTEGER,
+    deliveredAt INTEGER,
     CHECK ((outcome IS NULL) = (frozenAt IS NULL))
   );
   CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;

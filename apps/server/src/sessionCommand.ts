@@ -34,6 +34,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
     print: (body) => `${(body as { id: string }).id}\n`,
   },
   send: { target: true, flags: [], text: true, usage: 'send <id> --text <text or @file>    Send a message to your child session; prints sent, or queued while it is in a turn', print: (body) => `${(body as { outcome: string }).outcome}\n` },
+  stop: { target: true, flags: [], text: false, usage: "stop <id>    Stop your child session's turn; prints stopped, or not in a turn", print: (body) => `${(body as { outcome: string }).outcome}\n` },
   list: { flags: [], text: false, usage: 'list    List the other live sessions on this environment, and your child sessions', print: (body) => `${(body as { lines: string[] }).lines.join('\n')}\n` },
 };
 

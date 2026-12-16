@@ -3,8 +3,9 @@ import { shownTitle } from '@volant/domain/model';
 import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
 import { redactCredentials } from '@volant/domain/reports/credential';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
-import { CHILD_START, SESSION_LIST, SESSION_SEND } from '@volant/shared/routes/controlRoutes';
-import type { ChildStart, SessionCaller, SessionSend } from '@volant/shared/routes/controlRoutes';
+import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
+import type { ChildStart, SessionCaller, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
+import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
@@ -37,6 +38,8 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   message(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
   /** The parent's start (`messageId` null) or message opened or joined its child's result (`ChildResults.opened`). */
   opened(childId: string, parentId: string, messageId: string | null): void;
+  /** The parent stopped its child: its open result ends with nothing pushed (`ChildResults.stoppedByParent`). */
+  stoppedByParent(childId: string): void;
 }
 
 /** A note's first line of a message, cut to about 80 characters. */
@@ -140,7 +143,7 @@ export class SessionCommands {
       return { refused: closed };
     }
 
-    const target = this.deps.sessions.sessionsFor(caller.workItemId).find((one) => one.parentId === caller.id && (one.id === input.target || one.shortId === input.target));
+    const target = this.#child(caller, input.target);
 
     if (target === undefined) {
       return { refused: `${input.target} is not one of your child sessions; \`list\` names them.` };
@@ -169,6 +172,45 @@ export class SessionCommands {
     return { outcome: sent.queued ? 'queued' : 'sent' };
   }
 
+  /**
+   * Stops the turn of the caller's child session, named by its ID or short ID, as the page's Stop does; the child can take a later message. A
+   * parent another session replaced may still stop its children. The result of the stopped turn goes nowhere.
+   */
+  async stop(input: SessionCaller & SessionStop): Promise<{ outcome: 'stopped' | 'not in a turn' } | { refused: string }> {
+    const refused = await this.#refused(input, 'stop');
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const caller = this.deps.sessions.session(input.sessionId)!;
+    const target = this.#child(caller, input.target);
+
+    if (target === undefined) {
+      return { refused: `${input.target} is not one of your child sessions; \`list\` names them.` };
+    }
+
+    if (!TURN_IN_PROGRESS.includes(target.state)) {
+      return { outcome: 'not in a turn' };
+    }
+
+    const result = this.deps.send({ type: 'stop', workItemId: target.workItemId, sessionId: target.id });
+
+    if (result.refused !== null) {
+      return { refused: result.refused };
+    }
+
+    this.deps.stoppedByParent(target.id);
+    this.deps.note(caller.id, `Stopped the ${this.deps.harnessLabel(target.harness)} session ${target.id}.`);
+
+    return { outcome: 'stopped' };
+  }
+
+  /** The caller's child session with the ID or short ID. */
+  #child(caller: Session, id: string): Session | undefined {
+    return this.deps.sessions.sessionsFor(caller.workItemId).find((one) => one.parentId === caller.id && (one.id === id || one.shortId === id));
+  }
+
   #line(session: Session, title: string, mark: string): string {
     return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${session.state} · ${title}${mark}`;
   }
@@ -193,8 +235,9 @@ function replyOf<O>(outcome: O | { refused: string }): RouteReply<O> {
 }
 
 /** The session commands' control routes, each tracked as activity, so a restart onto a new build waits for it. */
-export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start' | 'send'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
+export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start' | 'send' | 'stop'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
   return [
+    handleRoute(SESSION_STOP, async (input) => replyOf(await activity.run(COMMANDING, () => commands.stop(input)))),
     handleRoute(SESSION_SEND, async (input) => replyOf(await activity.run(COMMANDING, () => commands.send(input)))),
     handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller)))),
     handleRoute(CHILD_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.start(input)))),

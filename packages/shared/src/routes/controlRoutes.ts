@@ -182,6 +182,18 @@ export const SESSION_SEND: ControlRoute<SessionCaller & SessionSend, { outcome: 
   access: token,
 };
 
+/** `session stop`: the caller's child session, by its ID or short ID. */
+export type SessionStop = { target: string };
+
+/** `server.js session stop`: stops the caller's child session's turn; `not in a turn` for one that runs none. */
+export const SESSION_STOP: ControlRoute<SessionCaller & SessionStop, { outcome: 'stopped' | 'not in a turn' }, 'POST'> = {
+  method: 'POST',
+  path: '/session/stop',
+  input: sessionCommand('Expected {sessionId, target}.', (body) => (typeof body['target'] !== 'string' || body['target'] === '' ? null : { target: body['target'] })),
+  response: objectOf<{ outcome: 'stopped' | 'not in a turn' }>({ outcome: oneOf('stopped', 'not in a turn') }),
+  access: token,
+};
+
 const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty }));
 
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */

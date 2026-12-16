@@ -14,6 +14,7 @@ const RESULT: Columns<ChildResult> = {
   reply: optionalText,
   cause: optionalText,
   frozenAt: optionalNumber,
+  deliveredAt: optionalNumber,
 };
 
 function decodeResult(row: StoredRow): ChildResult {
@@ -40,13 +41,6 @@ export class ChildResultQueries {
     return this.#statements.prepared('SELECT * FROM childResults WHERE outcome IS NULL ORDER BY id').all().map(decodeResult);
   }
 
-  /** The result with the ID, or null. */
-  result(id: number): ChildResult | null {
-    const row = this.#statements.prepared('SELECT * FROM childResults WHERE id = ?').get(id);
-
-    return row === undefined ? null : decodeResult(row);
-  }
-
   /** Opens a result for the child, unless one is open, which the parent's message then joins; returns the open one. */
   openFor(childId: string, parentId: string, fromOrd: number, openedAt: number): ChildResult {
     this.#statements.prepared('INSERT INTO childResults (childId, parentId, fromOrd, openedAt) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING').run(childId, parentId, fromOrd, openedAt);
@@ -61,8 +55,25 @@ export class ChildResultQueries {
       .run(path, childId, path);
   }
 
-  /** Freezes the open result `id`; false when it was frozen already. */
-  freeze(id: number, outcome: ResultOutcome, reply: string | null, cause: string | null, at: number): boolean {
-    return Number(this.#statements.prepared('UPDATE childResults SET outcome = ?, reply = ?, cause = ?, frozenAt = ? WHERE id = ? AND outcome IS NULL').run(outcome, reply, cause, at, id).changes) > 0;
+  /** Freezes the open result `id`, `delivered` with nothing to deliver; false when it was frozen already. */
+  freeze(id: number, outcome: ResultOutcome, reply: string | null, cause: string | null, at: number, delivered = false): boolean {
+    return (
+      Number(this.#statements.prepared('UPDATE childResults SET outcome = ?, reply = ?, cause = ?, frozenAt = ?, deliveredAt = ? WHERE id = ? AND outcome IS NULL').run(outcome, reply, cause, at, delivered ? at : null, id).changes) > 0
+    );
+  }
+
+  /** The frozen results not delivered yet, in the order they froze. */
+  undelivered(): ChildResult[] {
+    return this.#statements.prepared('SELECT * FROM childResults WHERE outcome IS NOT NULL AND deliveredAt IS NULL ORDER BY frozenAt, id').all().map(decodeResult);
+  }
+
+  /** Takes the result for delivery; false when a run took it already. */
+  claim(id: number, at: number): boolean {
+    return Number(this.#statements.prepared('UPDATE childResults SET deliveredAt = ? WHERE id = ? AND outcome IS NOT NULL AND deliveredAt IS NULL').run(at, id).changes) > 0;
+  }
+
+  /** Gives back a claim whose delivery never began, so a later run delivers the result. */
+  unclaim(id: number): void {
+    this.#statements.prepared('UPDATE childResults SET deliveredAt = NULL WHERE id = ?').run(id);
   }
 }

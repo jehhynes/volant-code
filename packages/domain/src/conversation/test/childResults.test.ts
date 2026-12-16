@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHILD_STOPPED, frozenNow, RESULT_SETTLE_MS } from '../childResults.js';
+import { CHILD_STOPPED, frozenNow, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '../childResults.js';
 
 const result = { openedAt: 100 };
 const child = (state: 'starting' | 'running' | 'waiting' | 'idle' | 'failed' | 'ended', stateAt: number, more: { stateDetail?: string | null; outcome?: 'done' | 'failed' | 'stopped' | 'opened' | null; outcomeDetail?: string | null } = {}) => ({
@@ -40,5 +40,18 @@ describe('frozenNow', () => {
       outcome: 'failed',
       cause: 'Volant Code could not confirm that the message reached the session: The server restarted while typing it.',
     });
+  });
+});
+
+describe("a result's message to its parent", () => {
+  it('names the child, then gives the reply and artifacts of a finished result, or why it failed or stopped', () => {
+    const child = 'Codex session c1';
+
+    expect(resultMessage(child, { outcome: 'done', reply: 'Two findings.', cause: null, artifacts: ['D:/a.md', 'D:/b.md'] })).toBe('[from child Codex session c1] finished:\nTwo findings.\n\nArtifacts:\n- D:/a.md\n- D:/b.md');
+    expect(resultMessage(child, { outcome: 'done', reply: null, cause: null, artifacts: [] })).toBe('[from child Codex session c1] finished:\n(no reply)');
+    expect(resultMessage(child, { outcome: 'failed', reply: 'Half.', cause: 'Codex exited.', artifacts: [] })).toBe('[from child Codex session c1] failed: Codex exited.');
+    expect(resultMessage(child, { outcome: 'stopped', reply: null, cause: CHILD_STOPPED, artifacts: [] })).toBe('[from child Codex session c1] stopped by the operator');
+    expect(undeliveredNote(child, 'Claude', 'failed')).toBe('The Codex session c1 failed; its result did not reach the Claude session.');
+    expect(undeliveredNote(child, 'Claude', 'stopped')).toBe('The Codex session c1 was stopped; its result did not reach the Claude session.');
   });
 });

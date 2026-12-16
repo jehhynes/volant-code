@@ -50,6 +50,7 @@ function commanding() {
   const messages: Array<[string, string, string]> = [];
   const unready = new Map<string, string>();
   const opened: Array<[string, string, string | null]> = [];
+  const stopped: string[] = [];
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
@@ -64,12 +65,13 @@ function commanding() {
     // The conversation takes a message to c1 at once and queues one to c2, a running session.
     message: (from, to, text) => (messages.push([from, to, text]), { queued: store.sessions.session(to)?.state === 'running', id: `m-${messages.length}` }),
     opened: (childId, parentId, messageId) => opened.push([childId, parentId, messageId]),
+    stoppedByParent: (childId) => stopped.push(childId),
     harnessRefusal: (harness) => unready.get(harness) ?? null,
     stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller, sent, notes, messages, unready, opened };
+  return { store, commands, caller, sent, notes, messages, unready, opened, stopped };
 }
 
 describe('SessionCommands.list', () => {
@@ -175,6 +177,28 @@ describe('SessionCommands.send', () => {
     store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's4', startedAt: 9, currentAt: undefined as never, currents: undefined as never });
     expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: NOT_CURRENT });
     expect([messages, notes]).toEqual([[], []]);
+  });
+});
+
+describe('SessionCommands.stop', () => {
+  it("stops the turn of the caller's child, by its ID or short ID, even from a replaced parent, ends its result with nothing pushed and notes it", async () => {
+    const { store, commands, caller, sent, notes, stopped } = commanding();
+
+    store.sessions.updateSession('c1', { state: 'running' });
+    store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's4', startedAt: 9, currentAt: undefined as never, currents: undefined as never });
+    expect(await commands.stop({ ...caller('s1'), target: 'short-c1' })).toEqual({ outcome: 'stopped' });
+    expect(sent).toEqual([{ type: 'stop', workItemId: 1, sessionId: 'c1' }]);
+    expect(stopped).toEqual(['c1']);
+    expect(notes).toEqual([['s1', 'Stopped the Codex session c1.']]);
+  });
+
+  it("answers not in a turn for an idle child, and refuses a session that is not the caller's child and a child caller", async () => {
+    const { commands, caller, sent, notes, stopped } = commanding();
+
+    expect(await commands.stop({ ...caller('s1'), target: 'c1' })).toEqual({ outcome: 'not in a turn' });
+    expect(await commands.stop({ ...caller('s1'), target: 'c2' })).toEqual({ refused: 'c2 is not one of your child sessions; `list` names them.' });
+    expect(await commands.stop({ ...caller('c1'), target: 'c1' })).toEqual({ refused: CHILD_COMMANDS });
+    expect([sent, notes, stopped]).toEqual([[], [], []]);
   });
 });
 

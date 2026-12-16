@@ -95,6 +95,7 @@ Run \`${session} <command> ${sessionId} <arguments>\`, where \`<command> <argume
 - \`start [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>\`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.
 - \`send <id> --text <text or @file>\`: send a message to your child session.
 - \`list\`: list the other live sessions on this environment, and your child sessions.
+- \`stop <id>\`: stop your child session's turn; it sends you no result of that turn.
 Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.`;
 
   return `Report to Volant Code with these commands:

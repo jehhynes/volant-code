@@ -210,6 +210,8 @@ export interface ServiceParts {
   sessionMessage(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
   /** The parent's start or message opened or joined its child's result (`ChildResults.opened`). */
   resultOpened(childId: string, parentId: string, messageId: string | null): void;
+  /** The parent stopped its child (`ChildResults.stoppedByParent`). */
+  stoppedByParent(childId: string): void;
   /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
 }
@@ -349,7 +351,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, message: parts.sessionMessage, opened: parts.resultOpened, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -499,7 +501,11 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const results = new ChildResults({
     results: store.results,
     sessions: store.sessions,
+    work: store.work,
     conversations: store.conversations,
+    harnessLabel: (harness) => services.harnesses.get(harness)?.label ?? harness,
+    message: (from, to, text) => conversation.sessionMessage(from, to, text),
+    note: (sessionId, text) => conversation.sessionNote(sessionId, text),
     folder: join(volantFolder, 'results'),
     writeFile: (path, text) => {
       mkdirSync(dirname(path), { recursive: true });
@@ -507,7 +513,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     },
     now,
     later: (ms, check) => void setTimeout(check, ms).unref(),
-    frozen: (result) => log(`session ${result.childId}: its result for session ${result.parentId} ended ${result.outcome}`),
     log,
   });
 
@@ -544,6 +549,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       sessionNote: (sessionId, text) => conversation.sessionNote(sessionId, text),
       sessionMessage: (from, to, text) => conversation.sessionMessage(from, to, text),
       resultOpened: (childId, parentId, messageId) => results.opened(childId, parentId, messageId),
+      stoppedByParent: (childId) => results.stoppedByParent(childId),
       ...(options.idleReleaseMs === undefined ? {} : { idleReleaseMs: options.idleReleaseMs }),
       ...options.deps,
     });

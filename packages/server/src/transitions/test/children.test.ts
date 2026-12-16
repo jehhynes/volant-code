@@ -67,6 +67,16 @@ describe('child sessions', () => {
     expect(h.status(1)).toBe('running');
   });
 
+  it('end on a stop, from the page or their parent, leaving the work item running with its parent', () => {
+    const { h, parent } = withChild();
+
+    h.act({ type: 'stop', workItemId: 1, sessionId: 'c1' });
+    h.act({ type: 'stop-succeeded', sessionId: 'c1', reason: 'operator' });
+    expect(h.store.sessions.session('c1')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+    expect(h.status(1)).toBe('running');
+    expect(h.store.sessions.session(parent)!.state).not.toBe('ended');
+  });
+
   it('take a reply from the page without becoming current', () => {
     const { h, parent } = withChild('idle');
 

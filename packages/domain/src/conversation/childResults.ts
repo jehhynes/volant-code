@@ -23,12 +23,36 @@ export interface ChildResult {
   /** Why a failed or stopped result ended. */
   cause: string | null;
   frozenAt: number | null;
+  /** When delivery to the parent took it; once set, no later run delivers it again. */
+  deliveredAt: number | null;
 }
 
 /** How long a result's reply may be before it is cut and the whole text written to a file. */
 export const RESULT_REPLY_CHARS = 16 * 1024;
 
 export const CHILD_STOPPED = 'stopped by the operator';
+
+export const PARENT_STOPPED = 'stopped by its parent';
+
+/** The message that brings a frozen result to the parent, under the line naming the child (`[from child Codex session c1]`). */
+export function resultMessage(child: string, result: Pick<ChildResult, 'outcome' | 'reply' | 'cause' | 'artifacts'>): string {
+  const envelope = `[from child ${child}]`;
+
+  if (result.outcome !== 'done') {
+    return `${envelope} ${result.outcome === 'failed' ? `failed: ${result.cause ?? 'unknown'}` : (result.cause ?? CHILD_STOPPED)}`;
+  }
+
+  const artifacts = result.artifacts.length === 0 ? '' : `\n\nArtifacts:\n${result.artifacts.map((path) => `- ${path}`).join('\n')}`;
+
+  return `${envelope} finished:\n${result.reply ?? '(no reply)'}${artifacts}`;
+}
+
+/** The note in a gone parent's conversation that its child's result did not reach it. */
+export function undeliveredNote(child: string, parentHarness: string, outcome: ChildResult['outcome']): string {
+  const ended = outcome === 'done' ? 'finished' : outcome === 'failed' ? 'failed' : 'was stopped';
+
+  return `The ${child} ${ended}; its result did not reach the ${parentHarness} session.`;
+}
 
 /**
  * How long a turn's end must stand before its result freezes: a harness reports the end (a hook, a roster read) apart from the transcript that

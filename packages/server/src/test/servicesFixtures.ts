@@ -495,6 +495,7 @@ export function setup(cfg = config(), now = () => T0, runners?: FakeRunners, cod
     sessionNote: () => {},
     sessionMessage: () => ({ refused: 'No conversation service in this test.' }),
     resultOpened: () => {},
+    stoppedByParent: () => {},
     // The fixtures' folders are only names, as their git is faked; a folder under D:/git holds a checkout, and any other is checked on disk.
     checkFolder: () => null,
     hasCheckout: (folder) => folder.startsWith('D:/git/') || existsSync(join(folder, '.git')),
