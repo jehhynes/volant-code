@@ -41,6 +41,30 @@ describe('the report allow rule', () => {
     }
   });
 
+  it('matches the session commands the contract gives, and refuses another verb or anything appended', () => {
+    const SESSION_COMMAND = 'node "C:/Users/ada/My Volant/.volant/server.js" session';
+
+    for (const line of [
+      `${SESSION_COMMAND} list ${SESSION}`,
+      `${SESSION_COMMAND} start ${SESSION} --harness codex --worktree --text "Review the diff on main."`,
+      `${SESSION_COMMAND} start ${SESSION} --text "@C:/work/msg.md"`,
+      `${SESSION_COMMAND} send ${SESSION} c1 --text "Check the tests too."`,
+      `${SESSION_COMMAND} stop ${SESSION} c1`,
+    ]) {
+      expect(pattern.test(line), line).toBe(true);
+    }
+
+    for (const line of [
+      `${SESSION_COMMAND} delete ${SESSION}`,
+      `${SESSION_COMMAND} list ${SESSION}; Write-Output BYPASS`,
+      `${SESSION_COMMAND} send ${SESSION} c1 --text "$(hostname)"`,
+      `${SESSION_COMMAND} send ${SESSION} c1 --text @msg.md`,
+      `${SESSION_COMMAND} list b0000000`,
+    ]) {
+      expect(pattern.test(line), line).toBe(false);
+    }
+  });
+
   it('is an agy regex command rule over the whole line', () => {
     expect(reportRule('node', FOLDER, SESSION)).toMatch(/^command\(regex:\^node ".*\$\)$/);
   });

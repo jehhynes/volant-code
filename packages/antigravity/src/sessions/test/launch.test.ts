@@ -18,11 +18,11 @@ describe('the launch recipe', () => {
     expect(resumeArgs('conv-1', 'gemini-4-neon-low', 'S.json')).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low', '--mode', 'accept-edits', '--settings', 'S.json']);
   });
 
-  it('trusts the session’s folder, draws in the alternate buffer and on Windows allows only the session’s report command', () => {
+  it('trusts the session’s folder, draws in the alternate buffer and on Windows allows only the session’s report and session commands', () => {
     expect(launchSettings('C:/work/repo', 'node', 'C:\\h\\.volant', 's-1', 'win32')).toEqual({
       trustedWorkspaces: ['C:/work/repo'],
       altScreenMode: 'always',
-      permissions: { allow: [expect.stringMatching(/^command\(regex:\^node "C:\/h\/\\\.volant\/server\\\.js" report .* s-1\(/)] },
+      permissions: { allow: [expect.stringMatching(/^command\(regex:\^node "C:\/h\/\\\.volant\/server\\\.js" \(report .* s-1\(/)] },
     });
   });
 
