@@ -36,7 +36,7 @@ export interface BrowserHistoryOwners {
   readonly pool: Pick<Pool, 'shown'>;
   /** The list header's New session draft in the conversation's place, which has no route either. */
   readonly cover?: { shown(): boolean };
-  readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe'>;
+  readonly held: Pick<HeldSessions, 'isOpen' | 'close' | 'subscribe' | 'canBack' | 'back'>;
   readonly settings: Pick<Settings, 'open' | 'isOpen' | 'canBack' | 'back' | 'requestClose' | 'subscribe'>;
   readonly choice: Pick<TabChoice, 'main' | 'side'>;
   readonly worktrees: Pick<WorktreeBrowser, 'isOpen' | 'get' | 'subscribe' | 'show' | 'close' | 'back'>;
@@ -213,6 +213,11 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         worktrees.close();
       }
 
+      return;
+    }
+
+    if (held.canBack()) {
+      held.back();
       return;
     }
 
@@ -513,6 +518,19 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
         return;
       }
 
+      // Back from a Settings or Server page shows its navigation first, keeping the view's entry, whatever entry lies under it.
+      if (settings.isOpen() && viewEntry(event.state) !== 'settings' && settings.canBack()) {
+        history.pushState(viewState('settings'), '', overlayHash());
+        settings.back();
+        return;
+      }
+
+      if (held.canBack() && viewEntry(event.state) !== 'task-manager') {
+        history.pushState(viewState('task-manager'), '', overlayHash());
+        held.back();
+        return;
+      }
+
       // Back or forward to the browser's entry, as from Server, Settings or a work item that took its place, opens it again there.
       if (browsed !== null && !worktrees.isOpen()) {
         if (settings.isOpen()) {
@@ -539,12 +557,6 @@ export function browserHistory(root: HTMLElement, hosts: Pick<Frame, 'list' | 'm
       }
 
       if (settings.isOpen() && viewEntry(event.state) !== 'settings') {
-        if (settings.canBack()) {
-          history.pushState(viewState('settings'), '', location.hash || LIST_HASH);
-          settings.back();
-          return;
-        }
-
         if (!settings.requestClose()) {
           history.pushState(viewState('settings'), '', location.hash || LIST_HASH);
         } else {

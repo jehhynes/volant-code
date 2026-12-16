@@ -31,17 +31,18 @@
 .settings { box-sizing: border-box; display: flex; flex-direction: column; width: min(var(--vc-dialog-wide), 100%); height: min(80vh, 100%); overflow: hidden; border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-popover); box-shadow: var(--vc-shadow-dialog); background: var(--vc-content); color: var(--vc-foreground);
   & .dialog-backdrop { z-index: var(--vc-z-settings-dialog); }
 }
-/* Settings in the app's panes: nav in .side (#list), active page and Save/Discard bar in .main (#panel), confirmation modals in #settings. */
+/* Settings in the app's panes: nav in .side (#list), active page and Save/Discard bar in .main (#panel), confirmation modals in #settings. Server
+   takes the same navigation, heads and column (sideNav.tsx, heldSessions.tsx). */
 #settings > .dialog-backdrop { z-index: var(--vc-z-settings-dialog); }
-#root.settings-open #list { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+#root:is(.settings-open, .server-open) #list { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
 .settings-nav-pane { flex: 1; min-height: 0; display: flex; flex-direction: column;
   & > .settings-nav { flex: 1; width: auto; min-height: 0; border-right: none; background: var(--vc-content); }
 }
 #panel.settings-pane { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .settings-main { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--vc-content); color: var(--vc-foreground); }
-/* Outside a phone, opening Settings shows .side as a column even while the work-item list is unpinned; leaving Settings restores the drawer. */
-:where(html:not(.phone)) #root.drawers.settings-open > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; box-shadow: none; }
-:where(html:not(.phone)) #root.drawers.settings-open > .side-sash { display: block; }
+/* Outside a phone, opening Settings or Server shows .side as a column even while the work-item list is unpinned; leaving restores the drawer. */
+:where(html:not(.phone)) #root.drawers:is(.settings-open, .server-open) > .side { position: relative; top: auto; bottom: auto; left: auto; z-index: auto; padding-top: 0; visibility: visible; transform: none; box-shadow: none; }
+:where(html:not(.phone)) #root.drawers:is(.settings-open, .server-open) > .side-sash { display: block; }
 .settings-head { flex: none; display: flex; align-items: center; gap: var(--vc-space); min-height: var(--vc-target, var(--vc-bar-height)); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); border-bottom: 1px solid var(--vc-border); background: var(--vc-chrome);
   @media (hover: none), (pointer: coarse) {
     /* On a touch screen every icon button in Settings' bar, inside a menu's anchor or not, is at least 44 px square, with its glyph at 20 px, centred. */

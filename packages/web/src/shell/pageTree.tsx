@@ -11,7 +11,7 @@ import { ProjectBar } from '../list/projectBar.js';
 import type { ProjectsMenuProps } from '../list/projectsMenu.js';
 import type { DialogEnvironment } from '../connection/dialogEnvironment.js';
 import type { ConsoleFeature } from '../console/consoleFeature.js';
-import { renderTaskManagerHeader, TaskManagerPane } from '../console/heldSessions.js';
+import { ServerHead, ServerNav, ServerPane, ServerSideHead } from '../console/heldSessions.js';
 import type { WorktreeBrowser } from '../worktrees/worktreeBrowser.js';
 import type { CardLinks } from '../conversation/cardLinks.js';
 import { renderEndedNote } from '../conversation/composer.js';
@@ -323,7 +323,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ...listHeaderTree(),
       createPortal(headTree, hosts.head),
       createPortal(side ? sideHead : null, hosts.detailHead),
-      view === 'task-manager' ? createPortal(null, hosts.note) : noteTree(),
+      noteTree(),
       panesTree(main, sidePane),
     ];
 
@@ -369,17 +369,18 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }
 
     if (view === 'task-manager') {
-      return tree(
-        barFrame(renderTaskManagerHeader(header.held, switcher())),
-        null,
-        {
-          id: 'task-manager',
-          classes: ['task-manager-pane'],
-          // Keyed by its environment, so its log reads anew from another.
-          content: h(TaskManagerPane, { key: header.dialogEnvironment.client().environment.address, load: h(owners.load.Line, { address: header.dialogEnvironment.client().environment.address }), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }),
-        },
-        null,
-      );
+      const address = header.dialogEnvironment.client().environment.address;
+
+      // Server's head and navigation in the list's column, as Settings'; its page in the conversation's place.
+      return [
+        createPortal(barFrame(h(ServerSideHead, { switcher: switcher() }) as VNode), hosts.sideHead),
+        createPortal(headerDialogs(), hosts.listDialog),
+        createPortal(barFrame(h(ServerHead, { held: header.held }) as VNode), hosts.head),
+        createPortal(null, hosts.detailHead),
+        createPortal(null, hosts.note),
+        // Keyed by its environment, so its log reads anew from another.
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: h(owners.load.Line, { address }), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+      ];
     }
 
     if (poolRow !== null) {
@@ -448,10 +449,11 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
    */
   const RootClasses = (): null => {
     const { view, pending, side } = shownNow();
-    const listing = view === 'settings' ? header.settings.drill() === 'nav' : view === 'worktrees' ? header.worktrees.get().selected === null : !layout.workItemOpen() && view === null;
+    const listing = view === 'settings' ? header.settings.drill() === 'nav' : view === 'task-manager' ? header.held.get().drill === 'nav' : view === 'worktrees' ? header.worktrees.get().selected === null : !layout.workItemOpen() && view === null;
     const classes: ReadonlyArray<[string, boolean]> = [
       ['listing', listing],
       ['settings-open', view === 'settings'],
+      ['server-open', view === 'task-manager'],
       ['wide', side],
       ['item-opening', pending !== null],
       ['dictating', composer.dictating()],
@@ -501,7 +503,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
 
     return [
       h(RootClasses, null),
-      createPortal(view === 'settings' ? header.settings.SideNav() : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
+      createPortal(view === 'settings' ? header.settings.SideNav() : view === 'task-manager' ? h(ServerNav, { held: header.held }) : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
       createPortal(h(list.IconStrip, { meter: h(owners.load.Meter, null) }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),

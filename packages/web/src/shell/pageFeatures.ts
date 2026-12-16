@@ -732,9 +732,10 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     }),
   );
   const held = heldSessions(store, dialogPost, signal, {
-    onOpen: () => {
+    // The page's entry takes the focus, as in Settings; on a phone that shows the page, its bar's Back.
+    onShow: () => {
       listView.drawer.close();
-      focus.after(() => panel.querySelector<HTMLElement>('[data-action="list-held-refresh"]') ?? panel.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]'));
+      focus.after(() => (isPhone() && held.get().drill === 'page' ? head.querySelector<HTMLElement>('.settings-back') : root.querySelector<HTMLElement>('.side .settings-nav-entry.current')));
     },
     onClose: (restoreFocus) => {
       if (!restoreFocus) return;

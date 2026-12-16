@@ -1,5 +1,5 @@
-// Server (held sessions), from the icon strip, More actions or a notice's Review: the `held` slice, which holds
-// whether the pane is open and what it lists and asks, its commands, and the Server header and sortable table pane.
+// Server, from the icon strip, More actions or a notice's Review: the `held` slice, which holds whether it is open, the page it shows and what
+// Sessions lists and asks, its commands, and Server's navigation, heads and pages.
 // Only this module writes the slice.
 import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -9,19 +9,30 @@ import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import { LogViewer, type LogViewerProps } from '../log/logViewer.js';
 import type { Store } from '../shell/store.js';
+import { isPhone } from '../shell/layout.js';
+import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { showToast } from '../shell/toast.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
 /** A row of Server's Sessions table, as the server lists it. */
 export type HeldRow = Readonly<HeldView>;
 
-/** The views inside Server: live held sessions or the server log. */
-export type TaskManagerTab = 'sessions' | 'log';
+/** Server's pages, in its navigation's order; another page is one more entry. */
+const PAGES = [
+  { page: 'sessions', label: 'Sessions' },
+  { page: 'log', label: 'Server log' },
+] as const;
 
-/** What Server holds: whether it is open, its active tab, the rows (null while they load), the Stop awaiting confirmation, and the failure of the last read and Stop; a Stop that worked says so in the toast. */
+export type ServerPage = (typeof PAGES)[number]['page'];
+
+/**
+ * What Server holds: whether it is open, the page it shows, whether a phone shows its navigation or that page, the rows (null while they load),
+ * the Stop awaiting confirmation, and the failure of the last read and Stop; a Stop that worked says so in the toast.
+ */
 interface Held {
   readonly open: boolean;
-  readonly tab: TaskManagerTab;
+  readonly page: ServerPage;
+  readonly drill: 'nav' | 'page';
   readonly rows: readonly HeldRow[] | null;
   readonly busy: boolean;
   readonly listError: string | null;
@@ -29,7 +40,7 @@ interface Held {
   readonly stopping: HeldRow | null;
 }
 
-const CLOSED: Held = { open: false, tab: 'sessions', rows: null, busy: false, listError: null, error: null, stopping: null };
+const CLOSED: Held = { open: false, page: 'sessions', drill: 'nav', rows: null, busy: false, listError: null, error: null, stopping: null };
 const LOADING: Held = { ...CLOSED, open: true };
 
 /** How long after a read Server reads the list again while no Stop waits to be confirmed. */
@@ -121,9 +132,9 @@ export function nestHeldRows(rows: readonly HeldRow[]): HeldRow[] {
   return rows.filter((row) => row.parent === undefined || !listed.has(row.parent.id)).flatMap((row) => [row, ...childrenOf(row.session)]);
 }
 
-/** Lifecycle callbacks when Server opens or closes. */
+/** Lifecycle callbacks when Server opens or shows a page, and when it closes. */
 export interface HeldHooks {
-  onOpen?: () => void;
+  onShow?: () => void;
   onClose?: (restoreFocus: boolean) => void;
 }
 
@@ -150,7 +161,7 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
   const refresh = async (): Promise<void> => {
     const opened = sheet;
 
-    if (slice.get().busy || refreshing === opened || !live(opened) || slice.get().tab !== 'sessions') return;
+    if (slice.get().busy || refreshing === opened || !live(opened) || slice.get().page !== 'sessions') return;
     stopTimer();
     refreshing = opened;
 
@@ -158,7 +169,7 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     const answer = await call(post, HELD_LIST, {});
 
     if (refreshing === opened) refreshing = null;
-    if (!live(opened) || slice.get().tab !== 'sessions') return;
+    if (!live(opened) || slice.get().page !== 'sessions') return;
 
     if (asked !== read) {
       void refresh();
@@ -167,31 +178,36 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
 
     update('value' in answer ? { rows: answer.value.held, listError: null } : { listError: String(answer.failed.body['error'] ?? 'Open sessions could not be listed.') });
     timer = setTimeout(() => {
-      if (slice.get().stopping === null && slice.get().tab === 'sessions') void refresh();
+      if (slice.get().stopping === null && slice.get().page === 'sessions') void refresh();
     }, HELD_REFRESH_MS);
   };
 
-  const open = (tab: TaskManagerTab = 'sessions'): void => {
+  /** Opens Server on `page`; with none, on Sessions, which a phone shows under Server's navigation. */
+  const open = (page?: ServerPage): void => {
     sheet++;
     refreshing = null;
     stopTimer();
-    slice.set({ ...LOADING, tab });
-    hooks?.onOpen?.();
-    if (tab === 'sessions') void refresh();
+    slice.set({ ...LOADING, page: page ?? 'sessions', drill: page === undefined ? 'nav' : 'page' });
+    hooks?.onShow?.();
+    if (slice.get().page === 'sessions') void refresh();
   };
 
-  const setTab = (tab: TaskManagerTab): void => {
+  const show = (page: ServerPage): void => {
     const current = slice.get();
 
-    if (!current.open || current.tab === tab) return;
+    if (!current.open) return;
 
-    if (tab === 'log') {
-      stopTimer();
-      update({ tab: 'log', stopping: null });
-    } else {
-      update({ tab: 'sessions' });
+    if (current.page === page) {
+      update({ drill: 'page' });
+    } else if (page === 'sessions') {
+      update({ page, drill: 'page' });
       void refresh();
+    } else {
+      stopTimer();
+      update({ page, drill: 'page', stopping: null });
     }
+
+    hooks?.onShow?.();
   };
 
   const close = (restoreFocus = false): void => {
@@ -205,10 +221,17 @@ export function heldSessions(store: Store, post: Post, signal: AbortSignal, hook
     get: (): Held => slice.get(),
     isOpen: (): boolean => slice.get().open,
     subscribe: slice.subscribe,
-    /** Opens Server on `tab` (`'sessions'` by default), listing held sessions while on the Sessions tab. */
     open,
-    /** Switches between the Sessions and Server log tabs, pausing held-sessions polling on Server log. */
-    setTab,
+    /** Shows a page, on a phone in the navigation's place; the sessions are read only while Sessions is the page. */
+    show,
+    /** Whether a phone's Back goes from the page to Server's navigation before it closes Server; outside a phone both show. */
+    canBack: (): boolean => isPhone() && slice.get().open && slice.get().drill === 'page',
+    /** A phone's Back from a page: Server's navigation shows, the page's entry focused. */
+    back: (): void => {
+      if (slice.get().drill !== 'page') return;
+      update({ drill: 'nav' });
+      hooks?.onShow?.();
+    },
     /** Closes Server and stops auto-refresh; pass `restoreFocus = true` when closed directly rather than by opening another item. */
     close,
     /** Toggles Server open or closed. */
@@ -280,18 +303,47 @@ const COLUMNS: ReadonlyArray<{ readonly key: SortColumn; readonly label: string;
 ];
 
 /**
- * The Server header bar in the main column. It has no Back: the bottom bar's Work, or the icon strip outside a phone, leads back.
- * Sessions' Refresh is an icon button at its end, as Worktrees' is.
+ * Server's head in the list's column: its title, then the environment picker (`switcher`), which every page of Server shows. It has no Back:
+ * the bottom bar's Work, or the icon strip outside a phone, leads back.
  */
-export function renderTaskManagerHeader(held: HeldSessions | null = null, switcher: ComponentChild = null): VNode {
-  const state = held?.get() ?? null;
+export function ServerSideHead({ switcher }: { switcher: ComponentChild }): VNode {
+  return (
+    <div class="settings-head">
+      <h1 class="settings-title server-title">Server</h1>
+      {switcher}
+    </div>
+  );
+}
+
+/** Server's navigation in the list's column, Settings' own (sideNav.tsx). */
+export function ServerNav({ held }: { held: HeldSessions }): VNode {
+  const state = held.get();
 
   return (
-    <div class="header task-manager-header">
-      <h2 class="task-manager-title">Server</h2>
-      {switcher}
-      {held === null || state === null || state.tab !== 'sessions' ? null : (
-        <button type="button" class="icon task-manager-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
+    <SideNav label="Server pages">
+      <div class="settings-nav-list">
+        {PAGES.map(({ page, label }) => (
+          <SideNavEntry current={state.page === page} data={{ 'data-page': page }} onClick={() => held.show(page)}>
+            <span class="settings-nav-label">{label}</span>
+          </SideNavEntry>
+        ))}
+      </div>
+    </SideNav>
+  );
+}
+
+/** The page's bar in the main column: on a phone Back to Server's navigation, the page's name, and on Sessions Refresh, an icon button at its end. */
+export function ServerHead({ held }: { held: HeldSessions }): VNode {
+  const state = held.get();
+
+  return (
+    <div class="settings-head settings-main-head">
+      <button type="button" class="icon settings-back" aria-label="Server" data-tip="Server" onClick={() => held.back()}>
+        <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
+      </button>
+      <h2 class="settings-title">{PAGES.find(({ page }) => page === state.page)!.label}</h2>
+      {state.page !== 'sessions' ? null : (
+        <button type="button" class="icon server-refresh" data-action="list-held-refresh" data-tip="Refresh" aria-label="Refresh" disabled={state.busy} onClick={() => held.refresh()}>
           <span class={`codicon codicon-refresh${state.busy ? ' codicon-modifier-spin' : ''}`} aria-hidden="true"></span>
         </button>
       )}
@@ -299,23 +351,12 @@ export function renderTaskManagerHeader(held: HeldSessions | null = null, switch
   );
 }
 
-/**
- * The Server pane: a 2-tab view with the environment's load line (`load`), held sessions (sortable table and Stop confirmation) and the server
- * log; Refresh is in the header (`renderTaskManagerHeader`).
- */
-export function TaskManagerPane({ held, load = null, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; load?: ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
+/** Server's page: Sessions, with the environment's load line (`load`), the sortable table and Stop's confirmation, or the server log. */
+export function ServerPane({ held, load = null, fetch: read, onOpenWorkItem, phone = false, sheet }: { held: HeldSessions; load?: ComponentChild; fetch: typeof fetch; onOpenWorkItem(workItemId: number): void } & Pick<LogViewerProps, 'phone' | 'sheet'>): VNode {
   const state = held.get();
   const stopping = state.stopping;
-  const logTab = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<{ column: SortColumn; direction: SortDirection } | null>(null);
-
-  // Server takes focus as it opens: the header's Refresh on Sessions, or the Server log tab when opened directly there.
-  useLayoutEffect(() => {
-    const own = held.get().tab === 'sessions' ? document.querySelector<HTMLButtonElement>('.task-manager-header [data-action="list-held-refresh"]') : null;
-
-    (own ?? logTab.current)?.focus();
-  }, []);
 
   // The Stop confirmation takes focus as it shows.
   useLayoutEffect(() => {
@@ -336,42 +377,11 @@ export function TaskManagerPane({ held, load = null, fetch: read, onOpenWorkItem
   };
 
   return (
-    <div class={`task-manager${state.tab === 'log' ? ' log-active' : ''}`} onKeyDown={onKeyDown}>
-      <div class="task-manager-tabs" role="tablist" aria-label="Server views">
-        <button
-          type="button"
-          class={`task-manager-tab${state.tab === 'sessions' ? ' active' : ''}`}
-          role="tab"
-          id="tm-tab-sessions"
-          aria-selected={state.tab === 'sessions'}
-          aria-controls="tm-panel-sessions"
-          data-action="task-manager-tab"
-          data-tab="sessions"
-          onClick={() => held.setTab('sessions')}
-        >
-          Sessions
-        </button>
-        <button
-          ref={logTab}
-          type="button"
-          class={`task-manager-tab${state.tab === 'log' ? ' active' : ''}`}
-          role="tab"
-          id="tm-tab-log"
-          aria-selected={state.tab === 'log'}
-          aria-controls="tm-panel-log"
-          data-action="task-manager-tab"
-          data-tab="log"
-          onClick={() => held.setTab('log')}
-        >
-          Server log
-        </button>
-      </div>
-      {state.tab === 'log' ? (
-        <div id="tm-panel-log" class="task-manager-panel task-manager-log-panel" role="tabpanel" aria-labelledby="tm-tab-log">
-          <LogViewer fetch={read} phone={phone} sheet={sheet} />
-        </div>
+    <div class={`task-manager${state.page === 'log' ? ' log-active' : ''}`} onKeyDown={onKeyDown}>
+      {state.page === 'log' ? (
+        <LogViewer fetch={read} phone={phone} sheet={sheet} />
       ) : (
-        <div id="tm-panel-sessions" class="task-manager-panel" role="tabpanel" aria-labelledby="tm-tab-sessions">
+        <>
           {load}
           {state.error === null ? null : (
             <p class="dialog-error" role="alert">
@@ -474,7 +484,7 @@ export function TaskManagerPane({ held, load = null, fetch: read, onOpenWorkItem
               </table>
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

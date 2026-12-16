@@ -40,17 +40,16 @@ export function listDrawer(
   const slice = store.own<'drawer', DrawerShown>('drawer', null);
   /** The icon-strip button that opened the drawer, when any, for focus restoration. */
   let opener: HTMLElement | null = null;
-  /** Whether the list's pin changes it: while a work item or Server shows in the main column; with none open it is a column either way. */
+  /** Whether the list's pin changes it: while a work item shows in the main column; with none open it is a column either way. */
   const pinWorks = hasMain;
   /**
    * Whether the list is a drawer: outside the phone's layout, unpinned or under the maximized column (`wide` and `maximized`, list.css), while a
-   * work item or Server is open.
+   * work item is open.
    */
   const drawerMode = (): boolean => (root.classList.contains('drawers') || root.matches('.wide.maximized')) && pinWorks();
   /** The visible control outside the drawer that takes focus back when the drawer closes or the list unpins. */
   const returnTarget = (): HTMLElement | null =>
     (opener?.isConnected === true ? opener : null) ??
-    root.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]') ??
     root.querySelector<HTMLElement>('.wt-tabs > .wt-back') ??
     root.querySelector<HTMLElement>('.icon-strip .icon-strip-button');
   /** Hides the drawer without moving the focus. */
@@ -148,7 +147,7 @@ export function listDrawer(
       root.classList.toggle('drawer-open', slice.get() !== null);
 
       if (dropped && drawer.contains(document.activeElement) && getComputedStyle(drawer).display === 'none') {
-        (head.querySelector<HTMLElement>('.back-toggle') ?? root.querySelector<HTMLElement>('.task-manager-tab[aria-selected="true"]') ?? root.querySelector<HTMLElement>('.wt-tabs > .wt-back'))?.focus();
+        (head.querySelector<HTMLElement>('.back-toggle') ?? root.querySelector<HTMLElement>('.wt-tabs > .wt-back'))?.focus();
       }
     },
   };

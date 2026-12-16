@@ -114,7 +114,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
   const rowAction = rowActions(store, ports, { row: () => listed.row(), rowByKey: (key) => rowOf(key) }, session, toast);
   // A worktree shown takes the main column as a work item does, so an unpinned list, the worktree browser's then, is a drawer beside it.
   const views = mainViews({ settings, held, worktrees, apps });
-  const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || held.isOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
+  const drawer = listDrawer(store, ports, signal, layout, () => layout.workItemOpen() || (worktrees.isOpen() && worktrees.get().selected !== null));
   let listFocus: string | null = null;
   /** A row by its key: the list's, else a Done row a search found further back, which names its environment too. */
   const rowOf = (key: string): ListRow | null => listed.rowByKey(key) ?? search.get().older.find((row) => rowKey(row) === key) ?? null;
@@ -621,13 +621,12 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
           listActions.open(key, rowOf(key)?.workItemId ?? -1);
         }),
       onCustomize: (key) => rowMenuActions.act(key, 'customize'),
-      // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings and the worktree browser, which take
-      // the list's column, close first, and Server stays.
+      // A group button scrolls the list beside the page to the group, or opens the drawer at it; Settings, Server and the worktree browser, which
+      // take the list's column, close first.
       onOpen: (key) => {
         const away = views.shown();
 
-        if (away === 'task-manager') openGroup(key);
-        else views.show(null, () => openGroup(key, away !== null));
+        views.show(null, () => openGroup(key, away !== null));
       },
       shown: views.shown(),
       apps: apps.apps(),

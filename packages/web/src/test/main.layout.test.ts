@@ -784,16 +784,9 @@ describe('the page in use', () => {
     await click('.drawer-backdrop');
     expect([root.classList.contains('drawer-open'), root.classList.contains('maximized')]).toEqual([false, true]);
 
-    // Server hides the column, so the list is its pinned column again meanwhile, and a group button scrolls it rather than opening a drawer.
-    await click('.icon-strip [data-action="icon-strip-task-manager"]');
-    await click('.icon-strip [data-group="blocked"]');
-    expect([root.classList.contains('drawer-open'), root.querySelector('.task-manager') !== null]).toEqual([false, true]);
-    await click('.icon-strip [data-action="icon-strip-task-manager"]');
-    expect(root.classList.contains('maximized')).toBe(true);
-
-    // The worktree browser and Settings hide the column too; a group button there opens the drawer once the maximized column is back.
+    // Server, the worktree browser and Settings hide the column; a group button there opens the drawer once the maximized column is back.
     answers['browse/repositories'] = { status: 200, body: { repos: [], errors: [] } };
-    for (const leave of ['icon-strip-worktrees', 'icon-strip-settings']) {
+    for (const leave of ['icon-strip-task-manager', 'icon-strip-worktrees', 'icon-strip-settings']) {
       await click(`.icon-strip [data-action="${leave}"]`);
       await flush();
       expect(root.classList.contains('wide')).toBe(false);

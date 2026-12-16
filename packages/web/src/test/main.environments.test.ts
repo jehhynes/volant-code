@@ -424,7 +424,8 @@ describe('a page that reaches two environments', () => {
 
     await click('.icon-strip [data-action="icon-strip-task-manager"]');
     await vi.waitFor(() => expect(posted('/held-list')).toEqual(['/v1/conversation/held-list']));
-    expect(root.querySelector('[data-action="environment-switch"]')?.textContent).toBe('This computer');
+    // The picker is in Server's head in the list's column, after its title, above every page.
+    expect(root.querySelector('.side-head .settings-title + .environment-picker [data-action="environment-switch"]')?.textContent).toBe('This computer');
 
     await click('[data-action="environment-switch"]');
     expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.textContent, one.getAttribute('aria-checked'), one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([

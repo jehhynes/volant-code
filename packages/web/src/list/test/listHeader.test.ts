@@ -837,7 +837,7 @@ describe('the list header', () => {
     await hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
     await review();
     expect(root.querySelector('.notice-panel')).toBeNull();
-    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Server');
+    expect(root.querySelector('.side-head .settings-title')?.textContent).toBe('Server');
     await click('[data-action="bottom-bar-work"]');
     await click('.notice-bell');
     await click('[data-action="list-notice-action"][data-id="source:gh"]');

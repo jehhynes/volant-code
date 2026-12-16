@@ -605,8 +605,19 @@ describe('the worktree browser', () => {
       expect((history.state as Record<string, unknown>)['volantView']).toBe('task-manager');
       expect(location.hash).not.toContain('worktrees');
 
+      // From a Server page, Back shows Server's navigation before it returns to the browser.
+      act(() => fixture.root.querySelector<HTMLElement>('.side .settings-nav-entry[data-page="log"]')!.click());
+      await rendered();
+      expect(fixture.root.classList.contains('listing')).toBe(false);
       await back();
-      expect(fixture.root.querySelector('.task-manager')).toBeNull();
+      expect(fixture.root.querySelector('nav[aria-label="Server pages"]')).not.toBeNull();
+      expect(fixture.root.classList.contains('listing')).toBe(true);
+      expect(fixture.root.querySelector('.wt-list')).toBeNull();
+      expect((history.state as Record<string, unknown>)['volantView']).toBe('task-manager');
+      expect(location.hash).not.toContain('worktrees');
+
+      await back();
+      expect(fixture.root.querySelector('nav[aria-label="Server pages"]')).toBeNull();
       expect(fixture.root.querySelector('.wt-list')).not.toBeNull();
       expect(worktreesEntry(history.state)).toEqual({ path: null });
     });

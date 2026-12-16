@@ -33,6 +33,7 @@ import { tileLetter } from '@volant/shared/list/workLook';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView, projectPage } from './settingsModel.js';
 import { HelpTip } from './helpTip.js';
+import { SideNav, SideNavEntry } from '../shell/sideNav.js';
 import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView, pageOf } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
@@ -266,12 +267,9 @@ export function renderSettingsSideHead(state: EditorState | null, view: View, on
 /** Settings navigation list in `.side` (`#list`), with the Save/Discard bar at the bottom on a phone when showing the nav list. */
 export function renderSettingsSideNav(state: EditorState | null, view: View, on: Handlers, showBar: boolean): VNode {
   return (
-    <div class="settings-nav-pane" data-drill={view.drill} data-depth={view.navPath.length}>
-      <nav class="settings-nav" aria-label="Settings pages">
-        {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
-      </nav>
-      {showBar ? <SettingsBar state={state} on={on} /> : null}
-    </div>
+    <SideNav label="Settings pages" foot={showBar ? <SettingsBar state={state} on={on} /> : null}>
+      {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
+    </SideNav>
   );
 }
 
@@ -534,13 +532,11 @@ function NavButton({ entry, open, on }: { entry: NavEntry; open: boolean; on: Ha
   const current = isGroup ? entry.page !== undefined && entry.children !== undefined && entry.current && !entry.children.some((child) => child.current) : entry.current;
 
   return (
-    <button
-      type="button"
-      class={`settings-nav-entry ${entry.kind}${current ? ' current' : ''}`}
-      data-key={entry.key}
-      data-page={entry.page}
-      aria-current={current ? 'page' : undefined}
-      aria-expanded={isGroup ? open : undefined}
+    <SideNavEntry
+      kind={entry.kind}
+      current={current}
+      expanded={isGroup ? open : undefined}
+      data={{ 'data-key': entry.key, 'data-page': entry.page }}
       onClick={() => (isGroup ? on.openGroup(entry.key) : entry.addSource !== undefined ? on.addSource(entry.addSource) : entry.page !== undefined && on.navigate(entry.page))}
     >
       {isGroup ? <span class={`codicon codicon-chevron-${open ? 'down' : 'right'} settings-nav-twisty`} aria-hidden="true"></span> : null}
@@ -561,8 +557,7 @@ function NavButton({ entry, open, on }: { entry: NavEntry; open: boolean; on: Ha
           ⚠
         </span>
       ) : null}
-      <span class="codicon codicon-chevron-right settings-drill" aria-hidden="true"></span>
-    </button>
+    </SideNavEntry>
   );
 }
 

@@ -66,16 +66,15 @@ describe('heldSessions (Server)', () => {
     answers['/held-list'] = { status: 200, body: { held: [orphan, owned, { ...owned, session: 'exited', state: 'exited', exited: true }] }, wait: new Promise<void>((resolve) => (list = resolve)) };
     await hello(source, { header: header({ notices: [orphans] }) });
     await click('[data-action="icon-strip-task-manager"]');
-    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Server');
-    // No Back: the bottom bar's Work leads back.
-    expect(root.querySelector('.task-manager-header > .task-manager-title:first-child')).not.toBeNull();
-    expect(root.querySelector('.task-manager-header .codicon-arrow-left')).toBeNull();
-    expect(root.querySelector('.task-manager-header .list-toggle')).toBeNull();
-    expect(root.querySelector('.task-manager-header .codicon-pulse')).toBeNull();
-    expect(root.querySelector('.task-manager-header .codicon-close')).toBeNull();
-    // A phone's Refresh is an icon button at the header's end, not a button above the table.
-    expect(root.querySelector('.task-manager-header > .task-manager-title + button.icon[data-action="list-held-refresh"] .codicon-refresh')).not.toBeNull();
-    expect(root.querySelector('#tm-panel-sessions [data-action="list-held-refresh"]')).toBeNull();
+    // The list's column holds Server's title over its navigation, in the work items' place; no Back: the bottom bar's Work leads back.
+    expect(root.querySelector('.side-head .settings-title')?.textContent).toBe('Server');
+    expect(root.querySelector('.side-head .codicon-arrow-left')).toBeNull();
+    expect(root.querySelector('.side .row')).toBeNull();
+    expect([...root.querySelectorAll('.side nav[aria-label="Server pages"] .settings-nav-entry')].map((entry) => [entry.textContent, entry.getAttribute('aria-current')])).toEqual([['Sessions', 'page'], ['Server log', null]]);
+    // The page's bar names it, with Refresh an icon button at its end, not a button above the table.
+    expect(root.querySelector('.main .settings-main-head .settings-title')?.textContent).toBe('Sessions');
+    expect(root.querySelector('.settings-main-head > button.icon[data-action="list-held-refresh"]:last-child .codicon-refresh')).not.toBeNull();
+    expect(root.querySelector('.task-manager [data-action="list-held-refresh"]')).toBeNull();
     expect(root.querySelector('.task-manager')?.textContent).toContain('Loading…');
     list();
     await flush();
@@ -196,7 +195,7 @@ describe('heldSessions (Server)', () => {
     page.close();
   });
 
-  it('opens a work item and closes Server when clicking a work item link in the table or a row in the sidebar', async () => {
+  it("opens a work item and closes Server from the table's work item link, and shows the work items from the strip's group button", async () => {
     const { page, source } = start();
     const rows = [
       { session: 's2', item: 'gh 2 · Second', workItemId: 2, nativeSessionId: 'n2', cwd: 'D:/w', state: 'running', idle: '1m', memory: '100 MB', clients: 1, orphan: false, exited: false },
@@ -214,14 +213,14 @@ describe('heldSessions (Server)', () => {
     expect(root.querySelector('.task-manager')).toBeNull();
     expect(posts.some((post) => post.url.endsWith('/select') && post.body['workItemId'] === 2)).toBe(true);
 
-    // Reopen Server, then select work item 1 from the sidebar list.
+    // Reopen Server: its navigation takes the list's column, so a group button closes it and shows the work items, as from Settings.
     await click('[data-action="icon-strip-task-manager"]');
     await flush();
-    expect(root.querySelector('.task-manager')).not.toBeNull();
-    await click('.side [data-work-item="1"]');
+    expect(root.querySelector('.side [data-work-item="1"]')).toBeNull();
+    await click('.icon-strip [data-group="progress"]');
     await flush();
     expect(root.querySelector('.task-manager')).toBeNull();
-    expect(posts.some((post) => post.url.endsWith('/select') && post.body['workItemId'] === 1)).toBe(true);
+    expect(root.querySelector('.side [data-work-item="1"]')).not.toBeNull();
     page.close();
   });
 
@@ -347,29 +346,25 @@ describe('heldSessions (Server)', () => {
     expect(root.querySelector('.task-manager')).toBeNull();
   });
 
-  it('focuses Refresh when Server opens and restores focus to the icon strip button on close', async () => {
+  it("focuses the page's entry when Server opens and restores focus to the icon strip button on close", async () => {
     window.innerWidth = 1440;
     const { page, source } = start();
 
     answers['/held-list'] = { status: 200, body: { held: [] } };
     await hello(source);
     await click('[data-action="icon-strip-task-manager"]');
-    expect(root.querySelector('.task-manager-title')?.textContent).toBe('Server');
-    // Refresh is at the header's end on every layout.
-    expect(document.activeElement).toBe(root.querySelector('.task-manager-header [data-action="list-held-refresh"]'));
-    // An icon button with its name, as the phone header's is.
-    expect(document.activeElement?.classList.contains('icon')).toBe(true);
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Refresh');
+    // As in Settings, the entry of the page shown takes the focus.
+    expect(document.activeElement).toBe(root.querySelector('.side .settings-nav-entry[data-page="sessions"]'));
+    // Refresh is an icon button with its name at the bar's end on every layout.
+    expect(root.querySelector('.settings-main-head [data-action="list-held-refresh"]')?.getAttribute('aria-label')).toBe('Refresh');
     await flush();
-    // No Back outside a phone either: the icon strip's Server closes it.
-    expect(root.querySelector('.task-manager-header > .task-manager-title:first-child')).not.toBeNull();
     await click('[data-action="icon-strip-task-manager"]');
     expect(root.querySelector('.task-manager')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('[data-action="icon-strip-task-manager"]'));
     page.close();
   });
 
-  it('closes the open drawer and toggles Server when clicking the icon strip button in unpinned mode', async () => {
+  it('shows its navigation as a column while the list is unpinned, and a group button leaves Server for the list', async () => {
     localStorage.setItem('volant.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
@@ -381,57 +376,20 @@ describe('heldSessions (Server)', () => {
     await click('.icon-strip [data-group="progress"]');
     expect(root.classList.contains('drawer-open')).toBe(true);
 
-    // Clicking the Server button in the always-visible strip closes the drawer and opens Server.
-    const button = root.querySelector<HTMLElement>('[data-action="icon-strip-task-manager"]')!;
-
-    act(() => void button.dispatchEvent(new Event('pointerdown', { bubbles: true })));
-    await rendered();
-    expect(root.classList.contains('drawer-open')).toBe(true);
+    // Server closes the drawer and shows its navigation in the list's column, as Settings does (settings.css).
     await click('[data-action="icon-strip-task-manager"]');
     await flush();
     expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(root.querySelector('.task-manager')).not.toBeNull();
-    expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
+    expect(root.classList.contains('drawers')).toBe(true);
+    expect(root.classList.contains('server-open')).toBe(true);
+    expect(root.querySelector('.side nav[aria-label="Server pages"]')).not.toBeNull();
 
-    // Opening the drawer from a status icon while Server is open and pressing Escape restores focus to a visible control.
-    const progressIcon = root.querySelector<HTMLButtonElement>('.icon-strip [data-group="progress"]')!;
-
-    progressIcon.focus();
+    // A group button closes Server and opens the drawer at its group over the work item.
     await click('.icon-strip [data-group="progress"]');
+    await flush();
+    expect(root.querySelector('.task-manager')).toBeNull();
+    expect(root.classList.contains('server-open')).toBe(false);
     expect(root.classList.contains('drawer-open')).toBe(true);
-    const row = root.querySelector<HTMLElement>('.side .row')!;
-
-    row.focus();
-    act(() => void row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
-    await rendered();
-    expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(document.activeElement).toBe(progressIcon);
-
-    // Opened with the focus outside the strip, the drawer gives it back to Server's selected tab, as its header has no Back.
-    root.querySelector<HTMLElement>('[data-action="list-held-refresh"]')!.focus();
-    await click('.icon-strip [data-group="progress"]');
-    expect(root.classList.contains('drawer-open')).toBe(true);
-    const again = root.querySelector<HTMLElement>('.side .row')!;
-
-    again.focus();
-    act(() => void again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
-    await rendered();
-    expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(document.activeElement).toBe(root.querySelector('.task-manager-tab[aria-selected="true"]'));
-
-    // Narrowed to a phone, which hides the list (list.css), the open drawer goes and the focus leaves it for the selected tab too.
-    await click('.icon-strip [data-group="progress"]');
-    expect(root.classList.contains('drawer-open')).toBe(true);
-    root.querySelector<HTMLElement>('.side .row')!.focus();
-    const side = root.querySelector('.side')!;
-    const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => ({ display: element === side ? 'none' : 'block' }) as CSSStyleDeclaration);
-
-    window.innerWidth = 390;
-    act(() => void window.dispatchEvent(new Event('resize')));
-    await rendered();
-    style.mockRestore();
-    expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(document.activeElement).toBe(root.querySelector('.task-manager-tab[aria-selected="true"]'));
     page.close();
   });
 
@@ -447,21 +405,47 @@ describe('heldSessions (Server)', () => {
       expect(document.documentElement.classList.contains('phone')).toBe(true);
       expect(root.classList.contains('listing')).toBe(true);
 
-      // Open Server from the phone bottom bar: pushes a history entry and focuses Refresh.
+      // Open Server from the phone bottom bar: pushes a history entry and shows Server's navigation as a list, as Settings does.
       await click('[data-action="bottom-bar-task-manager"]');
       await flush();
-      expect(root.querySelector('.task-manager')).not.toBeNull();
-      expect(root.classList.contains('listing')).toBe(false);
+      expect(root.classList.contains('server-open')).toBe(true);
+      expect(root.classList.contains('listing')).toBe(true);
       expect((history.state as Record<string, unknown> | null)?.['volantView']).toBe('task-manager');
-      expect(document.activeElement).toBe(root.querySelector('[data-action="list-held-refresh"]'));
+      expect(document.activeElement).toBe(root.querySelector('.side .settings-nav-entry[data-page="sessions"]'));
 
-      // Browser/Android Back closes Server and returns focus to More actions on the phone list.
+      // An entry shows its page as a screen of its own, its bar's Back focused, and Refresh at the bar's end on Sessions.
+      await click('.side .settings-nav-entry[data-page="log"]');
+      expect(root.classList.contains('listing')).toBe(false);
+      expect(root.querySelector('.main .settings-main-head .settings-title')?.textContent).toBe('Server log');
+      expect(root.querySelector('[data-action="list-held-refresh"]')).toBeNull();
+      expect(document.activeElement).toBe(root.querySelector('.settings-main-head .settings-back'));
+      // The bar's Back returns to the navigation, keeping the page chosen and focusing its entry.
+      await click('.settings-main-head .settings-back');
+      expect(root.classList.contains('listing')).toBe(true);
+      expect(root.querySelector('.side .settings-nav-entry[data-page="log"]')?.getAttribute('aria-current')).toBe('page');
+      expect(document.activeElement).toBe(root.querySelector('.side .settings-nav-entry[data-page="log"]'));
+      await click('.side .settings-nav-entry[data-page="sessions"]');
+      expect(root.querySelector('.settings-main-head > [data-action="list-held-refresh"]:last-child')).not.toBeNull();
+
+      // The browser's Back from a page shows the navigation and keeps Server's history entry.
+      const toNav = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+
+      history.back();
+      await toNav;
+      await rendered();
+      expect(root.querySelector('.task-manager')).not.toBeNull();
+      expect(root.classList.contains('listing')).toBe(true);
+      expect((history.state as Record<string, unknown> | null)?.['volantView']).toBe('task-manager');
+      expect(document.activeElement).toBe(root.querySelector('.side .settings-nav-entry[data-page="sessions"]'));
+
+      // Browser/Android Back from the navigation closes Server and returns focus to More actions on the phone list.
       const popped = new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
 
       history.back();
       await popped;
       await rendered();
       expect(root.querySelector('.task-manager')).toBeNull();
+      expect(root.classList.contains('server-open')).toBe(false);
       expect(root.classList.contains('listing')).toBe(true);
       expect(document.activeElement).toBe(root.querySelector('.side-head .more-actions'));
 
@@ -508,10 +492,12 @@ describe('heldSessions (Server)', () => {
     page.close();
   });
 
-  it('switches between Sessions and Server log tabs, rendering LogViewer directly and pausing held-sessions polling on Server log', async () => {
+  it("switches between Sessions and Server log from Server's navigation, pausing held-sessions polling on Server log", async () => {
     vi.useFakeTimers();
+    window.innerWidth = 1440;
     const { page, source } = start();
     const reads = () => posts.filter((post) => post.url.endsWith('/held-list')).length;
+    const current = () => root.querySelector('.side .settings-nav-entry[aria-current="page"]')?.getAttribute('data-page');
 
     answers['/held-list'] = { status: 200, body: { held: [] } };
     answers['/v1/page/server-log?lines=500'] = { status: 200, body: { text: '2026-12-10T10:00:00.000Z info server: ready\n', more: false, limited: false, missing: false, file: 'server.log', size: 43 } };
@@ -520,26 +506,24 @@ describe('heldSessions (Server)', () => {
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
 
-    const sessionsTab = () => root.querySelector<HTMLButtonElement>('[role="tab"][data-tab="sessions"]')!;
-    const logTab = () => root.querySelector<HTMLButtonElement>('[role="tab"][data-tab="log"]')!;
-
-    expect(sessionsTab().getAttribute('aria-selected')).toBe('true');
-    expect(logTab().getAttribute('aria-selected')).toBe('false');
+    expect(current()).toBe('sessions');
+    expect(root.querySelector('[role="tab"]')).toBeNull();
     expect(root.querySelector('[data-action="list-held-refresh"]')).not.toBeNull();
     expect(root.querySelector('.server-log')).toBeNull();
     expect(reads()).toBe(1);
 
-    // Switching to Server log renders LogViewer inline, hides Refresh, and pauses held-sessions polling.
-    await click('[role="tab"][data-tab="log"]');
+    // Server log renders LogViewer as the page, its bar named for it without Refresh, and pauses held-sessions polling.
+    await click('.side .settings-nav-entry[data-page="log"]');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
     await rendered();
-    expect(sessionsTab().getAttribute('aria-selected')).toBe('false');
-    expect(logTab().getAttribute('aria-selected')).toBe('true');
+    expect(current()).toBe('log');
+    expect(root.querySelector('.settings-main-head .settings-title')?.textContent).toBe('Server log');
     expect(root.querySelector('[data-action="list-held-refresh"]')).toBeNull();
-    expect(root.querySelector('.server-log')).not.toBeNull();
     expect(root.querySelector('.server-log-output')?.textContent).toContain('server: ready');
+    // The entry pressed keeps the focus, as in Settings.
+    expect(document.activeElement).toBe(root.querySelector('.side .settings-nav-entry[data-page="log"]'));
 
     const beforeWait = reads();
 
@@ -547,14 +531,36 @@ describe('heldSessions (Server)', () => {
     await rendered();
     expect(reads()).toBe(beforeWait);
 
-    // Switching back to Sessions resumes held-sessions polling and restores Refresh.
-    await click('[role="tab"][data-tab="sessions"]');
+    // Sessions again resumes held-sessions polling and restores Refresh.
+    await click('.side .settings-nav-entry[data-page="sessions"]');
     await vi.advanceTimersByTimeAsync(0);
     await rendered();
-    expect(sessionsTab().getAttribute('aria-selected')).toBe('true');
+    expect(current()).toBe('sessions');
     expect(root.querySelector('[data-action="list-held-refresh"]')).not.toBeNull();
     expect(root.querySelector('.server-log')).toBeNull();
     expect(reads()).toBe(beforeWait + 1);
     page.close();
+  });
+
+  it("opens on Sessions from a notice's Review, on a phone as Sessions' own screen whose Back shows Server's navigation", async () => {
+    const originalWidth = window.innerWidth;
+
+    window.innerWidth = 390;
+    try {
+      const { page, source } = start();
+
+      answers['/held-list'] = { status: 200, body: { held: [] } };
+      await hello(source, { header: header({ notices: [orphans] }) });
+      await review();
+      await flush();
+      expect(root.classList.contains('listing')).toBe(false);
+      expect(root.querySelector('.settings-main-head .settings-title')?.textContent).toBe('Sessions');
+      await click('.settings-main-head .settings-back');
+      expect(root.classList.contains('listing')).toBe(true);
+      expect(root.querySelector('.side nav[aria-label="Server pages"]')).not.toBeNull();
+      page.close();
+    } finally {
+      window.innerWidth = originalWidth;
+    }
   });
 });

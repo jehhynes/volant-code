@@ -1,8 +1,8 @@
-/* Server pane and sortable table (heldSessions.tsx). */
-.task-manager-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); background: var(--vc-chrome); }
-.task-manager-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-manager-refresh { flex: none; }
-.task-manager-refresh.icon { min-width: var(--vc-target, var(--vc-control-height-compact)); min-height: var(--vc-target, var(--vc-control-height-compact)); justify-content: center;
+/* Server's pages and the sortable table (heldSessions.tsx). */
+/* Server's head and navigation take Settings' (settings.css); Sessions' Refresh sits at the end of its page's bar. */
+/* The title keeps its width; the environment picker after it gives way in a narrow column. */
+.settings-head > .server-title { flex: 1 0 auto; }
+.server-refresh { margin-left: auto;
   &:disabled { opacity: 0.5; background: transparent; cursor: default; }
 }
 
@@ -10,13 +10,6 @@
 .task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0;
   &.log-active { flex: 1; min-height: 0; }
 }
-.task-manager-tabs { flex: none; display: flex; gap: var(--vc-space); border-bottom: 1px solid var(--vc-border); }
-.task-manager-tab { position: relative; min-height: var(--vc-target, 32px); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--vc-muted); font: inherit; font-weight: var(--vc-weight-medium); cursor: pointer;
-  @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
-  &.active { color: var(--vc-foreground); border-bottom-color: var(--vc-accent, var(--vc-button)); }
-}
-.task-manager-panel { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); min-width: 0; }
-.task-manager-log-panel { flex: 1; min-height: 0; }
 .task-manager-empty { margin: calc(var(--vc-space) * 2) 0; color: var(--vc-muted); }
 
 .held-confirm { min-width: 0; padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-container); background: var(--vc-raised, transparent);
