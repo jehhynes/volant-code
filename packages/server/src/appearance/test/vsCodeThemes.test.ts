@@ -1,10 +1,17 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { dirname, join, sep } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findVsCodeThemes, readVsCodeTheme } from '../vsCodeThemes.js';
 
 let root: string;
+// Discovery also checks system install folders; only this test's fixture filesystem exists.
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+
+  return { ...fs, existsSync: (path: Parameters<typeof fs.existsSync>[0]) => (String(path) === root || String(path).startsWith(root + sep)) && fs.existsSync(path) };
+});
+
 const write = (path: string, text: string): string => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), text);
