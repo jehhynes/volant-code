@@ -19,7 +19,7 @@ export function StampTime({ at }: { at: number }) {
 
 /**
  * The time of an item whose time is not shown, as a shown one reads (its day is the divider's), visible only while the item is hovered or
- * holds the focus, and never on a touch screen. The full time would not fit left of a wide message bubble.
+ * holds the focus, and never on a touch screen.
  */
 export function HoverTime({ at }: { at: number }) {
   return (
