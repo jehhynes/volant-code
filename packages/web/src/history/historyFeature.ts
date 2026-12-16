@@ -1,5 +1,5 @@
 // The History feature: its tab, its state in its slices (historySlice.ts), the server reads that keep it current
-// while it shows (historyReads.ts), and the States dialog. The page reaches it only through what it returns.
+// while it shows (historyReads.ts), and the phone's filter sheet. The page reaches it only through what it returns.
 import { createPortal, h } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { Post } from '../connection/call.js';
@@ -20,7 +20,7 @@ import type { opened as openedSlice, TabKind } from '../tabs/tabs.js';
 import type { TabSetPart } from '../tabs/tabSets.js';
 import { needsYou } from './history.js';
 import type { HistoryActions, HistoryHead } from './history.js';
-import { HistoryPane, HistoryStates } from './historyPane.js';
+import { HistoryPane, HistorySheet } from './historyPane.js';
 import type { HistoryDrawn } from './historyPane.js';
 import { historyReads } from './historyReads.js';
 import { historySlice } from './historySlice.js';
@@ -34,8 +34,8 @@ export interface HistoryPorts {
   /** Ends its reads, timers and subscriptions with the page. */
   signal: AbortSignal;
   now(): number;
-  /** The host the States dialog is drawn into, through a portal of the History pane, whose layers it takes. */
-  statesHost: HTMLElement;
+  /** The host the phone's filter sheet is drawn into, through a portal of the History pane, whose layers it takes. */
+  sheetHost: HTMLElement;
 }
 
 /** The owners whose selectors History reads and whose commands it calls, each passed whole. */
@@ -55,7 +55,7 @@ export interface HistoryOwners {
 }
 
 /** The History feature: its tab kind, its part of a work item's kept tabs, and its commands. */
-export function historyFeature({ store, post, signal, now, statesHost }: HistoryPorts, owners: HistoryOwners) {
+export function historyFeature({ store, post, signal, now, sheetHost }: HistoryPorts, owners: HistoryOwners) {
   const { list, session, tabs } = owners;
   const history = historySlice(store);
   const reads = historyReads(history, post, signal);
@@ -83,17 +83,6 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
     };
   };
 
-  /** The States dialog's picker takes the focus. */
-  const focusPicker = (): void => document.querySelector<HTMLElement>('.hist-state-pick')?.focus();
-  /** Where a step or closing the States dialog moves the focus, once the pane has drawn the dialog as it changed and the layers took it in. */
-  let focusNext: (() => void) | null = null;
-  const settleFocus = (): void => {
-    const run = focusNext;
-
-    focusNext = null;
-    run?.();
-  };
-
   const actions: HistoryActions = {
     chip: history.chip,
     chips: history.chips,
@@ -102,24 +91,6 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
     all: (expand) => history.all(expand, head(), session.state()?.id ?? null, now()),
     filter: history.filter,
     run: history.run,
-    showState: (at) => history.showState(at.section, at.id, at.opener),
-    step: (step) => {
-      const focused = document.activeElement;
-
-      // A step button that reached the end is disabled once drawn, and Back to latest goes, so the focus moves to the picker.
-      if (history.step(step, session.state(), head())) {
-        focusNext = () => {
-          if (step === Infinity || (focused instanceof HTMLButtonElement && focused.disabled)) focusPicker();
-        };
-      }
-    },
-    pick: history.pick,
-    closeStates: () => {
-      const opener = history.closeStates();
-
-      // Closing the dialog gives the focus back to the button that opened it, once the page under the dialog is no longer inert.
-      if (opener !== null) focusNext = () => document.querySelector<HTMLElement>(opener)?.focus();
-    },
     open: (target) => {
       switch (target.kind) {
         case 'url': {
@@ -149,24 +120,17 @@ export function historyFeature({ store, post, signal, now, statesHost }: History
     const { box } = usePanePlace();
 
     useScrollPlace(workItemId === null ? null : `${workItemId} history`, () => box.querySelector<HTMLElement>('.hist-body'), !(offered() && history.shown()?.view == null));
-    // While the page shows the History tab, not under the phone's list, its ticket's History is read and its States dialog shows, in its own
-    // host; the page's layers take the dialog in at the end of the page's draw.
+    // While the page shows the History tab, not under the phone's list, its ticket's History is read and its filter sheet shows, in its own
+    // host; the page's layers take the sheet in at the end of the page's draw.
     const shows = tabs.showing() === kind;
 
     useLayoutEffect(() => {
       reads.follow(shows ? (list.row()?.history ?? null) : null);
-      settleFocus();
     });
-    useLayoutEffect(
-      () => () => {
-        reads.follow(null);
-        focusNext = null;
-      },
-      [],
-    );
+    useLayoutEffect(() => () => reads.follow(null), []);
     return [
       h(HistoryPane, { ...drawn(), offered: offered(), local: owners.connection.local() }),
-      createPortal(shows && offered() ? h(HistoryStates, drawn()) : null, statesHost),
+      createPortal(shows && offered() ? h(HistorySheet, drawn()) : null, sheetHost),
     ];
   };
   const kind: TabKind = historyKind({ open, available: () => session.scope()?.workItemId != null, ask: () => openTab() }, { Pane, classes: () => ['history-pane'] }, history.setFor, tabs);

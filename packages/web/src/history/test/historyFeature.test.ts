@@ -51,11 +51,11 @@ describe('the History feature (historyFeature.ts)', () => {
     // In the page, as a pane host is.
     const pane = document.body.appendChild(document.createElement('div'));
     const tree = document.createElement('div');
-    const statesHost = document.body.appendChild(document.createElement('div'));
+    const sheetHost = document.body.appendChild(document.createElement('div'));
 
     onTestFinished(() => {
       pane.remove();
-      statesHost.remove();
+      sheetHost.remove();
     });
     const noop = (): void => {};
     let shownTab: string | null = null;
@@ -65,7 +65,7 @@ describe('the History feature (historyFeature.ts)', () => {
     session.apply({ type: 'hello', key: 'pk', scope, sessions: [], items: [], more: false, state: null, artifacts: [] });
     list.apply(OWN, { type: 'list', groups: [listGroup('working', [row])] });
     const feature = historyFeature(
-      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, statesHost },
+      { store, post: async (name, body) => (posts.push({ name, body }), answer(name)), signal: page.signal, now: () => 0, sheetHost },
       { list, session, connection: { local: () => true }, opened, tabs: { choose: noop, show: noop, closeTab: noop, showing: () => (shownTab === 'history' ? feature.kind : null) }, selecting: { openSession: async () => {} }, parts: () => ({ links: { openLink: noop }, documents: { openFile: noop }, list: { runCommand: async () => {} } }) },
     );
     /** A draw that shows History's tab (`history`), or none, with the History pane drawn as the page draws it. */
@@ -77,7 +77,7 @@ describe('the History feature (historyFeature.ts)', () => {
     // The page draws again on each change of History's reads and the operator's settings.
     for (const slice of feature.changes) slice.subscribe(() => follow(shownTab));
 
-    return { feature, follow, list, opened, page, posts, pane, session, statesHost, tree };
+    return { feature, follow, list, opened, page, posts, pane, session, sheetHost, tree };
   };
 
   it("reads its ticket's History by its route while it shows, never while hidden, and not after the page ends", async () => {
@@ -254,9 +254,9 @@ describe('the History feature (historyFeature.ts)', () => {
 
   it("puts the chips and Expand all and Collapse all in a filter sheet on a phone, with Filters counting the types hidden", async () => {
     const categories = [{ key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'you', label: 'You', icon: 'account' }];
-    const { follow, pane, statesHost } = build(() => ({ status: 200, body: { view: runView, categories }, failure: null }));
+    const { follow, pane, sheetHost } = build(() => ({ status: 200, body: { view: runView, categories }, failure: null }));
     const filters = () => pane.querySelector<HTMLElement>('[data-action="history-chips"]')!;
-    const sheet = () => statesHost.querySelector<HTMLElement>('.dialog.hist-filters-sheet');
+    const sheet = () => sheetHost.querySelector<HTMLElement>('.dialog.hist-filters-sheet');
     const foot = (label: string) => [...sheet()!.querySelectorAll<HTMLButtonElement>('.dialog-foot button')].find((one) => one.textContent?.trim() === label)!;
 
     follow('history');
@@ -289,7 +289,7 @@ describe('the History feature (historyFeature.ts)', () => {
     sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(sheet()).toBeNull();
     filters().click();
-    statesHost.querySelector<HTMLElement>('.dialog-backdrop')!.click();
+    sheetHost.querySelector<HTMLElement>('.dialog-backdrop')!.click();
     expect(sheet()).toBeNull();
     filters().click();
     sheet()!.querySelector<HTMLElement>('[data-action="history-all"][data-all="open"]')!.click();

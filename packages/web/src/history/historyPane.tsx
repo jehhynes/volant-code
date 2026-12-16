@@ -1,7 +1,7 @@
-// History's components: the History tab's pane and the States dialog over the page, each drawn as the page
+// History's components: the History tab's pane and the phone's filter sheet over the page, each drawn as the page
 // draws, with its controls' actions.
 import type { StateView } from '@volant/shared/routes/conversationRoutes';
-import { HistoryActionsContext, renderFiltersSheet, renderHistory, renderStatesDialog } from './history.js';
+import { HistoryActionsContext, renderFiltersSheet, renderHistory } from './history.js';
 import type { HistoryActions, HistoryHead, HistoryOpen } from './history.js';
 
 /**
@@ -26,9 +26,9 @@ export function HistoryPane({ open, head, state, now, phone, actions, offered, l
   );
 }
 
-/** The States dialog while the History shown has one open, else the phone's filter sheet while open. */
-export function HistoryStates({ open, head, state, now, phone, actions }: HistoryDrawn) {
-  const dialog = renderStatesDialog(open, state, now, head) ?? renderFiltersSheet(open, phone);
+/** The phone's filter sheet while open. */
+export function HistorySheet({ open, phone, actions }: HistoryDrawn) {
+  const dialog = renderFiltersSheet(open, phone);
 
   return dialog === null ? null : (
     <HistoryActionsContext.Provider value={actions}>

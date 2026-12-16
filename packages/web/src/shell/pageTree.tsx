@@ -76,7 +76,7 @@ import type { PageEnvironments } from '../connection/environments.js';
 import type { LoadMeter } from '../load/loadMeter.js';
 
 /** The hosts the tree draws into through portals. */
-export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'statesDialog'>;
+export type PageTreeHosts = Pick<Frame, 'sideHead' | 'iconStrip' | 'phoneBar' | 'listDialog' | 'list' | 'dialog' | 'head' | 'detailHead' | 'note' | 'panel' | 'detailBody' | 'composer' | 'holdTalk' | 'sheetDialog'>;
 
 /** The list header's parts, each a slice of its own, which the header and its dialogs draw. */
 export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held' | 'restart' | 'toast'> & {
@@ -196,8 +196,8 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       newLocal: ((form) => (form === null ? undefined : header.environments.of(header.newSession.addressOf(form))?.link.local()))(header.newSession.get()),
     });
   };
-  // The server log's filter sheet on a phone, over the page in the States dialog's host, which History's pane alone uses otherwise.
-  const logSheet = { host: hosts.statesDialog, sync: () => layers.sync() };
+  // The server log's filter sheet on a phone, over the page in the sheets' host, which History's filter sheet also uses.
+  const logSheet = { host: hosts.sheetDialog, sync: () => layers.sync() };
   /** The search row's Projects button. */
   const projectsMenu = (): ProjectsMenuProps => ({
     // An environment whose settings name no project stands for one of its own (`projectOf`), listed beside others so the operator can

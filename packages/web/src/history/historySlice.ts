@@ -3,10 +3,9 @@
 // ticket while the page is open. The page draws itself after it opens or closes History, as after a stream event or a choice of tab, and after
 // it shows another ticket, which it does as it draws; it draws again on each change of the read, when a read answers, and of the settings, which
 // only the operator's controls make.
-import type { StateView } from '@volant/shared/routes/conversationRoutes';
 import type { HistoryCategory, HistoryView } from '@volant/shared/routes/historyRoutes';
 import type { Readable, Store } from '../shell/store.js';
-import { EMPTY_HISTORY_UI, expandable, historyStates, stateStep } from './history.js';
+import { EMPTY_HISTORY_UI, expandable } from './history.js';
 import type { HistoryHead, HistoryOpen, HistoryUi } from './history.js';
 
 /** Whether History is open: for the work item it is open for, null while closed, and the work item a row's menu chose it for before its `hello`. */
@@ -127,40 +126,6 @@ export function historySlice(store: Store) {
       if (shown !== null) {
         change((settings) => (open ? expandable(shown, settings, head, pinned, now) : { ...settings, sections: Object.fromEntries(shown.sections.map((section) => [section.key, false])), runs: [] }));
       }
-    },
-    /** Opens the States dialog at the state `id` of the group `section`, given the button that opened it, by selector. */
-    showState: (section: string, id: string, opener: string): void => {
-      if (view() != null) change((now) => ({ ...now, state: { section, id, opener } }));
-    },
-    /** The States dialog shows the state `id`. */
-    pick: (id: string): void => change((now) => (now.state === null ? now : { ...now, state: { ...now.state, id } })),
-    /**
-     * The States dialog steps `step` states newer, or older when negative, kept at the oldest and the newest, among the states `historyStates`
-     * gives for the pinned state and the head; true when it moved.
-     */
-    step: (step: number, pinned: StateView | null, head: HistoryHead): boolean => {
-      const shown = view();
-      const at = ui()?.state;
-
-      if (shown === null || at == null) {
-        return false;
-      }
-
-      const next = stateStep(historyStates(shown, at.section, pinned, head), at.id, step);
-
-      if (next === null || next === at.id) {
-        return false;
-      }
-
-      change((now) => ({ ...now, state: { ...at, id: next } }));
-      return true;
-    },
-    /** Closes the States dialog; the button that opened it, by selector, or null while it was closed. */
-    closeStates: (): string | null => {
-      const at = ui()?.state ?? null;
-
-      if (at !== null) change((now) => ({ ...now, state: null }));
-      return at?.opener ?? null;
     },
   };
 }

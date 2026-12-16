@@ -13,14 +13,7 @@ import { handlersContext } from '../shell/handlersContext.js';
 import { filtersLook, MenuButton, MenuRow, PopupButton } from '../shell/menu.js';
 import { WorkItemIcon } from '../shell/workItemIcon.js';
 
-/** Which state the States dialog shows: the History group it pages through, by its key, the state's ID, and the button that opened it, by selector. */
-export interface StateAt {
-  readonly section: string;
-  readonly id: string;
-  readonly opener: string;
-}
-
-/** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, expanded runs and the open States dialog. */
+/** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, and expanded runs. */
 export interface HistoryUi {
   readonly hidden: readonly string[];
   readonly query: string;
@@ -28,13 +21,11 @@ export interface HistoryUi {
   readonly sections: Readonly<Record<string, boolean>>;
   /** Runs of state changes the operator expanded, by their newest entry's key. */
   readonly runs: readonly string[];
-  /** The state the States dialog shows; null while it is closed. */
-  readonly state: StateAt | null;
   /** Whether the phone's filter sheet is open. */
   readonly chips: boolean;
 }
 
-export const EMPTY_HISTORY_UI: HistoryUi = { hidden: [], query: '', sections: {}, runs: [], state: null, chips: false };
+export const EMPTY_HISTORY_UI: HistoryUi = { hidden: [], query: '', sections: {}, runs: [], chips: false };
 
 /** The History the page shows: its ticket, the server's view and chips once read, why the last read failed, and the operator's settings. */
 export interface HistoryOpen {
@@ -68,13 +59,6 @@ export interface HistoryActions {
   filter(query: string): void;
   /** A run of state changes the operator opened or closed. */
   run(key: string, open: boolean): void;
-  /** Opens the States dialog at a state. */
-  showState(at: StateAt): void;
-  /** Steps the States dialog `step` states newer, or older when negative; `Infinity` goes back to the latest. */
-  step(step: number): void;
-  /** Shows the state the picker chose. */
-  pick(id: string): void;
-  closeStates(): void;
   open(target: HistoryTarget): void;
 }
 
@@ -315,159 +299,6 @@ export function expandable(view: HistoryView, ui: HistoryUi, head: HistoryHead, 
   };
 }
 
-/** One state a session wrote, as the States dialog shows it. */
-export interface HistoryState {
-  id: string;
-  at: number;
-  headline: string;
-  /** The short ID of the session that wrote it; null without one. */
-  shortId: string | null;
-  stage: boolean;
-}
-
-/**
- * The states of the History group `sectionKey`, oldest first, one per state: its state entries, and for the open work item's group the
- * pinned state too, which a read made before it was written does not hold yet. The pinned state's headline is the current one.
- */
-export function historyStates(view: HistoryView, sectionKey: string, state: StateView | null, head: HistoryHead): HistoryState[] {
-  const section = view.sections.find((one) => one.key === sectionKey);
-
-  if (section === undefined) {
-    return [];
-  }
-
-  const states = new Map<string, HistoryState>();
-
-  for (const entry of section.entries) {
-    if (entry.category !== 'state' || entry.stateId === null) {
-      continue;
-    }
-
-    const known = states.get(entry.stateId);
-
-    states.set(entry.stateId, {
-      id: entry.stateId,
-      at: known?.at ?? entry.at,
-      headline: entry.text,
-      shortId: entry.shortId ?? known?.shortId ?? null,
-      stage: entry.stage || (known?.stage ?? false),
-    });
-  }
-
-  if (state !== null && section.workItemId !== null && section.workItemId === head.workItemId) {
-    const known = states.get(state.id);
-
-    states.set(state.id, {
-      id: state.id,
-      at: known?.at ?? state.at,
-      headline: state.headline,
-      shortId: state.shortId ?? known?.shortId ?? null,
-      stage: known?.stage ?? false,
-    });
-  }
-
-  return [...states.values()].sort((a, b) => a.at - b.at);
-}
-
-/** Where `id` stands in `states`: its index, the newest for an ID no longer there, and -1 with none. */
-export function stateIndex(states: HistoryState[], id: string): number {
-  const at = states.findIndex((state) => state.id === id);
-
-  return at === -1 ? states.length - 1 : at;
-}
-
-/** The state `step` places older (-1) or newer (1) than `id`, kept at the oldest and the newest; null with none. */
-export function stateStep(states: HistoryState[], id: string, step: number): string | null {
-  const at = stateIndex(states, id);
-
-  return at === -1 ? null : states[Math.max(0, Math.min(states.length - 1, at + step))]!.id;
-}
-
-/** A state's time for the picker (`timeAt`): `2:02 PM` today, else with its day. */
-function shortWhen(time: number, now: number): string {
-  return timeAt(time, now);
-}
-
-/**
- * The pinned state's button: how many states are older than it, or, for a pinned state older than every other state, as another session's
- * can be, how many are newer.
- */
-export function earlierLabel(states: HistoryState[], id: string): string {
-  const at = stateIndex(states, id);
-
-  return at > 0 ? `Earlier states · ${at}` : `Newer states · ${states.length - 1}`;
-}
-
-/** The picker's line for a state: its time, its headline and, where the states come from more than one session, its session. */
-export function stateOption(state: HistoryState, several: boolean, now: number): string {
-  return [shortWhen(state.at, now), state.headline, several && state.shortId !== null ? `session ${state.shortId}` : null].filter((one) => one !== null).join(' · ');
-}
-
-/**
- * The States dialog (operator decision 2026-11-27): one state at a time, its headline, time and session, with Older and
- * Newer, where it stands as "n of N", a picker of every state newest first, and Back to latest once paged back.
- */
-function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string; now: number }) {
-  const actions = HistoryActionsContext.use();
-  const at = stateIndex(states, id);
-  const state = states[at]!;
-  const latest = at === states.length - 1;
-  const several = new Set(states.map((one) => one.shortId)).size > 1;
-  // Left and Right step older and newer, except in the picker, whose own keys they are.
-  const key = (event: KeyboardEvent): void => {
-    if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLSelectElement) && !event.altKey && !event.ctrlKey && !event.metaKey && !event.defaultPrevented) {
-      actions.step(event.key === 'ArrowLeft' ? -1 : 1);
-      event.preventDefault();
-    }
-  };
-
-  return (
-    <ModalFrame title="States" titleId="hist-state-title" dismiss={() => actions.closeStates()} escape={() => actions.closeStates()} keys={key} focus=".hist-state-pick" close wide="hist-state-dialog">
-      <div class="hist-state-nav">
-        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="-1" disabled={at === 0} data-tip="Older state" aria-label="Older state" onClick={() => actions.step(-1)}>
-          <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
-        </button>
-        <select class="dialog-select hist-state-pick" aria-label="Choose a state" onInput={(event) => actions.pick(event.currentTarget.value)}>
-          {[...states].reverse().map((one) => (
-            <option value={one.id} selected={one.id === state.id}>
-              {stateOption(one, several, now)}
-            </option>
-          ))}
-        </select>
-        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="1" disabled={latest} data-tip="Newer state" aria-label="Newer state" onClick={() => actions.step(1)}>
-          <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
-        </button>
-      </div>
-      <div class="hist-state-where">
-        <span class="hist-state-count" aria-live="polite">{`${at + 1} of ${states.length}${latest ? ' · latest' : ''}`}</span>
-        {latest ? null : (
-          <button type="button" class="dialog-button hist-state-latest" data-action="history-state-latest" onClick={() => actions.step(Infinity)}>
-            Back to latest
-          </button>
-        )}
-      </div>
-      <article class="hist-state" data-state={state.id}>
-        <p class="hist-state-meta">
-          <time dateTime={new Date(state.at).toISOString()} data-tip={fullTime(state.at)}>
-            {timeAt(state.at, now, 'dated')}
-          </time>
-          {state.shortId === null ? null : <span>{`Session ${state.shortId}`}</span>}
-          {state.stage ? <span class="hist-tag">stage report</span> : null}
-        </p>
-        <h3 class="hist-state-headline">{state.headline}</h3>
-      </article>
-    </ModalFrame>
-  );
-}
-
-/** The States dialog over the page while the open History's `ui.state` names a group with states; null otherwise. */
-export function renderStatesDialog(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead): VNode | null {
-  const at = open?.ui.state ?? null;
-  const states = open?.view == null || at === null ? [] : historyStates(open.view, at.section, state, head);
-
-  return at === null || states.length === 0 ? null : <StatesDialog states={states} id={at.id} now={now} />;
-}
-
 /**
  * The phone's filter sheet while open (`ui.chips`): a chip for each type of entry, which shows or hides it at once, and Expand all and
  * Collapse all, which close the sheet; Reset shows every type and Done closes the sheet.
@@ -534,8 +365,7 @@ function FiltersSheet({ ui, categories }: { ui: HistoryUi; categories: readonly 
   );
 }
 
-function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pinned: boolean; local: boolean; stateSection: string | null }) {
-  const actions = HistoryActionsContext.use();
+function Entry({ entry, pinned, local }: { entry: HistoryEntry; pinned: boolean; local: boolean }) {
   const classes = [
     'hist-entry',
     `cat-${entry.category}`,
@@ -559,22 +389,7 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
       </span>
       <div class="hist-entry-body">
         <div class="hist-text">
-          {stateSection === null || entry.stateId === null ? (
-            <span class="hist-words">{text}</span>
-          ) : (
-            <button
-              type="button"
-              class="hist-words hist-state-link"
-              data-action="history-state"
-              data-section={stateSection}
-              data-state={entry.stateId}
-              aria-haspopup="dialog"
-              data-tip="Show this state"
-              onClick={() => actions.showState({ section: stateSection, id: entry.stateId!, opener: `.hist-entry[data-entry=${JSON.stringify(entry.key)}] .hist-state-link` })}
-            >
-              {text}
-            </button>
-          )}
+          <span class="hist-words">{text}</span>
           {entry.stage && !pinned ? <span class="hist-tag">stage report</span> : null}
           {entry.shortId === null || text.includes(entry.shortId) ? null : (
             <span class="hist-sid" data-tip={`Session ${entry.shortId}`}>
@@ -605,10 +420,9 @@ function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pi
   );
 }
 
-/** A group's items; each state entry's headline opens the States dialog at it, paging through the group `section`'s states. */
-function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: HistoryUi; pinned: string | null; local: boolean; section: string }) {
+/** A group's items. */
+function Items({ items, ui, pinned, local }: { items: Item[]; ui: HistoryUi; pinned: string | null; local: boolean }) {
   const actions = HistoryActionsContext.use();
-  const stateSection = (entry: HistoryEntry) => (entry.category === 'state' && entry.stateId !== null ? section : null);
 
   return (
     <>
@@ -626,7 +440,7 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
               </summary>
               <ol class="hist-timeline">
                 {item.entries.map((entry) => (
-                  <Entry key={`entry:${entry.key}`} entry={entry} pinned={false} local={local} stateSection={stateSection(entry)} />
+                  <Entry key={`entry:${entry.key}`} entry={entry} pinned={false} local={local} />
                 ))}
               </ol>
             </details>
@@ -637,7 +451,6 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
             entry={item.entry}
             pinned={item.entry.stage && item.entry.stateId !== null && item.entry.stateId === pinned}
             local={local}
-            stateSection={stateSection(item.entry)}
           />
         ),
       )}
@@ -647,12 +460,9 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
 
 /**
  * The pinned state, the head of the timeline's rail: Now while its session is the work item's latest, Last state once a newer
- * session started or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. With earlier states
- * in its group `section`, Earlier states opens the States dialog at it.
+ * session started or with none; another session's names it. Its box spans the timeline, its time and dot on the rail.
  */
-function Pinned({ state, head, now, section, states }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; states: HistoryState[] }) {
-  const actions = HistoryActionsContext.use();
-
+function Pinned({ state, head, now }: { state: StateView | null; head: HistoryHead; now: number }) {
   if (state === null) {
     return (
       <li class="hist-now empty" key="now">
@@ -701,23 +511,6 @@ function Pinned({ state, head, now, section, states }: { state: StateView | null
           </div>
         </div>
         <h3 class="hist-now-headline">{state.headline}</h3>
-        {section === null || states.length < 2 ? null : (
-          <div class="hist-now-foot">
-            <button
-              type="button"
-              class="hist-now-earlier"
-              data-action="history-state"
-              data-section={section}
-              data-state={state.id}
-              aria-haspopup="dialog"
-              data-tip="Page through this work item's states"
-              onClick={() => actions.showState({ section, id: state.id, opener: '.hist-now-earlier' })}
-            >
-              <span class="codicon codicon-history" aria-hidden="true"></span>
-              {earlierLabel(states, state.id)}
-            </button>
-          </div>
-        )}
       </div>
     </li>
   );
@@ -853,9 +646,8 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
   const playbook = own?.section.title ?? head.playbook ?? view?.playbook ?? null;
   const key = view?.key ?? open?.key ?? head.key;
   const title = view?.title ?? head.title;
-  const ownStates = view === null || own === undefined ? [] : historyStates(view, own.section.key, state, head);
   // A pool ticket has no work item, so no state.
-  const pinned = head.workItemId === null ? null : <Pinned state={state} head={head} now={now} section={own?.section.key ?? null} states={ownStates} />;
+  const pinned = head.workItemId === null ? null : <Pinned state={state} head={head} now={now} />;
   const pill =
     head.needsYou !== null ? (
       <span class="hist-pill tone-warning hist-needs-you">
@@ -926,7 +718,7 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
               {group.own || group.open ? (
                 <ol class="hist-timeline">
                   {group.own ? pinned : null}
-                  {group.open ? <Items items={group.items} ui={ui} pinned={pinnedId} local={local} section={group.section.key} /> : null}
+                  {group.open ? <Items items={group.items} ui={ui} pinned={pinnedId} local={local} /> : null}
                 </ol>
               ) : null}
               {group.open && group.shown === 0 ? <GroupEmpty total={group.total} /> : null}

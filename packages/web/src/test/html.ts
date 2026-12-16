@@ -15,7 +15,7 @@ const NO_LINKS: MarkdownLinks = { openFile: () => {}, openWorktreeFile: () => {}
 const NO_HEADER: HeaderActions = { back: () => {}, open: () => {}, openSession: () => {}, newSession: () => {} };
 const NO_ROW_MENU: RowMenuActions = { act: () => {}, startLabel: () => 'Start', startWithOptions: () => {}, command: () => {}, report: () => {}, history: () => {}, openLink: () => {} };
 const NO_LIST: ListActions = { open: () => {}, questions: () => {}, poolRow: () => false, menu: () => {}, openLink: () => {}, group: () => {}, band: () => {} };
-const NO_HISTORY: HistoryActions = { chip: () => {}, chips: () => {}, resetChips: () => {}, section: () => {}, all: () => {}, filter: () => {}, run: () => {}, showState: () => {}, step: () => {}, pick: () => {}, closeStates: () => {}, open: () => {} };
+const NO_HISTORY: HistoryActions = { chip: () => {}, chips: () => {}, resetChips: () => {}, section: () => {}, all: () => {}, filter: () => {}, run: () => {}, open: () => {} };
 
 /** A tree inside the page's handler providers, each handler doing nothing, for a part drawn only to read or measure its markup. */
 export function inertControls(tree: ComponentChild): ComponentChild {

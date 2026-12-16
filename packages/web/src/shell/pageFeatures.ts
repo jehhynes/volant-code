@@ -158,14 +158,14 @@ export interface FeatureBase {
 }
 
 /** The frame's hosts the features draw into and listen on: all but the list header's, the icon strip's, the note's and the connection's, which the page's tree and the connection's draw fill. */
-export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'statesDialog' | 'lightbox' | 'toast' | 'tip' | 'rowCard' | 'settings' | 'pageBackground'>;
+export type FeatureHosts = Pick<Frame, 'side' | 'list' | 'installInvite' | 'sideSash' | 'drawerSash' | 'backdrop' | 'main' | 'head' | 'panel' | 'composer' | 'chatSash' | 'detailHead' | 'detailBody' | 'listDialog' | 'dialog' | 'sheetDialog' | 'lightbox' | 'toast' | 'tip' | 'rowCard' | 'settings' | 'pageBackground'>;
 
 /** Builds the page's features into `shell`'s hosts. */
 export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageDeps, { store, browseStore, focus, signal }: FeatureBase, hooks: FeatureHooks) {
   // Every request ends within its time (request.ts): the page's controllers read through `readFetch`, and a declared route within its own.
   const timers = { fetch: deps.fetch, setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
   const readFetch = timedFetch(timers, READ_MS);
-  const { list, head, panel, composer: composerHost, dialog: dialogHost, statesDialog: statesHost, detailHead, detailBody } = shell;
+  const { list, head, panel, composer: composerHost, dialog: dialogHost, sheetDialog: sheetHost, detailHead, detailBody } = shell;
   // The list header's dialogs (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
   const listDialog = shell.listDialog;
   // The page's layout (pageLayout.ts): the columns, the list's pin, the list chosen over the work item and the column maximized; it reads the
@@ -453,7 +453,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   );
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyTab = historyFeature(
-    { store, post, signal, now: () => deps.now(), statesHost },
+    { store, post, signal, now: () => deps.now(), sheetHost },
     { list: listed, session, connection: link, opened, tabs, selecting, parts: () => ({ links, documents, list: listView }) },
   );
 

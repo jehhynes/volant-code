@@ -110,10 +110,6 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
 .hist-lines { margin: var(--vc-space) 0 0; padding-left: calc(var(--vc-space) * 4); color: var(--vc-muted);
   & li { line-height: calc(var(--vc-font-size) * 18 / 13); overflow-wrap: anywhere; }
 }
-/* A state entry's headline opens the States dialog at it: a link in the timeline's text, its box the whole target. */
-.history-view button.hist-state-link { margin: 0; padding: 0; border: none; background: none; font: inherit; line-height: inherit; text-align: left; overflow-wrap: anywhere; color: var(--vc-link); cursor: pointer; min-width: var(--vc-target-small, auto); min-height: var(--vc-target-small, auto);
-  @media (hover: hover) { &:hover { text-decoration: underline; color: var(--vc-link-hover); } }
-}
 .hist-run > details > summary { display: flex; align-items: center; gap: var(--vc-gap-inline); padding: var(--vc-space) 0 var(--vc-space) calc(var(--hist-rail) + var(--vc-space) * 3); cursor: pointer; list-style: none; font-size: var(--vc-text-secondary); color: var(--vc-muted); min-width: var(--vc-target-small, auto); min-height: var(--vc-target-small, auto);
   &::-webkit-details-marker { display: none; }
   @media (hover: hover) { &:hover { color: var(--vc-foreground); } }
@@ -136,25 +132,6 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
 .hist-now-head { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2); min-width: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 .hist-now-label { font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.06em; text-transform: uppercase; color: var(--vc-link); }
 .hist-now-headline { margin: calc(var(--vc-space) * 2.5) 0 calc(var(--vc-space) * 1.5); padding-left: calc(var(--vc-space) * 4); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.35; text-wrap: balance; overflow-wrap: anywhere; }
-.hist-now-foot { padding: calc(var(--vc-space) * 2.5) 0 0 calc(var(--vc-space) * 4); }
-.hist-now-earlier { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-height: var(--vc-target, calc(var(--vc-space) * 7)); padding: 0 var(--vc-button-padding-x-compact); border: 1px solid var(--vc-button-border, transparent); border-radius: var(--vc-radius-control); font: inherit; font-size: var(--vc-text-secondary); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
-  @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
-}
-/* The States dialog: a fixed height, so paging between states of different lengths moves none of its controls. */
-.hist-state-dialog { width: min(640px, 100%); height: min(640px, 100%); }
-.hist-state-nav { display: flex; align-items: center; gap: calc(var(--vc-space) * 2);
-  & .hist-state-pick { flex: 1; min-width: 0; width: auto; }
-}
-.hist-state-step { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); padding: 0; border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-control); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); cursor: pointer;
-  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-secondary-hover); } }
-  &:disabled { opacity: 0.4; cursor: default; }
-}
-.hist-state-where { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 2); min-height: var(--vc-control-height-large); margin: calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 3); font-size: var(--vc-text-secondary); color: var(--vc-muted); font-variant-numeric: tabular-nums; }
-.hist-state { padding-top: calc(var(--vc-space) * 3); border-top: 1px solid var(--vc-border); }
-.hist-state-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space) calc(var(--vc-space) * 2.5); margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted);
-  & .hist-tag { margin-left: 0; }
-}
-.hist-state-headline { margin: calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2.5); font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.35; overflow-wrap: anywhere; }
 .hist-now-none { margin: 0; color: var(--vc-muted); }
 .hist-now.stale .hist-now-card, .hist-now.empty .hist-now-card { border-color: var(--vc-raised-border, transparent); background: var(--vc-raised); }
 .hist-now.stale .hist-dot, .hist-now.empty .hist-dot { background: var(--hist-bg); color: var(--vc-muted); box-shadow: 0 0 0 2px color-mix(in srgb, var(--vc-foreground) 22%, transparent); }
@@ -168,17 +145,14 @@ ol.hist-pinned { padding-top: calc(var(--vc-space) * 3.5); }
   .hist-tl-title { flex-basis: 100%; }
   .hist-head-links { margin-left: calc(-1 * var(--vc-space) * 1.5); }
   .hist-now-card { padding-right: calc(var(--vc-space) * 3); }
-  .hist-now-headline, .hist-now-foot { padding-left: calc(var(--vc-space) * 3); }
+  .hist-now-headline { padding-left: calc(var(--vc-space) * 3); }
   .hist-day { padding-left: calc(var(--hist-rail) + var(--vc-space) * 3); }
 }
-/* On a touch screen the filter, Filters, Earlier states and the States dialog's controls are 44 px targets. The links,
-   state headlines, group headings and runs are 32 px each way (operator decisions 2026-11-26 and 2026-11-27), so the timeline keeps its
-   density: the box each shows is its whole target, and at least 4 px lies between two targets. */
+/* On a touch screen the filter and Filters are 44 px targets. The links, group headings and runs are 32 px each way (operator
+   decisions 2026-11-26 and 2026-11-27), so the timeline keeps its density: the box each shows is its whole target, and at least 4 px lies between two targets. */
 @media (hover: none), (pointer: coarse) {
   .hist-tl-title { flex-basis: 100%; }
   .history-view button.hist-link, .history-view button.hist-group-toggle, .hist-run > details > summary { box-sizing: border-box; }
   .history-view button.hist-link { min-width: var(--vc-target-small); min-height: var(--vc-target-small); }
-  .history-view button.hist-state-link { display: inline-flex; align-items: center; box-sizing: border-box; vertical-align: middle; }
-  .hist-now-earlier { padding: 0 var(--vc-button-padding-x); }
   .hist-head-links { row-gap: var(--vc-space); }
 }

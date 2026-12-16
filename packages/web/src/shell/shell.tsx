@@ -43,7 +43,7 @@ export interface Frame {
   readonly banners: readonly HTMLElement[];
   readonly listDialog: HTMLElement;
   readonly dialog: HTMLElement;
-  readonly statesDialog: HTMLElement;
+  readonly sheetDialog: HTMLElement;
   /** A reply's pictures over the page (lightbox.tsx). */
   readonly lightbox: HTMLElement;
   readonly connection: HTMLElement;
@@ -62,7 +62,7 @@ export interface Frame {
 /**
  * The frame: the background image's layer; the left icon strip; the list's column with its header, banner, list, the install invitation and the drawer's sash; the list's sash and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column; the phone's bottom
- * bar; the hold-to-talk button; the list header's dialog, the page's dialog, History's States dialog, the lightbox, the connection screen, the live region, the toast, Settings and the tooltip.
+ * bar; the hold-to-talk button; the list header's dialog, the page's dialog, the filter sheets, the lightbox, the connection screen, the live region, the toast, Settings and the tooltip.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
@@ -96,7 +96,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       <div id="hold-talk"></div>
       <div id="list-dialog"></div>
       <div id="dialog"></div>
-      <div id="states-dialog"></div>
+      <div id="sheet-dialog"></div>
       <div id="lightbox"></div>
       <div id="connection"></div>
       <div class="live" aria-live="polite"></div>
@@ -143,7 +143,7 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     banners: [...root.querySelectorAll<HTMLElement>('.conn-banner-host')],
     listDialog: host('#list-dialog'),
     dialog: host('#dialog'),
-    statesDialog: host('#states-dialog'),
+    sheetDialog: host('#sheet-dialog'),
     lightbox: host('#lightbox'),
     connection: host('#connection'),
     toast: host('#toast'),
