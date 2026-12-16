@@ -52,7 +52,7 @@ describe('the marks and buttons that compete', () => {
   it('draws the Blocked on you count as the soft attention badge', () => {
     const rules = css.match(/^[^\n{]*\.group-count[^\n{]*\{[^}]*\}/gm)!;
 
-    expect(rules.filter((rule) => rule.includes('--vc-attention-badge'))).toEqual(['.group[data-group="blocked"] .group-count { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }']);
+    expect(rules.filter((rule) => rule.includes('--vc-attention-badge'))).toEqual(['.group[data-group="blocked"] .group-count:not(.zero) { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }']);
   });
 
   it('draws a nonzero Ready for review count in the accent badge', () => {

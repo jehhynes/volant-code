@@ -151,7 +151,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 :is(.group-count, .worktree-count, .push-count) { flex: none; min-width: calc(var(--vc-font-size) * 18 / 13); padding: 0 var(--vc-space); border-radius: var(--vc-radius-pill); text-align: center; font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 18 / 13); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 20 / 14), transparent); color: var(--vc-foreground);
   &.zero { background: color-mix(in srgb, var(--vc-muted) calc(var(--vc-tint) * 18 / 14), transparent); color: var(--vc-muted); }
 }
-.group[data-group="blocked"] .group-count { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
+.group[data-group="blocked"] .group-count:not(.zero) { background: var(--vc-attention-badge); color: var(--vc-attention-badge-foreground); }
 .group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }
 /* Done's date bands: a muted label with its count and a rule, no tint or stripe, which opens or closes its rows. */
 .band-head { display: flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; width: 100%; margin-top: calc(var(--vc-space) * 1.5); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: var(--vc-muted); font-size: var(--vc-text-secondary); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
