@@ -882,17 +882,19 @@ describe('a page that reaches two environments', () => {
     await rendered();
     const title = () => root.querySelector('#head .header:not(.opening-head) .title')?.textContent ?? null;
 
-    // A refused bind on the next reconnect opens nothing, and keeps the conversation for the next stream to select again.
+    // A refused bind on the next reconnect opens nothing. Its stream stays open, so no later stream selects the work item again: the server
+    // shows this page none, and the failed open says why in the kept conversation's place.
+    const unbound = 'Volant Code could not show these projects.';
     hello('k3', 'acme');
     await rendered();
     await vi.waitFor(() => expect(sent('/page-projects', 'k3')).toHaveLength(1));
     expect(title()).toBe('contoso work');
-    act(() => hold!({ status: 403, body: { error: "This page's connection to the server ended, so that was not done." } }));
+    act(() => hold!({ status: 403, body: { error: unbound } }));
     await rendered();
     expect(sent('/select', 'k3')).toEqual([]);
     expect(rows()).not.toContain('item:1');
-    expect(title()).toBe('contoso work');
-    expect(root.querySelector('#panel .opening-failed')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelector('#panel .opening-why')?.textContent).toBe(unbound));
+    expect(title()).toBeNull();
 
     // A select the server refuses on the next stream, as for a work item deleted meanwhile, ends the kept conversation: the failed open shows,
     // and Back finds none to return to.

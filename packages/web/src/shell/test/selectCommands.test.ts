@@ -21,6 +21,7 @@ const setup = (options: { shown?: ScopeView | null; phone?: boolean; wide?: bool
   const selection = selectionSlice(store, {
     key: () => pageKey('k'),
     shown: () => (shown?.workItemId == null ? null : { workItemId: shown.workItemId, sessionId: null }),
+    kept: () => true,
     send: (target) => {
       sent.push(target);
       return new Promise(() => undefined);

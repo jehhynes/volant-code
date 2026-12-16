@@ -321,6 +321,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   const selection = selectionSlice(store, {
     key: link.key,
     shown: shownTarget,
+    kept: () => link.state() === 'live' && session.scope() != null && session.scope()!.key !== link.key()?.value,
     send: async (target) => {
       // The select goes to the environment that holds the work item, which shows it on this page's stream there.
       const client = target.environment == null ? own : environments.of(target.environment);

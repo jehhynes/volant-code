@@ -58,6 +58,8 @@ export interface SelectionDeps {
   key(): PageKey | null;
   /** What the server shows the page: its scope's work item and earlier session; null with none. */
   shown(): Target | null;
+  /** Whether the work item shown is kept from an earlier stream's key while this stream is live, so no new stream selects it again. */
+  kept(): boolean;
   /** Sends `select` for the target, answering its status and the server's reason for a refusal. */
   send(target: Target): Promise<{ status: number; error: string }>;
   /** Runs after each answer for the current stream has changed the slice, before the next select is asked. */
@@ -121,9 +123,10 @@ export function selection(store: Store, deps: SelectionDeps) {
       if (answer.status === 200) {
         outcome = 'taken';
         update({ request: null, bound: asked });
-      } else if (current !== null && same(current.target, asked) && (current.shows.as === 'opening' || (current.shows.as === 'shown' && answer.status !== 0))) {
+      } else if (current !== null && same(current.target, asked) && (current.shows.as === 'opening' || deps.kept() || (current.shows.as === 'shown' && answer.status !== 0))) {
         // The refusal replaces the view, for the work item asked for, until Try again or Back to the list; it is not asked again meanwhile. The
-        // work item shown, which the server refused when asked again on a new stream, is no longer the server's.
+        // work item shown, asked again on a new stream, is not the server's once refused; nor is a conversation kept from an earlier stream's
+        // key once no answer came while the new stream stays live, since no later stream selects it again. With the stream closed, the next does.
         outcome = current.shows.as === 'opening' ? 'failed' : 'lost';
         update({ request: null, bound: asked, chosen: { target: current.target, shows: { as: 'opening', error: answer.error } } });
       } else if (current !== null && same(current.target, asked)) {
@@ -258,8 +261,13 @@ export function selection(store: Store, deps: SelectionDeps) {
         update({ chosen: null, bound: null, request: null, binding: now.binding + 1 });
       }
     },
-    /** A new stream has a new key, unbound: nothing it took and no select on it yet. */
-    rebind: (): void => update({ bound: null, request: null, binding: slice.get().binding + 1 }),
+    /** A new stream has a new key, unbound: nothing it took and no select on it yet; an open that failed is asked again on it, so its `hello` opens it. */
+    rebind: (): void => {
+      const { chosen, binding } = slice.get();
+      const retried = chosen?.shows.as === 'opening' && chosen.shows.error !== null ? { chosen: { target: chosen.target, shows: { as: 'opening' as const, error: null } } } : {};
+
+      update({ bound: null, request: null, binding: binding + 1, ...retried });
+    },
   };
 }
 

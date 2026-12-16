@@ -14,6 +14,7 @@ describe('the selection across environments', () => {
     const selection = selectionSlice(store, {
       key: () => (shownEnvironment === null ? pageKey('k') : pageKey('k', OTHER)),
       shown: () => null,
+      kept: () => true,
       send: (target) => new Promise((resolve) => sent.push({ target, answer: (status) => resolve({ status, error: status === 200 ? '' : 'No.' }) })),
       answered: (target, outcome) => void answered.push([target, outcome]),
     });
@@ -50,6 +51,7 @@ describe('the selection across environments', () => {
     const selection = selectionSlice(new Store(), {
       key: () => key,
       shown: () => shown,
+      kept: () => true,
       send: () => new Promise((resolve) => sent.push((status) => resolve({ status, error: status === 200 ? '' : 'Unknown work item 1.' }))),
       answered: (_target, outcome) => void answered.push(outcome),
     });
@@ -72,5 +74,63 @@ describe('the selection across environments', () => {
     await vi.waitFor(() => expect(answered).toEqual(['taken', 'lost']));
     expect(selection.placeholder()).toEqual({ workItemId: 1, error: 'Unknown work item 1.' });
   });
-});
 
+  it('shows the failed open when a new stream that stays open gives no answer to the select of the work item shown, and opens it once a later stream takes it', async () => {
+    const sent: Array<(status: number) => void> = [];
+    const answered: string[] = [];
+    const shown: Target = { workItemId: 1, sessionId: null };
+    let key = pageKey('k');
+    let kept = true;
+    const selection = selectionSlice(new Store(), {
+      key: () => key,
+      shown: () => shown,
+      kept: () => kept,
+      send: () => new Promise((resolve) => sent.push((status) => resolve({ status, error: status === 200 ? '' : 'The server did not answer.' }))),
+      answered: (_target, outcome) => void answered.push(outcome),
+    });
+    const newStream = (name: string): void => {
+      key = pageKey(name);
+      selection.rebind();
+      selection.ask();
+    };
+
+    selection.start(1);
+    selection.ask();
+    sent[0]!(200);
+    await vi.waitFor(() => expect(answered).toEqual(['taken']));
+    selection.hello(1);
+
+    // The stream closed before the answer: the conversation stays for the next stream, which selects it again.
+    newStream('k2');
+    kept = false;
+    sent[1]!(0);
+    await vi.waitFor(() => expect(answered).toEqual(['taken', 'refused']));
+    expect(selection.placeholder()).toBeNull();
+
+    // The stream stays open: no later stream selects it, so the page no longer shows a work item the server does not show it.
+    kept = true;
+    newStream('k3');
+    sent[2]!(0);
+    await vi.waitFor(() => expect(answered).toEqual(['taken', 'refused', 'lost']));
+    expect(selection.placeholder()).toEqual({ workItemId: 1, error: 'The server did not answer.' });
+    expect(sent).toHaveLength(3);
+
+    // A later stream asks again, the failed open waiting for it; the server sends its hello before the select's answer, which opens it.
+    newStream('k4');
+    expect(selection.placeholder()).toEqual({ workItemId: 1, error: null });
+    selection.hello(1);
+    expect(selection.placeholder()).toBeNull();
+    sent[3]!(200);
+    await vi.waitFor(() => expect(answered).toEqual(['taken', 'refused', 'lost', 'taken']));
+    expect(selection.placeholder()).toBeNull();
+
+    // A session of it chosen from the dropdown on a new stream that refuses it, while the conversation is kept from the stream before: the
+    // server shows this key nothing, so the failed open shows in its place.
+    selection.chooseSession({ workItemId: 1, sessionId: 's0' });
+    newStream('k5');
+    expect(sent).toHaveLength(5);
+    sent[4]!(403);
+    await vi.waitFor(() => expect(answered).toEqual(['taken', 'refused', 'lost', 'taken', 'lost']));
+    expect(selection.placeholder()).toEqual({ workItemId: 1, error: 'The server did not answer.' });
+  });
+});

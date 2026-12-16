@@ -98,7 +98,7 @@ it('acts on a row-menu control in place with the phone list still shown', async 
     { id: 'comment' as const, label: 'Add comment…', icon: 'comment', group: 'notes' as const, form: pageForm('Add a comment', 'Add comment', { detail: '', fields: [mainText()] }) },
   ];
   const source = await start([group('review', [row(1, { actions }), row(2, { actions, history: { ticketId: 2, key: 'gh 2' } })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'pk', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   const choose = async (id: number, control: string): Promise<void> => {
     await key(el(`.row[data-row="item:${id}"]`), 'ContextMenu');
     el(control === 'history' ? '.row-menu [data-action="row-history"]' : `.row-menu [data-id="${control}"]`).click();
@@ -171,7 +171,7 @@ it('keeps the drawer open and shows a row-menu refusal in the toast', async () =
   history.replaceState(null, '', '#w=1');
   const action = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
   const source = await start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'pk', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   await rendered();
   await flush();
@@ -859,7 +859,7 @@ it('opens and closes the search on two presses of Search before the header draws
   expect(toggle.getAttribute('aria-pressed')).toBe('false');
 });
 
-const scopeOf = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
+const scopeOf = (id: number) => ({ kind: 'page', key: 'pk', folder: 'D:/scratch', title: 'Item', scopeGen: id, workItem: null, workItemId: id, cwd: 'D:/scratch', worktrees: ['D:/scratch'], sessionFolder: 'D:/scratch', sessionId: null });
 const markDone = { id: 'mark-done' as const, label: 'Mark done', icon: 'check', group: 'state' as const, form: null };
 
 it('cancels a control waiting for its work item on Escape from the row menu opened again meanwhile, so the matching scope runs nothing', async () => {
