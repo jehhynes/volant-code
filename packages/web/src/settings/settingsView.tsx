@@ -19,7 +19,7 @@ import { ProjectIdentityBlock } from './pages/projectIdentity.js';
 import { ReposBlock } from './pages/repos.js';
 import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView } from './pages/theme.js';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
-import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginBrowse, type PluginBrowseAction, PluginBrowseView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginsBlock } from './pages/plugins.js';
+import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginListingBlock, type PluginRepositoryAdd, type PluginRepositoryAddAction, PluginRepositoryAddView, PluginsBlock } from './pages/plugins.js';
 import { EnvironmentBlock } from './pages/environment.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
@@ -72,7 +72,7 @@ export interface View {
   pluginAdd: PluginAdd | null;
   /** Install from GitHub… or Reinstall…, while open. */
   pluginInstall: PluginInstall | null;
-  pluginBrowse: PluginBrowse | null;
+  pluginRepositoryAdd: PluginRepositoryAdd | null;
   /**
    * The machine of the page's own environment, which This environment's pages show, and why its icon was not kept; null outside the page; and
    * the build of its server.
@@ -149,7 +149,10 @@ export interface Handlers {
   pluginAdd(action: PluginAddAction): void;
   /** Install from GitHub…'s controls. */
   pluginInstall(action: PluginInstallAction): void;
-  pluginBrowse(action: PluginBrowseAction): void;
+  /** Settings › Plugins' tab, search or layout. */
+  pluginBrowse(change: Partial<EditorState['pluginBrowse']>): void;
+  /** Add from GitHub…'s controls. */
+  pluginRepositoryAdd(action: PluginRepositoryAddAction): void;
   /** A plugin's On switch, which sets `plugins.<id>.off` in the draft. */
   pluginOn(id: string, on: boolean): void;
   /** Detects every harness again, or only `harness`, and shows the result. */
@@ -288,7 +291,7 @@ function EnvironmentLabel({ state }: { state: EditorState | null }) {
 export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
     <div class="settings-head settings-main-head" data-drill={view.drill} data-depth={view.navPath.length}>
-      <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
+      <button type="button" class={`icon settings-back${state !== null && pageView(state).back === true ? ' shown' : ''}`} aria-label="All settings" data-tip="All settings" onClick={on.back}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
       <PageTitle state={state} view={view} />
@@ -340,7 +343,7 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
 
 /** Settings confirmation modal (`AskDialog`) rendered into `#settings` above the panes. */
 export function renderSettingsAsk(view: View, on: Handlers): VNode | null {
-  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : view.themeDialog !== null ? <ThemeDialogView dialog={view.themeDialog} on={on.themeDialog} /> : view.pluginAdd !== null ? <PluginAddView dialog={view.pluginAdd} on={on.pluginAdd} /> : view.pluginInstall !== null ? <PluginInstallView dialog={view.pluginInstall} on={on.pluginInstall} /> : view.pluginBrowse !== null ? <PluginBrowseView dialog={view.pluginBrowse} on={on.pluginBrowse} /> : null;
+  return view.ask !== null ? <AskDialog ask={view.ask} on={on} /> : view.remote.pairing !== null ? <PairDialog remote={view.remote} on={on} /> : view.themeDialog !== null ? <ThemeDialogView dialog={view.themeDialog} on={on.themeDialog} /> : view.pluginAdd !== null ? <PluginAddView dialog={view.pluginAdd} on={on.pluginAdd} /> : view.pluginInstall !== null ? <PluginInstallView dialog={view.pluginInstall} on={on.pluginInstall} /> : view.pluginRepositoryAdd !== null ? <PluginRepositoryAddView dialog={view.pluginRepositoryAdd} on={on.pluginRepositoryAdd} /> : null;
 }
 
 /** Settings standalone dialog (used by unit tests without the page shell): header, navigation and page side by side, and bar under both. */
@@ -353,7 +356,7 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
     <div class="settings-backdrop" onClick={(event) => event.target === event.currentTarget && on.close()}>
       <div class="settings" data-drill={view.drill} data-depth={view.navPath.length} role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="settings-head">
-          <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
+          <button type="button" class={`icon settings-back${page?.back === true ? ' shown' : ''}`} aria-label="All settings" data-tip="All settings" onClick={on.back}>
             <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
           </button>
           <h1 id="settings-title" class="settings-title">
@@ -659,6 +662,15 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
   // The background block draws its own fields, as sliders.
   const rows = section.block === 'background' ? [] : <FieldRows state={state} fields={section.fields} view={view} on={on} />;
 
+  // Settings › Plugins draws its own cards, the trust notice among them.
+  if (section.block === 'plugins') {
+    return (
+      <section class="settings-section">
+        <PluginsBlock state={state} on={on} />
+      </section>
+    );
+  }
+
   if (!section.advanced) {
     return (
       <section class="settings-section">
@@ -673,7 +685,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}
-          {section.block === 'plugins' ? <PluginsBlock state={state} on={on} /> : null}
+          {section.block === 'plugin-listing' ? <PluginListingBlock state={state} on={on} /> : null}
           {section.block === 'background' && section.scheme !== undefined ? <BackgroundBlock state={state} scheme={section.scheme} background={view.background[section.scheme]} themeError={view.themeError[section.scheme]} fields={section.fields} on={on} /> : null}
         </div>
       </section>

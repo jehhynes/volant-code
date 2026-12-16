@@ -225,7 +225,7 @@ export const includedRefusal = (id: string): string => `Volant Code includes a p
 export const MANIFEST = 'volant-plugin.json';
 
 /** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
-const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'server', 'page', 'fields', 'app', 'defaultOn'];
+const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'description', 'server', 'page', 'fields', 'app', 'defaultOn'];
 
 /** A warning for each key of `manifest` this Volant Code does not read. */
 export function unknownManifestKeys(manifest: object): string[] {
@@ -251,6 +251,10 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
 
   if (typeof manifest.name !== 'string' || manifest.name.trim() === '' || typeof manifest.version !== 'string') {
     return { error: `${MANIFEST} needs a name and a version.` };
+  }
+
+  if (manifest.description !== undefined && typeof manifest.description !== 'string') {
+    return { error: `${MANIFEST}'s description must be text.` };
   }
 
   const at = (path: unknown): string | null => (typeof path === 'string' && path !== '' ? resolve(folder, path) : null);

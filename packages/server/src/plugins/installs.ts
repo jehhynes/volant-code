@@ -30,6 +30,8 @@ export interface InstallRecord {
     installedAt: number;
     /** A listed release's scan, as verified at install. */
     scan?: ScanSummary;
+    /** What the inspection read of the repository and release, which the plugin's card shows; absent in records from before. */
+    shown?: { owner: string; description: string | null; publishedAt: string | null; license: string | null };
   };
 }
 

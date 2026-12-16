@@ -58,6 +58,8 @@
   &:focus { outline: none; }
 }
 .settings-back { display: none !important; }
+/* A page opened from another and not in the navigation, as a listed plugin's, shows Back on every layout. */
+.settings-back.shown { display: inline-flex !important; }
 .settings-body { flex: 1; min-height: 0; display: flex; }
 /* The environment Settings edits, beside its title while the page reaches two or more. */
 .settings-title-environment { font-weight: normal; color: var(--vc-muted); }

@@ -31,9 +31,9 @@ describe('PluginIndex', () => {
   });
 
   it('reads status and reports beside the entries, keeping a whole read for 10 minutes', async () => {
-    const { index, exec, advance } = indexOf({ 'plugins.json': [ENTRY], 'status.json': { ...STATUS, other: { available: 3 } }, 'reports.json': { ...REPORTS, other: { open: 1, url: 'https://example.com' }, negative: { open: -1, url: REPORTS['week-log'].url } } });
+    const { index, exec, advance } = indexOf({ 'plugins.json': [ENTRY], 'status.json': { ...STATUS, other: { available: 3 }, later: { available: true, owner: 'octo', license: 'MIT', latest: { tag: 'v1.1.0', publishedAt: '2026-12-10T00:00:00Z' } } }, 'reports.json': { ...REPORTS, other: { open: 1, url: 'https://example.com' }, negative: { open: -1, url: REPORTS['week-log'].url } } });
 
-    expect(await index.read()).toEqual({ value: { entries: [ENTRY], status: { 'week-log': { available: 'The repository is archived.', owner: 'octo' } }, reports: REPORTS } });
+    expect(await index.read()).toEqual({ value: { entries: [ENTRY], status: { 'week-log': { available: 'The repository is archived.', owner: 'octo', license: null, latest: null }, later: { available: true, owner: 'octo', license: 'MIT', latest: { tag: 'v1.1.0', publishedAt: '2026-12-10T00:00:00Z' } } }, reports: REPORTS } });
     advance(9 * 60_000);
     await index.read();
     expect(exec.calls).toHaveLength(3);
@@ -45,7 +45,7 @@ describe('PluginIndex', () => {
   it('shows a status or reports file it could not read as unknown, and reads it again next time', async () => {
     const { index, exec } = indexOf({ 'plugins.json': [ENTRY], 'status.json': STATUS });
 
-    expect(await index.read()).toEqual({ value: { entries: [ENTRY], status: { 'week-log': { available: 'The repository is archived.', owner: 'octo' } }, reports: null } });
+    expect(await index.read()).toEqual({ value: { entries: [ENTRY], status: { 'week-log': { available: 'The repository is archived.', owner: 'octo', license: null, latest: null } }, reports: null } });
     await index.read();
     expect(exec.calls).toHaveLength(6);
   });

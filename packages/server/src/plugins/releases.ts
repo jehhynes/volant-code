@@ -10,7 +10,7 @@ import type { Exec } from '@volant/domain/contract/harness';
 import type { PluginManifest } from '@volant/domain/contract/plugin';
 import { isReleasePin, PLUGIN_ID } from '@volant/domain/settings/settings';
 import type { ReleasePin } from '@volant/domain/settings/settings';
-import type { EnvironmentInstall, PluginUpdate } from '@volant/shared/routes/settingsRoutes';
+import type { AddedPlugin, EnvironmentInstall, PluginUpdate } from '@volant/shared/routes/settingsRoutes';
 import { ArchiveError, extractArchive, LIMITS } from './archive.mjs';
 import { installsFolder, inventoryChanges, inventoryOf, ownFolder, readInstall, shownFolder, writeInstall } from './installs.js';
 import type { InstallRecord, InventoryFile } from './installs.js';
@@ -32,6 +32,8 @@ export interface StagedRelease {
   warnings: string[];
   owner: string;
   description: string | null;
+  publishedAt: string | null;
+  license: string | null;
   inventory: InventoryFile[];
   /** The tag this computer runs now, or null. */
   installed: string | null;
@@ -152,7 +154,7 @@ export class PluginReleases {
 
     if (name === null) return { error: 'Type a GitHub repository\'s address, such as https://github.com/octo/volant-week-log.' };
 
-    const repo = await this.#api<{ id?: number; full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string } }>(`repos/${name}`, NOT_FOUND);
+    const repo = await this.#api<{ id?: number; full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string }; license?: { spdx_id?: string } | null }>(`repos/${name}`, NOT_FOUND);
 
     if ('error' in repo) return repo;
 
@@ -160,7 +162,7 @@ export class PluginReleases {
 
     if (typeof repoId !== 'number' || typeof full !== 'string' || typeof url !== 'string') return { error: `GitHub's answer for ${name} names no repository.` };
 
-    const release = await this.#api<{ tag_name?: string; draft?: boolean; prerelease?: boolean; assets?: { name?: string }[] }>(
+    const release = await this.#api<{ tag_name?: string; draft?: boolean; prerelease?: boolean; published_at?: string; assets?: { name?: string }[] }>(
       tag === undefined ? `repos/${full}/releases/latest` : `repos/${full}/releases/tags/${encodeURIComponent(tag)}`,
       tag === undefined ? `${full} has no published release.` : `${full} has no release ${tag}.`,
     );
@@ -239,6 +241,8 @@ export class PluginReleases {
         warnings: unknownManifestKeys(staged.value.manifest),
         owner: repo.value.owner?.login ?? full.split('/')[0]!,
         description: repo.value.description ?? null,
+        publishedAt: release.value.published_at ?? null,
+        license: licenseOf(repo.value.license),
         inventory: staged.value.inventory,
         installed: record?.source === 'release' ? record.release.tag : null,
         changed,
@@ -314,6 +318,40 @@ export class PluginReleases {
     if (manifest.value.id !== id) return { error: `${zip} holds the plugin ${manifest.value.id}; its file name says ${id}.` };
 
     return { value: { sha256, manifest: manifest.value, inventory: inventoryOf(join(folder, 'files')) } };
+  }
+
+  /**
+   * Repository `name` (`owner/name`) as Browse shows an added one, read with this environment's gh: available where its latest release is a
+   * plugin release, with its plugin's ID from the zip's name; otherwise why not, with what was read.
+   */
+  async added(name: string): Promise<AddedPlugin> {
+    const url = `https://github.com/${name}`;
+    const none = { repository: name, url, id: null, description: null, owner: null, license: null, latest: null };
+    const repo = await this.#api<{ full_name?: string; html_url?: string; description?: string | null; owner?: { login?: string }; license?: { spdx_id?: string } | null; archived?: boolean; disabled?: boolean }>(`repos/${name}`, NOT_FOUND);
+
+    if ('error' in repo) return { ...none, available: repo.error };
+
+    const full = repo.value.full_name ?? name;
+    const known = { ...none, url: repo.value.html_url ?? url, description: repo.value.description ?? null, owner: repo.value.owner?.login ?? null, license: licenseOf(repo.value.license) };
+
+    if (repo.value.disabled === true) return { ...known, available: 'GitHub disabled the repository.' };
+    if (repo.value.archived === true) return { ...known, available: 'The repository is archived.' };
+
+    const release = await this.#api<{ tag_name?: string; published_at?: string; assets?: { name?: string }[] }>(`repos/${full}/releases/latest`, `${full} has no published release.`);
+
+    if ('error' in release) return { ...known, available: release.error };
+
+    const tag = release.value.tag_name ?? '';
+    const version = /^v(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
+    const assets = (release.value.assets ?? []).map((asset) => asset.name ?? '');
+    const zips = version === undefined ? [] : assets.filter((asset) => asset.endsWith(`-${version}.zip`) && PLUGIN_ID.test(asset.slice(0, -`-${version}.zip`.length)));
+    const latest = { tag, publishedAt: release.value.published_at ?? null };
+
+    if (zips.length !== 1 || !assets.includes('checksums.txt')) {
+      return { ...known, latest, available: `Its latest release ${tag} is not a plugin release: it needs a v<x.y.z> tag, one <plugin ID>-<x.y.z>.zip and a checksums.txt.` };
+    }
+
+    return { ...known, latest, id: zips[0]!.slice(0, -`-${version}.zip`.length), available: true };
   }
 
   /** Deletes the staged release, as a new inspection or a closed confirm leaves it. */
@@ -438,7 +476,15 @@ export class PluginReleases {
     const record: InstallRecord = {
       id,
       source: 'release',
-      release: { ...staged.pin, folder: shownFolder(id, sha256), inventory: staged.inventory, listed: staged.listed, installedAt: this.deps.now(), ...(staged.scan === null ? {} : { scan: staged.scan }) },
+      release: {
+        ...staged.pin,
+        folder: shownFolder(id, sha256),
+        inventory: staged.inventory,
+        listed: staged.listed,
+        installedAt: this.deps.now(),
+        ...(staged.scan === null ? {} : { scan: staged.scan }),
+        shown: { owner: staged.owner, description: staged.description, publishedAt: staged.publishedAt, license: staged.license },
+      },
     };
 
     try {
@@ -568,6 +614,9 @@ export class PluginReleases {
     return refused === null ? this.deps.failure(id) : `settings.json did not take effect: ${refused}`;
   }
 }
+
+/** A repository's license as GitHub reports it, by its SPDX ID; null for none, or one GitHub could not name (`NOASSERTION`). */
+const licenseOf = (license: { spdx_id?: string } | null | undefined): string | null => (typeof license?.spdx_id === 'string' && license.spdx_id !== 'NOASSERTION' ? license.spdx_id : null);
 
 const sentence = (text: string): string => {
   const capital = text.charAt(0).toUpperCase() + text.slice(1);

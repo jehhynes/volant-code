@@ -4,7 +4,7 @@ import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { ENVIRONMENT_ICON } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
-import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
+import { PROJECT_ENTRY_KEY, REPOSITORY_NAME } from '@volant/domain/settings/settings';
 import { TEMPLATE_VARIABLES } from '@volant/domain/settings/template';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { Snapshot } from '../read-model/snapshot.js';
@@ -252,19 +252,59 @@ export function autoStartSetter({ configDir, harnesses, plugins, enabled, record
  * from Settings; why it could not, or null. Install from GitHub… writes a release pin with it, and writes the entry before back where the
  * release fails to start.
  */
-export function pluginEntryWriter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (id: string, entry: Record<string, unknown> | undefined) => Promise<string | null> {
-  return async (id, entry) => {
+export function pluginEntryWriter(deps: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (id: string, entry: Record<string, unknown> | undefined) => Promise<string | null> {
+  const write = settingsWriter(deps);
+
+  return (id, entry) =>
+    write((value) => {
+      const named = value['plugins'] ?? {};
+
+      if (!isPlainObject(named)) return 'plugins must be an object in settings.json.';
+
+      const { [id]: _before, ...others } = named;
+
+      return { ...value, plugins: entry === undefined ? others : { ...named, [id]: entry } };
+    });
+}
+
+/** A settings.json's `pluginRepositories` as the parser reads them: each `owner/name` once, whatever its case, anything else left out. */
+const repositoriesIn = (value: unknown): string[] => {
+  const names = isPlainObject(value) && Array.isArray(value['pluginRepositories']) ? value['pluginRepositories'] : [];
+
+  return names.filter((one, index): one is string => typeof one === 'string' && REPOSITORY_NAME.test(one) && names.findIndex((other) => typeof other === 'string' && other.toLowerCase() === one.toLowerCase()) === index);
+};
+
+/** settings.json's `pluginRepositories` as the file holds them now, which a write just made changes before the settings reload. */
+export const pluginRepositoriesOf = (configDir: string): string[] => repositoriesIn(readSettingsFile(configDir).value);
+
+/**
+ * Changes settings.json's `pluginRepositories` as `change` makes them from the list the file holds when it is written, leaving the key out when
+ * the list is empty; answers why the file was not written, or `change`'s refusal, or null.
+ */
+export function pluginRepositoriesWriter(deps: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (change: (names: string[]) => string[] | string) => Promise<string | null> {
+  const write = settingsWriter(deps);
+
+  return (change) =>
+    write((value) => {
+      const names = change(repositoriesIn(value));
+      const { pluginRepositories: _before, ...others } = value;
+
+      return typeof names === 'string' ? names : names.length === 0 ? others : { ...others, pluginRepositories: names };
+    });
+}
+
+/** Writes the change `change` makes to settings.json as it is on disk, checked as a save is; answers why it was not written, or null. */
+function settingsWriter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>) {
+  return async (change: (value: Record<string, unknown>) => Record<string, unknown> | string): Promise<string | null> => {
     const file = readSettingsFile(configDir);
 
     if (file.error !== null) return file.error;
     if (!isPlainObject(file.value)) return 'settings.json must contain an object.';
 
-    const named = file.value['plugins'] ?? {};
+    const next = change(file.value);
 
-    if (!isPlainObject(named)) return 'plugins must be an object in settings.json.';
+    if (typeof next === 'string') return next;
 
-    const { [id]: _before, ...others } = named;
-    const next = { ...file.value, plugins: entry === undefined ? others : { ...named, [id]: entry } };
     const draft = await plugins.check(pluginEntries(next, harnesses) ?? []);
 
     try {

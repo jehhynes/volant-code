@@ -1,8 +1,11 @@
+import type { ComponentChildren } from 'preact';
 import type { EnvironmentInstall, IndexPlugin, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
+import { AppIcon } from '../../plugins/pluginApps.js';
+import { MenuButton, MenuRow } from '../../shell/menu.js';
 import { type Section, declaredField, getAt, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
-import { type SettingsPage, group, item, named, settingsPage } from '../settingsPage.js';
+import { type PageView, type SettingsPage, group, item, named, settingsPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
 
 /**
@@ -44,41 +47,39 @@ function pluginFields(state: EditorState, id: string): Section[] {
   return [{ heading: '', fields: plain, errorPaths: [`plugins.${id}`] }, ...(advanced.length > 0 ? [{ heading: 'Advanced', fields: advanced, advanced: true }] : [])];
 }
 
-const LEDE = "Plugins this environment loads: those included with Volant Code, and those settings.json names under plugins, each from its folder or release. Their server code runs with this account's access, and their page code in Volant Code's page on every device you use.";
-
 /** An included plugin's page lede. */
 const INCLUDED_LEDE = "Included with Volant Code: it updates when Volant Code does, and its version is Volant Code's. Whether it runs is set for each environment.";
 
 /**
- * Settings › Plugins, under All projects: the plugins this environment loads, each with its version, what it adds and its On switch, and
- * Add plugin…; each plugin's page with its problem, its own fields, Reload and Remove…. Adding, turning on and removing choose the code the
- * server runs, so only this computer's page offers them.
+ * Settings › Plugins, under All projects: on one page, the Installed tab's cards of the plugins this environment loads and the Browse tab's of
+ * the plugins the index lists and those added from GitHub, with search and a list or grid; each installed plugin's page with its problem, its
+ * own fields, Reload and Remove…; and each listed plugin's page, outside the navigation, with Install…. Adding, installing, turning on and
+ * removing choose the code the server runs, so only this computer's page offers them.
  */
 export const PLUGINS: SettingsPage = {
   category: 'All projects',
   key: 'plugins',
-  owns: ['plugins'],
-  holds: (page) => page === 'plugins' || named(page, 'plugin:') !== null,
+  owns: ['plugins', 'pluginRepositories'],
+  holds: (page) => page === 'plugins' || named(page, 'plugin:') !== null || named(page, 'listing:') !== null,
   entry: (state) => {
     const plugins = pluginsOf(state);
 
     return plugins.length === 0 ? item(state, 'plugins', 'Plugins') : group(state, 'plugins', 'Plugins', plugins.map((one) => item(state, `plugin:${one.id}`, one.name, one.problem === null ? undefined : 'Problem')), { page: 'plugins', label: 'All plugins' });
   },
   pages: (state) => ['plugins', ...pluginsOf(state).map((one) => `plugin:${one.id}`)],
-  sections: (state, page) => (named(page, 'plugin:') === null ? [{ heading: '', fields: [], block: 'plugins' }] : pluginFields(state, named(page, 'plugin:')!)),
-  parent: (page) => (named(page, 'plugin:') === null ? null : 'plugins'),
+  sections: (state, page) =>
+    named(page, 'listing:') !== null ? [{ heading: '', fields: [], block: 'plugin-listing' }] : named(page, 'plugin:') === null ? [{ heading: '', fields: [], block: 'plugins' }] : pluginFields(state, named(page, 'plugin:')!),
+  parent: (page) => (named(page, 'plugin:') === null && named(page, 'listing:') === null ? null : 'plugins'),
   view: (state, page) => {
     const id = named(page, 'plugin:');
     const plugin = pluginsOf(state).find((one) => one.id === id);
 
-    if (id === null) {
-      const heads = [
-        { command: 'add-plugin', label: 'Add plugin…', primary: true },
-        { command: 'install-plugin', label: 'Install from GitHub…', tip: "Installs a plugin from its repository's latest GitHub release" },
-        { command: 'browse-plugins', label: 'Browse…', tip: 'Plugins listed in the Volant Code plugin index' },
-      ];
+    if (named(page, 'listing:') !== null) {
+      return listingView(state, named(page, 'listing:')!);
+    }
 
-      return settingsPage(state, 'Plugins', [{ heading: '', fields: [], block: 'plugins' }], state.local ? heads : [], [], LEDE);
+    if (id === null) {
+      return settingsPage(state, 'Plugins', [{ heading: '', fields: [], block: 'plugins' }], [], []);
     }
 
     const saved = pluginSaved(state, id);
@@ -167,48 +168,355 @@ export function releaseState(release: PluginRelease, update?: PluginUpdate, inde
   return [runs, ...(check === null ? [] : [check]), ...indexState(release, index)];
 }
 
+/** A plugin Browse lists: an index entry, or a repository added from GitHub; `key` names its page, `listing:<key>`. */
+export interface Listing {
+  key: string;
+  added: boolean;
+  /** Its plugin's ID; null for an added repository whose release was not read. */
+  id: string | null;
+  name: string;
+  description: string | null;
+  owner: string | null;
+  /** The repository's address, and its `owner/name`. */
+  repository: string;
+  repo: string;
+  license: string | null;
+  latest: { tag: string; publishedAt: string | null } | null;
+  /** Available, or why not; null where the index's status was not read. */
+  available: true | string | null;
+  /** An index entry's open reports, null where the count could not be read; an added repository has none. */
+  reports: { open: number; url: string } | null | undefined;
+}
+
+const repoOf = (url: string): string => url.replace(/^https:\/\/github\.com\//, '');
+
+/** Every plugin Browse lists: the index's entries, then the repositories added from GitHub. */
+export function listings(state: EditorState): Listing[] {
+  const indexed = (state.pluginIndex ?? []).map((one): Listing => ({ key: String(one.repoId), added: false, id: one.id, name: one.name, description: one.description, owner: one.owner ?? one.author, repository: one.repository, repo: repoOf(one.repository), license: one.license, latest: one.latest, available: one.available, reports: one.reports }));
+  // A repository the index lists is its card alone, listed, so its scan decides.
+  const added = (state.pluginAdded ?? []).filter((one) => !indexed.some((listed) => listed.repo.toLowerCase() === one.repository.toLowerCase())).map((one): Listing => ({ key: one.repository, added: true, id: one.id, name: one.id ?? one.repository.split('/')[1]!, description: one.description, owner: one.owner, repository: one.url, repo: one.repository, license: one.license, latest: one.latest, available: one.available, reports: undefined }));
+
+  return [...indexed, ...added];
+}
+
+/** The plugin installed here from a listing's repository, if any. */
+export const installedOf = (state: EditorState, listing: Listing): PluginInfo | undefined =>
+  pluginsOf(state).find((one) => one.release?.installed === true && (listing.added ? repoOf(one.release.repository).toLowerCase() === listing.repo.toLowerCase() : String(one.release.repoId) === listing.key));
+
+/** "Released 9 Dec 2026", from GitHub's publication time; null for none. */
+const released = (at: string | null | undefined): string | null => (at == null || Number.isNaN(Date.parse(at)) ? null : `Released ${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`);
+
+/** Whether every word typed is in the name, description or owner. */
+const matches = (search: string, ...parts: Array<string | null | undefined>): boolean => {
+  const text = parts.filter((one) => one != null).join(' ').toLowerCase();
+
+  return search.toLowerCase().split(/\s+/).filter((word) => word !== '').every((word) => text.includes(word));
+};
+
+/** A listing's page: its name and facts, Install… or what is installed, and for an added repository Remove from Browse. */
+function listingView(state: EditorState, key: string): PageView {
+  const listing = listings(state).find((one) => one.key === key);
+
+  if (listing === undefined) {
+    const view = settingsPage(state, 'Plugin', [], [], []);
+
+    return { ...view, back: true, message: state.pluginIndex === null && state.pluginIndexError === null ? 'Reading the plugin index…' : 'Browse no longer lists this plugin.' };
+  }
+
+  const installed = installedOf(state, listing);
+  const inspecting = state.pluginListing?.key === key ? state.pluginListing : null;
+  const unavailable = typeof listing.available === 'string';
+  const buttons = !state.local || installed !== undefined
+    ? []
+    : [{ command: 'install-listing', label: 'Install…', argument: key, primary: true, disabled: unavailable || inspecting?.inspection == null, ...(unavailable ? { tip: `Unavailable: ${listing.available}` } : inspecting?.inspection == null ? { tip: 'Reading the release…' } : {}) }];
+  const remove = state.local && listing.added ? [{ command: 'remove-repository', label: 'Remove from Browse', argument: listing.repo, tip: 'Takes it out of Browse; an installed copy stays' }] : [];
+  const notes = unavailable && installed === undefined ? [`Unavailable: ${String(listing.available).replace(/\.$/, '')}.`] : [];
+
+  return { ...settingsPage(state, listing.name, [{ heading: '', fields: [], block: 'plugin-listing' }], [...buttons, ...remove], notes), back: true };
+}
+
+/** A plugin's icon in its card: its app's, else a plug. */
+function CardIcon({ icon }: { icon: PluginInfo['icon'] }) {
+  return <span class="plugin-card-icon">{icon === undefined ? <span class="codicon codicon-plug" aria-hidden="true"></span> : <AppIcon icon={icon} />}</span>;
+}
+
+/** A card's link, as an icon: to the repository, or to a release. */
+function LinkIcon({ href, icon, label }: { href: string; icon: string; label: string }) {
+  return (
+    <a class="icon plugin-card-link" href={href} {...external} aria-label={label} data-tip={label}>
+      <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>
+    </a>
+  );
+}
+
+/** An installed plugin's card: its icon, name and version, description, where it comes from, what asks for action, and its switch. */
+function InstalledCard({ state, one, on }: { state: EditorState; one: PluginInfo; on: Handlers }) {
+  const off = pluginOff(state, one.id);
+  const release = one.release;
+  const method = one.included === true ? 'Included with Volant Code' : release !== undefined ? 'GitHub release' : 'Folder';
+  const meta = [release?.owner ?? null, released(release?.publishedAt), release?.license ?? null, method].filter((part) => part !== null).join(' · ');
+  const withdrawn = release?.scan?.includes('withdrawn scan version') === true ? ['Its scan used a withdrawn scan version'] : [];
+  const asks = release === undefined ? [] : [...releaseState(release, state.pluginUpdates.get(one.id), state.pluginIndex).filter((line) => line !== `Release ${release.tag}` && !/open reports? \(unverified\)$/.test(line) && !line.startsWith('Unavailable: ')), ...withdrawn];
+  const entry = release === undefined ? undefined : state.pluginIndex?.find((listed) => listed.repoId === release.repoId);
+  const reports = state.local && entry?.reports != null && entry.reports.open > 0 ? entry.reports.open : 0;
+  const unavailable = state.local && typeof entry?.available === 'string' ? entry.available.replace(/\.$/, '') : null;
+  const description = one.description ?? release?.description ?? null;
+
+  return (
+    <li class="plugin-card settings-card" data-plugin={one.id}>
+      <button type="button" class="plugin-card-head" onClick={() => on.navigate(`plugin:${one.id}`)}>
+        <CardIcon icon={one.icon} />
+        <span class="plugin-card-name">{one.name}</span>
+        {one.included === true || one.version === '' ? null : <span class="plugin-card-version">{one.version}</span>}
+        <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+      </button>
+      {description === null ? null : <p class="plugin-card-description">{description}</p>}
+      <p class="plugin-card-meta">{meta}</p>
+      {asks.length === 0 ? null : <p class="plugin-card-state">{asks.join(' · ')}</p>}
+      {reports === 0 && unavailable === null && one.problem === null ? null : (
+        <p class="plugin-card-badges">
+          {reports === 0 ? null : <span class="plugin-badge">{`${reports} open report${reports === 1 ? '' : 's'}`}</span>}
+          {unavailable === null ? null : <span class="plugin-badge warning">Unavailable: {unavailable}</span>}
+          {one.problem === null ? null : <span class="plugin-badge warning">Problem</span>}
+        </p>
+      )}
+      <div class="plugin-card-foot">
+        {release === undefined ? null : <LinkIcon href={release.repository} icon="github" label="Repository" />}
+        {release === undefined ? null : <LinkIcon href={`${release.repository}/releases/tag/${encodeURIComponent(release.tag)}`} icon="link-external" label={`Release ${release.tag}`} />}
+        <span class="plugin-card-end">
+          {off ? <span class="plugin-card-off">Off</span> : null}
+          {state.local ? (
+            <label class="settings-switch settings-harness-switch" data-tip={one.included === true ? `${one.name} is ${off ? 'off' : 'on'} in this environment; turning it ${off ? 'on starts' : 'off stops'} it now` : `${one.name} is ${off ? 'off' : 'on'}; Save loads or stops it`}>
+              <input type="checkbox" role="switch" checked={!off} aria-label={`${one.name} on`} onChange={(event) => on.pluginOn(one.id, (event.currentTarget as HTMLInputElement).checked)} />
+              <span class="settings-switch-track" aria-hidden="true"></span>
+            </label>
+          ) : null}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** A listed plugin's card: its name and latest release, description, owner, release date and license, its badges, and Install… or Installed. */
+function BrowseCard({ state, listing, on }: { state: EditorState; listing: Listing; on: Handlers }) {
+  const installed = installedOf(state, listing);
+  const meta = [listing.owner, released(listing.latest?.publishedAt), listing.license, listing.added ? 'Added by you' : null].filter((part) => part !== null).join(' · ');
+  const reports = listing.reports?.open ?? 0;
+  const unavailable = typeof listing.available === 'string' ? listing.available.replace(/\.$/, '') : null;
+  const open = (): void => on.navigate(`listing:${listing.key}`);
+
+  return (
+    <li class="plugin-card settings-card" data-listing={listing.key}>
+      <button type="button" class="plugin-card-head" onClick={open}>
+        <CardIcon icon={installed?.icon} />
+        <span class="plugin-card-name">{listing.name}</span>
+        {listing.latest === null ? null : <span class="plugin-card-version">{listing.latest.tag}</span>}
+        <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
+      </button>
+      {listing.description === null || listing.description === '' ? null : <p class="plugin-card-description">{listing.description}</p>}
+      {meta === '' ? null : <p class="plugin-card-meta">{meta}</p>}
+      {reports === 0 && unavailable === null ? null : (
+        <p class="plugin-card-badges">
+          {reports === 0 ? null : <span class="plugin-badge">{`${reports} open report${reports === 1 ? '' : 's'}`}</span>}
+          {unavailable === null ? null : <span class="plugin-badge warning">Unavailable: {unavailable}</span>}
+        </p>
+      )}
+      <div class="plugin-card-foot">
+        <LinkIcon href={listing.repository} icon="github" label="Repository" />
+        {listing.latest === null ? null : <LinkIcon href={`${listing.repository}/releases/tag/${encodeURIComponent(listing.latest.tag)}`} icon="link-external" label={`Release ${listing.latest.tag}`} />}
+        {listing.added ? (
+          <button type="button" class="icon plugin-card-link" aria-label="Remove from Browse" data-tip="Remove from Browse; an installed copy stays" data-command="remove-repository" onClick={() => on.button({ command: 'remove-repository', label: 'Remove from Browse', argument: listing.repo })}>
+            <span class="codicon codicon-close" aria-hidden="true"></span>
+          </button>
+        ) : null}
+        <span class="plugin-card-end">
+          {installed !== undefined ? (
+            <span class="plugin-card-installed">{installed.release?.tag === listing.latest?.tag || listing.latest === null ? 'Installed' : `Installed ${installed.release?.tag}`}</span>
+          ) : (
+            <button type="button" class="dialog-button primary" data-action="plugin-card-install" disabled={unavailable !== null} onClick={open}>
+              Install…
+            </button>
+          )}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+/** The always-shown notice of what a plugin can do, in place of a lede. */
+function TrustNotice() {
+  return (
+    <div class="settings-card plugin-trust">
+      <span class="codicon codicon-shield" aria-hidden="true"></span>
+      <span class="settings-caption">
+        <span class="settings-label">Plugins run with full access</span>
+        <span class="settings-help">They run inside Volant Code with your account's access to this computer, and in this page with your sign-in on every device you use. Install only plugins you trust.</span>
+      </span>
+    </div>
+  );
+}
+
 /**
- * The plugins list: each plugin's name, which opens its page, its version, what it adds, Off and Problem where they apply, and on this
- * computer's page its On switch.
+ * Settings › Plugins: on this computer's page the head (Installed and Browse, search, List or Grid, and the ⋯ menu with Add plugin… and Add from
+ * GitHub…), the trust notice and the tab's cards; on a paired device the notice and the installed plugins' cards alone.
  */
 export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }) {
-  const plugins = pluginsOf(state);
-
-  if (plugins.length === 0) {
-    return (
-      <div class="settings-row">
-        <p class="settings-help">{state.local ? 'No plugins. Add plugin… adds one from its folder on this computer, and Install from GitHub… one from its release.' : 'No plugins.'}</p>
-      </div>
+  const browse = state.pluginBrowse;
+  const tab = state.local ? browse.tab : 'installed';
+  const installed = pluginsOf(state).filter((one) => matches(browse.search, one.name, one.description ?? one.release?.description, one.release?.owner));
+  const all = listings(state);
+  const listed = all.filter((one) => matches(browse.search, one.name, one.description, one.owner));
+  const searched = browse.search.trim() !== '';
+  const count = (n: number | null) => (n === null ? null : <span class="plugin-tab-count">{n}</span>);
+  const cards =
+    tab === 'installed' ? (
+      pluginsOf(state).length === 0 ? (
+        <p class="settings-help">{state.local ? 'No plugins. Browse lists plugins to install; the ⋯ menu adds one from its folder or a GitHub repository.' : 'No plugins.'}</p>
+      ) : installed.length === 0 ? (
+        <p class="settings-help">{`No installed plugin matches “${browse.search.trim()}”.`}</p>
+      ) : (
+        <ul class="plugin-cards">{installed.map((one) => <InstalledCard state={state} one={one} on={on} />)}</ul>
+      )
+    ) : (
+      <>
+        {state.pluginIndexError === null && state.pluginAddedError === null ? null : (
+          <div class="settings-row plugin-index-error">
+            <p class="settings-note" role="alert">{[state.pluginIndexError, state.pluginAddedError].filter((one) => one !== null).join(' ')}</p>
+            <button type="button" class="dialog-button" data-command="retry-index" onClick={() => on.button({ command: 'retry-index', label: 'Retry' })}>
+              Retry
+            </button>
+          </div>
+        )}
+        {state.pluginIndex === null && state.pluginIndexError === null ? <p class="settings-help">Reading the plugin index…</p> : null}
+        {state.pluginIndex !== null && state.pluginIndex.length === 0 && !searched ? <p class="settings-help">The plugin index lists no plugins yet.</p> : null}
+        {searched && listed.length === 0 && all.length > 0 ? <p class="settings-help">{`No listed plugin matches “${browse.search.trim()}”.`}</p> : null}
+        {listed.length === 0 ? null : <ul class="plugin-cards">{listed.map((one) => <BrowseCard state={state} listing={one} on={on} />)}</ul>}
+      </>
     );
-  }
+
+  return (
+    <div class="plugin-page" data-layout={browse.layout} data-tab={tab}>
+      {state.local ? (
+        <div class="plugin-head">
+          <span class="file-toggle plugin-tabs" role="group" aria-label="Plugins shown">
+            <button type="button" data-action="plugin-tab-installed" aria-pressed={tab === 'installed'} onClick={() => on.pluginBrowse({ tab: 'installed' })}>
+              Installed {count(pluginsOf(state).length)}
+            </button>
+            <button type="button" data-action="plugin-tab-browse" aria-pressed={tab === 'browse'} onClick={() => on.pluginBrowse({ tab: 'browse' })}>
+              Browse {count(state.pluginIndex === null ? null : all.length)}
+            </button>
+          </span>
+          <label class="hist-filter-box plugin-search">
+            <span class="codicon codicon-search" aria-hidden="true"></span>
+            <input type="search" class="hist-filter" placeholder="Search name, description, owner" aria-label="Search plugins" value={browse.search} autocomplete="off" spellcheck={false} onInput={(event) => on.pluginBrowse({ search: event.currentTarget.value })} />
+          </label>
+          <span class="file-toggle plugin-layout" role="group" aria-label="Lay out as">
+            <button type="button" data-action="plugin-layout-list" aria-pressed={browse.layout === 'list'} aria-label="List" data-tip="List" onClick={() => on.pluginBrowse({ layout: 'list' })}>
+              <span class="codicon codicon-list-flat" aria-hidden="true"></span>
+            </button>
+            <button type="button" data-action="plugin-layout-grid" aria-pressed={browse.layout === 'grid'} aria-label="Grid" data-tip="Grid" onClick={() => on.pluginBrowse({ layout: 'grid' })}>
+              <span class="codicon codicon-table" aria-hidden="true"></span>
+            </button>
+          </span>
+          <MenuButton as="span" anchor="menu-anchor plugin-more" look="bar" action="plugin-more" name="Plugin actions" title="Plugin actions" icon="ellipsis" menu="">
+            {(close) => (
+              <>
+                <MenuRow action="add-plugin" icon="folder-opened" label="Add plugin…" onClick={() => (close(false), on.button({ command: 'add-plugin', label: 'Add plugin…' }))} />
+                <MenuRow action="add-repository" icon="github" label="Add from GitHub…" onClick={() => (close(false), on.button({ command: 'add-repository', label: 'Add from GitHub…' }))} />
+              </>
+            )}
+          </MenuButton>
+        </div>
+      ) : null}
+      <TrustNotice />
+      {cards}
+    </div>
+  );
+}
+
+/** A listing page's facts: its description, owner, repository, latest release and reports; its scan, or what is installed; and how it was added. */
+export function PluginListingBlock({ state, on }: { state: EditorState; on: Handlers }) {
+  const key = named(state.page, 'listing:');
+  const listing = listings(state).find((one) => one.key === key);
+
+  if (listing === undefined) return null;
+
+  const installed = installedOf(state, listing);
+  const inspecting = state.pluginListing?.key === listing.key ? state.pluginListing : null;
+  const latest = listing.latest;
+  const row = (label: string, value: ComponentChildren) => (
+    <div class="settings-row plugin-fact">
+      <span class="settings-label">{label}</span>
+      <span class="plugin-fact-value">{value}</span>
+    </div>
+  );
+  const scan =
+    installed !== undefined ? (
+      <>
+        {`Installed ${installed.release?.tag}`}
+        {latest !== null && latest.tag !== installed.release?.tag ? `; the latest release is ${latest.tag}. Update from its own page.` : '.'}
+        {installed.release?.scan == null ? null : ` ${installed.release.scan}.`}{' '}
+        <a href={`https://www.virustotal.com/gui/file/${installed.release?.sha256}`} {...external}>
+          VirusTotal
+        </a>
+      </>
+    ) : typeof listing.available === 'string' ? (
+      'Not read: it is unavailable.'
+    ) : inspecting === null || inspecting.busy ? (
+      'Reading the release…'
+    ) : inspecting.error !== null ? (
+      <>
+        <span class="settings-note">{inspecting.error}</span>{' '}
+        <button type="button" class="dialog-button" data-command="inspect-listing" onClick={() => on.button({ command: 'inspect-listing', label: 'Retry', argument: listing.key })}>
+          Retry
+        </button>
+      </>
+    ) : inspecting.inspection === null ? null : (
+      <ReleaseListing found={inspecting.inspection} />
+    );
 
   return (
     <>
-      {plugins.map((one) => {
-        const off = pluginOff(state, one.id);
-
-        return (
-          <div class="plugin-item" data-plugin={one.id}>
-            <button type="button" class="settings-row plugin-row" onClick={() => on.navigate(`plugin:${one.id}`)}>
-              <span class="settings-caption">
-                <span class="settings-label">{one.name}</span>
-                <span class="settings-help">{[one.included === true ? 'Included with Volant Code' : one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id), state.pluginIndex)), one.release?.scan ?? null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
-              </span>
-              <span class="plugin-row-end">
-                {off ? <span>Off</span> : null}
-                {one.problem === null ? null : <span class="plugin-row-problem">Problem</span>}
-                <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
-              </span>
-            </button>
-            {state.local ? (
-              <label class="settings-switch settings-harness-switch" data-tip={one.included === true ? `${one.name} is ${off ? 'off' : 'on'} in this environment; turning it ${off ? 'on starts' : 'off stops'} it now` : `${one.name} is ${off ? 'off' : 'on'}; Save loads or stops it`}>
-                <input type="checkbox" role="switch" checked={!off} aria-label={`${one.name} on`} onChange={(event) => on.pluginOn(one.id, (event.currentTarget as HTMLInputElement).checked)} />
-                <span class="settings-switch-track" aria-hidden="true"></span>
-              </label>
-            ) : null}
-          </div>
-        );
-      })}
+      {listing.description === null || listing.description === '' ? null : <p class="settings-row plugin-listing-description">{listing.description}</p>}
+      {row('By', listing.owner ?? 'Not read')}
+      {row(
+        'Repository',
+        <a href={listing.repository} {...external}>
+          {listing.repo}
+        </a>,
+      )}
+      {row(
+        'Latest release',
+        latest === null ? (
+          'Not read'
+        ) : (
+          <>
+            <a href={`${listing.repository}/releases/tag/${encodeURIComponent(latest.tag)}`} {...external}>
+              {latest.tag}
+            </a>
+            {[released(latest.publishedAt)?.replace('Released ', ''), listing.license].filter((one) => one != null).map((one) => ` · ${one}`).join('')}
+          </>
+        ),
+      )}
+      {listing.added
+        ? row('Listing', 'Added by you from GitHub. Not in the Volant Code plugin index, and not scanned.')
+        : row(
+            'Reports',
+            listing.reports == null ? (
+              <>
+                Report count unavailable (
+                <a href={INDEX_ISSUES} {...external}>
+                  open the reports
+                </a>
+                )
+              </>
+            ) : (
+              <a href={listing.reports.url} {...external}>
+                {reportCount(listing.reports.open)}
+              </a>
+            ),
+          )}
+      {state.local ? row(installed === undefined ? 'Scan' : 'Installed', scan) : null}
     </>
   );
 }
@@ -560,7 +868,7 @@ function ReleaseListing({ found }: { found: ReleaseInspection }) {
   );
 
   if (!found.listed) {
-    return <p class="dialog-detail">Not listed in the Volant Code plugin index. No scan is required. Look the zip up on {virusTotal}.</p>;
+    return <p class="dialog-detail">Not in the Volant Code plugin index, and not scanned. Look the zip up on {virusTotal}.</p>;
   }
 
   return (
@@ -595,95 +903,61 @@ function ReleaseListing({ found }: { found: ReleaseInspection }) {
   );
 }
 
-/** Browse: the plugin index's entries read, busy while the server reads it, and why it failed. */
-export interface PluginBrowse {
-  plugins: readonly IndexPlugin[] | null;
-  /** The repository IDs of the releases installed here, whose rows say Installed. */
-  installed: readonly number[];
+/** Add from GitHub…: the repository typed as owner/name; busy while this environment's gh reads it, and why it was refused. */
+export interface PluginRepositoryAdd {
+  repository: string;
   busy: boolean;
   error: string | null;
 }
 
-export type PluginBrowseAction = { kind: 'close' } | { kind: 'retry' } | { kind: 'install'; repository: string };
+export type PluginRepositoryAddAction = { kind: 'close' } | { kind: 'repository'; text: string } | { kind: 'add' };
 
-const BROWSE_LEDE = "Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access, and their page code in Volant Code's page on every device you use.";
-
-/** Browse's dialog: the header, then each listed plugin with its availability, its open reports and Install…, or Installed. */
-export function PluginBrowseView({ dialog, on }: { dialog: PluginBrowse; on: (action: PluginBrowseAction) => void }) {
+/** Add from GitHub…'s dialog: the repository, then Add, which adds it to Browse and installs nothing. */
+export function PluginRepositoryAddView({ dialog, on }: { dialog: PluginRepositoryAdd; on: (action: PluginRepositoryAddAction) => void }) {
   const close = (): void => on({ kind: 'close' });
 
   return (
     <ModalFrame
-      title="Browse plugins"
+      title="Add from GitHub"
       titleId="settings-ask-title"
       dismiss={close}
       escape={close}
       backdrop="settings-ask"
-      focus=".dialog-foot [data-dismiss]"
+      focus="#settings-plugin-repository"
       buttons={
         <>
-          {dialog.error === null ? null : (
-            <button type="button" class="dialog-button" data-action="plugin-browse-retry" disabled={dialog.busy} onClick={() => on({ kind: 'retry' })}>
-              Retry
-            </button>
-          )}
-          <button type="button" class="dialog-button primary" data-dismiss onClick={close}>
-            Close
+          <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
+            Cancel
+          </button>
+          <button type="button" class="dialog-button primary" data-action="plugin-repository-add" disabled={dialog.busy || dialog.repository.trim() === ''} onClick={() => on({ kind: 'add' })}>
+            Add
           </button>
         </>
       }
     >
-      <p class="dialog-detail">{BROWSE_LEDE}</p>
-      {dialog.busy ? <p class="settings-help">Reading the plugin index…</p> : null}
-      {dialog.error === null ? null : (
-        <p class="dialog-error" role="alert">
-          {dialog.error}
-        </p>
-      )}
-      {dialog.plugins === null ? null : dialog.plugins.length === 0 ? (
-        <p class="settings-help">The plugin index lists no plugins yet.</p>
-      ) : (
-        <ul class="plugin-browse">
-          {dialog.plugins.map((one) => (
-            <li class="plugin-browse-item" data-plugin={one.id}>
-              <span class="settings-caption">
-                <span class="settings-label">
-                  {one.name}
-                </span>
-                <span class="settings-help">{one.description}</span>
-                <span class="settings-help">
-                  By {one.author} ·{' '}
-                  <a href={one.repository} {...external}>
-                    {one.repository.replace('https://github.com/', '')}
-                  </a>{' '}
-                  ·{' '}
-                  {one.reports === null ? (
-                    <>
-                      Report count unavailable (
-                      <a href={INDEX_ISSUES} {...external}>
-                        open the reports
-                      </a>
-                      )
-                    </>
-                  ) : (
-                    <a href={one.reports.url} {...external}>
-                      {reportCount(one.reports.open)}
-                    </a>
-                  )}
-                </span>
-                {typeof one.available === 'string' ? <span class="settings-help plugin-row-problem">Unavailable: {one.available}</span> : null}
-              </span>
-              {dialog.installed.includes(one.repoId) ? (
-                <span class="plugin-row-end">Installed</span>
-              ) : (
-                <button type="button" class="dialog-button" data-action="plugin-browse-install" disabled={dialog.busy || typeof one.available === 'string'} onClick={() => on({ kind: 'install', repository: one.repository })}>
-                  Install…
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div class="dialog-field">
+        <label class="dialog-label" for="settings-plugin-repository">
+          GitHub repository
+        </label>
+        <input
+          type="text"
+          id="settings-plugin-repository"
+          class="dialog-input"
+          value={dialog.repository}
+          placeholder="owner/name"
+          autocomplete="off"
+          spellcheck={false}
+          disabled={dialog.busy}
+          onInput={(event) => on({ kind: 'repository', text: event.currentTarget.value })}
+          onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'add' })}
+        />
+        <p class="settings-help">{dialog.busy ? 'Checking the repository…' : 'Browse lists it beside the plugin index, for every environment that shares settings.json and whose gh can read it. Nothing is installed.'}</p>
+        {dialog.error === null ? null : (
+          <p class="dialog-error" role="alert">
+            {dialog.error}
+          </p>
+        )}
+      </div>
     </ModalFrame>
   );
 }

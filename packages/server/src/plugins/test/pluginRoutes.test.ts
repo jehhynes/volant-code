@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
-import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
 import { fakeGh, indexEntry, pluginRelease } from './ghRelease.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
@@ -171,7 +171,7 @@ function weekLogFiles(server?: string): Record<string, string> {
 }
 
 it('installs Week log from a GitHub release and turns it on, restores it where an update fails to start, and deletes it once a save drops its pin', async () => {
-  const repo = { full: 'octo/volant-week-log', id: 812345678, description: 'Shows done work.', releases: [pluginRelease('week-log', 'v1.0.0', weekLogFiles())] };
+  const repo = { full: 'octo/volant-week-log', id: 812345678, description: 'Shows done work.', license: 'MIT', releases: [pluginRelease('week-log', 'v1.0.0', weekLogFiles())] };
 
   writeSettings({});
 
@@ -187,10 +187,10 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
 
   expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toMatchObject({
     status: 200,
-    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'Page module page.mjs', 'App'] }, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null, listed: false, scan: null, reports: null },
+    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'Page module page.mjs', 'App'] }, owner: 'octo', description: 'Shows done work.', publishedAt: '2026-12-01T00:00:00Z', license: 'MIT', tag: 'v1.0.0', installed: null, listed: false, scan: null, reports: null },
   });
   expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.', others: [] } });
-  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true, repoId: 812345678, listed: false, scan: null } }] } });
+  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true, repoId: 812345678, listed: false, scan: null, owner: 'octo', publishedAt: '2026-12-01T00:00:00Z', license: 'MIT', description: 'Shows done work.' } }] } });
   expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).plugins['week-log'].release).toMatchObject({ repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.0.0' });
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
 
@@ -229,7 +229,7 @@ it("lists the plugin index for Browse with availability and reports, and refuses
   const reports = { 'week-log': { open: 2, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log' } };
   const index = {
     'plugins.json': [indexEntry(repo), indexEntry(own, 'notes')],
-    'status.json': { 'week-log': { available: true, owner: 'octo' }, notes: { available: 'The repository is archived.', owner: 'quietfern' } },
+    'status.json': { 'week-log': { available: true, owner: 'octo', license: 'MIT', latest: { tag: 'v1.0.0', publishedAt: '2026-12-01T00:00:00Z' } }, notes: { available: 'The repository is archived.', owner: 'quietfern', license: null, latest: null } },
     'reports.json': reports,
   };
 
@@ -243,13 +243,52 @@ it("lists the plugin index for Browse with availability and reports, and refuses
     status: 200,
     body: {
       plugins: [
-        { ...indexEntry(repo), available: true, reports: reports['week-log'] },
-        { ...indexEntry(own, 'notes'), available: 'The repository is archived.', reports: null },
+        { ...indexEntry(repo), available: true, reports: reports['week-log'], owner: 'octo', license: 'MIT', latest: { tag: 'v1.0.0', publishedAt: '2026-12-01T00:00:00Z' } },
+        { ...indexEntry(own, 'notes'), available: 'The repository is archived.', reports: null, owner: 'quietfern', license: null, latest: null },
       ],
     },
   });
   expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toEqual({ status: 409, body: { error: expect.stringMatching(/^No valid scan record found for this zip\. gh said: /) } });
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
+});
+
+it("adds a repository to Browse once this environment's gh reads a plugin release there, lists it with what gh reads, and removes it without uninstalling", async () => {
+  const notes = { full: 'quietfern/volant-notes', id: 9, description: 'Notes beside each work item.', license: 'Apache-2.0', releases: [{ ...pluginRelease('notes', 'v0.3.0', weekLogFiles()), publishedAt: '2026-12-09T08:00:00Z' }] };
+  const bare = { full: 'quietfern/bare', id: 10, description: null, releases: [{ tag: 'v1.0.0', assets: { 'readme.txt': 'x' } }] };
+  const archived = { full: 'quietfern/old', id: 11, description: 'Old.', archived: true, releases: [] };
+
+  writeSettings({ pluginRepositories: ['quietfern/old'] });
+
+  const app = await start(undefined, fakeGh([notes, bare, archived], noCli));
+  const key = app.page!.opened();
+  const post = (path: string, body: unknown) => routeOf(app, path)(body, { key, remote: false });
+  const shown = { repository: 'quietfern/volant-notes', url: 'https://github.com/quietfern/volant-notes', id: 'notes', description: 'Notes beside each work item.', owner: 'quietfern', license: 'Apache-2.0', latest: { tag: 'v0.3.0', publishedAt: '2026-12-09T08:00:00Z' }, available: true };
+  const old = { repository: 'quietfern/old', url: 'https://github.com/quietfern/old', id: null, description: 'Old.', owner: 'quietfern', license: null, latest: null, available: 'The repository is archived.' };
+
+  expect(await post(PLUGIN_REPOSITORIES.path, {})).toEqual({ status: 200, body: { plugins: [old] } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'not a repository' })).toEqual({ status: 409, body: { error: 'Type the repository as owner/name, such as octo/volant-notes.' } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/missing' })).toEqual({ status: 409, body: { error: expect.stringMatching(/not found or not accessible/) } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/bare' })).toEqual({ status: 409, body: { error: 'Its latest release v1.0.0 is not a plugin release: it needs a v<x.y.z> tag, one <plugin ID>-<x.y.z>.zip and a checksums.txt.' } });
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'https://github.com/quietfern/volant-notes' })).toEqual({ status: 200, body: { plugins: [old, shown] } });
+  expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).pluginRepositories).toEqual(['quietfern/old', 'quietfern/volant-notes']);
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 409, body: { error: 'Browse already has quietfern/volant-notes.' } });
+  expect(await post(PLUGIN_REPOSITORY_REMOVE.path, { repository: 'quietfern/old' })).toEqual({ status: 200, body: { plugins: [shown] } });
+  expect(await post(PLUGIN_REPOSITORY_REMOVE.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 200, body: { plugins: [] } });
+  expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'))).not.toHaveProperty('pluginRepositories');
+});
+
+it('refuses to add a repository the plugin index lists, and reads only the repositories the settings parser keeps', async () => {
+  const notes = { full: 'quietfern/volant-notes', id: 9, description: 'Notes.', releases: [pluginRelease('notes', 'v0.3.0', weekLogFiles())] };
+
+  writeSettings({ pluginRepositories: ['quietfern/volant-notes', 'QuietFern/Volant-Notes', 'not a name'] });
+
+  const gh = fakeGh([notes], noCli, { index: { 'plugins.json': [indexEntry(notes, 'notes')], 'status.json': {}, 'reports.json': {} } });
+  const app = await start(undefined, gh);
+  const post = (path: string, body: unknown) => routeOf(app, path)(body, { key: app.page!.opened(), remote: false });
+
+  expect(await post(PLUGIN_REPOSITORIES.path, {})).toMatchObject({ status: 200, body: { plugins: [{ repository: 'quietfern/volant-notes' }] } });
+  writeSettings({});
+  expect(await post(PLUGIN_REPOSITORY_ADD.path, { repository: 'quietfern/volant-notes' })).toEqual({ status: 409, body: { error: 'The plugin index lists quietfern/volant-notes; install it from Browse.' } });
 });
 
 it('says the plugin index could not be read', async () => {

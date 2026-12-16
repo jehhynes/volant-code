@@ -17,6 +17,8 @@ export interface FakeRelease {
   prerelease?: boolean;
   /** The tag is annotated, so its ref names a tag object. */
   annotated?: boolean;
+  /** When GitHub says it was published; 2026-12-01 by default. */
+  publishedAt?: string;
 }
 
 export interface FakeRepository {
@@ -25,6 +27,9 @@ export interface FakeRepository {
   description: string | null;
   /** Its releases, the latest last. */
   releases: FakeRelease[];
+  /** Its license's SPDX ID, or none. */
+  license?: string;
+  archived?: boolean;
 }
 
 /** A release zip of `files`, each a path and its text. */
@@ -129,13 +134,13 @@ export function fakeGh(repositories: FakeRepository[], other?: Exec, { index = {
     const rest = path.slice(`repos/${repository.full}`.length);
     const [owner] = repository.full.split('/');
 
-    if (rest === '') return ok({ id: repository.id, full_name: repository.full, html_url: `https://github.com/${repository.full}`, description: repository.description, owner: { login: owner } });
+    if (rest === '') return ok({ id: repository.id, full_name: repository.full, html_url: `https://github.com/${repository.full}`, description: repository.description, owner: { login: owner }, license: repository.license === undefined ? null : { key: repository.license.toLowerCase(), spdx_id: repository.license }, archived: repository.archived === true, disabled: false });
 
     const latest = repository.releases.filter((one) => one.prerelease !== true).at(-1);
     const release = rest === '/releases/latest' ? latest : repository.releases.find((one) => rest === `/releases/tags/${encodeURIComponent(one.tag)}`);
 
     if (rest.startsWith('/releases/')) {
-      return release === undefined ? notFound : ok({ tag_name: release.tag, draft: false, prerelease: release.prerelease === true, assets: Object.keys(release.assets).map((name) => ({ name })) });
+      return release === undefined ? notFound : ok({ tag_name: release.tag, draft: false, prerelease: release.prerelease === true, published_at: release.publishedAt ?? '2026-12-01T00:00:00Z', assets: Object.keys(release.assets).map((name) => ({ name })) });
     }
 
     const tagged = repository.releases.find((one) => rest === `/git/ref/tags/${encodeURIComponent(one.tag)}`);

@@ -19,15 +19,63 @@
     & > .bottom-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   }
 }
-/* Settings › Plugins: a row per plugin, the row but its On switch opening its page, as a navigation row does. */
-.plugin-item { display: flex; align-items: center;
-  & + & { border-top: 1px solid var(--vc-border); }
+/* Settings › Plugins (settings/pages/plugins.tsx): the head row (tabs, search, List | Grid, the ⋯ menu), the trust notice and the cards, in a grid
+   as wide as fits or as rows; one column on a phone, whose head puts the search on its own row and has no List | Grid. */
+.plugin-page { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); }
+.plugin-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2);
+  & > .plugin-search { flex: 1 1 auto; }
+  & > .plugin-more { margin-inline-start: auto; }
 }
-.settings-row.plugin-row { flex: 1; min-width: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: var(--vc-target, auto);
-  @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+.plugin-tab-count { color: var(--vc-muted); }
+.plugin-layout button { display: inline-flex; align-items: center; }
+:where(html.phone) .plugin-head { flex-wrap: wrap;
+  & > .plugin-search { order: 1; flex-basis: 100%; }
+  & > .plugin-layout { display: none; }
 }
-.plugin-row-end { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); color: var(--vc-muted); }
-.plugin-row-problem { color: var(--vc-warning); }
+.settings-card.plugin-trust { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 3);
+  & > * + * { border-top: none; }
+  & > .codicon { font-size: calc(var(--vc-font-size) * 20 / 13); color: var(--vc-muted); }
+  & > .settings-caption { display: flex; flex-direction: column; gap: var(--vc-space); }
+}
+.plugin-cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: calc(var(--vc-space) * 3); }
+:where(html.phone) .plugin-cards, .plugin-page[data-layout="list"] .plugin-cards { grid-template-columns: 1fr; }
+.settings-card.plugin-card { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 3); min-width: 0;
+  & p { margin: 0; overflow-wrap: anywhere; }
+  /* Only the footer is ruled off, not each part as a settings card's rows are. */
+  & > * + * { border-top: none; }
+  & > .plugin-card-foot { border-top: 1px solid var(--vc-border); }
+}
+.plugin-card-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: var(--vc-target, auto);
+  & > .codicon-chevron-right { margin-inline-start: auto; color: var(--vc-muted); }
+  @media (hover: hover) { &:hover > .plugin-card-name { text-decoration: underline; } }
+}
+.plugin-card-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--vc-radius-control); background: var(--vc-selected-background);
+  & > .codicon { font-size: calc(var(--vc-font-size) * 18 / 13); }
+}
+.plugin-card-name { font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-card-version, .plugin-card-meta, .plugin-card-off, .plugin-card-installed { color: var(--vc-muted); }
+.plugin-card-meta { font-size: var(--vc-text-secondary); }
+.plugin-card-state { color: var(--vc-warning); font-size: var(--vc-text-secondary); }
+.plugin-card-badges { display: flex; flex-wrap: wrap; gap: var(--vc-space); }
+/* A card's badge: a count of reports, or in the warning colour a problem or why it is unavailable. */
+.plugin-badge { display: inline-flex; padding: 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-secondary); color: var(--vc-muted);
+  &.warning { border-color: var(--vc-warning); color: var(--vc-warning); }
+}
+.plugin-card-foot { display: flex; align-items: center; gap: var(--vc-space); margin-top: auto; padding-top: var(--vc-space); }
+.plugin-card-end { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); margin-inline-start: auto; }
+a.plugin-card-link { color: var(--vc-muted); display: inline-flex; }
+/* A list's card is a row: its head, description and meta stacked, its footer beside them. */
+.plugin-page[data-layout="list"] .settings-card.plugin-card { display: grid; grid-template-columns: 1fr auto; column-gap: calc(var(--vc-space) * 3);
+  & > :not(.plugin-card-foot) { grid-column: 1; }
+  & > .plugin-card-foot { grid-column: 2; grid-row: 1 / span 5; align-self: center; margin: 0; padding: 0; border-top: none; }
+}
+:where(html.phone) .plugin-page[data-layout="list"] .settings-card.plugin-card { display: flex; }
+.plugin-index-error { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); }
+/* A listing page's facts, a label beside each value. */
+.settings-row.plugin-fact { display: grid; grid-template-columns: 9em 1fr; gap: calc(var(--vc-space) * 2); align-items: baseline;
+  & > .plugin-fact-value { overflow-wrap: anywhere; }
+}
+.plugin-listing-description { margin: 0; }
 
 /* A commit and a zip SHA-256 break anywhere, so the confirm keeps its width. */
 .plugin-release-facts code {
@@ -35,9 +83,3 @@
 }
 
 .plugin-scan-details { margin-block: 0 calc(var(--vc-space) * 2); padding-inline-start: calc(var(--vc-space) * 5); overflow-wrap: anywhere; }
-/* Browse: a row per listed plugin, Install… at its end. */
-.plugin-browse { margin: 0; padding: 0; list-style: none; }
-.plugin-browse-item { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); padding-block: calc(var(--vc-space) * 2);
-  & + & { border-top: 1px solid var(--vc-border); }
-  & > .settings-caption { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
-}

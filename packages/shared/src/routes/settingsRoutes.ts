@@ -1,6 +1,7 @@
 // The Settings editor's routes: reading, checking and saving settings.json from local and paired web pages.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
+import type { PluginIcon } from './pluginRoutes.js';
 import type { Issue } from '../settings/issue.js';
 import type { Route } from './route.js';
 import { isObject } from './schema.js';
@@ -77,6 +78,10 @@ export interface PluginInfo {
   included?: boolean;
   /** What it adds, in words, such as `Source kind Forum`, `App`, `Routes`. */
   adds: readonly string[];
+  /** Its manifest's description, which its card shows. */
+  description?: string;
+  /** Its app's icon, which its card shows. */
+  icon?: PluginIcon;
   problem: string | null;
   fields: readonly Field[];
   /** For a plugin settings.json pins to a GitHub release, that release and what this computer runs. */
@@ -104,6 +109,11 @@ export interface PluginRelease {
   listed: boolean;
   /** Its scan line, as verified at install and re-checked against this Volant Code's scan version policy, or null. */
   scan: string | null;
+  /** What the install read of the repository and release, which its card shows; null where it did not, or for a pin not installed here. */
+  owner: string | null;
+  publishedAt: string | null;
+  license: string | null;
+  description: string | null;
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -160,7 +170,7 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
   Array.isArray(value)
     ? value.flatMap((entry) =>
         isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
-          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(entry['included'] === true ? { included: true } : {}), ...pluginRelease(entry['release']) }]
+          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(entry['included'] === true ? { included: true } : {}), ...(typeof entry['description'] === 'string' ? { description: entry['description'] } : {}), ...(iconOf(entry['icon']) === null ? {} : { icon: iconOf(entry['icon'])! }), ...pluginRelease(entry['release']) }]
           : [],
       )
     : [];
@@ -182,9 +192,19 @@ const pluginRelease = (value: unknown): { release?: PluginRelease } =>
           repoId: typeof value['repoId'] === 'number' ? value['repoId'] : 0,
           listed: value['listed'] === true,
           scan: text(value['scan']),
+          owner: text(value['owner']),
+          publishedAt: text(value['publishedAt']),
+          license: text(value['license']),
+          description: text(value['description']),
         },
       }
     : {};
+
+/** An icon as a plugin's manifest gives it, read as data; null for none. */
+const iconOf = (value: unknown): PluginIcon | null => (isObject(value) && (typeof value['codicon'] === 'string' || typeof value['path'] === 'string') ? (value as unknown as PluginIcon) : null);
+
+/** A release's tag and publication time, or null. */
+const latestOf = (value: unknown): { tag: string; publishedAt: string | null } | null => (isObject(value) && typeof value['tag'] === 'string' ? { tag: value['tag'], publishedAt: text(value['publishedAt']) } : null);
 
 function drawnFields(value: unknown): Field[] {
   return Array.isArray(value) ? value.filter((field): field is Field => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && DRAWN_TYPES.includes(String(field['type']))) : [];
@@ -417,6 +437,9 @@ export interface ReleaseInspection {
   plugin: PluginInfo;
   owner: string;
   description: string | null;
+  /** The release's publication time and the repository's license (SPDX ID), which the install record keeps for its card; null where GitHub gives none. */
+  publishedAt: string | null;
+  license: string | null;
   repository: string;
   tag: string;
   commit: string;
@@ -465,6 +488,8 @@ export const PLUGIN_RELEASE_INSPECT: Route<{ repository: string; tag?: string },
           plugin,
           owner: texts[1]!,
           description: text(body['description']),
+          publishedAt: text(body['publishedAt']),
+          license: text(body['license']),
           repository: texts[2]!,
           tag: texts[3]!,
           commit: texts[4]!,
@@ -556,6 +581,10 @@ export interface IndexPlugin {
   repoId: number;
   available: true | string | null;
   reports: { open: number; url: string } | null;
+  /** From status.json, for display: the repository's current owner and license, and its latest release; null where it does not say. */
+  owner: string | null;
+  license: string | null;
+  latest: { tag: string; publishedAt: string | null } | null;
 }
 
 /** Browse: the plugins the plugin index lists, read with the operator's gh; 409 with "Could not read the plugin index." and why. */
@@ -578,6 +607,9 @@ export const PLUGIN_INDEX: Route<Record<string, never>, { plugins: IndexPlugin[]
                     repoId: one['repoId'],
                     available: one['available'] === true ? true : text(one['available']),
                     reports: reportsOf(one['reports']),
+                    owner: text(one['owner']),
+                    license: text(one['license']),
+                    latest: latestOf(one['latest']),
                   },
                 ]
               : [],
@@ -588,4 +620,65 @@ export const PLUGIN_INDEX: Route<Record<string, never>, { plugins: IndexPlugin[]
   access: { localOnly: true, scope: 'page', project: 'machine' },
   // gh reads three files, each in up to 30 s.
   timeoutMs: 60_000,
+};
+
+/**
+ * A repository settings.json's `pluginRepositories` adds to Browse, unlisted, as this environment's gh reads it: its plugin's ID (from its latest
+ * release's zip, null where none was read), its description, owner, license and latest release, and whether it is available here, or why not.
+ */
+export interface AddedPlugin {
+  /** `owner/name`, as settings.json holds it. */
+  repository: string;
+  url: string;
+  id: string | null;
+  description: string | null;
+  owner: string | null;
+  license: string | null;
+  latest: { tag: string; publishedAt: string | null } | null;
+  available: true | string;
+}
+
+const addedPlugins = (body: Record<string, unknown>): { plugins: AddedPlugin[] } | null =>
+  Array.isArray(body['plugins'])
+    ? {
+        plugins: body['plugins'].flatMap((one) =>
+          isObject(one) && typeof one['repository'] === 'string' && typeof one['url'] === 'string' && (one['available'] === true || typeof one['available'] === 'string')
+            ? [{ repository: one['repository'], url: one['url'], id: text(one['id']), description: text(one['description']), owner: text(one['owner']), license: text(one['license']), latest: latestOf(one['latest']), available: one['available'] as true | string }]
+            : [],
+        ),
+      }
+    : null;
+
+/** Browse's added repositories (settings.json's `pluginRepositories`), each read with this environment's gh. */
+export const PLUGIN_REPOSITORIES: Route<Record<string, never>, { plugins: AddedPlugin[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-repositories`,
+  input: { parse: () => ({ value: {} }) },
+  response: object('Expected {plugins}.', addedPlugins),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  // gh reads two answers per repository, each in up to 30 s.
+  timeoutMs: 120_000,
+};
+
+/**
+ * Add from GitHub…: checks that this environment's gh reads repository `owner/name` and that its latest release is a plugin release, then adds it
+ * to settings.json's `pluginRepositories`; it installs nothing. Answers the added repositories, or 409 with why not.
+ */
+export const PLUGIN_REPOSITORY_ADD: Route<{ repository: string }, { plugins: AddedPlugin[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-repository-add`,
+  input: object('Expected {repository}.', (body) => (typeof body['repository'] === 'string' ? { repository: body['repository'] } : null)),
+  response: object('Expected {plugins}.', addedPlugins),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: 120_000,
+};
+
+/** Remove from Browse: takes repository `owner/name` out of settings.json's `pluginRepositories`; an installed copy stays. */
+export const PLUGIN_REPOSITORY_REMOVE: Route<{ repository: string }, { plugins: AddedPlugin[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-repository-remove`,
+  input: object('Expected {repository}.', (body) => (typeof body['repository'] === 'string' ? { repository: body['repository'] } : null)),
+  response: object('Expected {plugins}.', addedPlugins),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: 120_000,
 };

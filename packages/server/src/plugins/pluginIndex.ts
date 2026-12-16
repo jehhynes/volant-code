@@ -22,9 +22,28 @@ export interface IndexEntry {
 /** The index as Browse shows it: the entries, each one's status and reports by ID, or null for a file that could not be read. */
 export interface IndexView {
   entries: IndexEntry[];
-  status: Record<string, { available: true | string; owner: string | null }> | null;
+  status: Record<string, IndexStatus> | null;
   reports: Record<string, { open: number; url: string }> | null;
 }
+
+/** status.json's word on an entry, for display: its availability, its repository's current owner and license, and its latest release. */
+export interface IndexStatus {
+  available: true | string;
+  owner: string | null;
+  license: string | null;
+  latest: { tag: string; publishedAt: string | null } | null;
+}
+
+const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+
+/** An entry of status.json, or null for one Volant Code cannot read. */
+const statusOf = (one: Record<string, unknown>): IndexStatus | null => {
+  const latest = one['latest'];
+
+  return one['available'] === true || typeof one['available'] === 'string'
+    ? { available: one['available'], owner: text(one['owner']), license: text(one['license']), latest: isObject(latest) && typeof latest['tag'] === 'string' ? { tag: latest['tag'], publishedAt: text(latest['publishedAt']) } : null }
+    : null;
+};
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -82,7 +101,7 @@ export class PluginIndex {
 
     const view: IndexView = {
       entries: entries.value,
-      status: 'error' in status ? null : recordOf(status.value, (one) => (one['available'] === true || typeof one['available'] === 'string' ? { available: one['available'], owner: typeof one['owner'] === 'string' ? one['owner'] : null } : null)),
+      status: 'error' in status ? null : recordOf(status.value, statusOf),
       reports: 'error' in reports ? null : recordOf(reports.value, (one) => (Number.isSafeInteger(one['open']) && (one['open'] as number) >= 0 && typeof one['url'] === 'string' && /^https:\/\/github\.com\//.test(one['url']) ? { open: one['open'] as number, url: one['url'] } : null)),
     };
 

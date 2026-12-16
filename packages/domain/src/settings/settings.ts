@@ -219,6 +219,8 @@ export interface PluginEntry {
 export interface Settings {
   /** The plugins the server loads, in the order settings.json names them. */
   plugins: PluginEntry[];
+  /** GitHub repositories, as `owner/name`, that Settings › Plugins › Browse offers beside the plugin index's, unlisted; none when absent. */
+  pluginRepositories?: string[];
   sessions: SessionSettings;
   models: ModelSettings;
   /** Each registered harness's settings, by its ID, as its declaration's fields read them. */
@@ -566,8 +568,9 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'sessions', 'models', 'harnesses', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'pluginRepositories', 'sessions', 'models', 'harnesses', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
+  const pluginRepositories = parsePluginRepositories(read, root['pluginRepositories']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
 
@@ -600,7 +603,7 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
 
   const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, web }, warnings: read.warnings };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, ...(pluginRepositories.length === 0 ? {} : { pluginRepositories }), sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, web }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name, a distinct absolute folder and a project; `owners` takes each one's project by name. */
@@ -1059,6 +1062,27 @@ export function isReleasePin(value: unknown): value is ReleasePin {
  * the file, and `release` the GitHub release it is pinned to; an entry with neither holds only keys, such as an included plugin's. A plugin's
  * problem warns on that plugin and leaves it out, never rejecting the file; so does the list of module paths of earlier builds.
  */
+/** A GitHub repository as Browse names it: `owner/name`. */
+export const REPOSITORY_NAME = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+
+/** `pluginRepositories`: each `owner/name` once; another value is a warning and left out. */
+function parsePluginRepositories(read: Reader, value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) {
+    read.warn('pluginRepositories', 'pluginRepositories must be a list of GitHub repositories, as ["octo/volant-notes"].');
+    return [];
+  }
+
+  const names: string[] = [];
+
+  value.forEach((one: unknown, index) => {
+    if (typeof one !== 'string' || !REPOSITORY_NAME.test(one)) read.warn(`pluginRepositories[${index}]`, 'Each of pluginRepositories names a GitHub repository as owner/name.');
+    else if (!names.some((name) => name.toLowerCase() === one.toLowerCase())) names.push(one);
+  });
+
+  return names;
+}
+
 function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
   if (value === undefined) {
     return [];

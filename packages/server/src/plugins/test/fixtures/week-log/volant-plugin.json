@@ -2,6 +2,7 @@
   "id": "week-log",
   "name": "Week log",
   "version": "1.0.0",
+  "description": "Lists the work items done in the last days, and copies them as a standup.",
   "server": "server.mjs",
   "page": "page.mjs",
   "fields": [{ "key": "days", "label": "Days to show", "type": "integer", "default": 7, "min": 1, "max": 14, "help": "How many days back the log lists done work items." }],

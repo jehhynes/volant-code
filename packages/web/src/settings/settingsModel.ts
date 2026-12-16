@@ -1,5 +1,5 @@
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
-import { type EditorConfig, type Issue, type Json, type JsonObject, type IndexPlugin, type PluginUpdate, clone } from '@volant/shared/routes/settingsRoutes';
+import { type AddedPlugin, type EditorConfig, type Issue, type Json, type JsonObject, type IndexPlugin, type PluginUpdate, type ReleaseInspection, clone } from '@volant/shared/routes/settingsRoutes';
 import { isObject, SEGMENT, withoutEmptyHarnesses } from './fields.js';
 import { ADVANCED } from './pages/advanced.js';
 import { APPEARANCE } from './pages/appearance.js';
@@ -63,8 +63,16 @@ export class EditorState {
   harnessStatus: HarnessesView = NO_HARNESSES();
   /** Each pinned plugin's update check, by ID, read as its page or Settings › Plugins opens. */
   pluginUpdates = new Map<string, PluginUpdate>();
-  /** The plugin index's entries, read as Settings › Plugins or Browse opens on this computer's page; null until read, or where it failed. */
+  /** The plugin index's entries, read as Settings › Plugins opens on this computer's page; null until read, or where it failed, and why. */
   pluginIndex: readonly IndexPlugin[] | null = null;
+  pluginIndexError: string | null = null;
+  /** Browse's added repositories (settings.json's `pluginRepositories`), as this environment's gh reads them; null until read. */
+  pluginAdded: readonly AddedPlugin[] | null = null;
+  pluginAddedError: string | null = null;
+  /** Settings › Plugins' tab and search, kept while its listing pages show, and how its cards lie, kept on this device. */
+  pluginBrowse: { tab: 'installed' | 'browse'; search: string; layout: 'grid' | 'list' } = { tab: 'installed', search: '', layout: 'grid' };
+  /** A listing page's look at its release: the inspection staged for Install…, while it reads, or why it failed. */
+  pluginListing: { key: string; inspection: ReleaseInspection | null; busy: boolean; error: string | null } | null = null;
   /** The name typed and kind chosen on the New source page, empty for the first kind. */
   newSource = { name: '', kind: '' };
 

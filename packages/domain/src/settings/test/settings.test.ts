@@ -121,6 +121,20 @@ describe('parseSettings', () => {
     });
   });
 
+  it("reads Browse's added repositories as owner/name, once each, and warns of anything else", () => {
+    const parsed = (pluginRepositories: unknown) => {
+      const result = parseSettings(JSON.stringify({ pluginRepositories }), HARNESSES);
+
+      return 'settings' in result ? { repositories: result.settings.pluginRepositories, warnings: result.warnings.map((issue) => [issue.path, issue.message]) } : result;
+    };
+
+    expect(parsed(['quietfern/volant-notes', 'QuietFern/Volant-Notes', 'https://github.com/a/b', 7])).toEqual({
+      repositories: ['quietfern/volant-notes'],
+      warnings: [['pluginRepositories[2]', 'Each of pluginRepositories names a GitHub repository as owner/name.'], ['pluginRepositories[3]', 'Each of pluginRepositories names a GitHub repository as owner/name.']],
+    });
+    expect(parsed('quietfern/volant-notes')).toEqual({ repositories: undefined, warnings: [['pluginRepositories', 'pluginRepositories must be a list of GitHub repositories, as ["octo/volant-notes"].']] });
+  });
+
   it("reads off and a release pin, keeps them out of a plugin's own keys, and warns of an off or a pin it cannot read", () => {
     const release = { repository: 'https://github.com/octo/volant-forum', repoId: 7, tag: 'v1.0.0', commit: 'c'.repeat(40), sha256: 'a'.repeat(64) };
     const result = parseSettings(

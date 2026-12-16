@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -19,7 +19,9 @@ import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
-import type { PluginAddAction, PluginBrowseAction, PluginInstallAction } from './pages/plugins.js';
+import type { PluginAddAction, PluginInstallAction, PluginRepositoryAddAction } from './pages/plugins.js';
+import { installedOf, listings } from './pages/plugins.js';
+import { device } from '../shell/deviceStorage.js';
 import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
@@ -43,6 +45,9 @@ export interface SettingsSliceState {
   readonly depth: number;
   readonly rev: number;
 }
+
+/** Settings › Plugins' List or Grid, kept on this device. */
+const PLUGINS_LAYOUT = 'volant.pluginsView';
 
 export interface SettingsDeps {
   /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
@@ -133,7 +138,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, pluginBrowse: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, build: () => deps.machine?.build() ?? null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, pluginRepositoryAdd: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, build: () => deps.machine?.build() ?? null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -385,7 +390,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // While a question is open, the editor behind it takes no focus or clicks.
       for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null || view.pluginInstall !== null || view.pluginBrowse !== null);
+        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null || view.pluginInstall !== null || view.pluginRepositoryAdd !== null);
       }
     }
 
@@ -490,6 +495,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (state === null) {
       state = new EditorState(config, isLocal());
+      state.pluginBrowse = { ...state.pluginBrowse, layout: device.readJson(PLUGINS_LAYOUT) === 'list' ? 'list' : 'grid' };
       state.catalog = () => deps.catalog?.() ?? [];
       state.shownProjects = () => deps.shownProjects?.() ?? [];
       state.listedProject = (key) => deps.listedProject?.(key) ?? null;
@@ -752,6 +758,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
+    // An install's Back returns to the card, page or button it came from: only Set release pin… takes a typed repository.
+    if (action.kind === 'back' && dialog.mode === 'install') {
+      void pluginInstall({ kind: 'close' });
+      return;
+    }
+
     dialog.error = null;
     if (action.kind === 'repository') dialog.repository = action.text;
     if (action.kind === 'tag') dialog.tag = action.text.trim() === '' ? null : action.text.trim();
@@ -799,6 +811,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     dialog.busy = false;
     if ('failed' in answer) {
       dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
+      // The staged release is gone, as when another inspection replaced it: the listing reads it again for the next Install….
+      if (dialog.opener === 'install-listing') listingOpened(true);
       draw();
       return;
     }
@@ -811,39 +825,159 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     await load();
   };
 
-  /** The plugin index as Settings › Plugins or Browse opens on this computer's page; Browse shows why it was not read. */
+  /** The plugin index as Settings › Plugins opens on this computer's page; Browse shows why it was not read. */
   const pluginIndex = async (): Promise<void> => {
     const current = state;
-    const dialog = view.pluginBrowse;
     const answer = await call(deps.post, PLUGIN_INDEX, {});
 
     if (state !== current || current === null) return;
     current.pluginIndex = 'failed' in answer ? null : answer.value.plugins;
-    if (dialog !== null && view.pluginBrowse === dialog) {
-      dialog.busy = false;
-      dialog.plugins = current.pluginIndex;
-      dialog.error = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Could not read the plugin index.') : null;
-    }
+    current.pluginIndexError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Could not read the plugin index.') : null;
+    redraw();
+    listingOpened();
+  };
+
+  /** Browse's added repositories, each read with this environment's gh. */
+  const pluginRepositories = async (): Promise<void> => {
+    const current = state;
+    const read = ++repositoryReads;
+    const answer = await call(deps.post, PLUGIN_REPOSITORIES, {});
+
+    // A read an Add, Remove or later read superseded says nothing.
+    if (state !== current || current === null || read !== repositoryReads) return;
+    current.pluginAdded = 'failed' in answer ? [] : answer.value.plugins;
+    current.pluginAddedError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'The added repositories were not read.') : null;
+    redraw();
+    listingOpened();
+  };
+
+  /**
+   * A listing page's look at its release, as it opens: staged by the server, which keeps one, so Install… confirms what was read; only for a
+   * plugin available and not installed here, once per page opened, and an answer for a page left is dropped.
+   */
+  const listingOpened = (again = false): void => {
+    const current = state;
+    const key = current === null ? null : named(current.page, 'listing:');
+    const listing = key === null ? undefined : listings(current!).find((one) => one.key === key);
+
+    // One whose availability the index did not say is read all the same.
+    if (current === null || !current.local || listing === undefined || typeof listing.available === 'string' || installedOf(current, listing) !== undefined) return;
+    if (!again && current.pluginListing?.key === key) return;
+
+    const opened = { key: key!, inspection: null, busy: true, error: null };
+
+    current.pluginListing = opened;
+    redraw();
+    // The server stages one release at a time, so each inspection waits for the one before, and one for a page left is not sent.
+    inspections = inspections.then(async () => {
+      if (state !== current || current.pluginListing !== opened) return;
+
+      const answer = await call(deps.post, PLUGIN_RELEASE_INSPECT, { repository: listing.repository });
+
+      if (state !== current || current.pluginListing !== opened) return;
+      current.pluginListing = { ...opened, busy: false, ...('failed' in answer ? { error: String(answer.failed.body['error'] ?? 'Volant Code did not read the release.') } : { inspection: answer.value }) };
+      // A confirm open on this listing's refused install takes the release read again.
+      const dialog = view.pluginInstall;
+
+      if (dialog !== null && dialog.opener === 'install-listing' && dialog.found !== null && 'value' in answer) dialog.found = answer.value;
+      redraw();
+    });
+  };
+
+  const keepLayout = (layout: 'grid' | 'list'): void => void device.writeJson(PLUGINS_LAYOUT, layout);
+  /** The listing pages' inspections, one after another; and the count of repository reads, the last of which alone is taken. */
+  let inspections: Promise<void> = Promise.resolve();
+  let repositoryReads = 0;
+
+  /** Settings › Plugins' tab, search and layout; the layout is kept on this device. */
+  const pluginBrowse = (change: Partial<EditorState['pluginBrowse']>): void => {
+    if (state === null) return;
+    state.pluginBrowse = { ...state.pluginBrowse, ...change };
+    if (change.layout !== undefined) keepLayout(change.layout);
     redraw();
   };
 
-  /** Browse: Retry reads the plugin index again; Install… opens Install from GitHub… at the plugin's repository and inspects its latest release. */
-  const pluginBrowse = (action: PluginBrowseAction): void => {
-    const dialog = view.pluginBrowse;
+  /** Add from GitHub…: the repository typed, then Add, which this environment's gh checks before settings.json lists it in Browse. */
+  const pluginRepositoryAdd = async (action: PluginRepositoryAddAction): Promise<void> => {
+    const dialog = view.pluginRepositoryAdd;
+    const current = state;
 
-    if (dialog === null) return;
-    view.pluginBrowse = action.kind === 'retry' ? { ...dialog, busy: true, error: null } : null;
-    if (action.kind === 'install') {
-      view.pluginInstall = { ...installDialog('install', action.repository, null), opener: 'browse-plugins' };
-      void pluginInstall({ kind: 'next' });
+    if (dialog === null || dialog.busy || current === null) return;
+    if (action.kind === 'close') {
+      view.pluginRepositoryAdd = null;
+      draw();
+      focusLater(() => queryRoot.querySelector<HTMLElement>('[data-action="plugin-more"]'));
+      return;
     }
-    if (action.kind === 'retry') void pluginIndex();
+
+    dialog.error = null;
+    if (action.kind === 'repository') dialog.repository = action.text;
+    if (action.kind === 'repository' || dialog.repository.trim() === '') {
+      draw();
+      return;
+    }
+
+    dialog.busy = true;
     draw();
-    if (action.kind === 'close') focusLater(() => queryRoot.querySelector<HTMLElement>('[data-command="browse-plugins"]'));
+
+    // The server writes settings.json, so unsaved changes are saved first.
+    if (current.dirty && !(await save())) {
+      if (view.pluginRepositoryAdd === dialog) {
+        dialog.busy = false;
+        dialog.error = NOT_SAVED;
+        draw();
+      }
+
+      return;
+    }
+
+    repositoryReads++;
+    const answer = await call(deps.post, PLUGIN_REPOSITORY_ADD, { repository: dialog.repository.trim() });
+
+    if (view.pluginRepositoryAdd !== dialog) return;
+    dialog.busy = false;
+    if ('failed' in answer) {
+      dialog.error = String(answer.failed.body['error'] ?? 'The repository was not added.');
+      draw();
+      return;
+    }
+
+    view.pluginRepositoryAdd = null;
+    current.pluginAdded = answer.value.plugins;
+    current.pluginBrowse = { ...current.pluginBrowse, tab: 'browse' };
+    // settings.json changed on disk.
+    await load();
+  };
+
+  /** Remove from Browse: settings.json no longer lists the repository; a copy installed from it stays. */
+  const removeRepository = async (repository: string): Promise<void> => {
+    const current = state;
+
+    if (current === null) return;
+    // The server writes settings.json, so unsaved changes are saved first.
+    if (current.dirty && !(await save())) {
+      current.barErrors = [NOT_SAVED];
+      draw();
+      return;
+    }
+
+    repositoryReads++;
+    const answer = await call(deps.post, PLUGIN_REPOSITORY_REMOVE, { repository });
+
+    if (state !== current || current === null) return;
+    if ('failed' in answer) {
+      current.barErrors = [String(answer.failed.body['error'] ?? 'The repository was not removed.')];
+      draw();
+      return;
+    }
+
+    current.pluginAdded = answer.value.plugins;
+    if (named(current.page, 'listing:') !== null) current.page = 'plugins';
+    await load();
   };
 
   /** Install from GitHub…'s dialog, before its first step. */
-  const installDialog = (mode: 'install' | 'pin', repository: string, tag: string | null, compare: string | null = null): NonNullable<View['pluginInstall']> => ({ mode, repository, tag, compare, found: null, everywhere: false, busy: false, error: null, outcome: null, saves: false, opener: 'install-plugin' });
+  const installDialog = (mode: 'install' | 'pin', repository: string, tag: string | null, compare: string | null = null, opener = mode === 'pin' ? 'set-release-pin' : 'install-here'): NonNullable<View['pluginInstall']> => ({ mode, repository, tag, compare, found: null, everywhere: false, busy: false, error: null, outcome: null, saves: false, opener });
 
   /** The update check of the pinned plugins as Settings › Plugins opens (the server checks at most once a day), or of one plugin as its page opens. */
   const pluginUpdates = async (id?: string): Promise<void> => {
@@ -1227,14 +1361,32 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         view.pluginAdd = { folder: '', found: null, busy: false, error: null };
         draw();
         break;
-      case 'install-plugin':
-        view.pluginInstall = installDialog('install', '', null);
+      case 'add-repository':
+        view.pluginRepositoryAdd = { repository: '', busy: false, error: null };
         draw();
         break;
-      case 'browse-plugins':
-        view.pluginBrowse = { plugins: null, installed: (state!.config.plugins ?? []).flatMap((one) => (one.release?.installed === true ? [one.release.repoId] : [])), busy: true, error: null };
+      case 'retry-index':
+        state!.pluginIndexError = null;
+        state!.pluginAddedError = null;
         void pluginIndex();
+        void pluginRepositories();
+        redraw();
+        break;
+      case 'inspect-listing':
+        listingOpened(true);
+        break;
+      case 'install-listing': {
+        const listing = state!.pluginListing;
+        const inspection = listing !== null && listing.key === pressed.argument ? listing.inspection : null;
+
+        if (inspection === null) break;
+        // The confirm shows the release the page read, staged by the server; Back returns to the page.
+        view.pluginInstall = { ...installDialog('install', inspection.repository, null, null, 'install-listing'), found: inspection, saves: state!.dirty };
         draw();
+        break;
+      }
+      case 'remove-repository':
+        void removeRepository(pressed.argument!);
         break;
       case 'set-release-pin':
         view.pluginInstall = installDialog('pin', '', null);
@@ -1484,11 +1636,20 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     state.page = target;
     view.drill = 'page';
+    // Leaving Settings › Plugins and its listing pages clears its search.
+    if (target !== 'plugins' && named(target, 'listing:') === null) state.pluginBrowse = { ...state.pluginBrowse, search: '' };
+    // A listing page reads its release afresh each time it opens.
+    if (named(target, 'listing:') === null || state.pluginListing?.key !== named(target, 'listing:')) state.pluginListing = null;
+    if (state.local && (target === 'plugins' || named(target, 'listing:') !== null) && (state.pluginIndex === null || target === 'plugins')) {
+      // Browse's plugins, and what the index says of each installed release: no longer listed, unavailable, or reported.
+      void pluginIndex();
+      void pluginRepositories();
+    }
     if (state.local && (target === 'plugins' || target.startsWith('plugin:')) && (state.config.plugins ?? []).some((one) => one.release !== undefined)) {
       void pluginUpdates(named(target, 'plugin:') ?? undefined);
-      // What the plugin index says of each installed release: no longer listed, unavailable, or reported.
-      void pluginIndex();
+      if (target !== 'plugins') void pluginIndex();
     }
+    if (named(target, 'listing:') !== null) listingOpened();
     // The group holding the new page opens, even one the operator closed.
     view.collapsed.clear();
 
@@ -1658,6 +1819,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     pluginAdd: (action) => void pluginAdd(action),
     pluginInstall: (action) => void pluginInstall(action),
     pluginBrowse,
+    pluginRepositoryAdd: (action) => void pluginRepositoryAdd(action),
     pluginOn: (id, on) => {
       const value = state?.value ?? null;
 

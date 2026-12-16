@@ -359,6 +359,8 @@ export interface PageView {
   errors: string[];
   message: string | null;
   sections: SectionView[];
+  /** Its head shows Back on every layout, as a page opened from another and not in the navigation does. */
+  back?: boolean;
 }
 
 const FIX_BY_HAND = 'Fix the file in an editor; the page reads it again when it changes.';

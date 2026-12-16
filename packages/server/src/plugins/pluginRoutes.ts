@@ -3,10 +3,10 @@
 import { lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domain/contract/plugin';
-import { PLUGIN_ID } from '@volant/domain/settings/settings';
+import { PLUGIN_ID, REPOSITORY_NAME } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
-import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_REPOSITORIES, PLUGIN_REPOSITORY_ADD, PLUGIN_REPOSITORY_REMOVE, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
 import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
@@ -90,8 +90,15 @@ function releaseInfo({ pin, installed, source, development, changed }: NonNullab
     repoId,
     listed: installed?.listed === true,
     scan: installed === null ? null : installedScanLine({ id, source, release: installed }),
+    owner: installed?.shown?.owner ?? null,
+    publishedAt: installed?.shown?.publishedAt ?? null,
+    license: installed?.shown?.license ?? null,
+    description: installed?.shown?.description ?? null,
   };
 }
+
+/** A manifest's description and app icon, which a plugin's card shows. */
+const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'icon'> => ({ ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(manifest?.app === undefined ? {} : { icon: manifest.app.icon }) });
 
 /** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */
 const manifestInfo = (manifest: PluginManifest, warnings: readonly string[]): PluginInfo => ({
@@ -102,6 +109,7 @@ const manifestInfo = (manifest: PluginManifest, warnings: readonly string[]): Pl
   adds: addsOf(manifest, null),
   problem: warnings.map(sentence).join(' ') || null,
   fields: manifest.fields ?? [],
+  ...cardOf(manifest),
 });
 
 /** What Settings › Plugins lists of each plugin settings.json names. */
@@ -120,6 +128,7 @@ export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
       adds: addsOf(manifest, plugin.module),
       problem: [...issues, ...[host.error(plugin.id) ?? []].flat()].join(' ') || null,
       fields: manifest?.fields ?? [],
+      ...cardOf(manifest),
     };
   });
 }
@@ -229,7 +238,7 @@ export interface PluginRoutesDeps {
   reload(): Promise<string | null>;
   /** Puts settings.json in force now as a save does, without importing changed modules; answers as `reload`. */
   activate(): Promise<string | null>;
-  releases: Pick<PluginReleases, 'inspect' | 'install' | 'use' | 'updates'>;
+  releases: Pick<PluginReleases, 'inspect' | 'install' | 'use' | 'updates' | 'added'>;
   index: Pick<PluginIndex, 'read'>;
   /** The machine names of the paired environments, which "Also update my other environments" installs on. */
   environments(): string[];
@@ -237,10 +246,46 @@ export interface PluginRoutesDeps {
   includes(id: string): boolean;
   /** Whether included plugin `id` is on in this environment, and turning it on or off (the store's per-environment choice). */
   enabled: { get(id: string): boolean | null; set(id: string, on: boolean | null): void };
+  /** settings.json's `pluginRepositories` as the file holds them, and changing them from the list the file holds as it is written. */
+  repositories: { get(): readonly string[]; set(change: (names: string[]) => string[] | string): Promise<string | null> };
 }
 
-export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate, releases, index, environments, includes, enabled }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate, releases, index, environments, includes, enabled, repositories }: PluginRoutesDeps): RouteHandler[] {
+  const added = async (names: readonly string[]) => ({ plugins: await Promise.all(names.map((name) => releases.added(name))) });
+
   return [
+    handleRoute(PLUGIN_REPOSITORIES, async () => ({ status: 200, body: await added(repositories.get()) })),
+    handleRoute(PLUGIN_REPOSITORY_ADD, async ({ repository }) => {
+      const name = repository.trim().replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '');
+
+      if (!REPOSITORY_NAME.test(name)) return { status: 409, body: { error: 'Type the repository as owner/name, such as octo/volant-notes.' } };
+
+      const has = (names: readonly string[]): boolean => names.some((one) => one.toLowerCase() === name.toLowerCase());
+      const already = `Browse already has ${name}.`;
+      const listing = await index.read();
+
+      if (has(repositories.get())) return { status: 409, body: { error: already } };
+      // A plugin the index lists is installed from its card, as listed, with its scan.
+      if ('value' in listing && listing.value.entries.some((entry) => entry.repository.toLowerCase() === `https://github.com/${name}`.toLowerCase())) {
+        return { status: 409, body: { error: `The plugin index lists ${name}; install it from Browse.` } };
+      }
+
+      const read = await releases.added(name);
+
+      if (read.available !== true) return { status: 409, body: { error: read.available } };
+
+      let next: string[] = [];
+      // Added to the list the file holds as it is written, so a change made meanwhile stays.
+      const failed = await repositories.set((names) => (has(names) ? already : (next = [...names, name])));
+
+      return failed === null ? { status: 200, body: await added(next) } : { status: 409, body: { error: failed } };
+    }),
+    handleRoute(PLUGIN_REPOSITORY_REMOVE, async ({ repository }) => {
+      let next: string[] = [];
+      const failed = await repositories.set((names) => (next = names.filter((one) => one.toLowerCase() !== repository.toLowerCase())));
+
+      return failed === null ? { status: 200, body: await added(next) } : { status: 409, body: { error: failed } };
+    }),
     handleRoute(PLUGIN_ENABLE, async ({ id, on }) => {
       if (!includes(id)) return { status: 409, body: { error: `Volant Code includes no plugin ${id}.` } };
 
@@ -265,7 +310,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
 
       return {
         status: 200,
-        body: { token, plugin, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, scan: shown, reports },
+        body: { token, plugin, owner, description, publishedAt: staged.value.publishedAt, license: staged.value.license, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, scan: shown, reports },
       };
     }),
     handleRoute(PLUGIN_INDEX, async () => {
@@ -278,6 +323,9 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
         ...entry,
         available: status === null ? null : (status[entry.id]?.available ?? null),
         reports: reports === null ? null : (reports[entry.id] ?? null),
+        owner: status?.[entry.id]?.owner ?? null,
+        license: status?.[entry.id]?.license ?? null,
+        latest: status?.[entry.id]?.latest ?? null,
       }));
 
       return { status: 200, body: { plugins: listed } };
