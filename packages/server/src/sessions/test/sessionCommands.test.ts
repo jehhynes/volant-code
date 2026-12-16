@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { registry } from '@volant/shared/registry';
+import type { HarnessKind } from '@volant/domain/contract/harness';
+import { CHILD_COMMANDS } from '@volant/domain/transitions/sessionCommands';
+import type { Store } from '../../db/store.js';
+import { migrated } from '../../test/migrated.js';
+import { storeOwners } from '../../test/owners.js';
+import { SessionCommands } from '../sessionCommands.js';
+
+const stores: Store[] = [];
+
+afterEach(() => {
+  for (const store of stores.splice(0)) store.close();
+});
+
+/**
+ * Session commands over three work items, "Fix the login bug" running Claude session s1, "Review the plan" running Codex session s2 and a done one
+ * with s3, where s1 started child c1 and s2 child c2; each session has a current credential under its launch, by its ID in `credential`.
+ */
+function commanding() {
+  const store = migrated.open();
+
+  stores.push(store);
+  storeOwners(store, [1, 2, 3], { s1: 1, s2: 2, s3: 3 });
+  store.work.updateWorkItem(1, { name: 'Fix the login bug' });
+  store.work.updateWorkItem(2, { name: 'Review the plan' });
+  store.work.updateWorkItem(3, { status: 'done' });
+
+  const child = (id: string, parentId: string) => store.sessions.insertSession({ ...store.sessions.session(parentId)!, id, kind: 'child', parentId, harness: 'codex', state: 'idle', currentAt: undefined as never, currents: undefined as never });
+
+  store.sessions.updateSession('s2', { harness: 'codex' });
+  child('c1', 's1');
+  child('c2', 's2');
+
+  const credential: Record<string, string> = {};
+
+  for (const id of ['s1', 's2', 's3', 'c1', 'c2']) {
+    store.sessions.updateSession(id, { shortId: `short-${id}`, launchId: `L-${id}` });
+    credential[id] = store.credentials.issue(id, `L-${id}`, `L-${id}`)!;
+    store.credentials.promote(id, `L-${id}`);
+  }
+
+  const harnesses = registry<HarnessKind>();
+
+  for (const id of ['claude', 'codex']) harnesses.add(id, { session: () => ({}) } as unknown as HarnessKind);
+
+  const commands = new SessionCommands({
+    sessions: store.sessions,
+    work: store.work,
+    harnesses,
+    credentials: store.credentials,
+    now: () => 0,
+    sleep: async () => {},
+    harnessLabel: (harness) => ({ claude: 'Claude', codex: 'Codex' })[harness] ?? harness,
+  });
+  const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
+
+  return { store, commands, caller };
+}
+
+describe('SessionCommands.list', () => {
+  it("lists each open work item's current session, the caller's marked, then the caller's own children, and no other session's child", async () => {
+    const { commands, caller } = commanding();
+
+    expect(await commands.list(caller('s1'))).toEqual({
+      lines: ['s2 · Codex · running · Review the plan', 's1 · Claude · running · Fix the login bug (you)', 'c1 · Codex · idle · your child session'],
+    });
+  });
+
+  it('leaves out a session that never started', async () => {
+    const { store, commands, caller } = commanding();
+
+    store.sessions.updateSession('s2', { shortId: null });
+    expect(await commands.list(caller('s1'))).toEqual({ lines: ['s1 · Claude · running · Fix the login bug (you)', 'c1 · Codex · idle · your child session'] });
+  });
+
+  it("refuses a caller without its session's current credential, a child session and an unknown session", async () => {
+    const { store, commands, caller } = commanding();
+
+    expect(await commands.list({ ...caller('s1'), credential: null })).toEqual({ refused: expect.stringMatching(/^This shell has no Volant Code credential for session s1, so the command was not run\./) });
+    expect(await commands.list(caller('s1', 's2'))).toEqual({ refused: expect.stringMatching(/^This command carries another session's credential, so it was not run for session s1\./) });
+    expect(await commands.list(caller('c1'))).toEqual({ refused: CHILD_COMMANDS });
+    expect(await commands.list(caller('s9'))).toEqual({ refused: 'Volant Code has no session s9. Use the session ID in your instructions.' });
+
+    // A relaunch makes the earlier credential stale.
+    store.sessions.updateSession('s1', { launchId: 'L-s1-next' });
+    expect(await commands.list(caller('s1'))).toEqual({ refused: expect.stringMatching(/^This command's credential is not session s1's current one, so it was not run\./) });
+  });
+});

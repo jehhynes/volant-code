@@ -118,6 +118,7 @@ import { harnessDefects, harnessModesRefusal, harnessPorts, registerHarnesses } 
 import type { Harnesses } from './sessions/harnessPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
+import { SessionCommands, sessionCommandRoutes } from './sessions/sessionCommands.js';
 import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
@@ -214,6 +215,8 @@ export interface Services {
   sources: SourcesService;
   flow: FlowRunner;
   reports: ReportService;
+  /** The commands sessions run through `server.js session`. */
+  sessionCommands: SessionCommands;
   roster: Roster;
   held: HeldSessions;
   limits: LimitContinue;
@@ -339,6 +342,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -390,6 +394,7 @@ export function composeServices(parts: ServiceParts): Services {
     sources,
     flow,
     reports,
+    sessionCommands,
     roster,
     held,
     limits,
@@ -1039,6 +1044,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     serverLogRoute((lines, name) => readLog(volantFolder, name, lines)),
     ...dictationLogRoutes((line) => log(line), now),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, harnesses: registered }),
+    ...sessionCommandRoutes(services.sessionCommands, activity),
     trayRoute({ pageUrl: () => address.url(), ownAddress: () => remote.ownAddress() }),
   ];
 

@@ -1,5 +1,5 @@
 /** The commands `server.js` runs; any other first word is unknown. */
-export const COMMANDS = ['report', 'holder', 'web', 'restart', 'install', 'start', 'autostart', 'tray', 'config', 'supervise'] as const;
+export const COMMANDS = ['report', 'session', 'holder', 'web', 'restart', 'install', 'start', 'autostart', 'tray', 'config', 'supervise'] as const;
 
 /** The `--name[=value]` flags a serving `server.js` takes. */
 export const SERVE_FLAGS = ['home', 'config', 'stop', 'idle-ms', 'wait-ms', 'idle-release-ms', 'extension-port', 'page-port', 'takeover'] as const;
@@ -12,6 +12,7 @@ With no command, serves in the foreground; --stop stops the running server inste
 
 Commands:
   report <verb> ...                     Reports from a session to the running server; without arguments it lists the verbs
+  session <verb> ...                    Starts and messages sessions from a session; without arguments it lists the verbs
   holder                                Lists or stops held sessions
   web                                   Prints a sign-in link to the web UI
   restart                               Restarts the server onto the installed build

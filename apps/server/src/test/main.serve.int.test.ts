@@ -205,7 +205,7 @@ describe('server entry point', () => {
     expect(ended.stdout).toContain('harnesses: antigravity is not-found');
   });
 
-  it("records a session's report only with its own credential, also after a server-only restart, and refuses others with exit 3", async () => {
+  it("records a session's report and runs its session commands only with its own credential, also after a server-only restart, and refuses others with exit 3", async () => {
     const credential = `vsc_${'A'.repeat(43)}`;
     const own = { VOLANT_SESSION_TOKEN: credential, CLAUDE_CODE_SESSION_ID: 'native-1' };
     const server = startWith({}, '--idle-ms=60000');
@@ -232,6 +232,13 @@ describe('server entry point', () => {
 
     await recorded();
     expect(await startWith(own, 'report', 'stage', 's1', 'Testing').exited).toMatchObject({ code: 0, stdout: 'recorded\n' });
+    // The session's start gave it the ID the page shows, so it lists as started; set now, since the restart's roster read would end it.
+    const started = new DatabaseSync(join(volantFolderOf(home), 'volant.db'));
+
+    started.exec("UPDATE sessions SET shortId = 'native-1' WHERE id = 's1'");
+    started.close();
+    expect(await startWith(own, 'session', 'list', 's1').exited).toMatchObject({ code: 0, stdout: 's1 · Claude · running · One (you)\n' });
+    expect(await startWith({ ...own, VOLANT_SESSION_TOKEN: `vsc_${'B'.repeat(43)}` }, 'session', 'list', 's1').exited).toMatchObject({ code: 3, stderr: expect.stringMatching(/^Refused: This command's credential is not session s1's current one/) });
     // The server log keeps no credential.
     expect(serverLog()).not.toContain(credential);
     await stopAndWait();

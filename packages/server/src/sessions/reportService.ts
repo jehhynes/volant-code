@@ -16,7 +16,7 @@ import { REPORT_CHECK_MS } from '../sources/service.js';
 import type { SourcesService } from '../sources/service.js';
 import type { ReportBody } from '@volant/shared/routes/controlRoutes';
 import type { SessionStarts } from './sessionStarts.js';
-import { sessionOpsOf } from './sessionOps.js';
+import { callerRefused, REPORT_WORDS } from './callerCheck.js';
 import type { CredentialQueries } from '../db/credentials.js';
 import { redactCredentials } from '@volant/domain/reports/credential';
 
@@ -106,7 +106,7 @@ export class ReportService {
 
     // A roster read the harness asks for leaves the report tool's check its own time; checked again before the report is applied, because a
     // roster read can move the session's launch during the checks.
-    const early = await this.callerRefused(sessionId, credential, environment, deadline - REPORT_CHECK_MS - 500);
+    const early = await callerRefused(this.deps, REPORT_WORDS, sessionId, credential, environment, deadline - REPORT_CHECK_MS - 500);
 
     if (early !== null) {
       return refuse(early);
@@ -119,7 +119,7 @@ export class ReportService {
       return refuse(checked.refused);
     }
 
-    const late = await this.callerRefused(sessionId, credential, environment, deadline - 250);
+    const late = await callerRefused(this.deps, REPORT_WORDS, sessionId, credential, environment, deadline - 250);
 
     if (late !== null) {
       return refuse(late);
@@ -150,54 +150,6 @@ export class ReportService {
         void this.recheck(session.id, check.attempt, work.ticket(item.ticketId)!).finally(() => this.rechecks.delete(check.attempt));
       }
     }
-  }
-
-  /**
-   * Why the caller holding `credential`, with the variables `environment` holds, may not report for the session: it must carry the session's
-   * current credential, under the session's current launch, while the session has not ended, and pass its harness's check. A harness check that
-   * asks for a read gets it once, until `until`, and is asked again.
-   */
-  private async callerRefused(sessionId: string, credential: string | null, environment: Readonly<Record<string, string>>, until: number): Promise<string | null> {
-    const session = this.deps.sessions.session(sessionId);
-
-    // An unknown session is the flow's refusal.
-    if (session === null) {
-      return null;
-    }
-
-    const short = sessionId.slice(0, 8);
-    const owner = credential === null ? null : this.deps.credentials.owner(credential);
-
-    if (credential === null) {
-      return `This shell has no Volant Code credential for session ${short}, so the report was not recorded. Ask the operator to stop and resume the session from Volant Code, then report again; if another Codex window or terminal has this session open, close it first.`;
-    }
-
-    if (owner !== null && owner.sessionId !== sessionId) {
-      return `This report carries another session's credential, so it was not recorded for session ${short}. Report only for your own session, with the session ID in your instructions.`;
-    }
-
-    if (owner?.pending === true) {
-      return `Volant Code is still confirming this run of session ${short}, so the report was not recorded. Retry in a few seconds.`;
-    }
-
-    if (owner === null || owner.launchId !== session.launchId) {
-      return `This report's credential is not session ${short}'s current one, so it was not recorded. Ask the operator to close any other window that has this session open, then stop and resume it from Volant Code.`;
-    }
-
-    if (session.state === 'ended') {
-      return `Session ${short} has ended in Volant Code, so the report was not recorded. If you were just resumed, retry in a few seconds; otherwise ask the operator to resume the session.`;
-    }
-
-    const harness = sessionOpsOf(this.deps.harnesses, session).authorizeReport?.(environment) ?? null;
-    const wait = until - this.deps.now();
-
-    if (harness?.reread === undefined || wait <= 0) {
-      return harness?.refused ?? null;
-    }
-
-    await Promise.race([harness.reread().catch(() => undefined), this.deps.sleep(wait)]);
-
-    return this.callerRefused(sessionId, credential, environment, -Infinity);
   }
 
   /** The reads the report tools' checks use. */

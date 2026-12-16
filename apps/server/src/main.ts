@@ -1,5 +1,6 @@
 import { homedir, uptime } from 'node:os';
 import { parseInvocation, USAGE } from './cli.js';
+import { runSession } from './sessionCommand.js';
 import { dirname, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
@@ -129,6 +130,18 @@ async function report(home: string, argv: readonly string[], credential: string 
 
   process.stdout.write('recorded\n');
   return 0;
+}
+
+/** A session command, sent with the session's credential. Exit codes as `report`'s. */
+function session(home: string, argv: readonly string[], credential: string | null): Promise<number> {
+  return runSession(argv, {
+    post: (path, body) => postCommand(home, path, body, REPORT_TIMEOUT_MS),
+    noServer: () => noServer(home),
+    credential,
+    environment: callerEnvironment(),
+    out: (text) => process.stdout.write(text),
+    err: (text) => process.stderr.write(text),
+  });
 }
 
 /** Lists or stops held sessions. Exit codes as `runHolder`'s. */
@@ -679,7 +692,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const bundle = process.argv[1];
 
   const invocation = parseInvocation(argv);
-  // Only a report sends the session's credential; a server, terminal host or daemon started from a session's shell never inherits it.
+  // Only a report or a session command sends the session's credential; a server, terminal host or daemon started from a session's shell never inherits it.
   const credential = process.env[CREDENTIAL_VARIABLE] || null;
 
   delete process.env[CREDENTIAL_VARIABLE];
@@ -701,7 +714,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const home = flag(argv, 'home') || bundleHome(bundle, homedir());
     const rest = argv.slice(1).filter((argument) => argument !== '--home' && !argument.startsWith('--home='));
 
-    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), holder, web, restart, start, autostart, tray, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
+    const commands = { report: (home: string, rest: readonly string[]) => report(home, rest, credential), session: (home: string, rest: readonly string[]) => session(home, rest, credential), holder, web, restart, start, autostart, tray, config, supervise, install: (home: string, rest: readonly string[]) => install(home, rest, bundle) };
 
     return commands[invocation.command](home, rest);
   }

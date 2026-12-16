@@ -125,6 +125,31 @@ export const SESSION_START: ControlRoute<{ nativeSessionId: string }, { followed
   access: token,
 };
 
+/** The caller of a session command: the session it runs as, the credential its shell holds, and the variables its harness reads. */
+export type SessionCaller = { sessionId: string; credential: string | null; environment: CallerEnvironment };
+
+/** A session command's body: its caller and the command's own fields, which `fields` reads; an error when it names no session. */
+function sessionCommand<I>(usage: string, fields: (body: Record<string, unknown>) => I | null): Schema<SessionCaller & I> {
+  return {
+    parse: (body) => {
+      const own = isObject(body) && typeof body['sessionId'] === 'string' && body['sessionId'] !== '' ? fields(body) : null;
+
+      return own === null || !isObject(body)
+        ? { error: usage }
+        : { value: { ...own, sessionId: body['sessionId'] as string, environment: environmentOf(body), credential: typeof body['credential'] === 'string' && body['credential'] !== '' ? body['credential'] : null } };
+    },
+  };
+}
+
+/** `server.js session list`: one line per live session on this environment the caller may message, then the caller's own child sessions; 409 with why not. */
+export const SESSION_LIST: ControlRoute<SessionCaller, { lines: string[] }, 'POST'> = {
+  method: 'POST',
+  path: '/session/list',
+  input: sessionCommand('Expected {sessionId}.', () => ({})),
+  response: objectOf<{ lines: string[] }>({ lines: arrayOf(stringSchema) }),
+  access: token,
+};
+
 const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty }));
 
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */
