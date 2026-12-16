@@ -299,6 +299,7 @@ export const MIGRATIONS: readonly string[] = [
     cause TEXT,
     frozenAt INTEGER,
     deliveredAt INTEGER,
+    messageId TEXT,
     CHECK ((outcome IS NULL) = (frozenAt IS NULL))
   );
   CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;`,
@@ -541,6 +542,7 @@ export const SCHEMA = `
     cause TEXT,
     frozenAt INTEGER,
     deliveredAt INTEGER,
+    messageId TEXT,
     CHECK ((outcome IS NULL) = (frozenAt IS NULL))
   );
   CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;

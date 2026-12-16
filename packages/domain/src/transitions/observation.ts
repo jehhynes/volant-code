@@ -168,7 +168,12 @@ export interface StateRecords {
  * as finished or blocked. A standalone session, an unassigned ticket, a pending approval and a report decide as before.
  */
 function asksInCard({ session, item, approval, questionCard }: StateRecords): boolean {
-  return (session.kind === 'task' || session.kind === 'child') && session.outcome === null && item !== null && item.status === 'running' && item.unassignedAt === null && approval?.state !== 'pending' && item.interactive !== true && questionCard();
+  // A child's card waits on the operator whatever its work item's state, since nothing else answers it.
+  if (session.kind === 'child') {
+    return item !== null && questionCard();
+  }
+
+  return session.kind === 'task' && session.outcome === null && item !== null && item.status === 'running' && item.unassignedAt === null && approval?.state !== 'pending' && item.interactive !== true && questionCard();
 }
 
 /**
@@ -220,7 +225,7 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   }
 
   if (item !== null && current.kind === 'child' && TURN_ENDED.includes(state) && detail !== QUESTION_CARD) {
-    steps.push(...childSettles(records, item));
+    steps.push(...childrenSettled({ item, parent: records.parent ?? null, approval, deferred: records.deferred?.() !== false }));
 
     return { steps, observations };
   }
@@ -271,23 +276,29 @@ export function observeState(records: StateRecords, state: LiveState, given: str
   return { steps, observations };
 }
 
+/** What settles a work item once its children have: its current session, its approval, and whether a child or a result still holds it. */
+export interface ChildrenRecords {
+  item: WorkItem;
+  parent: Session | null;
+  approval: Pick<Approval, 'state'> | null;
+  deferred: boolean;
+}
+
 /**
- * A child's turn end settles its work item as its parent's turn end did not, deferred while the child worked: once the parent's turn has ended
- * with no outcome, no other child is active and no result for the parent is open or waiting. A result usually starts a parent turn instead,
- * whose own end settles; this settles a turn the operator gave the child.
+ * The work item settles as its parent's turn end did not, deferred while a child worked: once the parent's turn has ended, or the idle release
+ * ended it, with no outcome, no child is active and no result for the parent is open or waiting. A result usually starts a parent turn instead,
+ * whose own end settles; this settles after a turn the operator gave the child, a stopped child, or a result that never reached the parent.
  */
-function childSettles(records: StateRecords, item: WorkItem): SessionStep[] {
-  const parent = records.parent ?? null;
-
-  if (parent === null || parent.kind !== 'task' || parent.state !== 'idle' || parent.stateDetail !== null || parent.outcome !== null || waitsOnLimit(parent)) {
+export function childrenSettled({ item, parent, approval, deferred }: ChildrenRecords): SessionStep[] {
+  if (parent === null || parent.kind !== 'task' || (parent.state !== 'idle' && parent.state !== 'ended') || parent.stateDetail !== null || parent.outcome !== null || waitsOnLimit(parent)) {
     return [];
   }
 
-  if (item.status !== 'running' || item.interactive === true || item.unassignedAt !== null || records.deferred?.() !== false) {
+  if (item.status !== 'running' || item.interactive === true || item.unassignedAt !== null || deferred) {
     return [];
   }
 
-  return [returnsToApproval(item, records.approval) ? restoreApproval(item, null) : { type: 'work', item, step: { type: 'end-run', session: parent } }];
+  return [returnsToApproval(item, approval) ? restoreApproval(item, null) : { type: 'work', item, step: { type: 'end-run', session: parent } }];
 }
 
 /**

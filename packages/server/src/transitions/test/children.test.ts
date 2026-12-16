@@ -128,6 +128,37 @@ describe('a work item with a child session settles', () => {
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: boom.' });
   });
 
+  it("once a stop ends its last child after the parent's turn end, or a result that never reached the parent lets it", () => {
+    const { h, parent } = withChild();
+
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    h.act({ type: 'stop', workItemId: 1, sessionId: 'c1' });
+    expect(h.status(1)).toBe('running');
+    h.act({ type: 'stop-succeeded', sessionId: 'c1', reason: 'operator' });
+    expect(h.status(1)).toBe('blocked');
+  });
+
+  it('settles on children-settled once no result for the parent waits', () => {
+    const { h, parent } = withChild('idle');
+
+    h.store.results.openFor('c1', parent, 0, h.now);
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    h.act({ type: 'children-settled', workItemId: 1 });
+    expect(h.status(1)).toBe('running');
+    const result = h.store.results.open('c1')!;
+
+    h.store.results.freeze(result.id, 'done', 'Done.', null, h.now);
+    h.store.results.claim(result.id, h.now);
+    // Its message waits to be typed into the parent.
+    h.store.conversations.addMessage({ id: 'm9', sessionId: parent, workItemId: 1, at: h.now, origin: 'typed', text: 'Result.', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'open', error: null, opId: 'm9', pastedAt: null, fromSession: 'c1' });
+    h.store.results.carriedBy(result.id, 'm9');
+    h.act({ type: 'children-settled', workItemId: 1 });
+    expect(h.status(1)).toBe('running');
+    h.store.conversations.updateMessage('m9', { delivery: 'not-sent' });
+    h.act({ type: 'children-settled', workItemId: 1 });
+    expect(h.status(1)).toBe('blocked');
+  });
+
   it('refuses done from the parent while a child is active, and takes it once it is not', () => {
     const { h, parent } = withChild();
 

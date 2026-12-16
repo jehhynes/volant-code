@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { RESULT_REPLY_CHARS, RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
+import { RESULT_REPLY_BYTES, RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
 import type { Store } from '../../db/store.js';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
@@ -28,6 +28,7 @@ function resulting() {
   const later: Array<() => void> = [];
   const sent: Array<[string, string, string]> = [];
   const notes: Array<[string, string]> = [];
+  const settles: number[] = [];
   /** Why the parent takes no message now; null while it does. */
   const busy: { refused: string | null } = { refused: null };
   const deps: ChildResultsDeps = {
@@ -42,6 +43,7 @@ function resulting() {
     writeFile: (path, text) => void files.set(path, text),
     now: () => clock.now,
     later: (_ms, check) => void later.push(check),
+    settle: (workItemId) => void settles.push(workItemId),
     log: () => {},
   };
   const results = new ChildResults(deps);
@@ -65,7 +67,7 @@ function resulting() {
     settled();
   };
 
-  return { store, results, deps, clock, files, reply, message, turn, settled, answers, sent, notes, busy };
+  return { store, results, deps, clock, files, reply, message, turn, settled, answers, sent, notes, busy, settles };
 }
 
 describe('ChildResults', () => {
@@ -136,14 +138,14 @@ describe('ChildResults', () => {
 
   it('cuts a long reply, writing the whole of it to a file it names, and pushes a failure for a message that never reached the child', () => {
     const { store, results, files, message, sent, answers } = resulting();
-    const long = 'x'.repeat(RESULT_REPLY_CHARS + 10);
+    const long = 'x'.repeat(RESULT_REPLY_BYTES + 10);
 
     results.opened('c1', 's1', null);
     answers(long);
     const path = [...files.keys()][0]!.replaceAll('\\', '/');
     expect(path).toMatch(/^C:\/home\/\.volant\/results\/c1-\d+\.md$/);
     expect([...files.values()]).toEqual([long]);
-    expect(sent[0]![2]).toBe(`${FINISHED}\n${'x'.repeat(RESULT_REPLY_CHARS)}\n\n[The reply is cut here; the whole reply is in ${path}.]`);
+    expect(sent[0]![2]).toBe(`${FINISHED}\n${'x'.repeat(RESULT_REPLY_BYTES)}\n\n[The reply is cut here; the whole reply is in ${path}.]`);
 
     message('m3', 'open', null);
     results.opened('c1', 's1', 'm3');
@@ -213,5 +215,75 @@ describe('ChildResults', () => {
       ['s1', 'The Codex session c1 finished; its result did not reach the Claude session.'],
     ]);
     expect(store.results.undelivered()).toEqual([]);
+  });
+
+  it('cuts a reply by its UTF-8 bytes, never inside a character', () => {
+    const { results, sent, answers } = resulting();
+    // Three bytes each, so the limit falls inside the last character it keeps whole.
+    const long = '漢'.repeat(RESULT_REPLY_BYTES / 3 + 1);
+
+    results.opened('c1', 's1', null);
+    answers(long);
+    expect(sent[0]![2]).toContain(`${FINISHED}\n${'漢'.repeat(Math.floor(RESULT_REPLY_BYTES / 3))}\n\n[The reply is cut here`);
+  });
+
+  it('fails a result whose message a restart left untyped, and opens none for a message already gone', () => {
+    const { store, deps, results, clock, message, sent } = resulting();
+
+    message('m1', 'open', null);
+    results.opened('c1', 's1', 'm1');
+    clock.now += 1_000;
+    new ChildResults(deps).check();
+    expect(sent).toEqual([['c1', 's1', '[from child Codex session c1] failed: The server restarted before it typed the message, so Volant Code did not send it.']]);
+
+    results.opened('c1', 's1', 'gone');
+    expect(store.results.allOpen()).toEqual([]);
+  });
+
+  it("gives no result to a parent whose turn failed, noting it instead, and notes a result's message that never reached the parent, letting the work item settle", () => {
+    const { store, results, answers, sent, notes, settles } = resulting();
+
+    store.sessions.updateSession('s1', { state: 'failed', stateDetail: 'boom' });
+    results.opened('c1', 's1', null);
+    answers('Done.');
+    expect(sent).toEqual([]);
+    expect(notes).toEqual([['s1', 'The Codex session c1 finished; its result did not reach the Claude session.']]);
+
+    store.sessions.updateSession('s1', { state: 'idle', stateDetail: null });
+    results.opened('c1', 's1', null);
+    answers('Again.');
+    expect(sent).toHaveLength(1);
+    expect(store.results.pending('s1')).toBe(false);
+    results.lost({ id: 'm-1', sessionId: 's1', fromSession: 'c1' } as never, 'Session ended.');
+    expect(notes.at(-1)).toEqual(['s1', 'The Codex session c1 finished; its result did not reach the Claude session. Session ended.']);
+    expect(settles).toEqual([1]);
+  });
+
+  it('delivers results in the order they froze when a delivery runs the check again, as the conversation does', () => {
+    const { results, deps, busy, answers, sent } = resulting();
+    const message = deps.message;
+
+    busy.refused = 'Busy.';
+    results.opened('c1', 's1', null);
+    answers('First.');
+    results.opened('c1', 's1', null);
+    answers('Second.');
+    busy.refused = null;
+    // The conversation stores the message, and its change runs the check, before the message joins the input queue.
+    deps.message = (from, to, text) => {
+      results.check();
+      return message(from, to, text);
+    };
+    results.check();
+    expect(sent.map((one) => one[2])).toEqual([`${FINISHED}\nFirst.`, `${FINISHED}\nSecond.`]);
+  });
+
+  it("pushes a stopped result when the parent's stop did not end the child, which then finished", () => {
+    const { results, sent, answers } = resulting();
+
+    results.opened('c1', 's1', null);
+    results.stoppedByParent('c1');
+    answers('Finished anyway.');
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nFinished anyway.`]]);
   });
 });

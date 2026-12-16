@@ -16,7 +16,7 @@ import type { HistoryFact } from '@volant/domain/transitions/facts';
 import { HOLDER_STOPPED, LIMIT_TIMED_OUT, LIMIT_SKIPPED, SETUP_WITHOUT_WORKTREE } from '@volant/domain/transitions/observation';
 import type { FlowView, ObservationEvent } from '@volant/domain/transitions/observation';
 import { isStartEvent } from '@volant/domain/transitions/sessionStart';
-import { applyDoneChecked, applyLimitsDue, applyModeSwitch, applyModelSwitched, applyObservation, applyStart, applyStop, applyStopResult } from '../transitions/observationStore.js';
+import { applyDoneChecked, applyLimitsDue, applyModeSwitch, applyModelSwitched, applyObservation, applyStart, applyStop, applyStopResult, settleAfterChildren } from '../transitions/observationStore.js';
 import type { ObservationContext } from '../transitions/observationStore.js';
 import { SESSION_ENDED_MESSAGE, SESSION_ENDED_WITHOUT_APPROVAL, TURN_ENDED_WITHOUT_APPROVAL } from '../transitions/statusStore.js';
 import { STOPPED } from '@volant/domain/transitions/sessionStop';
@@ -46,7 +46,7 @@ import { redactCredentials } from '@volant/domain/reports/credential';
 import { alwaysLogged, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
 import { applyChangeStart, applyItemSession, applyMarkDone, applyPickSession, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
-import type { ChildStartEvent, SessionMessagedEvent } from '@volant/domain/transitions/sessionCommands';
+import type { ChildStartEvent, ChildrenSettledEvent, SessionMessagedEvent } from '@volant/domain/transitions/sessionCommands';
 
 export const MESSAGES = {
   stopped: STOPPED,
@@ -86,6 +86,7 @@ export type FlowEvent =
   | WorkItemCommandEvent
   | ChildStartEvent
   | SessionMessagedEvent
+  | ChildrenSettledEvent
   | DeleteEvent
   | ApproveEvent
   | StopEvent
@@ -337,6 +338,8 @@ class Flow {
         return this.applied(applyChildStart(store, { ...writes, harnessRefusal: (harness, kind) => context.harnessRefusal(harness, kind) }, event));
       case 'session-messaged':
         return;
+      case 'children-settled':
+        return settleAfterChildren(store, writes, event.workItemId);
       case 'pick-session':
         return this.applied(applyPickSession(store, { ...writes, refusesMessages: (session) => context.refusesMessages?.(session) ?? null }, event));
       case 'conversation-title':

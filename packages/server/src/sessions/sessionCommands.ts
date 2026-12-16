@@ -1,5 +1,6 @@
 import type { Session } from '@volant/domain/model';
 import { shownTitle } from '@volant/domain/model';
+import { waitsOnCard } from '@volant/domain/list/group';
 import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
 import { redactCredentials } from '@volant/domain/reports/credential';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
@@ -263,7 +264,7 @@ export class SessionCommands {
   }
 
   #line(session: Session, title: string, mark: string): string {
-    return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${session.state} · ${title}${mark}`;
+    return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${waitsOnCard(session) ? 'asking the operator' : session.state} · ${title}${mark}`;
   }
 
   /** Why `caller` may not run `verb`: an unknown session, its credential, or its place among its work item's sessions (`callerRefusal`). */

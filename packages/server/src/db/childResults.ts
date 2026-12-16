@@ -15,6 +15,7 @@ const RESULT: Columns<ChildResult> = {
   cause: optionalText,
   frozenAt: optionalNumber,
   deliveredAt: optionalNumber,
+  messageId: optionalText,
 };
 
 function decodeResult(row: StoredRow): ChildResult {
@@ -67,9 +68,32 @@ export class ChildResultQueries {
     return this.#statements.prepared('SELECT * FROM childResults WHERE outcome IS NOT NULL AND deliveredAt IS NULL ORDER BY frozenAt, id').all().map(decodeResult);
   }
 
-  /** Whether a result for the parent is open or waits for delivery, so a child's work for it goes on. */
+  /**
+   * Whether a result for the parent is open, waits for delivery, or its message waits to be typed, so a child's work for it goes on.
+   */
   pending(parentId: string): boolean {
-    return this.#statements.prepared('SELECT 1 FROM childResults WHERE parentId = ? AND deliveredAt IS NULL LIMIT 1').get(parentId) !== undefined;
+    return (
+      this.#statements
+        .prepared("SELECT 1 FROM childResults WHERE parentId = :parent AND (deliveredAt IS NULL OR messageId IN (SELECT id FROM messages WHERE sessionId = :parent AND delivery = 'open')) LIMIT 1")
+        .get({ parent: parentId }) !== undefined
+    );
+  }
+
+  /** Records the message that carries the claimed result to its parent. */
+  carriedBy(id: number, messageId: string): void {
+    this.#statements.prepared('UPDATE childResults SET messageId = ? WHERE id = ?').run(messageId, id);
+  }
+
+  /**
+   * The claimed result the message from `childId` to `parentId` carries: by its ID, or the one claimed whose message is not recorded yet, as
+   * when its delivery fails before the claim records it; null for none.
+   */
+  carried(messageId: string, childId: string, parentId: string): ChildResult | null {
+    const row = this.#statements
+      .prepared('SELECT * FROM childResults WHERE messageId = ? OR (childId = ? AND parentId = ? AND deliveredAt IS NOT NULL AND messageId IS NULL AND outcome IS NOT NULL) ORDER BY messageId IS NULL, id LIMIT 1')
+      .get(messageId, childId, parentId);
+
+    return row === undefined ? null : decodeResult(row);
   }
 
   /** Takes the result for delivery; false when a run took it already. */

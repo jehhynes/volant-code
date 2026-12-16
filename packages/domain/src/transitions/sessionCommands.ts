@@ -31,6 +31,9 @@ export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: 
  * A message session `sessionId` sent to another work item's session (`sent`), or got from one: `other` names that session, such as `Codex
  * session s2`, and `title` its work item. It changes nothing; it records the History entry on its own work item.
  */
+/** A result's message never reached its parent: the work item settles if it waited only on its children. */
+export type ChildrenSettledEvent = { type: 'children-settled'; workItemId: number };
+
 export type SessionMessagedEvent = { type: 'session-messaged'; sessionId: string; sent: boolean; other: string; title: string };
 
 /**

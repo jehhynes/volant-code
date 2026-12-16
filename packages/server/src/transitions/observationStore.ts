@@ -3,7 +3,7 @@ import type { ChildResultQueries } from '../db/childResults.js';
 import { activeChild } from '@volant/domain/list/group';
 import type { LimitReading, Session, WorkItem } from '@volant/domain/model';
 import { itemHarness } from '@volant/domain/transitions/starts';
-import { adoptIdentity, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
+import { adoptIdentity, childrenSettled, idleRelease, LIMIT_SKIPPED, ofLaunch, switchStale, switchStepped, limitAttempted, limitFound, limitTimeout, listedSession, modelSwitched, observeState, SETUP_WITHOUT_WORKTREE, sessionEnded, sessionResumed, sessionResuming, stateObserved, stopWaiting, treeChange, unlisted } from '@volant/domain/transitions/observation';
 import type { ObservedSession } from '@volant/domain/contract/harness';
 import type { FlowView, ObservationEvent, SessionChanges, SessionStep, StateRecords } from '@volant/domain/transitions/observation';
 import { sessionStarted, startFailed, startPending, startUnconfirmed } from '@volant/domain/transitions/sessionStart';
@@ -277,6 +277,11 @@ export function applyObservation(store: ObservationStore, context: ObservationCo
       }
 
       write(store, context, session === null ? [] : sessionEnded({ session, item, approval: item === null ? null : store.work.approval(item.id) }, event, now));
+
+      if (session?.kind === 'child') {
+        settleAfterChildren(store, context, session.workItemId);
+      }
+
       break;
     }
     case 'idle-release':
@@ -396,7 +401,26 @@ export function applyStopResult(store: ObservationStore, context: ObservationCon
   }
 
   write(store, context, outcome.changes);
+
+  if (session?.kind === 'child') {
+    settleAfterChildren(store, context, session.workItemId);
+  }
+
   return null;
+}
+
+/** Settles the work item if its parent's turn end waited only on children that have all ended or finished (`childrenSettled`). */
+export function settleAfterChildren(store: ObservationStore, context: ObservationContext, workItemId: number): void {
+  const item = store.work.workItem(workItemId);
+
+  if (item === null) {
+    return;
+  }
+
+  const sessions = store.sessions.sessionsFor(item.id);
+  const parent = sessions.at(-1) ?? null;
+
+  write(store, context, childrenSettled({ item, parent, approval: store.work.approval(item.id), deferred: activeChild(sessions) !== null || (parent !== null && store.results.pending(parent.id)) }));
 }
 
 /** Applies the server's second read of a ticket whose session reported done. */

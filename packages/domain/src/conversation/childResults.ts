@@ -18,17 +18,19 @@ export interface ChildResult {
   /** The files the child announced as artifacts while the result was open. */
   artifacts: string[];
   outcome: ResultOutcome | null;
-  /** The child's last reply of the span, cut to `RESULT_REPLY_CHARS` with the path of the whole text after it; null with none. */
+  /** The child's last reply of the span, cut to `RESULT_REPLY_BYTES` with the path of the whole text after it; null with none. */
   reply: string | null;
   /** Why a failed or stopped result ended. */
   cause: string | null;
   frozenAt: number | null;
   /** When delivery to the parent took it; once set, no later run delivers it again. */
   deliveredAt: number | null;
+  /** The message that carries it to the parent, once added. */
+  messageId: string | null;
 }
 
-/** How long a result's reply may be before it is cut and the whole text written to a file. */
-export const RESULT_REPLY_CHARS = 16 * 1024;
+/** How many UTF-8 bytes of a result's reply its message carries; a longer one is cut, and the whole text written to a file. */
+export const RESULT_REPLY_BYTES = 16 * 1024;
 
 export const CHILD_STOPPED = 'stopped by the operator';
 

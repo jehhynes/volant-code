@@ -513,6 +513,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     },
     now,
     later: (ms, check) => void setTimeout(check, ms).unref(),
+    settle: (workItemId) => void services.flow.send({ type: 'children-settled', workItemId }),
     log,
   });
 
