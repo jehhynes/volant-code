@@ -283,17 +283,23 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
   const actions = HeaderActionsContext.use();
   const shown = state.scope.earlier === true && state.scope.sessionId === one.sessionId;
   const icon = shown ? stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit) : stateIcon(one.state);
+  const child = one.parentId !== undefined;
 
   return (
     <li role="none" key={one.sessionId}>
       <MenuRow
-        class="conversation-row session-row"
+        class={`conversation-row session-row${child ? ' child-row' : ''}`}
         check="radio"
         checked={shown}
         action="select-session"
         data={{ 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
-        title={`${one.title}, started ${ago(one.startedAt, now)}`}
-        lead={<Codicon {...icon} />}
+        title={`${child ? 'Child session ' : ''}${one.title}, started ${ago(one.startedAt, now)}`}
+        lead={
+          <>
+            {child ? <span class="codicon codicon-type-hierarchy-sub child-mark" data-tip="Child session" aria-label="Child session" role="img"></span> : null}
+            <Codicon {...icon} />
+          </>
+        }
         label={one.title}
         note={ago(one.startedAt, now)}
         onClick={() => {
@@ -305,6 +311,17 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
       </MenuRow>
     </li>
   );
+}
+
+/**
+ * The dropdown's session rows after the current one's: each child session under its parent, the current session's children first, then each
+ * earlier session followed by its own children; a child whose parent is not listed comes last.
+ */
+export function nestedRows(currentId: string | null, sessions: readonly SessionRow[]): SessionRow[] {
+  const childrenOf = (id: string | null) => sessions.filter((one) => one.parentId !== undefined && one.parentId === id);
+  const rows = [...childrenOf(currentId), ...sessions.filter((one) => one.parentId === undefined).flatMap((one) => [one, ...childrenOf(one.sessionId)])];
+
+  return [...rows, ...sessions.filter((one) => !rows.includes(one))];
 }
 
 /** Whether the page's session is this entry's: only while it shows the current one, not an earlier one. */
@@ -375,7 +392,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
             <SessionMark harness={conversationHarness(selected, state)} state={state} />
           </MenuRow>
         </li>
-        {(selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} close={close} />)}
+        {nestedRows(selected.sessionId, selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} close={close} />)}
       </>}
       <Separator />
       <li role="none">
@@ -417,6 +434,19 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
       >
         {pickerMenu}
       </Menu>
+      {/* A child session's way back to the session that started it. */}
+      {state.session?.parent === undefined || selected === null ? null : (
+        <button
+          type="button"
+          class="parent-link"
+          data-action="open-parent"
+          data-tip={`Child of the ${state.session.parent.name}`}
+          onClick={() => (state.session!.parent!.id === selected.sessionId ? actions.open(selected.workItemId) : actions.openSession(selected.workItemId, state.session!.parent!.id))}
+        >
+          <span class="codicon codicon-type-hierarchy-sub" aria-hidden="true"></span>
+          <span>{`Child of the ${state.session.parent.name}`}</span>
+        </button>
+      )}
       <Actions row={state.row ?? null} dot={state.dot ?? null} closeOn={shown} />
       <ConnectionDot dot={state.dot} />
     </header>

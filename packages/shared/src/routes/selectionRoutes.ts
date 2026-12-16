@@ -103,6 +103,8 @@ export interface SessionEntry {
   harness?: string;
   /** When it was the work item's session, oldest first, which bounds the artifacts its timeline shows; left out from an older server. */
   spans?: readonly CurrentSpan[];
+  /** For a child session, its parent's ID; absent for any other. */
+  parentId?: string;
 }
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */

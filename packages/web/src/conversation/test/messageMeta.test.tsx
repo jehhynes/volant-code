@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark } from '../messageMeta.js';
+import { deliveryMark, HoverTime, MetaLine, senderMark, stamped, voiceMark } from '../messageMeta.js';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { html } from '../../test/html.js';
 
@@ -11,6 +11,11 @@ afterEach(() => {
 const at = new Date(2026, 10, 20, 9, 5, 7).getTime();
 
 describe('the message meta line the web page draws', () => {
+  it("labels a message from another session with its sender, and the operator's with nothing", () => {
+    expect(html(senderMark({ fromLabel: 'From the child Codex session c1' } as MessageView)!)).toBe('<span class="sender-mark"><span class="codicon codicon-type-hierarchy-sub" aria-hidden="true"></span><span>From the child Codex session c1</span></span>');
+    expect(senderMark({} as MessageView)).toBeNull();
+  });
+
   it('stamps every timed item with message details on, and otherwise only the first after a day divider', () => {
     expect([stamped(true, true, false), stamped(true, false, true), stamped(true, false, false), stamped(false, true, true)]).toEqual([true, true, false, false]);
   });

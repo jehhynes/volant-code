@@ -66,6 +66,8 @@ export interface SessionView {
   readonly modes: SessionModesView;
   /** The model it runs, or ran, for the composer's chip; absent from an earlier build and for a session its harness switches no model of. */
   readonly model?: SessionModelView;
+  /** For a child session, the session that started it, by ID and as the page names it (`Claude session s1`); absent for any other. */
+  readonly parent?: { readonly id: string; readonly name: string };
 }
 
 /**
@@ -160,6 +162,7 @@ const sessionView = viewOf<SessionView>({
   background: nullOr(objectOf<BackgroundCounts>({ agents: numberSchema, shells: numberSchema, other: numberSchema })),
   activity: absentOr(stringSchema),
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only')),
+  parent: absentOr(objectOf<NonNullable<SessionView['parent']>>({ id: stringSchema, name: stringSchema })),
   modes,
   model: absentOr(
     viewOf<SessionModelView>({

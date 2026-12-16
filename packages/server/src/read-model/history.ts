@@ -327,7 +327,10 @@ class Builder {
   /** `session abc12345`, or `the session` before it has a short ID. */
   sessionName(sessionId: string | null): string {
     const id = this.shortId(sessionId);
-    return id === null ? 'the session' : `session ${id}`;
+    const parentId = sessionId === null ? null : (this.sessions.get(sessionId)?.parentId ?? null);
+    const parent = parentId === null ? null : this.shortId(parentId);
+
+    return id === null ? 'the session' : parent === null ? `session ${id}` : `session ${id}, child of session ${parent}`;
   }
 
   sessionLink(sessionId: string | null): EntryLink[] {

@@ -1,12 +1,24 @@
 import { rendered } from '../../test/rendered.js';
 import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
-import { parseIdleSeconds, parseMemoryBytes, sortHeldRows } from '../heldSessions.js';
+import { nestHeldRows, parseIdleSeconds, parseMemoryBytes, sortHeldRows } from '../heldSessions.js';
 import type { HeldRow } from '../heldSessions.js';
 import { posts, answers, root, start, flush, click, review, hello, header, orphans, listGroup, listRow } from '../../list/test/listHeaderFixtures.js';
 import { scope } from '../../test/pageFixtures.js';
 
 describe('Server sorting helpers', () => {
+  it("moves each child session's row under its parent's, whatever the sort, and keeps a child whose parent is not listed", () => {
+    const base: HeldRow = { session: 's1', item: 'gh 1', workItemId: 1, nativeSessionId: 'n1', cwd: 'D:/a', state: 'idle', idle: '0m', memory: '10 MB', clients: 0, orphan: false, exited: false };
+    const rows: HeldRow[] = [
+      { ...base, session: 'c1', parent: { id: 's1', name: 'session s1' } },
+      { ...base, session: 's2' },
+      { ...base, session: 's1' },
+      { ...base, session: 'c9', parent: { id: 'gone', name: 'session gone' } },
+    ];
+
+    expect(nestHeldRows(rows).map((row) => row.session)).toEqual(['s2', 's1', 'c1', 'c9']);
+  });
+
   it('parses memory sizes in B, KB, MB, GB, TB and returns -1 for missing values', () => {
     expect(parseMemoryBytes('-')).toBe(-1);
     expect(parseMemoryBytes('')).toBe(-1);

@@ -5,7 +5,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyButton } from '../shell/copyButton.js';
-import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark } from './messageMeta.js';
+import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark, senderMark } from './messageMeta.js';
 import { Going, PermissionCardView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
@@ -74,7 +74,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
   // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
-  const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
+  const marks = [senderMark(item), voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>

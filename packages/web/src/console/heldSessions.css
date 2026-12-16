@@ -56,3 +56,13 @@
 .tm-id { max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
 .tm-col-action { text-align: right; width: 1%; }
 .tm-stop { padding: calc(var(--vc-space) * 0.5) calc(var(--vc-space) * 2.5); }
+
+/* A child session's row sits indented under its parent's, after the child mark. */
+.tm-table .child-row .tm-item {
+  padding-left: calc(var(--vc-space) * 5);
+}
+
+.tm-child-mark {
+  margin-right: var(--vc-space);
+  opacity: 0.7;
+}

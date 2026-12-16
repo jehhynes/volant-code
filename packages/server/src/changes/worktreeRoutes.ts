@@ -98,6 +98,7 @@ export class PageWorktrees {
         changed: read[index]?.changed ?? null,
         fresh: polled.has(path) && stamp !== null && stamp !== (seen.get(path) ?? null),
         session: path === scope.sessionFolder && scope.sessionId !== null,
+        ...(scope.childFolders?.[path] === undefined ? {} : { child: scope.childFolders[path] }),
         stamp,
       };
     });

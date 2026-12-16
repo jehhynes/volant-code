@@ -23,6 +23,8 @@ export interface HeldView {
   orphan: boolean;
   /** The process has exited, whatever state the store still holds; Stop is then refused. */
   exited: boolean;
+  /** For a child session, its parent's ID and name (`Claude session s1`); absent for any other. */
+  parent?: { id: string; name: string } | undefined;
 }
 
 const heldId: Schema<{ id: string }> = expecting('Expected {pageKey, id}.', objectOf<{ id: string }>({ id: { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an ID.' }) } }));
@@ -34,7 +36,7 @@ export const HELD_LIST: Route<Record<string, never>, { held: HeldView[] }> = {
   input: { parse: () => ({ value: {} }) },
   response: objectOf<{ held: HeldView[] }>({
     held: arrayOf(
-      objectOf<HeldView>({ session: stringSchema, item: stringSchema, workItemId: absentOr(nullOr(integerSchema)), nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema }),
+      objectOf<HeldView>({ session: stringSchema, item: stringSchema, workItemId: absentOr(nullOr(integerSchema)), nativeSessionId: stringSchema, cwd: stringSchema, state: stringSchema, idle: stringSchema, memory: stringSchema, clients: numberSchema, orphan: booleanSchema, exited: booleanSchema, parent: absentOr(objectOf<{ id: string; name: string }>({ id: stringSchema, name: stringSchema })) }),
     ),
   }),
   access: { localOnly: false, scope: 'page', project: 'machine' },

@@ -42,6 +42,20 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ sessionId: 'c1', fromSession: 's2', delivery: 'sent' }));
   });
 
+  it('labels each message by its sender: a parent, a child and another work item\'s session', async () => {
+    const { service, store, open } = setupSend();
+    const { frames } = open(2);
+
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    service.sessionMessage('c1', 's2', '[from child Claude session c1] finished:\nDone.');
+    service.sessionMessage('s3', 's2', FROM);
+    await settled(() =>
+      expect(frames.filter((frame) => frame.type === 'message').map((frame) => (frame as unknown as { message: { fromLabel?: string } }).message.fromLabel)).toEqual(
+        expect.arrayContaining([expect.stringMatching(/^From the child \S+ session \S+$/), expect.stringMatching(/^From the \S+ session \S+ · /)]),
+      ),
+    );
+  });
+
   it("fails its child's result when it never reaches the child, and has the results checked as the child's conversation changes", async () => {
     const lost: Array<[string, string]> = [];
     let checks = 0;

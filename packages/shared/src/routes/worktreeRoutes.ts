@@ -26,6 +26,8 @@ export interface WorktreeRow {
   readonly fresh: boolean;
   /** The current session's folder, which is not one of the ticket's worktrees. */
   readonly session: boolean;
+  /** For a child session's own worktree, the child's name, such as `c1`; absent for any other. */
+  readonly child?: string;
   /** HEAD and the changes as git last showed them, which `worktree-seen` names; null before git answered. */
   readonly stamp: string | null;
 }
@@ -49,6 +51,7 @@ const worktreeRow = viewOf<WorktreeRow>({
   changed: nullOr(numberSchema),
   fresh: booleanSchema,
   session: booleanSchema,
+  child: absentOr(stringSchema),
   stamp: nullOr(text),
 });
 

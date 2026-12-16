@@ -333,9 +333,11 @@ function itemFacts(item: WorkItemView): Pick<PageRow, 'branch' | 'model' | 'effo
 function heldRow(snapshot: Snapshot, one: HeldSession, now: number): HeldRow {
   const { item, nativeSessionId, idle, memory } = heldTexts(one, now);
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
+  const parentId = owner?.sessions.find((session) => session.id === one.session)?.parentId ?? null;
+  const parent = parentId === null ? undefined : owner?.sessions.find((session) => session.id === parentId);
 
   // The page names the work item by its key and title; `server.js holder list` keeps the key alone.
-  return { session: one.session, item: owner === undefined ? item : `${item} · ${shownTitle(owner, owner.ticket)}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null };
+  return { session: one.session, item: owner === undefined ? item : `${item} · ${shownTitle(owner, owner.ticket)}`, workItemId: one.workItemId, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, ...(parent === undefined ? {} : { parent: { id: parent.id, name: `session ${parent.shortId ?? parent.id}` } }) };
 }
 
 export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {

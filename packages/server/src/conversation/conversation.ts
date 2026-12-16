@@ -567,7 +567,8 @@ export class ConversationService {
     // Whether the harness reads context at all, asked of its adapter even where an ended session takes no message, so an ended session that
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
-    const view = { ...sessionView(session, shown, true, interactive), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
+    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#name(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -1662,8 +1663,31 @@ export class ConversationService {
   /** A message as the windows show it, with its hold while it waits. */
   #messageView(message: ConversationMessage): MessageView {
     const hold = this.#holds.get(message.id);
+    const from = message.fromSession === undefined ? null : this.deps.sessions.session(message.fromSession);
 
-    return { ...itemView({ type: 'message', ...message }), ...(hold === undefined ? {} : { hold }) };
+    return { ...itemView({ type: 'message', ...message }), ...(hold === undefined ? {} : { hold }), ...(from === null ? {} : { fromLabel: this.#fromLabel(from, message.sessionId) }) };
+  }
+
+  /** A session's name as the page gives it, such as `Claude session s1`. */
+  #name(session: Session): string {
+    return `${this.deps.models?.(session.harness).label ?? session.harness} session ${session.shortId ?? session.id}`;
+  }
+
+  /**
+   * Who sent a message from a session, as its label reads: `From the child Codex session c1` for a child's result, `From the Claude session s1`
+   * for a parent's message, and with the sender's work item's title for a message from another work item.
+   */
+  #fromLabel(from: Session, to: string): string {
+    if (from.parentId === to) return `From the child ${this.#name(from)}`;
+
+    const recipient = this.deps.sessions.session(to);
+
+    if (recipient?.parentId === from.id || recipient?.workItemId === from.workItemId) return `From the ${this.#name(from)}`;
+
+    const item = this.deps.work.workItem(from.workItemId);
+    const ticket = item === null ? null : this.deps.work.ticket(item.ticketId);
+
+    return `From the ${this.#name(from)}${item === null || ticket === null ? '' : ` · ${shownTitle(item, ticket)}`}`;
   }
 
   /**
@@ -1899,7 +1923,7 @@ const SLASH_COMMAND = /^\/[\w:.-]+(?: [^\n]*)?$/;
 function sessionEntry(session: Session, title: string, shown: HarnessSessionView): SessionEntry {
   const view = sessionView(session, shown, false);
 
-  return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, harness: session.harness };
+  return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, harness: session.harness, ...(session.parentId == null ? {} : { parentId: session.parentId }) };
 }
 
 /** The real path of the file an artifact tag names, or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */

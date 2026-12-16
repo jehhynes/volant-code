@@ -113,6 +113,14 @@ export function sortHeldRows(rows: readonly HeldRow[], column: SortColumn, direc
   });
 }
 
+/** The rows in their order, each child session's row moved under its parent's row when that is listed. */
+export function nestHeldRows(rows: readonly HeldRow[]): HeldRow[] {
+  const listed = new Set(rows.map((row) => row.session));
+  const childrenOf = (id: string) => rows.filter((row) => row.parent?.id === id);
+
+  return rows.filter((row) => row.parent === undefined || !listed.has(row.parent.id)).flatMap((row) => [row, ...childrenOf(row.session)]);
+}
+
 /** Lifecycle callbacks when Server opens or closes. */
 export interface HeldHooks {
   onOpen?: () => void;
@@ -318,7 +326,7 @@ export function TaskManagerPane({ held, load = null, fetch: read, onOpenWorkItem
     setSort((current) => (current !== null && current.column === column ? { column, direction: current.direction === 'asc' ? 'desc' : 'asc' } : { column, direction: 'asc' }));
   };
 
-  const rows = state.rows === null ? null : sort === null ? state.rows : sortHeldRows(state.rows, sort.column, sort.direction);
+  const rows = state.rows === null ? null : nestHeldRows(sort === null ? state.rows : sortHeldRows(state.rows, sort.column, sort.direction));
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && stopping !== null && !event.defaultPrevented) {
@@ -422,8 +430,9 @@ export function TaskManagerPane({ held, load = null, fetch: read, onOpenWorkItem
                 </thead>
                 <tbody>
                   {rows.map((row) => (
-                    <tr class="held-row" key={row.session} data-session={row.session}>
-                      <td class="tm-item" data-tip={row.item}>
+                    <tr class={`held-row${row.parent === undefined ? '' : ' child-row'}`} key={row.session} data-session={row.session}>
+                      <td class="tm-item" data-tip={row.parent === undefined ? row.item : `${row.item} · Child of ${row.parent.name}`}>
+                        {row.parent === undefined ? null : <span class="codicon codicon-type-hierarchy-sub tm-child-mark" role="img" aria-label={`Child of ${row.parent.name}`}></span>}
                         {row.workItemId != null ? (
                           <button type="button" class="tm-item-link" data-action="task-manager-open-item" data-work-item={String(row.workItemId)} data-tip={row.item} onClick={() => onOpenWorkItem(row.workItemId!)}>
                             <WorkItemIcon class="tm-item-icon" />

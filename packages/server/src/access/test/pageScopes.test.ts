@@ -182,12 +182,12 @@ describe('the select route', () => {
 describe("a page's worktrees", () => {
   /** A page on work item 1 of ticket 5 whose stored worktrees, pick, current session's folder and existing folders the test sets. */
   function page() {
-    const now = { stored: [] as string[], pick: null as string | null, cwd: 'D:/main', folders: new Set<string>() };
+    const now = { stored: [] as string[], pick: null as string | null, cwd: 'D:/main', folders: new Set<string>(), children: [] as Array<{ id: string; cwd: string; shortId: string; parentId: string }> };
     const scopes = new PageScopes({
       store: {
         workItem: (id) => (id === 1 ? { id, ticketId: 5, status: 'running' } : null),
         ticket: () => ({ title: 'Issue', repoRoot: '' }),
-        sessionsFor: () => [{ id: 's1', cwd: now.cwd }],
+        sessionsFor: () => [...now.children, { id: 's1', cwd: now.cwd }],
         worktreesFor: (ticketId) => (ticketId === 5 ? now.stored.map((path) => ({ path })) : []),
         worktreePick: () => now.pick,
       },
@@ -217,6 +217,18 @@ describe("a page's worktrees", () => {
     scopes.update({ workItems: [] } as never);
     expect(scopes.scope('p1')!.worktrees).toEqual(['D:/wt/b', 'D:/wt/a']);
     expect(scopes.scope('p1')!.sessionFolder).toBeUndefined();
+  });
+
+  it("lists a child session's own worktree last under the child's name, and not a child that runs in its parent's folder", () => {
+    const { now, scopes } = page();
+
+    now.children = [
+      { id: 'c1', cwd: 'D:/main.worktrees/c-1', shortId: 'c1short', parentId: 's1' },
+      { id: 'c2', cwd: 'D:/main', shortId: 'c2short', parentId: 's1' },
+    ];
+    now.folders = new Set(['D:/main.worktrees/c-1']);
+    scopes.update({ workItems: [] } as never);
+    expect(scopes.scope('p1')).toMatchObject({ worktrees: ['D:/main', 'D:/main.worktrees/c-1'], childFolders: { 'D:/main.worktrees/c-1': 'c1short' } });
   });
 
   it('carries the pick while it is listed, and picked() moves every page on the work item without a new scope generation', () => {

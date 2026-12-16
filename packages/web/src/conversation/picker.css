@@ -34,3 +34,31 @@ button.picker > .codicon-chevron-down { order: 2; }
 /* The dropdown grows to show its titles whole, up to 720 px, and as placed (`placeMenus`) no wider than the room to the viewport's edge. */
 .menu.conversation-menu { max-width: 720px; }
 /* A conversation's earlier sessions sit under its row, with their state codicon and harness mark in the same columns and their titles at the same edge. */
+
+/* A child session's row sits indented under its parent's, after the child mark. */
+.conversation-menu .child-row {
+  padding-left: calc(var(--vc-space) * 5);
+}
+
+.conversation-menu .child-mark {
+  margin-right: var(--vc-space);
+  opacity: 0.7;
+}
+
+/* A child session's link to its parent, beside the dropdown. */
+.header .parent-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vc-space);
+  min-width: 0;
+  max-width: 30%;
+  border: none;
+  background: none;
+  color: var(--vc-link);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+}
+

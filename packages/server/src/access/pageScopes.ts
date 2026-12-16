@@ -224,6 +224,8 @@ export interface PageScope {
   worktrees: readonly string[];
   /** `cwd` when it ends `worktrees` as the session's own folder rather than one of the ticket's worktrees; left out otherwise. */
   sessionFolder?: string;
+  /** The child sessions' own folders that end `worktrees`, each with the child it names; left out with none. */
+  childFolders?: Readonly<Record<string, string>>;
   /** How many worktrees the ticket lists, whose folders exist or not; left out with none. */
   linked?: number;
   /** The worktree the operator picked for the work item, as `worktrees` spells it, while it is listed; left out while the tabs follow the newest. */
@@ -253,7 +255,7 @@ export interface PageScopesDeps {
   store: {
     workItem(id: number): Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'name'> | null;
     ticket(id: number): { title: string; repoRoot: string } | null;
-    sessionsFor(workItemId: number): Array<Pick<Session, 'id' | 'cwd'>>;
+    sessionsFor(workItemId: number): Array<Pick<Session, 'id' | 'cwd'> & { shortId?: string | null | undefined; parentId?: string | null | undefined }>;
     /** The ticket's worktrees, newest report first, whether or not their folders exist. */
     worktreesFor(ticketId: number): Array<{ path: string }>;
     /** The worktree the operator picked for the work item (`worktreeViews`), or null. */
@@ -282,6 +284,8 @@ interface Page {
   /** An earlier session of the selected work item the page shows instead of the current one; null shows the current one. */
   pinned: string | null;
   cwd: string | null;
+  /** The folders of the work item's child sessions with the child each names, as `session start --worktree` made them. */
+  children: ReadonlyArray<{ path: string; child: string }>;
   /** The sign-in the page's stream was opened with, which holds the key for its operations; null on this computer without one. */
   signIn: string | null;
   /** The projects the page chose (`page-projects`), whole, as it sent them; null before it chose, when it shows the first project. */
@@ -303,7 +307,7 @@ export class PageScopes implements ScopeSource {
   openPage(signIn: string | null = null): string {
     const key = this.deps.newKey?.() ?? randomBytes(24).toString('hex');
 
-    this.#pages.set(key, { key, title: '', folder: null, stored: [], pick: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, signIn, projects: null });
+    this.#pages.set(key, { key, title: '', folder: null, stored: [], pick: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, children: [], signIn, projects: null });
     return key;
   }
 
@@ -498,6 +502,7 @@ export class PageScopes implements ScopeSource {
     page.pinned = pinned?.id ?? null;
     page.sessionId = shown?.id ?? null;
     page.cwd = page.selected === null ? null : (latest?.cwd ?? page.folder);
+    page.children = sessions.filter((one) => one.parentId != null && one.cwd !== '').map((one) => ({ path: one.cwd, child: one.shortId ?? one.id }));
   }
 
   /**
@@ -517,7 +522,10 @@ export class PageScopes implements ScopeSource {
     const cwd = page.cwd;
     // A session in one of the ticket's worktrees is that row, listed while its folder exists and not again as the session's folder.
     const sessionFolder = cwd === null || cwd === '' || page.stored.some((path) => same(path) === same(cwd)) ? undefined : cwd;
-    const worktrees = sessionFolder === undefined ? live : [...live, sessionFolder];
+    const base = sessionFolder === undefined ? live : [...live, sessionFolder];
+    // A child's own worktree, which no other session starts in, is listed last under the child's name.
+    const childFolders = page.children.filter((one) => exists(one.path) && !base.some((path) => same(path) === same(one.path)));
+    const worktrees = [...base, ...childFolders.map((one) => one.path).filter((path, index, all) => all.findIndex((other) => same(other) === same(path)) === index)];
     const pick = page.pick === null ? undefined : worktrees.find((path) => same(path) === same(page.pick!));
 
     return {
@@ -530,6 +538,7 @@ export class PageScopes implements ScopeSource {
       cwd,
       worktrees,
       ...(sessionFolder === undefined ? {} : { sessionFolder }),
+      ...(childFolders.length === 0 ? {} : { childFolders: Object.fromEntries(childFolders.map((one) => [one.path, one.child])) }),
       ...(pick === undefined ? {} : { pick }),
       ...(page.stored.length === 0 ? {} : { linked: page.stored.length }),
       sessionId: page.sessionId,
