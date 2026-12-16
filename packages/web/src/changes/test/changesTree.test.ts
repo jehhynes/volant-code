@@ -605,9 +605,8 @@ describe('the Changes tree', () => {
     expect(localStorage.getItem('volant.diffLayoutChoice')).toBe('stacked');
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-    await rendered();
+    // A check row leaves the menu open.
+    expect(fixture.root.querySelector('.changes-more-menu')).not.toBeNull();
     expect(fixture.root.querySelector('[data-action="changes-whitespace"]')!.getAttribute('aria-checked')).toBe('true');
   });
 
@@ -649,7 +648,8 @@ describe('the Changes tree', () => {
     await rendered();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click());
     await rendered();
-    expect(fixture.root.querySelector('.changes-more-menu')).toBeNull();
+    expect(fixture.root.querySelector('.changes-more-menu')).not.toBeNull();
+    expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-checked')).toBe('true');
     expect(localStorage.getItem('volant.commitDate')).toBe('committed');
     expect(fixture.rows().find(([label]) => label === 'query the match pool by exact distance')![1]).toBe('1 h ago');
     expect(fixture.row('query the match pool by exact distance').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C3}\nquery the match pool by exact distance\nCommitted ${at(NOW - 3600)} · Authored ${at(NOW - 3 * 3600)}`);
@@ -658,11 +658,11 @@ describe('the Changes tree', () => {
     expect(compareSub('query the match pool by exact distance')).toBe('3333333 · 1 h ago');
     act(() => void fixture.root.querySelector<HTMLElement>('.changes-bar .compare-menu input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await rendered();
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-    await rendered();
+    if (fixture.root.querySelector('.changes-more-menu') === null) {
+      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+      await rendered();
+    }
     expect(fixture.root.querySelector('[data-action="changes-commit-date"]')!.getAttribute('aria-checked')).toBe('true');
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-    await rendered();
 
     // A stacked base's commit follows the choice too.
     fixture.row('200-match-table').querySelector<HTMLElement>('.tree-row')!.click();
@@ -670,9 +670,8 @@ describe('the Changes tree', () => {
     expect(fixture.rows().find(([label]) => label === 'add match table')![1]).toBe('3 h ago');
     expect(fixture.row('add match table').querySelector('.tree-row')!.getAttribute('data-tip')).toBe(`${C1}\nadd match table\nCommitted ${at(NOW - 3 * 3600)} · Authored ${at(NOW - 5 * 3600)}`);
 
-    // Unchecked, author dates again.
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-    await rendered();
+    // Unchecked, author dates again, from the menu still open.
+    expect(fixture.root.querySelector('.changes-more-menu')).not.toBeNull();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-commit-date"]')!.click());
     await rendered();
     expect(localStorage.getItem('volant.commitDate')).toBe('authored');
@@ -726,8 +725,11 @@ describe('the Changes tree', () => {
     await fixture.flush();
 
     const choose = async (action: string) => {
-      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-      await rendered();
+      // A check row leaves the menu open, so it opens only while closed.
+      if (fixture.root.querySelector('.changes-more-menu') === null) {
+        act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+        await rendered();
+      }
       act(() => fixture.root.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click());
       await rendered();
       await fixture.flush();
@@ -755,16 +757,12 @@ describe('the Changes tree', () => {
     await rendered();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click());
     await rendered();
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-    await rendered();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-blank-lines"]')!.click());
     await rendered();
     await fixture.flush();
     fixture.collapses.length = 0;
     same = false;
     fixture.changesAnswers.push({ ...LIST, rows: [{ ...LIST.rows[0]!, hash: 'h-pool-2' }] });
-    act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-    await rendered();
     act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click());
     await rendered();
     await fixture.flush();
@@ -777,8 +775,10 @@ describe('the Changes tree', () => {
     const poolReads = () => fixture.gets.filter((url) => url.startsWith('/v1/conversation/diff') && url.includes('pool.ts')).length;
     const refresh = async (hash: string) => {
       fixture.changesAnswers.push({ ...LIST, rows: [LIST.rows[0]!, { ...other, hash }] });
-      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-      await rendered();
+      if (fixture.root.querySelector('.changes-more-menu') === null) {
+        act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+        await rendered();
+      }
       act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click());
       await rendered();
       await fixture.flush();
@@ -813,8 +813,10 @@ describe('the Changes tree', () => {
     await fixture.flush();
 
     const menu = async () => {
-      act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
-      await rendered();
+      if (fixture.root.querySelector('.changes-more-menu') === null) {
+        act(() => fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click());
+        await rendered();
+      }
       return fixture.root.querySelector<HTMLElement>('[data-action="changes-moves"]')!;
     };
 

@@ -96,7 +96,8 @@ export function RepositoryFileHead({ file, list, rootPath, quoteSelected, extra,
   const row = (action: string, icon: string, label: string, run: (event: MouseEvent) => void, close: () => void, pressed?: boolean, phone?: boolean) => (
     <MenuRow check={pressed === undefined ? undefined : 'box'} checked={pressed} icon={pressed === undefined ? icon : undefined} label={label} action={action} data={{ 'data-phone': phone === true ? '' : undefined }} onClick={(event) => {
       run(event);
-      close();
+      // A check row toggles its setting and leaves the menu open (operator decision 2026-12-15).
+      if (pressed === undefined) close();
     }} />
   );
 

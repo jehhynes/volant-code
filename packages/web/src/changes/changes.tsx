@@ -456,7 +456,7 @@ function GroupBy({ intents, close }: { intents: NonNullable<BarTree['intents']>;
  */
 function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesView; wrapped: boolean; tree: BarTree; empty: boolean; close: () => void }): VNode {
   const handlers = ChangesBarHandlersContext.use();
-  // Refresh, the Compare choices and the commit dates close the menu; the rest leave it open to choose again.
+  // Refresh closes the menu; a check box or radio row leaves it open to choose again, as every menu's do (operator decision 2026-12-15).
   const then = (act: () => void) => () => {
     close();
     act();
@@ -482,10 +482,10 @@ function MoreMenu({ changes, wrapped, tree, empty, close }: { changes: ChangesVi
       {layout('split', 'Split')}
       {layout('stacked', 'Stacked')}
       <div class="menu-heading">Compare</div>
-      {check('changes-whitespace', then(handlers.whitespace), 'Ignore whitespace', changes.ignoreSpace, parted)}
-      {check('changes-blank-lines', then(handlers.blankLines), 'Ignore blank lines', changes.ignoreBlank, parted)}
-      <MenuRow check="box" checked={changes.markMoves} action="changes-moves" label="Mark moved code" note={changes.movesLarge ? 'Not marked: change too large' : undefined} title={changes.movesLarge ? 'Moves not marked: change too large' : undefined} onClick={then(handlers.moves)} />
-      {check('changes-commit-date', then(handlers.commitDate), 'Show commit dates as committed', tree.useCommitterDate === true, undefined, 'Unchecked, commits show their author dates, which a rebase or amend keeps')}
+      {check('changes-whitespace', handlers.whitespace, 'Ignore whitespace', changes.ignoreSpace, parted)}
+      {check('changes-blank-lines', handlers.blankLines, 'Ignore blank lines', changes.ignoreBlank, parted)}
+      <MenuRow check="box" checked={changes.markMoves} action="changes-moves" label="Mark moved code" note={changes.movesLarge ? 'Not marked: change too large' : undefined} title={changes.movesLarge ? 'Moves not marked: change too large' : undefined} onClick={handlers.moves} />
+      {check('changes-commit-date', handlers.commitDate, 'Show commit dates as committed', tree.useCommitterDate === true, undefined, 'Unchecked, commits show their author dates, which a rebase or amend keeps')}
       <div class="menu-separator" role="separator"></div>
       <MenuRow action="changes-refresh" title="The list reads itself again when the worktree's files change" disabled={changes.loading} icon={`refresh${changes.loading ? ' codicon-modifier-spin' : ''}`} label="Refresh" onClick={then(handlers.refresh)} />
     </div>

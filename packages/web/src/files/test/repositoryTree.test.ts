@@ -506,16 +506,15 @@ describe('the repository tree', () => {
     expect(bar().querySelector('.file-tools [data-action="file-source"]')!.getAttribute('aria-pressed')).toBe('true');
 
     // Its code wraps from there too, and the row says whether it does.
-    const wrapRow = async () => {
-      act(() => bar().querySelector<HTMLElement>('[data-action="file-more"]')!.click());
-      await rendered();
-      return bar().querySelector<HTMLElement>('.file-more-menu [data-action="changes-wrap"]')!;
-    };
-    const before = (await wrapRow()).getAttribute('aria-checked');
-
-    act(() => bar().querySelector<HTMLElement>('.file-more-menu [data-action="changes-wrap"]')!.click());
+    const wrapRow = () => bar().querySelector<HTMLElement>('.file-more-menu [data-action="changes-wrap"]')!;
+    act(() => bar().querySelector<HTMLElement>('[data-action="file-more"]')!.click());
     await rendered();
-    expect((await wrapRow()).getAttribute('aria-checked')).toBe(before === 'true' ? 'false' : 'true');
+    const before = wrapRow().getAttribute('aria-checked');
+
+    act(() => wrapRow().click());
+    await rendered();
+    // Toggling a check row leaves the menu open.
+    expect(wrapRow().getAttribute('aria-checked')).toBe(before === 'true' ? 'false' : 'true');
   });
 
   it('shows the pinned Files tree with no flyout on a wide page', async () => {
