@@ -278,7 +278,7 @@ describe('a page that reaches two environments', () => {
     });
 
     it('chooses the environment in the Environment chip, reads its harnesses, and sends the model choice to one that takes it', async () => {
-      const shown = (id: string, harness: string, label: string) => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
+      const shown = (id: string, harness: string, label: string) => ({ harness, id, label, coding: null, efforts: ['low', 'high'], defaultEffort: 'high', speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
       const claude = { id: 'claude', label: 'Claude', icon: 'claude' };
       const lists = (codex: boolean) => ({
         defaultHarness: 'claude',
@@ -288,7 +288,8 @@ describe('a page that reaches two environments', () => {
         // The laptop's Claude switches modes.
         modes: codex ? {} : { claude: { default: 'terminal' } },
         lists: { claude: { providers: [], models: [shown('opus-9', 'claude', 'Opus 9')] }, ...(codex ? { codex: { providers: [], models: [shown('gpt-9', 'codex', 'GPT 9')] } } : {}) },
-        defaults: {},
+        // The laptop's Settings run Claude at low effort, which the chip shows under a model picked there.
+        defaults: codex ? {} : { claude: { harness: 'claude', effort: 'low' } },
         ...(codex ? {} : { unavailable: { codex: 'Codex was not found.' } }),
       });
 
@@ -333,7 +334,8 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
       await click('#composer .send');
       await vi.waitFor(() => expect(starts()).toHaveLength(1));
-      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' } } });
+      // At the effort the chip shows, so the laptop's playbook Run as, which this page does not read, fills in none.
+      expect(starts()[0]!.body).toMatchObject({ playbook: null, model: { harness: 'claude', model: { id: 'opus-9' }, effort: 'low' } });
       expect(starts()[0]!.body).not.toHaveProperty('mode');
       page.close();
     });

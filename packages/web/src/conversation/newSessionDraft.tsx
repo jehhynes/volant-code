@@ -5,10 +5,12 @@
 import type { ComponentProps } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
+import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import { transient } from '../connection/request.js';
 import { harnessChoice, NO_HARNESS } from '../list/newSession.js';
 import { sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
+import { inheritedChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
@@ -22,6 +24,9 @@ import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
 /** The model choice kept with a draft. */
+/** How long a failed read of what the new session inherits waits before it is asked again. */
+export const INHERITED_RETRY_MS = 2_000;
+
 const choiceOf = (kept: KeptDraft | undefined): ModelPreference => {
   const choice = kept?.fields['choice'];
 
@@ -59,6 +64,26 @@ export function newSessionDraft(
       update(change);
       drafts.keepFields();
     }
+  };
+  /**
+   * Reads what the work item's next session inherits: Start's pending choice, and its playbook's Run as or an ad-hoc work item's own choice.
+   * A failed read is asked again while the draft shows, so its text and choices stay.
+   */
+  const askInherited = async (): Promise<void> => {
+    const draft = made;
+    const scope = session.scope();
+
+    if (scope === null || keyOrNull(scope.workItemId) !== slice.get()?.workItemId) {
+      update({ inherits: { answer: null, error: 'The work item is not shown.' } });
+      setTimeout(() => void (still(draft) && askInherited()), INHERITED_RETRY_MS);
+      return;
+    }
+
+    const answer = await server.callRoute(START_DRAFT, { scopeGen: scope.scopeGen, playbook: null });
+
+    if (!still(draft)) return;
+    update({ inherits: 'value' in answer ? { answer: answer.value, error: null } : { answer: null, error: String(answer.failed.body['error'] ?? 'The server did not answer.') } });
+    if (!('value' in answer)) setTimeout(() => void (still(draft) && askInherited()), INHERITED_RETRY_MS);
   };
   /** Reads the harnesses the server offers, with their models and defaults. */
   const askHarnesses = async (): Promise<void> => {
@@ -101,7 +126,8 @@ export function newSessionDraft(
     cancel: (shown, controls) => (shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: false,
     // Its first message is its prompt, so an empty box sends nothing, however asked.
-    ready: (_shown, text) => text.trim() !== '' && slice.get()?.listed != null && harnessOf(slice.get()!) !== '',
+    // It waits for what the session inherits too, so it never starts on a choice other than the chip's.
+    ready: (_shown, text) => text.trim() !== '' && slice.get()?.listed != null && slice.get()?.inherits?.answer != null && harnessOf(slice.get()!) !== '',
     /**
      * Sends `text` as the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session,
      * its earlier ones staying in the dropdown. The opId stays across retries, so the server starts one session however often it arrives.
@@ -156,8 +182,9 @@ export function newSessionDraft(
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
-      slice.set({ workItemId: shown.target.item, preset, listed: null, choice: choiceOf(kept) });
+      slice.set({ workItemId: shown.target.item, preset, listed: null, inherits: null, choice: choiceOf(kept) });
       void askHarnesses();
+      void askInherited();
     },
     fields: () => {
       const draft = slice.get();
@@ -172,18 +199,29 @@ export function newSessionDraft(
     return draft.choice.harness ?? draft.listed?.base ?? '';
   }
 
-  /** The Model and harness chip: selector B across the offered harnesses, inheriting the shown session's harness with its choice in Settings. */
+  /**
+   * The Model and harness chip: selector B across the offered harnesses, inheriting the shown session's harness with what the server's start
+   * gives it there (`inheritedChoice`): the playbook's Run as or the work item's own choice in the playbook's harness, Settings' choice elsewhere.
+   */
   function chip(draft: NewDraft, frozen: boolean): ComponentProps<typeof ModelPicker> {
     const listed = draft.listed;
     const harnesses: PickerHarness[] = (listed?.harnesses ?? []).map((mark) => ({ id: mark.id, mark, list: listed?.lists[mark.id] ?? null }));
     const base = listed?.base ?? '';
+    const read = draft.inherits?.answer ?? null;
+    const inherited = inheritedChoice(read, read?.playbook ?? null, listed?.defaults ?? {});
+    // Start's choice, kept after a failed start, goes first in its harness, or in any with none (startsStore.ts).
+    const pending = read?.startChoice ?? null;
+    const started = pending !== null && (pending.harness ?? base) === base && (pending.model !== undefined || pending.effort !== undefined || pending.speed !== undefined);
+    const bases = Object.fromEntries(
+      Object.entries(inherited?.bases ?? listed?.defaults ?? {}).map(([id, one]) => [id, pending === null || (pending.harness ?? id) !== id ? one : { ...one, ...pending, harness: id }]),
+    );
 
     return {
       harnesses,
       value: draft.choice,
-      base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
-      bases: listed?.defaults ?? {},
-      note: sourceNote('From Models and harnesses', draft.choice, () => choose({ choice: {} })),
+      base: base === '' ? null : { ...(bases[base] ?? {}), harness: base },
+      bases,
+      note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: {} })),
       variant: 'chip',
       speeds: true,
       disabled: frozen || listed === null,

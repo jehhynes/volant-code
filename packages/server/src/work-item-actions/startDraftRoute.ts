@@ -23,15 +23,15 @@ export interface StartDraftDeps {
 }
 
 /**
- * The start draft of a work item waiting for Start, or of a queued one for Change start… with its pending choices, with `asked`'s prompt
- * (triage's for null); why not, else.
+ * The start draft of a work item: for Start, or Change start… with its pending choices, with `asked`'s prompt (triage's for null), and for New
+ * session in this work item…, whose chip shows what its playbook's Run as or its own choice gives; why not, else.
  */
 export function startDraft(deps: StartDraftDeps, workItemId: number, asked: string | null): StartDraft | { refused: string } {
   const item = deps.workItem(workItemId);
   const ticket = item === null ? null : deps.ticket(item.ticketId);
 
-  if (item === null || ticket === null || (item.status !== 'unstarted' && item.status !== 'queued')) {
-    return { refused: 'The work item is not waiting for Start.' };
+  if (item === null || ticket === null) {
+    return { refused: 'The work item is gone.' };
   }
 
   const { settings, playbooks } = deps.config();
@@ -59,6 +59,11 @@ export function startDraft(deps: StartDraftDeps, workItemId: number, asked: stri
 
   if (playbook === null) {
     return { refused: `${name} is not a playbook this work item can run.` };
+  }
+
+  // A started work item's draft is New session in this work item…'s, which needs no prompt, so a template that does not fill refuses nothing.
+  if (item.status !== 'unstarted' && item.status !== 'queued') {
+    return { playbook: item.playbook, playbooks: names.map((one) => ({ name: one, runAs: runAs(one) })), own: null, ...pending, prompt: null };
   }
 
   // A queued start's edited prompt runs in place of its playbook's template while the playbook stays (startsStore.ts).

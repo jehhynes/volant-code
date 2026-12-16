@@ -34,8 +34,9 @@ export interface StartDraft {
 export type StartDraftInput = { scopeGen: number; playbook: string | null };
 
 /**
- * The start draft's choices for the work item the page shows, waiting for Start or queued, and the prompt of `playbook` (triage's for null). 403
- * with no selection, 409 for a stale `scopeGen`, a work item that is neither, a playbook it cannot run, and a template that does not fill.
+ * The start draft's choices for the work item the page shows, and the prompt of `playbook` (triage's for null): Start's and Change start…'s, and
+ * what New session in this work item… inherits. 403 with no selection, 409 for a stale `scopeGen`, a work item that is gone, a playbook it cannot
+ * run, and a template that does not fill.
  */
 export const START_DRAFT: Route<StartDraftInput, StartDraft> = {
   method: 'POST',

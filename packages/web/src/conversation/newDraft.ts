@@ -1,5 +1,6 @@
 import type { ModelPreference } from '@volant/shared/models';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
+import type { StartDraft } from '@volant/shared/routes/startDraftRoutes';
 
 /**
  * New session in this work item…'s choices: the work item its session will start in, the shown session's harness it inherits, the model choice,
@@ -10,6 +11,8 @@ export interface NewDraft {
   readonly workItemId: string;
   /** The harness of the session shown when the draft opened, which it inherits while offered; '' for none. */
   readonly preset: string;
+  /** The work item's start draft, whose pending choice and playbook's Run as or own choice the chip inherits, or why it was not read; null while it is read. */
+  readonly inherits: { readonly answer: Readonly<StartDraft> | null; readonly error: string | null } | null;
   /** The Model and harness chip's choice; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
   readonly listed: {

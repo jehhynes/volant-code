@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { keptDraft } from '../drafts.js';
 import { Store } from '../../shell/store.js';
 import { kindDrafts } from '../kindDrafts.js';
-import { newSessionDraft } from '../newSessionDraft.js';
+import { INHERITED_RETRY_MS, newSessionDraft } from '../newSessionDraft.js';
 import { mount } from '../../shell/island.js';
 import { toast } from '../../shell/toast.js';
 import type { Toast } from '../../shell/toast.js';
@@ -260,5 +260,67 @@ describe('New session in this work item…', () => {
     choices.choose({ harness: 'claude', model: { id: 'opus-9' }, effort: 'high' });
     await drafts.send('Hello');
     expect(bodies[0]).toMatchObject({ harness: 'claude', model: 'opus-9', modelRef: { id: 'opus-9' }, effort: 'high', text: 'Hello' });
+  });
+
+  it("shows what the work item's next session inherits: its playbook's Run as in the playbook's harness, Settings' choice in any other, and sends only what is chosen", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const asked: string[] = [];
+    const listed = {
+      ...ONE_HARNESS.value,
+      harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }, { id: 'beta', label: 'Beta', icon: 'beta' }],
+      defaults: { claude: { harness: 'claude', model: { id: 'sonnet-9' }, effort: 'low' }, beta: { harness: 'beta', model: { id: 'b-1' } } },
+    };
+    const start = { playbook: 'fix', playbooks: [{ name: 'fix', runAs: { harness: 'claude', model: { id: 'opus-9' }, effort: 'high' } }], own: null, prompt: 'Fix it.' };
+    const over = (harness: string) =>
+      draftOver(
+        {
+          callRoute: (async (route: { path: string }) => (asked.push(route.path), { value: route.path.endsWith('/start-draft') ? start : listed })) as never,
+          callRetrying: async (_route, body) => (bodies.push(body()), { value: { workItemId: 1, sessionId: 's2' } }),
+        },
+        harness,
+      );
+    const chipOf = (draft: ReturnType<typeof draftOver>) => draft.drafts.spec()!.model!(draft.drafts.get()!)!;
+    const claude = over('claude');
+
+    claude.open();
+    await vi.waitFor(() => expect(chipOf(claude).base).toEqual({ harness: 'claude', model: { id: 'opus-9' }, effort: 'high' }));
+    expect(chipOf(claude).bases).toEqual({ claude: { harness: 'claude', model: { id: 'opus-9' }, effort: 'high' }, beta: { harness: 'beta', model: { id: 'b-1' } } });
+    expect(asked.some((path) => path.endsWith('/start-draft'))).toBe(true);
+    await claude.drafts.send('Hello');
+    expect(bodies[0]).toEqual(expect.not.objectContaining({ modelRef: expect.anything(), effort: expect.anything() }));
+
+    // A session shown in another harness inherits that harness's choice in Settings, where the playbook's Run as does not apply.
+    const beta = over('beta');
+
+    beta.open();
+    await vi.waitFor(() => expect(chipOf(beta).base).toEqual({ harness: 'beta', model: { id: 'b-1' } }));
+  });
+
+  it("waits for what the work item inherits before it sends, says why when that read fails, and shows Start's pending choice above the playbook's", async () => {
+    const listed = { ...ONE_HARNESS.value, defaults: { claude: { harness: 'claude', model: { id: 'sonnet-9' } } } };
+    const start = { playbook: 'fix', playbooks: [{ name: 'fix', runAs: { harness: 'claude', model: { id: 'opus-9' }, effort: 'high' } }], own: null, startChoice: { model: { id: 'haiku-9' } }, prompt: null };
+    let answer!: (value: unknown) => void;
+    const over = (read: () => Promise<unknown>) =>
+      draftOver({ callRoute: (async (route: { path: string }) => (route.path.endsWith('/start-draft') ? read() : { value: listed })) as never, callRetrying: async () => ({ value: { workItemId: 1, sessionId: 's2' } }) }, 'claude');
+    const ready = (draft: ReturnType<typeof draftOver>) => draft.drafts.spec()!.ready!(draft.drafts.get()!, 'Hello');
+    const slow = over(() => new Promise((resolve) => (answer = resolve)));
+
+    slow.open();
+    await vi.waitFor(() => expect(slow.choices.get()?.listed).not.toBeNull());
+    expect(ready(slow)).toBe(false);
+    answer({ value: start });
+    await vi.waitFor(() => expect(ready(slow)).toBe(true));
+    // A failed Start's model choice still applies to the next task session, over the playbook's Run as.
+    expect(slow.drafts.spec()!.model!(slow.drafts.get()!)!.base).toEqual({ harness: 'claude', model: { id: 'haiku-9' }, effort: 'high' });
+
+    // A failed read says why and keeps Send off, then is asked again in place, so the draft keeps its text and choices.
+    let reads = 0;
+    const failing = over(async () => (++reads === 1 ? { failed: { status: 409, body: { error: 'The page shows another work item.' }, failure: 'refused' } } : { value: start }));
+
+    failing.open();
+    await vi.waitFor(() => expect(noteOf(failing)).toContain('The page shows another work item.'));
+    expect(ready(failing)).toBe(false);
+    await vi.waitFor(() => expect(ready(failing)).toBe(true), { timeout: INHERITED_RETRY_MS + 2_000 });
+    expect(reads).toBe(2);
   });
 });

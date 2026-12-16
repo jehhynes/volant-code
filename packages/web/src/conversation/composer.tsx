@@ -329,7 +329,8 @@ export function renderEndedNote(session: SessionView | null, resuming: boolean, 
  */
 export function DraftNote({ draft, phase, harness }: { draft: NewDraft; phase: 'editing' | 'sending' | 'unknown'; harness: string }) {
   const listed = draft.listed;
-  const problem = listed?.error ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
+  const unread = draft.inherits?.error == null ? null : `What the new session runs with could not be read: ${draft.inherits.error} Trying again…`;
+  const problem = listed?.error ?? unread ?? ([draft.choice.harness === undefined ? listed?.baseNote : null, listed?.warnings[harness]].filter((one) => one != null).join(' ') || null);
   const text = phase === 'sending' ? 'Starting the session…' : phase === 'unknown' ? 'No answer: the session may have started.' : problem;
 
   if (text === null) {

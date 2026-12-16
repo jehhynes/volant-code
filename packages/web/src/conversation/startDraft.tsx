@@ -27,8 +27,9 @@ import { byTriage } from '../list/startTargets.js';
 import type { StartPlace } from '../list/startTargets.js';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { sourceNote } from '../models/modelPicker.js';
+import { effective, sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
+import { inheritedChoice, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { Store } from '../shell/store.js';
 import { ChoiceChip } from './choiceChip.js';
@@ -284,24 +285,21 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return elsewhere(item, row) !== null ? chosen : (chosen ?? readFor(item)?.playbook ?? (row === null || row.standIn === true ? null : row.playbook));
   };
+  /** What a start of `item` inherits (`inheritedChoice`), as far as the page knows it: none for a pool ticket or another environment's start, whose playbooks it does not read. */
+  const baseOf = (item: string, row: ListRow | null, lists: Listed | null) => (elsewhere(item, row) === null ? inheritedChoice(readFor(item), playbookOf(item, row), lists?.defaults ?? {}) : null);
   /**
-   * What the model chip inherits: the playbook's Run as, or an ad-hoc work item's own choice, over its harness's choice in Settings, and where
-   * it comes from: the playbook or the work item where they set a model, effort or speed.
+   * The model choice a pool's or another environment's start sends: with a model picked, at the effort and speed the chip shows, so that
+   * environment's playbook Run as, which the page does not read, fills in neither; else as chosen, for it to resolve.
    */
-  const baseOf = (item: string, row: ListRow | null, lists: Listed | null): { source: string; choice: ModelPreference } | null => {
-    const read = readFor(item);
+  const sentModel = (item: string, row: ListRow): ModelPreference => {
+    const model = choicesOf(item).model;
+    const lists = listedFor(item, row);
 
-    if (read === null) return null;
+    if (model.model === undefined || lists === null) return model;
 
-    const name = playbookOf(item, row);
-    const own = name === null ? read.own : (read.playbooks.find((one) => one.name === name)?.runAs ?? null);
+    const base = baseOf(item, row, lists);
 
-    if (own === null) return null;
-
-    const harness = own.harness;
-    const sets = own.model !== undefined || own.effort !== undefined || own.speed !== undefined;
-
-    return { source: !sets ? 'From Models and harnesses' : name === null ? 'From this work item' : `From ${name}`, choice: { ...(harness === undefined ? {} : (lists?.defaults[harness] ?? {})), ...own } };
+    return shownChoice(effective(model, base?.choice ?? null, undefined, base?.bases ?? lists.defaults), lists.lists[model.harness ?? ''] ?? null);
   };
   /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
   const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
@@ -314,7 +312,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     if (chosen !== undefined) return { id: chosen, chosen: true };
 
-    const inherited = elsewhere(item, row) === null ? baseOf(item, row, listedFor(item, row))?.choice.harness : undefined;
+    const inherited = baseOf(item, row, listedFor(item, row))?.choice.harness;
 
     return inherited === undefined ? null : { id: inherited, chosen: false };
   };
@@ -374,6 +372,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       id: 'start',
       ...sent(row, text),
       ...(choices.playbook === null || choices.playbook === triaged ? {} : { choice: choices.playbook }),
+      // The model as chosen: this environment resolves what the work item inherits, as the chip shows it, and Change start… may change it later.
       ...(empty(choices.model) ? {} : { model: choices.model }),
     });
 
@@ -415,7 +414,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       id: 'start',
       ...(text.trim() === '' ? {} : { text }),
       ...(choices.playbook === null || choices.playbook === row.playbook ? {} : { choice: choices.playbook }),
-      ...(empty(choices.model) ? {} : { model: choices.model }),
+      ...(empty(choices.model) ? {} : { model: sentModel(shown.target.item, row) }),
     });
 
     return outcomeOf(answer, 'Start did not work.', 'It may have started; the list shows whether it did.');
@@ -444,7 +443,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         playbook: choicesOf(item).playbook,
         guidance: text.trim() || null,
         // Only an environment that names `start-choice` takes a model choice; the chip is read-only for any other.
-        ...(empty(model) || !takesModel(item, row) ? {} : { model }),
+        ...(empty(model) || !takesModel(item, row) ? {} : { model: sentModel(item, row) }),
       },
     });
   };
@@ -653,14 +652,14 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       return { harnesses, value: choicesOf(item).model, base: null, ...(unresolved === undefined ? {} : { unresolved }), variant: 'chip', speeds: true, readOnly: `${machine} needs a newer Volant Code to choose a model.`, onChange: () => undefined };
     }
 
-    const base = machine === null ? baseOf(item, row, lists) : null;
+    const base = baseOf(item, row, lists);
     const value = choicesOf(item).model;
 
     return {
       harnesses,
       value,
       base: base?.choice ?? null,
-      bases: lists?.defaults ?? {},
+      bases: base?.bases ?? lists?.defaults ?? {},
       ...(unresolved === undefined ? {} : { unresolved }),
       variant: 'chip',
       speeds: true,

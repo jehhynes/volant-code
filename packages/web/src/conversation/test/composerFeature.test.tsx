@@ -1117,13 +1117,16 @@ describe('the composer list', () => {
   });
 });
 
+/** The work item's start draft, which New session in this work item… reads for what its session inherits: an ad-hoc work item's own choice. */
+const INHERITS = { 'start-draft': { value: { playbook: null, playbooks: [], own: { harness: 'claude' }, prompt: null } } };
+
 describe('New session in this work item…', () => {
   // The route the page asks for the harnesses, by the name the fake server answers it under.
   const LIST = HARNESS_LIST.path.slice(HARNESS_LIST.path.lastIndexOf('/') + 1);
   const harnesses = (defaultHarness: string) => ({ value: { defaultHarness, harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } });
 
   it('opens New session in this work item… as an empty draft in the shown work item, starting nothing until its first message is sent', async () => {
-    const { box: input, type: typed, note, host, dialog, composer, calls, pending, error, send, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
+    const { box: input, type: typed, note, host, dialog, composer, calls, pending, error, send, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: { ...INHERITS, [LIST]: harnesses('codex') } });
     const draftPosts = () => calls.filter((one) => one.route === 'page-session');
     const row = () => host.querySelector('.draft-choices');
     const drafting = (): boolean => composer.drafts.drafting(String(scope.workItemId), 'new-session');
@@ -1188,7 +1191,7 @@ describe('New session in this work item…', () => {
   });
 
   it('asks before a session chosen discards a typed first message: Keep keeps the draft, Discard leaves it and makes the choice', async () => {
-    const { type, box, dialog, composer, calls, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { answers: { [LIST]: harnesses('claude') } });
+    const { type, box, dialog, composer, calls, pickSession, close } = start({ session: session({ harness: 'claude' }) }, { answers: { ...INHERITS, [LIST]: harnesses('claude') } });
     const drafting = (): boolean => composer.drafts.drafting(String(scope.workItemId), 'new-session');
     const go = vi.fn();
 
@@ -1228,7 +1231,7 @@ describe('New session in this work item…', () => {
   });
 
   it("presets New session in this work item…'s harness to the session shown, an earlier one included, not to the work item's current one", async () => {
-    const { type, send, calls, composer, close } = start({ session: session({ harness: 'codex' }) }, { hold: /page-session/, answers: { [LIST]: harnesses('claude') } });
+    const { type, send, calls, composer, close } = start({ session: session({ harness: 'codex' }) }, { hold: /page-session/, answers: { ...INHERITS, [LIST]: harnesses('claude') } });
 
     composer.newSession();
     await flush();
@@ -1243,7 +1246,7 @@ describe('New session in this work item…', () => {
     keepKindDraft({ item: '2', kind: 'new-session' }, { text: 'The other first message', dictated: false, opId: 'kept', fields: { harness: 'codex', model: '', otherModel: '', mode: '' }, sent: false });
     keepOpenKind('2', 'new-session');
 
-    const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { [LIST]: harnesses('codex') } });
+    const { type, key, box, composer, page, pending, close } = start({}, { hold: /page-session/, answers: { ...INHERITS, [LIST]: harnesses('codex') } });
 
     composer.newSession();
     await flush();
@@ -1259,7 +1262,7 @@ describe('New session in this work item…', () => {
   });
 
   it("keeps New session in this work item…'s draft over a reload, with its text, until it is discarded", async () => {
-    const answers = { [LIST]: harnesses('claude') };
+    const answers = { ...INHERITS, [LIST]: harnesses('claude') };
     const first = start({}, { answers });
 
     first.composer.newSession();
@@ -1289,7 +1292,7 @@ describe('New session in this work item…', () => {
 
 describe('drafts of other kinds in the composer', () => {
   const LIST = HARNESS_LIST.path.slice(HARNESS_LIST.path.lastIndexOf('/') + 1);
-  const answers = { [LIST]: { value: { defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } } };
+  const answers = { ...INHERITS, [LIST]: { value: { defaultHarness: 'claude', harnesses: HARNESSES, models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] }, modes: { claude: null, codex: null } } } };
 
   it('shows the kind it drafts, sends by Enter only with text, read-only until the answer, then takes the reply back', async () => {
     const { box, type, key, send, host, composer, calls, pending, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers });

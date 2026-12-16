@@ -26,7 +26,7 @@ describe('start-draft', () => {
     expect(startDraft(deps(h), 1, 'dev:review')).toMatchObject({ prompt: 'Review #1 with node report.mjs in {{session.id}}' });
   });
 
-  it("gives an ad-hoc work item its own choice and mode and no playbook, and refuses a playbook it cannot run or a work item that is not waiting for Start", () => {
+  it("gives an ad-hoc work item its own choice and mode and no playbook, refuses a playbook it cannot run, and answers a started work item for New session in this work item…", () => {
     const h = new Rig();
     h.act({ type: 'adhoc', prompt: 'Write hello.txt', repoRoot: 'D:/scratch', harness: 'codex', effort: 'low', start: false });
 
@@ -39,7 +39,8 @@ describe('start-draft', () => {
     t.triaged(t.poll(issue('1'))[0], 'dev:question');
     expect(startDraft(deps(t), 1, 'other:thing')).toEqual({ refused: 'other:thing is not a playbook this work item can run.' });
     t.act({ type: 'start', workItemId: 1 });
-    expect(startDraft(deps(t), 1, null)).toEqual({ refused: 'The work item is not waiting for Start.' });
+    expect(startDraft(deps(t), 1, null)).toMatchObject({ playbook: 'dev:question', playbooks: expect.arrayContaining([{ name: 'dev:question', runAs: { harness: 'claude', model: { id: 'opus' } } }]), own: null });
+    expect(startDraft(deps(t), 9, null)).toEqual({ refused: 'The work item is gone.' });
   });
 
   it("answers a queued work item with its pending choices, for Change start…", () => {

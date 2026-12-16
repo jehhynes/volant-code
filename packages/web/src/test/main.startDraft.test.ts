@@ -163,6 +163,8 @@ describe("a not-started work item's start draft", () => {
     const [first] = starts();
 
     expect(first).toMatchObject({ id: 'start', text: 'Keep it small.', choice: 'dev:fix', model: { harness: 'claude' } });
+    // Only the model picked goes, so a later Change start… to another playbook takes that playbook's effort.
+    expect(Object.keys((first as { model: object }).model).sort()).toEqual(['harness', 'model']);
     expect([root.querySelector('#note .start-note')?.textContent, box().value]).toEqual(['The work item is not waiting for Start.', 'Keep it small.']);
 
     await enter();
