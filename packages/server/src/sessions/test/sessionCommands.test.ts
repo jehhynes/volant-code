@@ -51,6 +51,9 @@ function commanding() {
   const unready = new Map<string, string>();
   const opened: Array<[string, string, string | null]> = [];
   const stopped: string[] = [];
+  const added: string[] = [];
+  /** What happens while git adds a worktree. */
+  const during = { git: async () => {} };
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
@@ -66,13 +69,17 @@ function commanding() {
     message: (from, to, text) => (messages.push([from, to, text]), { queued: store.sessions.session(to)?.state === 'running', id: `m-${messages.length}` }),
     opened: (childId, parentId, messageId) => opened.push([childId, parentId, messageId]),
     stoppedByParent: (childId) => stopped.push(childId),
-    addWorktree: async (folder) => (folder === 'C:/broken' ? { error: "fatal: 'C:/r.worktrees/c-1' already exists" } : { path: 'C:/r.worktrees/c-1' }),
+    addWorktree: async (folder) => {
+      added.push(folder);
+      await during.git();
+      return folder === 'C:/broken' ? { error: "fatal: 'C:/r.worktrees/c-1' already exists" } : { path: 'C:/r.worktrees/c-1' };
+    },
     harnessRefusal: (harness) => unready.get(harness) ?? null,
     stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller, sent, notes, messages, unready, opened, stopped };
+  return { store, commands, caller, sent, notes, messages, unready, opened, stopped, added, during };
 }
 
 describe('SessionCommands.list', () => {
@@ -140,10 +147,23 @@ describe('SessionCommands.start --worktree', () => {
     const { store, commands, caller, sent, notes } = commanding();
 
     expect(await commands.start({ ...caller('s1'), text: 'Try it.', worktree: true })).toEqual({ id: 'c3' });
-    expect(sent.at(-1)).toMatchObject({ type: 'child-start', folder: 'C:/r.worktrees/c-1', worktree: true });
+    expect(sent).toEqual([expect.objectContaining({ type: 'child-start', worktree: true, check: true }), expect.objectContaining({ type: 'child-start', folder: 'C:/r.worktrees/c-1', worktree: true })]);
+    expect(sent[0]).not.toHaveProperty('folder');
+    expect(sent[1]).not.toHaveProperty('check');
     store.sessions.updateSession('s1', { cwd: 'C:/broken' });
     expect(await commands.start({ ...caller('s1'), text: 'Try it.', worktree: true })).toEqual({ refused: "git could not add a worktree: fatal: 'C:/r.worktrees/c-1' already exists" });
     expect(notes).toHaveLength(1);
+  });
+
+  it('adds no worktree for a start the flow refuses, and checks the caller again after git, naming the worktree it leaves', async () => {
+    const { store, commands, caller, added, during } = commanding();
+
+    expect(await commands.start({ ...caller('s1'), text: 'Try it.', harness: 'refused', worktree: true })).toEqual({ refused: 'Choose Claude or Codex.' });
+    expect(added).toEqual([]);
+
+    // The parent is relaunched while git runs, so its credential is no longer current.
+    during.git = async () => store.sessions.updateSession('s1', { launchId: 'L-new' });
+    expect(await commands.start({ ...caller('s1'), text: 'Try it.', worktree: true })).toEqual({ refused: expect.stringMatching(/ The worktree git added stays at C:\/r\.worktrees\/c-1\.$/) });
   });
 });
 

@@ -101,40 +101,57 @@ export class SessionCommands {
     }
 
     let caller = this.deps.sessions.session(input.sessionId)!;
+    const harness = input.harness ?? caller.harness;
+    const label = this.deps.harnessLabel(harness);
+    // A credential in the message, as from pasted output, goes nowhere: not into the child, its conversation or the parent's note.
+    const text = redactCredentials(input.text);
+    const event = (folder: string | undefined, extra: { worktree?: true; check?: true }) =>
+      this.deps.send({
+        type: 'child-start',
+        sessionId: caller.id,
+        prompt: `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${text}`,
+        harness,
+        label,
+        ...(input.model === undefined ? {} : { model: input.model }),
+        ...(input.effort === undefined ? {} : { effort: input.effort }),
+        ...(input.speed === undefined ? {} : { speed: input.speed }),
+        ...(folder === undefined ? {} : { folder }),
+        ...extra,
+      });
     let folder = input.folder;
 
     if (input.worktree === true) {
+      // Everything but the folder is checked before git adds one, so a start refused for its caller, work item, harness or model adds none.
+      const checked = event(undefined, { worktree: true, check: true });
+
+      if (checked.refused !== null) {
+        return { refused: checked.refused };
+      }
+
       const added = await this.deps.addWorktree(caller.cwd);
 
       if ('error' in added) {
         return { refused: `git could not add a worktree: ${added.error}` };
       }
 
-      // The caller may have ended or been replaced while git ran; the flow checks it again.
-      caller = this.deps.sessions.session(input.sessionId) ?? caller;
+      // The caller may have ended, been relaunched or replaced while git ran: its credential and place are checked again.
+      const again = await this.#refused(input, 'start');
+
+      if (again !== null) {
+        return { refused: `${again} The worktree git added stays at ${added.path}.` };
+      }
+
+      caller = this.deps.sessions.session(input.sessionId)!;
       folder = added.path;
     }
 
-    const harness = input.harness ?? caller.harness;
-    const label = this.deps.harnessLabel(harness);
-    // A credential in the message, as from pasted output, goes nowhere: not into the child, its conversation or the parent's note.
-    const text = redactCredentials(input.text);
-    const result = this.deps.send({
-      type: 'child-start',
-      sessionId: caller.id,
-      prompt: `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${text}`,
-      harness,
-      label,
-      ...(input.model === undefined ? {} : { model: input.model }),
-      ...(input.effort === undefined ? {} : { effort: input.effort }),
-      ...(input.speed === undefined ? {} : { speed: input.speed }),
-      ...(folder === undefined ? {} : { folder }),
-      ...(input.worktree === true ? { worktree: true as const } : {}),
-    });
+    const result = event(folder, input.worktree === true ? { worktree: true } : {});
     const id = result.made?.sessionId;
 
     if (result.refused !== null || id === undefined) {
-      return { refused: result.refused ?? 'The session was not started.' };
+      const kept = input.worktree === true && folder !== undefined ? ` The worktree git added stays at ${folder}.` : '';
+
+      return { refused: `${result.refused ?? 'The session was not started.'}${kept}` };
     }
 
     this.deps.opened(id, caller.id, null);

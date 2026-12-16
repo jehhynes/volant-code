@@ -209,6 +209,9 @@ describe('session start', () => {
 
     expect(h.send({ ...start(parent), folder: 'D:/repo.worktrees/c-1', worktree: true }).actions).toEqual([expect.objectContaining({ kind: 'child', cwd: 'D:/repo.worktrees/c-1' })]);
     expect(h.store.work.worktreesFor(h.item(1).ticketId)).toEqual([]);
+    // The check before git adds the worktree writes nothing.
+    expect(h.send({ ...start(parent), worktree: true, check: true })).toMatchObject({ refused: null, actions: [] });
+    expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
     expect(h.send({ ...start(parent), folder: 'D:/repo.worktrees/c-2' }).refused).toMatch(/is not one of this work item's folders/);
   });
 

@@ -392,6 +392,11 @@ export function applyChildStart(store: StartStore, context: ChildStartContext, e
     return { refused: choice.error };
   }
 
+  // A check before `--worktree` adds the folder: everything but the folder holds, and nothing is written.
+  if (event.check === true) {
+    return { made: null, fact: null };
+  }
+
   const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, null);
   const launch = context.prepare(harness, mode);
   const id = context.newSessionId();
