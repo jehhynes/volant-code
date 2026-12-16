@@ -29,5 +29,7 @@ describe("a child start's History entry", () => {
 
     expect(sessionLine({ type: 'child-started', harness: 'Codex', child: 'c1', model: 'claude-sonnet-5-5' }, names, 0)).toMatchObject({ icon: 'type-hierarchy-sub', text: 'Session abc12345 started Codex session c1 (Sonnet 5.5)' });
     expect(sessionLine({ type: 'child-started', harness: 'Codex', child: 'c1', model: null }, names, 0).text).toBe('Session abc12345 started Codex session c1');
+    expect(sessionLine({ type: 'message-sent', other: 'Codex session s2', title: 'Review the plan' }, names, 0).text).toBe('Session abc12345 sent a message to Codex session s2 (Review the plan)');
+    expect(sessionLine({ type: 'message-got', other: 'Claude session s1', title: 'Fix the login bug' }, names, 0).text).toBe('Session abc12345 got a message from Claude session s1 (Fix the login bug)');
   });
 });

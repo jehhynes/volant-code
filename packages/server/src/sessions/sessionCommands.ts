@@ -23,7 +23,7 @@ const COMMANDING = 'a session command is being handled';
 
 /** What the session commands read. */
 export interface SessionCommandsDeps extends CallerCheckDeps {
-  sessions: Pick<SessionQueries, 'session' | 'sessionsFor'>;
+  sessions: Pick<SessionQueries, 'session' | 'sessionsFor' | 'sessionByShortId'>;
   work: Pick<WorkQueries, 'workItem' | 'workItems' | 'ticket'>;
   /** A harness's name as the page shows it, such as Claude; its ID for an unknown one. */
   harnessLabel(harness: string): string;
@@ -126,8 +126,10 @@ export class SessionCommands {
   }
 
   /**
-   * Sends the caller's message to its child session, named by its ID or the short ID the page shows, under the line that names the parent. It
-   * starts a turn of an idle child (`sent`), or joins or waits for its running one (`queued`).
+   * Sends the caller's message to its child session, or to another work item's current session, named by its ID or the short ID the page shows,
+   * under the line that names the sender: `[from parent Claude session s1]` to a child, else `[from Claude session s1 · <work item title>]`. It
+   * starts a turn of an idle session (`sent`), or joins or waits for its running one (`queued`). Only a message to a child opens a result; a
+   * message between work items is recorded in both work items' History.
    */
   async send(input: SessionCaller & SessionSend): Promise<{ outcome: 'sent' | 'queued' } | { refused: string }> {
     const refused = await this.#refused(input, 'send');
@@ -143,10 +145,10 @@ export class SessionCommands {
       return { refused: closed };
     }
 
-    const target = this.#child(caller, input.target);
+    const target = this.#target(caller, input.target);
 
-    if (target === undefined) {
-      return { refused: `${input.target} is not one of your child sessions; \`list\` names them.` };
+    if ('refused' in target) {
+      return target;
     }
 
     if (target.state === 'starting') {
@@ -160,16 +162,65 @@ export class SessionCommands {
     }
 
     const text = redactCredentials(input.text);
-    const sent = this.deps.message(caller.id, target.id, `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${text}`);
+    const child = target.parentId === caller.id;
+    const name = (session: Session) => `${this.deps.harnessLabel(session.harness)} session ${session.id}`;
+    const sent = this.deps.message(caller.id, target.id, `[from ${child ? `parent ${name(caller)}` : `${name(caller)} · ${this.#title(caller)}`}]\n${text}`);
 
     if ('refused' in sent) {
       return sent;
     }
 
-    this.deps.opened(target.id, caller.id, sent.id);
-    this.deps.note(caller.id, `Sent a message to the ${this.deps.harnessLabel(target.harness)} session ${target.id}: ${gist(text)}`);
+    if (child) {
+      this.deps.opened(target.id, caller.id, sent.id);
+      this.deps.note(caller.id, `Sent a message to the ${name(target)}: ${gist(text)}`);
+    } else {
+      this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other: name(target), title: this.#title(target) });
+      this.deps.send({ type: 'session-messaged', sessionId: target.id, sent: false, other: name(caller), title: this.#title(caller) });
+      this.deps.note(caller.id, `Sent a message to the ${name(target)} · ${this.#title(target)}: ${gist(text)}`);
+    }
 
     return { outcome: sent.queued ? 'queued' : 'sent' };
+  }
+
+  /**
+   * The session a message goes to, by its ID or short ID: the caller's own child, or another work item's current session that is not done; or
+   * why not.
+   */
+  #target(caller: Session, id: string): Session | { refused: string } {
+    const own = this.#child(caller, id);
+
+    if (own !== undefined) {
+      return own;
+    }
+
+    const target = this.deps.sessions.session(id) ?? this.deps.sessions.sessionByShortId(id);
+
+    if (target === null) {
+      return { refused: `Volant Code has no session ${id}; \`list\` names the live ones.` };
+    }
+
+    if (target.id === caller.id) {
+      return { refused: 'A session cannot message itself.' };
+    }
+
+    if (target.kind === 'child') {
+      return { refused: `${target.id} is a child session; only its parent can message it.` };
+    }
+
+    const current = this.deps.sessions.sessionsFor(target.workItemId).at(-1)!;
+
+    if (current.id !== target.id) {
+      return { refused: `${target.id} is not current; its work item's current session is ${current.id}.` };
+    }
+
+    return itemRefusal(this.deps.work.workItem(target.workItemId)!) === null ? target : { refused: `${target.id}'s work item is done, or Volant Code is triaging, queueing or setting it up.` };
+  }
+
+  /** The title of the session's work item, as the page shows it. */
+  #title(session: Session): string {
+    const item = this.deps.work.workItem(session.workItemId)!;
+
+    return shownTitle(item, this.deps.work.ticket(item.ticketId)!);
   }
 
   /**

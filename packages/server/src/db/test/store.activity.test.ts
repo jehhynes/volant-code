@@ -233,6 +233,14 @@ describe('History facts', () => {
     ]);
   });
 
+  it("stores a message between sessions as a session's event with its fact, though it changes no row", () => {
+    const h = new Rig();
+    const sessionId = running(h);
+
+    expect(h.send({ type: 'session-messaged', sessionId, sent: false, other: 'Codex session s9', title: 'Review the plan' }).refused).toBeNull();
+    expect(history(h).events.slice(-1).map((event) => [event.type, event.actor, event.fact])).toEqual([['session-messaged', 'session', { type: 'message-got', other: 'Codex session s9', title: 'Review the plan' }]]);
+  });
+
   it('stores the result of a stop that ended a resume, which may change no row of a session a stop settled before', () => {
     const h = new Rig();
     const sessionId = running(h);

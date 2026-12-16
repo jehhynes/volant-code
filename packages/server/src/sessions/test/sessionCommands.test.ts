@@ -156,10 +156,34 @@ describe('SessionCommands.send', () => {
     ]);
   });
 
+  it("sends a message to another work item's current session under the line naming the sender and its work item, records it in both work items' History and opens no result", async () => {
+    const { commands, caller, messages, notes, opened, sent } = commanding();
+
+    expect(await commands.send({ ...caller('s1'), target: 'short-s2', text: 'Is the plan final?' })).toEqual({ outcome: 'queued' });
+    expect(messages).toEqual([['s1', 's2', '[from Claude session s1 · Fix the login bug]\nIs the plan final?']]);
+    expect(sent).toEqual([
+      { type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s2', title: 'Review the plan' },
+      { type: 'session-messaged', sessionId: 's2', sent: false, other: 'Claude session s1', title: 'Fix the login bug' },
+    ]);
+    expect(notes).toEqual([['s1', 'Sent a message to the Codex session s2 · Review the plan: Is the plan final?']]);
+    expect(opened).toEqual([]);
+  });
+
+  it('refuses a message to the caller itself, an unknown session, a replaced session and one whose work item is done', async () => {
+    const { store, commands, caller, messages } = commanding();
+
+    expect(await commands.send({ ...caller('s1'), target: 's1', text: 'Hi.' })).toEqual({ refused: 'A session cannot message itself.' });
+    expect(await commands.send({ ...caller('s1'), target: 's9', text: 'Hi.' })).toEqual({ refused: 'Volant Code has no session s9; `list` names the live ones.' });
+    expect(await commands.send({ ...caller('s1'), target: 's3', text: 'Hi.' })).toEqual({ refused: "s3's work item is done, or Volant Code is triaging, queueing or setting it up." });
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 's5', startedAt: 9, currentAt: undefined as never, currents: undefined as never });
+    expect(await commands.send({ ...caller('s1'), target: 's2', text: 'Hi.' })).toEqual({ refused: "s2 is not current; its work item's current session is s5." });
+    expect(messages).toEqual([]);
+  });
+
   it("refuses a session that is not the caller's child or still starting, a harness not Ready, a replaced parent, a child caller and a work item done, triaging, queued or setting up", async () => {
     const { store, commands, caller, messages, notes, unready } = commanding();
 
-    expect(await commands.send({ ...caller('s1'), target: 'c2', text: 'Hi.' })).toEqual({ refused: 'c2 is not one of your child sessions; `list` names them.' });
+    expect(await commands.send({ ...caller('s1'), target: 'c2', text: 'Hi.' })).toEqual({ refused: 'c2 is a child session; only its parent can message it.' });
     expect(await commands.send({ ...caller('c1'), target: 's1', text: 'Hi.' })).toEqual({ refused: CHILD_COMMANDS });
     store.sessions.updateSession('c1', { state: 'starting' });
     expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: 'c1 is still starting; send again once `list` shows it running.' });

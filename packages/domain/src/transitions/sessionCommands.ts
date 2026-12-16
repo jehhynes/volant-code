@@ -28,6 +28,12 @@ export function itemRefusal(item: Pick<WorkItem, 'status'>): string | null {
 export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: string; harness: Harness; label: string; model?: string; effort?: string; speed?: string; folder?: string };
 
 /**
+ * A message session `sessionId` sent to another work item's session (`sent`), or got from one: `other` names that session, such as `Codex
+ * session s2`, and `title` its work item. It changes nothing; it records the History entry on its own work item.
+ */
+export type SessionMessagedEvent = { type: 'session-messaged'; sessionId: string; sent: boolean; other: string; title: string };
+
+/**
  * Why `caller` may not run `verb`; null when it may. A child session runs none. A session another one replaced as its work item's current
  * session keeps `stop` on its own children and `list`, and loses `start` and `send`.
  */

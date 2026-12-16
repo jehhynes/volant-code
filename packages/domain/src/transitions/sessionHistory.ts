@@ -43,7 +43,9 @@ export type SessionFact =
    */
   | { type: 'model-switched'; model?: string | null; effort?: string | null; speed?: string | null }
   /** The session started child session `child` in `harness` (its label) on `model`, the ID passed, null for none. */
-  | { type: 'child-started'; harness: string; child: string; model: string | null };
+  | { type: 'child-started'; harness: string; child: string; model: string | null }
+  /** The session sent a message to the session `other` names, of the work item `title`, or got one from it. */
+  | { type: 'message-sent' | 'message-got'; other: string; title: string };
 
 /** A mode as History names it, after "runs" or "to". */
 const MODE_WORDS: Record<SessionMode, string> = { terminal: 'in the terminal', structured: 'structured' };
@@ -142,6 +144,10 @@ export function sessionLine(fact: SessionFact, session: SessionNames, now: numbe
       return { category: 'session', icon: 'error', text: `Switching ${name} to run ${MODE_WORDS[fact.to]} failed`, detail: fact.message, tone: 'error' };
     case 'child-started':
       return { category: 'session', icon: 'type-hierarchy-sub', text: `${capital(name)} started ${fact.harness} session ${fact.child}${fact.model === null ? '' : ` (${modelName(fact.model)})`}` };
+    case 'message-sent':
+      return { category: 'session', icon: 'comment', text: `${capital(name)} sent a message to ${fact.other} (${fact.title})` };
+    case 'message-got':
+      return { category: 'session', icon: 'comment', text: `${capital(name)} got a message from ${fact.other} (${fact.title})` };
     case 'model-switched':
       return { category: 'session', icon: 'arrow-swap', text: `${capital(name)} switched to ${switchedText(fact)} from its next turn`, says: ['requested', 'launched', 'effort', 'speed'] };
   }

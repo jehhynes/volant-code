@@ -147,6 +147,13 @@ export class SessionQueries {
     return number.read(this.#ticketOf.get(workItemId)?.['ticketId'], 'workItems', 'ticketId');
   }
 
+  /** The session with the short ID the page shows, or null; the newest when copies share it. */
+  sessionByShortId(shortId: string): Session | null {
+    const row = this.#statements.prepared('SELECT * FROM sessions WHERE shortId = ? ORDER BY startedAt DESC LIMIT 1').get(shortId);
+
+    return row === undefined ? null : decodeSession(row);
+  }
+
   session(id: string): Session | null {
     const row = this.#session.get(id);
 

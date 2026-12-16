@@ -46,7 +46,7 @@ import { redactCredentials } from '@volant/domain/reports/credential';
 import { alwaysLogged, eventRecord, factOf, recordFact, recordRequest, requestFact } from './eventLog.js';
 import { applyChangeStart, applyItemSession, applyMarkDone, applyPickSession, applyReopen, applyRetry, applyStart as applyStartCommand } from '../transitions/workItemCommandsStore.js';
 import type { WorkItemCommandEvent } from '@volant/domain/transitions/workItemCommands';
-import type { ChildStartEvent } from '@volant/domain/transitions/sessionCommands';
+import type { ChildStartEvent, SessionMessagedEvent } from '@volant/domain/transitions/sessionCommands';
 
 export const MESSAGES = {
   stopped: STOPPED,
@@ -85,6 +85,7 @@ export type FlowEvent =
   | RunScheduleEvent
   | WorkItemCommandEvent
   | ChildStartEvent
+  | SessionMessagedEvent
   | DeleteEvent
   | ApproveEvent
   | StopEvent
@@ -334,6 +335,8 @@ class Flow {
         );
       case 'child-start':
         return this.applied(applyChildStart(store, { ...writes, harnessRefusal: (harness, kind) => context.harnessRefusal(harness, kind) }, event));
+      case 'session-messaged':
+        return;
       case 'pick-session':
         return this.applied(applyPickSession(store, { ...writes, refusesMessages: (session) => context.refusesMessages?.(session) ?? null }, event));
       case 'conversation-title':

@@ -14,7 +14,7 @@ import { editedPrompt, textOf } from '@volant/domain/transitions/workItemCommand
 
 const OPERATOR_EVENTS: ReadonlySet<FlowEvent['type']> = new Set(['adhoc', 'new-session', 'item-session', 'pick-session', 'run-schedule', 'start', 'change-start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'restore', 'snooze', 'comment', 'customize', 'start-ticket']);
 
-const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'environment-claim', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
+const ALWAYS_LOGGED: ReadonlySet<FlowEvent['type']> = new Set([...OPERATOR_EVENTS, 'report', 'session-messaged', 'environment-claim', 'session-start-failed', 'stop-failed', 'limit-found', 'limit-attempt', 'limit-skipped']);
 
 /**
  * Whether the event is logged even when it changes nothing, because it records a request, a report or an outcome: a stop that ended a
@@ -32,6 +32,7 @@ function actorOf(type: FlowEvent['type']): Actor {
 
   switch (type) {
     case 'report':
+    case 'session-messaged':
       return 'session';
     case 'claim':
       return 'session';
@@ -84,6 +85,8 @@ export function factOf(store: Store, event: FlowEvent): HistoryFact | null {
       return { type: 'claim-reported', release: event.release };
     case 'worktree-found':
       return { type: 'worktree-found', path: event.path, branch: event.branch };
+    case 'session-messaged':
+      return { type: event.sent ? 'message-sent' : 'message-got', other: event.other, title: event.title };
     default:
       return PLAIN_FACTS[event.type] ?? null;
   }
