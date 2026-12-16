@@ -43,6 +43,8 @@ export interface ConversationMessage {
    * read from the transcript, whose text is read instead, and left out the same.
    */
   answers?: MessageAnswer[] | null;
+  /** The session that sent it, as a parent to its child; left out for the operator's and the terminal's, and once the sender is deleted. */
+  fromSession?: string;
 }
 
 /** A question a message answered: the reply that asked it and its slug, the letters and Other text, how it was given, and a dismissal. */

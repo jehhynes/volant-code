@@ -17,8 +17,9 @@ export interface SessionCommandDeps {
   err(text: string): void;
 }
 
-/** A session command: the flags it takes besides `--text`, whether it takes `--text`, its usage line and how its answer prints. */
+/** A session command: whether it names a target session after the caller's, the flags it takes besides `--text`, whether it takes `--text`, its usage line and how its answer prints. */
 interface Verb {
+  target?: true;
   flags: readonly string[];
   text: boolean;
   usage: string;
@@ -32,6 +33,7 @@ const VERBS: Readonly<Record<string, Verb>> = {
     usage: 'start [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] --text <text or @file>    Start a child session with that message; prints its ID',
     print: (body) => `${(body as { id: string }).id}\n`,
   },
+  send: { target: true, flags: [], text: true, usage: 'send <id> --text <text or @file>    Send a message to your child session; prints sent, or queued while it is in a turn', print: (body) => `${(body as { outcome: string }).outcome}\n` },
   list: { flags: [], text: false, usage: 'list    List the other live sessions on this environment, and your child sessions', print: (body) => `${(body as { lines: string[] }).lines.join('\n')}\n` },
 };
 
@@ -88,6 +90,16 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
   }
 
   const fields: Record<string, unknown> = { sessionId };
+
+  if (verb.target === true) {
+    const target = argv[2];
+
+    if (target === undefined || target.startsWith('--')) {
+      return { usage: `${name} needs the ID of the session it goes to.\n` };
+    }
+
+    fields['target'] = target;
+  }
 
   for (const flag of verb.flags) {
     const value = flagValue(argv, flag);

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import { NotWritten, SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
-import { CLEAR_LINE, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, INTERRUPT_TRIES, INTERRUPT_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, interruptTurn, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
+import { CLEAR_LINE, IN_TURN, INPUT_BOX_MISSING, INPUT_BOX_WAIT_MS, INTERRUPT_TRIES, INTERRUPT_WAIT_MS, NOT_CLEARED, NOT_TAKEN, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, interruptTurn, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript as sentIn } from '../input.js';
 import { TranscriptLine } from '../../transcript/file.js';
 import type { CursorStart, TranscriptConsumer, TranscriptCursor, TranscriptFile } from '../../transcript/file.js';
 
@@ -309,6 +309,27 @@ class FakeSession {
 }
 
 describe('SessionInput', () => {
+  it("holds another session's message while Claude is in its turn, never typing it into Claude Code's queue, types the operator's, and types it once the turn ends", async () => {
+    const session = new FakeSession();
+    const turn = { on: true };
+    const { deps } = session.deps({
+      snapshot: async () => ({ data: [turn.on ? '✶ Boogieing… (esc to interrupt)' : '✻ Baked for 1s', '', RULE, `❯ ${session.box}`, RULE].join('\r\n'), cols: 40, rows: 8, rev: session.rev, keyAt: null }),
+    });
+    const input = new SessionInput('s1', deps);
+    const outcomes: InputOutcome[] = [];
+
+    await input.send('[from parent Codex session s9]\nReview the diff.', (outcome) => outcomes.push(outcome), { fromSession: true });
+    expect([outcomes, session.writes]).toEqual([[{ delivery: 'held', hold: { on: 'session', reason: IN_TURN } }], []]);
+
+    await input.send('Also check the tests', (outcome) => outcomes.push(outcome));
+    expect(outcomes.at(-1)).toEqual({ delivery: 'sent' });
+
+    turn.on = false;
+    await input.send('[from parent Codex session s9]\nReview the diff.', (outcome) => outcomes.push(outcome), { fromSession: true });
+    expect(outcomes.at(-1)).toEqual({ delivery: 'sent' });
+    expect(session.writes.filter((data) => data !== '\r')).toEqual(['\u001b[200~Also check the tests\u001b[201~', '\u001b[200~[from parent Codex session s9]\nReview the diff.\u001b[201~']);
+  });
+
   it('types a slash command chosen from the list as it is, and a message that starts with one escaped, each confirmed by the transcript', async () => {
     const session = new FakeSession();
     const { deps } = session.deps();

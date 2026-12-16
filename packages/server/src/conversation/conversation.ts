@@ -268,6 +268,8 @@ export interface ConversationQuestions {
   told(sessionId: string, dismissals: AnswerText['dismissals'], messageId: string): void;
   /** Message `messageId` was not sent, so the dismissals it told are untold. */
   notSent(sessionId: string, messageId: string): void;
+  /** Whether the session's conversation holds an open question card. */
+  questionOpen(sessionId: string): boolean;
 }
 
 export interface ConversationServiceDeps {
@@ -1376,14 +1378,39 @@ export class ConversationService {
   }
 
   /**
-   * Stores a message `open` and queues its typing in the session's input, with `[voice]` before a dictated one.
+   * A message from session `from` to session `to`, whose text starts with the line naming its sender (`[from …]`), so the agent does not take it for
+   * the operator's. It takes the operator's path: it starts a turn, joins or queues behind the running one, resumes a session the idle release
+   * ended, and waits behind an open permission or question card, which it never answers. `queued` when it does not start a turn now.
+   */
+  sessionMessage(from: string, to: string, text: string): { queued: boolean } | { refused: string } {
+    const session = this.deps.sessions.session(to);
+
+    if (session === null) {
+      return { refused: `Unknown session ${to}.` };
+    }
+
+    const refused = this.refusesMessages(session) ?? (session.state === 'ended' ? null : (this.#adapter(session)?.cannotSend(session) ?? null));
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const message = this.#type(session, null, session.launchId ?? null, text, { opId: `session-${this.deps.newId()}`, command: false, from });
+
+    return { queued: TURN_IN_PROGRESS.includes(session.state) || this.#holds.has(message.id) };
+  }
+
+  /**
+   * Stores a message `open` and queues its typing in the session's input, with `[voice]` before a dictated one. `from` names the session that sent
+   * it, whose messages are typed together only with each other, and which a harness that would queue it behind a running turn holds until the
+   * turn ends.
    */
   #type(
     session: Session,
     pageKey: string | null,
     launch: string | null,
     text: string,
-    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[] },
+    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[]; from?: string },
   ): ConversationMessage {
     const sessionId = session.id;
     const dictated = options.dictated === true;
@@ -1406,6 +1433,7 @@ export class ConversationService {
       pastedAt: null,
       launch,
       answers,
+      ...(options.from === undefined ? {} : { fromSession: options.from }),
     };
     const typed = typedText(added);
 
@@ -1424,8 +1452,10 @@ export class ConversationService {
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
       blocked: () => this.#blocked(sessionId),
-      // Messages for the same launch may be typed as one; the usage limit's continue text has a guard of its own, so it goes alone.
-      ...(options.guard === undefined ? { combine: toLaunch ?? '' } : {}),
+      // Messages for the same launch may be typed as one, the operator's apart from other sessions'; the usage limit's continue text has a guard
+      // of its own, so it goes alone.
+      ...(options.guard === undefined ? { combine: `${options.from === undefined ? '' : 'session '}${toLaunch ?? ''}` } : {}),
+      ...(options.from === undefined ? {} : { fromSession: true }),
     });
 
     // The send runs until its outcome, so a server restart waits for it; one the paused server refuses is not sent. A message that waits in the
@@ -1550,10 +1580,22 @@ export class ConversationService {
       return;
     }
 
-    // A message its harness held keeps its reason until its harness says otherwise.
-    this.#waiting.delete(sessionId);
+    // Another session's messages wait while a question card is open, as they never answer one; the operator's go, and may answer it.
+    const fromSessions = this.deps.questions.questionOpen(sessionId) ? ids.filter((id) => this.deps.conversations.message(id)?.fromSession !== undefined) : [];
 
-    for (const id of ids) {
+    if (fromSessions.length > 0) {
+      this.#waiting.set(sessionId, fromSessions);
+      fromSessions.forEach((id, index) => this.#hold(id, index === 0 ? { on: 'question' } : { on: 'queue' }));
+      this.#retryLater();
+    } else {
+      // A message its harness held keeps its reason until its harness says otherwise.
+      this.#waiting.delete(sessionId);
+    }
+
+    // The operator's messages go before other sessions', which a harness may hold until its turn ends, so they never wait behind those.
+    const fromSession = (id: string): boolean => this.deps.conversations.message(id)?.fromSession !== undefined;
+
+    for (const id of [...ids.filter((one) => !fromSession(one)), ...ids.filter((one) => fromSession(one) && !fromSessions.includes(one))]) {
       this.#starts.get(id)?.();
     }
   }
@@ -1622,7 +1664,8 @@ export class ConversationService {
       return SESSION_RELAUNCHED;
     }
 
-    return this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
+    // A child session is never current, and takes messages beside its parent.
+    return session.kind === 'child' || this.deps.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
   }
 
   /**

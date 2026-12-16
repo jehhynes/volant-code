@@ -2,8 +2,8 @@ import type { Session } from '@volant/domain/model';
 import { shownTitle } from '@volant/domain/model';
 import { callerRefusal } from '@volant/domain/transitions/sessionCommands';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
-import { CHILD_START, SESSION_LIST } from '@volant/shared/routes/controlRoutes';
-import type { ChildStart, SessionCaller } from '@volant/shared/routes/controlRoutes';
+import { CHILD_START, SESSION_LIST, SESSION_SEND } from '@volant/shared/routes/controlRoutes';
+import type { ChildStart, SessionCaller, SessionSend } from '@volant/shared/routes/controlRoutes';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
@@ -28,6 +28,8 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   send(event: FlowEvent): FlowResult;
   /** Adds a note to the session's conversation. */
   note(sessionId: string, text: string): void;
+  /** Sends `text` from session `from` to session `to` on the operator's message path (`ConversationService.sessionMessage`). */
+  message(from: string, to: string, text: string): { queued: boolean } | { refused: string };
 }
 
 /** A note's first line of a message, cut to about 80 characters. */
@@ -103,6 +105,40 @@ export class SessionCommands {
     return { id };
   }
 
+  /**
+   * Sends the caller's message to its child session, named by its ID or the short ID the page shows, under the line that names the parent. It
+   * starts a turn of an idle child (`sent`), or joins or waits for its running one (`queued`).
+   */
+  async send(input: SessionCaller & SessionSend): Promise<{ outcome: 'sent' | 'queued' } | { refused: string }> {
+    const refused = await this.#refused(input, 'send');
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const caller = this.deps.sessions.session(input.sessionId)!;
+
+    if (this.deps.work.workItem(caller.workItemId)?.status === 'done') {
+      return { refused: 'Volant Code sends no message in a work item that is done.' };
+    }
+
+    const target = this.deps.sessions.sessionsFor(caller.workItemId).find((one) => one.parentId === caller.id && (one.id === input.target || one.shortId === input.target));
+
+    if (target === undefined) {
+      return { refused: `${input.target} is not one of your child sessions; \`list\` names them.` };
+    }
+
+    const sent = this.deps.message(caller.id, target.id, `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${input.text}`);
+
+    if ('refused' in sent) {
+      return sent;
+    }
+
+    this.deps.note(caller.id, `Sent a message to the ${this.deps.harnessLabel(target.harness)} session ${target.id}: ${gist(input.text)}`);
+
+    return { outcome: sent.queued ? 'queued' : 'sent' };
+  }
+
   #line(session: Session, title: string, mark: string): string {
     return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${session.state} · ${title}${mark}`;
   }
@@ -127,8 +163,9 @@ function replyOf<O>(outcome: O | { refused: string }): RouteReply<O> {
 }
 
 /** The session commands' control routes, each tracked as activity, so a restart onto a new build waits for it. */
-export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
+export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start' | 'send'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
   return [
+    handleRoute(SESSION_SEND, async (input) => replyOf(await activity.run(COMMANDING, () => commands.send(input)))),
     handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller)))),
     handleRoute(CHILD_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.start(input)))),
   ];

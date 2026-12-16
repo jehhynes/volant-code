@@ -284,6 +284,8 @@ export const MIGRATIONS: readonly string[] = [
   ALTER TABLE sessionsNext RENAME TO sessions;
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
+  // 141: a message another session sent, as its parent's to a child: the sender, which the message keeps while the sender is stored.
+  'ALTER TABLE messages ADD COLUMN fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -547,7 +549,8 @@ export const SCHEMA = `
     opId TEXT,
     pastedAt INTEGER,
     launch TEXT,
-    answers TEXT
+    answers TEXT,
+    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL
   );
   CREATE INDEX messagesBySession ON messages (sessionId, at);
   CREATE INDEX messagesByOrd ON messages (ord);

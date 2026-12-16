@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
 import { Store } from '../store.js';
 import { RECORDED_SCHEMA } from './recordedSchema.js';
-import { FIRST_VERSION, MIGRATIONS, SCHEMA_VERSION } from '../schema.js';
+import { FIRST_VERSION, MIGRATIONS, SCHEMA, SCHEMA_VERSION } from '../schema.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import type { SessionKind, SessionOutcome, SessionState, WorkItemStatus } from '../../../../domain/src/model.js';
 import { migrated } from './migrated.js';
@@ -32,6 +32,13 @@ describe('Store', () => {
     raw.exec(`${schema}; PRAGMA user_version = ${version}`);
     raw.close();
   }
+
+  /** SQL that takes an empty `messages` table back to before migration 141, which added its sender. */
+  const MESSAGES_BEFORE_141 = [
+    'DROP TABLE messages;',
+    SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL', ''),
+    ...SCHEMA.match(/CREATE INDEX messages\w+ ON messages [^;]*;/g)!,
+  ].join('\n');
 
   const version = (path: string): unknown => {
     const raw = new DatabaseSync(path);
@@ -543,6 +550,7 @@ describe('Store', () => {
       ALTER TABLE states ADD COLUMN turnEnded INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE states ADD COLUMN seenAt INTEGER;
       INSERT INTO states (id, sessionId, workItemId, replyId, at, headline, body, seenAt) VALUES ('st1', 's1', ${id}, 'r1', 5, 'Fixing tests', '- one\n- two', NULL);
+      ${MESSAGES_BEFORE_141}
       PRAGMA user_version = 135;`);
     raw.close();
 
@@ -567,7 +575,7 @@ describe('Store', () => {
     store.close();
 
     const raw = new DatabaseSync(path);
-    raw.exec('DROP TABLE sessionCredentials; PRAGMA user_version = 138;');
+    raw.exec(`DROP TABLE sessionCredentials; ${MESSAGES_BEFORE_141} PRAGMA user_version = 138;`);
     raw.close();
 
     Store.open(path).close();
@@ -607,6 +615,28 @@ describe('Store', () => {
     after.close();
   });
 
+  it("migrates a database at version 140 to 141, keeping its messages with no sender, and drops a sender that is deleted from the message", () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 140, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 140 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'adhoc', 'k', 't', '', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'C:/r', 'idle', 1, 1, 0), ('s2', 1, 'task', 'codex', 'C:/r', 'idle', 2, 2, 0);
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text) VALUES (1, 'm1', 's2', 1, 3, 'typed', 'Hello');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(store.conversations.message('m1')).not.toHaveProperty('fromSession');
+    store.close();
+
+    const after = new DatabaseSync(path);
+    after.exec("PRAGMA foreign_keys = ON; UPDATE messages SET fromSession = 's1' WHERE id = 'm1'; DELETE FROM sessions WHERE id = 's1';");
+    expect(after.prepare("SELECT text, fromSession FROM messages WHERE id = 'm1'").get()).toEqual({ text: 'Hello', fromSession: null });
+    after.close();
+  });
+
   it('opens a database at the current version as it is', () => {
     const path = join(dir, 'volant.db');
 
@@ -640,7 +670,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 140. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 141. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -656,8 +686,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 140. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [141, 'The database is schema version 141, and this build needs version 140. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 141. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [142, 'The database is schema version 142, and this build needs version 141. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -679,17 +709,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 140\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 141\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-140 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-141 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 140, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 141, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

@@ -24,6 +24,7 @@ const MESSAGE_ROW = {
   pastedAt: 11,
   launch: 'launch-1',
   answers: '[{"replyId":"r1","slug":"port-choice","letters":["B"],"other":"","via":"card"}]',
+  fromSession: null,
 };
 
 const REPLY_ROW = {
@@ -58,11 +59,12 @@ const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): 
 });
 
 describe('conversation row decoders', () => {
-  it('reads a message with its flags and answers, leaving the answers out of one stored without them', () => {
-    const { seq: _seq, ...stored } = MESSAGE_ROW;
+  it('reads a message with its flags, answers and sender, leaving out the answers of one stored without them and the sender of one no session sent', () => {
+    const { seq: _seq, fromSession: _fromSession, ...stored } = MESSAGE_ROW;
 
     expect(decodeMessage(MESSAGE_ROW)).toEqual({ ...stored, provisional: true, withdrawn: false, answers: [{ replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' }] });
     expect(decodeMessage({ ...MESSAGE_ROW, answers: null })).not.toHaveProperty('answers');
+    expect(decodeMessage({ ...MESSAGE_ROW, fromSession: 's9' })).toMatchObject({ fromSession: 's9' });
   });
 
   it('reads a reply, a state, a checkpoint, a dismissal and an artifact without the columns their models lack', () => {

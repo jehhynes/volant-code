@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { NOW } from '../../test/viewFixtures.js';
+import { useTempDir, setupSend, settled } from './conversationFixtures.js';
+import { sendVia } from './sessionRouteCalls.js';
+
+useTempDir();
+
+const ASK = 'One decision:\n\n1. **Port.** Which port? {#port-choice}\n   - A) 8765 (recommended)\n   - B) 8799';
+const FROM = '[from Claude session s3 · Other work]\nPlease review the diff.';
+
+describe('a message from another session', { timeout: 20_000 }, () => {
+  it('goes as the operator\'s does, its text starting with the line naming its sender, keeps its sender and answers no question', async () => {
+    const { service, store, held } = setupSend();
+
+    expect(service.sessionMessage('s3', 's2', FROM)).toEqual({ queued: true });
+    // Its operation ID takes the first ID, and its message the next.
+    await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ fromSession: 's3', text: FROM, delivery: 'sent', answers: [] }));
+    expect(held.writes[0]).toBe(`\u001b[200~${FROM}\u001b[201~`);
+    expect(service.sessionMessage('s3', 's9', FROM)).toEqual({ refused: 'Unknown session s9.' });
+  });
+
+  it("waits while the session's question card is open, never answering it, while the operator's message goes and answers it; then it goes", async () => {
+    const { service, store, open, body } = setupSend();
+    const { key, frames } = open(2);
+
+    store.conversations.addReply({ id: 'q1', sessionId: 's2', workItemId: 2, at: NOW, kind: 'reply', answers: null, opening: ASK, source: 'transcript', withdrawn: false, transcriptUuid: 'q1' });
+    service.sessionMessage('s3', 's2', FROM);
+    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', fromSession: 's3', delivery: 'open', hold: { on: 'question' } } }));
+
+    await sendVia(service, body(key, { text: 'B' }));
+    await settled(() => expect(store.conversations.message('m-3')).toMatchObject({ delivery: 'sent', answers: [expect.objectContaining({ replyId: 'q1', letters: ['B'] })] }));
+    service.sessionsChanged();
+    await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ delivery: 'sent', answers: [] }));
+  });
+
+  it("reaches a child session, which is never its work item's current session", async () => {
+    const { service, store } = setupSend();
+
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    expect(store.sessions.sessionsFor(2).at(-1)?.id).toBe('s2');
+    service.sessionMessage('s2', 'c1', '[from parent Claude session s2]\nReview it.');
+    await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ sessionId: 'c1', fromSession: 's2', delivery: 'sent' }));
+  });
+});

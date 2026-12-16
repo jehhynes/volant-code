@@ -280,6 +280,9 @@ export class TranscriptWatch {
 }
 
 /** The visible screen as typing sees it. */
+/** Why another session's message waits: Claude is in its turn, and the message would wait in Claude Code's own queue. */
+export const IN_TURN = 'Claude is in its turn';
+
 export interface InputScreen {
   /** A numbered choice or confirmation is open. */
   menu: boolean;
@@ -561,6 +564,8 @@ interface Transaction {
   reserve: SessionInputDeps['reserve'];
   /** What holds its messages back now, such as an open permission request, checked under the reservation before typing. */
   blocked?(): MessageHold | null;
+  /** Its messages are another session's, typed only between turns (`IN_TURN`). */
+  fromSession: boolean;
   /** Its place in the session's queue, which tells whether it was queued behind a transaction that was held. */
   seq: number;
   /** Its text is fixed: the paste is about to be written, or it ended without one. */
@@ -612,7 +617,7 @@ export class SessionInput {
   send(
     text: string,
     done: (outcome: InputOutcome) => void,
-    guard: Partial<Pick<SessionInputDeps, 'check' | 'reserve'>> & { pasting?(at: number): void; command?: boolean; steps?(steps: InputSteps): void; combine?: string; blocked?(): MessageHold | null } = {},
+    guard: Partial<Pick<SessionInputDeps, 'check' | 'reserve'>> & { pasting?(at: number): void; command?: boolean; steps?(steps: InputSteps): void; combine?: string; blocked?(): MessageHold | null; fromSession?: true } = {},
   ): Promise<void> {
     const message: QueuedMessage = { text, done, queuedAt: this.deps.now(), ...(guard.pasting === undefined ? {} : { pasting: guard.pasting }), ...(guard.steps === undefined ? {} : { steps: guard.steps }) };
     const command = guard.command === true;
@@ -628,7 +633,7 @@ export class SessionInput {
     }
 
     const steps: InputSteps = { queuedAt: message.queuedAt, startedAt: 0, readyAt: null, waited: null, reads: 0, readMs: 0, pastedAt: null, echoAt: null, missed: null, enterAt: null, enters: 0, confirmedAt: null };
-    const transaction: Transaction = { messages: [message], command, combine: guard.combine, check: guard.check ?? this.deps.check, reserve: guard.reserve ?? this.deps.reserve, ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }), seq: ++this.#seq, started: false, run: Promise.resolve() };
+    const transaction: Transaction = { messages: [message], command, combine: guard.combine, check: guard.check ?? this.deps.check, reserve: guard.reserve ?? this.deps.reserve, ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }), fromSession: guard.fromSession === true, seq: ++this.#seq, started: false, run: Promise.resolve() };
     const report = (outcome: InputOutcome): void => {
       transaction.started = true;
 
@@ -842,7 +847,7 @@ export class SessionInput {
    * the operator's draft in the input box, or what `holds` names under the reservation, such as an open permission request, does not wait here:
    * the messages go back to the server's queue as held, with why (design §7).
    */
-  async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps, holds?: () => MessageHold | null): Promise<Reservation | { held: MessageHold }> {
+  async #ready(check: () => string | null, reserve: SessionInputDeps['reserve'], steps: InputSteps, holds?: () => MessageHold | null, betweenTurns = false): Promise<Reservation | { held: MessageHold }> {
     let logged: string | null = null;
     let boxSince = this.deps.now();
 
@@ -859,7 +864,8 @@ export class SessionInput {
       const box = this.#awaitsBox(screen, readIn);
       const blocked = blockedBy(screen, keyAt, now) ?? box;
 
-      const operator = screen.menu ? 'a menu is open in the terminal' : screen.draft !== '' ? "the terminal's input box holds a draft" : null;
+      // Another session's message typed in a turn would wait in Claude Code's queue, where it holds Stop and every later message.
+      const operator = screen.menu ? 'a menu is open in the terminal' : screen.draft !== '' ? "the terminal's input box holds a draft" : betweenTurns && screen.turn ? IN_TURN : null;
 
       if (operator !== null) {
         // Once per reason, as the server's queue tries again each second. Never the draft's text: it is the operator's, and the log is readable
@@ -934,7 +940,7 @@ export class SessionInput {
     }
 
     try {
-      ready = await this.#ready(transaction.check, reserve, steps, transaction.blocked);
+      ready = await this.#ready(transaction.check, reserve, steps, transaction.blocked, transaction.fromSession);
     } catch (error) {
       return { delivery: 'not-sent', error: (error as Error).message };
     }

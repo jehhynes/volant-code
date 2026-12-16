@@ -205,6 +205,8 @@ export interface ServiceParts {
   changedNow(): void;
   /** Adds a note to the session's conversation (`ConversationService.sessionNote`). */
   sessionNote(sessionId: string, text: string): void;
+  /** Sends a message from one session to another (`ConversationService.sessionMessage`). */
+  sessionMessage(from: string, to: string, text: string): { queued: boolean } | { refused: string };
   /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
 }
@@ -344,7 +346,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, message: parts.sessionMessage });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -523,6 +525,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       changedNow: () => queueMicrotask(() => builder.publishNow()),
       artifactNamed: (workItemId, cwd, path) => conversation.artifactNamed(workItemId, cwd, path),
       sessionNote: (sessionId, text) => conversation.sessionNote(sessionId, text),
+      sessionMessage: (from, to, text) => conversation.sessionMessage(from, to, text),
       ...(options.idleReleaseMs === undefined ? {} : { idleReleaseMs: options.idleReleaseMs }),
       ...options.deps,
     });

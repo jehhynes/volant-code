@@ -95,6 +95,11 @@ export interface SendGuard {
    * writing; with one, it writes nothing and settles the message `held`.
    */
   blocked?(): MessageHold | null;
+  /**
+   * The message is another session's, not the operator's: a harness that would queue it behind a running turn, where it would hold the operator's
+   * Stop and every later message, holds it instead until the turn ends.
+   */
+  fromSession?: true;
 }
 
 /** The server's checks around a message a stopped server left open, which the harness settles without sending it again. */

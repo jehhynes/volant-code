@@ -93,6 +93,7 @@ export function sessionContract(sessionId: string, report: string, reports: read
       : `\n\nStart and message other sessions with these commands:
 Run \`${session} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
 - \`start [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>\`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.
+- \`send <id> --text <text or @file>\`: send a message to your child session.
 - \`list\`: list the other live sessions on this environment, and your child sessions.
 Pass any text holding ", $, a backtick or a line break as a quoted "@<file>" naming a file that holds it.`;
 

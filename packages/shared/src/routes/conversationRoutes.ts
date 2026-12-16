@@ -22,6 +22,8 @@ export interface MessageView {
   error: string | null;
   /** Why an open message has not been written to its session yet; absent while it is not held. */
   hold?: MessageHold;
+  /** The session that sent it, as a parent to its child; absent for the operator's. */
+  fromSession?: string;
 }
 
 /** Why a message the page sent has not been written to its session yet. */
@@ -31,7 +33,9 @@ export type MessageHold =
   /** An earlier message of the session waits, and this one goes after it. */
   | { on: 'queue' }
   /** The harness's own guard holds it, with its words, such as "a menu is open in the terminal". */
-  | { on: 'session'; reason: string };
+  | { on: 'session'; reason: string }
+  /** A message from another session waits while the receiving session's question card is open, since it never answers one. */
+  | { on: 'question' };
 
 export interface ReplyView {
   type: 'reply';
@@ -73,6 +77,7 @@ export const messageSchema = viewOf<MessageView>({
   text: stringSchema,
   delivery: nullOr(oneOf('open', 'sent', 'uncertain', 'unconfirmed', 'not-sent', 'refused')),
   error: nullOr(stringSchema),
+  fromSession: absentOr(stringSchema),
 });
 
 export const replySchema = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema });

@@ -61,7 +61,7 @@ function isList(value: unknown): value is unknown[] {
 }
 
 /** A message as stored: with its answers null when it has none. */
-type StoredMessage = Omit<ConversationMessage, 'answers'> & { answers: MessageAnswer[] | null };
+type StoredMessage = Omit<ConversationMessage, 'answers' | 'fromSession'> & { answers: MessageAnswer[] | null; fromSession: string | null };
 
 const MESSAGE: Columns<StoredMessage> = {
   ord: number,
@@ -80,14 +80,15 @@ const MESSAGE: Columns<StoredMessage> = {
   pastedAt: optionalNumber,
   launch: optionalText,
   answers: optional(json(isAnswers, 'a JSON list of answers')),
+  fromSession: optionalText,
 };
 
 /** Reads a `messages` row; throws naming the column when the row does not hold a message. */
 export function decodeMessage(row: StoredRow): ConversationMessage {
-  const { answers, ...message } = readRow('messages', MESSAGE, row);
+  const { answers, fromSession, ...message } = readRow('messages', MESSAGE, row);
 
-  // Left out for a message stored without them, which is read by its text.
-  return answers === null ? message : { ...message, answers };
+  // Answers are left out for a message stored without them, which is read by its text; the sender for a message no session sent.
+  return { ...message, ...(answers === null ? {} : { answers }), ...(fromSession === null ? {} : { fromSession }) };
 }
 
 const REPLY: Columns<ConversationReply> = {
@@ -250,7 +251,7 @@ export class ConversationQueries implements ConversationStore {
 
     this.#statements.insert(
       'messages',
-      writeRow('messages', MESSAGE, { ord: this.#nextOrd(), id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch: message.launch ?? null, answers: message.answers ?? null }),
+      writeRow('messages', MESSAGE, { ord: this.#nextOrd(), id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch: message.launch ?? null, answers: message.answers ?? null, fromSession: message.fromSession ?? null }),
     );
     this.#changed(sessionId);
     this.#prune(sessionId);

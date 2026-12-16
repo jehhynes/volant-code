@@ -89,4 +89,16 @@ describe('runSession', () => {
       expect(await run([...argv], listed, 'vsc_own', { [empty]: '\n' })).toEqual({ code: 1, posted: [], out: '', err: `${why}${SESSION_USAGE}` });
     }
   });
+
+  it('sends a message to the session it names and prints whether it went or waits; exits 1 without that session', async () => {
+    const queued = { status: 200, error: null, body: { outcome: 'queued' } };
+
+    expect(await run(['send', 'a1b2c3d4', 'c9d0e1f2', '--text', 'Check the tests.'], queued)).toEqual({
+      code: 0,
+      posted: [{ path: '/session/send', body: { sessionId: 'a1b2c3d4', target: 'c9d0e1f2', text: 'Check the tests.', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' } }],
+      out: 'queued\n',
+      err: '',
+    });
+    expect(await run(['send', 'a1b2c3d4', '--text', 'Check the tests.'], queued)).toEqual({ code: 1, posted: [], out: '', err: `send needs the ID of the session it goes to.\n${SESSION_USAGE}` });
+  });
 });

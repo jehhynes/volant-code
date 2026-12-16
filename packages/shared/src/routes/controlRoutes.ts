@@ -168,6 +168,20 @@ export const CHILD_START: ControlRoute<SessionCaller & ChildStart, { id: string 
   access: token,
 };
 
+/** What `session send` sends: the session it goes to, by its ID or short ID, and the message. */
+export type SessionSend = { target: string; text: string };
+
+/** `server.js session send`: sends a message to a session and answers whether it went now or waits for the session's turn; 409 with why not. */
+export const SESSION_SEND: ControlRoute<SessionCaller & SessionSend, { outcome: 'sent' | 'queued' }, 'POST'> = {
+  method: 'POST',
+  path: '/session/send',
+  input: sessionCommand('Expected {sessionId, target, text}.', (body) =>
+    typeof body['target'] !== 'string' || body['target'] === '' || typeof body['text'] !== 'string' || body['text'].trim() === '' ? null : { target: body['target'], text: body['text'] },
+  ),
+  response: objectOf<{ outcome: 'sent' | 'queued' }>({ outcome: oneOf('sent', 'queued') }),
+  access: token,
+};
+
 const heldId = expecting('Expected {id}.', objectOf<{ id: string }>({ id: nonEmpty }));
 
 /** What `server.js holder list` reads: the held sessions, the connected holder's `welcome`, the installed holder build and Held sessions' rows. */

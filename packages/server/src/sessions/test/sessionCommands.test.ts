@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { registry } from '@volant/shared/registry';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import { CHILD_COMMANDS } from '@volant/domain/transitions/sessionCommands';
+import { CHILD_COMMANDS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
 import type { Store } from '../../db/store.js';
 import type { FlowEvent } from '../../flow/flow.js';
 import { migrated } from '../../test/migrated.js';
@@ -47,6 +47,7 @@ function commanding() {
 
   const sent: FlowEvent[] = [];
   const notes: Array<[string, string]> = [];
+  const messages: Array<[string, string, string]> = [];
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
@@ -58,10 +59,12 @@ function commanding() {
     // The flow starts child c3, or refuses with the event's harness named `refused`.
     send: (event) => (sent.push(event), event.type === 'child-start' && event.harness === 'refused' ? { actions: [], refused: 'Choose Claude or Codex.' } : { actions: [], refused: null, made: { workItemId: 1, sessionId: 'c3' } }),
     note: (sessionId, text) => notes.push([sessionId, text]),
+    // The conversation takes a message to c1 at once and queues one to c2, a running session.
+    message: (from, to, text) => (messages.push([from, to, text]), { queued: to !== 'c1' }),
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller, sent, notes };
+  return { store, commands, caller, sent, notes, messages };
 }
 
 describe('SessionCommands.list', () => {
@@ -116,5 +119,36 @@ describe('SessionCommands.start', () => {
     expect(await commands.start({ ...caller('s1'), text: 'Go.', harness: 'refused' })).toEqual({ refused: 'Choose Claude or Codex.' });
     expect(await commands.start({ ...caller('c1'), text: 'Go.' })).toEqual({ refused: CHILD_COMMANDS });
     expect([sent.length, notes]).toEqual([1, []]);
+  });
+});
+
+describe('SessionCommands.send', () => {
+  it("sends the parent's message to its child, by its ID or short ID, under the line naming the parent, notes it, and answers sent or queued", async () => {
+    const { store, commands, caller, messages, notes } = commanding();
+
+    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Now check the tests.' })).toEqual({ outcome: 'sent' });
+    store.sessions.updateSession('c1', { state: 'running' });
+    expect(await commands.send({ ...caller('s1'), target: 'short-c1', text: 'And the docs.' })).toEqual({ outcome: 'sent' });
+    expect(messages).toEqual([
+      ['s1', 'c1', '[from parent Claude session s1]\nNow check the tests.'],
+      ['s1', 'c1', '[from parent Claude session s1]\nAnd the docs.'],
+    ]);
+    expect(notes).toEqual([
+      ['s1', 'Sent a message to the Codex session c1: Now check the tests.'],
+      ['s1', 'Sent a message to the Codex session c1: And the docs.'],
+    ]);
+  });
+
+  it("refuses a session that is not the caller's child, a replaced parent, a child caller and a done work item", async () => {
+    const { store, commands, caller, messages } = commanding();
+
+    expect(await commands.send({ ...caller('s1'), target: 'c2', text: 'Hi.' })).toEqual({ refused: 'c2 is not one of your child sessions; `list` names them.' });
+    expect(await commands.send({ ...caller('c1'), target: 's1', text: 'Hi.' })).toEqual({ refused: CHILD_COMMANDS });
+    store.work.updateWorkItem(1, { status: 'done' });
+    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: 'Volant Code sends no message in a work item that is done.' });
+    store.work.updateWorkItem(1, { status: 'running' });
+    store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's4', startedAt: 9, currentAt: undefined as never, currents: undefined as never });
+    expect(await commands.send({ ...caller('s1'), target: 'c1', text: 'Hi.' })).toEqual({ refused: NOT_CURRENT });
+    expect(messages).toEqual([]);
   });
 });
