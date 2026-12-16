@@ -311,6 +311,19 @@ describe('SessionLanes', () => {
     }
   });
 
+  it('fails a read of a session while a switch runs in its lane, which ends one process before it starts the next', async () => {
+    const { lanes: own } = lanes();
+    const read = own.readCheck('s1');
+    const restart = held();
+    const running = own.run('s1', 'switch', restart.work, unused);
+
+    await vi.waitFor(() => expect(restart.operation.began).toBe(true));
+    expect(read()).toBe(false);
+    restart.finish('done');
+    await running;
+    expect(read()).toBe(true);
+  });
+
   it('holds reads off a session from a stop that begins behind its late start until both have ended, and fails a read asked before that stop', async () => {
     const { lanes: own } = lanes({ start: 5 });
     const start = held();

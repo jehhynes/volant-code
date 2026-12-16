@@ -292,13 +292,13 @@ export class SessionLanes {
 
   /**
    * A read of the session asked now, as a roster read or the settling of a start: the check says whether what it finds may still apply. It fails
-   * while a resume of the session is in flight (`resumeInFlight`) or a stop or release holds a late start of it, and once a stop or release has
-   * begun behind a late start of it since the read was asked.
+   * while a resume or a switch of the session is in flight (`resumeInFlight`; a switch ends one process before it starts the next) or a stop or
+   * release holds a late start of it, and once a stop or release has begun behind a late start of it since the read was asked.
    */
   readCheck(sessionId: string): () => boolean {
     const asked = this.#lateStops;
 
-    return () => (this.#lastLateStop.get(sessionId) ?? 0) <= asked && (this.#lanes.get(sessionId)?.held ?? 0) === 0 && !this.resumeInFlight(sessionId);
+    return () => (this.#lastLateStop.get(sessionId) ?? 0) <= asked && (this.#lanes.get(sessionId)?.held ?? 0) === 0 && !this.resumeInFlight(sessionId) && this.#lanes.get(sessionId)?.running?.kind !== 'switch';
   }
 
   /**
