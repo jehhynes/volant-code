@@ -105,6 +105,8 @@ export interface SessionEntry {
   spans?: readonly CurrentSpan[];
   /** For a child session, its parent's ID; absent for any other. */
   parentId?: string;
+  /** For a child session, the headline of its latest state, as its `stage` report or a reply set it; absent with none. */
+  stage?: string;
 }
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */

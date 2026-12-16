@@ -864,7 +864,11 @@ export class ConversationService {
     const earlier = all
       .slice(0, -1)
       .sort((a, b) => b.startedAt - a.startedAt)
-      .map((one) => ({ ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [] }));
+      .map((one) => {
+        const stage = one.kind === 'child' ? (this.deps.conversations.latestState(one.id)?.headline ?? null) : null;
+
+        return { ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...(stage === null ? {} : { stage }) };
+      });
 
     return {
       workItemId: item.id,

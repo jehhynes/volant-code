@@ -300,7 +300,7 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
             <Codicon {...icon} />
           </>
         }
-        label={one.title}
+        label={one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}
         note={ago(one.startedAt, now)}
         onClick={() => {
           close();

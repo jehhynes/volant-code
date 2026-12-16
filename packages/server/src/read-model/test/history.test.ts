@@ -243,6 +243,24 @@ describe('History model', () => {
     expect(sections.map((section) => section.title)).toEqual(['No playbook yet', 'Session', 'Ticket']);
   });
 
+  it("marks a child session's own entries with the child mark and names its parent", () => {
+    const run = new Run();
+
+    run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
+    run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
+    run.send({ type: 'start', workItemId: 1 });
+    run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+    run.now += MINUTE;
+    run.send({ type: 'child-start', sessionId: 's1', prompt: 'Review.', harness: 'claude', label: 'Claude' });
+    run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'c0ffee12' });
+
+    const entries = historyView(run.history(), run.now, HISTORY_HARNESSES, BUILT_IN_KEY_LABELS).sections[0]!.entries;
+    const child = entries.find((entry) => entry.text === 'Session c0ffee12, child of session abc12345 started');
+
+    expect(child).toMatchObject({ icon: 'type-hierarchy-sub' });
+    expect(entries.find((entry) => entry.text === 'Session abc12345 started')).toMatchObject({ icon: 'terminal' });
+  });
+
   it("names each entry by the ID a held session had then, across its ID change", () => {
     const run = new Run();
     const change = { sessionId: 's1', nativeSessionId: '9e8d7c6b-0000', shortId: '9e8d7c6b', state: 'running' as const, detail: null };

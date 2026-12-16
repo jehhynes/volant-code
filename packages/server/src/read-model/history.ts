@@ -535,7 +535,14 @@ class Builder {
       key: (ticket) => shownKey(ticket, { labels: this.labels }),
     });
 
-    return line === null || line === undefined ? {} : this.line(line, skip);
+    if (line === null || line === undefined) {
+      return {};
+    }
+
+    const entry = this.line(line, skip);
+
+    // A child session's own entries carry the child mark.
+    return event.sessionId !== null && this.sessions.get(event.sessionId)?.kind === 'child' && entry.category === 'session' ? { ...entry, icon: 'type-hierarchy-sub' } : entry;
   }
 
   /** An entry's headline from a History line; the fields the line says go in `skip`. */
