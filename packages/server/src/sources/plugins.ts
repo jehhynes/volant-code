@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,7 +9,6 @@ import type { Result, Schema } from '@volant/shared/routes/schema';
 import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@volant/domain/contract/source';
 import { PLUGIN_ID, PLUGIN_RESERVED_KEYS } from '@volant/domain/settings/settings';
 import type { PluginEntry, ReleasePin, SourceSettings } from '@volant/domain/settings/settings';
-import { PLUGIN_PROTOCOL } from '@volant/domain/contract/plugin';
 import type { PluginManifest, PluginModule } from '@volant/domain/contract/plugin';
 import type { Field } from '@volant/shared/settings/field';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
@@ -148,6 +148,8 @@ export interface LoadedPlugin {
   readonly included?: true;
   /** An included plugin turned off in this environment: its manifest is read and nothing of it loads, apart from {@link waits}. */
   readonly disabled?: true;
+  /** Its page module's bytes as read at load, which are served, and their hash, which the page's address for it names; none without one, or while it is off. */
+  readonly page?: { readonly bytes: Buffer; readonly hash: string };
 }
 
 /** The plugins included with this install: their folder (`included/<build>`), and whether each is on in this environment. */
@@ -223,7 +225,7 @@ export const includedRefusal = (id: string): string => `Volant Code includes a p
 export const MANIFEST = 'volant-plugin.json';
 
 /** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
-const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'protocol', 'server', 'ui', 'fields', 'routes', 'app', 'defaultOn'];
+const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'server', 'page', 'fields', 'app', 'defaultOn'];
 
 /** A warning for each key of `manifest` this Volant Code does not read. */
 export function unknownManifestKeys(manifest: object): string[] {
@@ -239,7 +241,7 @@ const inside = (folder: string, path: string): boolean => {
   return within !== '' && !within.startsWith('..') && !isAbsolute(within);
 };
 
-/** A plugin's manifest, or why it is refused. `folder` is the plugin's, whose `ui` folder holds every entry. */
+/** A plugin's manifest, or why it is refused. `folder` is the plugin's, which holds its server and page modules. */
 export function parseManifest(value: unknown, folder: string): Result<PluginManifest> {
   const manifest = value as Partial<PluginManifest> | null;
 
@@ -247,39 +249,28 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
     return { error: `${MANIFEST} needs an id of lowercase letters, digits and hyphens.` };
   }
 
-  if (typeof manifest.name !== 'string' || manifest.name.trim() === '' || typeof manifest.version !== 'string' || typeof manifest.protocol !== 'number') {
-    return { error: `${MANIFEST} needs a name, a version and a protocol.` };
-  }
-
-  if (manifest.protocol !== PLUGIN_PROTOCOL) {
-    return { error: `it is written for plugin protocol ${manifest.protocol}, and this Volant Code runs protocol ${PLUGIN_PROTOCOL}; update ${manifest.protocol > PLUGIN_PROTOCOL ? 'Volant Code' : 'the plugin'}.` };
+  if (typeof manifest.name !== 'string' || manifest.name.trim() === '' || typeof manifest.version !== 'string') {
+    return { error: `${MANIFEST} needs a name and a version.` };
   }
 
   const at = (path: unknown): string | null => (typeof path === 'string' && path !== '' ? resolve(folder, path) : null);
-  const ui = at(manifest.ui);
 
-  if ((manifest.server !== undefined && (at(manifest.server) === null || !inside(folder, at(manifest.server)!))) || (manifest.ui !== undefined && (ui === null || !inside(folder, ui)))) {
-    return { error: `${MANIFEST}'s server and ui must name a file and a folder inside the plugin's folder.` };
+  if ((manifest.server !== undefined && (at(manifest.server) === null || !inside(folder, at(manifest.server)!))) || (manifest.page !== undefined && (at(manifest.page) === null || !inside(folder, at(manifest.page)!) || !manifest.page.endsWith('.mjs')))) {
+    return { error: `${MANIFEST}'s server and page must name files inside the plugin's folder, its page a .mjs file.` };
   }
 
   if (manifest.fields !== undefined && (!Array.isArray(manifest.fields) || !manifest.fields.every(isField) || manifest.fields.some((field) => PLUGIN_RESERVED_KEYS.includes(field.key) || field.key.includes('.')))) {
     return { error: `${MANIFEST}'s fields must list fields as a source kind's do, each keyed by one plain key other than ${PLUGIN_RESERVED_KEYS.join(', ')}.` };
   }
 
-  const routes = manifest.routes;
-
-  if (routes !== undefined && (typeof routes !== 'object' || routes === null || !Object.entries(routes).every(([name, route]) => /^[a-z0-9][a-z0-9-]*$/.test(name) && (route as { scope?: unknown } | null)?.scope === 'page'))) {
-    return { error: `${MANIFEST}'s routes must map names of lowercase letters, digits and hyphens to { "scope": "page" }.` };
-  }
-
-  const app = manifest.app;
-
   if (manifest.defaultOn !== undefined && typeof manifest.defaultOn !== 'boolean') {
     return { error: `${MANIFEST}'s defaultOn must be true or false.` };
   }
 
-  if (app !== undefined && (typeof app !== 'object' || app === null || !isPluginIcon(app.icon) || ui === null || at(app.entry) === null || !inside(ui, at(app.entry)!))) {
-    return { error: `${MANIFEST}'s app needs an icon, a codicon's name or SVG data, and an entry file inside its ui folder.` };
+  const app = manifest.app;
+
+  if (app !== undefined && (typeof app !== 'object' || app === null || !isPluginIcon(app.icon) || manifest.page === undefined)) {
+    return { error: `${MANIFEST}'s app needs an icon, a codicon's name or SVG data, and the page module that draws it.` };
   }
 
   return { value: manifest as PluginManifest };
@@ -534,15 +525,24 @@ export class PluginRegistry {
     // An included plugin runs from its own folder whatever settings.json says of a folder or release for its ID.
     const ignored = entry.included === true && (entry.path !== undefined || entry.release !== undefined) ? [`Volant Code includes ${entry.id}, so plugins.${entry.id}.path and release are not used.`] : [];
     const warnings = [...read.warnings, ...ignored];
-    const plugin = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings, ...release, ...included };
+    const base = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings, ...release, ...included };
 
     if (manifest.id !== entry.id) {
       return failed(`the plugin at ${shown} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
     }
 
     if (entry.included === true ? !this.included.enabled(entry.id, manifest.defaultOn === true) : entry.off === true) {
-      return entry.included === true ? { ...plugin, disabled: true } : { ...plugin, waits: `The ${manifest.name} plugin is off.` };
+      return entry.included === true ? { ...base, disabled: true } : { ...base, waits: `The ${manifest.name} plugin is off.` };
     }
+
+    // Read only for a plugin that runs: an off one's page module is neither read nor served.
+    const page = manifest.page === undefined ? undefined : pageModule(folder, manifest.page);
+
+    if (page === null) {
+      return failed(`its page module ${manifest.page} is missing.`, manifest);
+    }
+
+    const plugin: LoadedPlugin = page === undefined ? base : { ...base, page };
 
     if (manifest.server === undefined) {
       return plugin;
@@ -587,6 +587,21 @@ export class PluginRegistry {
       // Node names the importing file, the server's own bundle, which says nothing of the plugin.
       return { error: `its server module could not be loaded: ${(error as Error).message.replace(/ imported from .*$/s, '')}` };
     }
+  }
+}
+
+/** Page module `path` of the plugin in `folder`: its bytes, its real path inside the folder, and the first 16 hex of their SHA-256; null where it is missing or leaves the folder. */
+function pageModule(folder: string, path: string): { bytes: Buffer; hash: string } | null {
+  try {
+    const file = realpathSync(resolve(folder, path));
+
+    if (!inside(realpathSync(folder), file)) return null;
+
+    const bytes = readFileSync(file);
+
+    return { bytes, hash: createHash('sha256').update(bytes).digest('hex').slice(0, 16) };
+  } catch {
+    return null;
   }
 }
 

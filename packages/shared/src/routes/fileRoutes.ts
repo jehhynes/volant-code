@@ -80,7 +80,6 @@ export const ARTIFACT: ArtifactRoute = {
   path: `${PAGE_COMMAND_PATH}artifact/`,
   input: objectOf<{ name: string }>({ name: stringSchema }),
   response: 'artifact',
-  connect: 'own files',
   access: { scope: 'work-item' },
 };
 

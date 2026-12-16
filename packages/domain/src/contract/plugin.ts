@@ -1,11 +1,10 @@
-// The plugin contract: a folder with `volant-plugin.json`, its manifest, and an optional server module whose default export is a
-// `PluginModule`. Settings, the strip and Settings › Plugins read the manifest as data; only the server runs the module.
+// The plugin contract: a folder with `volant-plugin.json`, its manifest, an optional server module whose default export is a `PluginModule`,
+// and an optional page module the page imports and renders with its own Preact (packages/web/src/plugins/pluginPages.tsx). Settings, the
+// strip and Settings › Plugins read the manifest as data; only the server runs the server module. Nothing here is a compatibility promise:
+// a plugin rebuilds against the Volant Code it runs in.
 import type { Field } from '@volant/shared/settings/field';
 import type { PluginIcon } from '@volant/shared/routes/pluginRoutes';
 import type { SourceOptionsParse, SourcePlugin } from './source.js';
-
-/** The plugin protocol this server runs, which a manifest's `protocol` must name. */
-export const PLUGIN_PROTOCOL = 1;
 
 export type { PluginIcon };
 
@@ -15,18 +14,14 @@ export interface PluginManifest {
   id: string;
   name: string;
   version: string;
-  /** The plugin protocol it was written for. */
-  protocol: number;
   /** The ESM module in the folder whose default export is a `PluginModule`. */
   server?: string;
-  /** The folder its frames are served from; every entry is inside it. */
-  ui?: string;
+  /** The bundled ESM file in the folder the page imports, whose default export starts its contributions (an app, a gauge). */
+  page?: string;
   /** Its own keys under `plugins.<id>`, which Settings › Plugins › <name> draws. */
   fields?: Field[];
-  /** The routes its frames call, by name, each with what it reads: the calling page's projects. */
-  routes?: Record<string, { scope: 'page' }>;
-  /** Its app: an icon-strip button whose view is its frame, `entry` a file under `ui`. */
-  app?: { icon: PluginIcon; entry: string };
+  /** Its app: an icon-strip button whose view its page module's `App` draws. */
+  app?: { icon: PluginIcon };
   /** For a plugin included with Volant Code: on in an environment that never turned it on or off. Other plugins are on unless `off`. */
   defaultOn?: boolean;
 }
@@ -68,6 +63,18 @@ export interface PluginInstance {
 export interface PluginPorts {
   /** Lines in the server log under the plugin's ID. */
   log: { info(text: string): void; warn(text: string): void; error(text: string): void };
+  /**
+   * The pages with a stream open on this server: `opened` and `closed` as each opens and the last of a page key closes, `pages` those open now,
+   * and `send`, which sends `data` to one page as the plugin's page event, for its page module's `host.on`. Handlers go when the instance stops.
+   */
+  pages: {
+    opened(handler: (key: string, send: (data: unknown) => void) => void): void;
+    closed(handler: (key: string) => void): void;
+    pages(): readonly string[];
+    send(key: string, data: unknown): void;
+  };
+  /** Volant Code's own memory, which only the server knows: the terminal host's (null before it was read) and its live sessions'. */
+  usage: { holder(): number | null; sessions(): { bytes: number; count: number } };
 }
 
 /** The server module's default export. */

@@ -22,7 +22,7 @@ afterEach(() => {
   temp.remove();
 });
 
-const MANIFEST = { id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, server: 'server.mjs', routes: { summary: { scope: 'page' } } };
+const MANIFEST = { id: 'week-log', name: 'Week log', version: '1.0.0', server: 'server.mjs' };
 const files = (version: string, extra: Record<string, string> = {}): Record<string, string> => ({
   'volant-plugin.json': JSON.stringify({ ...MANIFEST, version }),
   'server.mjs': `export default { create: () => ({ routes: { summary: async () => '${version}' } }) };`,
@@ -109,7 +109,7 @@ describe('PluginReleases.inspect', () => {
     ['a zip checksums.txt does not list', repository({ tag: 'v1.0.0', assets: { 'week-log-1.0.0.zip': releaseZip(files('1.0.0')), 'checksums.txt': '' } }), 'checksums.txt does not list week-log-1.0.0.zip. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
     ['a zip that breaks the archive rules', repository(pluginRelease('week-log', 'v1.0.0', { ...files('1.0.0'), 'Server.mjs': '' })), 'week-log-1.0.0.zip breaks the plugin archive rules: server.mjs and Server.mjs are the same path on Windows and macOS. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
     ['a plugin whose ID is not its zip\'s', repository(pluginRelease('notes', 'v1.0.0', files('1.0.0'))), 'notes-1.0.0.zip holds the plugin week-log; its file name says notes. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
-    ['a plugin of another protocol', repository(pluginRelease('week-log', 'v1.0.0', { ...files('1.0.0'), 'volant-plugin.json': JSON.stringify({ ...MANIFEST, protocol: 2 }) })), 'It is written for plugin protocol 2, and this Volant Code runs protocol 1; update Volant Code. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
+    ['a page module that is not in the zip', repository(pluginRelease('week-log', 'v1.0.0', { ...files('1.0.0'), 'volant-plugin.json': JSON.stringify({ ...MANIFEST, page: 'page.mjs' }) })), "week-log-1.0.0.zip breaks the plugin archive rules: volant-plugin.json's page, \"page.mjs\", is not a file in the zip. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0"],
   ];
 
   for (const [name, repo, error, typed] of refusals) {

@@ -30,7 +30,7 @@ export function writeSourcePlugin(folder: string, text: string): void {
   const id = basename(folder);
 
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, 'volant-plugin.json'), JSON.stringify({ id, name: id, version: '1.0.0', protocol: 1, server: 'server.mjs' }));
+  writeFileSync(join(folder, 'volant-plugin.json'), JSON.stringify({ id, name: id, version: '1.0.0', server: 'server.mjs' }));
   writeFileSync(join(folder, 'source.mjs'), text);
   writeFileSync(join(folder, 'server.mjs'), "import source from './source.mjs';\nexport default { sources: Object.keys(source).length === 0 ? [] : [source] };\n");
 }

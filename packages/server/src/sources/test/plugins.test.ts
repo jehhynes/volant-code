@@ -1,4 +1,5 @@
 import { BUILT_IN_PLUGINS } from '../../test/sourcePlugins.js';
+import { createHash } from 'node:crypto';
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -23,7 +24,7 @@ afterEach(() => {
 function writePlugin(id: string, server: string | null, extra: Record<string, unknown> = {}, options: Record<string, unknown> = {}): PluginEntry {
   const dir = join(temp.home, 'plugins', id);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, MANIFEST), JSON.stringify({ id, name: `Plugin ${id}`, version: '1.0.0', protocol: 1, ...(server === null ? {} : { server: 'server.mjs' }), ...extra }));
+  writeFileSync(join(dir, MANIFEST), JSON.stringify({ id, name: `Plugin ${id}`, version: '1.0.0', ...(server === null ? {} : { server: 'server.mjs' }), ...extra }));
   if (server !== null) writeFileSync(join(dir, 'server.mjs'), server);
 
   return { id, path: `~/plugins/${id}`, options };
@@ -50,11 +51,16 @@ describe('PluginRegistry', () => {
 
   it("loads each plugin's folder under ~, the source kinds its module adds, and builds a source with one", async () => {
     const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);
-    const set = await registry.use([writePlugin('forum', sources(source('forum'), source('desk'))), writePlugin('notes', null, { ui: 'ui' })]);
+    const notes = writePlugin('notes', null, { page: 'page.mjs' });
+
+    writeFileSync(join(temp.home, 'plugins', 'notes', 'page.mjs'), 'export default () => ({});\n');
+    const set = await registry.use([writePlugin('forum', sources(source('forum'), source('desk'))), notes]);
 
     expect(set.errors).toEqual([]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum', 'desk']);
     expect(set.plugins.map((one) => [one.id, one.manifest?.name, one.error])).toEqual([['forum', 'Plugin forum', null], ['notes', 'Plugin notes', null]]);
+    // Its page module's hash names its bytes, so a rebuild gives the page a new address.
+    expect(set.plugins[1]!.page).toEqual({ bytes: Buffer.from('export default () => ({});\n'), hash: createHash('sha256').update('export default () => ({});\n').digest('hex').slice(0, 16) });
     expect(registry.makeSource('support', { ...SOURCE, kind: 'forum' }, LINK_KINDS)).toMatchObject({ source: { name: 'support' } });
   });
 
@@ -98,7 +104,9 @@ describe('PluginRegistry', () => {
       writePlugin('odd', 'export default 7;'),
       writePlugin('badkind', sources('{ kind: "Bad Kind", label: "x", settings: { fields: [], parse() {} }, create() {} }')),
       writePlugin('renamed', null, { id: 'other' }),
-      writePlugin('future', null, { protocol: 2 }),
+      writePlugin('nopage', null, { page: 'page.mjs' }),
+      // Off, its missing page module is not read, so it is off and not failed.
+      { ...writePlugin('offpage', null, { page: 'page.mjs' }), off: true as const },
       writePlugin('github', sources(source('github'))),
       writePlugin('forum', sources(source('forum'))),
       writePlugin('forum2', sources(source('forum'))),
@@ -116,13 +124,14 @@ describe('PluginRegistry', () => {
       ['plugins.odd', 'plugins.odd: its server module must export default { sources?, create?, parse? }.'],
       ['plugins.badkind', 'plugins.badkind: a source kind it adds is refused: its kind must be lowercase letters, digits and hyphens.'],
       ['plugins.renamed', 'plugins.renamed: the plugin at ~/plugins/renamed has the id other; name it other under plugins.'],
-      ['plugins.future', 'plugins.future: it is written for plugin protocol 2, and this Volant Code runs protocol 1; update Volant Code.'],
+      ['plugins.nopage', 'plugins.nopage: its page module page.mjs is missing.'],
       ['plugins.github', 'plugins.github: another plugin has kind github.'],
       ['plugins.forum2', 'plugins.forum2: another plugin has kind forum.'],
       ['plugins.json', expect.stringMatching(/^plugins\.json: volant-plugin\.json is not valid JSON: /)],
     ]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum']);
     expect(set.get('github')!.label).toBe('GitHub');
+    expect(set.plugins.find((one) => one.id === 'offpage')).toMatchObject({ error: null, waits: 'The Plugin offpage plugin is off.' });
     // A plugin whose module failed still has its manifest, so Settings lists it by name.
     expect(set.plugins.find((one) => one.id === 'odd')?.manifest?.name).toBe('Plugin odd');
   });
@@ -243,7 +252,7 @@ describe('PluginRegistry with a release pin', () => {
     const folder = join(installsFolder(temp.home, 'forum'), SHA);
 
     mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, MANIFEST), JSON.stringify({ id: 'forum', name: 'Forum release', version: '1.0.0', protocol: 1, server: 'server.mjs' }));
+    writeFileSync(join(folder, MANIFEST), JSON.stringify({ id: 'forum', name: 'Forum release', version: '1.0.0', server: 'server.mjs' }));
     writeFileSync(join(folder, 'server.mjs'), sources(source('forum')));
     writeInstall(temp.home, 'forum', { id: 'forum', source: chosen, release: { ...pin, folder: `~/.volant/plugins/forum/${SHA}`, inventory: inventoryOf(folder), listed: false, installedAt: 0 } });
     return folder;
@@ -279,29 +288,27 @@ describe('PluginRegistry with a release pin', () => {
 
 describe('parseManifest', () => {
   const folder = process.platform === 'win32' ? 'D:\\plugins\\week-log' : '/plugins/week-log';
-  const manifest = { id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, ui: 'ui', app: { icon: { codicon: 'calendar' }, entry: 'ui/app.html' }, routes: { summary: { scope: 'page' } } };
+  const manifest = { id: 'week-log', name: 'Week log', version: '1.0.0', page: 'dist/page.mjs', app: { icon: { codicon: 'calendar' } } };
   const error = (change: Record<string, unknown>) => {
     const parsed = parseManifest({ ...manifest, ...change }, folder);
 
     return 'error' in parsed ? parsed.error : null;
   };
 
-  it('takes an app whose entry is inside its ui folder, and refuses one outside it or a server outside the folder', () => {
+  it('takes an app drawn by a .mjs page module inside the folder, and refuses one without a page or a module outside the folder', () => {
     expect(error({})).toBeNull();
-    expect(error({ app: { icon: { viewBox: '0 0 16 16', path: 'M0 0H16V16H0Z' }, entry: 'ui/sub/app.html' } })).toBeNull();
-    for (const change of [{ app: { ...manifest.app, entry: 'app.html' } }, { app: { ...manifest.app, entry: 'ui/../app.html' } }, { ui: undefined }, { app: { ...manifest.app, icon: { codicon: 'Bad icon' } } }]) {
+    expect(error({ app: { icon: { viewBox: '0 0 16 16', path: 'M0 0H16V16H0Z' } } })).toBeNull();
+    for (const change of [{ page: undefined }, { app: { icon: { codicon: 'Bad icon' } } }]) {
       expect(error(change)).toMatch(/app needs an icon/);
     }
-    expect(error({ server: '../server.js' })).toMatch(/must name a file and a folder inside/);
-    expect(error({ ui: '..' })).toMatch(/must name a file and a folder inside/);
+    for (const change of [{ server: '../server.js' }, { page: '../page.mjs' }, { page: 'dist/page.js' }]) {
+      expect(error(change)).toMatch(/must name files inside the plugin's folder, its page a \.mjs file/);
+    }
   });
 
-  it('refuses a malformed id, a missing name, unknown route scopes and a field keyed path', () => {
+  it('refuses a malformed id, a missing name and a field keyed path', () => {
     expect(error({ id: 'Week Log' })).toMatch(/needs an id/);
-    expect(error({ name: ' ' })).toMatch(/needs a name, a version and a protocol/);
-    expect(error({ protocol: 0 })).toBe('it is written for plugin protocol 0, and this Volant Code runs protocol 1; update the plugin.');
-    expect(error({ routes: { summary: { scope: 'work-item' } } })).toMatch(/routes must map/);
-    expect(error({ routes: { constructor: { scope: 'page' }, 'Bad Name': { scope: 'page' } } })).toMatch(/routes must map/);
+    expect(error({ name: ' ' })).toMatch(/needs a name and a version/);
     for (const key of ['path', 'off', 'release', 'api.token']) {
       expect(error({ fields: [{ key, label: 'Key', type: 'text' }] })).toMatch(/each keyed by one plain key other than path, off, release/);
     }
@@ -367,7 +374,7 @@ describe('PluginRegistry with included plugins', () => {
   function writeIncluded(id: string, name: string, server: string | null, extra: Record<string, unknown> = {}): string {
     const dir = join(temp.home, 'included', id);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, MANIFEST), JSON.stringify({ id, name, version: '1.0.0', protocol: 1, ...(server === null ? {} : { server: 'server.mjs' }), ...extra }));
+    writeFileSync(join(dir, MANIFEST), JSON.stringify({ id, name, version: '1.0.0', ...(server === null ? {} : { server: 'server.mjs' }), ...extra }));
     if (server !== null) writeFileSync(join(dir, 'server.mjs'), server);
     return join(temp.home, 'included');
   }

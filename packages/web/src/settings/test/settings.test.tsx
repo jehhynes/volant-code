@@ -81,13 +81,17 @@ describe('Settings on the web page', () => {
     onTestFinished(() => ended.abort());
 
     const pane = settings(host, {
-      signal: ended.signal, post, closed, local: () => local });
+      signal: ended.signal, post, closed, local: () => local, pluginFailures: () => pluginFailures });
 
     return { pane, closed, end: () => ended.abort() };
   };
   const settle = async (ms = 0) => {
     await vi.advanceTimersByTimeAsync(ms);
   };
+  /** Why each plugin's page module failed on the page, which Settings reads as it opens. */
+  let pluginFailures = new Map<string, string>();
+
+  afterEach(() => void (pluginFailures = new Map()));
   /** Opens Settings on `page`, Sessions unless given, as most of these tests edit its settings; null opens it where it opens by itself. */
   const opened = async (local = true, page: string | null = 'sessions') => {
     const started = start(local);
@@ -2155,6 +2159,16 @@ describe('Settings on the web page', () => {
       answers['page-settings-read'] = { status: 200, body: config(saved, { plugins: [notes] }) };
     });
 
+    it("shows a page module's failure as the plugin's problem where the server names none", async () => {
+      pluginFailures = new Map([['notes', 'no host.thing. Update the plugin.']]);
+      await opened(true, 'plugins');
+
+      expect(texts('.plugin-row-problem')).toEqual(['Problem']);
+      host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="notes"] .plugin-row')!.click();
+      await settle();
+      expect(texts('.settings-note')).toContain('No host.thing. Update the plugin.');
+    });
+
     it("adds a plugin from its folder: reads it as data, asks with what its server code can do, links a folder outside the home folder, and puts it in the draft", async () => {
       await opened(true, 'plugins');
       answers['plugin-inspect'] = { status: 200, body: { plugin: weekLog, path: '~/volant-plugins/week-log', link: true } };
@@ -2169,7 +2183,7 @@ describe('Settings on the web page', () => {
       button('Next').click();
       await settle();
       expect(named('plugin-inspect').map((one) => one.body)).toEqual([{ folder: 'D:/code/week-log' }]);
-      expect(host.querySelector('.settings-ask')?.textContent).toContain("Its server code runs with your account's access on this computer.");
+      expect(host.querySelector('.settings-ask')?.textContent).toContain("Its server code runs with your account's access on this computer, and its page code runs in Volant Code's page on every device you use.");
       expect(named('plugin-link')).toEqual([]);
 
       button('Add').click();
@@ -2294,8 +2308,7 @@ describe('Settings on the web page', () => {
       const SHA = 'a'.repeat(64);
       const inspection = {
         token: 't1',
-        plugin: { ...weekLog, adds: ['Server module server.mjs', 'App', 'Routes: summary'], fields: [{ key: 'days', label: 'Days to show', type: 'integer' }] },
-        protocol: 1,
+        plugin: { ...weekLog, adds: ['Server module server.mjs', 'Page module page.mjs', 'App'], fields: [{ key: 'days', label: 'Days to show', type: 'integer' }] },
         owner: 'octo',
         description: 'Shows done work.',
         repository: 'https://github.com/octo/volant-week-log',
@@ -2329,7 +2342,7 @@ describe('Settings on the web page', () => {
         const confirm = host.querySelector('.settings-ask')!.textContent!;
 
         expect(host.querySelector('.settings-ask .dialog-title, #settings-ask-title')?.textContent).toBe('Install Week log v1.0.0?');
-        for (const fact of ['Week log 1.0.0, ID week-log, plugin protocol 1, by octo: Shows done work.', `commit ${'c'.repeat(40)}`, `zip SHA-256 ${SHA}`, 'Declares: Server module server.mjs · App · Routes: summary · Settings: Days to show.', 'Not listed in the Volant Code plugin index. No scan is required.', "Its server code runs with your account's access on this computer."]) {
+        for (const fact of ['Week log 1.0.0, ID week-log, by octo: Shows done work.', `commit ${'c'.repeat(40)}`, `zip SHA-256 ${SHA}`, 'Declares: Server module server.mjs · Page module page.mjs · App · Settings: Days to show.', 'Not listed in the Volant Code plugin index. No scan is required.', "Its server code runs with your account's access on this computer, and its page code runs in Volant Code's page on every device you use."]) {
           expect(confirm).toContain(fact);
         }
 
@@ -2390,7 +2403,7 @@ describe('Settings on the web page', () => {
         answers['plugin-index'] = { status: 409, body: { error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com' } };
         button('Browse…').click();
         await settle();
-        expect(host.querySelector('.settings-ask')?.textContent).toContain("Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access.");
+        expect(host.querySelector('.settings-ask')?.textContent).toContain("Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access, and their page code in Volant Code's page on every device you use.");
         expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('Could not read the plugin index. GitHub answered: error connecting to api.github.com');
 
         answers['plugin-index'] = { status: 200, body: { plugins: [listed('week-log', 7), listed('notes', 8, { reports: null }), listed('gone', 9, { available: 'The repository is archived.', reports: { open: 3, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=gone' } })] } };

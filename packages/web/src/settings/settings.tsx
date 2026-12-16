@@ -76,6 +76,8 @@ export interface SettingsDeps {
   shownProjects?(): readonly string[];
   /** A project the list shows, as its tile draws it. */
   listedProject?(key: string): ProjectLook;
+  /** Why each plugin's page module failed on this page, by its ID, which its row shows as its problem where the server names none. */
+  pluginFailures?(): ReadonlyMap<string, string>;
   /** The name of the page's own environment while the page reaches two or more, which Settings' title names; null with one. */
   environmentLabel?(): string | null;
   /** Ends the window listeners with the page. */
@@ -483,7 +485,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     view.error = null;
 
-    const config = answer.value;
+    const config = { ...answer.value, plugins: withFailures(answer.value.plugins ?? []) };
     const shown = state?.signature();
 
     if (state === null) {
@@ -664,7 +666,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   };
 
   /** The plugins the server answered, keeping each of `before` it does not list, such as one Add plugin… put in the draft, as Add read it. */
-  const takePlugins = (current: EditorState, plugins: readonly PluginInfo[], before = current.config.plugins ?? []): void => {
+  const withFailures = (plugins: readonly PluginInfo[]): PluginInfo[] => {
+    const failures = deps.pluginFailures?.() ?? new Map<string, string>();
+
+    return plugins.map((one) => (one.problem === null && failures.has(one.id) ? { ...one, problem: failures.get(one.id)! } : one));
+  };
+  const takePlugins = (current: EditorState, taken: readonly PluginInfo[], before = current.config.plugins ?? []): void => {
+    const plugins = withFailures(taken);
+
     current.config = { ...current.config, plugins: [...plugins, ...before.filter((one) => !plugins.some((loaded) => loaded.id === one.id))] };
   };
 

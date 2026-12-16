@@ -1,6 +1,7 @@
-// Plugin apps (plugin slice 1): each app the reached environments' `hello`s list, one strip button per app ID, and the app shown as a main view
-// (mainView.ts), whole beside the icon strip: a head the page draws, with the app's name, the environment picker while several reached
-// environments run it, and Reload in its menu, over the app's frame from the environment chosen.
+// Plugin apps: each app the page's own environment runs, one strip button per app, and the app shown as a main view (mainView.ts), whole beside
+// the icon strip: a head the page draws, with the app's name, the environment picker while several reached environments run its plugin, and
+// Reload in its menu, over what its page module's `App` draws for the environment chosen (pluginPages.tsx). An app whose plugin only another
+// environment runs has no button: the page never runs code another environment served.
 import type { ComponentChild, VNode } from 'preact';
 import { useState } from 'preact/hooks';
 import type { PluginIcon, PluginSlots } from '@volant/shared/routes/pluginRoutes';
@@ -10,11 +11,12 @@ import type { EnvironmentChoice } from '../connection/dialogEnvironment.js';
 import type { EnvironmentClient, PageEnvironments } from '../connection/environments.js';
 import { isPhone } from '../shell/layout.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
+import { useSlice } from '../shell/store.js';
 import type { Store } from '../shell/store.js';
-import { PluginFrame } from './pluginFrame.js';
-import type { FrameActions } from './pluginFrame.js';
+import { PluginBoundary } from './pluginPages.js';
+import type { PluginPages } from './pluginPages.js';
 
-/** An app the strip offers: its plugin's ID and name and its icon, from the first environment, the page's own first, that lists it. */
+/** An app the strip offers: its plugin's ID and name and its icon, as the page's own environment lists it. */
 export interface PluginApp {
   readonly id: string;
   readonly name: string;
@@ -23,15 +25,15 @@ export interface PluginApp {
 
 /**
  * The app shown, by its plugin's ID, the address of the environment chosen for it, null for the first that runs it, and how many times Reload
- * built its frame anew.
+ * drew it anew.
  */
 type Shown = { readonly id: string; readonly environment: string | null; readonly loads: number } | null;
 
 export function pluginApps(store: Store, environments: Pick<PageEnvironments, 'all' | 'of' | 'own'>) {
   const slice = store.own<'pluginApp', Shown>('pluginApp', null);
-  /** The app's slots in each environment that lists it, the page's own first, with that environment. */
+  /** The app's plugin's slots in each environment that runs it, the page's own first, with that environment. */
   const listings = (id: string): Array<{ client: EnvironmentClient; slots: PluginSlots }> =>
-    environments.all().flatMap((client) => client.link.plugins().filter((one) => one.id === id && one.app !== undefined).map((slots) => ({ client, slots })));
+    environments.all().flatMap((client) => client.link.plugins().filter((one) => one.id === id && one.native !== undefined && one.native.off !== true).map((slots) => ({ client, slots })));
   /** The environment the shown app's view uses: the one chosen while it lists the app, else the first that does, else the page's own. */
   const client = (): EnvironmentClient => {
     const shown = slice.get();
@@ -42,29 +44,22 @@ export function pluginApps(store: Store, environments: Pick<PageEnvironments, 'a
 
   return {
     subscribe: slice.subscribe,
-    /** Every app the reached environments list, once each, in the order they list them, the page's own first. */
-    apps: (): PluginApp[] => {
-      const seen = new Map<string, PluginApp>();
-
-      for (const one of environments.all()) {
-        for (const slots of one.link.plugins()) {
-          if (slots.app !== undefined && !seen.has(slots.id)) seen.set(slots.id, { id: slots.id, name: slots.name, icon: slots.app.icon });
-        }
-      }
-
-      return [...seen.values()];
-    },
+    /** Every app the page's own environment runs, in the order it lists them. */
+    apps: (): PluginApp[] =>
+      environments.own.link.plugins().flatMap((slots) => (slots.native?.app === undefined || slots.native.off === true ? [] : [{ id: slots.id, name: slots.name, icon: slots.native.app.icon }])),
+    /** Whether the page's own environment runs app `id`'s page module, which the page imports only from there. */
+    runsHere: (id: string): boolean => environments.own.link.plugins().some((one) => one.id === id && one.native?.hash != null && one.problem === undefined),
     /** The ID of the app shown; null with none. */
     shown: (): string | null => slice.get()?.id ?? null,
     /** Shows app `id`, in the environment at `address` where it runs there, else the first that runs it. */
     open: (id: string, address: string | null = null): void => slice.set({ id, environment: address, loads: 0 }),
-    /** Builds the shown app's frame anew, as its menu's Reload does. */
+    /** Draws the shown app anew, as its menu's Reload does. */
     reload: (): void => {
       const shown = slice.get();
 
       if (shown !== null) slice.set({ ...shown, loads: shown.loads + 1 });
     },
-    /** How many times Reload built the shown app's frame anew. */
+    /** How many times Reload drew the shown app anew. */
     loads: (): number => slice.get()?.loads ?? 0,
     close: (): void => slice.set(null),
     client,
@@ -74,7 +69,7 @@ export function pluginApps(store: Store, environments: Pick<PageEnvironments, 'a
 
       return shown === null ? null : (listings(shown.id).find((one) => one.client === client())?.slots ?? null);
     },
-    /** The environment picker's choices: each environment that lists the shown app. */
+    /** The environment picker's choices: each environment that runs the shown app's plugin. */
     choice: {
       choices: (): readonly EnvironmentChoice[] => {
         const shown = slice.get();
@@ -121,27 +116,32 @@ export function AppHead({ apps }: { apps: PluginApps }): VNode {
   );
 }
 
-/** The app view's body: the app's frame from the environment chosen, or why it cannot show. */
-export function AppPane({ apps, projects, actions }: { apps: PluginApps; projects: readonly string[]; actions: FrameActions }): ComponentChild {
+/** The app view's body: the app its page module draws for the environment chosen, or why it cannot show. */
+export function AppPane({ apps, pages, projects }: { apps: PluginApps; pages: PluginPages; projects: readonly string[] }): ComponentChild {
   const client = apps.client();
   const slots = apps.slots();
-  const key = client.link.key();
+  const id = apps.shown()!;
   const [, redraw] = useState(0);
 
-  if (slots === null || slots.app === undefined) {
+  useSlice(pages);
+
+  const loaded = pages.page(id);
+  const failed = (error: string): VNode => (
+    <div class="empty-pane plugin-empty">
+      <p class="error">{apps.apps().find((one) => one.id === id)?.name ?? id}: {error}</p>
+      <p class="empty">Fix it in Settings › Plugins.</p>
+    </div>
+  );
+
+  if (slots === null) {
     return <div class="empty-pane plugin-empty"><p class="empty">{client.link.connected() ? `${environmentName(client.environment)} no longer runs this app.` : `${environmentName(client.environment)} is not reached.`}</p></div>;
   }
 
   if (slots.problem !== undefined) {
-    return (
-      <div class="empty-pane plugin-empty">
-        <p class="error">{slots.name}: {slots.problem}</p>
-        <p class="empty">Fix it in Settings › Plugins, then restart the server.</p>
-      </div>
-    );
+    return failed(slots.problem);
   }
 
-  if (key === null) {
+  if (client.link.key() === null) {
     return (
       <div class="empty-pane plugin-empty">
         <p class="empty">{environmentName(client.environment)} is not reached.</p>
@@ -150,17 +150,27 @@ export function AppPane({ apps, projects, actions }: { apps: PluginApps; project
     );
   }
 
+  if (loaded === null) {
+    return apps.runsHere(id)
+      ? <div class="empty-pane plugin-empty"><p class="empty">Loading {slots.name}…</p></div>
+      : <div class="empty-pane plugin-empty"><p class="empty">This page's environment does not run {slots.name}, and a page runs only its own environment's plugins. Open {slots.name} from the page of an environment that runs it.</p></div>;
+  }
+
+  if ('error' in loaded) {
+    return failed(loaded.error);
+  }
+
+  const App = loaded.page.App;
+
+  if (App === undefined) {
+    return failed('its page module draws no app. Update the plugin.');
+  }
+
   return (
-    <PluginFrame
-      key={`${client.environment.address} ${slots.id} ${apps.loads()}`}
-      pageKey={key}
-      post={client.post}
-      plugin={slots.id}
-      entry={slots.app.entry}
-      slot="app"
-      title={slots.name}
-      context={{ environment: { id: client.link.id() ?? '', name: environmentName(client.environment) }, projects: [...projects], phone: isPhone() }}
-      actions={actions}
-    />
+    <div class="plugin-app-body" key={`${client.environment.address} ${apps.loads()}`}>
+      <PluginBoundary fallback={failed} failed={(error) => pages.failed(id, error)}>
+        <App environment={client.environment} projects={projects} phone={isPhone()} />
+      </PluginBoundary>
+    </div>
   );
 }

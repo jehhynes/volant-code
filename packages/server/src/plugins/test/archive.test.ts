@@ -75,7 +75,7 @@ describe('extractArchive', () => {
     const result = extractArchive(file, join(root, 'out'));
 
     expect(result.manifest['id']).toBe('week-log');
-    expect(result.files.map((one) => one.path).sort()).toEqual(['dist/index.mjs', 'ui/café.css', 'ui/index.html', 'volant-plugin.json']);
+    expect(result.files.map((one) => one.path).sort()).toEqual(['dist/index.mjs', 'dist/page.mjs', 'ui/café.css', 'volant-plugin.json']);
     expect(readFileSync(join(root, 'out', 'ui', 'café.css'), 'utf8')).toBe('body {}');
     expect(existsSync(join(root, 'out', 'ui', 'fonts'))).toBe(true);
   });

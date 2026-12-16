@@ -167,10 +167,8 @@ export interface ArtifactRoute {
   /** The artifact's name, the rest of the address after the page key, decoded. */
   input: Schema<{ name: string }>;
   response: 'artifact';
-  /** What a frame's scripts may fetch: the files under its own page key, or nothing, as a plugin's frame. */
-  connect: 'own files' | 'none';
-  /** The shown work item's artifacts, or with `page` a page key's alone, as a plugin's frame files, which are nothing of a project's. */
-  access: { scope: 'work-item' } | { scope: 'page'; project: 'machine' };
+  /** The shown work item's artifacts. */
+  access: { scope: 'work-item' };
 }
 
 /**

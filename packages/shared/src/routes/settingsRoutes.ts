@@ -415,7 +415,6 @@ export interface ReleaseInspection {
   /** Names the staged copy that Install and turn on installs. */
   token: string;
   plugin: PluginInfo;
-  protocol: number;
   owner: string;
   description: string | null;
   repository: string;
@@ -459,12 +458,11 @@ export const PLUGIN_RELEASE_INSPECT: Route<{ repository: string; tag?: string },
     const [plugin] = pluginInfos([body['plugin']]);
     const texts = ['token', 'owner', 'repository', 'tag', 'commit', 'sha256'].map((key) => text(body[key]));
 
-    return plugin === undefined || texts.includes(null) || typeof body['protocol'] !== 'number'
+    return plugin === undefined || texts.includes(null)
       ? null
       : {
           token: texts[0]!,
           plugin,
-          protocol: body['protocol'],
           owner: texts[1]!,
           description: text(body['description']),
           repository: texts[2]!,

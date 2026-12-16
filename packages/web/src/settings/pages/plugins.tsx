@@ -44,7 +44,7 @@ function pluginFields(state: EditorState, id: string): Section[] {
   return [{ heading: '', fields: plain, errorPaths: [`plugins.${id}`] }, ...(advanced.length > 0 ? [{ heading: 'Advanced', fields: advanced, advanced: true }] : [])];
 }
 
-const LEDE = "Plugins this environment loads: those included with Volant Code, and those settings.json names under plugins, each from its folder or release. Their server code runs with this account's access.";
+const LEDE = "Plugins this environment loads: those included with Volant Code, and those settings.json names under plugins, each from its folder or release. Their server code runs with this account's access, and their page code in Volant Code's page on every device you use.";
 
 /** An included plugin's page lede. */
 const INCLUDED_LEDE = "Included with Volant Code: it updates when Volant Code does, and its version is Volant Code's. Whether it runs is set for each environment.";
@@ -310,7 +310,7 @@ export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: 
       </p>
       <p class="dialog-detail">Adds: {plugin.adds.join(' · ') || 'nothing'}.</p>
       {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
-      <p class="dialog-detail">Its server code runs with your account's access on this computer. It loads when you save.</p>
+      <p class="dialog-detail">Its server code runs with your account's access on this computer, and its page code runs in Volant Code's page on every device you use. It loads when you save.</p>
       {error}
     </ModalFrame>
   );
@@ -495,7 +495,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       }
     >
       <p class="dialog-detail">
-        {plugin.name} {plugin.version}, ID <code>{plugin.id}</code>, plugin protocol {found.protocol}, by {found.owner}
+        {plugin.name} {plugin.version}, ID <code>{plugin.id}</code>, by {found.owner}
         {found.description === null || found.description === '' ? '' : `: ${found.description}`}
       </p>
       <p class="dialog-detail plugin-release-facts">
@@ -528,7 +528,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       <ReleaseListing found={found} />
       {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
       <p class="dialog-detail">
-        Its server code runs with your account's access on this computer. {found.listed ? 'Automated scans miss malicious code.' : 'Install only what you are prepared to trust.'}
+        Its server code runs with your account's access on this computer, and its page code runs in Volant Code's page on every device you use. {found.listed ? 'Automated scans miss malicious code.' : 'Install only what you are prepared to trust.'}
         {dialog.saves ? ' Install and turn on saves your unsaved changes first.' : ''}
       </p>
       {found.environments.length === 0 ? null : (
@@ -606,7 +606,7 @@ export interface PluginBrowse {
 
 export type PluginBrowseAction = { kind: 'close' } | { kind: 'retry' } | { kind: 'install'; repository: string };
 
-const BROWSE_LEDE = "Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access.";
+const BROWSE_LEDE = "Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access, and their page code in Volant Code's page on every device you use.";
 
 /** Browse's dialog: the header, then each listed plugin with its availability, its open reports and Install…, or Installed. */
 export function PluginBrowseView({ dialog, on }: { dialog: PluginBrowse; on: (action: PluginBrowseAction) => void }) {

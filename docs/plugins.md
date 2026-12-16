@@ -1,6 +1,6 @@
 # Writing a plugin
 
-A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes and one app, which is a frame in the page. Its server code runs inside the Volant Code server with your account's access, and nothing restricts it. Its frame runs in the page's sandbox and reaches only the routes it declares. See [product.md](product.md) (Plugins) for what the operator sees, and [architecture.md](architecture.md#extension-points-and-plugin-architecture) for how the server loads it.
+A plugin is a folder with a `volant-plugin.json` manifest. It can add source kinds, its own settings, server routes, and a page module that draws an app and a gauge in the page. Its server code runs inside the Volant Code server, and its page module inside the page, each with your account's access, and nothing restricts either. Nothing in this contract is a compatibility promise: a plugin rebuilds against the Volant Code it runs in, and one that no longer fits fails to load, start or draw, which its row shows with "Update the plugin." See [product.md](product.md) (Plugins) for what the operator sees, and [architecture.md](architecture.md#extension-points-and-plugin-architecture) for how the server loads it.
 
 ## Folder and manifest
 
@@ -9,12 +9,10 @@ A plugin is a folder with a `volant-plugin.json` manifest. It can add source kin
   "id": "week-log",
   "name": "Week log",
   "version": "1.0.0",
-  "protocol": 1,
   "server": "dist/index.mjs",
-  "ui": "ui",
+  "page": "dist/page.mjs",
   "fields": [{ "key": "days", "label": "Days to show", "type": "integer", "default": 7, "min": 1, "max": 14 }],
-  "routes": { "summary": { "scope": "page" } },
-  "app": { "icon": { "codicon": "calendar" }, "entry": "ui/app.html" }
+  "app": { "icon": { "codicon": "calendar" } }
 }
 ```
 
@@ -22,12 +20,10 @@ A plugin is a folder with a `volant-plugin.json` manifest. It can add source kin
 |---|---|
 | `id` | Lowercase letters, digits and hyphens. It is the key under `plugins` in settings.json and in every URL. |
 | `name`, `version` | Shown in Settings › Plugins. The version is free text. |
-| `protocol` | The plugin protocol, `1`. Volant Code refuses any other value with "update Volant Code" or "update the plugin". Keys added within protocol 1 are optional; an older Volant Code warns of a key it does not know. |
 | `server` | An ES module inside the folder, whose default export is a `PluginModule`. |
-| `ui` | A folder inside the plugin's folder that the frame's files are served from. |
+| `page` | One bundled `.mjs` file inside the folder: the page module (§ Page module). Only this file is served to the page. |
 | `fields` | The plugin's own settings under `plugins.<id>`, drawn on its Settings page. Each field is declared as a source kind's: `key`, `label`, `type` (`text`, `integer`, `boolean`, `list`, `map`, `path` or `select`), and optional `help`, `hint`, `default`, `min`, `max`, `options` and `advanced`. `path`, `off` and `release` are reserved, and a key may not hold a dot. |
-| `routes` | The routes the frame calls, each `{ "scope": "page" }`. |
-| `app` | An icon-strip button whose view is the frame at `entry`, a file under `ui`. The icon is `{ "codicon": "<name>" }` or SVG data as a source kind's icon. |
+| `app` | An icon-strip button whose view the page module's `App` draws; it needs `page`. The icon is `{ "codicon": "<name>" }` or SVG data as a source kind's icon. |
 | `defaultOn` | For an included plugin: `true` turns it on in an environment that never turned it on or off. Other plugins ignore it. |
 
 ## Server module
@@ -36,37 +32,39 @@ The module's default export is `{ sources?, create?, parse? }`:
 
 - `sources`: source kinds, each a `SourcePlugin` (`kind`, `label`, `settings: { fields, parse }`, `create`, and optional `icon`, `keyLabel` and `describe`). A source in settings.json whose `kind` names one is built with its `create`.
 - `parse(options)`: checks across the plugin's own keys that the field types cannot express. It answers `{ value, issues: [] }`, or `{ value: null, issues: [{ path, text }] }`.
-- `create(settings, { log })`: runs when the plugin loads, again after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown. `log.info`, `log.warn` and `log.error` write server log lines under the plugin's ID.
+- `create(settings, { log, pages, usage })`: runs when the plugin loads, again after its keys change, and after Reload of a changed module. It answers `{ routes?, stop? }`. `stop` ends what `create` started, such as timers and sockets, before the next `create` and at shutdown. `log.info`, `log.warn` and `log.error` write server log lines under the plugin's ID. `pages.opened(handler(key, send))` and `pages.closed(handler(key))` hear each page's stream open and close, `pages.pages()` lists those open now, and `pages.send(key, data)` or the handler's `send(data)` sends `data` to that page as the plugin's event; its handlers go when the instance stops. `usage.holder()` and `usage.sessions()` give Volant Code's own memory, which only the server knows.
 
-A route is `async (input, call) => value`. `call.projects` names the calling page's projects, `call.workItems.list({ groups?, since? })` reads their work items, and `call.local` is true only for this computer's page. A paired device's page can call every route, so a route that should answer only this computer checks `call.local`. A route has 15 seconds to answer, and its answer must be JSON of at most 1,000,000 characters.
+A route is `async (input, call) => value`, which the page module calls by name. `call.projects` names the calling page's projects, `call.workItems.list({ groups?, since? })` reads their work items, and `call.local` is true only for this computer's page. A paired device's page can call every route, so a route that should answer only this computer checks `call.local`. A route has 15 seconds to answer, and its answer must be JSON of at most 1,000,000 characters.
 
 The types come from `@volant/core`'s root entry. Depend on it as a types-only `file:` dependency on a Volant Code checkout's `packages/core`.
 
-## Frame
+## Page module
 
-The frame is `ui/<entry>`, in a sandbox with an opaque origin and a CSP that lets its scripts fetch nothing. It loads `_volant/ui.js` and `_volant/base.css` from beside its own files:
+The page imports the module from its own environment only, at `/page/plugin/<id>.mjs?h=<hash>`, where the hash names its bytes, so each build is a new module. It never runs a module another environment served, so an app whose plugin only another environment runs has no button there. The default export is `start(host)`, which answers what the plugin draws:
 
-```html
-<link rel="stylesheet" href="_volant/base.css" />
-<script src="_volant/ui.js"></script>
-<script>
-  volant.ready(async (context) => {
-    const summary = await volant.call('summary', {});
-    // …draw it…
-  });
-</script>
+```js
+export default function start(host) {
+  host.style(css);
+  return { App, gauge: { Strip, Line, note } };
+}
 ```
 
-`window.volant` holds `ready(handler)`, `call(route, input)`, `open(target)` (a link or a work item, at the operator's press only), `copy(text)` and `on('context' | 'theme', handler)`. The context names the environment, the page's checked projects and whether the page has a phone's layout. `base.css` styles text, buttons and fields with the page's theme variables.
+- `App({ environment, projects, phone })`: the app's view, for the environment its picker chose. Reload and a new choice draw it anew.
+- `gauge`: `Strip` in the icon strip's gauge area, `Line({ address })` above Server's sessions, and `note(address)` in Server's environment picker. Only the first plugin with a gauge draws one.
+- `stop()`: ends what `start` began, before a new build starts and when the plugin goes off.
+
+`host` holds `slice(name, initial)` (a store slice kept across restarts), `style(css)`, `choices()`, `connected(address)`, `state(address)` (`on`, `off`, `problem`, `absent` or `older`), `on(handler(environment, data))` for the plugin's events from every reached environment, `hello(handler(environment, { key, host }))`, `call(route, input, address?)`, `openServer(address)`, `openWorkItem(address, id)`, `projects()` and `phone()`. Events and `hello`s that arrive while the module imports are given to it, the latest of each environment, once it starts.
+
+The module renders with the page's own Preact. Build it with [tools/plugin-page.mjs](../tools/plugin-page.mjs), which bundles everything else and reads `@volant/page`, `preact`, `preact/hooks` and `preact/jsx-runtime` from the page ([exports.ts](../packages/web/src/plugins/exports.ts)); a `.css` import comes as text for `host.style`. A module that fails to import or start, or a contribution that throws while it draws, shows why in its place and in its row.
 
 ## Development loop
 
-1. Build the server module into one file with its dependencies bundled, such as with esbuild. Only the entry file is imported again on Reload.
+1. Build the server module into one file with its dependencies bundled, such as with esbuild, and the page module with `tools/plugin-page.mjs`. Only the server module's entry file is imported again on Reload; a rebuilt page module loads with its new hash.
 2. In Settings › Plugins, choose Add plugin… and type the folder. Volant Code reads the manifest as data and shows what the plugin adds. A folder outside your home folder gets a link, `~/volant-plugins/<id>` (a junction on Windows), because settings.json names plugin folders under `~` so that environments sharing the file can each find theirs. Add puts the plugin in the draft, and Save loads it.
 3. After each build, press Reload on the plugin's page. The server imports the changed module again, without a restart, and makes its instance again. Node keeps each earlier import in memory until the server restarts.
 4. The On switch turns a plugin off on Save: its keys stay, nothing of it loads or is served, and its sources warn that it is off. Remove… takes it out of settings.json on Save; its folder and link stay.
 
-Settings checks a draft as data only. Until Save puts a new, moved or turned-on plugin in force, its module is not imported or run, and a source of a kind it adds shows a warning that the plugin loads when settings are saved. If the saved file then turns out invalid, such as for a source kind that clashes with another plugin's, Save says so and the settings before it stay in force. Only Reload imports a rebuilt module; a save, or a change to settings.json, keeps the build in force.
+Settings checks a draft as data only. Until Save puts a new, moved or turned-on plugin in force, its module is not imported or run, and a source of a kind it adds shows a warning that the plugin loads when settings are saved. If the saved file then turns out invalid, such as for a source kind that clashes with another plugin's, Save says so and the settings before it stay in force. Only Reload imports a rebuilt server module; a save, or a change to settings.json, keeps that build in force. A rebuilt page module is read again whenever the plugins load, a save included, and the page imports it by its new hash.
 
 Add plugin…, the On switch, Reload and Remove… are on this computer's page only, because they choose the code the server runs. A paired device shows the plugins and edits their own fields.
 
@@ -81,11 +79,11 @@ The server's carried build ([carried.cjs](../apps/server/carried.cjs)) copies ea
 
 ## Testing
 
-Test the module's routes and source kinds with Vitest in the plugin's repository, importing the contract types from the checkout. Use recorded, scrubbed fixtures for anything the plugin fetches. For the frame, open the plugin's app on an isolated server (see [testing.md](testing.md#isolated-servers)).
+Test the module's routes and source kinds with Vitest in the plugin's repository, importing the contract types from the checkout. Use recorded, scrubbed fixtures for anything the plugin fetches. For the page module, open the plugin's app on an isolated server (see [testing.md](testing.md#isolated-servers)).
 
 ## Release
 
-Publish a release on GitHub that is not a prerelease, with the tag `v<x.y.z>` and two files: `<id>-<x.y.z>.zip`, holding `volant-plugin.json` at its root and the built files (Volant Code runs no build or package script), and `checksums.txt` in `sha256sum` format listing the zip. The zip must meet the archive rules in [archive.mjs](../packages/server/src/plugins/archive.mjs): only files and folders, stored or deflated; relative paths that Windows and macOS keep apart; at most 10 MB, 2,000 entries and 30 MB unpacked; `server` a `.mjs` file, or a `.js` file under a `package.json` with `"type": "module"`.
+Publish a release on GitHub that is not a prerelease, with the tag `v<x.y.z>` and two files: `<id>-<x.y.z>.zip`, holding `volant-plugin.json` at its root and the built files (Volant Code runs no build or package script), and `checksums.txt` in `sha256sum` format listing the zip. The zip must meet the archive rules in [archive.mjs](../packages/server/src/plugins/archive.mjs): only files and folders, stored or deflated; relative paths that Windows and macOS keep apart; at most 10 MB, 2,000 entries and 30 MB unpacked; `server` a `.mjs` file, or a `.js` file under a `package.json` with `"type": "module"`; `page` a `.mjs` file in the zip.
 
 Settings › Plugins › Install from GitHub… on the computer that runs Volant Code reads the repository's latest release with your `gh` (a private repository needs your `gh` account's access), checks and unpacks it without running it, and shows what it holds. Install and turn on installs it into `~/.volant/plugins/<id>/<zip SHA-256>` and pins the release in settings.json. Installing a later release of the same repository replaces the one installed, and the earlier one runs again where the later one fails to start. A plugin may keep its development folder beside its release; each computer runs the one it chose on the plugin's page. Set release pin… on a development plugin's page pins a release beside its folder without installing it here, for the environments that run the release.
 

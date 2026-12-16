@@ -1,6 +1,6 @@
 // The archive contract's cases: each a zip's entries (zip.mjs) and the rule that refuses it with the entry it names, or no rule for a zip the
 // contract accepts. Any implementation of the contract passes all of them.
-const manifest = (fields = {}) => ({ name: 'volant-plugin.json', data: JSON.stringify({ id: 'week-log', name: 'Week log', version: '0.2.0', protocol: 1, server: 'dist/index.mjs', ...fields }) });
+const manifest = (fields = {}) => ({ name: 'volant-plugin.json', data: JSON.stringify({ id: 'week-log', name: 'Week log', version: '0.2.0', server: 'dist/index.mjs', ...fields }) });
 const server = { name: 'dist/index.mjs', data: 'export default {};\n' };
 /** A plugin with `extra` added. */
 const plugin = (...extra) => [manifest(), server, ...extra];
@@ -10,10 +10,10 @@ export const CASES = [
   {
     name: 'folders, stored and deflated files, a UTF-8 name and an app',
     entries: [
-      manifest({ ui: 'ui', app: { icon: { codicon: 'calendar' }, entry: 'ui/index.html' } }),
+      manifest({ page: 'dist/page.mjs', app: { icon: { codicon: 'calendar' } } }),
       { name: 'dist/', mode: 0o040755 },
       { name: 'dist/index.mjs', data: 'export default {};\n', mode: 0o100644 },
-      { name: 'ui/index.html', data: '<!doctype html>', method: 0 },
+      { name: 'dist/page.mjs', data: 'export default () => ({});\n', method: 0 },
       { name: 'ui/café.css', data: 'body {}' },
       { name: 'ui/fonts/', dos: 0x10 },
     ],
@@ -73,6 +73,6 @@ export const CASES = [
   { name: 'a .js server with no package', entries: [manifest({ server: 'dist/index.js' }), { name: 'dist/index.js', data: 'x' }], rule: 'manifest', entry: 'volant-plugin.json' },
   { name: 'a .js server in a CommonJS package', entries: [manifest({ server: 'dist/index.js' }), { name: 'package.json', data: '{ "type": "commonjs" }' }, { name: 'dist/index.js', data: 'x' }], rule: 'manifest', entry: 'volant-plugin.json' },
   { name: 'a .js server whose nearest package is CommonJS', entries: [manifest({ server: 'dist/index.js' }), { name: 'package.json', data: '{ "type": "module" }' }, { name: 'dist/package.json', data: '{}' }, { name: 'dist/index.js', data: 'x' }], rule: 'manifest', entry: 'volant-plugin.json' },
-  { name: 'a ui that is a file', entries: plugin({ name: 'ui', data: 'x' }).map((entry) => (entry.name === 'volant-plugin.json' ? manifest({ ui: 'ui' }) : entry)), rule: 'manifest', entry: 'volant-plugin.json' },
-  { name: 'an app entry that is not in the zip', entries: [manifest({ ui: 'ui', app: { icon: { codicon: 'x' }, entry: 'ui/index.html' } }), server, { name: 'ui/' }], rule: 'manifest', entry: 'volant-plugin.json' },
+  { name: 'a page that is not in the zip', entries: [manifest({ page: 'dist/page.mjs' }), server], rule: 'manifest', entry: 'volant-plugin.json' },
+  { name: 'a page that is not a module', entries: [manifest({ page: 'dist/page.js' }), server, { name: 'dist/page.js', data: 'x' }], rule: 'manifest', entry: 'volant-plugin.json' },
 ];

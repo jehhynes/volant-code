@@ -59,7 +59,7 @@ function servePost(ports: Partial<Record<Machine, number>>, from: Machine): Link
     });
 }
 
-const MANIFEST = { id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, server: 'server.mjs' };
+const MANIFEST = { id: 'week-log', name: 'Week log', version: '1.0.0', server: 'server.mjs' };
 const files = (version: string): Record<string, string> => ({ 'volant-plugin.json': JSON.stringify({ ...MANIFEST, version }), 'server.mjs': 'export default { create: () => ({}) };' });
 
 describe('the shared pin across two environments', () => {

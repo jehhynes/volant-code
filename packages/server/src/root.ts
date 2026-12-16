@@ -132,7 +132,7 @@ import type { HarnessModels } from '@volant/shared/models';
 import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { PluginHost } from './plugins/pluginHost.js';
-import { pluginFailure, pluginInfos, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
+import { pluginFailure, pluginInfos, pluginPageFile, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
 import { PluginIndex } from './plugins/pluginIndex.js';
 import { PluginReleases } from './plugins/releases.js';
 import { pruneInstalls } from './plugins/installs.js';
@@ -864,7 +864,17 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // is paired with, which its own page also reaches.
   pageEvents.register({ hello: () => ({ environment: environment.id, icon: store.environment.icon(), paired: linkSender.paired().map((one) => ({ id: one.environment, address: `https://${one.machine}` })) }) });
   // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
-  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects) });
+  // Volant Code's own memory, which the load meter shows: the terminal host's last read, and its live sessions' process trees.
+  const usage = {
+    holder: () => services.holder.connected()?.memoryBytes ?? null,
+    sessions: () => {
+      const live = services.held.sessions().filter((one) => one.exitedAt === null && one.memoryBytes !== null);
+
+      // A session's Console terminal is its own terminal but not another session.
+      return { bytes: live.reduce((sum, one) => sum + one.memoryBytes!, 0), count: new Set(live.map((one) => one.session)).size };
+    },
+  };
+  const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects), events: pageEvents, usage });
   // Settings › Plugins' Save and Reload answer once the plugins the file names are imported and running.
   // settings.json's `plugins` as the file holds it, so an entry the parser leaves out for a typo is not taken for a removal.
   const pluginsNamed = (): unknown => {
@@ -879,6 +889,12 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     await pluginHost.sync(plugins.current);
     if (refused === null) pruneInstalls(options.home, pluginsNamed());
     return refused;
+  };
+  // A plugin's page module, `plugin/<id>.mjs`, for the signed-in page that imports it.
+  const pluginPage = (name: string) => {
+    const id = /^plugin\/([a-z0-9][a-z0-9-]*)\.mjs$/.exec(name)?.[1];
+
+    return id === undefined ? null : pluginPageFile(plugins.current, pluginHost, id);
   };
   const pluginEntry = (id: string): Record<string, unknown> | undefined => {
     const named = (pluginsNamed() as Record<string, unknown> | undefined)?.[id];
@@ -903,17 +919,9 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
   config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
   pageEvents.register({ hello: () => ({ plugins: pluginSlots(plugins.current, pluginHost) }) });
+  pageEvents.register(pluginHost);
   // The load meter's readings of this machine, sent while a page is open; the sessions' memory is the terminal host's last read.
-  const load = new LoadSampler({
-    events: pageEvents,
-    holder: () => services.holder.connected()?.memoryBytes ?? null,
-    sessions: () => {
-      const live = services.held.sessions().filter((one) => one.exitedAt === null && one.memoryBytes !== null);
-
-      // A session's Console terminal is its own terminal but not another session.
-      return { bytes: live.reduce((sum, one) => sum + one.memoryBytes!, 0), count: new Set(live.map((one) => one.session)).size };
-    },
-  });
+  const load = new LoadSampler({ events: pageEvents, ...usage });
 
   pageEvents.register(load);
   const tabChoice = new TabChoice(pageEvents, scopes, store.pageState);
@@ -1103,7 +1111,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       pageAccess,
       relayedBy,
       attachEndSignIn: (end) => (endSignIn = end),
-      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withAppearance(pageAsset(name, volantFolder), appearance) : (appearance.asset(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
+      link, environment: () => environment.id, icon: () => store.environment.icon(), now, remote, address, scopes, notices, pageEvents, conversation, pageConsole, asset: (name) => (name === 'index.html' ? withAppearance(pageAsset(name, volantFolder), appearance) : (appearance.asset(name) ?? pluginPage(name) ?? pageAsset(name, volantFolder))), volantFolder, iframeEnabled: () => settings().web.iframeBrowser }),
     pagePort: () => settings().web.port,
     extensionRoutes: extensionReads({ work: store.work, model: () => views().model, iframeEnabled: () => settings().web.iframeBrowser, pageUrl: () => address.url(), ownAddress: () => remote.ownAddress(), now }),
     busy: () => store.sessions.activeSessions().length > 0,

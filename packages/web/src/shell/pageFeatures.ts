@@ -59,6 +59,7 @@ import { fontReloader } from '../pwa/fonts.js';
 import { installInvite } from '../pwa/installInvite.js';
 import type { InviteBrowser } from '../pwa/installInvite.js';
 import { pluginApps } from '../plugins/pluginApps.js';
+import { pluginPages } from '../plugins/pluginPages.js';
 import { settings } from '../settings/settings.js';
 import { webSettings } from '../settings/webSettings.js';
 import { backgroundAddress, backgroundValues } from '../settings/pages/background.js';
@@ -508,6 +509,7 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     {
       // Settings edit the page's own environment, whichever work item is open.
       post: own.post,
+      pluginFailures: () => plugins.failures(),
       machine: {
         get: () => ({ name: environmentName(own.environment), icon: own.link.icon() }),
         // The build the server runs now, which a server updated since the page loaded reports in its ping.
@@ -929,6 +931,19 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     },
   });
 
+  // The plugins' page modules (pluginPages.tsx), from the page's own environment.
+  const plugins = pluginPages(store, {
+    environments,
+    choices: () => dialogs.choices(),
+    openServer: (address) => {
+      dialogs.choose(address);
+      listView.views.show('task-manager');
+    },
+    openWorkItem: (address, workItemId) => listView.views.show(null, () => void selecting.select(workItemId, null, false, environments.of(address)?.environment.own === false ? address : null)),
+    projects: () => listed.checked(),
+    phone: () => isPhone(),
+  });
+
   const tabKinds: readonly TabKind[] = [conversationKind, repository.changesKind, repository.filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   // Which tab each pane shows. The column's fallbacks: History while it is open, else the kind that opens as the column's fallback
   // (`TabKind.openAsFallback`), Changes.
@@ -1062,5 +1077,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     opening: openingShown,
     cover,
     load,
+    plugins,
   };
 }

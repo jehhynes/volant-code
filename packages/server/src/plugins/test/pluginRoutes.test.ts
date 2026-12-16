@@ -2,7 +2,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
+import { createHash } from 'node:crypto';
+import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
 import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
 import { fakeGh, indexEntry, pluginRelease } from './ghRelease.js';
@@ -30,14 +31,17 @@ async function weekLog(days: number) {
   return { app, key: page, logs, frames, hello: JSON.parse(hello.slice(hello.indexOf('data: ') + 6)) as Record<string, unknown> };
 }
 
-it("loads Week log from its folder, lists it in Settings and in hello, serves its frame's files and runs its route", async () => {
+it("loads Week log from its folder, lists it in Settings and in hello, serves its page module and runs its route", async () => {
   const { app, key, logs, hello } = await weekLog(3);
 
   expect(logs).toContain('plugins: week-log: lists 3 days');
   // A plugin whose folder is missing shows its problem on itself alone.
-  expect(hello['plugins']).toEqual([{ id: 'week-log', name: 'Week log', app: { icon: { codicon: 'calendar' }, entry: 'app.html' } }]);
+  const page = readFileSync(join(import.meta.dirname, 'fixtures', 'week-log', 'page.mjs'));
+  const hash = createHash('sha256').update(page).digest('hex').slice(0, 16);
+
+  expect(hello['plugins']).toEqual([{ id: 'week-log', name: 'Week log', native: { hash, app: { icon: { codicon: 'calendar' } } } }]);
   expect(await routeOf(app, '/v1/conversation/page-settings-read')({})).toMatchObject({ status: 200, body: { plugins: [
-    { id: 'week-log', name: 'Week log', version: '1.0.0', off: false, adds: ['App', 'Routes: summary'], problem: null, fields: [expect.objectContaining({ key: 'days', label: 'Days to show' })] },
+    { id: 'week-log', name: 'Week log', version: '1.0.0', off: false, adds: ['Page module page.mjs', 'App'], problem: null, fields: [expect.objectContaining({ key: 'days', label: 'Days to show' })] },
     { id: 'notes', name: 'notes', version: '', off: false, adds: [], problem: 'its folder ~/plugins/notes is missing.', fields: [] },
   ] } });
 
@@ -47,19 +51,14 @@ it("loads Week log from its folder, lists it in Settings and in hello, serves it
   expect(await call({ plugin: 'week-log', route: 'other' })).toEqual({ status: 409, body: { error: 'The plugin week-log has no route other.' } });
   expect(await call({ plugin: 'notes', route: 'summary' })).toEqual({ status: 409, body: { error: 'The plugin notes is not running here.' } });
 
-  const file = async (name: string) => {
-    const reply = await app.routes!.find((one) => one.route.path === PLUGIN_FILE.path)!.answer({ name }, { key, remote: false });
-
-    return reply.status === 200 && reply.artifact !== undefined && 'bytes' in reply.artifact ? { mime: reply.artifact.mime, sandboxed: reply.artifact.sandboxed, text: reply.artifact.bytes.toString('utf8').slice(0, 15) } : reply.status;
-  };
-
-  expect(await file('week-log/app.html')).toEqual({ mime: 'text/html; charset=utf-8', sandboxed: true, text: '<!doctype html>' });
-  expect(await file('week-log/_volant/ui.js')).toEqual({ mime: 'text/javascript; charset=utf-8', sandboxed: true, text: '"use strict";\n(' });
-  expect(await file('week-log/_volant/base.css')).toMatchObject({ mime: 'text/css; charset=utf-8', sandboxed: true });
-  // Only the ui folder's files: not the manifest or the server module beside it, nor another plugin's, nor a frame file that is not there.
-  for (const name of ['week-log/../volant-plugin.json', 'week-log/../server.mjs', 'week-log/', 'week-log/_volant/other.js', 'notes/app.html', 'week-log']) {
-    expect(await file(name)).toBe(404);
+  // Only the declared page module, by its plugin's ID: not the manifest or the server module beside it, nor a plugin with no page module.
+  expect(app.page!.asset('plugin/week-log.mjs')).toEqual({ mime: 'text/javascript; charset=utf-8', body: page });
+  for (const name of ['plugin/week-log/server.mjs', 'plugin/week-log/volant-plugin.json', 'plugin/notes.mjs', 'plugin/Week-log.mjs']) {
+    expect(app.page!.asset(name)).toBeNull();
   }
+  // A rebuild on disk is served only once the registry reads it again, under its new hash.
+  writeFileSync(join(temp.home, 'plugins', 'week-log', 'page.mjs'), 'export default () => ({});\n');
+  expect(app.page!.asset('plugin/week-log.mjs')).toEqual({ mime: 'text/javascript; charset=utf-8', body: page });
 });
 
 it("gives a plugin the work items of the page's projects, each with its group, its current session and its web links", () => {
@@ -95,17 +94,28 @@ it("Reload imports Week log's rebuilt server module, without a restart, and its 
   expect(logs.filter((line) => line === 'plugins: week-log: lists 3 days')).toHaveLength(2);
 });
 
-it("turns Week log off: its app, its frame's files and its routes are gone, and Settings lists it off", async () => {
+it("serves no page module for a plugin whose keys do not check, and names why in hello", async () => {
+  const { app, key, frames } = await weekLog(3);
+
+  writeSettings({ plugins: { 'week-log': { path: '~/plugins/week-log', days: 'many' } } });
+  await routeOf(app, PLUGIN_RELOAD.path)({}, { key, remote: false });
+
+  const told = frames.filter((frame) => frame.includes('event: plugins\n')).at(-1)!;
+  const slots = (JSON.parse(told.slice(told.indexOf('data: ') + 6)) as { plugins: unknown[] }).plugins;
+
+  expect(slots).toEqual([{ id: 'week-log', name: 'Week log', native: expect.objectContaining({ hash: expect.any(String) }), problem: expect.stringContaining('days') }]);
+  expect(app.page!.asset('plugin/week-log.mjs')).toBeNull();
+});
+
+it("turns Week log off: its app, its page module and its routes are gone, and Settings lists it off", async () => {
   const { app, key, frames } = await weekLog(3);
 
   writeSettings({ plugins: { 'week-log': { path: '~/plugins/week-log', days: 3, off: true } } });
   expect(await routeOf(app, PLUGIN_RELOAD.path)({}, { key, remote: false })).toMatchObject({ status: 200, body: { plugins: [expect.objectContaining({ id: 'week-log', off: true, problem: null })], problem: null } });
 
   const told = frames.filter((frame) => frame.includes('event: plugins\n')).at(-1)!;
-  const file = await app.routes!.find((one) => one.route.path === PLUGIN_FILE.path)!.answer({ name: 'week-log/app.html' }, { key, remote: false });
-
-  expect(told).toContain('"plugins":[{"id":"week-log","name":"Week log"}]');
-  expect(file.status).toBe(404);
+  expect(told).toContain('"plugins":[{"id":"week-log","name":"Week log","native":{"hash":null,"off":true,"app":{"icon":{"codicon":"calendar"}}}}]');
+  expect(app.page!.asset('plugin/week-log.mjs')).toBeNull();
   expect(await routeOf(app, PLUGIN_CALL.path)({ plugin: 'week-log', route: 'summary', input: {} }, { key, remote: false })).toEqual({ status: 409, body: { error: 'The plugin week-log is not running here.' } });
 });
 
@@ -118,7 +128,7 @@ function folders() {
 
   for (const folder of [inside, outside]) {
     mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, server: 'server.mjs', fields: [{ key: 'days', label: 'Days', type: 'integer' }] }));
+    writeFileSync(join(folder, 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', server: 'server.mjs', fields: [{ key: 'days', label: 'Days', type: 'integer' }] }));
   }
 
   closers.push(() => rmSync(root, { recursive: true, force: true }));
@@ -157,7 +167,7 @@ function weekLogFiles(server?: string): Record<string, string> {
   const fixture = join(import.meta.dirname, 'fixtures', 'week-log');
   const read = (path: string): string => readFileSync(join(fixture, path), 'utf8');
 
-  return { 'volant-plugin.json': read('volant-plugin.json'), 'server.mjs': server ?? read('server.mjs'), 'ui/app.html': read('ui/app.html') };
+  return { 'volant-plugin.json': read('volant-plugin.json'), 'server.mjs': server ?? read('server.mjs'), 'page.mjs': read('page.mjs') };
 }
 
 it('installs Week log from a GitHub release and turns it on, restores it where an update fails to start, and deletes it once a save drops its pin', async () => {
@@ -177,7 +187,7 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
 
   expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toMatchObject({
     status: 200,
-    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null, listed: false, scan: null, reports: null },
+    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'Page module page.mjs', 'App'] }, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null, listed: false, scan: null, reports: null },
   });
   expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.', others: [] } });
   expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true, repoId: 812345678, listed: false, scan: null } }] } });

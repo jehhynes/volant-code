@@ -1,10 +1,12 @@
 /* Plugin apps (pluginApps.tsx): the view takes the whole page beside the icon strip, the list's column hidden as Settings' is; its head as
-   Server's; its frame (pluginFrame.tsx) fills the rest. */
+   Server's; what the app draws fills the rest. */
 :where(html:not(.phone)) #root.app-open > :is(.side, .side-sash) { display: none; }
 .plugin-app-header { min-height: var(--vc-target, var(--vc-bar-height)); gap: var(--vc-space); padding: 0 var(--vc-space) 0 calc(var(--vc-space) * 3); background: var(--vc-chrome); }
 .plugin-app-title { flex: 1; min-width: 0; margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #panel.plugin-app-pane { display: flex; flex-direction: column; background: var(--vc-content); padding-bottom: var(--vc-end); }
-.plugin-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--vc-content); }
+.plugin-app-body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+/* A gauge that threw, in its place on the strip. */
+.plugin-gauge-error { color: var(--vc-warning); align-self: center; }
 .plugin-empty .error { color: var(--vc-error); }
 /* An app's SVG icon, at a codicon's size in the strip and the bottom bar. */
 .app-icon { width: 1em; height: 1em; font-size: calc(var(--vc-font-size) * 24 / 13); }

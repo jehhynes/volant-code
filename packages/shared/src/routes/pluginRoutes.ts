@@ -1,49 +1,54 @@
-// The page's plugin routes: a plugin frame's files, served by the page key in their path as an artifact's are, and the calls its frame
-// relays through the page to the plugin's own routes; and what an environment's `hello` says of its plugins.
+// The page's plugin routes: the calls a page module makes to its plugin's routes, what an environment's `hello` says of its plugins, the page
+// module's address, and the plugin's page event.
+import type { StreamEvent } from './event.js';
 import type { SourceIcon } from './listHeaderRoutes.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
-import type { ArtifactRoute, Route } from './route.js';
-import { absentOr, isObject, objectOf, stringSchema, textUpTo } from './schema.js';
+import type { Route } from './route.js';
+import { absentOr, isObject, nullOr, objectOf, stringSchema, textUpTo, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** A plugin's icon: a codicon by its name, or SVG data as a source kind's. */
 export type PluginIcon = { codicon: string } | SourceIcon;
 
-/** A plugin as the page draws it, from its manifest: its ID, name, its app and its problem. */
+/** What a page imports of a plugin with a page module: the hash its address names (null while off), and its app's strip icon. */
+export interface NativePlugin {
+  hash: string | null;
+  off?: true;
+  app?: { icon: PluginIcon };
+}
+
+/**
+ * A plugin as the page draws it: its ID and name, its page module and app (`native`, which an older page reads past, since its `app` held a
+ * frame), and its problem.
+ */
 export interface PluginSlots {
   id: string;
   name: string;
-  /** Its app: the strip's icon, and the frame's file under the plugin's frame address, relative to its `ui` folder. */
-  app?: { icon: PluginIcon; entry: string };
-  /** Why it does not run here, which its slots show in place of its frame. */
+  native?: NativePlugin;
+  /** Why it does not run here, which its contributions show in their place. */
   problem?: string;
 }
 
 const iconSchema: Schema<PluginIcon> = { parse: (value) => (isObject(value) && (typeof value['codicon'] === 'string' || typeof value['path'] === 'string') ? { value: value as unknown as PluginIcon } : { error: 'Expected an icon.' }) };
 
-export const pluginSlotsSchema: Schema<PluginSlots> = objectOf<PluginSlots>({ id: stringSchema, name: stringSchema, app: absentOr(objectOf<{ icon: PluginIcon; entry: string }>({ icon: iconSchema, entry: stringSchema })), problem: absentOr(stringSchema) });
+const nativeSchema: Schema<NativePlugin> = objectOf<NativePlugin>({ hash: nullOr(stringSchema), off: absentOr(trueSchema), app: absentOr(objectOf<{ icon: PluginIcon }>({ icon: iconSchema })) });
+
+export const pluginSlotsSchema: Schema<PluginSlots> = objectOf<PluginSlots>({ id: stringSchema, name: stringSchema, native: absentOr(nativeSchema), problem: absentOr(stringSchema) });
+
+/** The page module's address under the page, by its plugin's ID and hash: the hash makes each build a new module. */
+export const pluginPagePath = (id: string, hash: string): string => `/page/plugin/${encodeURIComponent(id)}.mjs?h=${encodeURIComponent(hash)}`;
+
+/** A plugin's page event, which its server module sends to one page through `pages.send` and its page module takes through `host.on`. */
+export const PLUGIN_EVENT: StreamEvent<'plugin', { plugin: string; data: unknown }> = {
+  name: 'plugin',
+  payload: objectOf<{ plugin: string; data: unknown }>({ plugin: stringSchema, data: { parse: (value) => ({ value }) } }),
+};
 
 /** Any JSON value, which the plugin's own handler parses. */
 const anySchema: Schema<unknown> = { parse: (value) => ({ value }) };
 
 /** The longest answer a plugin's route may give, in characters of its JSON. */
 export const PLUGIN_ANSWER_MAX = 1_000_000;
-
-/** The file path under the plugin route of the frame's own script and stylesheet, which every plugin frame may load. */
-export const FRAME_FILES = '_volant/';
-
-/**
- * `GET /page/plugin/<page key>/<plugin ID>/<file>`: a file of a plugin's `ui` folder, or `_volant/ui.js` and `_volant/base.css`, under the
- * plugin CSP, which lets its scripts fetch nothing. 404 for any other name.
- */
-export const PLUGIN_FILE: ArtifactRoute = {
-  method: 'GET',
-  path: '/page/plugin/',
-  input: objectOf<{ name: string }>({ name: stringSchema }),
-  response: 'artifact',
-  connect: 'none',
-  access: { scope: 'page', project: 'machine' },
-};
 
 export type PluginCallInput = {
   plugin: string;
@@ -52,7 +57,7 @@ export type PluginCallInput = {
 };
 
 /**
- * `POST plugin-call`: runs a plugin's declared route with the frame's input, for the projects the page shows; its answer as `value`, or 409 with
+ * `POST plugin-call`: runs a route of a plugin's instance with its page module's input, for the projects the page shows; its answer as `value`, or 409 with
  * the plugin's error, a timeout or an answer too large.
  */
 export const PLUGIN_CALL: Route<PluginCallInput, { value: unknown }, 'POST'> = {
@@ -63,19 +68,3 @@ export const PLUGIN_CALL: Route<PluginCallInput, { value: unknown }, 'POST'> = {
   access: { localOnly: false, scope: 'page', project: 'page' },
   timeoutMs: COMMAND_MS,
 };
-
-/** The frame protocol's version, which `init` names. */
-export const FRAME_PROTOCOL = 1;
-
-/** The page's theme as a frame takes it: its scheme and its `--vc-*` variables' values. */
-export interface FrameTheme {
-  scheme: 'light' | 'dark';
-  vars: Record<string, string>;
-}
-
-/** What a frame looks at: its environment, the page's checked projects, and whether the page has a phone's layout. */
-export interface FrameContext {
-  environment: { id: string; name: string };
-  projects: string[];
-  phone: boolean;
-}

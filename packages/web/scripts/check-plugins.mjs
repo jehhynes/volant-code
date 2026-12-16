@@ -1,6 +1,6 @@
-// The plugin frame check: the built server in an isolated home runs Week log, the fixture plugin, and headless Chromium opens the built page
-// on its app. It checks the frame's sandbox and CSP, the port the page transfers with `init`, `init` once per frame element, and the call
-// relay to the plugin's route. Needs `npm run build` first.
+// The plugin page module check: the built server in an isolated home runs Week log, the fixture plugin, and headless Chromium opens the built
+// page on its app. It checks that the page imports the module by its hash as JavaScript, that its app draws with the page's Preact and its call
+// reaches the plugin's route, and that a browser not signed in gets no module. Needs `npm run build` first.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -54,48 +54,34 @@ try {
 
   browser = await chromium.launch({ executablePath: extensionChromium(), headless: true });
   const page = await browser.newPage();
-  const frameDocument = page.waitForResponse((response) => response.url().endsWith('/week-log/app.html'));
+  const module = page.waitForResponse((response) => /\/page\/plugin\/week-log\.mjs\?h=[0-9a-f]{16}$/.test(response.url()));
 
   await page.goto(link);
   await page.evaluate(() => (location.hash = '#app=week-log'));
   await page.locator('[data-action="icon-strip-app"][data-app="week-log"][aria-pressed="true"]').waitFor({ timeout: 15_000 });
 
-  const csp = (await frameDocument).headers()['content-security-policy'] ?? '';
+  const served = await module;
 
-  assert.match(csp, /^sandbox allow-scripts; default-src 'none';/);
-  assert.match(csp, /; connect-src 'none'$/);
-  assert.equal(await page.locator('iframe.plugin-frame').getAttribute('sandbox'), 'allow-scripts');
+  assert.equal(served.status(), 200);
+  assert.match(served.headers()['content-type'] ?? '', /^text\/javascript/);
 
-  const app = page.frameLocator('iframe.plugin-frame');
-  const lede = app.locator('#lede');
+  // The app drew with the page's Preact, and its call reached the plugin's route, which read its days setting.
+  await page.locator('.week-log #lede').filter({ hasText: 'Nothing done in the last 3 days.' }).waitFor({ timeout: 15_000 });
+  console.log('The page imported the module by its hash, and its app drew what the plugin route answered.');
 
-  // init came with the port, its ready went back, and the frame's call reached the plugin's route, which read its days setting.
-  await lede.filter({ hasText: 'Nothing done in the last 3 days.' }).waitFor({ timeout: 15_000 });
-  console.log('The frame took init with its port, and its call reached the plugin route.');
+  // Reload draws the app anew, which calls the route again.
+  await page.locator('[data-action="plugin-app-more"]').click();
+  await page.locator('[data-action="plugin-app-reload"]').click();
+  await page.locator('.week-log #lede').filter({ hasText: 'Nothing done in the last 3 days.' }).waitFor({ timeout: 15_000 });
+  console.log('Reload drew the app anew.');
 
-  const frame = page.frames().find((one) => one.url().endsWith('/week-log/app.html'));
-  const inside = await frame.evaluate(async () => ({
-    origin: self.origin,
-    parent: (() => {
-      try {
-        return typeof parent.document;
-      } catch {
-        return 'refused';
-      }
-    })(),
-    fetched: await fetch(location.href).then(() => 'fetched', () => 'refused'),
-    undeclared: await volant.call('nope', {}).then(() => 'answered', (error) => error.message),
-  }));
+  const stranger = await browser.newContext();
+  const refused = await stranger.request.get(served.url(), { maxRedirects: 0 });
 
-  assert.deepEqual(inside, { origin: 'null', parent: 'refused', fetched: 'refused', undeclared: 'The plugin week-log has no route nope.' });
-  console.log('The frame has an opaque origin, cannot read the page or fetch, and a route its manifest does not declare is refused.');
-
-  // A frame that navigates itself loses its port; Reload builds a new element, which gets its own init.
-  await frame.evaluate(() => location.reload());
-  await page.locator('.plugin-navigated').getByText('The plugin page navigated away.').waitFor({ timeout: 15_000 });
-  await page.locator('[data-action="plugin-reload"]').click();
-  await page.frameLocator('iframe.plugin-frame').locator('#lede').filter({ hasText: 'Nothing done in the last 3 days.' }).waitFor({ timeout: 15_000 });
-  console.log('A frame that navigated lost its port, and Reload gave a new frame its own init.');
+  assert.notEqual(refused.status(), 200);
+  assert.doesNotMatch(await refused.text(), /globalThis\.volant/);
+  await stranger.close();
+  console.log(`A browser not signed in got ${refused.status()} for the module.`);
 } finally {
   await browser?.close();
   cli('--stop');

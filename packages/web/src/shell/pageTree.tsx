@@ -28,10 +28,9 @@ import type { HeaderDialog } from '../list/headerDialog.js';
 import { HeaderDialogs } from '../list/headerDialogs.js';
 import { AppHead, AppPane } from '../plugins/pluginApps.js';
 import type { PluginApps } from '../plugins/pluginApps.js';
-import type { FrameActions } from '../plugins/pluginFrame.js';
-import { copyText } from './clipboard.js';
+import { gaugeParts } from '../plugins/pluginPages.js';
+import type { GaugeParts, PluginPages } from '../plugins/pluginPages.js';
 import { appOf } from './mainView.js';
-import type { Toast } from './toast.js';
 import { PhoneNavBar } from '../list/iconStrip.js';
 import { ListHeader } from '../list/listHeader.js';
 import type { ListHeaderProps } from '../list/listHeader.js';
@@ -134,10 +133,10 @@ export interface PageTreeOwners {
   /** Mermaid's diagrams in Markdown output, none without Mermaid, and what a link in Markdown output opens. */
   readonly diagrams: Diagrams | null;
   readonly markdownLinks: MarkdownLinks;
-  /** Says a plugin frame's text was copied, or why not. */
-  readonly toast: Pick<Toast, 'show'>;
   /** The load meter on the icon strip, Server's load line and its picker's notes. */
   readonly load: Pick<LoadMeter, 'Meter' | 'Line' | 'note'>;
+  /** The plugins' page modules: an app's view, and the gauge, which takes the load meter's places. */
+  readonly plugins: PluginPages;
 }
 
 /** What the tree reads of the page's environment. */
@@ -181,7 +180,13 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
   /** The environment picker of Server. */
-  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: owners.load.note });
+  // The gauge's three places: a plugin's gauge, else the load meter.
+  const gauge = (): GaugeParts => {
+    const found = owners.plugins.gauge();
+
+    return found !== null ? gaugeParts(found) : { strip: h(owners.load.Meter, null), line: (address) => h(owners.load.Line, { address }), note: owners.load.note };
+  };
+  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: (address: string) => gauge().note(address) });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
     return h(HeaderDialogs, {
@@ -351,20 +356,12 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     }
 
     if (appOf(view) !== null) {
-      const client = header.apps.client();
-      const actions: FrameActions = {
-        // A work item of the frame's own environment.
-        openWorkItem: (workItemId) => list.views.show(null, () => void selecting.select(workItemId, null, false, client.environment.own ? null : client.environment.address)),
-        openSettings: () => header.settings.open(`plugin:${appOf(view)}`),
-        copy: (text) => void copyText(text).then((ok) => (ok ? owners.toast.show('Copied.', 'default') : owners.toast.show('The text was not copied: the browser refused.'))),
-      };
-
       return [
         ...listHeaderTree(),
         createPortal(barFrame(h(AppHead, { apps: header.apps }) as VNode), hosts.head),
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
-        panesTree({ id: `app ${appOf(view)}`, classes: ['plugin-app-pane'], content: h(AppPane, { apps: header.apps, projects: listed.checked(), actions }) }, null),
+        panesTree({ id: `app ${appOf(view)}`, classes: ['plugin-app-pane'], content: h(AppPane, { apps: header.apps, pages: owners.plugins, projects: listed.checked() }) }, null),
       ];
     }
 
@@ -379,7 +376,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
         // Keyed by its environment, so its log reads anew from another.
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: h(owners.load.Line, { address }), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gauge().line(address), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
       ];
     }
 
@@ -504,7 +501,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(view === 'settings' ? header.settings.SideNav() : view === 'task-manager' ? h(ServerNav, { held: header.held }) : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
-      createPortal(h(list.IconStrip, { meter: h(owners.load.Meter, null) }), hosts.iconStrip),
+      createPortal(h(list.IconStrip, { meter: gauge().strip }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),

@@ -371,7 +371,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
       const reply = page.isPage(key) && streams.openedFrom(key, origin) ? artifactRoute.answer({ name }, { key, remote, scopes: page.scopes }) : Promise.resolve(NO_ARTIFACT);
 
-      const asked = { origin: request.headers.origin, files: (artifactRoute.route as ArtifactRoute).connect === 'none' ? "'none'" : `${origin.origin}${artifactRoute.route.path}${key}/` };
+      const asked = { origin: request.headers.origin, files: `${origin.origin}${artifactRoute.route.path}${key}/` };
 
       reply.then((answer) => sendArtifact(response, answer.status === 200 ? (answer.artifact ?? null) : null, asked), (error: unknown) => failed(response, error));
       return true;

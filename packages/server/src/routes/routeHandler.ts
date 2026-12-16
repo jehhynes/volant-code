@@ -366,17 +366,3 @@ export function handleArtifact(route: ArtifactRoute, find: (name: string, scope:
   };
 }
 
-/** Joins a `page` artifact route, as a plugin frame's files, to the server's lookup of a name for the page key the router checked; null for any name it does not serve. */
-export function handlePageArtifact(route: ArtifactRoute, find: (name: string) => ArtifactFile | null): RouteHandler {
-  declares(route, 'page');
-
-  return {
-    route,
-    answer: async (body) => {
-      const input = route.input.parse(body);
-      const file = 'error' in input ? null : find(input.value.name);
-
-      return file === null ? NO_ARTIFACT : { status: 200, body: null, artifact: file };
-    },
-  };
-}

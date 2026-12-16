@@ -1,7 +1,7 @@
 // The events of the page's conversation stream (`/v1/conversation/events`), each declared once with its payload: the server emits through the
 // declaration and the web page decodes each frame by it. A field the page defaults when it is left out is optional.
 // Each payload's view is declared with its feature's routes.
-import { pluginSlotsSchema } from './pluginRoutes.js';
+import { PLUGIN_EVENT, pluginSlotsSchema } from './pluginRoutes.js';
 import type { PluginSlots } from './pluginRoutes.js';
 import { decodeEvent } from './event.js';
 import type { Decoded, StreamEvent } from './event.js';
@@ -268,7 +268,7 @@ export const LOAD: StreamEvent<'load', { load: LoadSample }> = {
 export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
 
 /** Every event of the page's stream. */
-export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, LOAD, TICK] as const;
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, WORK_ITEM, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, SETTINGS_RELOADED, PLUGINS, PLUGIN_EVENT, DEVICE_PAIRED, ENVIRONMENT_PAIRED, VIEWED, INTENTS, WORKTREE_PICK, TABS, LOAD, TICK] as const;
 
 /**
  * The page's own stream, which opens a page key for this sign-in and sends it in `hello`, then the events of `PAGE_EVENTS`. It names no page key:

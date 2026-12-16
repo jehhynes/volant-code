@@ -2,10 +2,8 @@
   "id": "week-log",
   "name": "Week log",
   "version": "1.0.0",
-  "protocol": 1,
   "server": "server.mjs",
-  "ui": "ui",
+  "page": "page.mjs",
   "fields": [{ "key": "days", "label": "Days to show", "type": "integer", "default": 7, "min": 1, "max": 14, "help": "How many days back the log lists done work items." }],
-  "routes": { "summary": { "scope": "page" } },
-  "app": { "icon": { "codicon": "calendar" }, "entry": "ui/app.html" }
+  "app": { "icon": { "codicon": "calendar" } }
 }

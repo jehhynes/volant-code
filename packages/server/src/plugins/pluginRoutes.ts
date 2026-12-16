@@ -1,4 +1,4 @@
-// The plugins' page routes: their frames' files and the calls their frames relay; what `hello` says of them; what Settings › Plugins
+// The plugins' page routes: the calls their page modules make; their page modules' files; what `hello` says of them; what Settings › Plugins
 // lists of each; Add plugin…'s look at a folder, its link, and Reload; and Install from GitHub…, Reinstall and the choice of source.
 import { lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -8,80 +8,47 @@ import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
 import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
-import { FRAME_FILES, PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
+import { PLUGIN_CALL } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
-import { artifactMime } from '../files/artifactFiles.js';
-import type { ArtifactFile } from '../routes/fileReplies.js';
-import { handlePageArtifact, handleRoute } from '../routes/routeHandler.js';
+import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { includedRefusal, readManifest } from '../sources/plugins.js';
 import type { LoadedPlugin, PluginSet } from '../sources/plugins.js';
-import { BASE_CSS, UI_JS } from './frameAssets.js';
 import type { PluginHost } from './pluginHost.js';
 import type { PluginIndex } from './pluginIndex.js';
 import type { PluginReleases } from './releases.js';
 import { installedScanLine, scanDetails, scanLine } from './scans.js';
 
-/** The largest file a frame loads from a plugin's `ui` folder. */
-const FRAME_FILE_MAX = 20 * 1024 * 1024;
-
-const FRAME_ASSETS: Readonly<Record<string, { mime: string; bytes: Buffer }>> = {
-  'ui.js': { mime: 'text/javascript; charset=utf-8', bytes: Buffer.from(UI_JS) },
-  'base.css': { mime: 'text/css; charset=utf-8', bytes: Buffer.from(BASE_CSS) },
-};
-
 /**
- * A frame's file by its name `<plugin ID>/<file>`: `_volant/ui.js` and `_volant/base.css`, or a file whose real path is inside the plugin's
- * real `ui` folder; null for any other name, or a plugin that does not load. Every file goes out under the plugin CSP.
+ * The page module the page imports for plugin `id` (`plugin/<id>.mjs` under `/page/`): the bytes of the file its manifest names as the registry
+ * read them inside its folder, which its hash names; null for a plugin that does not run here, whose `create` failed, or that has none.
  */
-export function pluginFile(set: PluginSet, name: string): ArtifactFile | null {
-  const slash = name.indexOf('/');
-  const plugin = set.plugins.find((one) => one.id === name.slice(0, slash));
-  const file = name.slice(slash + 1);
+export function pluginPageFile(set: PluginSet, host: Pick<PluginHost, 'error'>, id: string): { mime: string; body: Buffer } | null {
+  const plugin = set.plugins.find((one) => one.id === id);
 
-  if (slash < 0 || plugin?.manifest?.ui === undefined || plugin.error !== null || plugin.waits !== undefined || plugin.disabled === true) {
+  if (plugin?.page === undefined || plugin.error !== null || plugin.waits !== undefined || plugin.disabled === true || plugin.settings === null || host.error(id) !== null) {
     return null;
   }
 
-  if (file.startsWith(FRAME_FILES)) {
-    const asset = Object.hasOwn(FRAME_ASSETS, file.slice(FRAME_FILES.length)) ? FRAME_ASSETS[file.slice(FRAME_FILES.length)]! : null;
-
-    return asset === null ? null : { path: name, mime: asset.mime, sandboxed: true, bytes: asset.bytes };
-  }
-
-  try {
-    const ui = realpathSync(resolve(plugin.folder, plugin.manifest.ui));
-    const real = realpathSync(resolve(ui, file));
-    const within = relative(ui, real);
-
-    if (within === '' || within.startsWith('..') || isAbsolute(within)) {
-      return null;
-    }
-
-    const bytes = readFileSync(real);
-
-    return bytes.length > FRAME_FILE_MAX ? null : { path: real, mime: artifactMime(real).mime, sandboxed: true, bytes };
-  } catch {
-    return null;
-  }
+  return { mime: 'text/javascript; charset=utf-8', body: plugin.page.bytes };
 }
 
-/** What each environment's `hello` says of its plugins: each one's ID and name, its app's icon, and its problem. */
+/** What each environment's `hello` says of its plugins: each one's ID and name, its problem, and for a plugin with a page module what the page imports. */
 export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): PluginSlots[] {
   return set.plugins.flatMap((plugin) => {
     if (plugin.manifest === null) {
       return [];
     }
 
-    const problem = plugin.error ?? host.error(plugin.id);
+    const off = plugin.waits !== undefined || plugin.disabled === true;
+    // Keys that do not check leave it without an instance, so its page module neither loads nor is served.
+    const keys = plugin.error === null && plugin.settings === null && !off ? set.errors.filter((issue) => issue.path === `plugins.${plugin.id}` || issue.path.startsWith(`plugins.${plugin.id}.`)).map((issue) => issue.message).join(' ') || 'its settings do not check.' : null;
+    const problem = plugin.error ?? keys ?? host.error(plugin.id);
+    // An off plugin names no page module; the page shows it off where it would draw.
+    const native = plugin.page === undefined && !off ? {} : { native: { hash: off || plugin.page === undefined ? null : plugin.page.hash, ...(off ? { off: true as const } : {}), ...(plugin.manifest.app === undefined ? {} : { app: { icon: plugin.manifest.app.icon } }) } };
 
-    // An off plugin shows no app.
-    const { app, ui } = plugin.waits === undefined && plugin.disabled !== true ? plugin.manifest : { app: undefined, ui: undefined };
-    // The manifest was checked to hold the entry inside the ui folder; the page addresses it from there, with forward slashes.
-    const entry = app === undefined || ui === undefined ? null : relative(resolve(plugin.folder, ui), resolve(plugin.folder, app.entry)).replaceAll('\\', '/');
-
-    return [{ id: plugin.id, name: plugin.manifest.name, ...(app === undefined || entry === null ? {} : { app: { icon: app.icon, entry } }), ...(problem === null ? {} : { problem }) }];
+    return [{ id: plugin.id, name: plugin.manifest.name, ...native, ...(problem === null ? {} : { problem }) }];
   });
 }
 
@@ -98,12 +65,11 @@ export function pluginFailure(set: PluginSet, host: Pick<PluginHost, 'error'>, i
   return host.error(id);
 }
 
-/** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its app and its routes. */
+/** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its page module and its app. */
 function addsOf(manifest: PluginManifest | null, module: PluginModule | null): string[] {
   const kinds = module !== null ? (module.sources ?? []).map((source) => `Source kind ${source.label}`) : manifest?.server === undefined ? [] : [`Server module ${manifest.server}`];
-  const routes = Object.keys(manifest?.routes ?? {});
 
-  return [...kinds, ...(manifest?.app === undefined ? [] : ['App']), ...(routes.length === 0 ? [] : [`Routes: ${routes.join(', ')}`])];
+  return [...kinds, ...(manifest?.page === undefined ? [] : [`Page module ${manifest.page}`]), ...(manifest?.app === undefined ? [] : ['App'])];
 }
 
 /** What Settings › Plugins shows of a pinned plugin's release: the one installed here, else the pin. */
@@ -299,7 +265,7 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
 
       return {
         status: 200,
-        body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, scan: shown, reports },
+        body: { token, plugin, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, scan: shown, reports },
       };
     }),
     handleRoute(PLUGIN_INDEX, async () => {
@@ -347,7 +313,6 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate
 
       return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
     }),
-    handlePageArtifact(PLUGIN_FILE, (name) => pluginFile(plugins(), name)),
     handleRoute(PLUGIN_CALL, async ({ plugin, route, input }, { key, remote }) => {
       const answer = await host.call(plugin, route, input, { projects: projectsOf(key), local: !remote });
 

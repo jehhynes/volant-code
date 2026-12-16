@@ -9,6 +9,7 @@ import type { Environment } from '../connection/environment.js';
 import type { Documents } from '../documents/documents.js';
 import type { Interactions } from '../conversation/interactions.js';
 import type { ListSlice } from '../list/listSlice.js';
+import type { PluginPages } from '../plugins/pluginPages.js';
 import type { LoadMeter } from '../load/loadMeter.js';
 import { deviceAlerts, needsText, notifyNeeds, notifying, playChime } from '../list/alerts.js';
 import { device } from './deviceStorage.js';
@@ -48,6 +49,8 @@ export interface StreamOwners {
   readonly list: Pick<ListSlice, 'apply' | 'projectOf' | 'checked'>;
   /** Each environment's host name and load readings, from every environment. */
   readonly load: Pick<LoadMeter, 'apply'>;
+  /** The plugins' page modules, which take each `hello` and plugin event, and start from the page's own environment's `plugins`. */
+  readonly plugins: Pick<PluginPages, 'sync' | 'event' | 'hello'>;
   readonly webSettings: Pick<WebSettingsSlice, 'apply'>;
   readonly session: Pick<SessionSlice, 'apply' | 'scope' | 'state'>;
   readonly tabs: Pick<TabCommands, 'apply'>;
@@ -142,6 +145,9 @@ export function streamEvents(owners: StreamOwners, event: Pick<Announced<StreamE
 
     if (data.type === 'hello') link.hello(data.key, data.environment, data.icon, data.plugins);
     if (data.type === 'plugins') link.pluginsChanged(data.plugins);
+    if (environment.own && (data.type === 'hello' || data.type === 'plugins')) owners.plugins.sync(data.plugins);
+    if (data.type === 'hello') owners.plugins.hello(environment, { key: data.key ?? null, host: data.host ?? null });
+    if (data.type === 'plugin') owners.plugins.event(environment, data.plugin, data.data);
     list.apply(environment, data);
     owners.load.apply(environment, data);
 

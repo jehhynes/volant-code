@@ -2,6 +2,10 @@ import { linkKindRegistry } from '@volant/domain/links/linkKinds';
 import { githubLinkKinds } from '@volant/github/links';
 import { loadConsole } from './console/consoleFeature.js';
 import { loadDiff, loadMermaid, startPage } from './main.js';
+import * as pluginExports from './plugins/exports.js';
+
+// What plugins' page modules import (plugins/exports.ts), before any of them loads.
+(globalThis as unknown as { volant: typeof pluginExports }).volant = pluginExports;
 
 // The page started: the boot screen in index.html (src/pwa/boot.js) gives way to the page's own.
 (window as unknown as { volantStarted: boolean }).volantStarted = true;

@@ -23,7 +23,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     { key: 'payload', label: 'Ticket file', type: 'path' },
   ];
   // The module's file reader is a test-owned transport stub; all server consumers remain real.
-  writeFileSync(join(dir, 'volant-plugin.json'), JSON.stringify({ id: 'acme', name: 'Acme', version: '1.0.0', protocol: 1, server: 'server.mjs' }));
+  writeFileSync(join(dir, 'volant-plugin.json'), JSON.stringify({ id: 'acme', name: 'Acme', version: '1.0.0', server: 'server.mjs' }));
   writeFileSync(join(dir, 'server.mjs'), `
     import { readFileSync } from 'node:fs';
     export default { sources: [{

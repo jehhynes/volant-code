@@ -36,7 +36,7 @@ async function open(plugins = new PluginRegistry(temp.home, undefined, BUILT_IN_
 describe('ConfigService.open', () => {
   it('imports the plugins the file names, then loads its settings with them, warning of a listed folder without a checkout', async () => {
     mkdirSync(join(temp.home, 'plugins', 'board'), { recursive: true });
-    writeFileSync(join(temp.home, 'plugins', 'board', 'volant-plugin.json'), JSON.stringify({ id: 'board', name: 'Board', version: '1.0.0', protocol: 1, server: 'server.mjs' }));
+    writeFileSync(join(temp.home, 'plugins', 'board', 'volant-plugin.json'), JSON.stringify({ id: 'board', name: 'Board', version: '1.0.0', server: 'server.mjs' }));
     writeFileSync(
       join(temp.home, 'plugins', 'board', 'server.mjs'),
       `export default { sources: [{ kind: 'board', label: 'Board', settings: { fields: [], parse: (options) => ({ value: options, issues: [] }) }, ` +
@@ -91,7 +91,7 @@ describe('ConfigService.reloadNow', () => {
 
     service.onReload((next) => told.push(next.settings.plugins.length));
     mkdirSync(join(temp.home, 'plugins', 'board'), { recursive: true });
-    writeFileSync(join(temp.home, 'plugins', 'board', 'volant-plugin.json'), JSON.stringify({ id: 'board', name: 'Board', version: '1.0.0', protocol: 1 }));
+    writeFileSync(join(temp.home, 'plugins', 'board', 'volant-plugin.json'), JSON.stringify({ id: 'board', name: 'Board', version: '1.0.0' }));
     writeFileSync(join(dir, 'settings.json'), JSON.stringify({ plugins: { board: { path: '~/plugins/board' } } }));
     await service.reloadNow();
 

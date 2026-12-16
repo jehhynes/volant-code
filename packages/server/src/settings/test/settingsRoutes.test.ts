@@ -223,7 +223,7 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
     dirs.push(home);
     mkdirSync(join(home, 'volant-plugins', 'week-log'), { recursive: true });
     mkdirSync(configDir);
-    writeFileSync(join(home, 'volant-plugins', 'week-log', 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, server: 'server.mjs', fields: [{ key: 'days', label: 'Days', type: 'integer' }], hooks: {} }));
+    writeFileSync(join(home, 'volant-plugins', 'week-log', 'volant-plugin.json'), JSON.stringify({ id: 'week-log', name: 'Week log', version: '1.0.0', server: 'server.mjs', fields: [{ key: 'days', label: 'Days', type: 'integer' }], hooks: {} }));
     writeFileSync(join(home, 'volant-plugins', 'week-log', 'server.mjs'), 'export default { sources: [] };\n');
     writeFileSync(join(configDir, 'settings.json'), '{}');
 
