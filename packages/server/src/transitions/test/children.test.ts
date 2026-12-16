@@ -21,7 +21,7 @@ function withChild(state: Session['state'] = 'running'): { h: Rig; parent: strin
   return { h, parent };
 }
 
-const waitsOf = (h: Rig) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency, {}), queuedItem(h.store, h.item(1), itemHarness(h.settings, h.playbooks, h.item(1))), h.now);
+const waitsOf = (h: Rig) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency, h.playbooks, {}), queuedItem(h.store, h.item(1), itemHarness(h.settings, h.playbooks, h.item(1))), h.now);
 
 describe('child sessions', () => {
   it('keep the parent the current session, however late they start, and take no slot', () => {
