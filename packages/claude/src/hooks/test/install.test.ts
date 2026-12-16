@@ -55,24 +55,32 @@ describe('installHooks', () => {
     expect(readFileSync(settings, 'utf8')).toBe('{ broken');
   });
 
-  it("removes and logs the entries of a Volant Code folder that no longer exists, keeping an existing folder's and a running server's", async () => {
+  it("removes and logs the entries of a Volant Code folder whose hook scripts no longer exist, keeping one with either script and a running server's", async () => {
     const volantFolder = join(dir, '.volant');
     const settings = join(dir, '.claude', 'settings.json');
     const gone = join(dir, 'deleted-home', '.volant').replaceAll('\\', '/');
+    // A home whose deletion stopped part way, on a file another process held.
+    const partly = join(dir, 'partly-deleted-home', '.volant').replaceAll('\\', '/');
     const stopped = join(dir, 'kept-home', '.volant').replaceAll('\\', '/');
+    // An older installation, which wrote contract.mjs alone.
+    const older = join(dir, 'older-home', '.volant').replaceAll('\\', '/');
     const running = join(dir, 'moved-home', '.volant').replaceAll('\\', '/');
     const entry = (other: string) => ({ hooks: [{ type: 'command', command: 'node', args: [`${other}/hook.mjs`], async: true, timeout: 5 }] });
     const asked: string[] = [];
     const lines: string[] = [];
 
     mkdirSync(stopped, { recursive: true });
+    writeFileSync(join(stopped, 'hook.mjs'), HOOK_SOURCE);
+    mkdirSync(partly, { recursive: true });
+    mkdirSync(older, { recursive: true });
+    writeFileSync(join(older, 'contract.mjs'), '');
     mkdirSync(join(dir, '.claude'));
-    writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(gone), entry(stopped), entry(running)] } }));
+    writeFileSync(settings, JSON.stringify({ hooks: { Stop: [entry(gone), entry(partly), entry(stopped), entry(older), entry(running)] } }));
 
     expect(await installHooks(volantFolder, settings, 'node', async (other) => (asked.push(other), other === running), (line) => lines.push(line))).toBeNull();
-    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(stopped), entry(running), entry(volantFolder.replaceAll('\\', '/'))]);
-    expect(asked.sort()).toEqual([gone, running].sort());
-    expect(lines).toEqual([`hooks: removed the hook entries of ${gone}, which no longer exists, from ${settings}`]);
+    expect(JSON.parse(readFileSync(settings, 'utf8')).hooks.Stop).toEqual([entry(stopped), entry(older), entry(running), entry(volantFolder.replaceAll('\\', '/'))]);
+    expect(asked.sort()).toEqual([gone, partly, running].sort());
+    expect(lines).toEqual([gone, partly].map((folder) => `hooks: removed the hook entries of ${folder}, whose hook scripts no longer exist, from ${settings}`));
   });
 });
 
@@ -115,6 +123,7 @@ describe('installHooks while another server starts', () => {
       await installHooks(volantFolder, settings, 'node', async () => {
         // A server starts in the folder after it was found missing, before this install writes.
         mkdirSync(returning, { recursive: true });
+        writeFileSync(join(returning, 'hook.mjs'), HOOK_SOURCE);
         return false;
       }, (line) => lines.push(line)),
     ).toBeNull();

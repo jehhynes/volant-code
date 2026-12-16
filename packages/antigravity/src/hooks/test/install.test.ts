@@ -74,4 +74,30 @@ describe('agy hook entries', () => {
     writeFileSync(agyHooksPath(home), '{');
     expect(await installAgyHooks({ volantFolder, home, nodePath: () => 'node', serverRunning: async () => false })).toContain('not valid JSON');
   });
+
+  it("removes and logs the entries of Volant Code folders whose agy.mjs no longer exists, keeping a live one's, a running server's and the operator's", async () => {
+    const home = mkdtempSync(join(tmpdir(), 'volant-agy-home-'));
+    const folder = (name: string) => join(home, name, '.volant').replaceAll('\\', '/');
+    const volantFolder = folder('test');
+    const logged: string[] = [];
+
+    dirs.push(home);
+    mkdirSync(folder('kept'), { recursive: true });
+    writeFileSync(join(folder('kept'), 'agy.mjs'), HOOK_SOURCE);
+    // A home whose deletion stopped part way, on a file another process held.
+    mkdirSync(folder('partly-deleted'), { recursive: true });
+
+    let text = JSON.stringify(OPERATOR);
+
+    for (const name of ['deleted', 'partly-deleted', 'kept', 'running']) {
+      text = (planAgyHooks(text, `${folder(name)}/agy.mjs`, 'node') as { text: string }).text;
+    }
+
+    mkdirSync(join(home, '.gemini', 'config'), { recursive: true });
+    writeFileSync(agyHooksPath(home), text);
+
+    expect(await installAgyHooks({ volantFolder, home, nodePath: () => 'node', serverRunning: async (other) => other === folder('running'), log: (line) => logged.push(line) })).toBeNull();
+    expect(Object.keys(JSON.parse(readFileSync(agyHooksPath(home), 'utf8')) as object)).toEqual(['lint-checker', ...['kept', 'running', 'test'].map((name) => hookName(`${folder(name)}/agy.mjs`))]);
+    expect(logged).toEqual(['deleted', 'partly-deleted'].map((name) => `hooks: removed the hook entries of ${folder(name)}, whose agy.mjs no longer exists, from ${agyHooksPath(home)}`));
+  });
 });

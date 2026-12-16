@@ -58,7 +58,7 @@ function scriptPaths(volantFolder: string): { hookPath: string; contractPath: st
 
 /**
  * Writes `<Volant Code folder>/hook.mjs`, adds its entries to Claude's settings, and removes, logging each, the entries of other Volant Code
- * folders that no longer exist and whose server does not run (`running`). Returns why settings were left alone, or null.
+ * folders whose `hook.mjs` and `contract.mjs` no longer exist and whose server does not run (`running`). Returns why settings were left alone, or null.
  */
 export async function installHooks(
   volantFolder: string,
@@ -75,7 +75,9 @@ export async function installHooks(
     writeAtomically(hookPath, HOOK_SOURCE);
   }
 
-  const gone = await goneFolders((stale) => planHooks(readText(settingsPath), hookPath, contractPath, nodePath, stale), running);
+  // Both scripts, since an older installation's entries run contract.mjs.
+  const dead = (folder: string) => Object.values(scriptPaths(folder)).every(missing);
+  const gone = await goneFolders((stale) => planHooks(readText(settingsPath), hookPath, contractPath, nodePath, stale), running, undefined, dead);
 
   mkdirSync(join(settingsPath, '..'), { recursive: true });
 
@@ -83,7 +85,7 @@ export async function installHooks(
   // and check again that each folder is still gone, as a server may have started in it since.
   return withSettingsLock(settingsPath, () => {
     const removed = new Set<string>();
-    const plan = planHooks(readText(settingsPath), hookPath, contractPath, nodePath, (other) => gone.has(other) && missing(other) && (removed.add(other), true));
+    const plan = planHooks(readText(settingsPath), hookPath, contractPath, nodePath, (other) => gone.has(other) && dead(other) && (removed.add(other), true));
 
     if ('error' in plan) {
       return plan.error;
@@ -93,7 +95,7 @@ export async function installHooks(
       writeAtomically(settingsPath, plan.text);
 
       for (const folder of removed) {
-        log(`hooks: removed the hook entries of ${folder}, which no longer exists, from ${settingsPath}`);
+        log(`hooks: removed the hook entries of ${folder}, whose hook scripts no longer exist, from ${settingsPath}`);
       }
     }
 

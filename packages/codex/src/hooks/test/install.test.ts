@@ -25,15 +25,18 @@ const install = (volantFolder: string, running: (folder: string) => Promise<bool
   installCodexHooks({ launch: () => ({ file: 'codex', args: [], program: 'codex' }), nodePath: () => 'node', volantFolder, codexHome, env: {}, trust: async () => null, serverRunning: running, log });
 
 describe('installCodexHooks', () => {
-  it("removes and logs the entries of a Volant Code folder that no longer exists, keeping an existing folder's", async () => {
+  it("removes and logs the entries of a Volant Code folder whose contract.mjs no longer exists, keeping an existing one's", async () => {
     const lines: string[] = [];
 
     mkdirSync(folder('kept-home'), { recursive: true });
-    writeFileSync(hooksPath(), JSON.stringify({ hooks: { SessionStart: [contract(folder('deleted-home')), contract(folder('kept-home'))] } }));
+    writeFileSync(join(folder('kept-home'), 'contract.mjs'), '');
+    // A home whose deletion stopped part way, on a file another process held.
+    mkdirSync(folder('partly-deleted-home'), { recursive: true });
+    writeFileSync(hooksPath(), JSON.stringify({ hooks: { SessionStart: [contract(folder('deleted-home')), contract(folder('partly-deleted-home')), contract(folder('kept-home'))] } }));
 
     expect(await install(folder('test-home'), async () => false, (line) => lines.push(line))).toBeNull();
     expect(JSON.parse(readFileSync(hooksPath(), 'utf8')).hooks.SessionStart).toEqual([contract(folder('kept-home')), contract(folder('test-home'))]);
-    expect(lines).toEqual([`hooks: removed the hook entries of ${folder('deleted-home')}, which no longer exists, from ${hooksPath()}`]);
+    expect(lines).toEqual(['deleted-home', 'partly-deleted-home'].map((name) => `hooks: removed the hook entries of ${folder(name)}, whose contract.mjs no longer exists, from ${hooksPath()}`));
   });
 });
 
@@ -47,6 +50,7 @@ describe('installCodexHooks while another server starts', () => {
       await install(folder('test-home'), async () => {
         // A server starts in the folder after it was found missing, before this install writes.
         mkdirSync(folder('returning-home'), { recursive: true });
+        writeFileSync(join(folder('returning-home'), 'contract.mjs'), '');
         return false;
       }, (line) => lines.push(line)),
     ).toBeNull();

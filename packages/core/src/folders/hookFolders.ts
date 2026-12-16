@@ -60,9 +60,10 @@ export function missing(path: string): boolean {
 }
 
 /**
- * The other Volant Code folders a hook plan asks about that no longer exist and whose server does not run, such as a deleted test home's. `ask`
- * runs the plan with a check that records each Volant Code folder and keeps it. A folder that exists, or cannot be checked, keeps its entries,
- * since its server may start again, and the user's own Volant Code folder (`~/.volant`) never counts.
+ * The other Volant Code folders a hook plan asks about that are `gone` and whose server does not run, such as a deleted test home's. `ask`
+ * runs the plan with a check that records each Volant Code folder and keeps it. A folder that is not gone, or cannot be checked, keeps its
+ * entries, since its server may start again, and the user's own Volant Code folder (`~/.volant`) never counts. Installers count a folder gone
+ * when the hook script its entries run is missing, as it is in a folder deleted only in part.
  */
 export async function goneFolders(
   ask: (stale: (volantFolder: string) => boolean) => unknown,

@@ -26,8 +26,8 @@ export interface CodexHookDeps {
 }
 
 /**
- * Writes the session-start hook's script and its entry in hooks.json, removing, and logging, the entries of other Volant Code folders that no
- * longer exist, then has Codex trust it.
+ * Writes the session-start hook's script and its entry in hooks.json, removing, and logging, the entries of other Volant Code folders whose
+ * `contract.mjs` no longer exists, then has Codex trust it.
  */
 export async function installCodexHooks(deps: CodexHookDeps): Promise<string | null> {
   const contractPath = join(deps.volantFolder, 'contract.mjs').replaceAll('\\', '/');
@@ -41,14 +41,15 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
       writeFileSync(contractPath, SESSION_START_HOOK_SOURCE);
     }
 
-    const gone = await goneFolders((stale) => planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, stale), deps.serverRunning ?? serverRunning);
+    const dead = (folder: string) => missing(join(folder, 'contract.mjs'));
+    const gone = await goneFolders((stale) => planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, stale), deps.serverRunning ?? serverRunning, undefined, dead);
 
     mkdirSync(deps.codexHome, { recursive: true });
 
     // Read again under the lock after the checks, so a change another server made meanwhile is kept, and check again that each folder is still gone.
     const error = withSettingsLock(hooksPath, () => {
       const removed = new Set<string>();
-      const plan = planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, (other) => gone.has(other) && missing(other) && (removed.add(other), true));
+      const plan = planCodexHooks(readText(hooksPath) || null, contractPath, nodePath, (other) => gone.has(other) && dead(other) && (removed.add(other), true));
 
       if ('error' in plan) {
         return plan.error;
@@ -58,7 +59,7 @@ export async function installCodexHooks(deps: CodexHookDeps): Promise<string | n
         writeFileSync(hooksPath, plan.text);
 
         for (const folder of removed) {
-          deps.log?.(`hooks: removed the hook entries of ${folder}, which no longer exists, from ${hooksPath}`);
+          deps.log?.(`hooks: removed the hook entries of ${folder}, whose contract.mjs no longer exists, from ${hooksPath}`);
         }
       }
 

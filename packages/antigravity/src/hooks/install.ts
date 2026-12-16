@@ -149,7 +149,7 @@ export interface AgyHookDeps {
 
 /**
  * Writes the hook script and this installation's named hook in `agy`'s hooks file, under `withSettingsLock`, removing and logging the named hooks of
- * other Volant Code folders that no longer exist; the error to show, or null.
+ * other Volant Code folders whose `agy.mjs` no longer exists, as after a test home was deleted, even in part; the error to show, or null.
  */
 export async function installAgyHooks(deps: AgyHookDeps): Promise<string | null> {
   const script = scriptPath(deps.volantFolder);
@@ -163,14 +163,15 @@ export async function installAgyHooks(deps: AgyHookDeps): Promise<string | null>
       writeFileSync(script, HOOK_SOURCE);
     }
 
-    const gone = await goneFolders((stale) => planAgyHooks(readText(hooksPath) || null, script, nodePath, stale), deps.serverRunning ?? serverRunning);
+    const dead = (folder: string) => missing(scriptPath(folder));
+    const gone = await goneFolders((stale) => planAgyHooks(readText(hooksPath) || null, script, nodePath, stale), deps.serverRunning ?? serverRunning, undefined, dead);
 
     mkdirSync(join(deps.home, '.gemini', 'config'), { recursive: true });
 
     // Read again under the lock, so a change another server made meanwhile is kept.
     return withSettingsLock(hooksPath, () => {
       const removed = new Set<string>();
-      const plan = planAgyHooks(readText(hooksPath) || null, script, nodePath, (other) => gone.has(other) && missing(other) && (removed.add(other), true));
+      const plan = planAgyHooks(readText(hooksPath) || null, script, nodePath, (other) => gone.has(other) && dead(other) && (removed.add(other), true));
 
       if ('error' in plan) return plan.error;
 
@@ -178,7 +179,7 @@ export async function installAgyHooks(deps: AgyHookDeps): Promise<string | null>
         writeFileSync(hooksPath, plan.text);
 
         for (const folder of removed) {
-          deps.log?.(`hooks: removed the hook entries of ${folder}, which no longer exists, from ${hooksPath}`);
+          deps.log?.(`hooks: removed the hook entries of ${folder}, whose agy.mjs no longer exists, from ${hooksPath}`);
         }
       }
 
