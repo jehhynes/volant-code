@@ -9,15 +9,15 @@ import { Store } from '../../shell/store.js';
 
 const intent = (id: number, title: string, risk: Intent['risk'], patch: Partial<Intent> = {}): Intent => ({ id, title, summary: '', risk, invariant: risk === 'high' ? 'Two workers never claim one job' : '', evidence: [], also: [], blocks: 2, parts: [], ...patch });
 
-/** An intents slice over a list of `C:/w`'s changes since the base, whose reads and commands the server answers with `answers`, in turn. */
-function slice(answers: IntentsView[]) {
+/** An intents slice over `C:/w`'s list (`list`, All changes unless given), whose reads and commands the server answers with `answers`, in turn. */
+function slice(answers: IntentsView[], list: { from: string; to: string } = { from: 'base', to: 'worktree' }) {
   const asked: { url: string; method: string; body: unknown }[] = [];
   const answer = async (url: string, init?: RequestInit) => {
     asked.push({ url, method: init?.method ?? 'GET', body: init?.body === undefined ? null : JSON.parse(String(init.body)) });
     return new Response(JSON.stringify(answers.shift()), { status: 200 });
   };
   const intents = intentsSlice(new Store(), {
-    repository: { get: () => ({ wt: 'C:/w', list: { from: 'base', to: 'worktree' } }) } as never,
+    repository: { get: () => ({ wt: 'C:/w', list }) } as never,
     requests: { fetch: answer as typeof fetch, setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as number) },
     key: () => ({ environment: { address: 'http://127.0.0.1:1', own: true, local: true, id: null }, value: 'k' }),
     post: async (name, body) => {
@@ -70,7 +70,7 @@ describe('the intent outline', () => {
     intents.groupBy('intent');
     intents.order('risk');
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    expect(asked[0]!.url).toContain('/intents?pageKey=k&wt=C%3A%2Fw&from=base&to=worktree');
+    expect(asked[0]!.url).toMatch(/\/intents\?pageKey=k&wt=C%3A%2Fw$/);
     expect([localStorage.getItem('volant.changesGroupBy'), localStorage.getItem('volant.changesOrder')]).toEqual(['intent', 'risk']);
     expect(intentsSlice(new Store(), {} as never).get()).toMatchObject({ groupBy: 'intent', order: 'risk' });
   });
@@ -85,7 +85,25 @@ describe('the intent outline', () => {
 
     await act(async () => host.querySelector<HTMLElement>('[data-action="intents-group"]')!.click());
     await vi.waitFor(() => expect(text('.intent-head')).toMatch(/^Grouping 3 changes with Sonnet 5\.5… 1:1\dCancel$/));
-    expect(asked.at(-1)).toEqual({ url: 'intents-group', method: 'POST', body: { wt: 'C:/w', from: 'base', to: 'worktree', act: 'group' } });
+    expect(asked.at(-1)).toEqual({ url: 'intents-group', method: 'POST', body: { wt: 'C:/w', act: 'group' } });
+  });
+
+  it('reads All changes\' grouping whatever range the list shows, and keeps it when the list shows another range', async () => {
+    localStorage.setItem('volant.changesGroupBy', 'intent');
+    const list = { from: 'HEAD', to: 'worktree' };
+    const grouping = { at: Date.now(), model: 'Sonnet 5.5', notGrouped: 0, intents: [intent(1, 'Read link states', 'low')] };
+    const { intents, asked } = slice([{ blocks: 2, grouping, running: null, error: null }, { blocks: 2, grouping, running: null, error: null }], list);
+
+    await intents.read();
+    expect(asked[0]!.url).toMatch(/\/intents\?pageKey=k&wt=C%3A%2Fw$/);
+    expect(intents.get().view?.grouping?.intents.map((one) => one.title)).toEqual(['Read link states']);
+
+    // Back on All changes the grouping is the one read, shown at once while it is read again.
+    Object.assign(list, { from: 'base' });
+    const reading = intents.read();
+
+    expect(intents.get().view?.grouping?.intents.map((one) => one.title)).toEqual(['Read link states']);
+    await reading;
   });
 
   it('says why a grouping failed, with Retry', async () => {

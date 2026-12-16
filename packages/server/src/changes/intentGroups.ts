@@ -8,7 +8,7 @@ import { pathKeyOn } from '../db/work.js';
 import type { RouteReply } from '../routes/routeHandler.js';
 import type { Bases } from './baseRef.js';
 import { ALL_CHANGES, fileInside, looksBinary, readCapped, readChanges, SIDE_MAX_BYTES } from './changes.js';
-import type { ChangeRange, WorktreeChanges } from './changes.js';
+import type { WorktreeChanges } from './changes.js';
 import { answerSchema, classify, intentsOf, MAX_CLASSES, message, placeAnswer, PROMPT_VERSION, readBlocks, systemPrompt } from './intents.js';
 import type { Block, BlockFile, RangeFacts } from './intents.js';
 
@@ -28,12 +28,11 @@ export interface IntentGroupsDeps {
   log(line: string, level?: LogLevel): void;
 }
 
-/** A grouping asked for: the range it reads, resolved, and its call once it runs. */
+/** A grouping asked for and its call once it runs. */
 interface Job {
   key: string;
   workItemId: number;
   folder: string;
-  range: ChangeRange;
   bases: Bases;
   /** The trigger's: skipped while the stored grouping places every block. */
   unlessGrouped: boolean;
@@ -44,10 +43,12 @@ interface Job {
 
 const keyOf = (workItemId: number, folder: string, read: WorktreeChanges): string => `${workItemId}\n${pathKeyOn()(folder)}\n${read.view.from} ${read.view.to}`;
 
+/** The one range grouped, as the message names it. */
+const LABEL = 'All changes since the base';
+
 /** What the message says of the range: its name, the work item and its commits, newest first. */
 function factsOf(read: WorktreeChanges, title: string | null): RangeFacts {
-  const { from, to, commits, head } = read.view;
-  const label = to === 'worktree' ? (from === 'HEAD' ? 'Uncommitted changes' : from === 'upstream' ? 'Outgoing changes' : 'All changes since the base') : `Commits ${from.slice(0, 7)}..${to.slice(0, 7)}`;
+  const { commits, head } = read.view;
   const end = read.to ?? head;
   const shown: string[] = [];
   let on = false;
@@ -58,7 +59,7 @@ function factsOf(read: WorktreeChanges, title: string | null): RangeFacts {
     on && shown.push(`${commit.sha.slice(0, 9)} ${commit.subject}`);
   }
 
-  return { label, title, commits: shown };
+  return { label: LABEL, title, commits: shown };
 }
 
 /** The range's blocks and classes as git has them now. */
@@ -80,8 +81,8 @@ async function blocksOf(read: WorktreeChanges, git: Git): Promise<{ files: Block
 }
 
 /**
- * The ranges' groupings by intent: read with the blocks the range has now, and grouped one call at a time for the environment, on Group,
- * Regroup or a playbook's trigger; a failure is kept to show, never retried.
+ * Each worktree's grouping by intent of All changes, the one range grouped (operator decision 2026-12-15): read with the blocks it has now, and
+ * grouped one call at a time for the environment, on Group, Regroup or a playbook's trigger; a failure is kept to show, never retried.
  */
 export class IntentGroups {
   readonly #queue: Job[] = [];
@@ -100,9 +101,9 @@ export class IntentGroups {
     return this.deps.git ?? nodeGit;
   }
 
-  /** The range's grouping, its block count, a grouping on its way and why the last one failed. */
-  async view(workItemId: number, folder: string, range: ChangeRange, bases: Bases): Promise<RouteReply<IntentsView>> {
-    const read = await readChanges(folder, this.#git, false, range, false, bases);
+  /** All changes' grouping, its block count, a grouping on its way and why the last one failed. */
+  async view(workItemId: number, folder: string, bases: Bases): Promise<RouteReply<IntentsView>> {
+    const read = await readChanges(folder, this.#git, false, ALL_CHANGES, false, bases);
 
     if ('error' in read) {
       return { status: 409, body: read };
@@ -123,21 +124,22 @@ export class IntentGroups {
     return { status: 200, body: { blocks, grouping, running: job === null ? null : { since: job.since ?? this.deps.now(), model: job.model }, error: this.#failed.get(key) ?? null } };
   }
 
-  /** The Changes tab's dot for a range read: its stored grouping's checked intents and how many are High; undefined with none. */
+  /** The Changes tab's tooltip for a range read: All changes' stored grouping's checked intents and how many are High; undefined with none or for another range. */
   summary(workItemId: number, folder: string, read: Pick<WorktreeChanges, 'view'>): { intents: number; high: number } | undefined {
+    if (read.view.from !== ALL_CHANGES.from || read.view.to !== ALL_CHANGES.to) return undefined;
     const stored = this.deps.store.grouping(workItemId, pathKeyOn()(folder), `${read.view.from} ${read.view.to}`);
     const intents = stored === null ? null : placeAnswer(stored.answer, stored.classes).intents;
 
     return intents === null ? undefined : { intents: intents.length, high: intents.filter((one) => one.risk === 'high').length };
   }
 
-  /** Groups the range after the calls before it; nothing while it is queued or running. `unlessGrouped` skips a range whose grouping places every block. */
-  async group(workItemId: number, folder: string, range: ChangeRange, bases: Bases, unlessGrouped = false): Promise<{ error: string } | null> {
+  /** Groups All changes after the calls before it; nothing while it is queued or running. `unlessGrouped` skips it while its grouping places every block. */
+  async group(workItemId: number, folder: string, bases: Bases, unlessGrouped = false): Promise<{ error: string } | null> {
     if (this.#closed) {
       return { error: 'The server is stopping.' };
     }
 
-    const read = await readChanges(folder, this.#git, false, range, false, bases);
+    const read = await readChanges(folder, this.#git, false, ALL_CHANGES, false, bases);
 
     if ('error' in read) {
       return read;
@@ -147,7 +149,7 @@ export class IntentGroups {
 
     if (!this.#closed && ![this.#running, ...this.#queue].some((one) => one?.key === key)) {
       this.#failed.delete(key);
-      this.#queue.push({ key, workItemId, folder, range: { from: read.view.from, to: read.view.to }, bases, unlessGrouped, since: null, model: '', abort: new AbortController() });
+      this.#queue.push({ key, workItemId, folder, bases, unlessGrouped, since: null, model: '', abort: new AbortController() });
       this.deps.changed(workItemId, folder);
       void this.#next();
     }
@@ -168,7 +170,7 @@ export class IntentGroups {
     for (const { workItemId, folder, groupChanges } of items) {
       if (before !== null && !before.has(workItemId) && groupChanges && folder !== null) {
         void bases(workItemId, folder)
-          .then((read) => this.group(workItemId, folder, ALL_CHANGES, read, true))
+          .then((read) => this.group(workItemId, folder, read, true))
           .then((failed) => failed === null || this.deps.log(`grouping by intent on entry into Ready for review did not start: ${failed.error}`, 'warn'))
           .catch((error: unknown) => this.deps.log(`grouping by intent on entry into Ready for review did not start: ${error instanceof Error ? error.message : String(error)}`, 'warn'));
       }
@@ -226,7 +228,7 @@ export class IntentGroups {
 
   /** Reads the range, calls the model unless it has one class or the trigger finds it grouped, and stores the answer; why not, or null. */
   async #run(job: Job): Promise<string | null> {
-    const read = await readChanges(job.folder, this.#git, false, job.range, false, job.bases);
+    const read = await readChanges(job.folder, this.#git, false, ALL_CHANGES, false, job.bases);
 
     if ('error' in read) {
       return read.error;

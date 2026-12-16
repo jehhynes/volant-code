@@ -4,7 +4,6 @@ import type { OneShotInput, OneShotResult } from '@volant/domain/contract/harnes
 import type { StoredGrouping } from '../../db/pageState.js';
 import { nodeGit } from '../../git/command.js';
 import { NO_BASES } from '../baseRef.js';
-import { ALL_CHANGES } from '../changes.js';
 import { IntentGroups } from '../intentGroups.js';
 import { classify, readBlocks } from '../intents.js';
 import { isolateGit, lines, makeRepo, removeRepos } from './gitFixture.js';
@@ -67,19 +66,21 @@ describe('IntentGroups', gitTimeout, () => {
     const repo = edited();
     const { service, asked, stored } = groups();
 
-    expect(await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).toMatchObject({ status: 200, body: { blocks: 3, grouping: null, running: null, error: null } });
-    expect(await service.group(1, repo.root, ALL_CHANGES, NO_BASES)).toBeNull();
+    expect(await service.view(1, repo.root, NO_BASES)).toMatchObject({ status: 200, body: { blocks: 3, grouping: null, running: null, error: null } });
+    expect(await service.group(1, repo.root, NO_BASES)).toBeNull();
     await vi.waitFor(() => expect(stored.size).toBe(1));
 
     expect(asked[0]!.message).toContain('Work item: "Colour links"');
-    expect((await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ grouping: { model: 'Sonnet 5.5', notGrouped: 0, intents: [{ id: 1, title: 'Edit the lines', blocks: 3 }] } });
+    expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ grouping: { model: 'Sonnet 5.5', notGrouped: 0, intents: [{ id: 1, title: 'Edit the lines', blocks: 3 }] } });
     expect(service.summary(1, repo.root, { view: { from: 'base', to: 'worktree' } } as never)).toEqual({ intents: 1, high: 0 });
+    // Only All changes is grouped: another range's list names no grouping.
+    expect(service.summary(1, repo.root, { view: { from: 'HEAD', to: 'worktree' } } as never)).toBeUndefined();
 
     // A commit keeps the blocks; another edit is a new block.
     repo.git('commit', '-qam', 'edit a and b');
     repo.write('b.md', lines(6, 'word').replace('word 2\n', 'a word\n').replace('word 5\n', 'five words\n'));
 
-    const after = (await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).body;
+    const after = (await service.view(1, repo.root, NO_BASES)).body;
 
     expect(after).toMatchObject({ blocks: 4, grouping: { notGrouped: 1, intents: [{ id: 0, title: 'Not grouped', blocks: 1, parts: [{ path: 'b.md' }] }, { id: 1, blocks: 3 }] } });
     expect(asked).toHaveLength(1);
@@ -100,7 +101,7 @@ describe('IntentGroups', gitTimeout, () => {
 
     service.reviewed([], bases);
     service.reviewed([{ workItemId: 1, folder: repo.root, groupChanges: true }], bases);
-    await vi.waitFor(async () => expect((await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ running: null }));
+    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null }));
     expect(asked).toHaveLength(1);
   });
 
@@ -109,17 +110,17 @@ describe('IntentGroups', gitTimeout, () => {
     const answers: ((result: OneShotResult) => void)[] = [];
     const { service, asked } = groups((input) => new Promise((resolve) => (answers.push(resolve), input.signal?.addEventListener('abort', () => resolve({ error: 'stopped' })))));
 
-    await service.group(1, first.root, ALL_CHANGES, NO_BASES);
-    await service.group(2, second.root, ALL_CHANGES, NO_BASES);
+    await service.group(1, first.root, NO_BASES);
+    await service.group(2, second.root, NO_BASES);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    expect((await service.view(2, second.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ running: { since: 1_000, model: '' } });
+    expect((await service.view(2, second.root, NO_BASES)).body).toMatchObject({ running: { since: 1_000, model: '' } });
 
     answers[0]!({ error: 'Claude Code did not finish within 300 seconds.' });
     await vi.waitFor(() => expect(asked).toHaveLength(2));
-    expect((await service.view(1, first.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ grouping: null, running: null, error: 'Claude Code did not finish within 300 seconds.' });
+    expect((await service.view(1, first.root, NO_BASES)).body).toMatchObject({ grouping: null, running: null, error: 'Claude Code did not finish within 300 seconds.' });
 
     service.cancel(2, second.root);
-    await vi.waitFor(async () => expect((await service.view(2, second.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ running: null, error: 'Cancelled.' }));
+    await vi.waitFor(async () => expect((await service.view(2, second.root, NO_BASES)).body).toMatchObject({ running: null, error: 'Cancelled.' }));
     expect(asked).toHaveLength(2);
   });
 
@@ -128,23 +129,23 @@ describe('IntentGroups', gitTimeout, () => {
     let shape: 'whole' | 'broken' = 'whole';
     const { service, asked } = groups(async (input) => (shape === 'whole' ? oneIntent(input) : { value: { intents: 'none' } }));
 
-    await service.group(1, repo.root, ALL_CHANGES, NO_BASES);
+    await service.group(1, repo.root, NO_BASES);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    await vi.waitFor(async () => expect((await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ running: null, grouping: { intents: [{ id: 1 }] } }));
+    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null, grouping: { intents: [{ id: 1 }] } }));
 
     shape = 'broken';
-    await service.group(1, repo.root, ALL_CHANGES, NO_BASES);
-    await vi.waitFor(async () => expect((await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ running: null, error: "Sonnet 5.5 answered in another form than the grouping's schema.", grouping: { intents: [{ id: 1 }] } }));
+    await service.group(1, repo.root, NO_BASES);
+    await vi.waitFor(async () => expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ running: null, error: "Sonnet 5.5 answered in another form than the grouping's schema.", grouping: { intents: [{ id: 1 }] } }));
   });
 
   it('starts nothing once closed, and ends the grouping running', async () => {
     const repo = edited();
     const { service, asked } = groups((input) => new Promise((resolve) => input.signal?.addEventListener('abort', () => resolve({ error: 'stopped' }))));
 
-    await service.group(1, repo.root, ALL_CHANGES, NO_BASES);
+    await service.group(1, repo.root, NO_BASES);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
     await service.close();
-    expect(await service.group(2, repo.root, ALL_CHANGES, NO_BASES)).toEqual({ error: 'The server is stopping.' });
+    expect(await service.group(2, repo.root, NO_BASES)).toEqual({ error: 'The server is stopping.' });
     expect(asked).toHaveLength(1);
   });
 
@@ -154,10 +155,10 @@ describe('IntentGroups', gitTimeout, () => {
 
     repo.write('a.ts', lines(4).replace('line 2\n', 'line two\n'));
     expect(classify((await readBlocks(repo.root, 'HEAD', null, new Map(), nodeGit)) as never).size).toBe(1);
-    await service.group(1, repo.root, ALL_CHANGES, NO_BASES);
+    await service.group(1, repo.root, NO_BASES);
     await vi.waitFor(() => expect(stored.size).toBe(1));
 
-    expect((await service.view(1, repo.root, ALL_CHANGES, NO_BASES)).body).toMatchObject({ grouping: { model: '', intents: [{ id: 1, title: 'All changes since the base', risk: null }] } });
+    expect((await service.view(1, repo.root, NO_BASES)).body).toMatchObject({ grouping: { model: '', intents: [{ id: 1, title: 'All changes since the base', risk: null }] } });
     expect(asked).toHaveLength(0);
   });
 });

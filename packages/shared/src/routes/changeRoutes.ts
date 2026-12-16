@@ -511,7 +511,7 @@ export interface IntentsView {
   readonly error: string | null;
 }
 
-export const INTENTS_EXPECTED = 'Expected wt, from and to as for the changes, and act group or cancel.';
+export const INTENTS_EXPECTED = 'Expected wt, and act group or cancel.';
 
 const intentsView = viewOf<IntentsView>({
   blocks: numberSchema,
@@ -520,21 +520,21 @@ const intentsView = viewOf<IntentsView>({
   error: nullOr(text),
 });
 
-/** `GET intents`: the range's grouping by intent, read again from git so new changes wait Not grouped. */
-export const INTENTS: Route<Range & Worktree, IntentsView, 'GET'> = {
+/** `GET intents`: the worktree's grouping by intent of All changes, the one range grouped, read again from git so new changes wait Not grouped. */
+export const INTENTS: Route<Worktree, IntentsView, 'GET'> = {
   method: 'GET',
   path: `${PAGE_COMMAND_PATH}intents`,
-  input: expecting(INTENTS_EXPECTED, objectOf<Range & Worktree>({ from: optionalText, to: optionalText, wt: text })),
+  input: expecting(INTENTS_EXPECTED, objectOf<Worktree>({ wt: text })),
   response: intentsView,
   access: page,
   timeoutMs: READ_MS,
 };
 
-/** `POST intents-group`: groups the range by intent, or cancels its grouping; the answer comes at once, and the `intents` event says when it ends. */
-export const GROUP_INTENTS: Route<Range & Worktree & { act: 'group' | 'cancel' }, IntentsView> = {
+/** `POST intents-group`: groups All changes by intent, or cancels its grouping; the answer comes at once, and the `intents` event says when it ends. */
+export const GROUP_INTENTS: Route<Worktree & { act: 'group' | 'cancel' }, IntentsView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}intents-group`,
-  input: expecting(INTENTS_EXPECTED, objectOf<Range & Worktree & { act: 'group' | 'cancel' }>({ from: optionalText, to: optionalText, wt: text, act: oneOf('group', 'cancel') })),
+  input: expecting(INTENTS_EXPECTED, objectOf<Worktree & { act: 'group' | 'cancel' }>({ wt: text, act: oneOf('group', 'cancel') })),
   response: intentsView,
   access: page,
   timeoutMs: COMMAND_MS,

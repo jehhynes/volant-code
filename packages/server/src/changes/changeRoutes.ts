@@ -1,4 +1,4 @@
-import { BASE_QUERY_EXPECTED, BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_FILE_RAW, BROWSE_SEARCH, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, GROUP_INTENTS, INTENTS, MARK_VIEWED, RANGE_EXPECTED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
+import { BASE_QUERY_EXPECTED, BROWSE_CHANGES, BROWSE_DIFF, BROWSE_FILE, BROWSE_FILE_RAW, BROWSE_SEARCH, BROWSE_STACK, BROWSE_TREE, CHANGES, DIFF, FILE, FILE_RAW, GROUP_INTENTS, INTENTS, INTENTS_EXPECTED, MARK_VIEWED, SEARCH, STACK, TREE } from '@volant/shared/routes/changeRoutes';
 import type { FileQuery, ViewBase } from '@volant/shared/routes/changeRoutes';
 import { validBaseName } from '@volant/domain/git/baseName';
 import { pathKeyOn } from '../db/work.js';
@@ -9,7 +9,6 @@ import type { TabsTarget } from '../access/tabsTarget.js';
 import type { ScopeRefusal } from '../access/pageScopes.js';
 import { handleBrowseFile, handleBrowseRoute, handleFileRoute, handleWorkItemRoute } from '../routes/routeHandler.js';
 import type { FileReply, RouteContext, RouteHandler, RouteReply, ScopedOptions } from '../routes/routeHandler.js';
-import { parseRange } from './changes.js';
 import type { PageChanges } from './changes.js';
 import type { IntentGroups } from './intentGroups.js';
 import type { PageStack } from './stack.js';
@@ -90,12 +89,10 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
     return 'status' in bases ? bases : read(bases);
   };
   const item = (target: TabsTarget) => itemBases(sources, target);
-  /** A work item's grouping by intent of the range its input names: read, or grouped or cancelled. */
-  const grouping = async (input: { from?: string; to?: string; act?: 'group' | 'cancel' }, target: TabsTarget) => {
-    const range = parseRange(input.from ?? null, input.to ?? null);
-
-    if (range === null || intents === null || target.workItemId === null) {
-      return { status: 400 as const, body: { error: RANGE_EXPECTED } };
+  /** A work item's grouping by intent of All changes: read, or grouped or cancelled. */
+  const grouping = async (input: { wt: string; act?: 'group' | 'cancel' }, target: TabsTarget) => {
+    if (intents === null || target.workItemId === null) {
+      return { status: 400 as const, body: { error: INTENTS_EXPECTED } };
     }
 
     const bases = await item(target);
@@ -106,9 +103,9 @@ export function changeRoutes(changes: PageChanges, stack: PageStack, tree: PageT
       return moved;
     }
 
-    const acted = input.act === 'cancel' ? (intents.cancel(target.workItemId, target.folder), null) : input.act === 'group' ? await intents.group(target.workItemId, target.folder, range, bases) : null;
+    const acted = input.act === 'cancel' ? (intents.cancel(target.workItemId, target.folder), null) : input.act === 'group' ? await intents.group(target.workItemId, target.folder, bases) : null;
 
-    return acted === null ? intents.view(target.workItemId, target.folder, range, bases).then((view) => target.recheck() ?? view) : { status: 409 as const, body: acted };
+    return acted === null ? intents.view(target.workItemId, target.folder, bases).then((view) => target.recheck() ?? view) : { status: 409 as const, body: acted };
   };
 
   return [

@@ -33,7 +33,7 @@ interface IntentsState {
   readonly shown: number | null;
   /** The part the diffs bring to the top, once drawn. */
   readonly jump: { readonly path: string; readonly lines?: IntentLines } | null;
-  /** The work item, worktree and range `view` was read for. */
+  /** The work item and worktree `view` was read for. */
   readonly for: string | null;
 }
 
@@ -55,29 +55,29 @@ export function ordered(intents: readonly Intent[], order: 'reading' | 'risk'): 
 export function intentsSlice(store: Store, deps: IntentsDeps) {
   const slice = store.own<'intents', IntentsState>('intents', { groupBy: device.read(GROUP_KEY) === 'intent' ? 'intent' : 'files', order: device.read(ORDER_KEY) === 'risk' ? 'risk' : 'reading', view: null, error: null, shown: null, jump: null, for: null });
   const update = (change: Partial<IntentsState>): void => slice.set({ ...slice.get(), ...change });
-  /** The worktree and range the list shows, which a read and a command name; null before a list is read. */
-  const where = (): { key: PageKey; input: { wt: string; from: string; to: string }; owner: string } | null => {
-    const { wt, list, for: owner } = deps.repository.get();
+  /** The worktree the tab shows, whose All changes a read and a command name, whatever range the list shows; null before it is known. */
+  const where = (): { key: PageKey; input: { wt: string }; owner: string } | null => {
+    const { wt, for: owner } = deps.repository.get();
     const key = deps.key();
 
-    return key === null || wt === null || list === null ? null : { key, input: { wt, from: list.from, to: list.to }, owner: `${owner ?? ''}\n${wt}\n${list.from} ${list.to}` };
+    return key === null || wt === null ? null : { key, input: { wt }, owner: `${owner ?? ''}\n${wt}` };
   };
-  /** Each read and command, so an answer for another work item, worktree or range, or one a reset dropped, is dropped too. */
+  /** Each read and command, so an answer for another work item or worktree, or one a reset dropped, is dropped too. */
   let reads = 0;
-  /** Takes an answer when it is the latest asked and still for what the list shows. */
+  /** Takes an answer when it is the latest asked and still for the worktree shown. */
   const take = (reading: number, owner: string, answered: { value: IntentsView } | { failed: { body: Record<string, unknown> } }, fallback: string): void => {
     if (reading !== reads || where()?.owner !== owner) return;
     'value' in answered ? update({ view: answered.value, error: null, for: owner }) : update({ error: String(answered.failed.body['error'] ?? fallback) });
   };
 
-  /** Reads the grouping of the range the list shows, while the diffs are grouped by intent. */
+  /** Reads All changes' grouping, while the diffs are grouped by intent. */
   const readNow = async (): Promise<void> => {
     const at = where();
 
     if (at === null || slice.get().groupBy !== 'intent') return;
     const reading = ++reads;
 
-    // Another work item, worktree or range shows nothing of the one before while it is read.
+    // Another work item or worktree shows nothing of the one before while it is read.
     if (slice.get().for !== at.owner) update({ view: null, error: null, shown: null, jump: null, for: at.owner });
 
     const answered = await read(deps.requests, INTENTS, at.key, at.input);
@@ -99,7 +99,7 @@ export function intentsSlice(store: Store, deps: IntentsDeps) {
     read: readNow,
     group: () => void act('group'),
     cancel: () => void act('cancel'),
-    /** Another range or worktree: the grouping read for the one before goes. */
+    /** Another worktree or work item: the grouping read for the one before goes. */
     reset: (): void => {
       reads++;
       update({ view: null, error: null, shown: null, jump: null, for: null });

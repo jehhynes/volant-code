@@ -15,7 +15,7 @@ import type { ViewedTicks } from './viewedTicks.js';
 import { FileToggle, RepositoryFileHead } from '../files/repositoryFileView.js';
 import { RepositoryPane, pinnedIn } from '../files/repositoryPane.js';
 import type { PanePorts, Shown } from '../files/repositoryPane.js';
-import { UNCOMMITTED } from '../files/repositoryModel.js';
+import { ALL_CHANGES, UNCOMMITTED, sameRange } from '../files/repositoryModel.js';
 import { storedLayout } from '../files/wrapPreference.js';
 import { usePanePlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
@@ -39,7 +39,9 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
     };
   const list = repository.list;
   const grouping = useSlice(intents ?? NO_INTENTS);
-  const byIntent = intents !== undefined && grouping.groupBy === 'intent';
+  // Only All changes is grouped (operator decision 2026-12-15): another range shows its files, and View options offers no Group by.
+  const groups = intents !== undefined && sameRange(repository.range, ALL_CHANGES);
+  const byIntent = groups && grouping.groupBy === 'intent';
 
   const bar = (shown: Shown, chip: VNode) => {
     const handlers: ChangesBarHandlers = {
@@ -66,7 +68,7 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
       chooseRange: (range) => changes.chooseRange(range, pinnedIn(pane)),
       compareFromHead: () => changes.compareFromHead(pinnedIn(pane)),
       setBase: changes.setBase,
-      ...(intents === undefined ? {} : { groupBy: intents.groupBy, order: intents.order, group: intents.group }),
+      ...(!groups ? {} : { groupBy: intents.groupBy, order: intents.order, group: intents.group }),
     };
     const file = view.file;
 
@@ -97,7 +99,7 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
             uncommitted: repository.reads.uncommitted,
             layout: storedLayout() ?? 'auto',
             useCommitterDate: usesCommitterDate(),
-            ...(intents === undefined ? {} : { intents: { groupBy: grouping.groupBy, order: grouping.order, ready: grouping.view?.grouping != null, running: grouping.view?.running != null } }),
+            ...(!groups ? {} : { intents: { groupBy: grouping.groupBy, order: grouping.order, ready: grouping.view?.grouping != null, running: grouping.view?.running != null } }),
           }}
         />
       </ChangesBarHandlersContext.Provider>
