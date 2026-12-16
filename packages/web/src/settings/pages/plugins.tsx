@@ -100,14 +100,18 @@ export const PLUGINS: SettingsPage = {
   },
 };
 
-/** A pinned plugin's release, and how this computer differs from the pin. */
+/** A pinned plugin's release, whether it was listed at install and its scan line, and how this computer differs from the pin. */
 function releaseFacts(release: PluginRelease): string {
   const from = `${release.tag} from ${release.repository}, commit ${release.commit.slice(0, 7)}`;
-
+  const listed = release.listed ? 'Listed' : 'Not listed';
   const runs = release.installed && release.development ? (release.source === 'release' ? ' This computer runs the release, not the development folder.' : ' This computer runs the development folder, not the release.') : '';
 
-  return `${release.installed ? 'Installed from' : 'settings.json pins'} release ${from}. Not listed in the Volant Code plugin index.${runs}`;
+  const scan = release.scan === null ? '' : ` ${release.scan}.`;
+
+  return `${release.installed ? 'Installed from' : 'settings.json pins'} release ${from}. ${listed} in the Volant Code plugin index.${scan}${runs}`;
 }
+
+const reportCount = (open: number): string => `${open} open report${open === 1 ? '' : 's'} (unverified)`;
 
 /**
  * What this computer runs of a pinned plugin against settings.json's pin (design § 3.5), with its update check: "Release v1.0.0", "Runs v1.0.0;
@@ -154,7 +158,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
             <button type="button" class="settings-row plugin-row" onClick={() => on.navigate(`plugin:${one.id}`)}>
               <span class="settings-caption">
                 <span class="settings-label">{one.name}</span>
-                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id))), ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
+                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id))), one.release?.scan ?? null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
               </span>
               <span class="plugin-row-end">
                 {off ? <span>Off</span> : null}
@@ -455,6 +459,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       }
     >
       <p class="dialog-detail">
+        {found.official ? <span class="plugin-official">Official</span> : null}
         {plugin.name} {plugin.version}, ID <code>{plugin.id}</code>, plugin protocol {found.protocol}, by {found.owner}
         {found.description === null || found.description === '' ? '' : `: ${found.description}`}
       </p>
@@ -485,10 +490,11 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       ) : found.installed === null ? null : (
         <p class="dialog-detail">This computer has {found.installed} installed, which it replaces.</p>
       )}
-      <p class="dialog-detail">Not listed in the Volant Code plugin index. No scan is required.</p>
+      <ReleaseListing found={found} />
       {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
       <p class="dialog-detail">
-        Its server code runs with your account's access on this computer. Install only what you are prepared to trust.{dialog.saves ? ' Install and turn on saves your unsaved changes first.' : ''}
+        Its server code runs with your account's access on this computer. {found.listed ? 'Automated scans miss malicious code.' : 'Install only what you are prepared to trust.'}
+        {dialog.saves ? ' Install and turn on saves your unsaved changes first.' : ''}
       </p>
       {found.environments.length === 0 ? null : (
         <label class="dialog-check">
@@ -499,5 +505,48 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       {dialog.busy ? <p class="settings-help">{dialog.everywhere ? 'Installing it here, then on your other environments…' : 'Installing and starting it…'}</p> : null}
       {error}
     </ModalFrame>
+  );
+}
+
+const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
+
+/**
+ * The confirm's listing: for a listed release, its scan line with its details and run, and its open reports or that the count is unavailable;
+ * for another, that it is not listed and needs no scan; then the zip's VirusTotal page.
+ */
+function ReleaseListing({ found }: { found: ReleaseInspection }) {
+  const virusTotal = (
+    <a href={`https://www.virustotal.com/gui/file/${found.sha256}`} {...external}>
+      VirusTotal
+    </a>
+  );
+
+  if (!found.listed) {
+    return <p class="dialog-detail">Not listed in the Volant Code plugin index. No scan is required. Look the zip up on {virusTotal}.</p>;
+  }
+
+  return (
+    <>
+      <p class="dialog-detail plugin-scan">
+        Listed in the Volant Code plugin index. {found.scan === null ? null : <>{found.scan.line} (<a href={found.scan.runUrl} {...external}>run</a>).</>}
+      </p>
+      {found.scan === null || found.scan.details.length === 0 ? null : (
+        <ul class="dialog-detail plugin-scan-details">
+          {found.scan.details.map((line) => (
+            <li>{line}</li>
+          ))}
+        </ul>
+      )}
+      <p class="dialog-detail">
+        {found.reports === null ? (
+          'Report count unavailable.'
+        ) : (
+          <a href={found.reports.url} {...external}>
+            {reportCount(found.reports.open)}
+          </a>
+        )}{' '}
+        · {virusTotal}
+      </p>
+    </>
   );
 }

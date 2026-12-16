@@ -1,5 +1,6 @@
 // Installing a plugin from a GitHub release: the release read with the operator's `gh`, downloaded into a new staging folder, checked against
-// its checksums, extracted under the archive contract and inventoried before the confirm; then, on Install and turn on, moved into a folder
+// its checksums, extracted under the archive contract and inventoried before the confirm, classified against the plugin index and, where
+// listed, its scan record verified; then, on Install and turn on, moved into a folder
 // named by the zip's SHA-256, recorded on this computer, pinned in settings.json and started, with the previous version restored where it
 // fails to start.
 import { createHash } from 'node:crypto';
@@ -13,6 +14,10 @@ import type { EnvironmentInstall, PluginUpdate } from '@volant/shared/routes/set
 import { ArchiveError, extractArchive, LIMITS } from './archive.mjs';
 import { installsFolder, inventoryChanges, inventoryOf, ownFolder, readInstall, shownFolder, writeInstall } from './installs.js';
 import type { InstallRecord, InventoryFile } from './installs.js';
+import { OFFICIAL_OWNER } from './pluginIndex.js';
+import type { PluginIndex } from './pluginIndex.js';
+import { SCAN_POLICY, verifyScan } from './scans.js';
+import type { ScanPolicy, ScanSummary } from './scans.js';
 import { parseManifest, unknownManifestKeys } from '../sources/plugins.js';
 
 const API_MS = 30_000;
@@ -33,6 +38,13 @@ export interface StagedRelease {
   installed: string | null;
   /** The commit and zip SHA-256 settings.json pinned, or this computer installed, for the same tag, where they differ from the staged ones. */
   changed: { commit: string; sha256: string; since: 'pinned' | 'install' } | null;
+  /** Whether the plugin index lists its repository (design § 3.4); a listed release's scan was verified, and its open reports read. */
+  listed: boolean;
+  /** Listed, and its repository's owner is Volant Code's. */
+  official: boolean;
+  scan: ScanSummary | null;
+  /** A listed plugin's open reports, or null where the count is unavailable. */
+  reports: { open: number; url: string } | null;
   /** The staging folder, and the extracted files in it. */
   folder: string;
   files: string;
@@ -51,6 +63,9 @@ export interface ReleaseDeps {
   failure(id: string): string | null;
   /** Installs pin `pin` of plugin `id` on each paired environment ("Also update my other environments"): each one's answer. */
   others(id: string, pin: ReleasePin): Promise<EnvironmentInstall[]>;
+  index: Pick<PluginIndex, 'entries' | 'read'>;
+  /** The scan version policy listed releases are verified against: the one this Volant Code bundles. */
+  policy?: ScanPolicy;
   now(): number;
 }
 
@@ -177,6 +192,10 @@ export class PluginReleases {
       return { error: `settings.json's plugin ${id} comes from ${pinned.repository}; remove it before installing one of that ID from ${url}.` };
     }
 
+    const listing = await this.#listing(id, repoId);
+
+    if ('error' in listing) return listing;
+
     let folder: string;
 
     try {
@@ -185,11 +204,22 @@ export class PluginReleases {
       return { error: (error as Error).message };
     }
 
-    const staged = await this.#stage(folder, full, tagName, zip, id);
+    let staged: Got<{ sha256: string; manifest: PluginManifest; inventory: InventoryFile[] }>;
+    let verified: Awaited<ReturnType<typeof verifyScan>> | null;
 
-    if ('error' in staged) {
+    try {
+      staged = await this.#stage(folder, full, tagName, zip, id);
+      verified = 'error' in staged || !listing.value.listed ? null : await verifyScan(this.deps.exec, { zip: join(folder, 'download', zip), repo: full, tag: tagName, commit: commit.value, sha256: staged.value.sha256 }, this.deps.policy ?? SCAN_POLICY);
+    } catch (error) {
       rmSync(folder, { recursive: true, force: true });
-      return { error: `${staged.error} The release: ${url}/releases/tag/${encodeURIComponent(tagName)}` };
+      return { error: `The release was not staged: ${(error as Error).message}` };
+    }
+
+    const failed = 'error' in staged ? staged.error : verified !== null && 'error' in verified ? `${verified.error}${verified.diagnostic === undefined ? '' : ` gh said: ${verified.diagnostic}`}` : null;
+
+    if ('error' in staged || failed !== null) {
+      rmSync(folder, { recursive: true, force: true });
+      return { error: `${failed} The release: ${url}/releases/tag/${encodeURIComponent(tagName)}` };
     }
 
     const read = readInstall(this.deps.home, id);
@@ -210,10 +240,37 @@ export class PluginReleases {
         inventory: staged.value.inventory,
         installed: record?.source === 'release' ? record.release.tag : null,
         changed,
+        listed: listing.value.listed,
+        official: listing.value.listed && repo.value.owner?.login === OFFICIAL_OWNER,
+        scan: verified !== null && 'scan' in verified ? verified.scan : null,
+        reports: listing.value.listed ? listing.value.reports : null,
         folder,
         files: join(folder, 'files'),
       },
     };
+  }
+
+  /**
+   * Whether the plugin index lists repository `repoId` (design § 3.4), with a listed plugin's open reports; where the index cannot be read,
+   * an install whose record says listed keeps the listed rule, and any other waits.
+   */
+  async #listing(id: string, repoId: number): Promise<Got<{ listed: false } | { listed: true; reports: { open: number; url: string } | null }>> {
+    const entries = await this.deps.index.entries();
+
+    if ('error' in entries) {
+      const read = readInstall(this.deps.home, id);
+
+      return read !== null && !('error' in read) && read.release.listed && read.release.repoId === repoId ? { value: { listed: true, reports: null } } : { error: `${sentence(entries.error)} Retry.` };
+    }
+
+    const entry = entries.value.find((one) => one.repoId === repoId);
+
+    if (entry === undefined) return { value: { listed: false } };
+
+    const view = await this.deps.index.read();
+    const reports = 'error' in view ? null : (view.value.reports?.[entry.id] ?? null);
+
+    return { value: { listed: true, reports } };
   }
 
   /** Downloads the zip and checksums into `folder`, checks the SHA-256 and extracts the zip into `folder/files`. */
@@ -375,7 +432,11 @@ export class PluginReleases {
 
     if (changes !== null) return failed(`The installed files differ from the inspected ones: ${changes}. Nothing was installed.`);
 
-    const record: InstallRecord = { id, source: 'release', release: { ...staged.pin, folder: shownFolder(id, sha256), inventory: staged.inventory, listed: false, installedAt: this.deps.now() } };
+    const record: InstallRecord = {
+      id,
+      source: 'release',
+      release: { ...staged.pin, folder: shownFolder(id, sha256), inventory: staged.inventory, listed: staged.listed, installedAt: this.deps.now(), ...(staged.scan === null ? {} : { scan: staged.scan }) },
+    };
 
     try {
       writeInstall(home, id, record);
@@ -450,12 +511,12 @@ export class PluginReleases {
     const now = this.deps.now();
     const due = pinned.filter((one) => (id === undefined ? now - (this.#checked.get(one.id)?.at ?? -Infinity) >= DAY_MS : one.id === id));
 
-    await Promise.all(due.map(async (one) => this.#checked.set(one.id, { at: now, update: { id: one.id, ...(await this.#update(one.release)) } })));
+    await Promise.all(due.map(async (one) => this.#checked.set(one.id, { at: now, update: { id: one.id, ...(await this.#update(one.id, one.release)) } })));
     return pinned.flatMap((one) => [this.#checked.get(one.id)?.update ?? []].flat());
   }
 
-  /** Whether `release`'s repository has a newer latest release, or why none is offered. */
-  async #update({ repository, tag, commit }: ReleasePin): Promise<Omit<PluginUpdate, 'id'>> {
+  /** Whether `release`'s repository has a newer latest release, which for a listed plugin passes inspection; or why none is offered. */
+  async #update(id: string, { repository, repoId, tag, commit }: ReleasePin): Promise<Omit<PluginUpdate, 'id'>> {
     const name = repositoryName(repository)!;
     const latest = await this.#api<{ tag_name?: string }>(`repos/${name}/releases/latest`, `${name} has no published release.`);
 
@@ -464,7 +525,18 @@ export class PluginReleases {
     const newer = compareTags(latest.value.tag_name ?? '', tag);
 
     if (newer === null) return { latest: null, note: `${name}'s latest release ${latest.value.tag_name ?? ''} is not a plugin release, whose tag is v<x.y.z>.` };
-    if (newer > 0) return { latest: latest.value.tag_name!, note: null };
+    if (newer > 0) {
+      const listing = await this.#listing(id, repoId);
+
+      if ('error' in listing) return { latest: null, note: `The update check failed: ${listing.error}` };
+      if (!listing.value.listed) return { latest: latest.value.tag_name!, note: null };
+
+      const staged = await this.#prepare(repository, latest.value.tag_name!);
+
+      if ('error' in staged) return { latest: null, note: `${latest.value.tag_name!} is not offered: ${staged.error}` };
+      rmSync(staged.value.folder, { recursive: true, force: true });
+      return { latest: latest.value.tag_name!, note: null };
+    }
     if (newer < 0) return { latest: null, note: null };
 
     const now = await this.#commit(name, tag);

@@ -130,6 +130,7 @@ import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { PluginHost } from './plugins/pluginHost.js';
 import { pluginFailure, pluginInfos, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
+import { PluginIndex } from './plugins/pluginIndex.js';
 import { PluginReleases } from './plugins/releases.js';
 import { pruneInstalls } from './plugins/installs.js';
 import { findBash } from './sources/bash.js';
@@ -835,6 +836,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
 
     return typeof named === 'object' && named !== null && !Array.isArray(named) ? (named as Record<string, unknown>) : undefined;
   };
+  const pluginIndex = new PluginIndex(exec, now);
   const releases = new PluginReleases({
     home: options.home,
     exec,
@@ -844,6 +846,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     failure: (id) => pluginFailure(plugins.current, pluginHost, id),
     // "Also update my other environments": every paired environment at once, each answering for itself.
     others: (id, pin) => Promise.all(linkSender.paired().map(async ({ environment: peer, machine }) => ({ machine: shortName(machine), ...(await linkSender.installPlugin(peer, id, pin)) }))),
+    index: pluginIndex,
     now,
   });
 

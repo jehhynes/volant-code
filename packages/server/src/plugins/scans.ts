@@ -1,6 +1,6 @@
 // Verifying a listed plugin release's scan record (design § 2.5): one `gh attestation verify` call bound to the scan workflow, the
 // release's tag and commit and the zip, then each returned record checked on its own against the bundled scan version policy, and one
-// chosen whole. Phase 3 shows the result; nothing calls this before plugins can be listed.
+// chosen whole; and the scan line the confirm and an installed plugin show.
 import type { Exec } from '@volant/domain/contract/harness';
 import type { InstallRecord } from './installs.js';
 
@@ -174,4 +174,48 @@ export function scanStanding(record: InstallRecord, policy: ScanPolicy = SCAN_PO
   const scan = record.release.scan;
 
   return scan === undefined ? null : (policy.versions.find((one) => one.commit === scan.signerDigest)?.status ?? 'unknown');
+}
+
+const plural = (count: number, noun: string): string => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/** A model ID as people name it: claude-opus-5-5 is Claude Opus 5.5. */
+export function modelName(id: string): string {
+  const words = id.split('-');
+  const numbers: string[] = [];
+
+  while (words.length > 1 && /^\d+$/.test(words.at(-1)!)) numbers.unshift(words.pop()!);
+  return [...words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)), numbers.join('.')].filter((part) => part !== '').join(' ');
+}
+
+const reported = (scan: ScanSummary): string => (scan.findings.length === 0 ? 'reported no findings' : `reported ${plural(scan.findings.length, 'finding')}`);
+
+/** The confirm's scan line: "Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported no findings". */
+export function scanLine(scan: ScanSummary): string {
+  return `Author-run automated scan (v${scan.version.split('.')[0]}, ${modelName(scan.model)} via ${scan.route === 'anthropic' ? 'Anthropic' : 'Copilot'}) ${reported(scan)}`;
+}
+
+/** The confirm's scan details: each finding, each hit the model did not explain, the files not read, and the scan version and policy revision. */
+export function scanDetails(scan: ScanSummary): string[] {
+  const at = (file: string | null, line: number | null): string => (file === null ? 'the release' : line === null ? file : `${file}:${line}`);
+
+  return [
+    ...scan.findings.map((one) => `Finding at ${at(one.file, one.line)} (${one.kind}): ${one.text}`),
+    ...scan.hits.map((one) => `Unexplained ${one.tool} hit ${one.rule} at ${at(one.file, one.line)}: ${one.reason}`),
+    ...(scan.notRead.length === 0 ? [] : [`Not read: ${scan.notRead.map((one) => `${one.path} (${one.type})`).join(', ')}`]),
+    `Scan version ${scan.version}, policy revision ${scan.policyRevision}`,
+  ];
+}
+
+/**
+ * An installed release's scan line, from its record and re-checked against `policy`: "Scan verified at install (2026-12-15): reported no
+ * findings", with the withdrawn version said; null for a release with no scan.
+ */
+export function installedScanLine(record: InstallRecord, policy: ScanPolicy = SCAN_POLICY): string | null {
+  const scan = record.release.scan;
+
+  if (scan === undefined) return null;
+
+  const line = `Scan verified at install (${new Date(record.release.installedAt).toISOString().slice(0, 10)}): ${reported(scan)}`;
+
+  return scanStanding(record, policy) === 'withdrawn' ? `${line}. The scan verified at install used a withdrawn scan version` : line;
 }

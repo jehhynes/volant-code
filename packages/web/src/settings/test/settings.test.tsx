@@ -2280,6 +2280,10 @@ describe('Settings on the web page', () => {
         commit: 'c'.repeat(40),
         sha256: SHA,
         installed: null,
+        listed: false,
+        official: false,
+        scan: null as unknown,
+        reports: null as unknown,
       };
       const release = { repository: 'https://github.com/octo/volant-week-log', tag: 'v1.0.0', commit: 'c'.repeat(40), sha256: SHA, installed: true, source: 'release', development: false, changed: false };
 
@@ -2316,6 +2320,56 @@ describe('Settings on the web page', () => {
         button('Done').click();
         await settle();
         expect(host.querySelector('.settings-page')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index.');
+      });
+
+      it("confirms a listed release with Official, its scan line and details, its open reports and its VirusTotal page", async () => {
+        await opened(true, 'plugins');
+        Object.assign(inspection, {
+          listed: true,
+          official: true,
+          scan: { line: 'Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported 1 finding', details: ['Finding at server.mjs:3 (network): Calls an address it builds.', 'Scan version 1.0.0, policy revision 3'], runUrl: 'https://github.com/octo/volant-week-log/actions/runs/1' },
+          reports: { open: 2, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log' },
+        });
+        try {
+          await inspect();
+        } finally {
+          Object.assign(inspection, { listed: false, official: false, scan: null, reports: null });
+        }
+
+        const ask = host.querySelector('.settings-ask')!;
+
+        for (const fact of ['Official', 'Listed in the Volant Code plugin index. Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported 1 finding (run).', 'Finding at server.mjs:3 (network): Calls an address it builds.', 'Scan version 1.0.0, policy revision 3', '2 open reports (unverified)', 'Automated scans miss malicious code.']) {
+          expect(ask.textContent).toContain(fact);
+        }
+        expect(ask.textContent).not.toContain('No scan is required');
+        expect([...ask.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual(expect.arrayContaining([`https://www.virustotal.com/gui/file/${SHA}`, 'https://github.com/octo/volant-week-log/actions/runs/1', 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log']));
+      });
+
+      it('says when a listed release\'s report count is unavailable, and links an unlisted one to VirusTotal', async () => {
+        await opened(true, 'plugins');
+        Object.assign(inspection, { listed: true });
+        try {
+          await inspect();
+        } finally {
+          Object.assign(inspection, { listed: false });
+        }
+        expect(host.querySelector('.settings-ask')?.textContent).toContain('Report count unavailable.');
+        expect(host.querySelector('.settings-ask .plugin-official')).toBeNull();
+        button('Back').click();
+        await settle();
+        button('Next').click();
+        await settle();
+        expect(host.querySelector(`.settings-ask a[href="https://www.virustotal.com/gui/file/${SHA}"]`)).not.toBeNull();
+      });
+
+      it('says on an installed listed release its scan line', async () => {
+        const scanned = { ...release, repoId: 7, listed: true, scan: 'Scan verified at install (2026-12-15): reported no findings' };
+
+        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release: scanned }] }) };
+        await opened(true, 'plugins');
+        expect(host.querySelector('.plugin-item[data-plugin="week-log"]')?.textContent).toContain('Release v1.0.0 · Scan verified at install (2026-12-15): reported no findings');
+        await opened(true, 'plugin:week-log');
+        expect(host.querySelector('.settings-page')?.textContent).toContain('Listed in the Volant Code plugin index. Scan verified at install (2026-12-15): reported no findings.');
       });
 
       it('saves unsaved changes first, as the confirm says, and shows a failed start with Retry, which inspects again', async () => {

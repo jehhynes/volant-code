@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tempHome } from '../../test/helpers.js';
 import { readInstall } from '../installs.js';
+import { PluginIndex } from '../pluginIndex.js';
 import { PluginReleases, repositoryName } from '../releases.js';
 import type { ReleaseDeps } from '../releases.js';
-import { commitOf, fakeGh, pluginRelease, releaseZip, sha256 } from './ghRelease.js';
+import type { ScanPolicy } from '../scans.js';
+import { commitOf, fakeGh, indexEntry, pluginRelease, releaseZip, scanRecord, sha256 } from './ghRelease.js';
 import type { FakeRepository } from './ghRelease.js';
 import type { ReleasePin } from '@volant/domain/settings/settings';
 import type { EnvironmentInstall } from '@volant/shared/routes/settingsRoutes';
@@ -29,9 +31,9 @@ const files = (version: string, extra: Record<string, string> = {}): Record<stri
 const repository = (...releases: FakeRepository['releases']): FakeRepository => ({ full: 'octo/volant-week-log', id: 812345678, description: 'Shows the last seven days of finished work.', releases });
 
 /** Releases over `repo`, with settings.json's entries in memory, an activation that answers as `failures` say, and the calls made. */
-function releasesOf(repo: FakeRepository, deps: Partial<ReleaseDeps> = {}) {
+function releasesOf(repo: FakeRepository, deps: Partial<ReleaseDeps> = {}, gh: Parameters<typeof fakeGh>[2] = {}) {
   const entries = new Map<string, Record<string, unknown>>();
-  const exec = fakeGh([repo]);
+  const exec = fakeGh([repo], undefined, gh);
   const writeEntry = vi.fn(async (id: string, entry: Record<string, unknown> | undefined): Promise<string | null> => {
     if (entry === undefined) entries.delete(id);
     else entries.set(id, entry);
@@ -42,7 +44,7 @@ function releasesOf(repo: FakeRepository, deps: Partial<ReleaseDeps> = {}) {
   const others = vi.fn(async (_id: string, pin: ReleasePin): Promise<EnvironmentInstall[]> => [{ machine: 'laptop', done: true, message: `${pin.tag} is on.` }]);
   let now = 1_700_000_000_000;
   const clock = { advance: (ms: number) => (now += ms) };
-  const releases = new PluginReleases({ home: temp.home, exec, entry: (id) => entries.get(id), writeEntry, activate, failure, others, now: () => now, ...deps });
+  const releases = new PluginReleases({ home: temp.home, exec, entry: (id) => entries.get(id), writeEntry, activate, failure, others, index: new PluginIndex(deps.exec ?? exec, () => now), now: () => now, ...deps });
 
   return { releases, entries, exec, writeEntry, activate, failure, others, clock };
 }
@@ -74,7 +76,7 @@ describe('PluginReleases.inspect', () => {
     expect([staged.value.manifest.id, staged.value.owner, staged.value.description, staged.value.installed]).toEqual(['week-log', 'octo', 'Shows the last seven days of finished work.', null]);
     expect(staged.value.inventory).toEqual(Object.entries(files('1.0.0')).map(([path, text]) => ({ path, size: Buffer.byteLength(text), sha256: sha256(text) })).sort((a, b) => (a.path < b.path ? -1 : 1)));
     expect(readFileSync(join(staged.value.files, 'server.mjs'), 'utf8')).toBe(files('1.0.0')['server.mjs']);
-    expect(exec.calls.map((call) => call.slice(0, 2).join(' '))).toEqual(['api repos/octo/volant-week-log', 'api repos/octo/volant-week-log/releases/latest', 'api repos/octo/volant-week-log/git/ref/tags/v1.0.0', 'release download']);
+    expect(exec.calls.map((call) => call.slice(0, 2).join(' '))).toEqual(['api repos/octo/volant-week-log', 'api repos/octo/volant-week-log/releases/latest', 'api repos/octo/volant-week-log/git/ref/tags/v1.0.0', 'api -H', 'release download']);
   });
 
   it("resolves an annotated tag to its commit, and reads a release by its tag for Reinstall", async () => {
@@ -504,5 +506,152 @@ describe('the shared pin', () => {
       await releases.updates(checked(pinOf(v2)));
       expect(latestCalls()).toBe(5);
     });
+  });
+});
+
+describe('listed releases', () => {
+  const SIGNER = 'c3'.repeat(20);
+  const POLICY: ScanPolicy = { revision: 3, versions: [{ version: '1.0.0', commit: SIGNER, status: 'accepted' }] };
+  const v1 = pluginRelease('week-log', 'v1.0.0', files('1.0.0'));
+  const v2 = pluginRelease('week-log', 'v1.1.0', files('1.1.0'));
+  const REPORTS = { 'week-log': { open: 2, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log' } };
+  const listedIn = (repo: FakeRepository) => ({ 'plugins.json': [indexEntry(repo)], 'status.json': {}, 'reports.json': REPORTS });
+  const inspected = async (releases: PluginReleases, tag?: string) => {
+    const got = await releases.inspect('octo/volant-week-log', tag);
+
+    if (!('value' in got)) throw new Error(got.error);
+    return got.value;
+  };
+
+  it('installs an unlisted release with no scan, and records it unlisted', async () => {
+    const { releases, exec } = releasesOf(repository(v1));
+    const staged = await inspected(releases);
+
+    expect([staged.listed, staged.official, staged.scan, staged.reports]).toEqual([false, false, null, null]);
+    expect(exec.calls.some((args) => args[0] === 'attestation')).toBe(false);
+    await releases.install(staged.token);
+    expect(readInstall(temp.home, 'week-log')).toMatchObject({ release: { listed: false } });
+    expect((readInstall(temp.home, 'week-log') as { release: object }).release).not.toHaveProperty('scan');
+  });
+
+  it("verifies a listed release's scan against the policy, reads its reports, and records both listing and scan", async () => {
+    const repo = repository(v1);
+    const { releases, exec } = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo), attestations: [scanRecord(v1, SIGNER, 1)] });
+    const staged = await inspected(releases);
+
+    expect([staged.listed, staged.official, staged.reports]).toEqual([true, false, REPORTS['week-log']]);
+    expect(staged.scan).toMatchObject({ version: '1.0.0', signerDigest: SIGNER, policyRevision: 3, route: 'anthropic', model: 'claude-opus-5-5', findings: [{ file: 'server.mjs', line: 1 }] });
+    expect(exec.calls.find((args) => args[0] === 'attestation')).toEqual(expect.arrayContaining(['--repo', 'octo/volant-week-log', '--source-ref', 'refs/tags/v1.0.0', '--source-digest', commitOf('v1.0.0')]));
+
+    await releases.install(staged.token);
+    expect(readInstall(temp.home, 'week-log')).toMatchObject({ release: { listed: true, scan: { version: '1.0.0', policyRevision: 3 } } });
+  });
+
+  it('refuses a listed release without a valid scan record, with gh\'s words, and one only an unknown scanner signed', async () => {
+    const repo = repository(v1);
+    const none = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo) });
+
+    expect(await none.releases.inspect('octo/volant-week-log')).toEqual({
+      error: 'No valid scan record found for this zip. gh said: Error: failed to fetch attestations: no attestations found The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0',
+    });
+    expect(readdirSync(join(temp.home, '.volant', 'staging'))).toEqual([]);
+
+    // The bundled policy accepts no scanner commit until the first scan version is accepted.
+    const bundled = releasesOf(repo, {}, { index: listedIn(repo), attestations: [scanRecord(v1, SIGNER)] });
+
+    expect(await bundled.releases.inspect('octo/volant-week-log')).toEqual({ error: expect.stringMatching(/^This Volant Code does not recognize the scan version\. Update Volant Code, or ask the author to rescan\. The release: /) });
+  });
+
+  it('marks Official only a listed plugin whose repository the Volant Code account owns', async () => {
+    const own = { ...repository(v1), full: 'jehhynes/volant-week-log' };
+    const listed = releasesOf(own, { policy: POLICY }, { index: listedIn(own), attestations: [scanRecord(v1, SIGNER)] });
+    const unlisted = releasesOf(own);
+
+    expect((await listed.releases.inspect('jehhynes/volant-week-log')) as object).toMatchObject({ value: { listed: true, official: true } });
+    expect((await unlisted.releases.inspect('jehhynes/volant-week-log')) as object).toMatchObject({ value: { listed: false, official: false } });
+  });
+
+  it("waits for the index where it cannot be read, unless this computer's record says listed, which keeps the listed rule", async () => {
+    const repo = repository(v1, v2);
+    const { releases } = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo), attestations: [scanRecord(v1, SIGNER)] });
+
+    await releases.install((await inspected(releases, 'v1.0.0')).token);
+
+    const offline = releasesOf(repo, { policy: POLICY }, { index: null, attestations: [scanRecord(v2, SIGNER)] });
+
+    expect(await offline.releases.inspect('octo/volant-week-log')).toMatchObject({ value: { listed: true, reports: null, scan: { version: '1.0.0' } } });
+
+    temp.remove();
+    temp = tempHome();
+    expect(await releasesOf(repo, {}, { index: null }).releases.inspect('octo/volant-week-log')).toEqual({ error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com. Retry.' });
+  });
+
+  it('lists a renamed or transferred repository by its ID, and not a new repository at a listed address', async () => {
+    const moved = { ...repository(v1), full: 'new-owner/week-log-renamed' };
+    const listedOld = { 'plugins.json': [{ ...indexEntry(repository(v1)) }], 'status.json': {}, 'reports.json': {} };
+    const renamed = releasesOf(moved, { policy: POLICY }, { index: listedOld });
+
+    expect(await renamed.releases.inspect('new-owner/week-log-renamed')).toEqual({ error: expect.stringMatching(/^No valid scan record found for this zip\./) });
+
+    const impostor = releasesOf({ ...repository(v1), id: 999 }, { policy: POLICY }, { index: listedOld });
+
+    expect((await impostor.releases.inspect('octo/volant-week-log')) as object).toMatchObject({ value: { listed: false } });
+  });
+
+  it("uses the unlisted confirm once the index no longer lists an installed plugin, and leaves a missing report count unknown", async () => {
+    const repo = repository(v1);
+    const listed = releasesOf(repo, { policy: POLICY }, { index: { 'plugins.json': [indexEntry(repo)], 'status.json': {}, 'reports.json': {} }, attestations: [scanRecord(v1, SIGNER)] });
+    const staged = await inspected(listed.releases);
+
+    expect(staged.reports).toBeNull();
+    await listed.releases.install(staged.token);
+    expect((await releasesOf(repo, { policy: POLICY }).releases.inspect('octo/volant-week-log')) as object).toMatchObject({ value: { listed: false, scan: null } });
+  });
+
+  it('withholds an update of a plugin installed unlisted and listed since, until its release passes inspection', async () => {
+    const repo = repository(v1);
+    const unlisted = releasesOf(repo);
+    const first = await inspected(unlisted.releases);
+
+    await unlisted.releases.install(first.token);
+    repo.releases.push(v2);
+
+    const now = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo) });
+
+    expect(await now.releases.updates([{ id: 'week-log', release: first.pin }], 'week-log')).toEqual([{ id: 'week-log', latest: null, note: expect.stringMatching(/^v1\.1\.0 is not offered: No valid scan record/) }]);
+    expect(await releasesOf(repo, {}, { index: null }).releases.updates([{ id: 'week-log', release: first.pin }], 'week-log')).toEqual([
+      { id: 'week-log', latest: null, note: 'The update check failed: Could not read the plugin index. GitHub answered: error connecting to api.github.com. Retry.' },
+    ]);
+  });
+
+  it("refuses another environment's install of a listed pin without a valid scan, keeping this computer's install", async () => {
+    const repo = repository(v1, v2);
+    const { releases, entries } = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo), attestations: [scanRecord(v1, SIGNER)] });
+
+    await releases.install((await inspected(releases, 'v1.0.0')).token);
+
+    const pinned = entries.get('week-log')!;
+    const v2pin = { ...(pinned['release'] as ReleasePin), tag: 'v1.1.0', commit: commitOf('v1.1.0'), sha256: sha256(v2.assets['week-log-1.1.0.zip']!) };
+
+    entries.set('week-log', { ...pinned, release: v2pin });
+    expect(await releases.installPin('week-log', v2pin)).toEqual({ done: false, message: expect.stringMatching(/^No valid scan record found for this zip\./) });
+    expect(readInstall(temp.home, 'week-log')).toMatchObject({ release: { tag: 'v1.0.0' } });
+  });
+
+  it('offers an update of a plugin installed as listed only once the new release passes inspection', async () => {
+    const repo = repository(v1);
+    const attestations = [scanRecord(v1, SIGNER)];
+    const { releases } = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo), attestations });
+    const pin = (await inspected(releases)).pin;
+
+    await releases.install((await inspected(releases)).token);
+    repo.releases.push(v2);
+    expect(await releases.updates([{ id: 'week-log', release: pin }], 'week-log')).toEqual([
+      { id: 'week-log', latest: null, note: expect.stringMatching(/^v1\.1\.0 is not offered: No valid scan record found for this zip\./) },
+    ]);
+
+    attestations.push(scanRecord(v2, SIGNER));
+    expect(await releases.updates([{ id: 'week-log', release: pin }], 'week-log')).toEqual([{ id: 'week-log', latest: 'v1.1.0', note: null }]);
+    expect(readdirSync(join(temp.home, '.volant', 'staging'))).toEqual([]);
   });
 });

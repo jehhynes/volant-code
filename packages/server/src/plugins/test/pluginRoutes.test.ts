@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
 import { PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
-import { fakeGh, pluginRelease } from './ghRelease.js';
+import { fakeGh, indexEntry, pluginRelease } from './ghRelease.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
 
 useAppHome();
@@ -177,10 +177,10 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
 
   expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toMatchObject({
     status: 200,
-    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null },
+    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null, listed: false, official: false, scan: null, reports: null },
   });
   expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.', others: [] } });
-  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true } }] } });
+  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true, repoId: 812345678, listed: false, scan: null } }] } });
   expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).plugins['week-log'].release).toMatchObject({ repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.0.0' });
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
 
@@ -210,5 +210,16 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   const { plugins: _plugins, ...rest } = read.body.settings.value;
 
   expect(await post(SETTINGS_SAVE.path, { value: rest, version: read.body.settings.version, configDir: read.body.configDir })).toMatchObject({ status: 200 });
+  expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
+});
+
+it('refuses a listed release without a valid scan record', async () => {
+  const repo = { full: 'octo/volant-week-log', id: 812345678, description: 'Shows done work.', releases: [pluginRelease('week-log', 'v1.0.0', weekLogFiles())] };
+
+  writeSettings({});
+
+  const app = await start(undefined, fakeGh([repo], noCli, { index: { 'plugins.json': [indexEntry(repo)], 'status.json': {}, 'reports.json': {} } }));
+
+  expect(await routeOf(app, PLUGIN_RELEASE_INSPECT.path)({ repository: 'octo/volant-week-log' }, { key: app.page!.opened(), remote: false })).toEqual({ status: 409, body: { error: expect.stringMatching(/^No valid scan record found for this zip\. gh said: /) } });
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
 });

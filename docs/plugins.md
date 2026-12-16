@@ -80,3 +80,19 @@ Publish a release on GitHub that is not a prerelease, with the tag `v<x.y.z>` an
 Settings › Plugins › Install from GitHub… on the computer that runs Volant Code reads the repository's latest release with your `gh` (a private repository needs your `gh` account's access), checks and unpacks it without running it, and shows what it holds. Install and turn on installs it into `~/.volant/plugins/<id>/<zip SHA-256>` and pins the release in settings.json. Installing a later release of the same repository replaces the one installed, and the earlier one runs again where the later one fails to start. A plugin may keep its development folder beside its release; each computer runs the one it chose on the plugin's page. Set release pin… on a development plugin's page pins a release beside its folder without installing it here, for the environments that run the release.
 
 Each plugin's page checks the repository's latest release when it opens, and Settings › Plugins at most once a day, and offers Update to a later one; nothing updates by itself. Since environments share settings.json, a computer whose release is not the pinned one says so, such as "Runs v1.0.0; settings pin v1.1.0", with Update here or Install here, which install the pinned tag; a tag or zip changed since it was pinned or installed is shown with both digests before it installs. The confirm's "Also update my other environments", unchecked by default, installs the same pin on each paired environment once it runs here; each one installs it only where its own settings.json pins the plugin from that repository and it runs the release, and the outcome lists what each did.
+
+## Listing
+
+The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and its bot's checks, and its maintainer merges entries at his discretion. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
+
+```yaml
+scan:
+  needs: release
+  permissions: { contents: read, id-token: write, attestations: write }
+  uses: jehhynes/volant-code/.github/workflows/plugin-scan.yml@plugin-scan/v1
+  with: { route: anthropic }
+  secrets:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+The [scan](../tools/plugin-scan/) checks the zip under the archive rules, reads every text file with one Claude Opus 5.5 pass and fixed checks, and attests the result for that zip, tag and commit. A file it cannot read (a native module, `.wasm`, an archive or another binary that is not an image or a font) makes the scan incomplete, so such a plugin can only be installed unlisted. The confirm of a listed release shows the scan line, such as "Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported no findings", with each finding, unexplained hit and unread file, the scan version and the policy revision this Volant Code bundles ([scan-versions.json](../tools/plugin-scan/scan-versions.json)). Without a valid record, or with one from a withdrawn or unknown scan version, it says why and installs nothing. An unlisted plugin needs no scan.

@@ -96,6 +96,12 @@ export interface PluginRelease {
   /** The tag settings.json pins, and whether the release installed here is that pin. */
   pinTag: string;
   current: boolean;
+  /** GitHub's numeric ID of the repository, by which the plugin index lists it. */
+  repoId: number;
+  /** The release installed here was listed in the plugin index at install. */
+  listed: boolean;
+  /** Its scan line, as verified at install and re-checked against this Volant Code's scan version policy, or null. */
+  scan: string | null;
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -159,7 +165,23 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
 
 const pluginRelease = (value: unknown): { release?: PluginRelease } =>
   isObject(value) && ['repository', 'tag', 'commit', 'sha256'].every((key) => typeof value[key] === 'string') && (value['source'] === 'release' || value['source'] === 'development')
-    ? { release: { repository: String(value['repository']), tag: String(value['tag']), commit: String(value['commit']), sha256: String(value['sha256']), installed: value['installed'] === true, source: value['source'], development: value['development'] === true, changed: value['changed'] === true, pinTag: text(value['pinTag']) ?? String(value['tag']), current: value['current'] !== false } }
+    ? {
+        release: {
+          repository: String(value['repository']),
+          tag: String(value['tag']),
+          commit: String(value['commit']),
+          sha256: String(value['sha256']),
+          installed: value['installed'] === true,
+          source: value['source'],
+          development: value['development'] === true,
+          changed: value['changed'] === true,
+          pinTag: text(value['pinTag']) ?? String(value['tag']),
+          current: value['current'] !== false,
+          repoId: typeof value['repoId'] === 'number' ? value['repoId'] : 0,
+          listed: value['listed'] === true,
+          scan: text(value['scan']),
+        },
+      }
     : {};
 
 function drawnFields(value: unknown): Field[] {
@@ -390,6 +412,14 @@ export interface ReleaseInspection {
   changed: { commit: string; sha256: string; since: 'pinned' | 'install' } | null;
   /** The machine names of the paired environments "Also update my other environments" installs on. */
   environments: string[];
+  /** Whether the plugin index lists its repository; a listed release's scan record was verified. */
+  listed: boolean;
+  /** Listed, and its repository's owner is Volant Code's. */
+  official: boolean;
+  /** A listed release's scan line, its details (findings, unexplained hits, files not read, scan version and policy revision) and its run. */
+  scan: { line: string; details: string[]; runUrl: string } | null;
+  /** A listed plugin's open reports, or null where the count is unavailable. */
+  reports: { open: number; url: string } | null;
 }
 
 /** An environment's answer to "Also update my other environments": whether the release runs there, and what happened in words. */
@@ -431,11 +461,18 @@ export const PLUGIN_RELEASE_INSPECT: Route<{ repository: string; tag?: string },
           installed: text(body['installed']),
           changed: changedOf(body['changed']),
           environments: strings(body['environments']),
+          listed: body['listed'] === true,
+          official: body['official'] === true,
+          scan: isObject(body['scan']) && typeof body['scan']['line'] === 'string' && typeof body['scan']['runUrl'] === 'string' ? { line: body['scan']['line'], details: strings(body['scan']['details']), runUrl: body['scan']['runUrl'] } : null,
+          reports: reportsOf(body['reports']),
         };
   }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: RELEASE_MS,
 };
+
+const reportsOf = (value: unknown): { open: number; url: string } | null =>
+  isObject(value) && typeof value['open'] === 'number' && typeof value['url'] === 'string' ? { open: value['open'], url: value['url'] } : null;
 
 const changedOf = (value: unknown): ReleaseInspection['changed'] =>
   isObject(value) && typeof value['commit'] === 'string' && typeof value['sha256'] === 'string' && (value['since'] === 'pinned' || value['since'] === 'install') ? { commit: value['commit'], sha256: value['sha256'], since: value['since'] } : null;

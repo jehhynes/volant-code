@@ -20,6 +20,7 @@ import type { LoadedPlugin, PluginSet } from '../sources/plugins.js';
 import { BASE_CSS, UI_JS } from './frameAssets.js';
 import type { PluginHost } from './pluginHost.js';
 import type { PluginReleases } from './releases.js';
+import { installedScanLine, scanDetails, scanLine } from './scans.js';
 
 /** The largest file a frame loads from a plugin's `ui` folder. */
 const FRAME_FILE_MAX = 20 * 1024 * 1024;
@@ -104,10 +105,24 @@ function addsOf(manifest: PluginManifest | null, module: PluginModule | null): s
 }
 
 /** What Settings › Plugins shows of a pinned plugin's release: the one installed here, else the pin. */
-function releaseInfo({ pin, installed, source, development, changed }: NonNullable<LoadedPlugin['release']>): PluginRelease {
-  const { repository, tag, commit, sha256 } = installed ?? pin;
+function releaseInfo({ pin, installed, source, development, changed }: NonNullable<LoadedPlugin['release']>, id: string): PluginRelease {
+  const { repository, tag, commit, sha256, repoId } = installed ?? pin;
 
-  return { repository, tag, commit, sha256, installed: installed !== null, source, development, changed, pinTag: pin.tag, current: installed === null || (installed.sha256 === pin.sha256 && installed.commit === pin.commit) };
+  return {
+    repository,
+    tag,
+    commit,
+    sha256,
+    installed: installed !== null,
+    source,
+    development,
+    changed,
+    pinTag: pin.tag,
+    current: installed === null || (installed.sha256 === pin.sha256 && installed.commit === pin.commit),
+    repoId,
+    listed: installed?.listed === true,
+    scan: installed === null ? null : installedScanLine({ id, source, release: installed }),
+  };
 }
 
 /** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */
@@ -128,7 +143,7 @@ export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
     const issues = set.errors.filter((issue) => issue.path === `plugins.${plugin.id}`).map((issue) => issue.message.replace(`plugins.${plugin.id}: `, ''));
 
     return {
-      ...(plugin.release === undefined ? {} : { release: releaseInfo(plugin.release) }),
+      ...(plugin.release === undefined ? {} : { release: releaseInfo(plugin.release, plugin.id) }),
       id: plugin.id,
       name: manifest?.name ?? plugin.id,
       version: manifest?.version ?? '',
@@ -246,10 +261,14 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases
 
       if ('error' in staged) return { status: 409, body: { error: staged.error } };
 
-      const { token, manifest, warnings, owner, description, pin, installed, changed } = staged.value;
+      const { token, manifest, warnings, owner, description, pin, installed, changed, listed, official, scan, reports } = staged.value;
       const plugin = manifestInfo(manifest, warnings);
+      const shown = scan === null ? null : { line: scanLine(scan), details: scanDetails(scan), runUrl: scan.runUrl };
 
-      return { status: 200, body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments() } };
+      return {
+        status: 200,
+        body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, official, scan: shown, reports },
+      };
     }),
     handleRoute(PLUGIN_RELEASE_INSTALL, async ({ token, pinOnly, everywhere }) => {
       const installed = await releases.install(token, { pinOnly: pinOnly === true, everywhere: everywhere === true });

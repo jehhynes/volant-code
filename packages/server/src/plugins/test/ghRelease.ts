@@ -1,10 +1,13 @@
 // A GitHub repository's plugin releases as the operator's gh reads them, for tests: `gh api` answers in the shapes gh 2.100 gave for real
 // repositories (a 404 prints GitHub's JSON on stdout and "gh: Not Found (HTTP 404)" on stderr; an annotated tag's ref names a tag object
-// whose `object` is the commit), and `gh release download` writes the assets into its --dir.
+// whose `object` is the commit), and `gh release download` writes the assets into its --dir. It serves the plugin index's files, and
+// `gh attestation verify` answers the scan records given.
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Exec, ExecResult } from '@volant/domain/contract/harness';
+import { INDEX_REPO } from '../pluginIndex.js';
+import { SCAN_PREDICATE } from '../scans.js';
 import { zip } from './archive/zip.mjs';
 
 export interface FakeRelease {
@@ -43,13 +46,68 @@ export const commitOf = (tag: string): string => sha256(`commit ${tag}`).slice(0
 const ok = (value: unknown): ExecResult => ({ code: 0, stdout: JSON.stringify(value), stderr: '', missing: false, timedOut: false });
 const notFound: ExecResult = { code: 1, stdout: '{"message":"Not Found","status":"404"}', stderr: 'gh: Not Found (HTTP 404)\n', missing: false, timedOut: false };
 
-/** An `Exec` that answers `gh` for `repositories`, records each call's arguments, and hands any other program to `other`. */
-export function fakeGh(repositories: FakeRepository[], other?: Exec): Exec & { calls: string[][] } {
+/** The plugin index's files by name (a missing one answers 404), or null where GitHub cannot be reached. */
+export type FakeIndex = Partial<Record<'plugins.json' | 'status.json' | 'reports.json', unknown>> | null;
+
+/** An index entry listing `repository`. */
+export const indexEntry = (repository: FakeRepository, id = 'week-log') => ({ id, name: 'Week log', description: 'Shows the last seven days of finished work.', author: repository.full.split('/')[0], repository: `https://github.com/${repository.full}`, repoId: repository.id });
+
+/** gh 2.100's `attestation verify --format json` answer for a public release's provenance, its bundle left out. */
+const RECORDED = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'attestation-verify.json'), 'utf8'))[0];
+
+/** A scan record of `release`'s zip by the scanner commit `signer`, with `findings` model findings, in gh's shape. */
+export function scanRecord(release: FakeRelease, signer: string, findings = 0) {
+  const result = structuredClone(RECORDED.verificationResult);
+  const zipped = Object.entries(release.assets).find(([name]) => name.endsWith('.zip'))!;
+
+  Object.assign(result.signature.certificate, { buildSignerDigest: signer, runInvocationURI: 'https://github.com/octo/volant-week-log/actions/runs/123/attempts/1' });
+  result.verifiedTimestamps = [{ ...result.verifiedTimestamps[0], timestamp: '2026-12-15T10:00:00Z' }];
+  result.statement = {
+    ...result.statement,
+    predicateType: SCAN_PREDICATE,
+    predicate: {
+      scanVersion: '1.0.0',
+      route: 'anthropic',
+      tag: release.tag,
+      commit: commitOf(release.tag),
+      zipSha256: sha256(zipped[1]),
+      tools: { model: 'claude-opus-5-5', modelSource: 'provider-response', guarddog: '2.7.1', patterns: '1.0.0', node: 'v24.12.0' },
+      files: { read: 2, notRead: [] },
+      estTokens: 400,
+      chunks: 1,
+      transportRetries: 0,
+      hits: [],
+      findings: Array.from({ length: findings }, (_, at) => ({ file: 'server.mjs', line: at + 1, kind: 'network', source: 'model', text: 'Calls an address it builds.' })),
+      runAttempt: 1,
+    },
+  };
+  return { attestation: RECORDED.attestation, verificationResult: result };
+}
+
+/**
+ * An `Exec` that answers `gh` for `repositories`, records each call's arguments, and hands any other program to `other`; it serves `index` as
+ * the plugin index (an empty one by default) and answers `gh attestation verify` with `attestations`, or as gh does with none.
+ */
+export function fakeGh(repositories: FakeRepository[], other?: Exec, { index = { 'plugins.json': [], 'status.json': {}, 'reports.json': {} }, attestations = [] }: { index?: FakeIndex; attestations?: unknown[] } = {}): Exec & { calls: string[][] } {
   const calls: string[][] = [];
   const exec = async (file: string, args: string[], options: Parameters<Exec>[2]): Promise<ExecResult> => {
     if (file !== 'gh') return other === undefined ? { code: null, stdout: '', stderr: '', missing: true, timedOut: false } : other(file, args, options);
 
     calls.push(args);
+
+    if (args[0] === 'attestation') {
+      return attestations.length === 0 ? { code: 1, stdout: '', stderr: 'Error: failed to fetch attestations: no attestations found\n', missing: false, timedOut: false } : ok(attestations);
+    }
+
+    const raw = /^repos\/(.+)\/contents\/(.+)$/.exec(args[0] === 'api' && args[1] === '-H' ? (args[3] ?? '') : '');
+
+    if (raw?.[1] === INDEX_REPO) {
+      if (index === null) return { code: 1, stdout: '', stderr: 'error connecting to api.github.com\n', missing: false, timedOut: false };
+
+      const answer = index[raw[2] as keyof NonNullable<FakeIndex>];
+
+      return answer === undefined ? notFound : ok(answer);
+    }
 
     if (args[0] === 'release' && args[1] === 'download') {
       const repository = repositories.find((one) => one.full === args[args.indexOf('--repo') + 1]);

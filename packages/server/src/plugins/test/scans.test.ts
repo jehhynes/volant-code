@@ -5,7 +5,7 @@ import type { ExecResult } from '@volant/domain/contract/harness';
 import { tempHome } from '../../test/helpers.js';
 import { readInstall, writeInstall } from '../installs.js';
 import type { InstallRecord } from '../installs.js';
-import { SCAN_POLICY, scanStanding, verifyScan } from '../scans.js';
+import { installedScanLine, modelName, SCAN_POLICY, scanDetails, scanLine, scanStanding, verifyScan } from '../scans.js';
 import type { ScanPolicy } from '../scans.js';
 
 const HERE = import.meta.dirname;
@@ -217,5 +217,47 @@ describe('an installed scan', () => {
     const { scan: _scan, ...unscanned } = read.release;
 
     expect(scanStanding({ ...read, release: unscanned })).toBeNull();
+  });
+});
+
+describe('scan lines', () => {
+  const summary = async () => {
+    const verified = await verifyScan(gh([record(SIGNER.v1, '2026-12-15T10:00:00Z')]).exec, RELEASE, POLICY);
+
+    if (!('scan' in verified)) throw new Error(verified.error);
+    return verified.scan;
+  };
+
+  it('names the model as people do', () => {
+    expect(modelName('claude-opus-5-5')).toBe('Claude Opus 5.5');
+    expect(modelName('gpt-5')).toBe('Gpt 5');
+  });
+
+  it("says the scan's version, model and route with its findings, then each finding, unexplained hit and unread file", async () => {
+    const scan = await summary();
+
+    expect(scanLine(scan)).toBe('Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported 1 finding');
+    expect(scanLine({ ...scan, findings: [] })).toBe('Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported no findings');
+    expect(scanDetails(scan)).toEqual([
+      'Finding at index.mjs:1204 (obfuscation): Builds a URL from character codes.',
+      'Unexplained guarddog hit threat-runtime-obfuscation at index.mjs:40: Decodes and runs a string',
+      'Not read: icon.png (png)',
+      'Scan version 1.1.0, policy revision 3',
+    ]);
+  });
+
+  it("says an installed release's scan at its install date, and a withdrawn version", async () => {
+    const scan = await summary();
+    const installed = (signerDigest: string) => ({
+      id: 'week-log',
+      source: 'release' as const,
+      release: { repository: 'https://github.com/octo/volant-week-log', repoId: 1, tag: 'v0.2.0', commit: COMMIT, sha256: ZIP, folder: '', inventory: [], listed: true, installedAt: Date.parse('2026-12-15T23:00:00Z'), scan: { ...scan, signerDigest } },
+    });
+
+    expect(installedScanLine(installed(SIGNER.v1), POLICY)).toBe('Scan verified at install (2026-12-15): reported 1 finding');
+    expect(installedScanLine(installed(SIGNER.old), POLICY)).toBe('Scan verified at install (2026-12-15): reported 1 finding. The scan verified at install used a withdrawn scan version');
+    const { scan: _scan, ...unscanned } = installed(SIGNER.v1).release;
+
+    expect(installedScanLine({ ...installed(SIGNER.v1), release: unscanned })).toBeNull();
   });
 });
