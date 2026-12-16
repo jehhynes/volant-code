@@ -385,7 +385,12 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
   return item.waits.map((wait) => {
     switch (wait.kind) {
       case 'slot':
-        return { text: `Waits to start · ${wait.used} of ${wait.limit} sessions running`, title: `Volant Code starts at most ${wait.limit} sessions at once (Settings › Sessions); this one starts when fewer are running.` };
+        return { text: `Waits to start · ${wait.used} of ${wait.limit} sessions running`, title: `A start waits while ${wait.limit} sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.` };
+      case 'playbook':
+        return {
+          text: `Waits to start · ${wait.used} of ${wait.limit} ${wait.playbook} sessions running`,
+          title: `A ${wait.playbook} start waits while ${wait.limit} of its sessions are running (Settings › Playbooks); this one starts when fewer are. An approved work item continues without waiting.`,
+        };
       case 'session':
         return { text: 'Waits for its session to finish its turn', title: `Session ${wait.shortId ?? wait.sessionId} of this work item is running or waiting on a question. This starts when its turn ends.` };
       case 'snoozed':

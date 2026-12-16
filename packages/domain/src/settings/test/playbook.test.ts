@@ -17,6 +17,7 @@ describe('parsePlaybook', () => {
       reports: ['worktree', 'done'],
       returnOf: ['support:how-to'],
       focus: 'pr',
+      concurrency: 2,
       template: 'Research {{ticket.sourceKey}}.\n',
     };
 
@@ -36,13 +37,14 @@ describe('parsePlaybook', () => {
         approvalSends: false,
         returnOf: ['support:how-to'],
         focus: 'pr',
+        concurrency: 2,
         template: 'Research {{ticket.sourceKey}}.\n',
       },
     });
   });
 
   it('applies defaults, and reads null as unset', () => {
-    expect(parsePlaybook('support:defect', { description: 'Defect', model: null, permissionMode: null, template: 'Research.' }, HARNESSES)).toEqual({
+    expect(parsePlaybook('support:defect', { description: 'Defect', model: null, permissionMode: null, concurrency: null, template: 'Research.' }, HARNESSES)).toEqual({
       playbook: {
         name: 'support:defect',
         description: 'Defect',
@@ -170,6 +172,9 @@ describe('parsePlaybook', () => {
     ['an unknown focus', 'dev:x', { description: 'x', focus: 'comment', template: 'body' }, 'focus must be one of ticket, pr.', 'focus'],
     ['a focus that is not a string', 'dev:x', { description: 'x', focus: true, template: 'body' }, 'focus must be a string.', 'focus'],
     ['focus on a triage playbook', 'dev:x', { description: 'x', kind: 'triage', focus: 'ticket', template: 'body' }, 'focus applies only to a task playbook.', 'focus'],
+    ['a zero concurrency', 'dev:x', { description: 'x', concurrency: 0, template: 'body' }, 'concurrency must be a whole number of at least 1.', 'concurrency'],
+    ['a fractional concurrency', 'dev:x', { description: 'x', concurrency: 1.5, template: 'body' }, 'concurrency must be a whole number of at least 1.', 'concurrency'],
+    ['a string concurrency', 'dev:x', { description: 'x', concurrency: '2', template: 'body' }, 'concurrency must be a whole number of at least 1.', 'concurrency'],
     ['no template', 'dev:x', { description: 'x' }, 'The prompt template is empty.', 'template'],
     ['a blank template', 'dev:x', { description: 'x', template: '  \n' }, 'The prompt template is empty.', 'template'],
     ['a template that is not a string', 'dev:x', { description: 'x', template: ['a'] }, 'template must be a string.', 'template'],

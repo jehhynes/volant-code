@@ -67,22 +67,22 @@ describe('readyAt', () => {
     expect(groupOfItem(h, 1)).toBe('review');
   });
 
-  it('keeps an approved work item queued for a slot in Ready for review, holding no slot until it starts', () => {
-    const h = new Rig({ playbooks: playbooks(undefined, QUESTION), settings: settings({ sessions: { concurrency: 1 } }) });
+  it('keeps an approved work item queued in Ready for review, holding no slot until it starts', () => {
+    const h = new Rig({ playbooks: playbooks(undefined, QUESTION) });
     const first = ready(h, '1', 1);
-    const other = running(h, '2', 2);
+    running(h, '2', 2);
+    // An open blocker holds the approved run, which waits for no slot.
+    h.poll({ ...issue('1'), blockers: [{ url: 'https://github.com/acme/widgets/issues/12', ref: '#12', title: 'Issue 12' }] }, issue('2'));
 
     expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([]);
     expect(h.item(1).status).toBe('queued');
     expect(groupOfItem(h, 1)).toBe('review');
     expect(usedSlots(liveSessions(h.store))).toBe(1);
 
-    h.act({ type: 'roster', sessions: [] });
-    expect(h.item(2).status).toBe('blocked');
+    h.poll({ ...issue('1'), blockers: [] }, issue('2'));
     expect(h.store.sessions.session(first)?.state).toBe('ended');
     expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
     expect(h.item(1).status).toBe('running');
-    expect(h.store.sessions.session(other)?.state).toBe('ended');
   });
 
   it('starts empty on a new work item for a returned ticket', () => {

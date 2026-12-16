@@ -56,7 +56,7 @@ describe('a reply in an earlier session (pick-session)', () => {
     // The work item follows the first session, which has ended, not the second's run: until the reply resumes it, as when a resume fails.
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: SESSION_ENDED_MESSAGE });
     // Only the current session holds a concurrency slot: the first has ended, and the second runs in the background.
-    expect(usedSlots(queueRecords(h.store, 1, {}).live)).toBe(0);
+    expect(usedSlots(queueRecords(h.store, 1, h.playbooks, {}).live)).toBe(0);
 
     // The replaced session's turn end releases it and leaves the work item to the current session.
     const ended = h.act({ type: 'state-observed', sessionId: second, state: 'idle', detail: null });

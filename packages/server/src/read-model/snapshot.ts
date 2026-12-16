@@ -306,7 +306,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
 
     return others.filter((item) => item.playbook !== null && counted.has(item.playbook) && started.has(item.id)).length;
   };
-  const queue = queueRecords(store, settings.sessions.concurrency, inputs.harnessWaits);
+  const queue = queueRecords(store, settings.sessions.concurrency, playbooks, inputs.harnessWaits);
   const view = (item: WorkItem): WorkItemView => {
     const ticket = tickets.get(item.ticketId)!;
     const own = triages.get(item.id) ?? [];
@@ -335,7 +335,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
       moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
-      waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, harness: itemHarness(settings, playbooks, item) }, inputs.now) : [],
+      waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, harness: itemHarness(settings, playbooks, item), approved: approval?.approved === true }, inputs.now) : [],
       reopenable: reopenRefusal(item, siblings, ticket) === null,
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, ticket.project, playbooks) : [],
       ...((elsewhere) => (elsewhere === null ? {} : { startElsewhere: elsewhere }))(startElsewhere(item, ticket, stored.length)),

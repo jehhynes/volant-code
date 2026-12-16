@@ -10,7 +10,7 @@ function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Ext
   return actions[0] as Extract<FlowAction, { type: T }>;
 }
 
-const waitsOf = (h: Rig, id: number) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency, {}), queuedItem(h.store, h.item(id), itemHarness(h.settings, h.playbooks, h.item(id))), h.now);
+const waitsOf = (h: Rig, id: number) => queueWaits(queueRecords(h.store, h.settings.sessions.concurrency, h.playbooks, {}), queuedItem(h.store, h.item(id), itemHarness(h.settings, h.playbooks, h.item(id))), h.now);
 
 describe('queueWaits', () => {
   it('names the full slots of a queued work item, and starts it when a slot frees', () => {
@@ -57,6 +57,41 @@ describe('queueWaits', () => {
     expect(h.store.sessions.session(first)?.state).toBe('idle');
     expect(h.status(1)).toBe('running');
     expect(usedSlots(liveSessions(h.store))).toBe(1);
+  });
+
+  it('starts an approved work item at once while every slot and its playbook’s limit are held, and its Retry too', () => {
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 }, triage: { concurrency: 4 } }) });
+    h.playbooks = playbooks(undefined, { 'dev:question': { description: 'Answer a question', reports: ['approval'], concurrency: 1, template: 'Answer.' } });
+    const [question, other] = h.poll(issue('1'), issue('2'));
+    h.triaged(question, 'dev:question');
+    const first = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'a9d3f95b');
+    h.report(first, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+    h.act({ type: 'roster', sessions: [{ sessionId: first, state: 'idle', detail: null }], checked: [first] });
+    // Another dev:question work item holds the only slot and the playbook's only one.
+    h.triaged(other, 'dev:question');
+    h.started(only(h.act({ type: 'start', workItemId: 2 }), 'start-session'));
+    expect(usedSlots(liveSessions(h.store))).toBe(1);
+    expect(usedSlots(liveSessions(h.store), 'dev:question')).toBe(1);
+
+    const start = startReplacing(h.act({ type: 'approve', workItemId: 1 }), first);
+    expect(start).toMatchObject({ workItemId: 1, prompt: expect.stringContaining('/publish') });
+
+    // Its Retry continues the approved work too, so it starts though both slots are held.
+    h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'x' });
+    expect(only(h.act({ type: 'retry', workItemId: 1 }), 'start-session')).toMatchObject({ workItemId: 1 });
+  });
+
+  it("holds a work item while its playbook's sessions hold its limit, with slots free, and starts it when one ends", () => {
+    const h = new Rig({ settings: settings({ sessions: { concurrency: 4 }, triage: { concurrency: 4 } }) });
+    h.playbooks = playbooks(undefined, { 'support:defect': { description: 'Research a defect', autoStart: true, reports: ['done'], concurrency: 1, template: 'Research.' } });
+    const triages = h.poll(issue('1'), issue('2'));
+    const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
+
+    expect(h.triaged(triages[1], 'support:defect')).toEqual([]);
+    expect(waitsOf(h, 2)).toEqual([{ kind: 'playbook', playbook: 'support:defect', used: 1, limit: 1 }]);
+
+    h.report(first, { kind: 'done' });
+    expect(h.status(2)).toBe('running');
   });
 
   it('runs setup before the approved prompt when the playbook now requires a worktree', () => {

@@ -18,7 +18,7 @@ export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label:
 
 /** The `sessions` keys every harness shares; each harness declares its own under `harnesses.<id>`. */
 export const SESSIONS_FIELDS: readonly Field[] = [
-  { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', default: 2, min: 1, max: 10 },
+  { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run; an approved work item’s start does not.', default: 2, min: 1, max: 10 },
   {
     key: 'autoStart',
     label: 'Default auto-start',

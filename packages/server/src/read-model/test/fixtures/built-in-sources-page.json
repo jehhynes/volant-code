@@ -811,7 +811,7 @@
           "details": [
             {
               "text": "Waits to start · 3 of 2 sessions running",
-              "title": "Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
+              "title": "A start waits while 2 sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.",
               "tone": null
             }
           ],
@@ -1161,7 +1161,7 @@
           "details": [
             {
               "text": "Waits to start · 3 of 2 sessions running",
-              "title": "Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.",
+              "title": "A start waits while 2 sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.",
               "tone": null
             }
           ],

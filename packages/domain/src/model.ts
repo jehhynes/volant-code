@@ -338,6 +338,8 @@ export interface SessionQuestionReport {
 /** Why a queued work item has not started. */
 export type QueueWait =
   | { kind: 'slot'; used: number; limit: number }
+  /** The work item's playbook has `limit` sessions holding a slot (its `concurrency`). */
+  | { kind: 'playbook'; playbook: string; used: number; limit: number }
   /** The work item's own earlier session, in a turn. */
   | { kind: 'session'; sessionId: string; shortId: string | null }
   | { kind: 'snoozed' }

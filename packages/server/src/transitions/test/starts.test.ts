@@ -3,7 +3,7 @@ import type { SessionLimit } from '../../../../domain/src/model.js';
 import type { SessionLaunch } from '../../../../domain/src/contract/harness.js';
 import { usedSlots, nextStart, queueWaits } from '../../../../domain/src/transitions/starts.js';
 import type { LiveSession, QueuedItem, StartRecords } from '../../../../domain/src/transitions/starts.js';
-import { Rig, settings } from '../../flow/test/flowRig.js';
+import { Rig, playbooks, settings } from '../../flow/test/flowRig.js';
 
 // The scheduler and the wait reasons run on records built here: no store, no settings, no rig.
 
@@ -25,10 +25,24 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
   };
 }
 
-/** Queued work item `id` of ticket `ticket`, queued at `queuedAt`, starting in the acme harness. */
-function queued(id: number, ticket: number, change: Partial<QueuedItem['ticket']> & { queuedAt?: number; harness?: string } = {}): QueuedItem {
-  return { id, ticketId: ticket, queuedAt: change.queuedAt ?? NOW - id, harness: change.harness ?? 'acme', ticket: { snoozed: change.snoozed ?? false, blockers: change.blockers ?? [], claimKey: change.claimKey ?? null } };
+/** Queued work item `id` of ticket `ticket`, with no playbook unless given, queued at `queuedAt`, starting in the acme harness. */
+function queued(id: number, ticket: number, change: Partial<QueuedItem['ticket']> & { queuedAt?: number; harness?: string; playbook?: string | null; approved?: boolean } = {}): QueuedItem {
+  return {
+    id,
+    ticketId: ticket,
+    queuedAt: change.queuedAt ?? NOW - id,
+    playbook: change.playbook ?? null,
+    harness: change.harness ?? 'acme',
+    approved: change.approved ?? false,
+    ticket: { snoozed: change.snoozed ?? false, blockers: change.blockers ?? [], claimKey: change.claimKey ?? null },
+  };
 }
+
+/** dev:develop, which holds at most one slot, and dev:review, with no limit of its own. */
+const LIMITED = playbooks([], {
+  'dev:develop': { description: 'Develop', concurrency: 1, template: 'Develop.' },
+  'dev:review': { description: 'Review', template: 'Review.' },
+});
 
 /** A usage limit of the session's harness that resets at `resetsAt`, which the session waits on while its turn has ended. */
 function usageLimit(resetsAt: number | null, kind: 'usage' | 'throttle' = 'usage'): SessionLimit {
@@ -36,7 +50,7 @@ function usageLimit(resetsAt: number | null, kind: 'usage' | 'throttle' = 'usage
 }
 
 function records(sessions: LiveSession[], items: QueuedItem[] = [], concurrency = 2): StartRecords {
-  return { concurrency, live: sessions, queued: items, harnessWaits: {} };
+  return { concurrency, playbooks: LIMITED, live: sessions, queued: items, harnessWaits: {} };
 }
 
 describe('slots', () => {
@@ -66,6 +80,59 @@ describe('slots', () => {
   it('holds a slot for a standalone session only while it is in a turn', () => {
     expect(usedSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { interactive: true, state: 'idle' })])).toBe(0);
     expect(usedSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { interactive: true, state: 'running' })])).toBe(2);
+  });
+});
+
+describe('playbook limits', () => {
+  it("holds a work item while its playbook's sessions hold its limit, counted as slots are, and starts the next one of another playbook", () => {
+    // s2 waits on a question and s3 is snoozed, so only s1 holds a dev:develop slot.
+    const sessions = [live('s1', 1, 1), live('s2', 2, 2, { state: 'waiting' }), live('s3', 3, 3, { snoozed: true })];
+    const develop = queued(4, 4, { playbook: 'dev:develop', queuedAt: NOW - 10 });
+    const review = queued(5, 5, { playbook: 'dev:review', queuedAt: NOW - 5 });
+
+    expect(usedSlots(sessions, 'dev:develop')).toBe(1);
+    expect(queueWaits(records(sessions, [], 5), develop, NOW)).toEqual([{ kind: 'playbook', playbook: 'dev:develop', used: 1, limit: 1 }]);
+    expect(queueWaits(records(sessions, [], 5), review, NOW)).toEqual([]);
+    expect(nextStart(records(sessions, [develop, review], 5), NOW)).toBe(5);
+    expect(nextStart(records(sessions.slice(1), [develop, review], 5), NOW)).toBe(4);
+  });
+
+  it('names both limits when both are full, and none for a playbook without a limit or a work item without a playbook', () => {
+    const sessions = [live('s1', 1, 1), live('s2', 2, 2, { playbook: 'dev:review' })];
+
+    expect(queueWaits(records(sessions), queued(3, 3, { playbook: 'dev:develop' }), NOW)).toEqual([
+      { kind: 'slot', used: 2, limit: 2 },
+      { kind: 'playbook', playbook: 'dev:develop', used: 1, limit: 1 },
+    ]);
+    expect(queueWaits(records(sessions, [], 5), queued(4, 4), NOW)).toEqual([]);
+    expect(queueWaits({ ...records(sessions, [], 5), playbooks: new Map() }, queued(5, 5, { playbook: 'dev:develop' }), NOW)).toEqual([]);
+  });
+});
+
+describe('an approved work item', () => {
+  it('starts past both full limits, in queue order before older work that waits for a slot', () => {
+    const sessions = [live('s1', 1, 1), live('s2', 2, 2)];
+    const older = queued(3, 3, { playbook: 'dev:review', queuedAt: NOW - 10 });
+    const approved = queued(4, 4, { playbook: 'dev:develop', approved: true, queuedAt: NOW - 5 });
+
+    expect(queueWaits(records(sessions), approved, NOW)).toEqual([]);
+    expect(nextStart(records(sessions, [older, approved]), NOW)).toBe(4);
+    // With slots free, the older one starts first.
+    expect(nextStart(records([], [older, approved]), NOW)).toBe(3);
+  });
+
+  it("still waits for its own session's turn, a snooze, blockers, a usage limit and a harness that is not Ready", () => {
+    const blockers = [{ url: 'https://example.com/acme/app/issues/12', ref: '#12', title: 'Schema change' }];
+    const sessions = [live('s1', 1, 1), live('s2', 2, 2, { state: 'idle', status: 'blocked', rateLimit: usageLimit(NOW + HOUR) })];
+    const item = queued(1, 1, { playbook: 'dev:develop', approved: true, snoozed: true, blockers });
+
+    expect(queueWaits({ ...records(sessions, [], 1), harnessWaits: { acme: 'Acme is signed out.' } }, item, NOW)).toEqual([
+      { kind: 'session', sessionId: 's1', shortId: 's1-short' },
+      { kind: 'snoozed' },
+      { kind: 'blockers', blockers },
+      { kind: 'limit', harness: 'acme', until: NOW + HOUR },
+      { kind: 'harness', harness: 'acme', reason: 'Acme is signed out.' },
+    ]);
   });
 });
 

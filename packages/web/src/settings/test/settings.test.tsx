@@ -1784,7 +1784,7 @@ describe('Settings on the web page', () => {
     };
 
     // The help is hidden until asked for, and is the description of both its control and its icon.
-    expect(help.textContent).toBe('1 to 10. A start waits as queued while this many sessions run.');
+    expect(help.textContent).toBe('1 to 10. A start waits as queued while this many sessions run; an approved work item’s start does not.');
     expect(help.hidden).toBe(true);
     expect(help.getAttribute('role')).toBe('tooltip');
     expect(icon.closest('.settings-caption')?.querySelector('label')?.textContent).toBe('Session concurrency');

@@ -1,7 +1,7 @@
 import { playbookOptions, reportTools } from '@volant/domain/reports/reports';
 import { type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
 import { Errors } from '../fieldRows.js';
-import { type Field, SEGMENT, type Section, type SectionView, defaultHarness, fieldView, getAt, isObject, json, withCurrent } from '../fields.js';
+import { type Field, SEGMENT, type Section, type SectionView, defaultHarness, fieldView, getAt, isObject, json, readField, withCurrent } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
 import { type NavEntry, type PageButton, type PageView, type SettingsPage, add, fieldMessage, group, item, named, newPage } from '../settingsPage.js';
 import type { Handlers } from '../settingsView.js';
@@ -15,6 +15,8 @@ interface TaskPlaybookFields {
   description: string;
   autoStart: boolean;
   requiresWorktree: boolean;
+  /** The most of its sessions that hold a slot at once; text that is not a whole number is kept, so the server's check names the field. */
+  concurrency: number | string | null;
   permissionMode: string | null;
   /** A model setting's value: an ID or `{ follow }`. */
   model: string | { follow: string } | null;
@@ -48,7 +50,7 @@ interface UnknownKindPlaybookFields {
 
 export type PlaybookFields = TaskPlaybookFields | TriagePlaybookFields | UnknownKindPlaybookFields;
 
-export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, groupChanges: false, returnOf: [], template: '', harness: null, focus: null };
+export const EMPTY_PLAYBOOK: TaskPlaybookFields = { description: '', kind: 'task', autoStart: false, requiresWorktree: false, concurrency: null, permissionMode: null, model: null, effort: null, speed: null, reports: [], approvalSends: false, groupChanges: false, returnOf: [], template: '', harness: null, focus: null };
 
 /** The New playbook page's namespace, name and playbook. */
 export interface NewPlaybook {
@@ -69,6 +71,7 @@ const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
 
 const AUTO_START_HELP = 'Start the session after triage while its project’s auto-start is on. A ticket worked before starts only when it has activity newer than its earlier work item. When off, the work item waits in Not started for you to start it.';
 const REQUIRES_WORKTREE_HELP = 'Run in the ticket’s worktree. If it has none, run the source’s worktree setup prompt first. When off, run in the folder of the ticket’s repository.';
+const CONCURRENCY_HELP = 'At least 1. A start of this playbook waits as queued while this many of its sessions run, besides Settings › Sessions’ limit. Empty for no limit of its own. An approved work item’s start waits for neither.';
 const FOCUS_HELP = 'The page the work item’s Read first link opens for this playbook’s work, at the earliest comment there that asks for it.';
 const RETURN_OF_HELP = 'One playbook per line, such as dev:review-pr for dev:review-pr-followup. Rework also counts the ticket’s earlier work items with these playbooks.';
 const APPROVAL_SENDS_HELP = 'Approve posts or pushes the session’s work. When off, you publish it yourself, such as by pasting a reply, and Approve finishes up.';
@@ -89,6 +92,7 @@ function playbookJson(playbook: PlaybookFields): JsonObject {
     kind: playbook.kind,
     autoStart: playbook.autoStart,
     requiresWorktree: playbook.requiresWorktree,
+    concurrency: playbook.concurrency,
     permissionMode: playbook.permissionMode,
     model: playbook.model,
     effort: playbook.effort,
@@ -120,6 +124,7 @@ function playbookEntry(playbook: PlaybookFields): JsonObject {
     description: playbook.description,
     autoStart: playbook.autoStart,
     requiresWorktree: playbook.requiresWorktree,
+    ...(playbook.concurrency === null ? {} : { concurrency: playbook.concurrency }),
     ...(playbook.reports.length ? { reports: [...playbook.reports] } : {}),
     ...(playbook.approvalSends ? { approvalSends: true } : {}),
     ...(playbook.groupChanges ? { groupChanges: true } : {}),
@@ -177,6 +182,8 @@ export function applyPlaybookField(playbook: PlaybookFields, key: string, input:
     case 'effort':
     case 'speed':
       return { ...playbook, [key]: orNull(input) };
+    case 'concurrency':
+      return { ...playbook, concurrency: (readField('integer', input) as number | string | undefined) ?? null };
     case 'returnOf':
       return { ...playbook, returnOf: [...new Set(input.split(/[\n,]/).map((line) => line.trim()).filter((line) => line !== ''))] };
     default:
@@ -261,7 +268,7 @@ function tableCell(playbook: PlaybookFields, path: string): TableCell | null {
 }
 
 /** The keys of a playbook entry, which the server accepts and the page has fields for, in the order it writes them. */
-const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'reports', 'approvalSends', 'groupChanges', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
+const PLAYBOOK_KEYS = [PROJECT_ENTRY_KEY, 'description', 'kind', 'autoStart', 'requiresWorktree', 'concurrency', 'reports', 'approvalSends', 'groupChanges', 'returnOf', 'focus', 'rates', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'template'];
 
 /**
  * An entry's fields, or null and why it cannot be read: it is not an object, has a key the server does not know, or a key has the wrong JSON
@@ -321,6 +328,14 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     error ??= `${key} must be a list of strings.`;
     return [];
   };
+  const concurrencyOf = (): number | string | null => {
+    const value = node['concurrency'];
+
+    if (value === undefined || value === null) return null;
+    if (typeof value === 'number' || typeof value === 'string') return value;
+    error ??= 'concurrency must be a whole number of at least 1.';
+    return null;
+  };
   const modelOf = (): string | { follow: string } | null => {
     const value = node['model'];
 
@@ -340,6 +355,7 @@ export function readPlaybook(node: Json | undefined): { fields: PlaybookFields |
     description: textOf('description') ?? '',
     autoStart: flag('autoStart'),
     requiresWorktree: flag('requiresWorktree'),
+    concurrency: concurrencyOf(),
     permissionMode: textOf('permissionMode'),
     model: modelOf(),
     effort: textOf('effort'),
@@ -408,6 +424,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   // Each on/off setting is a switch row with its description, as on every other page.
   fields.push({ path: 'autoStart', label: 'Auto-start', kind: 'boolean', help: AUTO_START_HELP });
   fields.push({ path: 'requiresWorktree', label: 'Needs a worktree', kind: 'boolean', help: REQUIRES_WORKTREE_HELP });
+  fields.push({ path: 'concurrency', label: 'Session concurrency', kind: 'integer', help: CONCURRENCY_HELP, hint: 'No limit' });
   fields.push(...REPORT_FIELDS.map((report): Field => ({ path: `reports.${report.kind}`, label: report.label, kind: 'boolean', help: report.help })));
 
   if (playbook.reports.includes('approval')) {
@@ -657,7 +674,7 @@ function playbookPageSections(state: EditorState, playbook: PlaybookFields): Sec
 
   return [
     { heading: 'About', fields: of('description') },
-    { heading: 'Start', fields: of('autoStart', 'requiresWorktree') },
+    { heading: 'Start', fields: of('autoStart', 'requiresWorktree', 'concurrency') },
     { heading: 'Review', fields: of('groupChanges') },
     { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends') },
     { heading: 'Run as', fields: of('model', 'harness', 'effort', 'speed', 'permissionMode') },

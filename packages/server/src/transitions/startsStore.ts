@@ -29,7 +29,7 @@ import type { WorkQueries } from '../db/work.js';
 /** What the queue reads: the work queries, the sessions that have not ended, and work items' sessions. */
 export interface QueueStore {
   sessions: Pick<SessionQueries, 'activeSessions' | 'sessionsAmong'>;
-  work: Pick<WorkQueries, 'ticket' | 'ticketsAmong' | 'workItemsAmong' | 'workItemsWithStatus'>;
+  work: Pick<WorkQueries, 'ticket' | 'ticketsAmong' | 'workItemsAmong' | 'workItemsWithStatus' | 'approval'>;
 }
 
 /** Every session that has not ended, with its work item and ticket, in one read per table. */
@@ -46,18 +46,24 @@ export function liveSessions(store: QueueStore): LiveSession[] {
   });
 }
 
-export function queueRecords(store: QueueStore, concurrency: number, harnessWaits: Readonly<Record<string, string>>): QueueRecords {
-  return { concurrency, live: liveSessions(store), harnessWaits };
+export function queueRecords(store: QueueStore, concurrency: number, playbooks: ReadonlyMap<string, Playbook>, harnessWaits: Readonly<Record<string, string>>): QueueRecords {
+  return { concurrency, playbooks, live: liveSessions(store), harnessWaits };
 }
 
-/** A queued work item with its ticket; `harness` is the harness its next session starts in. */
+/** A queued work item with its ticket and whether it is approved; `harness` is the harness its next session starts in. */
 export function queuedItem(store: QueueStore, item: WorkItem, harness: Harness): QueuedItem {
-  return { ...item, ticket: store.work.ticket(item.ticketId)!, harness };
+  return { ...item, ticket: store.work.ticket(item.ticketId)!, harness, approved: store.work.approval(item.id)?.approved === true };
 }
 
 /** The queue's records for the scheduler; `harnessOf` names the harness a work item's next session starts in. */
-export function startRecords(store: QueueStore, concurrency: number, harnessWaits: Readonly<Record<string, string>>, harnessOf: (item: WorkItem) => Harness): StartRecords {
-  return { ...queueRecords(store, concurrency, harnessWaits), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, harnessOf(item))) };
+export function startRecords(
+  store: QueueStore,
+  concurrency: number,
+  playbooks: ReadonlyMap<string, Playbook>,
+  harnessWaits: Readonly<Record<string, string>>,
+  harnessOf: (item: WorkItem) => Harness,
+): StartRecords {
+  return { ...queueRecords(store, concurrency, playbooks, harnessWaits), queued: store.work.workItemsWithStatus('queued').map((item) => queuedItem(store, item, harnessOf(item))) };
 }
 
 /** The settings and harness choices a session's start reads. */
@@ -341,7 +347,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
  * slot only while its work item runs, so a question, an approval, a block, Done and Snoozed do not stall the queue.
  */
 export function scheduleStarts(store: StartStore & QueueStore, context: StartContext): void {
-  const records = () => startRecords(store, context.settings.sessions.concurrency, context.harnessWaits, (item) => itemHarness(context.settings, context.playbooks, item));
+  const records = () => startRecords(store, context.settings.sessions.concurrency, context.playbooks, context.harnessWaits, (item) => itemHarness(context.settings, context.playbooks, item));
 
   // Each start leaves its work item running, set up or failed, so it is no longer queued.
   for (let id = nextStart(records(), context.now); id !== null; id = nextStart(records(), context.now)) {

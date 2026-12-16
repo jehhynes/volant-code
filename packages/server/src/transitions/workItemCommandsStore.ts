@@ -77,9 +77,10 @@ function setupWait(store: CommandStore, context: StartContext, item: WorkItem, h
   }
 
   // The chosen harness was checked as a manual start's (harnessRefusal), which a Signed out or Checking harness passes.
-  const wait = queueWaits(queueRecords(store, context.settings.sessions.concurrency, {}), queued, context.now)[0];
+  const wait = queueWaits(queueRecords(store, context.settings.sessions.concurrency, context.playbooks, {}), queued, context.now)[0];
   const why: Record<QueueWait['kind'], string> = {
     slot: 'All session slots are in use.',
+    playbook: "All of its playbook's session slots are in use.",
     session: 'A session of the ticket is in a turn.',
     snoozed: 'The ticket is snoozed.',
     blockers: 'The ticket has open blockers.',

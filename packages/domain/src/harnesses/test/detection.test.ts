@@ -100,8 +100,8 @@ describe('startAllowed', () => {
 });
 
 describe('queueWaits with harness waits', () => {
-  const item = (harness: string): QueuedItem => ({ id: 1, ticketId: 10, queuedAt: 100, ticket: { snoozed: false, blockers: [], claimKey: null }, harness });
-  const records = { concurrency: 2, live: [], harnessWaits: { acme: 'Acme is signed out.' } };
+  const item = (harness: string): QueuedItem => ({ id: 1, ticketId: 10, queuedAt: 100, playbook: null, ticket: { snoozed: false, blockers: [], claimKey: null }, harness, approved: false });
+  const records = { concurrency: 2, playbooks: new Map(), live: [], harnessWaits: { acme: 'Acme is signed out.' } };
 
   it('waits on a harness that is not ready', () => {
     expect(queueWaits(records, item('acme'), 0)).toEqual([{ kind: 'harness', harness: 'acme', reason: 'Acme is signed out.' }]);

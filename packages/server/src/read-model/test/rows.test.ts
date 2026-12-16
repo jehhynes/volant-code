@@ -469,6 +469,7 @@ describe('waitTexts', () => {
           status: 'queued',
           waits: [
             { kind: 'slot', used: 2, limit: 2 },
+            { kind: 'playbook', playbook: 'dev:review-pr', used: 1, limit: 1 },
             { kind: 'session', sessionId: 's2', shortId: null },
             { kind: 'snoozed' },
             { kind: 'blockers', blockers: [{ url: 'https://github.com/o/r/issues/12', ref: '#12', title: 'Migrate the schema' }] },
@@ -476,7 +477,8 @@ describe('waitTexts', () => {
         }),
       ),
     ).toEqual([
-      { text: 'Waits to start · 2 of 2 sessions running', title: 'Volant Code starts at most 2 sessions at once (Settings › Sessions); this one starts when fewer are running.' },
+      { text: 'Waits to start · 2 of 2 sessions running', title: 'A start waits while 2 sessions are running (Settings › Sessions); this one starts when fewer are. An approved work item continues without waiting.' },
+      { text: 'Waits to start · 1 of 1 dev:review-pr sessions running', title: 'A dev:review-pr start waits while 1 of its sessions are running (Settings › Playbooks); this one starts when fewer are. An approved work item continues without waiting.' },
       { text: 'Waits for its session to finish its turn', title: 'Session s2 of this work item is running or waiting on a question. This starts when its turn ends.' },
       { text: 'Starts after the snooze ends', title: 'The ticket is snoozed.' },
       { text: 'Starts when #12 closes', title: 'Open issues that block this one:\n#12 Migrate the schema' },

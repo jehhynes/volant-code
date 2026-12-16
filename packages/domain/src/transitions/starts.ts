@@ -1,6 +1,7 @@
 import { holdsSlot } from '../list/group.js';
 import { harnessLimitUntil } from './limit.js';
 import type { QueueWait, Session, SessionState, Ticket, WorkItem, Harness } from '../model.js';
+import { taskPlaybook } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
 import type { Settings } from '../settings/settings.js';
 
@@ -21,15 +22,21 @@ export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'harness' |
   ticket: Pick<Ticket, 'snoozed'>;
 };
 
-/** A queued work item, with its ticket and the harness its next session starts in. */
-export type QueuedItem = Pick<WorkItem, 'id' | 'ticketId' | 'queuedAt'> & {
+/**
+ * A queued work item, with its ticket and the harness its next session starts in. `approved` is its approval's: set by Approve and kept until
+ * the work item is done, so its next session continues its approved work.
+ */
+export type QueuedItem = Pick<WorkItem, 'id' | 'ticketId' | 'queuedAt' | 'playbook'> & {
   ticket: Pick<Ticket, 'snoozed' | 'blockers' | 'claimKey'>;
   harness: Harness;
+  approved: boolean;
 };
 
 export interface QueueRecords {
   /** `sessions.concurrency`. */
   concurrency: number;
+  /** The playbooks, whose `concurrency` limits their own sessions. */
+  playbooks: ReadonlyMap<string, Playbook>;
   /** Every session that has not ended, in start order. */
   live: readonly LiveSession[];
   /** Why a start in each harness that is not Ready waits, by harness ID. */
@@ -42,25 +49,43 @@ export interface StartRecords extends QueueRecords {
 
 /**
  * Live sessions that hold a slot: each work item's active session, while the work item runs, not waiting on a question, and not snoozed.
- * A standalone session stays open between turns, so it holds a slot only while its session is in a turn.
+ * A standalone session stays open between turns, so it holds a slot only while its session is in a turn. With `playbook`, only its sessions count.
  */
-export function usedSlots(live: readonly LiveSession[]): number {
+export function usedSlots(live: readonly LiveSession[], playbook?: string): number {
   return live.filter(
     ({ id, state, item, ticket }) =>
-      item.latest.id === id && !ticket.snoozed && holdsSlot({ status: item.status, sessions: [item.latest] }) && (item.interactive !== true || TURN_IN_PROGRESS.includes(state)),
+      item.latest.id === id &&
+      !ticket.snoozed &&
+      holdsSlot({ status: item.status, sessions: [item.latest] }) &&
+      (item.interactive !== true || TURN_IN_PROGRESS.includes(state)) &&
+      (playbook === undefined || item.playbook === playbook),
   ).length;
 }
 
 /**
  * Everything that keeps a queued work item from starting; the scheduler starts it only when the list is empty. A
- * usage limit of the harness its next session starts in holds it until the reset, and a harness that is not Ready until it is.
+ * usage limit of the harness its next session starts in holds it until the reset, and a harness that is not Ready until it is. An approved
+ * work item waits for neither limit: its next session continues the work it started, replacing its session rather than adding one.
  */
-export function queueWaits({ concurrency, live, harnessWaits }: QueueRecords, item: QueuedItem, now: number): QueueWait[] {
+export function queueWaits({ concurrency, playbooks, live, harnessWaits }: QueueRecords, item: QueuedItem, now: number): QueueWait[] {
   const waits: QueueWait[] = [];
-  const used = usedSlots(live);
 
-  if (used >= concurrency) {
-    waits.push({ kind: 'slot', used, limit: concurrency });
+  if (!item.approved) {
+    const used = usedSlots(live);
+
+    if (used >= concurrency) {
+      waits.push({ kind: 'slot', used, limit: concurrency });
+    }
+
+    const limit = taskPlaybook(playbooks, item.playbook)?.concurrency;
+
+    if (limit !== undefined) {
+      const own = usedSlots(live, item.playbook!);
+
+      if (own >= limit) {
+        waits.push({ kind: 'playbook', playbook: item.playbook!, used: own, limit });
+      }
+    }
   }
 
   // Only the work item's own earlier session holds it: both work in one worktree. Another work item's session of the ticket does not.

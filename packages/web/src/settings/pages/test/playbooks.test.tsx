@@ -174,7 +174,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('dev:build');
     // Start and Reports are sections of switch rows, each with its description; Kind, Return of and Focus page wait under Advanced.
     expect([...host.querySelectorAll('.settings-section-heading')].map((node) => (node.querySelector('.settings-toggle-label') ?? node).textContent)).toEqual(['About', 'Start', 'Review', 'Reports', 'Run as', 'Prompt', 'Advanced']);
-    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Group changes when ready for review', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
+    expect(texts('.settings-caption :is(label, .settings-switch-label)')).toEqual(['Description', 'Auto-start', 'Needs a worktree', 'Session concurrency', 'Group changes when ready for review', 'Done', 'Approval', 'Worktree', 'Playbook', 'Approve publishes', 'Model and harness', 'Permission mode', 'Prompt']);
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
@@ -308,6 +308,36 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Models and harnesses lists them.');
   });
 
+  it("writes a playbook's session concurrency as a whole number, leaves it out when emptied, and shows the server's error on the field", async () => {
+    answers['page-settings-check'] = (body) => {
+      const value = getAt(body['settings'] as never, 'playbooks.dev:build.concurrency');
+
+      return { status: 200, body: { issues: typeof value === 'string' ? [{ path: 'playbooks.dev:build.concurrency', message: 'playbooks.dev:build: concurrency must be a whole number of at least 1.', scope: 'playbook' }] : [] } };
+    };
+    await open();
+    entry('build').click();
+    await settle();
+    const type = async (text: string) => {
+      const box = control<HTMLInputElement>('concurrency');
+
+      box.value = text;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    };
+
+    expect(control<HTMLInputElement>('concurrency').placeholder).toBe('No limit');
+    await type('2');
+    expect(checked().playbooks['dev:build']).toEqual({ ...file.playbooks['dev:build'], concurrency: 2 });
+    await type('two');
+    expect(checked().playbooks['dev:build']).toMatchObject({ concurrency: 'two' });
+    // Its error waits until the field is left.
+    control('concurrency').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await settle();
+    expect(host.querySelector('[data-path="concurrency"] .settings-field-error')?.textContent).toBe('Use a whole number of at least 1.');
+    await type('');
+    expect(checked().playbooks['dev:build']).toEqual(file.playbooks['dev:build']);
+    expect(entry('build').querySelector('.settings-dirty')).toBeNull();
+  });
   it('places a playbook error on the field it names and the template, and the rest at the top of its page', async () => {
     const issue = (key: string, message: string) => ({ path: `playbooks.dev:build${key}`, message: `playbooks.dev:build: ${message}`, scope: 'playbook' });
 

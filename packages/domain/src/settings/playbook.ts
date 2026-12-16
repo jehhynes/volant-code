@@ -45,6 +45,8 @@ export interface TaskPlaybook extends PlaybookBase {
   focus: FocusPage | null;
   /** Groups the work item's changes by intent when it enters Ready for review (`groupChanges`); left out while off, the default. */
   groupChanges?: true;
+  /** The most of its sessions that hold a slot at once, besides `sessions.concurrency`; left out for no limit of its own. */
+  concurrency?: number;
 }
 
 /** A source's classifier instructions, never chosen for work. */
@@ -68,7 +70,7 @@ export type PlaybookResult = { playbook: Playbook; warnings?: Issue[] } | { erro
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 /** The key that names an entry's project, settings' `PROJECT_ENTRY_KEY`. */
 const PROJECT_KEY_FIELD = 'projectKey';
-const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus', 'groupChanges'];
+const TASK_KEYS = ['autoStart', 'requiresWorktree', 'harness', 'permissionMode', 'model', 'effort', 'speed', 'reports', 'approvalSends', 'returnOf', 'focus', 'groupChanges', 'concurrency'];
 // `projectKey` is checked with the file's other entries (`parseSettings`).
 const KEYS = ['description', 'kind', 'rates', 'template', PROJECT_KEY_FIELD, ...TASK_KEYS];
 
@@ -212,6 +214,12 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
     return { error: 'focus applies only to a task playbook.', key: 'focus' };
   }
 
+  const concurrency = value['concurrency'] ?? null;
+
+  if (concurrency !== null && !(Number.isSafeInteger(concurrency) && (concurrency as number) >= 1)) {
+    return { error: 'concurrency must be a whole number of at least 1.', key: 'concurrency' };
+  }
+
   if (template.trim() === '') {
     return { error: 'The prompt template is empty.', key: 'template' };
   }
@@ -243,6 +251,7 @@ export function parsePlaybook(name: string, value: unknown, harnesses: HarnessDe
       returnOf,
       focus: focus as FocusPage | null,
       ...(groupChanges ? { groupChanges: true as const } : {}),
+      ...(concurrency === null ? {} : { concurrency: concurrency as number }),
       template,
     },
   };

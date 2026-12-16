@@ -674,13 +674,13 @@ describe('sessions', () => {
   });
 
   it('reopens an approved run marked done before it started as awaiting approval', () => {
-    const h = new Rig({ settings: settings({ sessions: { concurrency: 1 } }) });
+    const h = new Rig();
     const { item, session } = running(h);
     h.report(session, { kind: 'approval', prompt: '/publish', summary: null, report: null });
     h.act({ type: 'state-observed', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
-    // Another work item holds the only slot, so the approved run waits.
-    running(h, '2');
+    // An open blocker holds the approved run, which waits for no slot.
+    h.poll({ ...issue('1'), blockers: [{ url: 'https://github.com/acme/widgets/issues/12', ref: '#12', title: 'Issue 12' }] });
     expect(h.act({ type: 'approve', workItemId: item })).toEqual([]);
     expect(h.item(item).status).toBe('queued');
 
