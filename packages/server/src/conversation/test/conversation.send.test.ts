@@ -121,6 +121,20 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await settled(() => expect(calls).toEqual(['resume e1']));
   });
 
+  it('shows a child session as a child, with the cards the operator answers in it', () => {
+    const { store, scopes, open, pageEvents } = setupSend();
+    const current = store.sessions.session('s2')!;
+
+    store.sessions.insertSession({ ...current, id: 'c1', kind: 'child', parentId: 's2', startedAt: current.startedAt + 1_000, currentAt: undefined as never, currents: undefined as never });
+    const { key } = open(2);
+
+    scopes.select(key, 2, 'c1');
+    const shown = (pageEvents.hello(key) as unknown as { sessions: Array<{ id: string; earlier?: string; permissions?: unknown[]; parent?: { id: string } }> }).sessions[0]!;
+
+    expect(shown).toMatchObject({ id: 'c1', earlier: 'child', parent: { id: 's2' } });
+    expect(shown).not.toHaveProperty('permissions', []);
+  });
+
   it('tells the page what a reply in an earlier session does: resume it, resume it beside the current one in a turn, take it while it runs, or nothing', () => {
     const { store, scopes, open, pageEvents } = setupSend();
     const current = store.sessions.session('s2')!;

@@ -266,6 +266,8 @@ export const EARLIER_NOTES: Record<EarlierReply, [string, string?]> = {
   beside: ['Earlier session. The current one still runs in this folder.', "Reply to make it current beside the other…"],
   running: ['Earlier session, still running.', "Reply to make it current again…"],
   'read-only': ['Earlier session.'],
+  // A child takes replies as itself: the header's link goes back to its parent, and an ended one offers Resume as any session does.
+  child: ['Child session.', 'Message the child session…'],
 };
 
 const ISSUE_ICONS: Record<IconTone, string> = {
@@ -281,7 +283,7 @@ const ISSUE_ICONS: Record<IconTone, string> = {
 export function renderEndedNote(session: SessionView | null, resuming: boolean, actions: EndedNoteActions, earlierOf: number | null = null, issue: PageRowIssue | null = null): VNode | null {
   // An earlier session of work item `earlierOf` offers no Resume, ended or not: a reply resumes it. It warns what a reply does, offers a way back
   // to the current session, and Stop session while it still runs; why one takes no reply is the box's placeholder.
-  if (earlierOf !== null && session !== null) {
+  if (earlierOf !== null && session !== null && session.earlier !== 'child') {
     const reply = session.earlier ?? 'read-only';
     const [text] = EARLIER_NOTES[reply];
 

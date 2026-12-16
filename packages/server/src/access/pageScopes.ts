@@ -83,7 +83,7 @@ export interface ScopeSource {
   isPage(key: string): boolean;
   scope(key: string): PageScope | null;
   /** The session as the store has it now: the work item's current session, an earlier one, or null for none of its sessions. */
-  storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null;
+  storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | 'child' | null;
   /** Whether an earlier session takes a reply: a task session whose view takes messages. */
   repliable?(sessionId: string): boolean;
   /** Why a `page` or `browse` route's input names something outside the page's projects ({@link ProjectInput}), or null. */
@@ -119,14 +119,15 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
       return { status: 409, body: { error: NO_SESSION } };
     }
 
-    if (scope.earlier === true && !earlier) {
+    // The store may have a newer session, or none, before the page's scope follows it. An earlier session the page shows may have become current.
+    // A child session the page shows takes every session route, as the current one does.
+    const stored = source.storedSession(scope.workItemId, sessionId);
+
+    if (scope.earlier === true && !earlier && stored !== 'child') {
       return { status: 409, body: { error: EARLIER_SESSION } };
     }
 
-    // The store may have a newer session, or none, before the page's scope follows it. An earlier session the page shows may have become current.
-    const stored = source.storedSession(scope.workItemId, sessionId);
-
-    if (stored !== (scope.earlier === true ? 'earlier' : 'current') && stored !== 'current') {
+    if (stored !== (scope.earlier === true ? 'earlier' : 'current') && stored !== 'current' && !(stored === 'child' && scope.earlier === true)) {
       return named !== null ? outOfScope(known, scope) : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
     }
 
@@ -153,7 +154,7 @@ export function checkScope(source: ScopeSource, key: string, need: 'work-item' |
     // As at entry: the store may have a newer session, or none, before the page's scope follows it.
     const stored = need === 'session' ? source.storedSession(scope.workItemId, sessionId!) : 'current';
 
-    return stored === 'current' || (stored === 'earlier' && scope.earlier === true && earlier && source.repliable?.(sessionId!) === true) ? null : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
+    return stored === 'current' || (stored === 'child' && scope.earlier === true) || (stored === 'earlier' && scope.earlier === true && earlier && source.repliable?.(sessionId!) === true) ? null : stored === null ? { status: 409, body: { error: NO_SESSION } } : scopeChanged();
   };
   const follow = (): ScopeRefusal | WorkItemScope => {
     const now = checkScope(source, key, 'work-item', {});
@@ -550,10 +551,11 @@ export class PageScopes implements ScopeSource {
     return this.deps.repliable?.(sessionId) === true;
   }
 
-  storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | null {
+  storedSession(workItemId: number, sessionId: string): 'current' | 'earlier' | 'child' | null {
     const sessions = this.deps.store.sessionsFor(workItemId);
+    const session = sessions.find((one) => one.id === sessionId);
 
-    return sessions.at(-1)?.id === sessionId ? 'current' : sessions.some((one) => one.id === sessionId) ? 'earlier' : null;
+    return sessions.at(-1)?.id === sessionId ? 'current' : session === undefined ? null : session.parentId != null ? 'child' : 'earlier';
   }
 
   /** Whether the page has selected this work item. */

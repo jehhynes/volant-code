@@ -37,6 +37,15 @@ describe('checkScope', () => {
     expect(checkScope(source(shown).read, 'p', 'session', {})).toMatchObject({ workItemId: 1, sessionId: 's1' });
   });
 
+  it('lets every session route act on a child session the page shows, as on the current one, such as a permission answer or a model switch', () => {
+    const child: PageScope = { ...shown, sessionId: 'c1', earlier: true };
+    const read: ScopeSource = { isPage: () => true, scope: () => child, storedSession: (_, id) => (id === 'c1' ? 'child' : id === 's1' ? 'current' : null) };
+    const scope = checkScope(read, 'p', 'session', { sessionId: 'c1' });
+
+    expect(scope).toMatchObject({ workItemId: 1, sessionId: 'c1', earlier: true });
+    expect('recheck' in scope && scope.recheck()).toBeNull();
+  });
+
   it('lets a route that takes a reply act on an earlier session the page shows only while it takes one, also once the reply made it current', () => {
     const earlier: PageScope = { ...shown, sessionId: 's1', earlier: true };
     const replies = new Set(['s1']);

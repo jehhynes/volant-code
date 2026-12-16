@@ -26,8 +26,9 @@ export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'ended'
  * What a reply in an earlier session the page shows does: `resumes` it and makes it the work item's session; resumes it `beside` the current
  * session, which is in a turn in the same folder; makes it the work item's session again while it is still `running`; or nothing, as it is
  * `read-only` (a setup session, or one that takes no message, whose `reason` says why).
+ * `child`: a child session, which takes replies, answers and model picks in its own harness and never becomes the work item's session.
  */
-export type EarlierReply = 'resumes' | 'beside' | 'running' | 'read-only';
+export type EarlierReply = 'resumes' | 'beside' | 'running' | 'read-only' | 'child';
 
 export interface SessionView {
   readonly id: string;
@@ -161,7 +162,7 @@ const sessionView = viewOf<SessionView>({
   contextUnreported: absentOr(stringSchema),
   background: nullOr(objectOf<BackgroundCounts>({ agents: numberSchema, shells: numberSchema, other: numberSchema })),
   activity: absentOr(stringSchema),
-  earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only')),
+  earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only', 'child')),
   parent: absentOr(objectOf<NonNullable<SessionView['parent']>>({ id: stringSchema, name: stringSchema })),
   modes,
   model: absentOr(

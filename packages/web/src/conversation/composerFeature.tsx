@@ -428,7 +428,7 @@ export function composerFeature(
     return (
       other() === null &&
       current != null &&
-      session.scope()?.earlier !== true &&
+      (session.scope()?.earlier !== true || current.earlier === 'child') &&
       current.modes.active.length > 0 &&
       (current.state === 'waiting' || (current.state === 'running' && current.background === null)) &&
       text().trim() === '' &&
@@ -469,7 +469,7 @@ export function composerFeature(
           ? (EARLIER_NOTES[shownSession?.earlier ?? 'resumes'][1] ?? 'Message…')
           : 'Message…'
         : // The ended note above says why a current session takes no message.
-          shownSession?.state === 'ended' && session.scope()?.earlier !== true
+          shownSession?.state === 'ended' && (session.scope()?.earlier !== true || shownSession.earlier === 'child')
           ? ''
           : (shownSession?.reason ??
           (connection.connected() ? 'No session has started yet.' : connection.state() === 'offline' ? 'Messages cannot be sent while offline.' : connection.state() === 'signedOut' ? 'Signed out.' : 'Connecting to the server…'));

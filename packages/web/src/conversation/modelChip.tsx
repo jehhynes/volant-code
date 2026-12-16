@@ -230,8 +230,10 @@ export function modelChip(
       // The list names only the harnesses a start may use now, so a harness it leaves out, or a list not read, takes its registered mark.
       const mark = (id: string) => answer?.harnesses.find((one) => one.id === id) ?? registered().find((one) => one.id === id) ?? { id, label: id, icon: '' };
       // The session's own harness, then each other one the page lists, which a handoff continues in while it is Ready.
-      const others = (answer?.harnesses ?? []).filter((one) => one.id !== own);
-      const earlier = session.scope()?.earlier === true;
+      // A child switches only within its own harness: a handoff would replace the work item's session.
+      const child = shown.earlier === 'child';
+      const others = child ? [] : (answer?.harnesses ?? []).filter((one) => one.id !== own);
+      const earlier = session.scope()?.earlier === true && !child;
       // An ended session that cannot resume takes no pick in its harness, but still hands off to another.
       const stuck = shown.state === 'ended' && !earlier ? view.readOnly : null;
       const ownList = answer?.lists[own] ?? null;

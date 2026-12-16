@@ -1261,6 +1261,11 @@ export class ConversationService {
       return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], earlier: 'read-only' };
     }
 
+    // A child takes replies, answers its cards and switches its model as the current session does, and stays a child.
+    if (session.kind === 'child') {
+      return { ...view, earlier: 'child' };
+    }
+
     const current = this.deps.sessions.sessionsFor(session.workItemId).at(-1);
     const earlier = TURN_IN_PROGRESS.includes(session.state) ? 'running' : current !== undefined && current.id !== session.id && TURN_IN_PROGRESS.includes(current.state) && current.cwd === session.cwd ? 'beside' : 'resumes';
 
