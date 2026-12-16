@@ -26,6 +26,7 @@ const RELEASE_PARTS: Record<string, string[]> = {
   mermaid: ['mermaid/mermaid.min.js'],
   diffViewer: ['diff/manifest.json', 'diff/diff.js'],
   browserExtension: ['chrome/manifest.json'],
+  includedPlugins: ['included/manifest.json', 'included/meter/volant-plugin.json'],
 };
 
 /**
@@ -42,6 +43,8 @@ export function writeBuildFolder(dist: string, server: string, holderBuild = '01
     'diff/diff.js': '',
     'diff/manifest.json': JSON.stringify({ build: 'dddddddddddddddd', files: ['diff.js'] }),
     'chrome/manifest.json': '{}',
+    'included/manifest.json': JSON.stringify({ build: 'eeeeeeeeeeeeeeee', files: ['meter/volant-plugin.json'] }),
+    'included/meter/volant-plugin.json': '{"id":"meter"}',
   };
 
   for (const [file, text] of Object.entries(files)) {
