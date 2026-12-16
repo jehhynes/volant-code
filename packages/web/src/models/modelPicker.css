@@ -58,13 +58,17 @@
   & > .mp-spin { position: absolute; top: 0; bottom: 0; left: 0; }
 }
 .mp-spin { color: var(--vc-muted); }
-.mp-dots { display: inline-flex; align-items: center; gap: calc(var(--vc-space) / 2); padding: calc(var(--vc-space) / 2) var(--vc-space); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent);
-  &:focus-visible { outline: 1px solid var(--vc-focus); }
+.mp-dots { display: inline-flex; align-items: center; border-radius: var(--vc-radius-capsule);
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
   &[aria-disabled="true"] { opacity: 0.5; }
-  & button { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: none; background: transparent; cursor: pointer;
+  /* The dots from the first through the chosen one sit on one rounded track: a higher level includes the lower ones. */
+  & button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; background: transparent; cursor: pointer;
     &::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--vc-muted); }
-    &.on::after { width: 12px; height: 12px; background: var(--vc-foreground); }
-    @media (hover: hover) { &:hover:not(.on)::after { background: var(--vc-foreground); } }
+    &.in { background: color-mix(in srgb, var(--vc-foreground) 12%, transparent); }
+    &.in.first { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
+    &.on { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; &::after { width: 12px; height: 12px; background: var(--vc-foreground); } }
+    &.first.on { border-radius: var(--vc-radius-capsule); }
+    @media (hover: hover) { &:hover:not(.on)::after { background: var(--vc-foreground); } &:hover:not(.in) { background: var(--vc-hover); border-radius: 50%; } }
   }
   &[aria-disabled="true"] button { cursor: default; }
 }
@@ -74,9 +78,22 @@
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
   &[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 }
-/* On a phone each dot is a touch target, narrowing to 24px where a 320px screen leaves no more room. */
-.mp-sheet .mp-dots { min-width: 0;
-  & button { flex: 0 1 32px; min-width: 24px; width: auto; height: 32px; }
+/* On a phone each level is a 44px touch target (the invisible ::before reaches the row's height), narrowing to 32px where a 320px screen leaves no more room. */
+.mp-sheet .mp-dots { min-width: 0; border-radius: var(--vc-radius-capsule);
+  & button { flex: 0 1 44px; min-width: 32px; width: auto; height: 32px; &::before { content: ""; position: absolute; inset: -6px 0; }
+    &.in.first { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
+    &.on { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; &::after { width: 14px; height: 14px; } }
+    &.first.on { border-radius: var(--vc-radius-capsule); }
+    &::after { width: 5px; height: 5px; }
+  }
+}
+/* Forced colours drop fills: the track is outlined and the dots keep system colours, the chosen one in Highlight. */
+@media (forced-colors: active) {
+  .mp-dots button {
+    &.in { border: 1px solid ButtonText; border-width: 1px 0; &.first { border-left-width: 1px; } &.on { border-right-width: 1px; } }
+    &::after { forced-color-adjust: none; background: ButtonText; }
+    &.on::after { background: Highlight; }
+  }
 }
 /* A pick that stops a session asks here, at the list's foot, on the raised card of the app's other confirms, with Cancel and its red go button. */
 .mp-confirm { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); margin: var(--vc-space) 0 0; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-control); background: var(--vc-raised, transparent); white-space: normal;

@@ -214,8 +214,8 @@ function LevelRow({ level }: { level: Level }) {
         ></button>
       ) : (
         <span class="mp-dots" role="radiogroup" aria-label={level.label} aria-disabled={level.blocked ? 'true' : undefined} tabIndex={0} onKeyDown={step}>
-          {level.choices.map((one) => (
-            <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} aria-label={one.text} data-tip={one.text} tabIndex={-1} data-value={one.value} onClick={() => level.pick(one.value)}></button>
+          {level.choices.map((one, index) => (
+            <button type="button" role="radio" class={[index <= at ? 'in' : '', index === 0 ? 'first' : '', index === at ? 'on' : ''].filter(Boolean).join(' ')} aria-checked={one.value === level.chosen} aria-label={one.text} data-tip={one.text} tabIndex={-1} data-value={one.value} onClick={() => level.pick(one.value)}></button>
           ))}
         </span>
       )}

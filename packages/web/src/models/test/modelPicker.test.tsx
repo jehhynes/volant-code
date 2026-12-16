@@ -176,7 +176,11 @@ describe('ModelPicker', () => {
     expect(strip()).toEqual(['Effort (High)', 'Speed (Standard)']);
     expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
     expect(speed()).toBe('false');
+    // The track runs from the first dot through the chosen one.
+    const track = () => [...host.querySelectorAll('.mp-dots[aria-label="Effort"] button')].map((one) => one.className);
+    expect(track()).toEqual(['in first', 'in on']);
     click(button('Low'));
+    expect(track()).toEqual(['in first on', '']);
     expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'opus' }, effort: 'low' });
     // A level leaves the list open.
     expect(menu()).not.toBeNull();
