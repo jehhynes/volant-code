@@ -15,6 +15,12 @@ useServicesHome();
 const CLAUDE_FIXTURES = join(import.meta.dirname, '../../../claude/src/test/fixtures/transcripts');
 const CODEX_FIXTURES = join(import.meta.dirname, '../../../codex/src/test/fixtures');
 
+/** A harness's list of shown models, by ID and label. */
+const listOf = (harness: string, models: [string, string][]) => ({
+  providers: [],
+  models: models.map(([id, label]) => ({ harness, id, label, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const, shown: true, rule: 'newest' as const })),
+});
+
 /**
  * A Claude work item whose session has started and gone idle, with its transcript where Claude Code keeps it and Codex's model cache in Codex's
  * home, and the handoff routes over the real flow on a page that shows the work item; Codex's starts are kept.
@@ -56,8 +62,15 @@ async function handoffWorld() {
       harnesses,
       // Both CLIs as installed, as the harness list finds them on the operator's computer.
       installed: async () => [
-        { id: 'claude', kind: harnesses.get('claude')!, configured: '', choices: [{ id: 'opus', label: 'opus' }], list: null, defaults: { harness: 'claude' } },
-        { id: 'codex', kind: harnesses.get('codex')!, configured: 'gpt-6-luna', choices: [{ id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' }, { id: 'gpt-6-luna', label: 'GPT-6 Luna' }, { id: 'gpt-unknown', label: 'Unknown' }], list: null, defaults: { harness: 'codex', model: { id: 'gpt-6-luna' } } },
+        { id: 'claude', kind: harnesses.get('claude')!, configured: '', choices: [], list: listOf('claude', [['claude-opus-5-5', 'Opus 5.5']]), defaults: { harness: 'claude' } },
+        {
+          id: 'codex',
+          kind: harnesses.get('codex')!,
+          configured: 'gpt-6-luna',
+          choices: [],
+          list: listOf('codex', [['gpt-6.1-sol', 'GPT-6.1 Sol'], ['gpt-6-luna', 'GPT-6 Luna'], ['gpt-unknown', 'Unknown']]),
+          defaults: { harness: 'codex', model: { id: 'gpt-6-luna' } },
+        },
       ],
       // Started as the server starts it, the handoff's model ID pinned.
       start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),

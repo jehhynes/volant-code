@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CarriedEntry } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
+import { registry } from '@volant/shared/registry';
+import type { HarnessModel, HarnessModels } from '@volant/shared/models';
+import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
+import type { Config } from '../../settings/config.js';
+import { installedHarnesses } from '../../new-session/harnessList.js';
 import { Handoffs } from '../handoff.js';
 
 const T0 = Date.UTC(2026, 11, 11, 10, 0);
@@ -23,6 +28,9 @@ const session = (id: string, harness: string, nativeSessionId: string | null, st
 const harness = (label: string, read: Record<string, CarriedEntry[] | { error: string }>, window: number | null): HarnessKind =>
   ({ label, exportConversation: async (one: Session) => read[one.nativeSessionId ?? ''] ?? [], contextWindow: async () => window }) as unknown as HarnessKind;
 
+/** A harness's list of one shown model, `id`. */
+const listOf = (id: string) => ({ providers: [], models: [{ harness: id, id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed' as const, hidden: false, via: 'sign-in' as const, shown: true, rule: 'newest' as const }] });
+
 /** Handoffs over `sessions` of Acme and Beta, Beta's one model taking `window`; `extra` replaces deps. */
 function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { error: string }>, window: number | null = 1_000, extra: Partial<ConstructorParameters<typeof Handoffs>[0]> = {}) {
   const kinds = new Map([
@@ -33,7 +41,7 @@ function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { e
   return new Handoffs({
     sessionsFor: () => sessions,
     harnesses: { get: (id) => kinds.get(id) },
-    installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [{ id: `${id}-1`, label: `${id}-1` }], list: null, defaults: { harness: id } })),
+    installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [], list: listOf(`${id}-1`), defaults: { harness: id } })),
     start: async () => ({ refused: 'not started in this test' }),
     artifactsDir: () => null,
     now: () => T0,
@@ -112,7 +120,7 @@ describe('Handoffs', () => {
     const changing = new Handoffs({
       sessionsFor: () => [...growing],
       harnesses: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as HarnessKind },
-      installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [{ id: 'beta-1', label: 'beta-1' }], list: null, defaults: { harness: 'beta' } }],
+      installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [], list: listOf('beta-1'), defaults: { harness: 'beta' } }],
       start,
       artifactsDir: () => null,
       now: () => T0,
@@ -120,5 +128,54 @@ describe('Handoffs', () => {
 
     expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Choose the harness again." });
     expect(prompts).toHaveLength(3);
+  });
+
+  // Lists as each harness's module reads them: Claude's has an alias per family it aliases, Antigravity's logical IDs take efforts.
+  it('offers and continues on the models the chip lists, by the same IDs, from Antigravity and Codex to Claude and from Claude to Codex', async () => {
+    const model = (harness: string, id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
+    const lists: Record<string, HarnessModels> = {
+      claude: {
+        from: 'catalog',
+        at: T0,
+        providers: [],
+        models: [
+          model('claude', 'opus', { alias: true, family: 'opus' }),
+          model('claude', 'claude-opus-5-5', { family: 'opus', efforts: ['low', 'high'] }),
+          model('claude', 'claude-opus-5-1', { family: 'opus' }),
+          model('claude', 'sonnet', { alias: true, family: 'sonnet' }),
+          model('claude', 'claude-sonnet-5-5', { family: 'sonnet' }),
+          model('claude', 'claude-mythos-1', { family: 'mythos' }),
+        ],
+      },
+      codex: { from: 'listed', at: T0, providers: [], models: [model('codex', 'gpt-6.2-sol', { family: 'gpt-sol' }), model('codex', 'gpt-6.1-sol', { family: 'gpt-sol' })] },
+      antigravity: { from: 'listed', at: T0, providers: [], models: [model('antigravity', 'gemini-4-hydrogen', { family: 'gemini-hydrogen', efforts: ['low', 'medium'] })] },
+    };
+    const said = { n: [{ role: 'user' as const, text: 'Hi' }] };
+    const kinds = registry<HarnessKind>();
+
+    for (const id of Object.keys(lists)) {
+      kinds.add(id, { label: id, settings: { launch: { model: 'model' } }, ownsModel: () => false, exportConversation: async () => said.n, contextWindow: async () => 200_000 } as unknown as HarnessKind);
+    }
+
+    const config = { settings: { triage: { model: '' }, models: { default: { harness: 'claude' } }, harnesses: { claude: { model: { follow: 'opus' } } } }, playbooks: new Map() } as unknown as Config;
+    const installed = () => installedHarnesses(kinds, () => config, () => true, (id) => lists[id] ?? null);
+    const started: string[] = [];
+    const cwd = mkdtempSync(join(tmpdir(), 'volant-handoff-'));
+
+    cleanup.push(cwd);
+
+    const from = (harness: string) =>
+      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), artifactsDir: () => null, now: () => T0 });
+    const offered = async (harness: string) => ((await from(harness).preview(4)) as HandoffPreview).targets.map((one) => one.id);
+    // The chip's rows: each harness's shown models, never an alias.
+    const claude = ['claude claude-opus-5-5', 'claude claude-sonnet-5-5', 'claude claude-mythos-1'];
+
+    expect(await offered('antigravity')).toEqual([...claude, 'codex gpt-6.2-sol']);
+    expect(await offered('codex')).toEqual([...claude, 'antigravity gemini-4-hydrogen']);
+    expect(await offered('claude')).toEqual(['codex gpt-6.2-sol', 'antigravity gemini-4-hydrogen']);
+    expect(await from('antigravity').continue(4, 'claude', 'claude-opus-5-5', null, () => {})).toEqual({ sessionId: 'n1' });
+    expect(await from('codex').continue(4, 'claude', 'claude-sonnet-5-5', null, () => {})).toEqual({ sessionId: 'n1' });
+    expect(await from('claude').continue(4, 'codex', 'gpt-6.2-sol', null, () => {})).toEqual({ sessionId: 'n1' });
+    expect(started).toEqual(['claude claude-opus-5-5', 'claude claude-sonnet-5-5', 'codex gpt-6.2-sol']);
   });
 });

@@ -4,7 +4,7 @@ import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import type { ModelPreference, ModelProvider, ModelRef, ShownModel } from '@volant/shared/models';
 import { modelName, STANDARD_SPEED } from '@volant/shared/models';
-import { launchedId, levelOn, pickedRef } from '@volant/domain/harnesses/models';
+import { launchedId, levelOn, pickable, pickedRef } from '@volant/domain/harnesses/models';
 
 /** A harness the selector may choose: its mark, status, a warning it is offered with, and its model list with Models shown applied. */
 export interface PickerHarness {
@@ -48,7 +48,7 @@ export function pickerGroups(harness: PickerHarness): PickerGroup[] {
 
   const { list } = harness;
   const providers = new Map(list.providers.map((one) => [one.id, one.label]));
-  const rows = list.models.filter((model) => model.alias !== true && model.shown).map((model) => ({ model, ref: pickedRef(model, list.models) }));
+  const rows = pickable(list.models).map((model) => ({ model, ref: pickedRef(model, list.models) }));
   const order = [...new Set(rows.map((row) => row.model.provider ?? 'other'))];
 
   if (order.length <= 1) return rows.length === 0 ? [] : [{ provider: null, rows }];

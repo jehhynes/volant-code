@@ -6,6 +6,7 @@ import { handoffsDir } from '@volant/core/folders/paths';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
+import { launchedId, pickable } from '@volant/domain/harnesses/models';
 import type { Session, SessionMode } from '@volant/domain/model';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
@@ -109,13 +110,18 @@ export class Handoffs {
     return { carried, tokens: tokensOf(handoffFile(carried, Infinity).markdown), messages: carriedCount(carried), latest, read: readKey(sessions) };
   }
 
-  /** Each installed harness but the latest session's, with each of its models, the configured one first, and the window each model takes. */
+  /**
+   * Each installed harness but the latest session's, with each model its selector lists (`pickable`), by the listed IDs the chip shows and
+   * sends, the one Settings names first, and the window each model takes; none for a harness whose list detection has not read.
+   */
   async #targets(latest: Session): Promise<Sized[]> {
     const installed = (await this.deps.installed()).filter((one) => one.id !== latest.harness);
-    const targets = installed.flatMap(({ id, kind, configured, choices }) => {
-      const ordered = [...choices.filter((one) => one.id === configured), ...choices.filter((one) => one.id !== configured)];
+    const targets = installed.flatMap(({ id, kind, list, defaults }) => {
+      const models = pickable(list?.models ?? []);
+      const configured = defaults.model === undefined ? null : launchedId(defaults.model, list?.models ?? []);
+      const ordered = [...models.filter((one) => one.id === configured), ...models.filter((one) => one.id !== configured)];
 
-      return ordered.map((choice) => ({ id: `${id} ${choice.id}`, harness: id, harnessLabel: kind.label, model: choice.id, modelLabel: choice.label, kind }));
+      return ordered.map((model) => ({ id: `${id} ${model.id}`, harness: id, harnessLabel: kind.label, model: model.id, modelLabel: model.label, kind }));
     });
     const windows = await Promise.all(targets.map((one) => one.kind.contextWindow(one.model)));
 

@@ -92,6 +92,11 @@ export function pickedRef(model: Pick<HarnessModel, 'id' | 'family'>, models: re
   return model.family !== undefined && launchedId({ follow: model.family }, models) === model.id ? { follow: model.family } : { id: model.id };
 }
 
+/** The models a selector lists and a handoff may continue on, by their listed IDs: the shown ones, never an alias. */
+export function pickable<T extends Pick<ShownModel, 'alias' | 'shown'>>(models: readonly T[]): T[] {
+  return models.filter((model) => model.alias !== true && model.shown);
+}
+
 /** A harness's `models` and `providers` switches, by model ID and by model provider ID. */
 export interface ShownSwitches {
   models: Readonly<Record<string, string>>;
