@@ -60,7 +60,7 @@ it('loads acme alone and drives source polling, pool triage, rows and Settings w
     home: temp.home, sourcePlugins: [], log: () => {},
     deps: {
       exec: async (file, args, options) => {
-        if (args[0] !== '-p') return noCli(file, args, options);
+        if (args[0] !== '-p' || args.includes('--input-format')) return noCli(file, args, options);
         contexts.push(options.stdin ?? '');
         return { code: 0, stdout: JSON.stringify({ subtype: 'success', structured_output: { playbook: 'requests:handle' } }), stderr: '', missing: false, timedOut: false };
       },

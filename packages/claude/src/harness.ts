@@ -15,7 +15,7 @@ import { oneShot } from './triage/oneShot.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_PROGRAM } from './program.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel, claudeSettings } from './settings.js';
-import { ANTHROPIC, claudeCatalog } from './models.js';
+import { ANTHROPIC, readModels } from './models.js';
 import { scratchpadRoots } from './sessions/scratchpad.js';
 import { ClaudeReports, SESSION_VARIABLE } from './sessions/reports.js';
 import type { ClaudeReportPorts } from './sessions/reports.js';
@@ -127,6 +127,7 @@ export interface ClaudeHarness extends Omit<HarnessRuntime, 'oneShot'>, Required
  */
 export function claudeHarness(deps: {
   exec: Exec;
+  env?: NodeJS.ProcessEnv;
   settingsPath: string;
   held: Omit<HeldResumePorts, 'runner'>;
   stops: Omit<HeldStopPorts, 'held'>;
@@ -226,7 +227,7 @@ export function claudeHarness(deps: {
     },
     readMarkers: () => signals.read(),
     titles,
-    models: async () => claudeCatalog(Date.now()),
+    models: (values) => readModels(holder.launch(), deps.settingsPath, deps.exec, values, Date.now(), deps.env),
     oneShot: (input) => oneShot({ ...input, launch: deps.runners.launch(), settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
     conversation: ({ changed, ...ports }) => {
@@ -286,6 +287,7 @@ function claudePorts(ports: HarnessPorts<HolderLookup>, options: ClaudeOptions):
 
   return {
     exec: ports.exec,
+    env: ports.env,
     settingsPath,
     held: { holder: ports.holder, session: sessions.session, launch: ports.resumeLaunch, lanes, guard: ports.guard, readRoster: ports.readRoster, send: ports.send, run: (work) => ports.run(RESUMING, work), log: ports.log },
     stops: { session: sessions.session, idleMs: ports.idleMs, now: ports.now, log: ports.log },

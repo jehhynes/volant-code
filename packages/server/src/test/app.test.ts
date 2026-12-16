@@ -167,7 +167,7 @@ describe('session harness metadata', () => {
     const app = await createServerApp({ contributions: { harnesses: BUILT_IN_HARNESSES, linkKinds: LINK_KINDS, workActions: WORK_ACTIONS }, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: BUILT_IN_CODE_HOSTS, home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
     await app.services.detection.all();
-    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([expect.objectContaining({ id: expect.stringMatching(/^claude-/) })]) } } });
+    expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ status: 200, body: { defaultHarness: 'codex', harnesses: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/), color: { dark: '#D97757', light: '#C96442' } }], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([expect.objectContaining({ id: 'opus' })]) } } });
     const before = readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8');
     expect(await routeOf(app, HARNESS_LIST.path)({})).toMatchObject({ body: { defaultHarness: 'codex' } });
     expect(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).toBe(before);

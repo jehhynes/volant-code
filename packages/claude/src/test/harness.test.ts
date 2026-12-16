@@ -29,21 +29,22 @@ const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-ou
 const INPUT: OneShotInput = { systemPrompt: 'Classify the issue.', schema: { properties: {} }, message: 'Issue #1 text', model: null, effort: null, timeoutSeconds: 180, cwd: 'C:/home/.volant', task: 'triage' };
 
 describe('claudeHarness', () => {
-  it("names Claude, lists its catalog's models, and runs one-shot calls with the launch detection found and Claude's settings", async () => {
-    const exec = vi.fn<Exec>(async () => ({ code: 0, stdout: OUTPUT, stderr: '', missing: false, timedOut: false }));
-    const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
+  it("names Claude, reads its CLI models, and runs one-shot calls with the launch detection found and Claude's settings", async () => {
+    const exec = vi.fn<Exec>(async (_file, _args, options) => ({ code: 0, stdout: options.stdin?.includes('\"subtype\":\"initialize\"') ? readFileSync(new URL('./fixtures/models.jsonl', import.meta.url), 'utf8') : OUTPUT, stderr: '', missing: false, timedOut: false }));
+    const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec, env: { CLAUDE_CONFIG_DIR: '/injected/claude' }, settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });
 
     expect(CLAUDE.label).toBe('Claude');
     expect(CLAUDE.icon).toMatch(/^M[0-9.]/);
     const models = await harness.models(settings({ model: 'claude-opus-4-1' }));
-    expect(models.from).toBe('catalog');
-    expect(models.models.map((one) => one.id)).toEqual(expect.arrayContaining(['opus', 'claude-opus-5-5', 'claude-haiku-4-5']));
+    expect(models.from).toBe('listed');
+    expect(exec.mock.calls[0]![2].env).toMatchObject({ CLAUDE_CONFIG_DIR: '/injected/claude' });
+    expect(models.models.map((one) => one.id)).toEqual(expect.arrayContaining(['opus', 'claude-opus-5-5', 'claude-haiku-4-5-20251001']));
     expect(CLAUDE.ownProvider).toBe('anthropic');
     expect(await harness.oneShot(INPUT, settings({}))).toMatchObject({ value: { playbook: 'dev:develop' } });
     expect(exec.mock.calls[0]![0]).toBe('custom-claude');
     // A grouping call passes the effort triage resolved, never the CLI's default.
     await harness.oneShot({ ...INPUT, effort: 'low', task: 'grouping' }, settings({}));
-    expect(exec.mock.calls[1]![1].join(' ')).toContain('--effort low');
+    expect(exec.mock.calls[2]![1].join(' ')).toContain('--effort low');
   });
 
   it("installs the hooks into Claude's settings file, and reports a settings file it must not change", async () => {

@@ -1,61 +1,94 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { HarnessModel, HarnessModels, ModelProvider } from '@volant/shared/models';
-import { claudeModel, claudeModelIds } from './transcript/context.js';
-import { CLAUDE_ALIAS_FAMILIES as ALIASES } from './settings.js';
-
-/** The efforts Claude Code's `--effort` takes (2.1.346's help), lowest first. */
-export const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
-
-/** The effort a model runs at where none chosen applies to it (operator decision 2026-12-14). */
-const LISTED_EFFORT = 'medium';
-
-/** The family whose newest model fills in Settings' Claude model once (operator decision 2026-12-14). */
-const MARKED_FAMILY = 'opus';
-
-/** Families whose models take no effort. */
-const NO_EFFORT = new Set(['haiku']);
-
-/** The oldest generation the catalog offers. */
-const OLDEST = [4, 5];
+import type { Exec, HarnessValues, Launch } from '@volant/domain/contract/harness';
+import { claudeModel } from './transcript/context.js';
+import { claudeSettings } from './settings.js';
+import { codeModeEnvironment, codeModeSettings } from './sessions/codeMode.js';
+import { failureOf } from './exec.js';
 
 export const ANTHROPIC: ModelProvider = { id: 'anthropic', label: 'Anthropic' };
+const INPUT = JSON.stringify({ type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }) + '\n';
+const SHAPE = 'Claude Code answered the model request in a form Volant Code does not read.';
+const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const text = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
-const capital = (word: string): string => `${word[0]!.toUpperCase()}${word.slice(1)}`;
-
-/** A full Claude model ID as family and generation, such as `claude-opus-5-5` → opus 5.5; null for another shape. */
-function placed(id: string): { family: string; version: number[] } | null {
-  const match = /^claude-([a-z]+)-(\d+)(?:-(\d+))?$/.exec(id);
-
-  return match === null ? null : { family: match[1]!, version: [Number(match[2]), ...(match[3] === undefined ? [] : [Number(match[3])])] };
+/** Reads only initialize's models, never its account fields. Default is omitted: Volant always launches an explicit ID. */
+export function parseModels(stdout: string, at: number): HarnessModels {
+  for (const line of stdout.split('\n')) {
+    let message: unknown;
+    try { message = JSON.parse(line); } catch { continue; }
+    if (!object(message) || message['type'] !== 'control_response' || !object(message['response'])) continue;
+    const response = message['response'];
+    if (response['request_id'] !== 'models') continue;
+    if (response['subtype'] !== 'success') throw new Error(`Claude Code refused the model request: ${text(response['error']) ? response['error'] : 'no reason given'}.`);
+    const answer = response['response'];
+    if (!object(answer) || !Array.isArray(answer['models'])) throw new Error(SHAPE);
+    const models: HarnessModel[] = [];
+    const customTargets = new Set<string>();
+    for (const entry of answer['models']) {
+      if (!object(entry) || !text(entry['value']) || !text(entry['displayName'])) throw new Error(SHAPE);
+      if (entry['value'] === 'default') continue;
+      const id = entry['resolvedModel'] ?? entry['value'];
+      if (!text(id)) throw new Error(SHAPE);
+      const match = /^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/.exec(id);
+      const family = match?.[1] ?? (id !== entry['value'] ? entry['value'] : undefined);
+      const generation = match === null ? undefined : [match[2], match[3]].filter((part) => part !== undefined).join('.');
+      const levels = entry['supportedEffortLevels'];
+      if (levels !== undefined && (!Array.isArray(levels) || !levels.every(text))) throw new Error(SHAPE);
+      const efforts = entry['supportsEffort'] === false ? [] : (levels as string[] | undefined) ?? [];
+      const window = claudeModel(id)?.window;
+      const model: HarnessModel = {
+        harness: 'claude', id, label: entry['displayName'], provider: ANTHROPIC.id,
+        ...(family === undefined ? {} : { family }), ...(generation === undefined ? {} : { generation }), coding: null,
+        ...(window === undefined ? {} : { contextWindow: window }), efforts,
+        ...(efforts.length === 0 ? {} : { defaultEffort: efforts.includes('medium') ? 'medium' : efforts[0]! }),
+        speeds: [], isDefault: false, from: 'listed', hidden: false, via: null,
+      };
+      if (id !== entry['value'] && family !== undefined) {
+        models.push({ ...model, id: entry['value'], alias: true });
+        if (generation === undefined) customTargets.add(id);
+      }
+      if (!models.some((one) => one.id === id)) models.push(model);
+    }
+    const families = [...new Set(models.map((one) => one.family))];
+    // A custom alias target has no comparable version; keep it ahead of that family's older numbered entries.
+    const ordered = families.flatMap((family) => models.filter((one) => one.family === family).sort((a, b) => Number(b.alias === true) - Number(a.alias === true) || Number(customTargets.has(b.id)) - Number(customTargets.has(a.id)) || (b.generation ?? '').localeCompare(a.generation ?? '', undefined, { numeric: true })));
+    const marked = ordered.find((one) => one.family === 'opus' && one.alias !== true);
+    if (marked !== undefined) marked.isDefault = true;
+    return { from: 'listed', at, models: ordered, providers: [ANTHROPIC] };
+  }
+  throw new Error('Claude Code did not answer the model request.');
 }
 
-const newer = (a: number[], b: number[]): number => (b[0]! - a[0]!) || ((b[1] ?? 0) - (a[1] ?? 0));
+/** User routing and model selection settings only; the discovery process must not load hooks or plugins. */
+function modelSettings(path: string, codeMode: boolean): { settings: string; env: Record<string, string> } {
+  let settings: unknown;
+  try { settings = JSON.parse(readFileSync(path, 'utf8')); } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`Claude's settings at ${path} could not be read as JSON.`);
+    settings = {};
+  }
+  if (!object(settings)) throw new Error(`Claude's settings at ${path} must be an object.`);
+  const mode = JSON.parse(codeModeSettings(codeMode)) as { env?: Record<string, string> };
+  const selection = Object.fromEntries(['availableModels', 'modelOverrides'].filter((key) => settings[key] !== undefined).map((key) => [key, settings[key]]));
+  const env = Object.fromEntries(Object.entries(object(settings['env']) ? settings['env'] : {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  // User env can contain secrets. Only Code Mode's fixed, non-secret overrides belong in argv.
+  return { settings: JSON.stringify({ ...selection, env: mode.env, disableAllHooks: true }), env };
+}
 
-/**
- * Claude Code's models as Volant Code's catalog knows them, since Claude Code has no list command: each family's alias, then its IDs from
- * 4.5 on, newest first, from the context table. The newest Opus is the one marked, and each model that takes efforts lists Medium as its own.
- */
-export function claudeCatalog(at: number): HarnessModels {
-  const base = { harness: 'claude', provider: ANTHROPIC.id, coding: null, speeds: [], isDefault: false, from: 'catalog' as const, hidden: false, via: 'sign-in' as const };
-  const ids = claudeModelIds().flatMap((id) => {
-    const found = placed(id);
-
-    return found === null || newer(found.version, OLDEST) > 0 ? [] : [{ id, ...found }];
-  });
-  // The aliased families first, in Claude Code's order, then the others.
-  const families = [...new Set([...ALIASES, ...ids.map((one) => one.family)])].filter((family) => ids.some((one) => one.family === family));
-  const efforts = (family: string) => (NO_EFFORT.has(family) ? { efforts: [] } : { efforts: [...CLAUDE_EFFORTS], defaultEffort: LISTED_EFFORT });
-  const models: HarnessModel[] = families.flatMap((family) => [
-    ...(ALIASES.includes(family) ? [{ ...base, id: family, label: `${capital(family)} (newest)`, family, alias: true, ...efforts(family) }] : []),
-    ...ids
-      .filter((one) => one.family === family)
-      .sort((a, b) => newer(a.version, b.version))
-      .map(({ id, version }, at) => {
-        const generation = version.join('.');
-        const window = claudeModel(id)?.window;
-
-        return { ...base, id, label: `${capital(family)} ${generation}`, family, generation, ...efforts(family), isDefault: family === MARKED_FAMILY && at === 0, ...(window === undefined ? {} : { contextWindow: window }) };
-      }),
-  ]);
-
-  return { from: 'catalog', at, models, providers: [ANTHROPIC] };
+/** An initialize-only process under the session's routing and Code Mode; no prompt, saved session, tools, hooks or plugins. */
+export async function readModels(launch: Launch, settingsPath: string, exec: Exec, values: HarnessValues, at: number, baseEnv: NodeJS.ProcessEnv = process.env): Promise<HarnessModels> {
+  const codeMode = claudeSettings(values).codeMode === true;
+  const configured = modelSettings(settingsPath, codeMode);
+  const cwd = mkdtempSync(join(tmpdir(), 'volant-models-'));
+  try {
+    const env = codeModeEnvironment({ ...baseEnv, ...configured.env }, 'models', launch.program, null, codeMode);
+    delete env['VOLANT_LAUNCH'];
+    const result = await exec(launch.file, [...launch.args, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--setting-sources', '', '--tools', '', '--strict-mcp-config', '--settings', configured.settings], { cwd, stdin: INPUT, timeoutMs: 5_000, env, replaceEnv: true });
+    if (result.code !== 0 || result.timedOut || result.missing) throw new Error(failureOf(result, 5_000, { cwd }));
+    return parseModels(result.stdout, at);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 }

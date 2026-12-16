@@ -95,8 +95,8 @@ const PROBES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   codex: { '--version': `codex-cli ${CODEX.program.minVersion!}\n`, 'login status': 'Logged in using ChatGPT\n' },
 };
 
-/** Answers only the server's Node.js check and detection's checks of a Claude Code or Codex program, by its file's name. */
-export const noCli: Exec = async (file, args) => {
+/** Answers Node.js and harness detection, including Claude's initialize-only model read. */
+export const noCli: Exec = async (file, args, options) => {
   if (file === 'node' && args.join(' ') === '--version') {
     return { code: 0, stdout: 'v24.0.0\n', stderr: '', missing: false, timedOut: false };
   }
@@ -105,6 +105,12 @@ export const noCli: Exec = async (file, args) => {
 
   if (probe !== undefined) {
     return { code: 0, stdout: probe, stderr: '', missing: false, timedOut: false };
+  }
+
+  if (/^claude(?:\.exe)?$/.test(basename(file)) && options.stdin === '{"type":"control_request","request_id":"models","request":{"subtype":"initialize"}}\n') {
+    const models = [{ value: 'opus', resolvedModel: 'claude-opus-5-5', displayName: 'Opus 5.5', supportsEffort: true, supportedEffortLevels: ['low', 'medium', 'high', 'xhigh', 'max'] }];
+
+    return { code: 0, stdout: JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: 'models', response: { models } } }), stderr: '', missing: false, timedOut: false };
   }
 
   throw new Error(`unexpected call ${file} ${args.join(' ')}`);
