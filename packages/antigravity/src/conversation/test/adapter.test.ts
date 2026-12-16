@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { ConversationPorts, DeliveryOutcome } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
-import { AgyConversationAdapter, transcriptPath } from '../adapter.js';
+import { AgyConversationAdapter, pointerLine, transcriptPath } from '../adapter.js';
 import { emptyHooks } from '../../sessions/events.js';
 import type { LaunchHooks } from '../../sessions/events.js';
 import type { AgyObserver } from '../../sessions/observer.js';
@@ -51,7 +51,9 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: U
   const observer = { hooks: () => hooks } as unknown as AgyObserver;
   const observed = vi.fn(async () => {});
 
-  return { subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, usage: async () => usage }), path, messages, replies, notes, switched, observed };
+  const folder = join(home, '.volant', 'messages');
+
+  return { subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, usage: async () => usage, messages: folder }), path, folder, messages, replies, notes, switched, observed };
 }
 
 describe('AgyConversationAdapter', () => {
@@ -174,6 +176,33 @@ describe('AgyConversationAdapter', () => {
     expect(outcome).toEqual({ delivery: 'sent' });
     expect(written).toEqual(['\u001b[200~Reply with banana\u001b[201~', '\r']);
     expect(t.messages.at(-1)).toEqual({ nativeId: `${CONVERSATION}:21`, text: 'Reply with banana', clientId: 'm9' });
+  });
+
+  it('types for a message from another session one line naming the file that holds its whole text, and ties its step to the message', async () => {
+    const t = adapter();
+    const idle = readFileSync(join(FIXTURES, 'screen-idle.txt'), 'utf8').trimEnd().split('\n').join('\r\n');
+    const ports = (t.subject as unknown as { ports: ConversationPorts }).ports as unknown as Record<string, unknown>;
+    const written: string[] = [];
+    const text = '[from parent Claude session s0]\nReview the diff — then reply.';
+    const pointer = pointerLine(`${t.folder.replaceAll('\\', '/')}/m9.md`);
+
+    expect(pointer).toMatch(/^[\x20-\x7e]+$/);
+    ports['screen'] = async () => ({ data: idle, cols: 120, rows: 40, rev: 1, keyAt: null });
+    ports['input'] = {
+      write: async (_id: string, data: string) => {
+        written.push(data);
+        if (data === '\r') writeFileSync(t.path, `${JSON.stringify({ step_index: 21, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: '2026-12-15T02:04:41Z', content: `<USER_REQUEST>\n${pointer}\n</USER_REQUEST>` })}\n`, { flag: 'a' });
+        return { rev: 2 };
+      },
+    };
+
+    const outcome = await new Promise<DeliveryOutcome>((resolve) => t.subject.send(session(), { id: 'm9', fromSession: 's0' } as ConversationMessage, text, resolve, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }), fromSession: true }));
+
+    await t.subject.poll([session()]);
+    expect(outcome).toEqual({ delivery: 'sent' });
+    expect(readFileSync(join(t.folder, 'm9.md'), 'utf8')).toBe(text);
+    expect(written).toEqual([`\u001b[200~${pointer}\u001b[201~`, '\r']);
+    expect(t.messages.at(-1)).toEqual({ nativeId: `${CONVERSATION}:21`, text: pointer, clientId: 'm9' });
   });
 
   it('settles a message a stopped server left from its step, published as that message, else as uncertain without typing it again', () => {

@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard, TerminalPrompts } from '@volant/domain/contract/conversation';
@@ -37,6 +37,16 @@ export interface AgyConversationDeps {
   observed(sessions: Session[]): Promise<void>;
   /** `agy usage`, read at most once a minute. */
   usage(): Promise<UsageBucket[] | { error: string }>;
+  /** The folder that holds the text of each message from another session, which the session is told to read. */
+  messages: string;
+}
+
+/**
+ * The one line typed for a message from another session, naming the file that holds its text: typed text loses characters `agy` reads as
+ * keys, such as an em dash, so only an ASCII line is typed.
+ */
+export function pointerLine(path: string): string {
+  return `Read the file ${path}: it holds a message to you from another Volant Code session. Act on it as you would on this message.`;
 }
 
 /** The name of a session's model in the latest list, which `agy usage` names its groups' models by; null when the list does not have it. */
@@ -323,10 +333,26 @@ export class AgyConversationAdapter implements ConversationAdapter {
     return input;
   }
 
-  send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+  /** What is typed for the message: its text, or for a message from another session the line naming the file that holds it. */
+  #typedText(message: Pick<ConversationMessage, 'id' | 'fromSession'>, text: string): string {
+    return message.fromSession === undefined ? text : pointerLine(join(this.deps.messages, `${message.id}.md`).replaceAll('\\', '/'));
+  }
+
+  send(session: Session, message: ConversationMessage, full: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
     const typed = this.#typed.get(session.id) ?? [];
+    const text = this.#typedText(message, full);
 
     this.#typed.set(session.id, typed);
+
+    if (text !== full) {
+      try {
+        mkdirSync(this.deps.messages, { recursive: true });
+        writeFileSync(join(this.deps.messages, `${message.id}.md`), full);
+      } catch (error) {
+        done({ delivery: 'not-sent', error: `Volant Code could not write the message for Antigravity to read: ${String(error)}` });
+        return;
+      }
+    }
 
     void this.#input(session).send(
       text,
@@ -352,7 +378,8 @@ export class AgyConversationAdapter implements ConversationAdapter {
    * Settles a message a stopped server left being typed: sent when its step shows, else uncertain, since it may sit in the input box or have gone;
    * it is never typed again. Its step, read now or later, is published as this message.
    */
-  resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
+  resolve(message: ConversationMessage, full: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
+    const text = this.#typedText(message, full);
     const session = this.ports.store.sessions.session(message.sessionId);
     const since = message.pastedAt ?? message.at;
 
