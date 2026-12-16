@@ -5,7 +5,6 @@ import { useReducer, useRef } from 'preact/hooks';
 import { ChangesBar, ChangesBarHandlersContext } from './changes.js';
 import type { ChangesBarHandlers } from './changes.js';
 import { ChangesDiffs } from './changesDiffs.js';
-import { DiffTools } from './changes.js';
 import { IntentDiffs, IntentOutline } from './intents.js';
 import type { IntentsSlice } from './intents.js';
 import { ChangesTreeHandlersContext, ChangesTreeView } from './changesTree.js';
@@ -21,7 +20,7 @@ import { usePanePlace } from '../shell/panes.js';
 import { useSlice } from '../shell/store.js';
 
 /** What the browser's pane reads in place of a grouping: Files, with nothing grouped. */
-const NO_INTENTS: Pick<IntentsSlice, 'get' | 'subscribe'> = { get: () => ({ groupBy: 'files', order: 'reading', view: null, error: null, shown: null, jump: null, for: null }), subscribe: () => () => undefined };
+const NO_INTENTS: Pick<IntentsSlice, 'get' | 'subscribe'> = { get: () => ({ groupBy: 'files', view: null, error: null, jump: null, for: null }), subscribe: () => () => undefined };
 
 export function ChangesPane({ changes, ticks, ports, intents }: { changes: ChangesSlice; ticks: ViewedTicks; ports: PanePorts; intents?: IntentsSlice | undefined }): VNode {
   const { host: pane } = usePanePlace();
@@ -46,11 +45,11 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
   const bar = (shown: Shown, chip: VNode) => {
     const handlers: ChangesBarHandlers = {
       back: changes.back,
-      // Grouped by intent, Go to shows the first intent that holds the file, at its part.
+      // Grouped by intent, Go to scrolls to the file's part in the first intent that holds it.
       open: (path) => {
         const holding = byIntent && grouping.view?.grouping != null ? intents.holding(path) : undefined;
 
-        holding === undefined ? changes.openChanges(path) : intents!.show(holding, { path });
+        holding === undefined ? changes.openChanges(path) : (changes.back(), intents!.show(holding, path));
       },
       viewed: (path) => void ticks.toggle(path),
       hideViewed: changes.hideViewed,
@@ -68,7 +67,7 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
       chooseRange: (range) => changes.chooseRange(range, pinnedIn(pane)),
       compareFromHead: () => changes.compareFromHead(pinnedIn(pane)),
       setBase: changes.setBase,
-      ...(!groups ? {} : { groupBy: intents.groupBy, order: intents.order, group: intents.group }),
+      ...(!groups ? {} : { groupBy: intents.groupBy, group: intents.group }),
     };
     const file = view.file;
 
@@ -99,7 +98,7 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
             uncommitted: repository.reads.uncommitted,
             layout: storedLayout() ?? 'auto',
             useCommitterDate: usesCommitterDate(),
-            ...(!groups ? {} : { intents: { groupBy: grouping.groupBy, order: grouping.order, ready: grouping.view?.grouping != null, running: grouping.view?.running != null } }),
+            ...(!groups ? {} : { intents: { groupBy: grouping.groupBy, ready: grouping.view?.grouping != null, running: grouping.view?.running != null } }),
           }}
         />
       </ChangesBarHandlersContext.Provider>
@@ -124,20 +123,14 @@ export function ChangesPane({ changes, ticks, ports, intents }: { changes: Chang
             compare: (point) => changes.compare(point, pinned),
           }}
         >
-          <ChangesTreeView outline={byIntent ? <IntentOutline intents={intents} state={{ ...repository.reads, ...view.tree }} close={() => pinned || changes.flyout(false)} /> : undefined} state={{ ...repository.reads, ...view.tree }} list={list} shown={repository.range} selectedPath={view.focusPath} now={Date.now()} pinned={pinned} canPin={canPin} mode="changes" loading={repository.loading || repository.switching !== null} useCommitterDate={usesCommitterDate()} />
+          <ChangesTreeView outline={byIntent ? <IntentOutline intents={intents} state={{ ...repository.reads, ...view.tree }} close={() => (changes.back(), pinned || changes.flyout(false))} /> : undefined} state={{ ...repository.reads, ...view.tree }} list={list} shown={repository.range} selectedPath={view.focusPath} now={Date.now()} pinned={pinned} canPin={canPin} mode="changes" loading={repository.loading || repository.switching !== null} useCommitterDate={usesCommitterDate()} />
         </ChangesTreeHandlersContext.Provider>
       )}
       viewKey={(event) => keys.current?.(event) ?? false}
       rowToggled={changes.rowToggled}
       host={(shown) =>
         byIntent && grouping.view?.grouping != null ? (
-          <IntentDiffs
-            intents={intents}
-            shown={shown}
-            loadDiff={ports.loadDiff}
-            tools={(path) => <DiffTools row={list?.rows.find((row) => row.path === path)} quote={false} disk={repository.range.to === 'worktree'} handlers={{ quote: changes.quote, file: changes.showOnDisk, viewed: (one) => void ticks.toggle(one) }} />}
-            onLine={changes.openFileView}
-          />
+          <IntentDiffs intents={intents} shown={shown} loadDiff={ports.loadDiff} onLine={changes.openFileView} />
         ) : (
           <ChangesDiffs changes={changes} ticks={ticks} shown={shown} ports={ports} keys={keys} />
         )

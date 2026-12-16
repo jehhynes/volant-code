@@ -150,7 +150,7 @@ describe('the Changes list', () => {
         host.replaceChildren(...(options.prefix === undefined ? [] : [options.prefix]), shown, ...(options.suffix === undefined ? [] : [options.suffix]), ...(options.meta === undefined ? [] : [options.meta]));
         return { set: (layout, wrap) => fileSets.push(`${layout} ${wrap}`), update: () => {}, dispose: () => {} };
       },
-      mountParts: () => {
+      mountIntents: () => {
         throw new Error('No parts here.');
       },
       mountChanges: (host, rows, options) => {

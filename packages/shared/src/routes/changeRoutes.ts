@@ -442,31 +442,10 @@ export const MARK_VIEWED: Route<ViewedTick, { path: string; hash: string; viewed
   timeoutMs: COMMAND_MS,
 };
 
-/** An intent's risk as the model rated it; null for a Medium or High whose evidence names none of its own changes (Not rated). */
+/** An intent's risk as the model rated it; null when no model rated it, as for a range of one change (Not rated). */
 export type IntentRisk = 'low' | 'medium' | 'high' | null;
 
-/** Lines of a file part's diff, on the side its numbers count. */
-export interface IntentLines {
-  readonly path: string;
-  readonly side: 'additions' | 'deletions';
-  readonly start: number;
-  readonly end: number;
-}
-
-/**
- * A row under a line of a file part: another intent's change next to the part's lines (`next`), which the part's diff leaves out, or another
- * intent the change above also serves (`also`). `intent` is that intent's ID (0 for Not grouped); `start` and `end` are the other change's lines.
- */
-export interface IntentNote {
-  readonly kind: 'next' | 'also';
-  readonly side: 'additions' | 'deletions';
-  readonly line: number;
-  readonly intent: number;
-  readonly start: number;
-  readonly end: number;
-}
-
-/** One file's changes in one intent: a patch of them alone with their real line numbers, which part of the file's parts it is, and its notes. */
+/** One file's changes in one intent: a patch of them alone with their real line numbers, and which part of the file's parts it is. */
 export interface IntentPart {
   readonly path: string;
   readonly from?: string;
@@ -476,7 +455,6 @@ export interface IntentPart {
   readonly deletions: number;
   readonly at: number;
   readonly of: number;
-  readonly notes: readonly IntentNote[];
 }
 
 /** An intent of a grouping, in reading order; ID 0 is Not grouped, the changes no answer placed. Its texts are the model's. */
@@ -485,11 +463,6 @@ export interface Intent {
   readonly title: string;
   readonly summary: string;
   readonly risk: IntentRisk;
-  readonly invariant: string;
-  /** The lines the invariant is about. */
-  readonly evidence: readonly IntentLines[];
-  /** Changes another intent shows that also serve this one, each with that intent's ID. */
-  readonly also: readonly (IntentLines & { readonly intent: number })[];
   readonly blocks: number;
   readonly parts: readonly IntentPart[];
 }
@@ -515,7 +488,7 @@ export const INTENTS_EXPECTED = 'Expected wt, and act group or cancel.';
 
 const intentsView = viewOf<IntentsView>({
   blocks: numberSchema,
-  grouping: nullOr(viewOf<Grouping>({ at: numberSchema, model: text, notGrouped: numberSchema, intents: arrayOf(viewOf<Intent>({ id: numberSchema, title: text, summary: text, invariant: text, blocks: numberSchema, risk: nullOr(oneOf('low', 'medium', 'high')), evidence: arrayOf(viewOf<IntentLines>({ path: text, side: oneOf('additions', 'deletions'), start: numberSchema, end: numberSchema })), also: arrayOf(viewOf<IntentLines & { intent: number }>({ path: text, start: numberSchema, end: numberSchema, intent: numberSchema })), parts: arrayOf(viewOf<IntentPart>({ path: text, patch: nullOr(text), at: numberSchema, of: numberSchema, notes: arrayOf(viewOf<IntentNote>({ kind: oneOf('next', 'also'), side: oneOf('additions', 'deletions'), line: numberSchema, intent: numberSchema })) })) })) })),
+  grouping: nullOr(viewOf<Grouping>({ at: numberSchema, model: text, notGrouped: numberSchema, intents: arrayOf(viewOf<Intent>({ id: numberSchema, title: text, summary: text, blocks: numberSchema, risk: nullOr(oneOf('low', 'medium', 'high')), parts: arrayOf(viewOf<IntentPart>({ path: text, patch: nullOr(text), at: numberSchema, of: numberSchema })) })) })),
   running: nullOr(viewOf<NonNullable<IntentsView['running']>>({ since: numberSchema, model: text })),
   error: nullOr(text),
 });

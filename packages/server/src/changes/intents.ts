@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { devNull } from 'node:os';
-import type { Intent, IntentLines, IntentNote, IntentPart, IntentRisk } from '@volant/shared/routes/changeRoutes';
+import type { Intent, IntentPart, IntentRisk } from '@volant/shared/routes/changeRoutes';
 import type { Git } from '../git/command.js';
 
 /** A run of changed lines, with the unchanged lines git printed before it (`gap`, joined to the block before in one hunk) and after it (`post`). */
@@ -292,9 +292,7 @@ const RISK =
   'Risk: high means a likely serious failure if wrong: behaviour on a main path, stored data or its migration, security or permissions, a contract other code or users rely on, concurrency, or tests deleted or weakened. ' +
   'Rate high only when a reviewer should check it before merging; new optional types or contracts with no changed callers are low. ' +
   'Medium means a behaviour change with a contained effect. Low means no behaviour change: a rename, an identical-behaviour refactor, docs, formatting, tests that only add cases, or styling. ' +
-  'Rate the code, not its importance or the chance of unseen bugs. When unsure between two tiers, choose the higher. ' +
-  'The invariant is at most 100 characters: the property that must still hold, which a reviewer should try to break, such as "A link the query cannot see keeps no state rather than a wrong one", never "The code should work correctly". ' +
-  "Evidence lists one to three of the intent's own class IDs that the invariant is about.";
+  'Rate the code, not its importance or the chance of unseen bugs. When unsure between two tiers, choose the higher.';
 
 /** The system prompt; `cut` adds that some text was cut. */
 export function systemPrompt(cut: boolean): string {
@@ -302,10 +300,10 @@ export function systemPrompt(cut: boolean): string {
     'Group the changes in this diff by intent: the purpose a reviewer would name, such as "Add the load sampler" or "Rename resolveStart to startTarget". ' +
       "A feature's tests, docs, fixtures and styles belong to that feature's intent; give tests, fixtures or docs an intent of their own only when no single change owns them, such as shared test infrastructure. " +
       "Do not split one feature by layer: its contract, server code, interface, tests and docs are one intent, even across packages, since an intent's files are shown in reading order; split only purposes a reviewer could accept or reject on their own. Do not make a catch-all cleanup intent. " +
-      'Use 1 to 12 intents, the fewest that keep unrelated purposes apart; one intent is valid. Give every class an intent, and name a second intent in `also` only when a class clearly serves two. ' +
+      'Use 1 to 12 intents, the fewest that keep unrelated purposes apart; one intent is valid. Give every class one intent. ' +
       'Order intents so contracts and types come before their users and tests and docs after what they describe. Summaries read in order must explain the change without the file list. ' +
       'Readers never see file or class IDs: refer to symbols and files by name. Commit subjects are hints, not groups. ' +
-      "Rate each intent's risk by the damage a mistake would do, judged on the change and not its size, and state the invariant a reviewer should try to break.",
+      "Rate each intent's risk by the damage a mistake would do, judged on the change and not its size.",
     RISK,
     ...(cut ? ['A class marked [text cut] was not shown, and a block ending "more lines cut" was shortened; do not describe what you cannot see.'] : []),
     'The diff follows as the user message.',
@@ -318,8 +316,8 @@ export function answerSchema(ids: readonly string[]) {
   const text = { type: 'string' };
 
   return object({
-    intents: { type: 'array', items: object({ id: { type: 'integer' }, title: text, summary: text, risk: { type: 'string', enum: ['low', 'medium', 'high'] }, invariant: text, evidence: { type: 'array', items: text } }) },
-    classes: { type: 'array', items: object({ class: { type: 'string', enum: ids }, intent: { type: 'integer' }, also: { type: ['integer', 'null'] } }) },
+    intents: { type: 'array', items: object({ id: { type: 'integer' }, title: text, summary: text, risk: { type: 'string', enum: ['low', 'medium', 'high'] } }) },
+    classes: { type: 'array', items: object({ class: { type: 'string', enum: ids }, intent: { type: 'integer' } }) },
   });
 }
 
@@ -332,15 +330,12 @@ interface Answered {
   title: string;
   summary: string;
   risk: IntentRisk;
-  invariant: string;
-  /** The hashes of the blocks the invariant is about. */
-  evidence: string[];
 }
 
-/** How the stored answer places blocks, by hash, with its counts before back-fill. */
+/** How the stored answer places blocks, by hash, in their intents, with its counts before back-fill. */
 export interface Placed {
   intents: Answered[];
-  byHash: Map<string, { intent: number; also: number | null }>;
+  byHash: Map<string, number>;
   audit: { missing: number; duplicated: number; invented: number };
 }
 
@@ -348,67 +343,45 @@ const strip = (text: unknown): string => (typeof text === 'string' ? text.replac
 
 /**
  * The answer checked against the classes it was asked about: unknown IDs and duplicates dropped, intents with no class dropped, class IDs taken
- * out of the prose, `evidence` kept to the intent's own classes, and a Medium or High with none of them Not rated (null).
+ * out of the prose, and a risk the schema does not name Not rated (null). A grouping stored before the invariant and `also` were dropped
+ * (operator decision 2026-12-15) reads the same way, its other fields ignored.
  */
 export function placeAnswer(answer: unknown, classes: Readonly<Record<string, readonly string[]>>): Placed {
   const raw = (answer ?? {}) as { intents?: unknown; classes?: unknown };
   const listed = (Array.isArray(raw.intents) ? (raw.intents as unknown[]) : []).filter((one): one is Record<string, unknown> => typeof one === 'object' && one !== null);
   const ids = new Set(listed.map((one) => one['id']).filter((id): id is number => Number.isInteger(id) && (id as number) > 0));
-  const owner = new Map<string, { intent: number; also: number | null }>();
+  const owner = new Map<string, number>();
   const audit = { missing: 0, duplicated: 0, invented: 0 };
 
   for (const entry of Array.isArray(raw.classes) ? (raw.classes as Record<string, unknown>[]) : []) {
     const id = entry?.['class'];
     const intent = entry?.['intent'];
-    const also = entry?.['also'];
 
     if (typeof id !== 'string' || classes[id] === undefined) audit.invented++;
     else if (owner.has(id)) audit.duplicated++;
-    else if (typeof intent === 'number' && ids.has(intent)) owner.set(id, { intent, also: typeof also === 'number' && also !== intent && ids.has(also) ? also : null });
+    else if (typeof intent === 'number' && ids.has(intent)) owner.set(id, intent);
   }
 
   audit.missing = Object.keys(classes).filter((id) => !owner.has(id)).length;
 
-  const used = new Set([...owner.values()].map((one) => one.intent));
-
-  // An intent that holds no class is dropped, and so is a link to it.
-  for (const [id, placed] of owner) {
-    if (placed.also !== null && !used.has(placed.also)) owner.set(id, { ...placed, also: null });
-  }
+  // An intent that holds no class is dropped.
+  const used = new Set(owner.values());
   const intents = listed
     .filter((one, index) => used.has(one['id'] as number) && listed.findIndex((other) => other['id'] === one['id']) === index)
-    .map((one): Answered => {
-      const own = new Set([...owner].filter(([, placed]) => placed.intent === one['id']).map(([id]) => id));
-      const evidence = (Array.isArray(one['evidence']) ? (one['evidence'] as unknown[]) : []).filter((id): id is string => typeof id === 'string' && own.has(id)).slice(0, 3).flatMap((id) => classes[id]!);
-      const risk = one['risk'] === 'low' || ((one['risk'] === 'medium' || one['risk'] === 'high') && evidence.length > 0) ? (one['risk'] as IntentRisk) : null;
+    .map((one): Answered => ({ id: one['id'] as number, title: strip(one['title']) || 'Untitled', summary: strip(one['summary']), risk: one['risk'] === 'low' || one['risk'] === 'medium' || one['risk'] === 'high' ? one['risk'] : null }));
+  const byHash = new Map<string, number>();
 
-      return { id: one['id'] as number, title: strip(one['title']) || 'Untitled', summary: strip(one['summary']), risk, invariant: strip(one['invariant']), evidence };
-    });
-  const byHash = new Map<string, { intent: number; also: number | null }>();
-
-  for (const [id, placed] of owner) {
-    for (const hash of classes[id]!) byHash.set(hash, placed);
+  for (const [id, intent] of owner) {
+    for (const hash of classes[id]!) byHash.set(hash, intent);
   }
 
   return { intents, byHash, audit };
 }
 
-/** A block's lines on the side its numbers count: its added lines, else its deleted ones. */
-function linesOf(path: string, block: Block): IntentLines {
-  return block.adds > 0 ? { path, side: 'additions', start: block.new, end: block.new + block.adds - 1 } : { path, side: 'deletions', start: block.old, end: block.old + block.dels - 1 };
-}
-
 /** A file part's patch: each run of its blocks with up to 3 unchanged lines either side, stopping short of a block that is not the part's. */
-function partOf(file: BlockFile, mine: (block: Block) => boolean, intentOf: (block: Block) => number, alsoOf: (block: Block) => number | null): { patch: string | null; notes: IntentNote[]; additions: number; deletions: number } {
-  const notes: IntentNote[] = [];
+function partOf(file: BlockFile, mine: (block: Block) => boolean): { patch: string | null; additions: number; deletions: number } {
   const hunks: string[] = [];
   const blocks = file.blocks;
-  const side = file.disp === 'deleted' ? 'deletions' : 'additions';
-  const note = (kind: IntentNote['kind'], line: number, other: Block, intent: number): void => {
-    const lines = linesOf(file.path, other);
-
-    notes.push({ kind, side, line, intent, start: lines.start, end: lines.end });
-  };
   let additions = 0;
   let deletions = 0;
 
@@ -439,18 +412,10 @@ function partOf(file: BlockFile, mine: (block: Block) => boolean, intentOf: (blo
     const newCount = body.filter((one) => one[0] === ' ' || one[0] === '+').length;
     const oldStart = first.old - lead.length;
     const newStart = first.new - lead.length;
-    const [anchorStart, anchorEnd] = side === 'additions' ? [newStart, newStart + newCount - 1] : [oldStart, oldStart + oldCount - 1];
 
     hunks.push(`@@ -${oldCount === 0 ? oldStart - 1 : oldStart},${oldCount} +${newCount === 0 ? newStart - 1 : newStart},${newCount} @@`, ...body);
 
-    if (first.joined && i > 0) note('next', anchorStart, blocks[i - 1]!, intentOf(blocks[i - 1]!));
-    if (next?.joined === true) note('next', anchorEnd, next, intentOf(next));
-
     for (let k = i; k <= j; k++) {
-      const also = alsoOf(blocks[k]!);
-      const own = linesOf(file.path, blocks[k]!);
-
-      if (also !== null) notes.push({ kind: 'also', side: own.side, line: own.end, intent: also, start: own.start, end: own.end });
       additions += blocks[k]!.adds;
       deletions += blocks[k]!.dels;
     }
@@ -459,52 +424,42 @@ function partOf(file: BlockFile, mine: (block: Block) => boolean, intentOf: (blo
   }
 
   if (hunks.length === 0) {
-    return { patch: null, notes, additions, deletions };
+    return { patch: null, additions, deletions };
   }
 
   const from = file.from ?? file.path;
   const head = file.disp === 'added' ? ['new file mode 100644', '--- /dev/null', `+++ b/${file.path}`] : file.disp === 'deleted' ? ['deleted file mode 100644', `--- a/${file.path}`, '+++ /dev/null'] : [...(file.from === undefined ? [] : [`rename from ${from}`, `rename to ${file.path}`]), `--- a/${from}`, `+++ b/${file.path}`];
 
-  return { patch: [`diff --git a/${from} b/${file.path}`, ...head, ...hunks, ''].join('\n'), notes, additions, deletions };
+  return { patch: [`diff --git a/${from} b/${file.path}`, ...head, ...hunks, ''].join('\n'), additions, deletions };
 }
 
 /** The range's intents as the page draws them: Not grouped first when it holds a block, then the answer's in reading order, each with its file parts. */
 export function intentsOf(files: readonly BlockFile[], placed: Placed): { intents: Intent[]; notGrouped: number } {
-  const placeOf = (block: Block) => placed.byHash.get(block.hash);
-  const intentOf = (block: Block): number => placeOf(block)?.intent ?? 0;
-  const all = [{ id: 0, title: 'Not grouped', summary: '', risk: null, invariant: '', evidence: [] } as Answered, ...placed.intents];
+  const intentOf = (block: Block): number => placed.byHash.get(block.hash) ?? 0;
+  const all: Answered[] = [{ id: 0, title: 'Not grouped', summary: '', risk: null }, ...placed.intents];
   const partCounts = new Map(files.map((file) => [file.path, new Set(file.blocks.map(intentOf)).size]));
   const seen = new Map<string, number>();
   const intents: Intent[] = [];
 
   for (const answered of all) {
     const parts: IntentPart[] = [];
-    const evidence: IntentLines[] = [];
-    const also: (IntentLines & { intent: number })[] = [];
     let blocks = 0;
 
     for (const file of files) {
       const mine = (block: Block): boolean => intentOf(block) === answered.id;
+      const own = file.blocks.filter(mine).length;
 
-      for (const block of file.blocks) {
-        if (mine(block)) {
-          blocks++;
-          block.lines.length > 0 && answered.evidence.includes(block.hash) && evidence.length < 3 && evidence.push(linesOf(file.path, block));
-        } else if (block.lines.length > 0 && placeOf(block)?.also === answered.id) {
-          also.push({ ...linesOf(file.path, block), intent: intentOf(block) });
-        }
-      }
-
-      if (file.blocks.some(mine)) {
+      if (own > 0) {
         const at = (seen.get(file.path) ?? 0) + 1;
 
+        blocks += own;
         seen.set(file.path, at);
-        parts.push({ path: file.path, ...(file.from === undefined ? {} : { from: file.from }), ...partOf(file, mine, intentOf, (block) => placeOf(block)?.also ?? null), at, of: partCounts.get(file.path)! });
+        parts.push({ path: file.path, ...(file.from === undefined ? {} : { from: file.from }), ...partOf(file, mine), at, of: partCounts.get(file.path)! });
       }
     }
 
     if (blocks > 0) {
-      intents.push({ id: answered.id, title: answered.title, summary: answered.summary, risk: answered.risk, invariant: answered.invariant, evidence, also, blocks, parts });
+      intents.push({ ...answered, blocks, parts });
     }
   }
 

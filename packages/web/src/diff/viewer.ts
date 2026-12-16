@@ -8,8 +8,8 @@ import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
 import { largeReason } from '../changes/changesWindow.js';
 import { onThemeChange, themeTokens } from '../shell/appearance.js';
-import type { DiffData, FileData, IntentPart, MovedBlock } from '@volant/shared/routes/changeRoutes';
-import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, LineRange, PartsMount, PartsMountOptions, RowContent } from './types.js';
+import type { DiffData, FileData, Intent, MovedBlock } from '@volant/shared/routes/changeRoutes';
+import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffMount, DiffMountOptions, FileMount, FileMountOptions, IntentsMount, IntentsMountOptions, LineRange, RowContent } from './types.js';
 
 registerCustomTheme('vc-dark-2026', () => import('./themes/vc-dark-2026.json').then((module) => module.default as never));
 registerCustomTheme('vc-light-2026', () => import('./themes/vc-light-2026.json').then((module) => module.default as never));
@@ -328,7 +328,8 @@ export function placeholderPatch(row: Pick<ChangesRowInput, 'path' | 'from' | 's
 export type ItemKind =
   | { kind: 'diff'; path: string; moves?: readonly MovedBlock[] }
   | { kind: 'placeholder'; path: string; row: ChangesRowInput }
-  | { kind: 'note'; path: string; row: ChangesRowInput; formatting?: true };
+  | { kind: 'note'; path: string; row: ChangesRowInput; formatting?: true }
+  | { kind: 'intent'; path: string; intent: Intent };
 
 /**
  * The row that opens a moved block, which Pierre draws under the line before it (line 0 is above the file's first hunk): where the block came
@@ -423,11 +424,18 @@ export function visibleRange(count: number, top: (index: number) => number, scro
   return { first, last: Math.max(first, low) };
 }
 
-/** Each kind's look inside Pierre's shadow DOM: a placeholder's text and counts hidden, its lines shimmering; a note's line plain and its number hidden. */
+/**
+ * Each kind's look inside Pierre's shadow DOM: a placeholder's text and counts hidden, its lines shimmering; a note's line plain and its number
+ * hidden; an intent's heading a note whose line, its summary, reads as prose.
+ */
 const CHANGES_CSS = `
 :host([data-vc-item="placeholder"]) [data-deletions-count], :host([data-vc-item="placeholder"]) [data-additions-count],
-:host([data-vc-item="note"]) [data-deletions-count], :host([data-vc-item="note"]) [data-additions-count],
-:host([data-vc-item="note"]) [data-line-number-content], :host([data-vc-item="placeholder"]) [data-line-number-content] { visibility: hidden; }
+:host(:is([data-vc-item="note"], [data-vc-item="intent"])) :is([data-deletions-count], [data-additions-count], [data-line-number-content]),
+:host([data-vc-item="placeholder"]) [data-line-number-content] { visibility: hidden; }
+:host([data-vc-item="intent"]) [data-change-icon], :host([data-vc-item="intent"]) [data-gutter], :host([data-vc-item="intent"]) code[data-deletions] { display: none; }
+:host([data-vc-item="intent"]) pre { display: block !important; }
+:host([data-vc-item="intent"]) [data-title] { font-weight: 600; }
+:host([data-vc-item="intent"]) [data-line-type] { padding-inline: 8px; background: transparent !important; font-family: var(--diffs-header-font-family, inherit); white-space: normal; }
 :host([data-vc-item="placeholder"]) pre { animation: vc-loading 1.2s ease-in-out infinite alternate; }
 :host([data-vc-item="placeholder"]) [data-line-type] { background: transparent !important; }
 :host([data-vc-item="note"]) [data-line-type] { background: transparent !important; font-style: italic; color: var(--diffs-fg-number, inherit); font-family: var(--diffs-header-font-family, inherit); }
@@ -770,62 +778,63 @@ export function mountChanges(host: HTMLElement, rows: ChangesRowInput[], mount: 
   };
 }
 
+/** The view's ID of an intent's heading, or of its part of a file. */
+const intentItemId = (intent: number, path?: string): string => (path === undefined ? `intent ${intent}` : `intent ${intent} ${path}`);
+
+/** The texts an intent's heading line says for Not grouped, whose summary is not the model's. */
+const NOT_GROUPED = 'Changes that came since the grouping, or that its answer left out. Regroup places them.';
+
 /**
- * Draws an intent's file parts into `host` as one view: each part from its patch alone, with its real line numbers and no unchanged lines to
- * expand, and its notes as rows under their lines; a part with no patch, a binary file's, is a note.
+ * Draws a grouping's intents into `host` as one scrolling view (operator decision 2026-12-15): each intent's heading, its title as the item's
+ * name with its risk after it and its summary as its line, then each of its file parts, drawn from its patch alone with its real line numbers
+ * and no unchanged lines to expand; a part with no patch, a binary file's, is a note.
  */
-export function mountParts(host: HTMLElement, parts: readonly IntentPart[], mount: PartsMountOptions): PartsMount {
+export function mountIntents(host: HTMLElement, intents: readonly Intent[], mount: IntentsMountOptions): IntentsMount {
   let layout = mount.layout;
   let wrap = mount.wrap;
-  const row = (part: IntentPart): ChangesRowInput => ({ path: part.path, ...(part.from === undefined ? {} : { from: part.from }), status: 'M', additions: part.additions, deletions: part.deletions, binary: part.patch === null });
-  const items = parts.map((part): CodeViewDiffItem<undefined> | null => {
-    let fileDiff: FileDiffMetadata | undefined;
+  const row = (path: string, part?: Intent['parts'][number]): ChangesRowInput => ({ path, ...(part?.from === undefined ? {} : { from: part.from }), status: 'M', additions: part?.additions ?? null, deletions: part?.deletions ?? null, binary: part?.patch === null });
+  const items = intents.flatMap((intent) => {
+    const heading = syntheticItem(row(intent.title), 'note', intent.id === 0 ? NOT_GROUPED : intent.summary === '' ? ' ' : intent.summary, 1, ++lastVersion);
 
-    try {
-      fileDiff = part.patch === null ? undefined : processFile(part.patch, { isGitDiff: true, cacheKey: `part ${part.path} ${++lastVersion}` });
-    } catch {
-      fileDiff = undefined;
+    if (heading !== null) {
+      kinds.set(heading.fileDiff, { kind: 'intent', path: intent.title, intent });
+      heading.id = intentItemId(intent.id);
     }
 
-    if (fileDiff === undefined) {
-      return syntheticItem(row(part), 'note', part.patch === null ? 'A binary file, or a rename with no changed line.' : "This part's patch could not be read.", 1, ++lastVersion);
-    }
+    return [
+      heading,
+      ...intent.parts.map((part): CodeViewDiffItem<undefined> | null => {
+        let fileDiff: FileDiffMetadata | undefined;
 
-    kinds.set(fileDiff, { kind: 'diff', path: part.path });
-    return { id: part.path, type: 'diff', fileDiff, annotations: [...new Map(part.notes.map((note) => [`${note.side} ${note.line}`, { side: note.side, lineNumber: note.line }])).values()] };
+        try {
+          fileDiff = part.patch === null ? undefined : processFile(part.patch, { isGitDiff: true, cacheKey: `part ${intent.id} ${part.path} ${++lastVersion}` });
+        } catch {
+          fileDiff = undefined;
+        }
+
+        const item = fileDiff === undefined ? syntheticItem(row(part.path, part), 'note', part.patch === null ? 'A binary file, or a rename with no changed line.' : "This part's patch could not be read.", 1, ++lastVersion) : ({ id: '', type: 'diff', fileDiff } as CodeViewDiffItem<undefined>);
+
+        if (fileDiff !== undefined) kinds.set(fileDiff, { kind: 'diff', path: part.path });
+        if (item !== null) item.id = intentItemId(intent.id, part.path);
+        return item;
+      }),
+    ];
   });
-  const noteRow = (path: string, side: string, line: number): HTMLElement | undefined => {
-    const notes = parts.find((part) => part.path === path)?.notes.filter((note) => note.side === side && note.line === line) ?? [];
-
-    if (notes.length === 0) return undefined;
-    const box = document.createElement('div');
-
-    box.className = 'diff-move intent-note';
-
-    for (const note of notes) {
-      const said = mount.note(note, path);
-      const line = document.createElement('div');
-      const link = document.createElement('button');
-
-      link.type = 'button';
-      link.className = 'diff-move-link';
-      link.dataset.action = 'intent-note';
-      link.textContent = said.link;
-      link.addEventListener('click', said.go);
-      line.append(said.text, link);
-      box.append(line);
-    }
-
-    return box;
-  };
   const optionsNow = (): CodeViewOptions<undefined, undefined> =>
     ({
       ...options(host, layout, wrap),
       unsafeCSS: BACKGROUND_CSS + CHANGES_CSS,
-      renderAnnotation: (annotation: { side: 'additions' | 'deletions'; lineNumber: number }, fileDiff: FileDiffMetadata) => noteRow(kinds.get(fileDiff)?.path ?? '', annotation.side, annotation.lineNumber),
-      renderHeaderMetadata: (fileDiff: FileDiffMetadata) => mount.headerMeta?.(kinds.get(fileDiff)?.path ?? '') ?? null,
+      renderHeaderMetadata: (fileDiff: FileDiffMetadata) => {
+        const kind = kinds.get(fileDiff);
+
+        return kind?.kind === 'intent' && (kind.intent.risk === 'high' || kind.intent.risk === 'medium') ? riskBadge(kind.intent.risk) : null;
+      },
       onPostRender: (node: HTMLElement, instance: { fileDiff?: FileDiffMetadata }) => node.setAttribute('data-vc-item', (instance.fileDiff === undefined ? undefined : kinds.get(instance.fileDiff)?.kind) ?? 'diff'),
-      onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }, context: { item: { id: string } }) => mount.onLine?.(context.item.id, props.annotationSide === 'deletions' ? 'old' : 'new', props.lineNumber),
+      onLineNumberClick: (props: { lineNumber: number; annotationSide?: 'deletions' | 'additions' }, context: { item: { fileDiff?: FileDiffMetadata } }) => {
+        const kind = context.item.fileDiff === undefined ? undefined : kinds.get(context.item.fileDiff);
+
+        if (kind?.kind === 'diff') mount.onLine?.(kind.path, props.annotationSide === 'deletions' ? 'old' : 'new', props.lineNumber);
+      },
     }) as unknown as CodeViewOptions<undefined, undefined>;
   const view = new CodeView<undefined, undefined>(optionsNow(), workers());
   const themed = new AbortController();
@@ -836,12 +845,8 @@ export function mountParts(host: HTMLElement, parts: readonly IntentPart[], moun
   view.setItems(items.filter((item): item is CodeViewDiffItem<undefined> => item !== null));
 
   return {
-    select(path, side, start, end) {
-      view.scrollTo({ type: 'line', id: path, lineNumber: start, side, align: 'center', behavior: 'instant' });
-      view.setSelectedLines({ id: path, range: { start, end, side } });
-    },
-    scrollToFile(path) {
-      view.scrollTo({ type: 'item', id: path, align: 'start', behavior: 'instant' });
+    scrollTo(intent, path) {
+      view.scrollTo({ type: 'item', id: intentItemId(intent, path), align: 'start', behavior: 'instant' });
     },
     set(nextLayout, nextWrap) {
       [layout, wrap] = [nextLayout, nextWrap];
@@ -852,4 +857,14 @@ export function mountParts(host: HTMLElement, parts: readonly IntentPart[], moun
       view.cleanUp();
     },
   };
+}
+
+/** A Medium or High intent's badge in its heading, in the warning or error colour. */
+function riskBadge(risk: 'medium' | 'high'): HTMLElement {
+  const badge = document.createElement('span');
+
+  badge.className = `intent-risk ${risk}`;
+  badge.dataset.tip = 'The model rated it';
+  badge.textContent = risk === 'high' ? 'High' : 'Medium';
+  return badge;
 }

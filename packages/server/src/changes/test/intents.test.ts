@@ -123,25 +123,28 @@ describe('message', () => {
 
     expect(JSON.stringify(schema).match(/"C1"/g)).toHaveLength(1);
     expect(schema).toMatchObject({ additionalProperties: false, required: ['intents', 'classes'] });
+    // One intent a class, and a risk with no invariant (operator decision 2026-12-15).
+    expect(JSON.stringify(schema)).not.toMatch(/also|invariant|evidence/);
+    expect(systemPrompt(true)).not.toMatch(/also|invariant|evidence/i);
   });
 });
 
 describe('placeAnswer', () => {
   const CLASSES = { C1: ['h1'], C2: ['h2'], C3: ['h3'] };
 
-  it('drops unknown IDs, duplicates and empty intents, counts the missing, and keeps a Medium or High only with its own evidence', () => {
+  it('drops unknown IDs, duplicates and empty intents, counts the missing, and keeps a risk the schema names', () => {
     const placed = placeAnswer(
       {
         intents: [
-          { id: 1, title: 'Add the (C1) sampler', summary: 'Reads C2 once.', risk: 'high', invariant: 'C1 never blocks', evidence: ['C2', 'C9'] },
-          { id: 2, title: 'Document it', summary: '', risk: 'medium', invariant: 'Docs match', evidence: ['C2', 'C1'] },
-          { id: 3, title: 'Unused', summary: '', risk: 'low', invariant: '', evidence: [] },
+          { id: 1, title: 'Add the (C1) sampler', summary: 'Reads C2 once.', risk: 'high' },
+          { id: 2, title: 'Document it', summary: '', risk: 'severe' },
+          { id: 3, title: 'Unused', summary: '', risk: 'low' },
         ],
         classes: [
-          { class: 'C1', intent: 1, also: 2 },
-          { class: 'C1', intent: 2, also: null },
-          { class: 'C7', intent: 1, also: null },
-          { class: 'C2', intent: 2, also: 2 },
+          { class: 'C1', intent: 1 },
+          { class: 'C1', intent: 2 },
+          { class: 'C7', intent: 1 },
+          { class: 'C2', intent: 2 },
         ],
       },
       CLASSES,
@@ -149,23 +152,26 @@ describe('placeAnswer', () => {
 
     expect(placed.audit).toEqual({ missing: 1, duplicated: 1, invented: 1 });
     expect(placed.intents).toEqual([
-      { id: 1, title: 'Add the sampler', summary: 'Reads once.', risk: null, invariant: 'never blocks', evidence: [] },
-      { id: 2, title: 'Document it', summary: '', risk: 'medium', invariant: 'Docs match', evidence: ['h2'] },
+      { id: 1, title: 'Add the sampler', summary: 'Reads once.', risk: 'high' },
+      { id: 2, title: 'Document it', summary: '', risk: null },
     ]);
     expect([...placed.byHash]).toEqual([
-      ['h1', { intent: 1, also: 2 }],
-      ['h2', { intent: 2, also: null }],
+      ['h1', 1],
+      ['h2', 2],
     ]);
   });
 
-  it('reads an answer that is not one as placing nothing, and drops a link to an intent that holds no class', () => {
+  it('reads an answer that is not one as placing nothing, and an older answer by its intents and classes alone', () => {
     expect(placeAnswer(null, CLASSES)).toMatchObject({ intents: [], audit: { missing: 3, duplicated: 0, invented: 0 } });
-    expect(placeAnswer({ intents: [null, { id: 1, title: 'A', risk: 'low', evidence: [] }, { id: 2, title: 'B' }], classes: [{ class: 'C1', intent: 1, also: 2 }] }, CLASSES).byHash.get('h1')).toEqual({ intent: 1, also: null });
+    // A grouping stored before the invariant and `also` were dropped keeps each class in its intent and its risk.
+    const older = placeAnswer({ intents: [null, { id: 1, title: 'A', risk: 'medium', invariant: 'Holds', evidence: ['C1'] }, { id: 2, title: 'B' }], classes: [{ class: 'C1', intent: 1, also: 2 }] }, CLASSES);
+
+    expect([older.intents, older.byHash.get('h1')]).toEqual([[{ id: 1, title: 'A', summary: '', risk: 'medium' }], 1]);
   });
 });
 
 describe('intentsOf', () => {
-  it("draws a file split between intents as parts that stop short of the other's block, with a note naming it", () => {
+  it("draws a file split between intents as parts, each stopping short of the other's block", () => {
     const files = parseBlocks(PATCH);
 
     classify(files);
@@ -173,13 +179,13 @@ describe('intentsOf', () => {
     const [first, second] = files[0]!.blocks;
     const placed: Placed = {
       intents: [
-        { id: 1, title: 'Read states', summary: '', risk: 'high', invariant: 'No state is wrong', evidence: [first!.hash, second!.hash] },
-        { id: 2, title: 'Colour links', summary: '', risk: 'low', invariant: '', evidence: [] },
+        { id: 1, title: 'Read states', summary: '', risk: 'high' },
+        { id: 2, title: 'Colour links', summary: '', risk: 'low' },
       ],
       byHash: new Map([
-        [first!.hash, { intent: 1, also: 2 }],
-        [second!.hash, { intent: 2, also: null }],
-        [files[1]!.blocks[0]!.hash, { intent: 2, also: null }],
+        [first!.hash, 1],
+        [second!.hash, 2],
+        [files[1]!.blocks[0]!.hash, 2],
       ]),
       audit: { missing: 1, duplicated: 0, invented: 0 },
     };
@@ -188,23 +194,15 @@ describe('intentsOf', () => {
 
     expect(notGrouped).toBe(1);
     expect(ungrouped).toMatchObject({ id: 0, title: 'Not grouped', blocks: 1, parts: [{ path: 'package-lock.json', at: 1, of: 1 }] });
-    expect(read!.evidence).toEqual([{ path: 'a.ts', side: 'additions', start: 4, end: 4 }]);
-    expect(read!.parts).toEqual([
-      {
-        path: 'a.ts',
-        patch: ['diff --git a/a.ts b/a.ts', '--- a/a.ts', '+++ b/a.ts', '@@ -1,5 +1,5 @@', ' l1', ' l2', ' l3', '-old4', '+new4', ' l5', ''].join('\n'),
-        notes: [
-          { kind: 'next', side: 'additions', line: 5, intent: 2, start: 6, end: 6 },
-          { kind: 'also', side: 'additions', line: 4, intent: 2, start: 4, end: 4 },
-        ],
-        additions: 1,
-        deletions: 1,
-        at: 1,
-        of: 2,
-      },
-    ]);
-    expect(colour!.parts[0]).toMatchObject({ path: 'a.ts', patch: expect.stringContaining('@@ -5,5 +5,5 @@\n l5\n-old6\n+new6\n l7\n l8\n l9\n'), notes: [{ kind: 'next', side: 'additions', line: 5, intent: 1, start: 4, end: 4 }], at: 2, of: 2 });
+    expect(read).toEqual({
+      id: 1,
+      title: 'Read states',
+      summary: '',
+      risk: 'high',
+      blocks: 1,
+      parts: [{ path: 'a.ts', patch: ['diff --git a/a.ts b/a.ts', '--- a/a.ts', '+++ b/a.ts', '@@ -1,5 +1,5 @@', ' l1', ' l2', ' l3', '-old4', '+new4', ' l5', ''].join('\n'), additions: 1, deletions: 1, at: 1, of: 2 }],
+    });
+    expect(colour!.parts[0]).toMatchObject({ path: 'a.ts', patch: expect.stringContaining('@@ -5,5 +5,5 @@\n l5\n-old6\n+new6\n l7\n l8\n l9\n'), at: 2, of: 2 });
     expect(colour!.parts[1]).toMatchObject({ path: 'new.ts', patch: expect.stringContaining('new file mode 100644\n--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1,2 @@\n+x = "one"\n+y = 2\n') });
-    expect(colour!.also).toEqual([{ path: 'a.ts', side: 'additions', start: 4, end: 4, intent: 1 }]);
   });
 });

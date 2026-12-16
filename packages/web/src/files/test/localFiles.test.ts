@@ -369,7 +369,7 @@ describe('local file tabs', () => {
   const wraps: boolean[] = [];
   const module: DiffModule = {
     mountDiff: () => null,
-    mountParts: () => {
+    mountIntents: () => {
       throw new Error('No parts here.');
     },
     mountChanges: () => {

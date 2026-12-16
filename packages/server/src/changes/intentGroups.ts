@@ -267,7 +267,7 @@ export class IntentGroups {
       const title = facts.commits.length === 1 ? facts.commits[0]!.slice(facts.commits[0]!.indexOf(' ') + 1) : facts.label;
 
       // No model read it, so it has no risk; it is Not rated.
-      this.deps.store.setGrouping(job.workItemId, worktree, range, { at: this.deps.now(), model: '', prompt: PROMPT_VERSION, classes: hashes, answer: { intents: [{ id: 1, title, summary: '', risk: null, invariant: '', evidence: [] }], classes: [{ class: 'C1', intent: 1, also: null }] } });
+      this.deps.store.setGrouping(job.workItemId, worktree, range, { at: this.deps.now(), model: '', prompt: PROMPT_VERSION, classes: hashes, answer: { intents: [{ id: 1, title, summary: '', risk: null }], classes: [{ class: 'C1', intent: 1 }] } });
       return null;
     }
 

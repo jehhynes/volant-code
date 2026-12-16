@@ -142,7 +142,7 @@ export function repositoryFixtures() {
       host.textContent = 'file';
       return { set: () => {}, update: () => {}, dispose: () => {} };
     },
-    mountParts: () => {
+    mountIntents: () => {
       throw new Error('No parts here.');
     },
     mountChanges: (host, rows, options) => {

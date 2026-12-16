@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CodeViewDiffItem } from '@pierre/diffs';
-import type { IntentNote, IntentPart } from '@volant/shared/routes/changeRoutes';
+import type { Intent, IntentPart } from '@volant/shared/routes/changeRoutes';
 
 /** Every CodeView the viewer makes, with what it was given. */
 const views: FakeView[] = [];
@@ -64,7 +64,7 @@ class FakeView {
 vi.mock('@pierre/diffs', async (original) => ({ ...(await original<typeof import('@pierre/diffs')>()), CodeView: FakeView }));
 vi.mock('@pierre/diffs/worker', () => ({ getOrCreateWorkerPoolSingleton: () => ({}) }));
 
-const { kinds, mountChanges, mountParts, placeholderLines, placeholderPatch, syntheticItem, visibleRange, PLACEHOLDER_MAX_LINES } = await import('../viewer.js');
+const { kinds, mountChanges, mountIntents, placeholderLines, placeholderPatch, syntheticItem, visibleRange, PLACEHOLDER_MAX_LINES } = await import('../viewer.js');
 const { processFile } = await import('@pierre/diffs');
 
 const patch = ['diff --git a/b.ts b/b.ts', 'index 1111111..2222222 100644', '--- a/b.ts', '+++ b/b.ts', '@@ -1,3 +1,3 @@', ' one', '-two', '+TWO', ' three', ''].join('\n');
@@ -431,40 +431,31 @@ describe('mountChanges', () => {
   });
 });
 
-describe('mountParts', () => {
-  const part = (path: string, patch: string | null, notes: IntentNote[] = []): IntentPart => ({ path, patch, additions: 1, deletions: 1, at: 1, of: 3, notes });
-  const notes: IntentNote[] = [
-    { kind: 'next', side: 'additions', line: 3, intent: 2, start: 52, end: 60 },
-    { kind: 'also', side: 'additions', line: 3, intent: 3, start: 2, end: 2 },
-  ];
+describe('mountIntents', () => {
+  const part = (path: string, patch: string | null): IntentPart => ({ path, patch, additions: 1, deletions: 1, at: 1, of: 3 });
+  const intent = (id: number, title: string, risk: Intent['risk'], parts: IntentPart[]): Intent => ({ id, title, summary: `Why ${title}`, risk, blocks: parts.length, parts });
 
-  it("draws each part from its patch alone, a part of a binary file as a note, and its notes as one row under their line, whose links go to the other intent", () => {
-    const go = vi.fn();
-    const metas: string[] = [];
-    const mount = mountParts(document.createElement('div'), [part('b.ts', patch, notes), part('img.png', null)], {
+  it("draws every intent in one view, each heading with its summary and risk before its parts, a binary file's part as a note", () => {
+    const lines: unknown[] = [];
+    const mount = mountIntents(document.createElement('div'), [intent(1, 'Read states', 'high', [part('b.ts', patch), part('img.png', null)]), intent(2, 'Colour links', 'low', [part('b.ts', patch)])], {
       layout: 'stacked',
       wrap: true,
-      headerMeta: (path) => (metas.push(path), null),
-      note: (note) => ({ text: note.kind === 'next' ? 'A change at lines 52–60 is in ' : 'Also serves ', link: `intent ${note.intent}`, go: () => go(note.intent) }),
+      onLine: (...args) => lines.push(args),
     });
     const view = views.at(-1)!;
-    const [diff, binary] = view.items;
+    const [heading, diff, binary, second] = view.items;
+    const meta = (item: CodeViewDiffItem<undefined>) => (view.options['renderHeaderMetadata'] as (fileDiff: unknown) => HTMLElement | null)(item.fileDiff);
 
-    expect(view.items.map((item) => item.id)).toEqual(['b.ts', 'img.png']);
-    expect(diff!.annotations).toEqual([{ side: 'additions', lineNumber: 3 }]);
-    expect(kinds.get(binary!.fileDiff)).toMatchObject({ kind: 'note' });
+    expect(view.items.map((item) => item.id)).toEqual(['intent 1', 'intent 1 b.ts', 'intent 1 img.png', 'intent 2', 'intent 2 b.ts']);
+    expect([heading!.fileDiff.name, kinds.get(heading!.fileDiff)?.kind, kinds.get(binary!.fileDiff)?.kind]).toEqual(['Read states', 'intent', 'note']);
+    expect(heading!.fileDiff.additionLines.join('')).toContain('Why Read states');
+    expect([meta(heading!)?.textContent, meta(second!)]).toEqual(['High', null]);
 
-    const row = (view.options['renderAnnotation'] as (annotation: unknown, fileDiff: unknown) => HTMLElement)({ side: 'additions', lineNumber: 3 }, diff!.fileDiff);
+    (view.options['onLineNumberClick'] as (props: unknown, context: unknown) => void)({ lineNumber: 2 }, { item: diff });
+    expect(lines).toEqual([['b.ts', 'new', 2]]);
 
-    expect(row.textContent).toBe('A change at lines 52–60 is in intent 2Also serves intent 3');
-    row.querySelectorAll('button')[1]!.click();
-    expect(go).toHaveBeenCalledWith(3);
-
-    (view.options['renderHeaderMetadata'] as (fileDiff: unknown) => unknown)(diff!.fileDiff);
-    expect(metas).toEqual(['b.ts']);
-
-    mount.select('b.ts', 'additions', 2, 2);
-    expect(view.selected).toEqual([{ id: 'b.ts', range: { start: 2, end: 2, side: 'additions' } }]);
+    mount.scrollTo(2, 'b.ts');
+    expect(view.scrolls.at(-1)).toMatchObject({ type: 'item', id: 'intent 2 b.ts' });
     mount.dispose();
     expect(view.cleaned).toBe(true);
   });

@@ -2,12 +2,13 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Intent, IntentsView } from '@volant/shared/routes/changeRoutes';
-import { IntentOutline, intentsSlice, ordered } from '../intents.js';
+import type { DiffModule } from '../../diff/types.js';
+import { IntentDiffs, IntentOutline, intentsSlice } from '../intents.js';
 import { TreeHandlersContext } from '../../files/repositoryTree.js';
 import { newChoices } from '../../files/repositoryModel.js';
 import { Store } from '../../shell/store.js';
 
-const intent = (id: number, title: string, risk: Intent['risk'], patch: Partial<Intent> = {}): Intent => ({ id, title, summary: '', risk, invariant: risk === 'high' ? 'Two workers never claim one job' : '', evidence: [], also: [], blocks: 2, parts: [], ...patch });
+const intent = (id: number, title: string, risk: Intent['risk'], patch: Partial<Intent> = {}): Intent => ({ id, title, summary: '', risk, blocks: 2, parts: [], ...patch });
 
 /** An intents slice over `C:/w`'s list (`list`, All changes unless given), whose reads and commands the server answers with `answers`, in turn. */
 function slice(answers: IntentsView[], list: { from: string; to: string } = { from: 'base', to: 'worktree' }) {
@@ -51,28 +52,18 @@ async function outline(intents: ReturnType<typeof slice>['intents'], close = vi.
 
 const text = (selector: string): string => host.querySelector(selector)?.textContent ?? '';
 
-describe('ordered', () => {
-  it('keeps reading order, or puts High, then Medium, then the rest first, each in reading order, with Not grouped first either way', () => {
-    const all = [intent(0, 'Not grouped', null), intent(1, 'Contract', 'low'), intent(2, 'Read', 'medium'), intent(3, 'Poll', 'high'), intent(4, 'Tabs', null), intent(5, 'List', 'high')];
-
-    expect(ordered(all, 'reading').map((one) => one.id)).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(ordered(all, 'risk').map((one) => one.id)).toEqual([0, 3, 5, 2, 1, 4]);
-  });
-});
-
 describe('the intent outline', () => {
-  it('reads nothing while the diffs are grouped by file, and keeps Group by and Order on this device', async () => {
+  it('reads nothing while the diffs are grouped by file, and keeps Group by on this device', async () => {
     const { intents, asked } = slice([{ blocks: 3, grouping: null, running: null, error: null }]);
 
     await intents.read();
     expect(asked).toEqual([]);
 
     intents.groupBy('intent');
-    intents.order('risk');
     await vi.waitFor(() => expect(asked).toHaveLength(1));
     expect(asked[0]!.url).toMatch(/\/intents\?pageKey=k&wt=C%3A%2Fw$/);
-    expect([localStorage.getItem('volant.changesGroupBy'), localStorage.getItem('volant.changesOrder')]).toEqual(['intent', 'risk']);
-    expect(intentsSlice(new Store(), {} as never).get()).toMatchObject({ groupBy: 'intent', order: 'risk' });
+    expect(localStorage.getItem('volant.changesGroupBy')).toBe('intent');
+    expect(intentsSlice(new Store(), {} as never).get()).toMatchObject({ groupBy: 'intent' });
   });
 
   it('says a range is not grouped yet, with Group, and groups it on a press', async () => {
@@ -115,9 +106,9 @@ describe('the intent outline', () => {
     expect(text('.intent-head')).toBe('Could not group: Claude Code is signed out.Retry');
   });
 
-  it("lists Not grouped first, each intent's risk and parts, and shows the intent chosen", async () => {
+  it("lists Not grouped first, each intent's risk and parts, and brings the heading or part chosen to the top", async () => {
     localStorage.setItem('volant.changesGroupBy', 'intent');
-    const parts = [{ path: 'docs/product.md', patch: null, additions: 1, deletions: 0, at: 1, of: 2, notes: [] }, { path: 'src/a.ts', patch: null, additions: 1, deletions: 0, at: 1, of: 1, notes: [] }];
+    const parts = [{ path: 'docs/product.md', patch: null, additions: 1, deletions: 0, at: 1, of: 2 }, { path: 'src/a.ts', patch: null, additions: 1, deletions: 0, at: 1, of: 1 }];
     const grouping = { at: Date.now(), model: 'Sonnet 5.5', notGrouped: 1, intents: [intent(0, 'Not grouped', null, { blocks: 1 }), intent(1, 'Read link states', 'high', { parts }), intent(2, 'Colour links', 'low')] };
     const { intents } = slice([{ blocks: 5, grouping, running: null, error: null }]);
     const close = vi.fn();
@@ -127,11 +118,33 @@ describe('the intent outline', () => {
 
     expect(text('.intent-head')).toBe('Grouped just now with Sonnet 5.5 · 1 high · 1 not groupedRegroup');
     expect([...host.querySelectorAll('.intent-row .tree-label')].map((one) => one.textContent)).toEqual(['Not grouped', 'Read link states', 'Colour links']);
-    expect([...host.querySelectorAll('.intent-risk')].map((one) => [one.textContent, one.getAttribute('data-tip')])).toEqual([['High', 'Try to break: Two workers never claim one job']]);
+    expect([...host.querySelectorAll('.intent-risk')].map((one) => [one.textContent, one.getAttribute('data-tip')])).toEqual([['High', 'The model rated it']]);
     expect([...host.querySelectorAll('[data-action="intent-part"] .tree-sub, [data-action="intent-part"] .tree-description')].map((one) => one.textContent)).toEqual(['1 of 2', 'src']);
 
     await act(async () => host.querySelector<HTMLElement>('[data-action="intent-part"]')!.click());
-    expect(intents.get()).toMatchObject({ shown: 1, jump: { path: 'docs/product.md' } });
+    expect(intents.get().jump).toEqual({ intent: 1, path: 'docs/product.md' });
     expect(close).toHaveBeenCalled();
+
+    await act(async () => host.querySelectorAll<HTMLElement>('[data-action="intent-show"]')[2]!.click());
+    expect(intents.get().jump).toEqual({ intent: 2 });
+  });
+});
+
+describe('the intents page', () => {
+  it('brings a heading or part asked for before the view was drawn to the top once it is', async () => {
+    localStorage.setItem('volant.changesGroupBy', 'intent');
+    const grouping = { at: Date.now(), model: 'Sonnet 5.5', notGrouped: 0, intents: [intent(1, 'Read link states', 'low')] };
+    const { intents } = slice([{ blocks: 2, grouping, running: null, error: null }]);
+    const scrolled: unknown[] = [];
+    let loaded: (module: DiffModule) => void = () => undefined;
+    const loadDiff = () => new Promise<DiffModule>((resolve) => (loaded = resolve));
+
+    await intents.read();
+    await act(async () => render(<IntentDiffs intents={intents} shown={{ layout: 'stacked', wrap: true } as never} loadDiff={loadDiff} onLine={vi.fn()} />, host));
+    await act(async () => intents.show(1, 'src/a.ts'));
+    await act(async () => loaded({ mountIntents: () => ({ scrollTo: (...args: unknown[]) => scrolled.push(args), set: vi.fn(), dispose: vi.fn() }) } as unknown as DiffModule));
+
+    expect(scrolled).toEqual([[1, 'src/a.ts']]);
+    expect(intents.get().jump).toBeNull();
   });
 });

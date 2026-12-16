@@ -1,6 +1,6 @@
 // What the page hands the diff viewer and gets back; shared by the page and the viewer's own bundle.
 
-import type { DiffData, FileData, IntentNote, IntentPart } from '@volant/shared/routes/changeRoutes';
+import type { DiffData, FileData, Intent } from '@volant/shared/routes/changeRoutes';
 
 /** Lines selected in a view: from `start` to `end`, on the new side (`additions`) or the old one (`deletions`) of a diff. */
 export interface LineRange {
@@ -105,21 +105,16 @@ export interface ChangesMount {
   dispose(): void;
 }
 
-export interface PartsMountOptions {
+export interface IntentsMountOptions {
   layout: 'split' | 'stacked';
   wrap: boolean;
-  /** What a part's header shows after its counts. */
-  headerMeta?(path: string): HTMLElement | null;
-  /** A row under a line: the label and what its link does. */
-  note(note: IntentNote, path: string): { text: string; link: string; go(): void };
   onLine?(path: string, side: 'old' | 'new', line: number): void;
 }
 
-/** An intent's file parts drawn in one view, each from its patch alone. */
-export interface PartsMount {
-  /** Brings a part's lines to the top of the view and selects them. */
-  select(path: string, side: 'additions' | 'deletions', start: number, end: number): void;
-  scrollToFile(path: string): void;
+/** A grouping's intents drawn as one scrolling view: each intent's heading, then its file parts, each from its patch alone. */
+export interface IntentsMount {
+  /** Brings an intent's heading, or its part of a file, to the top of the view. */
+  scrollTo(intent: number, path?: string): void;
   set(layout: 'split' | 'stacked', wrap: boolean): void;
   dispose(): void;
 }
@@ -129,5 +124,5 @@ export interface DiffModule {
   mountDiff(host: HTMLElement, data: DiffData, version: string, options: DiffMountOptions): DiffMount | null;
   mountFile(host: HTMLElement, data: FileData, version: string, options: FileMountOptions): FileMount;
   mountChanges(host: HTMLElement, rows: ChangesRowInput[], options: ChangesMountOptions): ChangesMount;
-  mountParts(host: HTMLElement, parts: readonly IntentPart[], options: PartsMountOptions): PartsMount;
+  mountIntents(host: HTMLElement, intents: readonly Intent[], options: IntentsMountOptions): IntentsMount;
 }

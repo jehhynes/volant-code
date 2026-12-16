@@ -365,10 +365,10 @@
 /* REPOSITORIES: the Changes tree's first section, hidden with one worktree. A row is a tree row: the folder name, the amber dot for changes
    the operator has not seen, the branch dim, ahead and behind, then the uncommitted files as a badge, or `session` for the session's own folder.
    The rows share one grid's columns (icon, name, dot, branch, room, ahead and behind, badge), so each column starts at one x on every row whatever
-   the names' widths; the name and branch give way evenly as the tree narrows, the name keeping a few letters. The row's button takes every
+   the names' widths; the name and branch give way evenly as the tree narrows, each keeping a few letters. The row's button takes every
    column up to ahead and behind, so all of it chooses the worktree. A column no row uses is empty, so items space themselves with a
    margin rather than the grid's gap. */
-.repos-section { display: grid; grid-template-columns: auto minmax(min(6em, 35%), max-content) auto minmax(0, max-content) minmax(0, 1fr) auto auto; }
+.repos-section { display: grid; grid-template-columns: auto minmax(min(5em, 30%), max-content) auto minmax(min(3em, 15%), max-content) minmax(0, 1fr) auto auto; }
 /* A row's indent is its one level's, without the tree's 50% cap: a percentage padding counts as none when the subgrid sizes its first column. */
 .tree-item.worktree-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 0; padding-left: calc(var(--vc-row-padding-x) + var(--depth, 0) * var(--vc-space) * 3.5);
   & > .tree-twisty { grid-column: 1; }
@@ -438,8 +438,8 @@
   & + .tree-search { margin-top: calc(var(--vc-space) * 2); }
 }
 :where(html.phone) .tree-scrim { display: block; position: absolute; left: 0; right: 0; bottom: 0; z-index: calc(var(--vc-z-changes-tree) - 1); background: var(--vc-backdrop); }
-/* Grouped by intent (intents.tsx): the outline's head with its action, a Medium or High badge in the warning or error colour, and the heading
-   of the intent the diffs show, which sticks above its file parts. A note under a part's line names another intent and links to it. */
+/* Grouped by intent (intents.tsx): the outline's head with its action, and a Medium or High badge in the warning or error colour, in the outline
+   and in each intent's heading in the diffs. */
 .intent-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-icon) calc(var(--vc-space) * 2); padding: var(--vc-space) calc(var(--vc-space) * 2.5) var(--vc-space) calc(var(--vc-space) * 6); color: var(--vc-muted); font-size: var(--vc-text-secondary);
   & .error { color: var(--vc-failed); }
   & .intent-act { padding: 0 calc(var(--vc-space) * 2); }
@@ -450,18 +450,4 @@
 }
 .intent-row.not-grouped .tree-label { font-style: italic; }
 .intent-row .tree-sub { flex: none; }
-.intent-diffs { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.intent-heading { flex: none; padding: var(--vc-space) calc(var(--vc-space) * 2.5); border-bottom: var(--vc-hairline) solid var(--vc-border); background: var(--vc-content);
-  & .intent-title { display: flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0;
-    & strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    & .intent-risk { margin-left: var(--vc-space); }
-  }
-  & .intent-index { color: var(--vc-muted); font-size: var(--vc-text-secondary); }
-  & p { margin: calc(var(--vc-space) * 0.5) 0 0; font-size: var(--vc-text-secondary); }
-  & .intent-by, & .intent-also { color: var(--vc-muted); }
-  & .diff-move-link { margin-right: calc(var(--vc-space) * 2); padding: 0; border: none; background: none; color: var(--vc-link); font: inherit; cursor: pointer;
-    @media (hover: hover) { &:hover { text-decoration: underline; } }
-  }
-}
 .intent-parts { flex: 1; min-height: 0; }
-.diff-move.intent-note { flex-direction: column; align-items: flex-start; }

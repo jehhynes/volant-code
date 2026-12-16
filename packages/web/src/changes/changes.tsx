@@ -123,9 +123,8 @@ export interface ChangesBarHandlers {
   compareFromHead(): void;
   /** The view's base chosen in the range menu, by its full ref or as typed; null for the repository's. */
   setBase(base: string | null): void;
-  /** Group by Files or Intent, Order by reading order or risk, and Group or Regroup; absent where changes are not grouped, as in the browser. */
+  /** Group by Files or Intent, and Group or Regroup; absent where changes are not grouped: another range than All changes, or the browser. */
   groupBy?(choice: 'files' | 'intent'): void;
-  order?(choice: 'reading' | 'risk'): void;
   group?(): void;
 }
 
@@ -368,8 +367,8 @@ export interface BarTree {
   layout: 'auto' | 'split' | 'stacked';
   /** Commits show their committer dates rather than their author dates. */
   useCommitterDate?: boolean;
-  /** This device's Group by and Order, and the range's grouping: stored (`ready`) or on its way; absent where changes are not grouped. */
-  intents?: { groupBy: 'files' | 'intent'; order: 'reading' | 'risk'; ready: boolean; running: boolean };
+  /** This device's Group by, and All changes' grouping: stored (`ready`) or on its way; absent where changes are not grouped. */
+  intents?: { groupBy: 'files' | 'intent'; ready: boolean; running: boolean };
 }
 
 /** The Compare picker under the bar: every other commit and base of the branch, filtered as typed; choosing one shows the changes between them. */
@@ -435,7 +434,7 @@ function CompareMenu({ query, label, points, goTo }: { query: string; label: str
   );
 }
 
-/** View options' Group by: Files or Intent, and while Intent, Order and Group or Regroup, which a stored grouping marks Ready. */
+/** View options' Group by: Files or Intent, and while Intent, Group or Regroup, which a stored grouping marks Ready. */
 function GroupBy({ intents, close }: { intents: NonNullable<BarTree['intents']>; close: () => void }): VNode {
   const handlers = ChangesBarHandlersContext.use();
   const radio = (action: string, checked: boolean, label: string, onClick: () => void, note?: string) => <MenuRow check="radio" checked={checked} action={action} label={label} note={note} onClick={onClick} />;
@@ -446,14 +445,7 @@ function GroupBy({ intents, close }: { intents: NonNullable<BarTree['intents']>;
       <div class="menu-heading">Group by</div>
       {radio('changes-group-files', !intent, 'Files', () => handlers.groupBy?.('files'))}
       {radio('changes-group-intent', intent, 'Intent', () => handlers.groupBy?.('intent'), intents.running ? 'Grouping…' : intents.ready ? 'Ready' : undefined)}
-      {intent ? (
-        <>
-          <div class="menu-heading">Order</div>
-          {radio('changes-order-reading', intents.order === 'reading', 'Reading order', () => handlers.order?.('reading'))}
-          {radio('changes-order-risk', intents.order === 'risk', 'Risk', () => handlers.order?.('risk'))}
-          <MenuRow action="changes-group" icon="sparkle" disabled={intents.running} label={intents.ready ? 'Regroup' : 'Group'} title={intents.ready ? 'A new grouping may differ from this one' : "Groups the changes by intent with Settings › Triage's model"} onClick={() => (close(), handlers.group?.())} />
-        </>
-      ) : null}
+      {intent ? <MenuRow action="changes-group" icon="sparkle" disabled={intents.running} label={intents.ready ? 'Regroup' : 'Group'} title={intents.ready ? 'A new grouping may differ from this one' : "Groups the changes by intent with Settings › Triage's model"} onClick={() => (close(), handlers.group?.())} /> : null}
     </>
   );
 }
