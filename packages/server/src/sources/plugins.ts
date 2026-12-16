@@ -227,11 +227,14 @@ export const MANIFEST = 'volant-plugin.json';
 /** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
 const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'description', 'server', 'page', 'fields', 'app', 'defaultOn'];
 
+/** The keys earlier Volant Codes read and this one ignores, which a plugin should drop rather than wait for an update. */
+const DROPPED_KEYS: readonly string[] = ['protocol', 'ui', 'routes'];
+
 /** A warning for each key of `manifest` this Volant Code does not read. */
 export function unknownManifestKeys(manifest: object): string[] {
   return Object.keys(manifest)
     .filter((key) => !MANIFEST_KEYS.includes(key))
-    .map((key) => `${MANIFEST} has ${key}, which this Volant Code does not know; update Volant Code.`);
+    .map((key) => (DROPPED_KEYS.includes(key) ? `${MANIFEST} has ${key}, which Volant Code no longer reads; remove it.` : `${MANIFEST} has ${key}, which this Volant Code does not know; update Volant Code.`));
 }
 
 /** Whether `path`, relative to a plugin's folder, stays inside `folder`, also relative to it. */

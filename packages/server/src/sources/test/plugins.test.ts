@@ -235,6 +235,13 @@ describe('PluginRegistry', () => {
     expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has hooks, which this Volant Code does not know; update Volant Code.']]);
   });
 
+  it('asks a plugin to remove a manifest key earlier Volant Codes read, rather than to update Volant Code', async () => {
+    const registry = new PluginRegistry(temp.home, async () => ({ default: {} }));
+    const set = await registry.use([{ ...writePlugin('forum', '', { protocol: 1 }), off: true }]);
+
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: volant-plugin.json has protocol, which Volant Code no longer reads; remove it.']]);
+  });
+
   it('refuses a plugin whose server module file is missing', async () => {
     const entry = writePlugin('forum', null, { server: 'dist/index.mjs' });
     const set = await new PluginRegistry(temp.home).use([entry]);
