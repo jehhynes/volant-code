@@ -123,14 +123,14 @@ describe('the load meter', () => {
     const rows = open(2);
 
     expect(dials().map((one) => one.classList.contains('active'))).toEqual([false, false, true, false, false]);
-    expect(rows.map((row) => [row.querySelector('.load-row-name')?.textContent, row.querySelector('.load-level')?.textContent ?? null, row.classList.contains('busiest'), row.disabled, row.querySelector('.load-row-why')?.textContent ?? null])).toEqual([
-      ['atlas', null, false, false, null],
-      ['ci-runner', 'High', false, false, null],
-      ['forge', 'Busy', false, false, null],
-      ['hearth', null, false, true, 'Not reached'],
-      ['kestrel', 'High', true, false, null],
-      ['nimbus', null, false, false, null],
-      ['orbit', null, false, false, 'Load not reported: orbit runs an older Volant Code. Update Volant Code on orbit.'],
+    expect(rows.map((row) => [row.querySelector('.load-row-name')?.textContent, row.disabled, row.querySelector('.load-row-why')?.textContent ?? null])).toEqual([
+      ['atlas', false, null],
+      ['ci-runner', false, null],
+      ['forge', false, null],
+      ['hearth', true, 'Not reached'],
+      ['kestrel', false, null],
+      ['nimbus', false, null],
+      ['orbit', false, 'Load not reported: orbit runs an older Volant Code. Update Volant Code on orbit.'],
     ]);
     // This computer is marked; kestrel's measures say its values, its CPU in the error colour, and Volant Code's own memory.
     expect(rows[0]!.querySelector('.load-row-this')?.textContent).toBe('This computer');

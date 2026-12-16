@@ -115,16 +115,6 @@ function Sparkline({ load }: { load: EnvironmentLoad }): VNode {
   );
 }
 
-/** A level's words with its icon; nothing while normal. */
-function LevelChip({ level }: { level: Level }): VNode | null {
-  return level === 'normal' ? null : (
-    <span class={`load-level ${level}`}>
-      <span class={`codicon codicon-${LEVEL_ICON[level]}`} aria-hidden="true"></span>
-      {LEVEL_WORD[level]}
-    </span>
-  );
-}
-
 /** A value in its level's colour, after its level's icon. */
 function Value({ level, text }: { level: Level; text: string }): VNode {
   return (
@@ -226,17 +216,14 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
   /** A dial's tooltip: the level and values of each environment it stands for, or why it has none. */
   const tip = (shown: readonly LoadRow[]): string => shown.map((row) => `${row.name}: ${rowText(row)}`).join('\n');
 
-  /** The card: a row per environment, each opening Server on it; the busiest one while Busy or High stands out. */
+  /** The card: a row per environment, each opening Server on it; a Busy or High one says so in its level and values, no row shaded (operator decision 2026-12-15). */
   const Card = ({ shown, close }: { shown: readonly LoadRow[]; close(refocus?: boolean): void }): VNode => {
-    const top = busiest(shown);
-
     return (
       <div class="menu glass load-card placed-in-box" role="menu" aria-label="Load">
         <div class="load-card-head">
           Load
         </div>
         {shown.map((row) => {
-          const level = row.load === null ? 'normal' : loadLevel(row.load);
           const reason = why(row);
 
           return (
@@ -244,7 +231,7 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
               type="button"
               key={row.address}
               role="menuitem"
-              class={`load-row${row === top && level !== 'normal' ? ' busiest' : ''}`}
+              class="load-row"
               data-action="load-open-server"
               data-value={row.address}
               data-state={row.state}
@@ -259,7 +246,6 @@ export function loadMeter(store: Store, deps: LoadMeterDeps) {
                 <MachineIcon icon={row.icon} />
                 <span class="load-row-name">{row.name}</span>
                 {row.local ? <span class="load-row-this">This computer</span> : null}
-                <LevelChip level={level} />
                 {row.state === 'off' ? null : (
                   <span class="load-row-go">
                     Server<span class="codicon codicon-chevron-right" aria-hidden="true"></span>

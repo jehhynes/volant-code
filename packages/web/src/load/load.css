@@ -1,5 +1,5 @@
 /* The load meter (loadMeter.tsx): the icon strip's dials with their environments' icons, the card they open, Server's load line and its picker's
-   notes. Grey while below Busy; Busy takes the status amber and High the status red, and the card and the line say the level in words. */
+   notes. Grey while below Busy; Busy takes the status amber and High the status red, and the card and the line mark a value at that level with its icon. */
 .load-anchor { position: relative; display: flex; flex: none; }
 .load-meter > .load-dial { width: 22px; height: 22px; overflow: visible; }
 .load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
@@ -25,7 +25,6 @@
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-hover); } }
   &:focus-visible { outline: 1px solid var(--vc-focus-border, var(--vc-selected)); outline-offset: -1px; }
   &:disabled { cursor: default; }
-  &.busiest { background: var(--vc-menu-selection); }
 }
 .load-row-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0; font-weight: var(--vc-weight-strong);
   & > .machine-icon { width: var(--vc-icon); height: var(--vc-icon); font-size: var(--vc-icon); }
@@ -36,11 +35,6 @@
   & > .codicon { font-size: var(--vc-text-secondary); }
 }
 .load-row-why { display: block; margin-top: var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
-.load-level { flex: none; display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 0.75); padding: 0 calc(var(--vc-space) * 1.5) 0 var(--vc-space); border-radius: var(--vc-radius-pill); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); line-height: calc(var(--vc-font-size) * 16 / 13);
-  & > .codicon { font-size: var(--vc-text-caption); }
-  &.busy { color: var(--vc-warning); background: color-mix(in srgb, var(--vc-status-warning) 16%, transparent); }
-  &.high { color: var(--vc-error); background: color-mix(in srgb, var(--vc-status-error) 16%, transparent); }
-}
 
 /* CPU and RAM, each a row of key, picture and value, then Volant Code's own memory. */
 .load-measures { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 2); margin-top: calc(var(--vc-space) * 1.25); font-size: var(--vc-text-secondary); font-weight: normal; }
