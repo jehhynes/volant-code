@@ -241,6 +241,49 @@ export const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX sessionCredentialsHash ON sessionCredentials (hash);
   CREATE INDEX sessionCredentialsPending ON sessionCredentials (pendingHash);`,
+  // 140: a child session, which another session of the work item started, names its parent. A CHECK constraint cannot be altered, so the
+  // table is rebuilt; the migrations run with foreign keys off, so dropping the old table deletes no row that references a session.
+  `CREATE TABLE sessionsNext (
+    id TEXT PRIMARY KEY,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task', 'child')),
+    harness TEXT NOT NULL,
+    nativeSessionId TEXT,
+    shortId TEXT,
+    cwd TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('starting', 'running', 'waiting', 'idle', 'failed', 'ended')),
+    stateAt INTEGER NOT NULL,
+    stateDetail TEXT,
+    outcome TEXT CHECK (outcome IN ('done', 'failed', 'stopped', 'opened')),
+    outcomeDetail TEXT,
+    startedAt INTEGER NOT NULL,
+    endedAt INTEGER,
+    released INTEGER NOT NULL,
+    reports TEXT NOT NULL DEFAULT 'stage,worktree,done,approval,link',
+    releasing INTEGER NOT NULL DEFAULT 0,
+    question TEXT,
+    retiredIds TEXT NOT NULL DEFAULT '',
+    launchId TEXT,
+    lastTree TEXT,
+    promptless INTEGER NOT NULL DEFAULT 0,
+    rateLimit TEXT,
+    turnAt INTEGER,
+    harnessRecord TEXT,
+    currentAt INTEGER NOT NULL DEFAULT 0,
+    currents TEXT NOT NULL DEFAULT '[]',
+    requested TEXT,
+    launched TEXT,
+    effort TEXT,
+    speed TEXT,
+    parentId TEXT REFERENCES sessionsNext(id) ON DELETE CASCADE,
+    CHECK ((kind = 'child') = (parentId IS NOT NULL))
+  );
+  INSERT INTO sessionsNext (id, workItemId, kind, harness, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail, startedAt, endedAt, released, reports, releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, harnessRecord, currentAt, currents, requested, launched, effort, speed)
+    SELECT id, workItemId, kind, harness, nativeSessionId, shortId, cwd, state, stateAt, stateDetail, outcome, outcomeDetail, startedAt, endedAt, released, reports, releasing, question, retiredIds, launchId, lastTree, promptless, rateLimit, turnAt, harnessRecord, currentAt, currents, requested, launched, effort, speed FROM sessions;
+  DROP TABLE sessions;
+  ALTER TABLE sessionsNext RENAME TO sessions;
+  CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
+  CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -433,7 +476,7 @@ export const SCHEMA = `
   CREATE TABLE sessions (
     id TEXT PRIMARY KEY,
     workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task')),
+    kind TEXT NOT NULL CHECK (kind IN ('setup', 'task', 'child')),
     harness TEXT NOT NULL,
     nativeSessionId TEXT,
     shortId TEXT,
@@ -461,7 +504,9 @@ export const SCHEMA = `
     requested TEXT,
     launched TEXT,
     effort TEXT,
-    speed TEXT
+    speed TEXT,
+    parentId TEXT REFERENCES sessions(id) ON DELETE CASCADE,
+    CHECK ((kind = 'child') = (parentId IS NOT NULL))
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);
   CREATE INDEX sessionsByNativeId ON sessions (nativeSessionId);

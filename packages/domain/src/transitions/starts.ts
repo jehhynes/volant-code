@@ -14,7 +14,7 @@ import type { Settings } from '../settings/settings.js';
 export const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running', 'waiting'];
 
 /** A session that has not ended, with its work item and ticket as the queue reads them. */
-export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'harness' | 'rateLimit'> & {
+export type LiveSession = Pick<Session, 'id' | 'kind' | 'shortId' | 'state' | 'harness' | 'rateLimit'> & {
   item: Pick<WorkItem, 'id' | 'ticketId' | 'status' | 'playbook' | 'interactive'> & {
     /** The work item's latest session. */
     latest: Pick<Session, 'id' | 'state' | 'outcome' | 'stateDetail'>;
@@ -88,8 +88,9 @@ export function queueWaits({ concurrency, playbooks, live, harnessWaits }: Queue
     }
   }
 
-  // Only the work item's own earlier session holds it: both work in one worktree. Another work item's session of the ticket does not.
-  for (const session of live.filter((entry) => entry.item.id === item.id && TURN_IN_PROGRESS.includes(entry.state))) {
+  // Only the work item's own earlier session holds it: both work in one worktree. Another work item's session of the ticket does not, nor a
+  // child session, which runs beside its parent's turns.
+  for (const session of live.filter((entry) => entry.item.id === item.id && entry.kind !== 'child' && TURN_IN_PROGRESS.includes(entry.state))) {
     waits.push({ kind: 'session', sessionId: session.id, shortId: session.shortId });
   }
 

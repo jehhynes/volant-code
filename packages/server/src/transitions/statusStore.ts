@@ -133,7 +133,8 @@ export function release(store: Pick<StatusStore, 'sessions'>, context: StatusCon
 
 /**
  * A session whose turn has ended is released when it is a setup session, its work item is done, or a newer session of its work item has started.
- * Its harness decides when the release ends it: a Codex thread at once, a held Claude session once it is idle past the limit.
+ * A child session is never current, and stays held until its work item is done or its harness's idle release. Its harness decides when the
+ * release ends it: a Codex thread at once, a held Claude session once it is idle past the limit.
  */
 export function endHeld(store: StatusStore, context: StatusContext, session: Session): void {
   const item = store.work.workItem(session.workItemId);
@@ -142,8 +143,10 @@ export function endHeld(store: StatusStore, context: StatusContext, session: Ses
     return;
   }
 
+  const replaced = session.kind !== 'child' && store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id;
+
   // Nothing continues a limited session of a done work item or one a newer session replaced, so its wait ends.
-  if (session.rateLimit != null && (item.status === 'done' || store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id)) {
+  if (session.rateLimit != null && (item.status === 'done' || replaced)) {
     store.sessions.updateSession(session.id, { rateLimit: null });
     session = { ...session, rateLimit: null };
   }
@@ -152,7 +155,7 @@ export function endHeld(store: StatusStore, context: StatusContext, session: Ses
     return;
   }
 
-  if (session.kind === 'setup' || item.status === 'done' || store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id) {
+  if (session.kind === 'setup' || item.status === 'done' || replaced) {
     release(store, context, session);
   }
 }

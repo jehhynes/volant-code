@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ownersSql, storeOwners } from './owners.js';
 import { Store } from '../store.js';
 import { RECORDED_SCHEMA } from './recordedSchema.js';
-import { MIGRATIONS, SCHEMA_VERSION } from '../schema.js';
+import { FIRST_VERSION, MIGRATIONS, SCHEMA_VERSION } from '../schema.js';
 import { RECENT_FOLDER_COUNT } from '../pageState.js';
 import type { SessionKind, SessionOutcome, SessionState, WorkItemStatus } from '../../../../domain/src/model.js';
 import { migrated } from './migrated.js';
@@ -578,6 +578,35 @@ describe('Store', () => {
     after.close();
   });
 
+  it('migrates a database at version 139 to 140, keeping every session and the rows that reference one, and takes a child session that names its parent', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 139, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 139 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'adhoc', 'k', 't', '', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, reports, launchId, currentAt, currents, launched)
+        VALUES ('s1', 1, 'task', 'claude', 'n1', 'abc', 'C:/r', 'running', 1, 1, 0, 'done', 'l1', 1, '[1]', 'opus');
+      INSERT INTO sessionCredentials (sessionId, hash, launchId) VALUES ('s1', 'h', 'l1');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', parentId: null, nativeSessionId: 'n1', shortId: 'abc', state: 'running', reports: ['done'], launchId: 'l1', currents: [1], launched: 'opus' });
+    store.close();
+
+    const after = new DatabaseSync(path);
+    expect(after.prepare('SELECT sessionId, hash FROM sessionCredentials').all()).toEqual([{ sessionId: 's1', hash: 'h' }]);
+    after.exec('PRAGMA foreign_keys = ON;');
+    after.exec("INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, parentId) VALUES ('c1', 1, 'child', 'codex', 'C:/r', 'starting', 2, 2, 0, 's1')");
+    // A child's parent is a session, and the child goes with it.
+    expect(() => after.exec("INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released, parentId) VALUES ('c2', 1, 'child', 'codex', 'C:/r', 'starting', 2, 2, 0, 'gone')")).toThrow(/FOREIGN KEY constraint failed/);
+    after.exec("DELETE FROM sessions WHERE id = 's1'");
+    expect(after.prepare('SELECT COUNT(*) AS rows FROM sessions').get()).toEqual({ rows: 0 });
+    after.close();
+  });
+
   it('opens a database at the current version as it is', () => {
     const path = join(dir, 'volant.db');
 
@@ -611,7 +640,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 139. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 140. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -627,8 +656,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 139. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [140, 'The database is schema version 140, and this build needs version 139. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 140. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [141, 'The database is schema version 141, and this build needs version 140. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -650,17 +679,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 139\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 140\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-139 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-140 database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 139, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, 140, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.
@@ -708,11 +737,16 @@ describe('Store', () => {
       expect(() => db.exec("UPDATE workItems SET status = 'paused' WHERE id = 2")).toThrow(/CHECK constraint failed: status IN/);
       expect(() => db.exec("UPDATE sessions SET state = 'paused' WHERE id = 's2'")).toThrow(/CHECK constraint failed: state IN/);
       expect(() => db.exec("INSERT INTO workItems (ticketId, status, createdAt) VALUES (2, 'Running', 1)")).toThrow(/CHECK constraint failed: status IN/);
-      const kinds = { setup: true, task: true } satisfies Record<SessionKind, true>;
+      const kinds = { setup: true, task: true } satisfies Record<Exclude<SessionKind, 'child'>, true>;
       const outcomes = { done: true, failed: true, stopped: true, opened: true } satisfies Record<SessionOutcome, true>;
       for (const kind of Object.keys(kinds)) {
         db.prepare("UPDATE sessions SET kind = ? WHERE id = 's2'").run(kind);
       }
+      // A child session names its parent, and only a child does.
+      expect(() => db.exec("UPDATE sessions SET kind = 'child' WHERE id = 's2'")).toThrow(/CHECK constraint failed/);
+      expect(() => db.exec("UPDATE sessions SET parentId = 's1' WHERE id = 's2'")).toThrow(/CHECK constraint failed/);
+      db.exec("UPDATE sessions SET kind = 'child', parentId = 's1' WHERE id = 's2'");
+      db.exec("UPDATE sessions SET kind = 'task', parentId = NULL WHERE id = 's2'");
       for (const outcome of [...Object.keys(outcomes), null]) {
         db.prepare("UPDATE sessions SET outcome = ? WHERE id = 's2'").run(outcome);
       }

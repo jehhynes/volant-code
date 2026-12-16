@@ -110,14 +110,22 @@ export class SchemaVersionRefused extends Error {
 
 /**
  * Runs the migrations from `version` to `SCHEMA_VERSION`, each in its own transaction, so a failed one leaves the database at the version before it.
+ * They run with foreign keys off, so a migration that rebuilds a table deletes no row that references it; each commits only with no broken reference.
  * The one that adds `tickets.project` stamps the stored tickets with `project`, and refuses to leave any without one.
  */
 function migrate(db: DatabaseSync, version: number, project: string | undefined): void {
+  // Foreign keys can be switched only outside a transaction.
+  db.exec('PRAGMA foreign_keys = OFF;');
+
   for (let next = version + 1; next <= SCHEMA_VERSION; next++) {
     db.exec('BEGIN');
 
     try {
       db.exec(`${MIGRATIONS[next - FIRST_VERSION - 1]!} PRAGMA user_version = ${next};`);
+
+      if (db.prepare('PRAGMA foreign_key_check').get() !== undefined) {
+        throw new Error(`Migration ${next} left a row that references a missing one.`);
+      }
 
       if (next === TICKET_PROJECT_VERSION) {
         if (project !== undefined) {
@@ -133,6 +141,8 @@ function migrate(db: DatabaseSync, version: number, project: string | undefined)
       throw error;
     }
   }
+
+  db.exec('PRAGMA foreign_keys = ON;');
 }
 
 /** All database access. The server is the only process that opens the database. */

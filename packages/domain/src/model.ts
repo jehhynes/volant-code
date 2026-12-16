@@ -8,7 +8,8 @@ export type { SessionMode };
 /** Work item statuses. */
 export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';
 
-export type SessionKind = 'setup' | 'task';
+/** `child`: a session another session of the work item started (`Session.parentId`); it is never the work item's current session. */
+export type SessionKind = 'setup' | 'task' | 'child';
 
 /** Observed session state. */
 export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'failed' | 'ended';
@@ -290,6 +291,8 @@ export interface Session {
    * The store sets it at insert when absent.
    */
   currents?: readonly number[];
+  /** The session that started this child session; null or absent for any other kind. */
+  parentId?: string | null;
 }
 
 /** A session's record that only its harness writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */

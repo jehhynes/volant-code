@@ -41,6 +41,7 @@ const SESSION_ROW = {
   harnessRecord: '{"version":1,"data":{"codeMode":true}}',
   currentAt: 10,
   currents: '[10, 300]',
+  parentId: null,
 };
 
 const NEW_SESSION: Session = {
@@ -84,6 +85,7 @@ describe('decodeSession', () => {
       lastTree: [{ pid: 40, created: '2026-11-01T10:00:00Z' }],
       rateLimit: LIMIT,
       currents: [10, 300],
+      parentId: null,
     });
     expect(() => decodeSession({ ...SESSION_ROW, currents: '["300"]' })).toThrow("A sessions row's currents");
     expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null, harnessRecord: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null, harnessRecord: null });
@@ -157,6 +159,7 @@ describe('SessionQueries', () => {
       // Current from its start until a reply picks it.
       currentAt: 10,
       currents: [10],
+      parentId: null,
     });
     expect(sessions.session('s9')).toBeNull();
     expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s1', 's3']);

@@ -16,6 +16,7 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
 
   return {
     id,
+    kind: 'task',
     shortId: `${id}-short`,
     state,
     harness: change.harness ?? 'acme',

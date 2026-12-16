@@ -397,7 +397,8 @@ export interface PickSessionRecords {
 }
 
 /**
- * What a reply in an earlier session writes: the session's `currentAt`, and the sessions for History; null when it is current already. `run`:
+ * What a reply in an earlier session writes: the session's `currentAt`, and the sessions for History; null when it is current already or a
+ * child session. `run`:
  * the session is in a turn, so the work item runs again, as when its turn started, holding its approval (`pending`) while it awaits one.
  * `settle`: the work item runs for the session it replaces while the picked one's turn has ended, so it settles as at the picked one's turn end.
  */
@@ -426,7 +427,8 @@ export function pickSession({ item, sessions, approval, refusesMessages }: PickS
 
   const current = sessions.at(-1)!;
 
-  if (current.id === session.id) {
+  // A reply in a child session goes to it and leaves its parent current.
+  if (current.id === session.id || session.kind === 'child') {
     return { changes: null };
   }
 

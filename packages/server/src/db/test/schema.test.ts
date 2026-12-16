@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 139]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 140]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -74,7 +74,7 @@ describe('the current schema', () => {
     ['a column removed', 'blockers TEXT NOT NULL DEFAULT \'[]\',', ''],
     ['a type changed', 'lastPolledAt INTEGER,', 'lastPolledAt TEXT,'],
     ['a default changed', "state TEXT NOT NULL DEFAULT 'none'", "state TEXT NOT NULL DEFAULT 'kept'"],
-    ['a check dropped', " CHECK (kind IN ('setup', 'task'))", ''],
+    ['a check dropped', " CHECK (kind IN ('setup', 'task', 'child'))", ''],
     ['a cascade dropped', 'sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE', 'sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id)'],
     ['an index dropped', 'CREATE INDEX ticketsByPool ON tickets (pool);', ''],
     ['a uniqueness dropped', ',\n    UNIQUE (ticketId, target)', ''],

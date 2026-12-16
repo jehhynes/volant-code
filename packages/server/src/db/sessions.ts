@@ -42,7 +42,7 @@ function isLimit(value: unknown): value is SessionLimit {
 const SESSION: Columns<Session> = {
   id: text,
   workItemId: number,
-  kind: oneOf<SessionKind>({ setup: true, task: true }),
+  kind: oneOf<SessionKind>({ setup: true, task: true, child: true }),
   // A harness ID, which the harness registry resolves; an unregistered one still reads, so it is not checked here.
   harness: text,
   nativeSessionId: optionalText,
@@ -72,7 +72,11 @@ const SESSION: Columns<Session> = {
   rateLimit: optional(json(isLimit, 'a JSON limit')),
   currentAt: number,
   currents: json((value): value is number[] => Array.isArray(value) && value.every((one) => typeof one === 'number'), 'a JSON list of times'),
+  parentId: optionalText,
 };
+
+/** A work item's sessions in the order every reader takes: its child sessions first, as none is ever current, then by when each became current. */
+const CURRENT_ORDER = "kind = 'child' DESC, currentAt, rowid";
 
 /** Reads a `sessions` row; throws naming the column when the row does not hold a session. */
 export function decodeSession(row: StoredRow): Session {
@@ -105,7 +109,7 @@ export class SessionQueries {
     this.#session = db.prepare('SELECT * FROM sessions WHERE id = ?');
     this.#sessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
     this.#harnessSessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? AND harness = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
-    this.#sessionsFor = db.prepare('SELECT * FROM sessions WHERE workItemId = ? ORDER BY currentAt, rowid');
+    this.#sessionsFor = db.prepare(`SELECT * FROM sessions WHERE workItemId = ? ORDER BY ${CURRENT_ORDER}`);
     this.#activeSessions = db.prepare("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
     this.#startedSessions = db.prepare('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
     this.#nativeSessionIds = db.prepare('SELECT nativeSessionId, retiredIds FROM sessions');
@@ -155,9 +159,9 @@ export class SessionQueries {
     return row === undefined ? null : decodeSession(row);
   }
 
-  /** The sessions of `workItemIds`, each work item's current session last (by `currentAt`), in one read. */
+  /** The sessions of `workItemIds`, each work item's current session last (`CURRENT_ORDER`), in one read. */
   sessionsAmong(workItemIds: readonly number[]): Session[] {
-    return this.#statements.among('sessions', 'workItemId', workItemIds, 'currentAt, rowid').map(decodeSession);
+    return this.#statements.among('sessions', 'workItemId', workItemIds, CURRENT_ORDER).map(decodeSession);
   }
 
   /** Which of `workItemIds` started a session: one that has a short ID, which a failed launch lacks. */
@@ -165,7 +169,10 @@ export class SessionQueries {
     return new Set(this.#statements.prepared('SELECT DISTINCT workItemId FROM sessions WHERE shortId IS NOT NULL AND workItemId IN (SELECT value FROM json_each(?))').all(JSON.stringify(workItemIds)).map((row) => Number(row['workItemId'])));
   }
 
-  /** The work item's sessions by when each became current, so the current one is last: by start, unless a reply picked an earlier one. */
+  /**
+   * The work item's sessions with the current one last (`CURRENT_ORDER`): its child sessions, then the others by when each became current, by
+   * start unless a reply picked an earlier one.
+   */
   sessionsFor(workItemId: number): Session[] {
     return this.#sessionsFor.all(workItemId).map(decodeSession);
   }

@@ -9,7 +9,7 @@ import { migrated } from './migrated.js';
 /** The tables whose rows a work item owns, each with the table its rows go with through a foreign key. */
 const OWNED: Record<string, string[]> = {
   triages: ['workItems'],
-  sessions: ['workItems'],
+  sessions: ['sessions', 'workItems'],
   comments: ['workItems'],
   approvals: ['workItems'],
   messages: ['sessions'],

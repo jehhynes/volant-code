@@ -66,10 +66,10 @@ export const RELOAD_TO_ANSWER = 'Reload the page to answer.';
 const OLDER_PAGE_DETAILS = { model: null, effort: null, usageNote: '' };
 export const HELD_RETRY_MS = 1_000;
 
-/** How a session shows in a window's Conversation view: the page's view of it, with its harness typed, and whether it is a setup session or a task's. */
+/** How a session shows in a window's Conversation view: the page's view of it, with its harness typed, and its kind. */
 export interface SessionView extends Omit<PageSessionView, 'harness'> {
   harness?: Harness;
-  kind: 'setup' | 'task';
+  kind: Session['kind'];
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
@@ -118,7 +118,7 @@ const NEVER_STARTED = 'The session never started.';
 export const SWITCH_RELAUNCHED = 'The session was relaunched meanwhile; check its model and switch again.';
 
 function sessionType(kind: Session['kind'], interactive: boolean): string {
-  return kind === 'setup' ? 'Worktree setup session' : interactive ? 'Interactive session' : 'Task session';
+  return kind === 'setup' ? 'Worktree setup session' : kind === 'child' ? 'Child session' : interactive ? 'Interactive session' : 'Task session';
 }
 
 /** `session` as the page's composer and dropdown show it, from `shown`, its harness's view of it. */
