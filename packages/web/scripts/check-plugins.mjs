@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { isolatedHarnesses } from '../../../tools/isolated-harnesses.mjs';
 import { extensionChromium } from './extension-chromium.mjs';
 
 const repo = resolve(import.meta.dirname, '../../..');
@@ -31,13 +32,14 @@ const root = mkdtempSync(join(tmpdir(), 'volant-plugins-'));
 const home = join(root, 'home');
 const config = join(root, 'config');
 const port = await freePort();
-const env = { ...process.env, CLAUDE_CONFIG_DIR: join(root, 'claude'), CODEX_HOME: join(root, 'codex') };
+const env = { ...process.env, ...isolatedHarnesses(home) };
 const cli = (...args) => spawnSync(process.execPath, [bundle, ...args, `--home=${home}`], { env, encoding: 'utf8' });
 
 mkdirSync(config, { recursive: true });
 cpSync(fixture, join(home, 'plugins', 'week-log'), { recursive: true });
-// The harnesses are off, so the server starts no agent program.
-writeFileSync(join(config, 'settings.json'), JSON.stringify({ plugins: { 'week-log': { path: '~/plugins/week-log', days: 3 } }, harnesses: { claude: { enabled: false }, codex: { enabled: false } } }));
+// The harnesses are off, so the server starts no agent program. Antigravity's path names no program, so detection never finds the operator's on
+// the inherited PATH, and the server never writes to ~/.gemini.
+writeFileSync(join(config, 'settings.json'), JSON.stringify({ plugins: { 'week-log': { path: '~/plugins/week-log', days: 3 } }, harnesses: { claude: { enabled: false }, codex: { enabled: false }, antigravity: { enabled: false, path: join(root, 'no-agy', 'agy') } } }));
 
 const server = spawn(process.execPath, [bundle, `--home=${home}`, `--config=${config}`, `--page-port=${port}`, '--extension-port=0'], { env, stdio: 'ignore' });
 let browser = null;

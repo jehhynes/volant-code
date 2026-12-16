@@ -13,6 +13,7 @@ import type { HolderConnection } from '@volant/server';
 import { PROTOCOL, holderLockAddress, parseHolderRecord, recordPath } from '@volant/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
 import { homeLocks, withFakeAgents } from './serverProcess.js';
+import { isolatedHarnesses } from '../../../../tools/isolated-harnesses.mjs';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
 // apps/server's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
@@ -246,18 +247,17 @@ describe('a fresh install', () => {
     const home = join(root, 'home-fresh');
     const folder = volantFolderOf(home);
     const work = join(home, 'work');
-    // Its own Claude and Codex configuration folders, and a PATH with fake Claude and Codex programs, which New session takes as Ready and
+    // Its own harness configuration, no real Antigravity, and a PATH with fake Claude and Codex programs, which New session takes as Ready and
     // whose launch fails.
-    const env = { ...withFakeAgents(join(home, 'bin')), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex') };
+    const env = { ...withFakeAgents(join(home, 'bin')), ...isolatedHarnesses(home) };
     const server = serverBundlePath(home);
     let holderPid: number | null = null;
-    // The page's stream stays open until the server stops, so a needs-you alert from the failed start goes to it, never to a system notification.
+    // The page's stream stays open until the server stops, so a needs-you alert from the failed start goes to it; the server shows no system
+    // notification of its own, and this page shows none.
     let stream: { first: string; close: () => void } | null = null;
 
     mkdirSync(work, { recursive: true });
     expect((await run([join(copy, 'server.js'), 'install', `--home=${home}`], env)).code).toBe(0);
-    // Needs-you alerts go to the test's page, never to a system notification.
-    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ alerts: { surface: 'web' } }));
 
     try {
       const started = await run([server, 'start', `--home=${home}`, '--page-port=0', '--extension-port=0'], env);

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Attachment, HolderClient, parseHolderRecord, recordPath } from '@volant/holder';
 import type { HolderRecord } from '@volant/holder';
+import { isolatedHarnesses } from '../../../../tools/isolated-harnesses.mjs';
 import { withoutRealAgents } from './serverProcess.js';
 
 /**
@@ -118,12 +119,8 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       const home = join(scratch(), 'home-server');
 
       mkdirSync(home);
-      // As the server spawn tests do: its own Claude and Codex configuration folders, and a PATH with no real Claude or Codex.
-      run(join(folder(), 'server.js'), [`--home=${home}`, '--extension-port=0', '--page-port=0'], {
-        ...withoutRealAgents(),
-        CLAUDE_CONFIG_DIR: join(home, '.claude'),
-        CODEX_HOME: join(home, '.codex'),
-      });
+      // As the server spawn tests do: its own harness configuration, no real Antigravity, and a PATH with no real Claude or Codex.
+      run(join(folder(), 'server.js'), [`--home=${home}`, '--extension-port=0', '--page-port=0'], { ...withoutRealAgents(), ...isolatedHarnesses(home) });
       await until(() => (existsSync(join(home, '.volant', 'server.json')) ? true : null), 'server record');
 
       const holderFolder = join(scratch(), 'volant-native');

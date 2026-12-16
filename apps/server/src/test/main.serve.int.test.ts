@@ -196,7 +196,12 @@ describe('server entry point', () => {
     expect(JSON.parse(readFileSync(join(home, '.codex', 'hooks.json'), 'utf8')).hooks.SessionStart).toHaveLength(1);
 
     await stopAndWait();
-    expect((await server.exited).code).toBe(0);
+
+    const ended = await server.exited;
+
+    expect(ended.code).toBe(0);
+    // The operator's Antigravity, whose hooks file no variable moves, is out of reach: not on the test's PATH nor in its usual folder.
+    expect(ended.stdout).toContain('harnesses: antigravity is not-found');
   });
 
   it('prints a web page link, pairs, lists and signs browsers out through the server, with exit codes for usage, refusals and no server', async () => {

@@ -13,6 +13,7 @@ import type { ServerRecord } from '@volant/shared/folders/serverRecord';
 import { holderLockAddress } from '@volant/holder';
 import { supervisorAddress } from '@volant/server';
 import { afterEach, beforeEach } from 'vitest';
+import { isolatedHarnesses } from '../../../../tools/isolated-harnesses.mjs';
 import { endTestProcesses } from '../../../../tools/test-processes.mjs';
 
 export const main = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
@@ -170,10 +171,10 @@ export function withFakeAgents(dir: string): Record<string, string | undefined> 
 }
 
 export function launch(entry: string, extra: Record<string, string | undefined>, args: string[]): { child: ChildProcess; exited: Promise<{ code: number | null; stdout: string; stderr: string; pid: number | undefined }> } {
-  // CLAUDE_CONFIG_DIR and CODEX_HOME keep hook installation inside the temporary OS home folder. PATH holds only a folder with Node.js alone and, on
-  // Windows, System32, so the server runs no real Claude or Codex: an orphaned Codex app-server from the hook trust exchange held <home>/.codex
-  // past the cleanup.
-  const env: Record<string, string | undefined> = { ...withoutRealAgents(), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), ...extra };
+  // isolatedHarnesses keeps hook installation inside the temporary OS home folder and the operator's Antigravity out of reach. PATH holds only a
+  // folder with Node.js alone and, on Windows, System32, so the server runs no real Claude or Codex: an orphaned Codex app-server from the hook
+  // trust exchange held <home>/.codex past the cleanup.
+  const env: Record<string, string | undefined> = { ...withoutRealAgents(), ...isolatedHarnesses(home), ...extra };
 
   // A variable set to undefined is removed, such as the CLAUDE_CODE_SESSION_ID of a Claude session running the tests.
   for (const key of Object.keys(extra).filter((name) => extra[name] === undefined)) {
