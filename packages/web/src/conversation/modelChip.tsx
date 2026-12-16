@@ -16,7 +16,7 @@ import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import type { PageKey } from '../connection/environment.js';
 import type { Confirmation, ModelPicker } from '../models/modelPicker.js';
-import { choiceText, effortLabel, modelOf } from '../models/pickerRows.js';
+import { choiceText, effortLabel, modelOf, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
@@ -317,10 +317,12 @@ export function modelChip(
           if (busy !== null) return;
 
           if (next.harness !== undefined && next.harness !== own) {
-            const listed = modelOf(next.model, answer?.lists[next.harness]?.models ?? [])?.id;
+            const list = answer?.lists[next.harness] ?? null;
+            const listed = modelOf(next.model, list?.models ?? [])?.id;
             const model = listed ?? (next.model !== undefined && 'id' in next.model ? next.model.id : null);
 
-            if (model !== null) void handoff(next, model);
+            // At the effort and speed the list showed, so no setting the chip does not show fills one in.
+            if (model !== null) void handoff(shownChoice(next, list), model);
             return;
           }
 

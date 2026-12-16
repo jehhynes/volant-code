@@ -6,10 +6,9 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
-import { levelOn } from '@volant/domain/harnesses/models';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton } from '../shell/menu.js';
-import { choiceText, effortLabel, modelOf, pickerGroups, picked, speedLabel } from './pickerRows.js';
+import { choiceText, effortLabel, modelOf, pickerGroups, picked, shownChoice, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
 
 /** What the list asks before a pick applies: one sentence, and its go button's label. */
@@ -300,9 +299,8 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
     choose(next, false);
   };
 
-  // The checked model's levels as it runs at them: the one shown where it takes it, else its listed one.
-  const effort = levelOn('effort', shown.effort, checked, harness?.list ?? null);
-  const speed = levelOn('speed', shown.speed, checked, harness?.list ?? null);
+  // The checked model's levels as it runs at them, as a handoff or start sends them.
+  const { effort = null, speed = null } = shownChoice(shown, harness?.list ?? null);
   const levels: Level[] = [
     checked !== undefined && effort !== null
       ? { key: 'effort' as const, label: 'Effort', value: effortLabel(effort), choices: checked.efforts.map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, changing: blocked && shown.effort !== running.effort, blocked, pick: (level: string) => setLevel('effort', level) }

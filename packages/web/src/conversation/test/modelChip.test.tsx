@@ -24,14 +24,14 @@ const preview = { messages: 4, tokens: 900, targets: [{ id: 'claude opus', harne
 type Answer = { value: unknown } | { failed: { status: number; body: Record<string, unknown>; failure?: string } };
 
 /** The chip over a session the page shows, whose requests the test answers with `answers` in turn, under a reply box holding `typed`. */
-function start(view: NonNullable<SessionView['model']>, answers: Answer[] = [], patch: Partial<SessionView> = {}, typed = '') {
+function start(view: NonNullable<SessionView['model']>, answers: Answer[] = [], patch: Partial<SessionView> = {}, typed = '', harnessLists: typeof lists = lists) {
   const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session({ harness: 'codex', model: view, ...patch }) } as Shown };
   const calls: Array<[string, unknown]> = [];
   const reply = { typed, sent: 0 };
   const followed: string[] = [];
   const answer = async (route: { path: string }, input: unknown): Promise<Answer> => {
     calls.push([route.path, input]);
-    return route.path.endsWith('/harnesses') ? { value: lists } : route.path.endsWith('/handoff-preview') ? { value: preview } : (answers.shift() ?? { value: { switched: 'pending' } });
+    return route.path.endsWith('/harnesses') ? { value: harnessLists } : route.path.endsWith('/handoff-preview') ? { value: preview } : (answers.shift() ?? { value: { switched: 'pending' } });
   };
   const chip = modelChip(
     new Store(),
@@ -158,6 +158,24 @@ describe("a running session's model chip", () => {
     typing.reply.typed = 'And the docs.';
     await flush();
     expect(typing.reply.sent).toBe(0);
+  });
+
+  it('hands off at the effort and speed the list shows for the model picked, its listed ones where the pick names none, so no setting the chip does not show applies', async () => {
+    const claude = { providers: [], models: [listed('claude', 'opus', 'Opus 5.5', { defaultEffort: 'low' }), listed('claude', 'sonnet', 'Sonnet 5.5', { speeds: [] })] };
+    const { chip, sentTo } = start({ ...running, effort: 'xhigh' }, [{ value: { workItemId: 1, sessionId: 's9' } }, { value: { workItemId: 1, sessionId: 's10' } }], {}, '', { ...lists, lists: { ...lists.lists, claude } });
+
+    chip.follow();
+    await flush();
+    // The running effort, which Opus does not take, falls to its listed one; it takes two speeds, so the standard one shows.
+    chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' } });
+    await flush();
+    // A model that lists no default effort and takes one speed runs at neither.
+    chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' }, speed: 'priority' });
+    await flush();
+    expect(sentTo('/handoff')).toEqual([
+      { scopeGen: 3, opId: 'op', harness: 'claude', model: 'opus', note: null, effort: 'low', speed: 'standard' },
+      { scopeGen: 3, opId: 'op', harness: 'claude', model: 'sonnet', note: null },
+    ]);
   });
 
   it("stops and resumes a terminal session for a model, saying so first, with the turn it interrupts or the background work it ends, and switches its effort alone in place", async () => {

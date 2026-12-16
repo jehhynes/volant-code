@@ -73,6 +73,19 @@ export function picked(value: ModelPreference, harness: string, ref: ModelRef, m
   };
 }
 
+/**
+ * `choice` as the selector shows it in its harness's `list`, and as a handoff or start sends it so the session runs what was shown: the effort and
+ * speed the model runs at (`levelOn`), each absent where it takes none.
+ */
+export function shownChoice(choice: ModelPreference, list: PickerHarness['list']): ModelPreference {
+  const model = modelOf(choice.model, list?.models ?? []);
+  const { effort: _effort, speed: _speed, ...rest } = choice;
+  const effort = levelOn('effort', choice.effort, model, list);
+  const speed = levelOn('speed', choice.speed, model, list);
+
+  return { ...rest, ...(effort === null ? {} : { effort }), ...(speed === null ? {} : { speed }) };
+}
+
 const capital = (text: string): string => (text === '' ? text : text[0]!.toUpperCase() + text.slice(1));
 
 /** An effort as the selector shows it, such as High. */
