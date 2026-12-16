@@ -10,24 +10,43 @@ import type { Browser } from 'playwright-core';
  */
 export const BROWSER_HOOK_MS = 120_000;
 
-/** Playwright's own Chromium, or another revision it downloaded, or the Chrome or Edge installed, as GitHub's runners have. `check` names the test in the error. */
+/** The revision folders Playwright downloaded whose name matches `name`, newest first, each with its path. */
+function downloaded(root: string, name: RegExp): string[] {
+  return existsSync(root)
+    ? readdirSync(root, { withFileTypes: true })
+        .filter((one) => one.isDirectory() && name.test(one.name))
+        .map((one) => one.name)
+        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
+        .map((one) => join(root, one))
+    : [];
+}
+
+/**
+ * Playwright's headless shell, else its full Chromium (its pinned revision or another it downloaded), else the Chrome or Edge installed, as
+ * GitHub's runners have. The shell comes first: the full browser runs more processes and writes about four times as many profile files, and closed
+ * about three times slower (120 against 40 ms idle; the eight browser files took 14 against 10.5 s). `check` names the test in the error.
+ */
 export async function launchChromium(check: string): Promise<Browser> {
   const pinned = chromium.executablePath();
   let revision = dirname(pinned);
 
   while (!/[/\\]chromium-\d+$/.test(revision) && dirname(revision) !== revision) revision = dirname(revision);
 
-  const cached =
-    dirname(revision) !== revision && existsSync(dirname(revision))
-      ? readdirSync(dirname(revision))
-          .filter((name) => /^chromium-\d+$/.test(name))
-          .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
-          .map((name) => join(dirname(revision), name, relative(revision, pinned)))
-      : [];
-  const file = [process.env['VOLANT_CHROME'], pinned, ...cached].find((one) => one !== undefined && existsSync(one));
+  const root = dirname(revision) === revision ? null : dirname(revision);
+  // A shell's folder holds one build folder with the executable, on every platform.
+  const shells =
+    root === null
+      ? []
+      : downloaded(root, /^chromium_headless_shell-\d+$/).flatMap((shell) =>
+          readdirSync(shell, { withFileTypes: true })
+            .filter((build) => build.isDirectory())
+            .map((build) => join(shell, build.name, process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell')),
+        );
+  const full = root === null ? [] : downloaded(root, /^chromium-\d+$/).map((one) => join(one, relative(revision, pinned)));
+  const files = new Set([process.env['VOLANT_CHROME'], ...shells, pinned, ...full].filter((one): one is string => one !== undefined && existsSync(one)));
   const tried: string[] = [];
 
-  for (const options of [...(file === undefined ? [] : [{ executablePath: file }]), { channel: 'chrome' }, { channel: 'msedge' }]) {
+  for (const options of [...[...files].map((executablePath) => ({ executablePath })), { channel: 'chrome' }, { channel: 'msedge' }]) {
     try {
       return await chromium.launch({ ...options, headless: true });
     } catch (error) {
