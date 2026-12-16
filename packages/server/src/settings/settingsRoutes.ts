@@ -30,9 +30,9 @@ export interface SettingsRoutesDeps {
   /** The default repository each source's tickets record, which the file may not change. */
   recorded(): Readonly<Record<string, string>>;
   snapshot(): Snapshot;
-  /** This environment's ID, address and the ID it was copied from, which Settings › Sessions shows. */
+  /** This environment's ID, address, the ID it was copied from and its system, which Settings › This environment shows. */
   environment(): EnvironmentInfo;
-  /** Keeps the icon every device shows for this environment, which Settings › Sessions chooses. */
+  /** Keeps the icon every device shows for this environment, which Settings › This environment chooses. */
   setIcon(icon: EnvironmentIcon): void;
   /** The git the repositories' bases are read with; tests replace it. */
   git?: Git;

@@ -530,8 +530,8 @@ describe('parseSettings', () => {
       ['a name of 81 characters', { acme: { name: 'a'.repeat(81) } }, 'projects.acme.name must be a name of 1 to 80 characters.'],
       ['a key it does not know', { acme: { name: 'ACME', sources: [] } }, 'projects.acme.sources is not a setting.'],
       ['managedBy that is not an object', { acme: { name: 'ACME', managedBy: 'https://pc.example.ts.net' } }, 'projects.acme.managedBy must be an object.'],
-      ['an ID that is not a UUID', { acme: { name: 'ACME', managedBy: { id: 'desktop' } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Sessions shows it."],
-      ['an ID in capitals', { acme: { name: 'ACME', managedBy: { id: ID.toUpperCase() } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › Sessions shows it."],
+      ['an ID that is not a UUID', { acme: { name: 'ACME', managedBy: { id: 'desktop' } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › This environment shows it."],
+      ['an ID in capitals', { acme: { name: 'ACME', managedBy: { id: ID.toUpperCase() } } }, "projects.acme.managedBy.id must be an environment's ID, as Settings › This environment shows it."],
       ...['', 'http://pc.example.ts.net', 'https://100.64.0.1', 'https://pc.example.ts.net:8443', 'https://pc.example.ts.net/page/', 'https://pc.example.ts.net?x=1', 'https://user@pc.example.ts.net', 'https://pc'].map(
         (address): [string, unknown, string] => [`the address ${address}`, { acme: { name: 'ACME', managedBy: { id: ID, address } } }, "projects.acme.managedBy.address must be an environment's page address, such as https://pc.tailnet.ts.net, with no port or path."],
       ),

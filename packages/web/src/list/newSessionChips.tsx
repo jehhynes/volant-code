@@ -156,7 +156,7 @@ function ProjectChips({ session, form, frozen }: { session: NewSessionApi; form:
 
   if (scheduled) return run;
 
-  const environments: ChipValue[] = places.map((one) => ({ value: one.address, label: one.name, note: null, icon: <MachineIcon icon={one.icon ?? 'vm'} /> }));
+  const environments: ChipValue[] = places.map((one) => ({ value: one.address, label: one.name, note: null, icon: <MachineIcon icon={one.icon ?? 'monitor'} /> }));
 
   // A kept environment the page no longer reaches still names the chip, so another can be chosen.
   if (!places.some((one) => one.address === address)) environments.push({ value: address, label: session.nameOf(address), note: null, disabled: 'Not reached now' });

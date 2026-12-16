@@ -428,7 +428,7 @@ describe('a page that reaches two environments', () => {
 
     await click('[data-action="environment-switch"]');
     expect([...root.querySelectorAll('.environment-menu .menu-row')].map((one) => [one.textContent, one.getAttribute('aria-checked'), one.querySelector('.machine-icon')?.getAttribute('data-icon')])).toEqual([
-      ['This computer', 'true', 'vm'],
+      ['This computer', 'true', 'monitor'],
       ['laptop', 'false', 'laptop'],
     ]);
     await click(`.environment-menu [data-value="${LAPTOP}"]`);
@@ -455,7 +455,7 @@ describe('a page that reaches two environments', () => {
     const notices = () => [...root.querySelectorAll('.notice-panel .notice')];
     expect(notices().map((one) => [one.querySelector('.notice-text')?.textContent, one.querySelector('.notice-machine')?.textContent, one.querySelector('.notice-machine .machine-icon')?.getAttribute('data-icon'), one.querySelector('[data-action="list-notice-action"]')?.textContent ?? null])).toEqual([
       // Restart and resume runs on this computer only, so the laptop's notice offers none here.
-      ['Desk sessions run an older build.', 'This computer', 'vm', 'Restart and resume'],
+      ['Desk sessions run an older build.', 'This computer', 'monitor', 'Restart and resume'],
       ['Laptop sessions run an older build.', 'laptop', 'server', null],
     ]);
 

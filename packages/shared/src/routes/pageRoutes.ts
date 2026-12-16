@@ -30,12 +30,12 @@ export function protocolFit(page: Protocol, environment: Protocol | null): 'fits
   return page.version < environment.oldest ? 'page' : 'fits';
 }
 
-/** The icons an environment may show for itself, chosen in its Settings: codicons `vm` (Computer), the default, then Lucide's. */
-export const ENVIRONMENT_ICONS = ['vm', 'laptop', 'monitor', 'server', 'cloud', 'house'] as const;
+/** The icons an environment may show for itself, chosen in its Settings, in their grid's order: the systems' marks, then Lucide's. */
+export const ENVIRONMENT_ICONS = ['windows', 'apple', 'linux', 'monitor', 'laptop', 'server', 'cloud', 'house', 'building-2', 'school', 'plane', 'user', 'flask-conical', 'hammer', 'presentation', 'users'] as const;
 export type EnvironmentIcon = (typeof ENVIRONMENT_ICONS)[number];
 
-/** An environment's icon as a page reads it: one it does not know, or none from an older server, is the default. */
-export const environmentIcon = (value: unknown): EnvironmentIcon => (ENVIRONMENT_ICONS as readonly unknown[]).includes(value) ? (value as EnvironmentIcon) : 'vm';
+/** An environment's icon as read: one not in the set, such as none, an older server's or a stored `vm`, is `fallback`, Desktop by default. */
+export const environmentIcon = (value: unknown, fallback: EnvironmentIcon = 'monitor'): EnvironmentIcon => (ENVIRONMENT_ICONS as readonly unknown[]).includes(value) ? (value as EnvironmentIcon) : fallback;
 
 export interface PagePing {
   build: string;

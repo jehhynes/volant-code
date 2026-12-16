@@ -114,7 +114,7 @@ export function RowCard({ row, context, open }: { row: ListRow; context: RowCard
     );
   const tile = row.tile?.icon == null && row.tile?.letter == null ? <SourceLogo enabled={true} icon={icons[row.sourceKind]} /> : <WorkTile icon={row.tile.icon} letter={row.tile.letter} color={row.tile.color} class="row-tile" />;
   const place = [
-    fact('Environment', row.environmentName === undefined ? null : <><MachineIcon icon={row.environmentIcon ?? 'vm'} /> {row.environmentName}</>),
+    fact('Environment', row.environmentName === undefined ? null : <><MachineIcon icon={row.environmentIcon ?? 'monitor'} /> {row.environmentName}</>),
     fact('Project', row.shownProject === undefined ? null : <><ProjectTile project={row.shownProject} size="row" /> {row.shownProject.name}</>),
     fact('Last worked in', workedIn),
     fact('Starts only here', onlyHere),

@@ -384,7 +384,7 @@ describe('createServerApp', () => {
     });
 
     closers.push(() => http.close());
-    expect(JSON.parse(await (await fetch(`http://127.0.0.1:${http.port}/page/ping`)).text())).toMatchObject({ icon: 'vm' });
+    expect(JSON.parse(await (await fetch(`http://127.0.0.1:${http.port}/page/ping`)).text())).toMatchObject({ icon: ({ win32: 'windows', darwin: 'apple', linux: 'linux' } as Record<string, string>)[process.platform] ?? 'monitor' });
     app.store.environment.setIcon('server');
 
     const link = new URL(JSON.parse((await call(http.port, 'POST', '/page/link', http.token))!.body as string).url);

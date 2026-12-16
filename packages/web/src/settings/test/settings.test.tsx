@@ -131,8 +131,8 @@ describe('Settings on the web page', () => {
 
     expect(named('page-settings-read')).toHaveLength(1);
     // With no project there is no picker; the project's section offers New project, then its pages.
-    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-heading')).toEqual(['This environment', 'Project', 'All projects', 'App']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['General', 'Devices', 'Advanced', '+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
     expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Sessions');
@@ -1102,7 +1102,7 @@ describe('Settings on the web page', () => {
 
     expect(texts('.settings-page-inner > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     // Each field's error marks its own page: Triage and Advanced, not Sessions, though nodePath sits in the sessions object.
-    expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Triage', 'Advanced']);
+    expect(texts('.settings-nav-entry:has(.settings-errors) .settings-nav-label')).toEqual(['Advanced', 'Triage']);
     await go('triage');
     expect(texts('.settings-page-inner > .settings-error')).toEqual(['settings.extra is not a setting. Fix it in settings.json: C:/home/.volant/settings.json']);
     expect(host.querySelector('.settings-toggle')?.getAttribute('aria-expanded')).toBe('true');
@@ -1128,7 +1128,7 @@ describe('Settings on the web page', () => {
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
     // The navigation stays, as the server's answer names the file and the config folder.
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser', 'Devices', 'Advanced']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['General', 'Devices', 'Advanced', '+ New project', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
   });
 
   it('opens at the page it is given and lists the paired devices there while settings.json cannot be read', async () => {
@@ -1752,7 +1752,7 @@ describe('Settings on the web page', () => {
     back();
     await settle();
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
-    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
+    expect(texts('.settings-nav-heading')).toEqual(['This environment', 'Project', 'All projects', 'App']);
     expect(document.activeElement?.getAttribute('data-key')).toBe('playbooks');
 
     // An Add entry's new page takes the focus from the hidden navigation.
@@ -1769,7 +1769,7 @@ describe('Settings on the web page', () => {
     back();
     await settle();
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
-    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
+    expect(texts('.settings-nav-heading')).toEqual(['This environment', 'Project', 'All projects', 'App']);
   });
 
   it("shows a field's help in a popover from an info icon beside its label, read with its control, and no icon where it has none", async () => {
@@ -1924,7 +1924,7 @@ describe('Settings on the web page', () => {
 
     remote.pane.open('devices');
     await settle();
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['General', 'Repositories', 'Sources', 'Playbooks', 'Schedules', 'Sessions', 'Models and harnesses', 'Triage', 'Plugins', 'Display', 'Appearance', 'Embedded browser']);
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('Repositories');
     expect(posts.some((one) => one.name === 'page-devices')).toBe(false);
 

@@ -19,7 +19,7 @@ function devicesFields(): Section[] {
   ];
 }
 
-export const DEVICES = fixedPage('App', 'devices', 'Devices', 'The browsers and phones that open this server\'s page, and the other Volant Code servers paired with it, through your tailnet. Changes to the devices and environments apply at once; Remote access waits for Save.', devicesFields);
+export const DEVICES = fixedPage('This environment', 'devices', 'Devices', 'The browsers and phones that open this server\'s page, and the other Volant Code servers paired with it, through your tailnet. Changes to the devices and environments apply at once; Remote access waits for Save.', devicesFields);
 
 /** The paired devices as the server last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
 export interface RemoteView {

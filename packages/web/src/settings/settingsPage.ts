@@ -8,7 +8,7 @@ import type { EditorState } from './settingsModel.js';
  * `source:<name>`, and its New pages.
  */
 export interface SettingsPage {
-  /** The navigation's section: the project the picker chooses, every project, or the app. */
+  /** The navigation's section: the page's own environment, the project the picker chooses, every project, or the app. */
   category: Category;
   /** Its page, or a list's navigation group. */
   key: string;
@@ -42,7 +42,7 @@ export interface SettingsPage {
 
 export type NamePart = 'name' | 'kind' | 'namespace';
 
-export type Category = 'Project' | 'All projects' | 'App';
+export type Category = 'This environment' | 'Project' | 'All projects' | 'App';
 
 /** A page of no list: its fields, with its title and the line saying what it is for. */
 export function fixedPage(category: Category, key: string, title: string, lede: string, sections: (state: EditorState) => Section[], owns: readonly string[] = []): SettingsPage {

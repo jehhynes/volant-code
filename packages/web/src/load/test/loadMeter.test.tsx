@@ -13,12 +13,12 @@ const MB = 1024 ** 2;
 const choice = (name: string, icon: EnvironmentChoice['icon'], more: Partial<EnvironmentChoice> = {}): EnvironmentChoice => ({ address: `https://${name}.example.ts.net`, name, icon, local: false, reached: true, ...more });
 /** The page's own environment on a loopback address, which names itself "This computer". */
 const ATLAS: EnvironmentChoice = { address: 'http://127.0.0.1:47700', name: 'This computer', icon: 'monitor', local: true, reached: true };
-const CI = choice('ci-runner', 'vm');
+const CI = choice('ci-runner', 'linux');
 const FORGE = choice('forge', 'server');
 const HEARTH = choice('hearth', 'house', { reached: false });
 const KESTREL = choice('kestrel', 'laptop');
 const NIMBUS = choice('nimbus', 'cloud');
-const ORBIT = choice('orbit', 'vm');
+const ORBIT = choice('orbit', 'apple');
 
 /** A reading at `cpu`% CPU and `ram`% of 16 GB, with Volant Code using 300 MB, 140 MB and 2 GB over 3 sessions. */
 const reading = (cpu: number, ram: number): LoadSample => ({ cpu, memUsed: (ram / 100) * 16 * GB, memTotal: 16 * GB, server: 300 * MB, holder: 140 * MB, sessions: 2 * GB, sessionCount: 3 });
@@ -105,7 +105,7 @@ describe('the load meter', () => {
     // The icons are muted while normal; hearth, not reached, shows its empty track; kestrel is the busiest of the last three.
     expect(shown()).toEqual([
       [ATLAS.address, 'normal', 'load-machine normal', 'monitor'],
-      [CI.address, 'high', 'load-machine high', 'vm'],
+      [CI.address, 'high', 'load-machine high', 'linux'],
       [FORGE.address, 'busy', 'load-machine busy', 'server'],
       [HEARTH.address, 'normal', 'load-machine normal', 'house'],
       [KESTREL.address, 'high', 'load-machine high', 'laptop'],

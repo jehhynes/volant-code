@@ -49,6 +49,7 @@ describe('Settings in app panes', () => {
     await flush();
     expect(root.classList.contains('settings-open')).toBe(true);
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
+      'General',
       'Repositories',
       'Sources',
       'Playbooks',
@@ -81,8 +82,11 @@ describe('Settings in app panes', () => {
     expect(root.classList.contains('off-conversation')).toBe(true);
     expect(gear().getAttribute('aria-pressed')).toBe('true');
     expect(gear().classList.contains('active')).toBe(true);
-    expect([...root.querySelectorAll('.side .settings-nav-heading')].map((one) => one.textContent)).toEqual(['Project', 'All projects', 'App']);
+    expect([...root.querySelectorAll('.side .settings-nav-heading')].map((one) => one.textContent)).toEqual(['This environment', 'Project', 'All projects', 'App']);
     expect([...root.querySelectorAll('.side .settings-nav-entry .settings-nav-label')].map((one) => one.textContent)).toEqual([
+      'General',
+      'Devices',
+      'Advanced',
       '+ New project',
       'Repositories',
       'Sources',
@@ -95,8 +99,6 @@ describe('Settings in app panes', () => {
       'Display',
       'Appearance',
       'Embedded browser',
-      'Devices',
-      'Advanced',
     ]);
     expect(root.querySelector('.main .settings-page-heading')?.textContent).toBe('Sessions');
     // No Back to the work items in either head: the icon strip leads back.

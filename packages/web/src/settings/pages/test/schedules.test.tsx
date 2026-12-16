@@ -90,8 +90,8 @@ describe('Settings schedules', () => {
   it('lists the schedules in file order under Schedules with New schedule, after the playbooks', async () => {
     await open();
 
-    expect(texts('.settings-nav-heading')[0]).toBe('Project');
-    expect(texts('.settings-nav-category:first-child .settings-nav-list > .settings-nav-entry .settings-nav-label').slice(-2)).toEqual(['Playbooks', 'Schedules']);
+    expect(texts('.settings-nav-heading')[1]).toBe('Project');
+    expect(texts('[data-category="Project"] .settings-nav-list > .settings-nav-entry .settings-nav-label').slice(-2)).toEqual(['Playbooks', 'Schedules']);
     host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="schedules"]')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(texts('.settings-nav-children[aria-label="Schedules"] .settings-nav-label')).toEqual(['weekly', 'adhoc', '+ New schedule']);

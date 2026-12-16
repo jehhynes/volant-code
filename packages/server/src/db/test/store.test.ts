@@ -422,7 +422,7 @@ describe('Store', () => {
     expect(version(path)).toBe(SCHEMA_VERSION);
   });
 
-  it("migrates a database at version 130 to version 134, keeping this environment's identity with the default icon, and takes another", () => {
+  it("migrates a database at version 130 to version 134, keeping this environment's identity with its system's mark for an icon, and takes another", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 130, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 18).join(' ')}`);
@@ -433,9 +433,14 @@ describe('Store', () => {
 
     const store = Store.open(path, { project: 'p' });
 
-    expect([store.environment.get()?.id, store.environment.icon()]).toEqual(['env-a', 'vm']);
+    // No icon chosen shows the system's mark, as does a stored Computer, which the set no longer has.
+    const system = ({ win32: 'windows', darwin: 'apple', linux: 'linux' } as Record<string, string>)[process.platform] ?? 'monitor';
+
+    expect([store.environment.get()?.id, store.environment.icon()]).toEqual(['env-a', system]);
     store.environment.setIcon('laptop');
     expect(store.environment.icon()).toBe('laptop');
+    store.environment.setIcon('vm' as never);
+    expect(store.environment.icon()).toBe(system);
     store.close();
     expect(version(path)).toBe(SCHEMA_VERSION);
   });

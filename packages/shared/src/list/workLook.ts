@@ -34,8 +34,8 @@ export function defaultLetter(title: string): string {
   return (title.match(/\p{L}/u) ?? title.match(/\p{N}/u))?.[0]?.toUpperCase() ?? '';
 }
 
-/** The icons the picker shows before any search, by their Lucide names. */
-export const COMMON_ICONS: readonly string[] = ['rocket', 'bug', 'users', 'database', 'flask-conical', 'book-open', 'wrench', 'server', 'lightbulb', 'sparkles'];
+/** The icons the picker shows before any search, by their Lucide names: two whole rows of its grid. */
+export const COMMON_ICONS: readonly string[] = ['rocket', 'bug', 'users', 'database', 'flask-conical', 'book-open', 'wrench', 'server', 'lightbulb', 'sparkles', 'zap', 'package', 'shield', 'globe', 'palette', 'layers'];
 
 /** The most work items pinned to the side bar at once. */
 export const MAX_PINNED = 5;

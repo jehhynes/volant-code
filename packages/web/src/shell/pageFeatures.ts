@@ -508,6 +508,8 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       post: own.post,
       machine: {
         get: () => ({ name: environmentName(own.environment), icon: own.link.icon() }),
+        // The build the server runs now, which a server updated since the page loaded reports in its ping.
+        build: () => own.link.view().update ?? deps.build ?? null,
         setIcon: async (icon) => {
           const answer = await own.callRoute(ENVIRONMENT_ICON, { icon });
 

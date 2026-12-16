@@ -5,6 +5,7 @@ import { ADVANCED } from './pages/advanced.js';
 import { APPEARANCE } from './pages/appearance.js';
 import { DEVICES } from './pages/devices.js';
 import { DISPLAY } from './pages/display.js';
+import { ENVIRONMENT } from './pages/environment.js';
 import { EMBEDDED_BROWSER } from './pages/embeddedBrowser.js';
 import { HARNESSES, type HarnessesView, NO_HARNESSES } from './pages/harnesses.js';
 import { type NewPlaybook, type PlaybookFields, emptyNewPlaybook, PLAYBOOKS, readPlaybook } from './pages/playbooks.js';
@@ -20,6 +21,9 @@ import type { ProjectLook } from '../list/listState.js';
 
 /** The settings pages, in the navigation's order. */
 const SETTINGS_PAGES: readonly SettingsPage[] = [
+  ENVIRONMENT,
+  DEVICES,
+  ADVANCED,
   PROJECTS,
   REPOS,
   SOURCES,
@@ -32,8 +36,6 @@ const SETTINGS_PAGES: readonly SettingsPage[] = [
   DISPLAY,
   APPEARANCE,
   EMBEDDED_BROWSER,
-  DEVICES,
-  ADVANCED,
 ];
 
 /** Pages hidden on linked/paired devices (`!local`). */
@@ -363,9 +365,9 @@ export function typeNewName(state: EditorState, part: NamePart, text: string): v
   if (part !== 'kind') state.typed(state.page);
 }
 
-/** The navigation: the pages of the project the picker chooses, then the pages for every project, then the app's own pages. */
+/** The navigation: the page's own environment's pages, the pages of the project the picker chooses, the pages for every project, then the app's. */
 export function nav(state: EditorState): NavCategory[] {
-  return (['Project', 'All projects', 'App'] as const satisfies readonly Category[]).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).flatMap((entry) => entry.entry(state) ?? []) }));
+  return (['This environment', 'Project', 'All projects', 'App'] as const satisfies readonly Category[]).map((label) => ({ label, entries: state.pages.filter((entry) => entry.category === label).flatMap((entry) => entry.entry(state) ?? []) }));
 }
 
 /**

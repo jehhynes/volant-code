@@ -60,7 +60,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(pageSections(state, 'harness:acme')).toEqual([card]);
     const paired = new EditorState(state.config, false);
     expect(pageSections(paired, 'harness:acme')[0]!.fields.map((field) => field.path)).toEqual(['harnesses.acme.model', 'harnesses.acme.mode', 'harnesses.acme.retries']);
-    expect(pageSections(state, 'sessions')[1]!.fields.map((field) => field.path)).toEqual(['sessions.concurrency', 'sessions.autoStart', 'sessions.artifactsFolder']);
+    expect(pageSections(state, 'sessions')[0]!.fields.map((field) => field.path)).toEqual(['sessions.concurrency', 'sessions.autoStart', 'sessions.artifactsFolder']);
     expect(pageSections(state, 'advanced')[0]!.fields.map((field) => field.path)).toEqual(['sessions.nodePath']);
 
     const fields = playbookFields(state, EMPTY_PLAYBOOK);

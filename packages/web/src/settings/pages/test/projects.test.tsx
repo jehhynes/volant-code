@@ -96,7 +96,7 @@ describe("Settings › a project's General page", () => {
     entry('+ New project').click();
     await vi.advanceTimersByTimeAsync(0);
 
-    // This environment's ID and address are on Sessions, not here.
+    // This environment's ID and address are on its own page, not here.
     expect(host.querySelector('[data-key="settings-environment-id"]')).toBeNull();
     expect(texts('.settings-note')).toEqual([]);
 
@@ -178,28 +178,55 @@ describe("Settings › a project's General page", () => {
     expect(joinable(state).map((one) => one.key)).toEqual(['acme-storefront']);
   });
 
-  it("shows this environment's tailnet name and icon on Sessions, and keeps the icon chosen, or says why not", async () => {
-    let icon: 'vm' | 'house' = 'vm';
+  it("shows this environment on its General page under its tailnet name with its system's mark, its build and system, and keeps the icon chosen from the grid, or says why not", async () => {
+    let icon: 'windows' | 'house' = 'windows';
     const setIcon = vi.fn(async (chosen: 'house') => (chosen === 'house' && setIcon.mock.calls.length > 1 ? 'The store is read-only.' : ((icon = chosen), null)));
 
-    await open({}, HERE, true, [], { machine: { get: () => ({ name: 'This computer', icon }), setIcon: setIcon as never } });
-    const row = () => host.querySelector('.environment-row')!;
-
-    expect([row().querySelector('.environment-row-name')?.textContent, row().querySelector('[data-action="environment-icon"]')?.textContent]).toEqual(['pc', 'Computer']);
-    (row().querySelector('[data-action="environment-icon"]') as HTMLButtonElement).click();
+    await open({}, { ...HERE, os: 'Windows 11 Pro 10.0.26100 · x64' }, true, [], { machine: { get: () => ({ name: 'This computer', icon }), build: () => '4e1b07c2d9a35f60', setIcon: setIcon as never } });
+    shown!.open('environment');
     await vi.advanceTimersByTimeAsync(0);
-    expect(texts('.environment-row .menu-row .title')).toEqual(['Computer', 'Laptop', 'Desktop', 'Server', 'Cloud', 'Home']);
-    host.querySelector<HTMLButtonElement>('.environment-row .menu-row[data-value="house"]')!.click();
+    const row = () => host.querySelector('.environment-row')!;
+    const trigger = () => row().querySelector<HTMLButtonElement>('[data-action="environment-icon"]')!;
+    const cells = () => [...host.querySelectorAll<HTMLButtonElement>('.environment-row .icon-choice')];
+
+    // The bar names the machine as a project's page names the project; Sessions no longer shows it.
+    expect([texts('.settings-nav-heading')[0], texts('.settings-main-head :is(.settings-crumb, .settings-title)')]).toEqual(['This environment', ['pc', 'General']]);
+    expect(host.querySelector('.settings-main-head .settings-crumb .machine-icon')?.getAttribute('data-icon')).toBe('windows');
+    expect([row().querySelector('.environment-row-name')?.textContent, trigger().textContent, trigger().getAttribute('aria-label')]).toEqual(['pc', 'Windows', 'Icon: Windows']);
+    expect([value('settings-environment-build'), value('settings-environment-os')]).toEqual(['4e1b07c2d9a35f60', 'Windows 11 Pro 10.0.26100 · x64']);
+
+    // The grid: the systems' marks, then Lucide's, the chosen one checked and the one Tab stop, which takes the focus as it opens.
+    trigger().click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cells().map((one) => one.getAttribute('aria-label'))).toEqual(['Windows', 'macOS', 'Linux', 'Desktop', 'Laptop', 'Server', 'Cloud', 'Home', 'Office', 'School', 'Travel', 'Personal', 'Test', 'Build', 'Demo', 'Shared']);
+    expect([cells().filter((one) => one.getAttribute('aria-checked') === 'true').map((one) => one.dataset['icon']), cells().filter((one) => one.tabIndex === 0).map((one) => one.dataset['icon']), document.activeElement === cells()[0]]).toEqual([['windows'], ['windows'], true]);
+
+    // The arrow keys move by cell and by row of 8, staying put past the first or last row, Home and End to the ends, and a letter to the next icon named with it.
+    const key = (name: string) => (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+    const focused = () => (document.activeElement as HTMLElement).dataset['icon'];
+    const moves: Array<[string, string | undefined]> = [];
+
+    for (const name of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'End', 'ArrowDown', 'Home', 'ArrowUp', 's', 's', 's']) {
+      key(name);
+      moves.push([name, focused()]);
+    }
+    expect(moves).toEqual([['ArrowRight', 'apple'], ['ArrowDown', 'school'], ['ArrowLeft', 'building-2'], ['ArrowUp', 'windows'], ['End', 'users'], ['ArrowDown', 'users'], ['Home', 'windows'], ['ArrowUp', 'windows'], ['s', 'server'], ['s', 'school'], ['s', 'users']]);
+    cells().find((one) => one.dataset['icon'] === 'house')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(setIcon).toHaveBeenCalledWith('house');
-    expect(row().querySelector('.settings-error')).toBeNull();
+    expect([row().querySelector('.settings-error'), cells(), trigger().textContent]).toEqual([null, [], 'Home']);
 
     // A refusal shows under the row.
-    (row().querySelector('[data-action="environment-icon"]') as HTMLButtonElement).click();
+    trigger().click();
     await vi.advanceTimersByTimeAsync(0);
-    host.querySelector<HTMLButtonElement>('.environment-row .menu-row[data-value="house"]')!.click();
+    cells().find((one) => one.dataset['icon'] === 'house')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(row().querySelector('.settings-error')?.textContent).toBe('The store is read-only.');
+
+    // Sessions keeps only how sessions run.
+    shown!.open('sessions');
+    await vi.advanceTimersByTimeAsync(0);
+    expect([host.querySelector('.environment-row'), host.querySelector('.settings-main-head .settings-crumb'), [...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))]).toEqual([null, null, ['sessions.concurrency', 'sessions.autoStart', 'sessions.artifactsFolder']]);
   });
 
   it("sets the tile's colour from the swatches, back to Auto, and its abbreviation as the tile keeps it, which the picker's tile shows before Save", async () => {
@@ -237,7 +264,7 @@ describe("Settings › a project's General page", () => {
     expect(host.querySelector('.settings-page-heading')?.textContent).toBe('General');
     expect([value('settings-project-key'), value('settings-project-manager')]).toEqual(['acme-storefront', 'laptop']);
     expect(help('settings-project-manager')).toBe(`Environment ${OTHER.id} at ${OTHER.address}. It polls the project's sources and starts its work by itself; this environment starts only what you start here.`);
-    // With no source here, the one warning asks for them; that the folder was copied is in Sessions' Environment ID help.
+    // With no source here, the one warning asks for them; that the folder was copied is in This environment's Environment ID help.
     expect(texts('.settings-note')).toEqual(["Add this project's sources here by hand, with the same names and kinds, so this environment can take its tickets."]);
     // The key is a row of its own, not a field.
     expect([...host.querySelectorAll('[data-path]')].map((one) => one.getAttribute('data-path'))).toEqual(['projects.acme-storefront.name', 'projects.acme-storefront.color', 'projects.acme-storefront.abbreviation', 'projects.acme-storefront.autoStart']);
@@ -250,7 +277,7 @@ describe("Settings › a project's General page", () => {
     expect([value('settings-project-manager'), texts('.settings-note')]).toEqual(['This environment', []]);
     expect(buttons()).not.toContain('Use this environment');
 
-    await shown!.open('sessions');
+    await shown!.open('environment');
     await vi.advanceTimersByTimeAsync(0);
     expect(help('settings-environment-id')).toBe(`The ID this environment's server gave itself, which a project's managing environment names. This Volant Code folder was copied from environment ${OTHER.id} on another computer, so it has its own ID.`);
     expect([value('settings-environment-address'), help('settings-environment-address')]).toEqual(['None', 'Where other environments and devices reach this one: none while Tailscale is off or has not answered.']);
@@ -306,7 +333,9 @@ describe("Settings › a project's General page", () => {
   it('is not offered on a paired device', async () => {
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront' } } }, HERE, false);
 
-    expect(texts('.settings-nav-entry .settings-nav-label')).not.toContain('General');
+    // This environment's General is the only one.
+    expect(texts('.settings-nav-entry .settings-nav-label').filter((label) => label === 'General')).toHaveLength(1);
+    expect(texts('[data-category="Project"] .settings-nav-entry .settings-nav-label')).not.toContain('General');
   });
 
   it('shows Not paired on the Managing environment row while this environment is not paired with it, and pairs there by its code', async () => {
@@ -753,7 +782,7 @@ describe("Settings › a project's General page", () => {
     it("opens the picked project's page from its section's General entry, which follows a pick, and a project's page picks it", async () => {
       await open(two, HERE, true, [], { shownProjects: () => ['contoso', 'acme-shop'] });
       await pick('acme-shop');
-      entry('General').click();
+      host.querySelector<HTMLButtonElement>('[data-category="Project"] .settings-nav-entry')!.click();
       await vi.advanceTimersByTimeAsync(0);
       expect(value('settings-project-key')).toBe('acme-shop');
       await pick('contoso');

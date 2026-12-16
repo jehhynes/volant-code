@@ -199,7 +199,7 @@ function Row({ row, selected, menuState, closeOn, pillsOpen, index, total, icons
   const runsIn =
     environment === undefined ? null : (
       <span class="row-environment" aria-label={`Runs in ${environment}`}>
-        <MachineIcon icon={(row as ListRow).environmentIcon ?? 'vm'} />
+        <MachineIcon icon={(row as ListRow).environmentIcon ?? 'monitor'} />
         <span class="row-environment-name">{environment}</span>
       </span>
     );

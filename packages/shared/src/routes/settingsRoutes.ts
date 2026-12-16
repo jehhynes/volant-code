@@ -22,11 +22,15 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** This environment as Settings › Sessions shows it: its ID, its tailnet page address or null, and the ID this folder had before a copy to another computer. */
+/**
+ * This environment as Settings › This environment shows it: its ID, its tailnet page address or null, the ID this folder had before a copy to
+ * another computer, and its operating system.
+ */
 export interface EnvironmentInfo {
   id: string;
   address: string | null;
   copiedFrom: string | null;
+  os: string;
 }
 
 /** What `page-settings-read` answers. */
@@ -174,7 +178,7 @@ function harnessSettings(value: unknown): HarnessSettings {
 /** `environment` as the server sent it, or null without a valid one. */
 function environmentInfo(value: unknown): { environment: EnvironmentInfo } | null {
   return isObject(value) && typeof value['id'] === 'string'
-    ? { environment: { id: value['id'], address: text(value['address']), copiedFrom: text(value['copiedFrom']) } }
+    ? { environment: { id: value['id'], address: text(value['address']), copiedFrom: text(value['copiedFrom']), os: text(value['os']) ?? '' } }
     : null;
 }
 

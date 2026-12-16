@@ -200,7 +200,7 @@ export function mergeGroups(lists: readonly EnvironmentGroups[], now: number = D
   for (const list of lists) {
     for (const group of list.groups) {
       // With more than one environment, each row names the one that runs it.
-      const name = lists.length > 1 ? { environmentName: environmentName(list), environmentIcon: list.icon ?? 'vm' } : {};
+      const name = lists.length > 1 ? { environmentName: environmentName(list), environmentIcon: list.icon ?? 'monitor' } : {};
       const rows = list.own ? (lists.length > 1 ? group.rows.map((row): ListRow => ({ ...row, ...name })) : group.rows) : group.rows.map((row): ListRow => ({ ...row, environment: list.address, environmentId: list.id ?? '', ...name }));
       const held = merged.get(group.key);
 
@@ -378,7 +378,7 @@ export function listSlice(
       own: one.environment.own,
       address: one.environment.address,
       id: one.link.id(),
-      icon: one.link.icon?.() ?? 'vm',
+      icon: one.link.icon?.() ?? 'monitor',
       groups: (one.link.local() ? one.list.groups : withoutVsCode(one.list.groups)).map((group) => ({
         ...group,
         rows: group.rows.flatMap((row) => {
@@ -533,7 +533,7 @@ export function listSlice(
       const all = ofChecked();
       const named = projectEnvironments().length >= 2;
 
-      return all.flatMap((one) => (one.list.header?.notices ?? []).map((notice) => ({ notice, address: one.environment.address, local: one.link.local(), machine: !named ? null : { name: environmentName(one.environment), icon: one.link.icon?.() ?? 'vm' } })));
+      return all.flatMap((one) => (one.list.header?.notices ?? []).map((notice) => ({ notice, address: one.environment.address, local: one.link.local(), machine: !named ? null : { name: environmentName(one.environment), icon: one.link.icon?.() ?? 'monitor' } })));
     },
     /** The addresses of the environments whose last list named a checked project, reached now or not, the page's own first. */
     projectEnvironments: (): readonly string[] => projectEnvironments(),

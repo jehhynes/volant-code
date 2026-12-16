@@ -5,6 +5,8 @@ import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { characters, COMMON_ICONS, DEFAULT_TILE_COLOR, TILE_COLORS, tileLetter } from '@volant/shared/list/workLook';
 import type { IconShapes, TileColor, WorkIconFile } from '@volant/shared/list/workLook';
+import { IconGrid } from '../shell/iconGrid.js';
+import type { IconChoice } from '../shell/iconGrid.js';
 
 /** The icon set's file by the hashed name of the page's build (packages/web/assets.mjs). */
 declare const __WORK_ICONS__: string | undefined;
@@ -137,17 +139,15 @@ const SHOWN_MATCHES = 200;
 type TileKind = 'icon' | 'letter';
 
 /**
- * Customize's Tile field: the tile in `color` with what it shows, and an Icon | Letter switch. Icon shows a search over the icons' names and
- * search words, and one grid of None then the common icons, or while searching the matches with their count; Letter shows a box that keeps
- * what `tileLetter` keeps, where Enter goes ahead with `go`. `shapes` draws the chosen icon until the set loads, which it starts. The search box
- * keeps focus as the grid changes, and None keeps its button. Switching clears the other side, so the tile shows one: Icon chooses the last
- * icon, and Letter starts on `suggested`, the name's first letter. Without `chooseLetter`, as from a server that takes no letter, there is no
- * switch.
+ * Customize's Tile field: the tile in `color` with what it shows, and an Icon | Letter switch. Icon shows the icon grid (IconGrid) of the common
+ * icons, with a search over the icons' names and search words; Letter shows a box that keeps what `tileLetter` keeps, where Enter goes ahead with
+ * `go`, and empty shows no tile. `shapes` draws the chosen icon until the set loads, which it starts. Switching clears the other side, so the
+ * tile shows one: Icon chooses the last icon, and Letter starts on `suggested`, the name's first letter. Without `chooseLetter`, as from a server
+ * that takes no letter, there is no switch.
  */
 export function IconPicker({ label, value, letter, suggested, shapes, color, choose, chooseLetter, go }: { label: string; value: string | null; letter: string | null; suggested: string; shapes: IconShapes | null; color: TileColor | null; choose: (name: string | null) => void; chooseLetter: ((letter: string | null) => void) | null; go: () => void }): VNode {
   const [file, setFile] = useState<WorkIconFile | null>(null);
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState('');
   const [kind, setKind] = useState<TileKind>(letter === null || chooseLetter === null ? 'icon' : 'letter');
   const lastIcon = useRef(value);
   const letterBox = useRef<HTMLInputElement>(null);
@@ -194,23 +194,7 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
   const shapesOf = (name: string): IconShapes | null => file?.icons[name]?.[0] ?? (name === value ? shapes : null);
   const chosen = kind === 'letter' || value === null ? null : shapesOf(value);
   const shown = kind === 'letter' ? letter : null;
-  const cell = (name: string | null): VNode => (
-    <button
-      key={name ?? ''}
-      type="button"
-      role="radio"
-      class={`icon-choice${name === value ? ' on' : ''}${name === null ? ' none' : ''}`}
-      aria-checked={name === value}
-      aria-label={name ?? 'None'}
-      data-tip={name ?? 'None'}
-      data-icon={name ?? ''}
-      onClick={() => choose(name)}
-    >
-      {name === null ? 'None' : <IconSvg shapes={shapesOf(name) ?? []} />}
-    </button>
-  );
-  const matches = file === null ? [] : iconMatches(file.icons, query);
-  const searching = query.trim() !== '';
+  const choice = (name: string): IconChoice => ({ id: name, label: name, icon: <IconSvg shapes={shapesOf(name) ?? []} /> });
 
   const side = (one: TileKind, text: string): VNode => (
     <button type="button" data-tile-kind={one} aria-pressed={kind === one} onClick={() => show(one)}>
@@ -261,20 +245,20 @@ export function IconPicker({ label, value, letter, suggested, shapes, color, cho
       ) : file === null ? (
         <p class="icon-loading">Loading icons…</p>
       ) : (
-        <>
-          <div class="icon-search">
-            <span class="codicon codicon-search" aria-hidden="true"></span>
-            <input type="search" class="dialog-input icon-search-input" aria-label="Search icons" placeholder={`Search ${Object.keys(file.icons).length.toLocaleString('en-US')} icons…`} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
-          </div>
-          <div class="icon-grid-head">
-            <span>{searching ? 'Matches' : 'Common'}</span>
-            {searching ? <span class="icon-count">{`${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`}</span> : null}
-          </div>
-          <div class={`icon-grid${searching ? ' icon-matches' : ''}`} role="radiogroup" aria-label={searching ? 'Matching icons' : 'Common icons'}>
-            {cell(null)}
-            {!searching ? COMMON_ICONS.filter((name) => name in file.icons).map(cell) : matches.length === 0 ? <p class="icon-empty">{`No icon matches “${query.trim()}”.`}</p> : matches.slice(0, SHOWN_MATCHES).map(cell)}
-          </div>
-        </>
+        <IconGrid
+          icons={COMMON_ICONS.filter((name) => name in file.icons).map(choice)}
+          value={value}
+          label="Icons"
+          choose={choose}
+          search={{
+            placeholder: `Search ${Object.keys(file.icons).length.toLocaleString('en-US')} icons…`,
+            find: (query) => {
+              const matches = iconMatches(file.icons, query);
+
+              return { shown: matches.slice(0, SHOWN_MATCHES).map(choice), count: matches.length };
+            },
+          }}
+        />
       )}
     </div>
   );

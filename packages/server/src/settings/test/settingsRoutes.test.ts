@@ -10,7 +10,7 @@ import { PluginRegistry, pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
 import { pluginEntryWriter, settingsRoutes } from '../settingsRoutes.js';
 
-const ENVIRONMENT = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.tail.ts.net', copiedFrom: null };
+const ENVIRONMENT = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.tail.ts.net', copiedFrom: null, os: 'Linux 6.8.0 · x64' };
 
 describe('settingsRoutes remote allowlist and plugin isolation', () => {
   const dirs: string[] = [];

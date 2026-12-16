@@ -115,7 +115,7 @@ describe('Settings playbooks', () => {
     // Playbooks starts closed in the project's section, counting its playbooks and carrying the error mark of the one it cannot read.
     const playbooks = host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="playbooks"]')!;
 
-    expect(texts('.settings-nav-heading')).toEqual(['Project', 'All projects', 'App']);
+    expect(texts('.settings-nav-heading')).toEqual(['This environment', 'Project', 'All projects', 'App']);
     expect(playbooks.getAttribute('aria-expanded')).toBe('false');
     expect(playbooks.querySelector('.settings-nav-count')?.textContent).toBe('3');
     expect(playbooks.querySelector('.settings-errors')).not.toBeNull();

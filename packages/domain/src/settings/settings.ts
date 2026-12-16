@@ -975,7 +975,7 @@ function parseManagedBy(read: Reader, entry: Json, path: string): ManagedBy {
   const address = given === null ? null : environmentAddress(given);
 
   if (!ENVIRONMENT_ID.test(id)) {
-    read.fail(`${path}.id`, `${path}.id must be an environment's ID, as Settings › Sessions shows it.`);
+    read.fail(`${path}.id`, `${path}.id must be an environment's ID, as Settings › This environment shows it.`);
   }
 
   if (given !== null && address === null) {

@@ -20,11 +20,11 @@ import { ReposBlock } from './pages/repos.js';
 import { type ThemeDialog, type ThemeDialogAction, ThemeDialogView } from './pages/theme.js';
 import type { ThemeView } from '@volant/shared/routes/themeRoutes';
 import { type PluginAdd, type PluginAddAction, PluginAddView, type PluginInstall, type PluginInstallAction, PluginInstallView, PluginsBlock } from './pages/plugins.js';
-import { EnvironmentBlock } from './pages/environmentRow.js';
+import { EnvironmentBlock } from './pages/environment.js';
 import { joinable } from './pages/projects.js';
 import type { ProjectJoin } from './pages/projects.js';
 import { environmentName } from '../connection/environment.js';
-import type { Machine } from '../connection/machineIcon.js';
+import { MachineIcon, type Machine } from '../connection/machineIcon.js';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import { Table } from './pages/playbooks.js';
 import { ProjectTile } from '../list/projectsMenu.js';
@@ -33,7 +33,7 @@ import { tileLetter } from '@volant/shared/list/workLook';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { bar, EditorState, nav, pageView, projectPage } from './settingsModel.js';
 import { HelpTip } from './helpTip.js';
-import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView } from './settingsPage.js';
+import { type NamePart, type NavEntry, navEntry, type PageButton, type PageView, pageOf } from './settingsPage.js';
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */
 type Ask = { kind: 'close' } | { kind: 'delete'; name: string; detail: string } | { kind: 'sign-out'; id: string; name: string; via: string } | { kind: 'rename'; from: string; to: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-project'; key: string; name: string; error: string | null; busy: boolean; saves: boolean } | { kind: 'remove-plugin'; id: string; name: string; release: boolean };
@@ -71,9 +71,13 @@ export interface View {
   pluginAdd: PluginAdd | null;
   /** Install from GitHub… or Reinstall…, while open. */
   pluginInstall: PluginInstall | null;
-  /** The machine of the page's own environment, which Sessions' This environment row shows, and why its icon was not kept; null outside the page. */
+  /**
+   * The machine of the page's own environment, which This environment's pages show, and why its icon was not kept; null outside the page; and
+   * the build of its server.
+   */
   machine: (() => Machine) | null;
   machineError: string | null;
+  build(): string | null;
 }
 
 export interface Handlers {
@@ -277,8 +281,9 @@ function EnvironmentLabel({ state }: { state: EditorState | null }) {
 }
 
 /**
- * Settings main pane header in `#head`: on a phone Back to the Settings index; then on a project's page the project's tile and name, on a phone
- * its tile alone; then the page title, with what the page is for behind an info icon. Outside a phone the index shows beside it.
+ * Settings main pane header in `#head`: on a phone Back to the Settings index; then on a project's page the project's tile and name, and on This
+ * environment's its icon and name, on a phone the tile or icon alone; then the page title, with what the page is for behind an info icon.
+ * Outside a phone the index shows beside it.
  */
 export function renderSettingsMainHead(state: EditorState | null, view: View, on: Handlers): VNode {
   return (
@@ -286,22 +291,24 @@ export function renderSettingsMainHead(state: EditorState | null, view: View, on
       <button type="button" class="icon settings-back" aria-label="All settings" data-tip="All settings" onClick={on.back}>
         <span class="codicon codicon-arrow-left" aria-hidden="true"></span>
       </button>
-      <PageTitle state={state} />
+      <PageTitle state={state} view={view} />
     </div>
   );
 }
 
-/** The page's title in its bar: a project's page's project first, then the page's name and the info icon of what it is for. */
-function PageTitle({ state }: { state: EditorState | null }) {
+/** The page's title in its bar: a project's page's project, or This environment's machine, first, then the page's name and the info icon of what it is for. */
+function PageTitle({ state, view }: { state: EditorState | null; view: View }) {
   const page = state === null ? null : pageView(state);
   const look = state !== null && projectPage(state) ? projectLook(state, state.project!) : null;
+  const machine = state !== null && view.machine !== null && pageOf(state, state.page)?.category === 'This environment' ? shownMachine(state, view.machine()) : null;
+  const crumb = look !== null ? { name: look.name, icon: <ProjectTile project={look} size="menu" /> } : machine === null ? null : { name: machine.name, icon: <MachineIcon icon={machine.icon} /> };
 
   return (
     <>
-      {look === null ? null : (
-        <span class="settings-crumb" data-tip={look.name}>
-          <ProjectTile project={look} size="menu" />
-          <span class="settings-crumb-name">{look.name}</span>
+      {crumb === null ? null : (
+        <span class="settings-crumb" data-tip={crumb.name}>
+          {crumb.icon}
+          <span class="settings-crumb-name">{crumb.name}</span>
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </span>
       )}
@@ -363,7 +370,7 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
           </nav>
           <div class="settings-page">
             <div class="settings-head settings-main-head">
-              <PageTitle state={state} />
+              <PageTitle state={state} view={view} />
             </div>
             <div class="settings-page-inner">
               {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
@@ -665,7 +672,7 @@ function SectionBlock({ state, section, view, on }: { state: EditorState; sectio
           {section.block === 'links' ? <LinksBlock links={view.links} on={on} /> : null}
           {section.block === 'project-identity' && section.project !== undefined ? <ProjectIdentityBlock state={state} links={view.links} project={section.project} on={on} /> : null}
           {section.block === 'join' ? <JoinBlock joins={joinable(state)} links={view.links} on={on} /> : null}
-          {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
+          {section.block === 'environment' ? <EnvironmentBlock machine={view.machine === null ? null : shownMachine(state, view.machine())} build={view.build()} environment={state.config.environment} error={view.machineError} choose={on.setEnvironmentIcon} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
           {section.block === 'browser' ? <BrowserBlock state={state} local={state.local} /> : null}
           {section.block === 'repos' ? <ReposBlock state={state} on={on} /> : null}

@@ -1,8 +1,9 @@
 import { manages as managesProject, soleProject, sourceProject } from '@volant/domain/settings/settings';
 import { startTicketRoutes } from './link/startTicket.js';
+import { hostPlatform } from '@volant/domain/git/pathCase';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { arch, homedir, release, type, version } from 'node:os';
 import { join } from 'node:path';
 import { registry } from '@volant/shared/registry';
 import { reportTools } from '@volant/domain/reports/reports';
@@ -907,7 +908,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       enabled: () => sources.enabled(),
       recorded,
       snapshot: () => services.snapshot(),
-      environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom }),
+      environment: () => ({ id: environment.id, address: remote.ownAddress(), copiedFrom: environment.copiedFrom, os: `${hostPlatform() === 'win32' ? version() : type()} ${release()} · ${arch()}` }),
       setIcon: (icon) => store.environment.setIcon(icon),
       rename: { store, loadNow: () => config.loadNow(), environment: () => environment.id },
       pluginInfos: () => pluginInfos(plugins.current, pluginHost),

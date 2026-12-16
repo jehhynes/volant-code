@@ -1,3 +1,4 @@
+import { hostPlatform } from '@volant/domain/git/pathCase';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { environmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
@@ -11,6 +12,9 @@ export interface EnvironmentRecord {
   createdAt: number;
   copiedFrom: string | null;
 }
+
+/** The mark of the system the server runs on, which an environment that chose no icon shows; Desktop on another system. */
+const SYSTEM_ICON = ({ win32: 'windows', darwin: 'apple', linux: 'linux' } as Partial<Record<string, EnvironmentIcon>>)[hostPlatform() ?? ''] ?? 'monitor';
 
 const ENVIRONMENT: Columns<EnvironmentRecord> = {
   id: text,
@@ -45,9 +49,9 @@ export class EnvironmentQueries {
     this.#save.run({ ...record });
   }
 
-  /** The icon every device shows for this environment; the default until one is chosen. */
+  /** The icon every device shows for this environment; its system's mark until one is chosen. */
   icon(): EnvironmentIcon {
-    return environmentIcon(this.#icon.get()?.['icon']);
+    return environmentIcon(this.#icon.get()?.['icon'], SYSTEM_ICON);
   }
 
   /** Keeps the icon chosen; the identity is kept first, at the server's start. */

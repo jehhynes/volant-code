@@ -12,7 +12,7 @@ function advancedFields(): Section[] {
   ];
 }
 
-export const ADVANCED = fixedPage('App', 'advanced', 'Advanced', 'The Node.js that hooks run with, and where settings.json is.', advancedFields, ['web']);
+export const ADVANCED = fixedPage('This environment', 'advanced', 'Advanced', 'The Node.js that hooks run with, and where settings.json is.', advancedFields, ['web']);
 
 /** Where settings.json and the config folder are, which the server keeps outside settings.json. */
 export function FileBlock({ state }: { state: EditorState }) {

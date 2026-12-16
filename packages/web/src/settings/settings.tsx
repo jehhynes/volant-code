@@ -66,10 +66,10 @@ export interface SettingsDeps {
   /** Copies a bundled theme into the themes folder, which gives why it was not copied, or null; Settings then reads the list again. */
   copyTheme?(id: string): Promise<string | null>;
   /**
-   * The page's own environment as Sessions' This environment row shows it, and keeping the icon chosen for it, which gives why it was not kept,
-   * or null; left out, the row is not drawn.
+   * The page's own environment as This environment's pages show it, its server's build, and keeping the icon chosen for it, which gives why it
+   * was not kept, or null; left out, its row is not drawn.
    */
-  machine?: { get(): Machine; setIcon(icon: EnvironmentIcon): Promise<string | null> };
+  machine?: { get(): Machine; build(): string | null; setIcon(icon: EnvironmentIcon): Promise<string | null> };
   /** The projects other environments the page reaches run, which New project offers to join; none when left out. */
   catalog?(): readonly ProjectJoin[];
   /** The projects the list shows, in the selector's order, among which Settings' project picker chooses; none when left out. */
@@ -131,7 +131,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null, build: () => deps.machine?.build() ?? null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;

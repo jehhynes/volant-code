@@ -98,12 +98,15 @@ a.dialog-button { display: inline-flex; align-items: center; text-decoration: no
   & > .codicon { position: absolute; inset-block: 0; left: calc(var(--vc-space) * 2.5); display: flex; align-items: center; color: var(--vc-muted); pointer-events: none; }
   & > .icon-search-input { padding-left: calc(var(--vc-space) * 8); }
 }
-.icon-grid-head { display: flex; justify-content: space-between; font-size: var(--vc-text-secondary); color: var(--vc-muted); }
-.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: calc(var(--vc-space) * 0.5); }
+/* The icon grid (shell/iconGrid.tsx): 8 columns of 36 px cells, 4 of 44 px on a phone, so a caller's whole rows stay whole at both; in a select's
+   dropdown, or a phone's sheet. */
+.icon-count { font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.icon-grid { display: grid; grid-template-columns: repeat(8, 36px); gap: var(--vc-space); }
+:where(html.phone) .icon-grid { grid-template-columns: repeat(4, 44px); gap: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 5); justify-content: center; }
 .icon-grid.icon-matches { max-height: 160px; align-content: start; }
-.icon-choice { display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1; min-height: var(--vc-target, 36px); padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
-  & > .work-icon-svg { width: 20px; height: 20px; }
-  &.none { font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+.icon-menu { min-width: 0; }
+.icon-choice { display: inline-flex; align-items: center; justify-content: center; aspect-ratio: 1; padding: 0; border: 1px solid transparent; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & > :is(.work-icon-svg, .machine-icon) { width: 18px; height: 18px; }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   &.on { border-color: var(--vc-focus); background: var(--vc-selected-background); }
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }

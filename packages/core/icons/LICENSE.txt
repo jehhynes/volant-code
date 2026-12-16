@@ -1,5 +1,6 @@
 Volant Code's extra icons: volant-icons.ttf, which gen-icons.mjs builds from
-the SVGs in this folder.
+the SVGs in this folder; and the environment icons the page draws
+(packages/web/src/connection/machineIcon.tsx).
 
 f700-hourglass.svg is hourglass_16_regular.svg from Fluent UI System Icons (https://github.com/microsoft/fluentui-system-icons),
 npm package @fluentui/svg-icons 1.1.347, unchanged. Fluent UI System Icons are under the MIT License:
@@ -47,3 +48,12 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+The environment icons are Lucide's (https://lucide.dev, lucide-static 1.90), under the ISC License above, and the Windows, Apple and Linux
+marks from Font Awesome Free 7.3 brands (https://fontawesome.com, @fortawesome/fontawesome-free), unchanged but drawn in the text colour.
+Font Awesome Free's icons are under the Creative Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/; https://fontawesome.com/license/free), by Fonticons, Inc.
+The licence covers the drawings, not the trademarks: Windows is a trademark of Microsoft Corporation, Apple and macOS of Apple Inc., and
+Linux of Linus Torvalds; Tux is by Larry Ewing, drawn with The GIMP.

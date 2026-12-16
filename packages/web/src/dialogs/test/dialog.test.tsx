@@ -143,39 +143,41 @@ describe('the dialogs over the page', () => {
     const search = host.querySelector<HTMLInputElement>('input.icon-search-input')!;
 
     expect(search.placeholder).toBe('Search 4 icons…');
-    // None, then the common icons the set has.
-    expect([...host.querySelectorAll<HTMLElement>('[aria-label="Common icons"] .icon-choice')].map((one) => [one.dataset['icon'], one.getAttribute('aria-checked')])).toEqual([['', 'false'], ['rocket', 'true'], ['bug', 'false'], ['users', 'false']]);
-    // While searching, None then the matches take the common icons' place, in one grid; the search box keeps focus.
-    const none = host.querySelector<HTMLElement>('.icon-choice[data-icon=""]')!;
+    // The common icons the set has, with no None: Letter with an empty box shows no tile.
+    const cells = () => [...host.querySelectorAll<HTMLElement>('[aria-label="Icons"] .icon-choice')];
 
+    expect(cells().map((one) => [one.dataset['icon'], one.getAttribute('aria-checked'), one.tabIndex])).toEqual([['rocket', 'true', 0], ['bug', 'false', -1], ['users', 'false', -1]]);
+    // While searching, the matches take their place with their count; the search box keeps focus.
     search.focus();
     act(() => {
       search.value = 'bug';
       search.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(texts('.icon-grid-head span')).toEqual(['Matches', '2 matches']);
-    expect([...host.querySelectorAll<HTMLElement>('.icon-grid')].map((grid) => grid.getAttribute('aria-label'))).toEqual(['Matching icons']);
-    expect([...host.querySelectorAll<HTMLElement>('[aria-label="Matching icons"] .icon-choice')].map((one) => one.dataset['icon'])).toEqual(['', 'bug', 'bug-off']);
-    expect([document.activeElement === search, host.querySelector('.icon-choice[data-icon=""]') === none]).toEqual([true, true]);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Matching icons"] [data-icon="bug-off"]')!.click());
+    expect([texts('.icon-count'), host.querySelector('.icon-grid')?.classList.contains('icon-matches')]).toEqual([['2 matches'], true]);
+    expect(cells().map((one) => one.dataset['icon'])).toEqual(['bug', 'bug-off']);
+    expect(document.activeElement === search).toBe(true);
+    act(() => host.querySelector<HTMLElement>('[aria-label="Icons"] [data-icon="bug-off"]')!.click());
     expect(enter).toHaveBeenLastCalledWith(1, 'bug-off');
     act(() => {
       search.value = 'kettle';
       search.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(texts('.icon-empty')).toEqual(['No icon matches “kettle”.']);
-    expect([...host.querySelectorAll<HTMLElement>('[aria-label="Matching icons"] .icon-choice')].map((one) => one.dataset['icon'])).toEqual(['']);
-    act(() => host.querySelector<HTMLElement>('[aria-label="Matching icons"] [data-icon=""]')!.click());
-    expect(enter).toHaveBeenLastCalledWith(1, '');
-    // Clearing the search brings the common icons back.
+    expect([texts('.icon-empty'), texts('.icon-count'), cells()]).toEqual([['No icon matches “kettle”.'], [], []]);
+    // Clearing the search brings the common icons back; in the grid a letter goes to the search box, which takes it.
     act(() => {
       search.value = '';
       search.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(texts('.icon-grid-head span')).toEqual(['Common']);
-    expect([...host.querySelectorAll<HTMLElement>('.icon-grid')].map((grid) => grid.getAttribute('aria-label'))).toEqual(['Common icons']);
-    expect([...host.querySelectorAll<HTMLElement>('[aria-label="Common icons"] .icon-choice')].map((one) => one.dataset['icon'])).toEqual(['', 'rocket', 'bug', 'users']);
-    expect([document.activeElement === search, host.querySelector('.icon-choice[data-icon=""]') === none]).toEqual([true, true]);
+    expect([cells().map((one) => one.dataset['icon']), texts('.icon-count')]).toEqual([['rocket', 'bug', 'users'], []]);
+    cells()[0]!.focus();
+    act(() => {
+      cells()[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    });
+    expect((document.activeElement as HTMLElement).dataset['icon']).toBe('bug');
+    act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement === search).toBe(true);
 
     // The colours, the chosen one checked, and the pin.
     expect([...host.querySelectorAll<HTMLElement>('.color-swatch')].map((one) => one.dataset['color'])).toEqual(['blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey']);
