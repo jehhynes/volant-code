@@ -130,9 +130,15 @@ function nodeOnly(): string {
   return dir;
 }
 
-/** This process's environment with a PATH of a folder holding Node.js alone and, on Windows, System32, whatever its spelling of PATH. */
+/** A session's own identity, which a test run from inside a session inherits and must not send as a test's. */
+const SESSION_IDENTITY = new Set(['VOLANT_SESSION_TOKEN', 'VOLANT_LAUNCH', 'CLAUDE_CODE_SESSION_ID']);
+
+/**
+ * This process's environment with a PATH of a folder holding Node.js alone and, on Windows, System32, whatever its spelling of PATH, and
+ * without the identity of a session the tests run inside.
+ */
 export function withoutRealAgents(): Record<string, string | undefined> {
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH' && !SESSION_IDENTITY.has(key)));
   const path = [nodeOnly(), ...(process.platform === 'win32' ? [join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32')] : [])];
 
   return { ...inherited, PATH: path.join(delimiter) };
