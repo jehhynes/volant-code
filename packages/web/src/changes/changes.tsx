@@ -78,7 +78,6 @@ export function changesTab(changes: ChangesView, shown: boolean, open: () => voi
     <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" onClick={open} aria-selected={shown} tabindex={shown ? 0 : -1} data-tip={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
       <span class="codicon codicon-diff-multiple" aria-hidden="true"></span>
       {changesUnviewed(changes) ? <span class="unread-dot" aria-hidden="true"></span> : null}
-      {grouped === null ? null : <span class="grouped-dot" aria-hidden="true"></span>}
       <span class="tab-label">Changes</span>
     </button>
   );

@@ -449,5 +449,3 @@
 }
 .intent-parts { flex: 1; min-height: 0; }
 .diff-move.intent-note { flex-direction: column; align-items: flex-start; }
-/* Drawn by its border, a 6 px dot, so the tab rules keep their one width rule. */
-.changes-tab .grouped-dot { position: absolute; bottom: 3px; right: 3px; border: 3px solid var(--vc-accent); border-radius: 50%; }
