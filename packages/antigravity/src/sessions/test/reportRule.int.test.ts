@@ -19,6 +19,10 @@ const CANDIDATES = [
   `${COMMAND} stage ${SESSION} "ok„; Write-Output BYPASS; #"`,
   `${COMMAND} stage ${SESSION} ok#; Write-Output BYPASS`,
   `${COMMAND} stage ${SESSION} a,b=c+d`,
+  `${COMMAND} stage ${SESSION} #x "a\nWrite-Output BYPASS\n"`,
+  `${COMMAND} stage ${SESSION} "a\r\nWrite-Output BYPASS"`,
+  `node "C:/Users/ada/My Volant/.volant/server.js" session send ${SESSION} c1 --text "Check the tests."`,
+  `node "C:/Users/ada/My Volant/.volant/server.js" session send ${SESSION} c1 #x --text "a\nWrite-Output BYPASS\n"`,
 ];
 
 /**

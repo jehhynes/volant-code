@@ -36,6 +36,10 @@ describe('the report allow rule', () => {
       `node "C:/Users/ada/My Volant/.volant/serverXjs" report stage ${SESSION} "ok"`,
       `node "C:/Users/ada/Other/.volant/server.js" report stage ${SESSION} "ok"`,
       `echo x; ${COMMAND} stage ${SESSION} "ok"`,
+      // A comment, then a line break inside a later quote, which PowerShell runs as a second command.
+      `${COMMAND} stage ${SESSION} #x "a\nWrite-Output BYPASS\n"`,
+      `${COMMAND} stage ${SESSION} "a\r\nWrite-Output BYPASS"`,
+      `${COMMAND} stage ${SESSION} "a\nWrite-Output BYPASS"`,
     ]) {
       expect(pattern.test(line), line).toBe(false);
     }
@@ -60,6 +64,8 @@ describe('the report allow rule', () => {
       `${SESSION_COMMAND} send ${SESSION} c1 --text "$(hostname)"`,
       `${SESSION_COMMAND} send ${SESSION} c1 --text @msg.md`,
       `${SESSION_COMMAND} list b0000000`,
+      `${SESSION_COMMAND} send ${SESSION} c1 #x --text "a\nWrite-Output BYPASS\n"`,
+      `${SESSION_COMMAND} send ${SESSION} c1 --text "a\r\nWrite-Output BYPASS"`,
     ]) {
       expect(pattern.test(line), line).toBe(false);
     }
