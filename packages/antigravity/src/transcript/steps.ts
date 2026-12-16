@@ -18,6 +18,8 @@ export interface Step {
   calls: Array<{ name: string; args: unknown }>;
   model: string | null;
   exitCode: number | null;
+  /** A model call's tokens: new input, input read from the cache, and output; null for a step without them. */
+  tokens: { input: number; cacheRead: number; output: number } | null;
 }
 
 /** The step types Volant Code reads: messages and replies for the conversation, tool results for a handoff. */
@@ -28,6 +30,8 @@ export const STEP_IGNORED: Ignored = {
   SYSTEM_MESSAGE: 'Not shown yet: background task results and subagent notices.',
   CHECKPOINT: 'Not shown yet: a compaction.',
 };
+
+const count = (value: unknown) => (typeof value === 'number' ? value : 0);
 
 /** A transcript line as a step; null for a line without the index, type and time every step has (an unrecognized format). */
 export function parseStep(json: Record<string, unknown> | null): Step | null {
@@ -55,6 +59,7 @@ export function parseStep(json: Record<string, unknown> | null): Step | null {
     calls,
     model: typeof json['model'] === 'string' ? json['model'] : null,
     exitCode: typeof json['exit_code'] === 'number' ? json['exit_code'] : null,
+    tokens: typeof json['input_tokens'] === 'number' ? { input: json['input_tokens'], cacheRead: count(json['cache_read_tokens']), output: count(json['output_tokens']) } : null,
   };
 }
 

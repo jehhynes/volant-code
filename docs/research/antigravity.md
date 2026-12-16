@@ -36,6 +36,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG26. Subagent environment and turn end, 2026-12-14](#ag26-subagent-environment-and-turn-end-2026-12-14)
 - [AG27. Coexistence with plain `agy` and the App, 2026-12-14](#ag27-coexistence-with-plain-agy-and-the-app-2026-12-14)
 - [AG29. Answering prompts with keys, 2026-12-15](#ag29-answering-prompts-with-keys-2026-12-15)
+- [AG31. `/model`, `/compact`, `agy usage` and context sizes, 2026-12-15](#ag31-model-compact-agy-usage-and-context-sizes-2026-12-15)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -284,6 +285,15 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **Deny:** `4` on the prompt showed "User declined the tool call" and then "Interrupted · What should Antigravity CLI do instead?": a denial ends the turn.
 - **Reason:** in `auto` (Shift+Tab from `accept-edits`), three commands asked to run with `BypassSandbox: true` ran with no prompt, so AG18's "Reason: …" prompt was not seen again.
 - **Limits:** one run; a multi-select question and a question with several pages were not tried.
+
+## AG31. `/model`, `/compact`, `agy usage` and context sizes, 2026-12-15
+
+- **Version:** `agy` 1.5.31, held at 120 by 40 with `--mode accept-edits` and AG22's `--settings`, no hooks acting; model Gemini 4 Hydrogen at low; one one-word turn.
+- **`/model`:** typed alone, it opens "Switch Model" (a search field, the models with "(current)", an effort slider moved with ←/→, "enter Select · esc Go Back"); typed with an ID, `/model gemini-4-hydrogen-medium`, its completion row "Gemini 4 Hydrogen (Medium)  gemini-4-hydrogen-medium" and Enter print "Model set to Gemini 4 Hydrogen (Medium)" and change the status line. Either way it rewrites `"model"` in the operator's `~/.gemini/antigravity-cli/settings.json` (here from "Gemini 4 Neon (Medium)" to "Gemini 4 Hydrogen (Medium)"): the default of every later `agy`. A resume with `--conversation <id> --model gemini-4-neon-low` ran Neon low and left the file unchanged (AG25).
+- **`/compact`:** pasted with bracketed paste then Enter, it runs as the command (its completion row shows first): "Conversation compacted · 3 steps summarized · context 14.2k → ~18.0k (549 summary)". The transcript gets a `USER_INPUT` step whose request is `/compact` and a `CHECKPOINT` step carrying the summarizing call's tokens (`input_tokens` 14,181, `output_tokens` 618).
+- **Context:** each `PLANNER_RESPONSE` step carries `input_tokens`, `cache_read_tokens` and `output_tokens` of its model call; their sum before `/compact` (12.5k) is close to the screen's "context 14.2k", which also counts the `/compact` request.
+- **`agy usage --json`:** one object whose `command.data.groups[]` each have a `name` ("Gemini Models", "Claude and GPT models"), a `description` naming its models ("Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Orchestrator (…)") and `buckets[]` of `id`, `name`, `window` (`5h`, `weekly`), `remaining_fraction` and, once used, `reset_time` (ISO). The text form (`response`) prints the same as tab-separated lines. It does not print the account.
+- **Limits:** a used-up limit was not reached, to save the plan's usage, so how `agy` shows one on its screen, in its transcript or in `Stop` is still unknown; Volant Code reads a used-up bucket from `agy usage` at each turn end instead.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 

@@ -59,14 +59,18 @@ export class AgyObserver {
     return log.read();
   }
 
-  /** The session's state now under its launch: its hooks, and while they say it runs, its screen, read at most every `SCREEN_MS`. */
-  async state(session: Pick<Session, 'id' | 'launchId'>): Promise<{ observed: Observed | null; hooks: LaunchHooks } | null> {
+  /**
+   * The session's state now under its launch: its hooks, and while they say it runs, its screen, read at most every `SCREEN_MS`. A launch with
+   * no hook yet whose session still shows a turn is idle: a resume, as a restart's, fires no hook until its first model call (AG9), and waits
+   * for input; a session that ended its turn, as at a usage limit, keeps its state.
+   */
+  async state(session: Pick<Session, 'id' | 'launchId' | 'state'>): Promise<{ observed: Observed | null; hooks: LaunchHooks } | null> {
     if (session.launchId == null) return null;
 
     const hooks = this.hooks(session.launchId);
     const base = hookState(hooks);
     const screen = base?.state === 'running' ? await this.#screen(session.id) : null;
-    const observed = reconcile(hooks, screen);
+    const observed = reconcile(hooks, screen) ?? (hooks.last === null && (session.state === 'running' || session.state === 'waiting') ? { state: 'idle' as const, detail: null } : null);
 
     if (base?.state === 'running' && observed?.state === 'idle' && hooks.last !== null && this.#interrupts.get(session.launchId)?.last !== hooks.last) {
       this.#interrupts.set(session.launchId, { last: hooks.last, at: this.ports.now() });

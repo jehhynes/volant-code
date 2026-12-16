@@ -4,19 +4,23 @@ import { HeldResume } from '@volant/core/sessions/heldResume';
 import { HeldStop } from '@volant/core/sessions/heldStop';
 import { conversationRules } from '@volant/domain/conversation/conversationRules';
 import { observeRunners } from '@volant/domain/harnesses/runner';
+import { waitsOnLimit } from '@volant/domain/transitions/limit';
 import type { HarnessContribution, HarnessDeclaration, HarnessInstructions, HarnessPorts, HarnessRuntime, Reconciled, SessionOps, StopTarget } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
 import type { HolderLookup } from '@volant/holder';
-import { AgyConversationAdapter, transcriptPath } from './conversation/adapter.js';
+import { AgyConversationAdapter, modelLabel, transcriptPath } from './conversation/adapter.js';
 import { installAgyHooks, removeAgyHooks } from './hooks/install.js';
 import { LAUNCH_VARIABLE } from './hooks/script.js';
-import { ANTIGRAVITY_ID, antigravityModels, GOOGLE, variantOf } from './models.js';
+import { agyWindow, ANTIGRAVITY_ID, antigravityModels, GOOGLE, variantOf } from './models.js';
 import { AGY_PROGRAM } from './program.js';
 import { AgyObserver } from './sessions/observer.js';
+import type { Observed } from './sessions/observer.js';
+import { AgyRestart } from './sessions/restart.js';
 import { AgyRunner } from './sessions/runner.js';
 import { agySettings, agyOwnsModel } from './settings.js';
 import { exportAgy } from './transcript/export.js';
+import { AgyUsage, turnLimit } from './usage.js';
 import { agyOf, agyRecord, agyView } from './view.js';
 
 /** Antigravity's mark (the `antigravity` icon of the lobe-icons set), on a 24 by 24 box. */
@@ -127,12 +131,40 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     log: ports.log,
   });
   const stops = new HeldStop({ session: sessions.session, held: runner, idleMs: ports.idleMs, now: ports.now, log: ports.log });
+  const usage = new AgyUsage({ exec: ports.exec, launch: ports.launch, now: ports.now });
+  const restart = new AgyRestart({ session: sessions.session, holder: ports.holder, runner, screen: (sessionId) => ports.terminals.screen(sessionId), observer, launch: ports.resumeLaunch, send: ports.send, now: ports.now, log: ports.log });
   /** Each session's state last sent between roster reads, so an unchanged one is not sent again. */
   const sent = new Map<string, string>();
+  /** Each session's last turn end checked for a limit. */
+  const limitsRead = new Map<string, string>();
+
+  /**
+   * Once per failed turn, the limit it failed at, sent after its state: a used-up limit of its model's group in a read of `agy usage` made
+   * since, or a throttle its error names. How `agy` shows a used-up limit was not seen (AG31), so a turn that ends without an error is never
+   * taken for one; Plan usage still shows a used-up group.
+   */
+  const readLimit = (session: Session, ended: Observed, at: number) => {
+    const key = `${session.launchId}:${at}`;
+
+    if (ended.state !== 'failed' || limitsRead.get(session.id) === key) return;
+
+    limitsRead.set(session.id, key);
+    void usage.read(at).then((buckets) => {
+      const limit = turnLimit('error' in buckets ? [] : buckets, modelLabel(list, session.launched), ended);
+
+      const now = sessions.session(session.id);
+
+      // Another turn may have begun or ended while `agy usage` answered.
+      if (limit !== null && now?.launchId === session.launchId && now?.state === 'failed' && observer.hooks(session.launchId!).last?.at === at) {
+        ports.send({ type: 'limit-found', sessionId: session.id, limit, launchId: session.launchId! });
+      }
+    });
+  };
 
   /** Sends each active session's state as its hooks and screen give it, and reads the roster once a starting session's conversation shows. */
   const observed = async (active: Session[]) => {
-    const own = active.filter((session) => isAgy(session) && session.launchId != null);
+    // A restart decides its session's state until it is done.
+    const own = active.filter((session) => isAgy(session) && session.launchId != null && agyOf(session, ANTIGRAVITY_ID)?.restarting === undefined);
     let started = false;
 
     for (const session of own) {
@@ -146,6 +178,8 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
 
       if (state == null) continue;
 
+      readLimit(session, state, read!.hooks.last?.at ?? 0);
+
       const key = `${session.launchId}:${state.state}:${state.detail ?? ''}`;
 
       if (sent.get(session.id) !== key && (state.state !== session.state || state.detail !== session.stateDetail)) {
@@ -157,8 +191,11 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
 
     observer.keep(own);
 
-    for (const id of sent.keys()) {
-      if (!own.some((one) => one.id === id)) sent.delete(id);
+    for (const id of [...sent.keys(), ...limitsRead.keys()]) {
+      if (!own.some((one) => one.id === id)) {
+        sent.delete(id);
+        limitsRead.delete(id);
+      }
     }
 
     // The start's own wait may have ended unconfirmed; the roster read's reconcile then takes the conversation.
@@ -173,8 +210,24 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     stopTarget: agyStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => pruneLaunches(ports.volantFolder, new Set(sessions.active().flatMap((one) => (one.launchId == null ? [] : [one.launchId]))), ports.now()),
-    // A session that is not held is read by nothing, so one still active has ended.
-    observe: (all) => observeRunners([{ name: 'Antigravity', runner, sessions: all.filter(isAgy) }], ports.repeated),
+    // A session that is not held is read by nothing, so one still active has ended. One that waits on its usage limit carries when a terminal
+    // attached to it last typed a key, which keeps the server from continuing it over the operator.
+    observe: async (all) => {
+      const own = all.filter(isAgy);
+
+      await restart.recover(own);
+
+      const typedAt: Record<string, number | null> = {};
+
+      for (const session of own.filter(waitsOnLimit)) {
+        const shot = await ports.terminals.screen(session.id).catch(() => null);
+
+        if (shot !== null) typedAt[session.id] = shot.keyAt;
+      }
+
+      return { ...(await observeRunners([{ name: 'Antigravity', runner, sessions: own }], ports.repeated)), typedAt };
+    },
+    switchMode: (action, settle, operation) => restart.switchMode(action, settle, operation),
     close: () => observer.keep([]),
     models: async () => {
       list = await antigravityModels(ports.exec, ports.launch(), ports.now());
@@ -193,8 +246,8 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     removeHooks: () => removeAgyHooks(ports.volantFolder, ports.osHome, ports.log),
     instructions: AGY_INSTRUCTIONS,
     exportConversation: async (session) => exportAgy(session, (conversation) => transcriptPath(ports.osHome, conversation)),
-    contextWindow: async () => null,
+    contextWindow: async (model) => agyWindow(model),
     titles: { title: () => null },
-    conversation: (conversationPorts) => new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed }),
+    conversation: (conversationPorts) => new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, usage: () => usage.read() }),
   };
 }

@@ -113,6 +113,11 @@ export function reverse(name: string, models: readonly HarnessModel[]): { model:
   return split.effort === null || found.efforts.includes(split.effort) ? split : null;
 }
 
+/** A model's context window: 1,048,576 tokens for a Gemini model, as `agy acp` reported it (AG2); null for another, which nothing reported. */
+export function agyWindow(model: string | null): number | null {
+  return model !== null && /^gemini-/.test(model) ? 1_048_576 : null;
+}
+
 /** Antigravity's models from `agy models`, which has no JSON; throws when it fails or lists none. */
 export async function antigravityModels(exec: Exec, launch: Launch, at: number): Promise<HarnessModels> {
   // It fetches the list from Google, which can take longer than a version probe.

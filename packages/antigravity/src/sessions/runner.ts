@@ -8,8 +8,8 @@ import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
 import { HolderError } from '@volant/holder';
 import type { HolderAccess, HolderLookup, SessionEntry } from '@volant/holder';
-import { variantOf } from '../models.js';
-import { NO_HOOK } from '../view.js';
+import { ANTIGRAVITY_ID, variantOf } from '../models.js';
+import { agyOf, NO_HOOK } from '../view.js';
 import type { AgyObserver } from './observer.js';
 import { agyEnvironment, COLS, launchSettings, resumeArgs, ROWS, startArgs, writeLaunch } from './launch.js';
 
@@ -192,6 +192,12 @@ export class AgyRunner {
 
     for (const session of sessions) {
       const entry = entries.find((one) => one.session === session.id);
+
+      // A restart, or its recovery, decides the session, also while neither process runs.
+      if (agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined) {
+        unobserved.push(session.id);
+        continue;
+      }
 
       if (entry === undefined || entry.exitedAt !== null) continue;
 

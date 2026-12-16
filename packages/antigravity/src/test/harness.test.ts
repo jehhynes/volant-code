@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -67,7 +67,7 @@ describe('Antigravity’s declaration and view', () => {
 });
 
 describe('Antigravity as a harness', () => {
-  function create(stored: Session[]) {
+  function create(stored: Session[], options: { usage?: string; typedAt?: number | null } = {}) {
     const folder = mkdtempSync(join(tmpdir(), 'volant-agy-'));
     const sent: HarnessEvent[] = [];
     const readRoster = vi.fn(async () => {});
@@ -75,7 +75,7 @@ describe('Antigravity as a harness', () => {
     dirs.push(folder);
     mkdirSync(join(folder, 'activity'));
 
-    const exec = vi.fn(async (): Promise<ExecResult> => ({ code: 0, stdout: 'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n', stderr: '', missing: false, timedOut: false }));
+    const exec = vi.fn(async (_file: string, args: readonly string[]): Promise<ExecResult> => ({ code: 0, stdout: args.includes('usage') ? (options.usage ?? '') : 'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n', stderr: '', missing: false, timedOut: false }));
     const ports = {
       osHome: folder,
       env: {},
@@ -94,7 +94,7 @@ describe('Antigravity as a harness', () => {
       rules: () => '',
       holder: async (): Promise<HolderLookup> => ({ gone: true }),
       onHolderGone: () => {},
-      terminals: { screen: async () => null, typedAt: () => undefined, read: async () => {} },
+      terminals: { screen: async () => (options.typedAt === undefined ? null : { data: '', cols: 120, rows: 40, keyAt: options.typedAt }), typedAt: () => undefined, read: async () => {} },
       lanes: { resume: async () => null, terminal: async () => null, ending: () => false, resuming: () => false, resumeInFlight: () => false },
       guard: () => {},
       readRoster,
@@ -139,5 +139,34 @@ describe('Antigravity as a harness', () => {
     expect(t.runtime.session(held({ harnessRecord: null }))).toEqual({});
     // A refused start writes no launch files.
     expect(existsSync(join(t.folder, 'activity', 'L1.agy-instructions.md'))).toBe(false);
+  });
+
+  it('finds the limit a failed turn ended at once, none for a turn that ended well, leaves a restarting session to its restart, and gives a limit wait’s last typing', async () => {
+    const usage = readFileSync(join(import.meta.dirname, 'fixtures', 'agy-usage.json'), 'utf8').replace('"window":"5h","remaining_fraction":1,', '"window":"5h","remaining_fraction":0,');
+    const ended = held({ state: 'failed', stateDetail: 'The model is unavailable.', launched: 'gemini-4-hydrogen' });
+    const restarting = held({ id: 's3', launchId: 'L3', harnessRecord: agyRecord({ from: 'L3', next: 'L4' }) });
+    const fine = held({ id: 's4', state: 'running', launchId: 'L5', launched: 'gemini-4-hydrogen' });
+    const t = create([ended, restarting, fine], { usage, typedAt: 5 });
+
+    await t.runtime.models({});
+    writeFileSync(join(t.folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'Stop', at: 0, cid: 'conv-1', root: 'conv-1', reason: 'ERROR', error: 'The model is unavailable.' })}\n`);
+    writeFileSync(join(t.folder, 'activity', 'L5.agy.jsonl'), `${JSON.stringify({ e: 'Stop', at: 0, cid: 'conv-5', root: 'conv-5', idle: true })}\n`);
+    writeFileSync(join(t.folder, 'activity', 'L3.agy.jsonl'), `${JSON.stringify({ e: 'PreInvocation', at: 2, cid: 'conv-3', root: 'conv-3' })}\n`);
+
+    const adapter = t.runtime.conversation({ store: { sessions: { session: () => null } } } as unknown as ConversationPorts);
+
+    await adapter.poll([ended, restarting, fine]);
+    await adapter.poll([ended, restarting, fine]);
+    await vi.waitFor(() => expect(t.sent).toContainEqual({ type: 'limit-found', sessionId: 's1', limit: expect.objectContaining({ kind: 'usage', window: '5h', resetsAt: Date.parse('2026-12-16T04:20:40Z') }), launchId: 'L1' }));
+    expect(t.sent.filter((event) => event.type === 'limit-found')).toHaveLength(1);
+    expect(t.sent.filter((event) => 'sessionId' in event && event.sessionId === 's3')).toEqual([]);
+
+    const waiting = held({ state: 'idle', rateLimit: { kind: 'usage', window: '5h', resetsAt: 1, exact: true, cli: false, message: null, since: 0, at: 0, launchId: 'L1', attempts: 0, nextAt: 1 } });
+
+    expect(await t.runtime.observe([waiting])).toMatchObject({ lost: ['s1'], typedAt: { s1: 5 } });
+    expect(await t.runtime.observe([held()])).toMatchObject({ typedAt: {} });
+    expect(await t.runtime.contextWindow('gemini-4-neon')).toBe(1_048_576);
+    expect(await t.runtime.contextWindow('claude-opus-5-5')).toBeNull();
+    expect(t.runtime.switchMode).toEqual(expect.any(Function));
   });
 });

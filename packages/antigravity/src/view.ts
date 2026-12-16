@@ -16,23 +16,36 @@ export const WAITS = {
 /** The state detail of a started session whose `SessionStart` hook has not been read, so its conversation is not known yet. */
 export const NO_HOOK = 'session hook not received';
 
-/** Antigravity's record of a session: that Volant Code holds it in the terminal host. Its launch, conversation, model and effort are the session's own fields. */
+/** A restart on another model or effort under way: the launch it ends and the launch it starts. */
+export interface AgyRestarting {
+  from: string;
+  next: string;
+}
+
+/**
+ * Antigravity's record of a session: that Volant Code holds it in the terminal host, and a restart under way, which a stopped server's next
+ * read settles. Its launch, conversation, model and effort are the session's own fields.
+ */
 export interface AgyRecord {
   held: true;
+  restarting?: AgyRestarting;
 }
 
 const VERSION = 1;
 
-export function agyRecord(): HarnessRecord {
-  return { version: VERSION, data: { held: true } satisfies AgyRecord };
+export function agyRecord(restarting?: AgyRestarting): HarnessRecord {
+  return { version: VERSION, data: { held: true, ...(restarting === undefined ? {} : { restarting }) } satisfies AgyRecord };
 }
 
 /** The session's record; null for one of another harness or version. */
 export function agyOf(session: Pick<Session, 'harness' | 'harnessRecord'>, harness: string): AgyRecord | null {
   const record = session.harness === harness ? session.harnessRecord : null;
   const data = record?.version === VERSION ? (record.data as Partial<AgyRecord> | null) : null;
+  const restarting = data?.restarting;
 
-  return data?.held === true ? { held: true } : null;
+  if (data?.held !== true) return null;
+
+  return typeof restarting?.from === 'string' && typeof restarting.next === 'string' ? { held: true, restarting: { from: restarting.from, next: restarting.next } } : { held: true };
 }
 
 function waitOf(session: Pick<Session, 'state' | 'stateDetail'>): WaitKind | null {

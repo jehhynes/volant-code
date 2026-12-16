@@ -4,7 +4,11 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
-import { ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
+import type { ContextView, HarnessContextDetails } from '@volant/shared/routes/sessionRoutes';
+import { agyWindow, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
+import { usageWindows } from '../usage.js';
+import type { UsageBucket } from '../usage.js';
+import { agyOf } from '../view.js';
 import { auditShape } from '@volant/core/shapes';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
@@ -31,6 +35,13 @@ export interface AgyConversationDeps {
   models(): HarnessModels | null;
   /** Hears each session's state as its hooks and screen give it, between roster reads. */
   observed(sessions: Session[]): Promise<void>;
+  /** `agy usage`, read at most once a minute. */
+  usage(): Promise<UsageBucket[] | { error: string }>;
+}
+
+/** The name of a session's model in the latest list, which `agy usage` names its groups' models by; null when the list does not have it. */
+export function modelLabel(models: HarnessModels | null, model: string | null | undefined): string | null {
+  return models?.models.find((one) => one.id === model)?.label ?? null;
 }
 
 /** One session's transcript as last read: its steps, the steps already passed to the sink, and what was noted of it. */
@@ -62,17 +73,24 @@ export class AgyConversationAdapter implements ConversationAdapter {
   readonly #sinks = new Map<string, ConversationSink>();
   /** Each session's typed message waiting for its step, so the step confirms it by its ID. */
   readonly #typed = new Map<string, { id: string; text: string; at: number }[]>();
-  /** The model and effort each session last reported, from its last reply step, and those already sent to `modelSwitched`. */
-  readonly #running = new Map<string, { model: string; effort: string | null }>();
+  /** The model and effort each session's launch last reported in its hooks, and so already sent to `modelSwitched`. */
+  readonly #running = new Map<string, { launch: string; model: string; effort: string | null }>();
+  /** The last report of each session sent to `modelSwitched`, so one is sent once. */
+  readonly #sent = new Map<string, string>();
 
+  /**
+   * `agy`'s own `/model` also rewrites the operator's default model in its `settings.json` (AG31), so Volant Code never types it: a switch of
+   * the model or the effort restarts the session on the choice (`restarts`), which a resume passes as `--model`. A change made in the Console
+   * still reaches the session from its hooks.
+   */
   readonly models: ModelSwitching = {
-    switches: () => ({ readOnly: 'Switch the model in the Console with /model; the session follows the change.' }),
+    switches: (session) => (session.nativeSessionId === null ? { readOnly: 'The session has not reported its conversation yet.' } : { model: true, effort: true, speed: false, restarts: true, effortRestarts: true }),
     running: (session) => {
       const found = this.#running.get(session.id);
 
-      return found === undefined ? null : { model: found.model, effort: found.effort, speed: null };
+      return found === undefined || found.launch !== session.launchId ? null : { model: found.model, effort: found.effort, speed: null };
     },
-    switch: () => Promise.reject(new Error('Switch the model in the Console with /model.')),
+    switch: () => Promise.reject(new Error('An Antigravity session switches its model and effort by restarting.')),
   };
 
   readonly #permissions: AgyPermissions;
@@ -119,7 +137,47 @@ export class AgyConversationAdapter implements ConversationAdapter {
     // Fresh from the store, which takes the states the observer sends.
     await this.#permissions.refresh(sessions.map((session) => this.ports.store.sessions.session(session.id) ?? session));
 
-    for (const session of sessions) this.#read(session);
+    for (const session of sessions) {
+      this.#read(session);
+
+      const model = session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId).model;
+
+      if (model !== null) this.#reported(session, model);
+    }
+  }
+
+  /** The latest model call's size, from its reply step; unknown after a compaction until the next reply, as the summary replaces what came before. */
+  context(session: Session): ContextView | null {
+    const step = this.#lastCall(session);
+
+    return step === null ? null : { used: step.tokens.input + step.tokens.cacheRead + step.tokens.output, window: agyWindow(step.model), model: step.model };
+  }
+
+  #lastCall(session: Session): { model: string | null; tokens: NonNullable<Step['tokens']> } | null {
+    const steps = this.#reads.get(session.id)?.steps ?? [];
+
+    for (let at = steps.length - 1; at >= 0; at--) {
+      const step = steps[at]!;
+
+      if (step.type === 'CHECKPOINT') return null;
+      if (step.type === 'PLANNER_RESPONSE' && step.tokens !== null) return { model: step.model, tokens: step.tokens };
+    }
+
+    return null;
+  }
+
+  /** The latest model call's tokens and the plan's usage windows from `agy usage`; throws why the usage was not read. */
+  async details(session: Session): Promise<HarnessContextDetails> {
+    const step = this.#lastCall(session);
+    const usage = await this.deps.usage();
+
+    if ('error' in usage) throw new Error(usage.error);
+
+    return {
+      harness: ANTIGRAVITY_ID,
+      parts: step === null ? null : { cacheRead: step.tokens.cacheRead, cacheWrite: null, input: step.tokens.input, output: step.tokens.output, reasoning: null },
+      windows: usageWindows(usage, modelLabel(this.deps.models(), session.launched)),
+    };
   }
 
   readEnded(session: Session): void {
@@ -205,10 +263,6 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
     }
 
-    const modelled = [...read.steps].reverse().find((step) => step.model !== null);
-
-    if (modelled !== undefined) this.#reported(session, modelled.model!);
-
     for (const sign of ['chunked', 'unrecognized', 'split'] as const) {
       if (read.signs[sign] !== false && read.signs[sign] !== 0 && !read.noted.has(sign)) {
         read.noted.add(sign);
@@ -219,23 +273,26 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   /**
-   * The model a step says the session ran: a change from what it last reported, such as one `/model` made in the Console, goes to
-   * `modelSwitched`, so a resume starts on it; a name no listed variant gives is kept as it is.
+   * The model the launch's hooks say the session runs, against the session's record read now: a difference, such as a `/model` made in the
+   * Console or a restart whose old process kept running, goes to `modelSwitched` once, so a resume starts on what runs; a name no listed
+   * variant gives is kept as it is. A restart under way, or a launch the session no longer runs under, reports nothing.
    */
-  #reported(session: Session, name: string): void {
+  #reported(polled: Session, name: string): void {
+    const session = this.ports.store.sessions.session(polled.id) ?? polled;
+    const launch = polled.launchId!;
+
+    if (session.launchId !== launch || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined) return;
+
     const list = this.deps.models();
     const mapped = (list === null ? null : reverse(name, list.models)) ?? splitVariant(name);
-    const before = this.#running.get(session.id);
+    // Sent once per pair of what runs and what the record says, so a record changed since, as by a restart that failed, is set right again.
+    const key = `${launch}:${mapped.model}:${mapped.effort ?? ''}:${session.launched ?? ''}:${session.effort ?? ''}`;
 
-    this.#running.set(session.id, mapped);
+    this.#running.set(session.id, { launch, ...mapped });
 
-    if (before === undefined) {
-      // The first report: a mismatch with what the session launched is a switch too.
-      if (session.launched === mapped.model && (session.effort ?? null) === mapped.effort) return;
-    } else if (before.model === mapped.model && before.effort === mapped.effort) {
-      return;
-    }
+    if ((session.launched === mapped.model && (session.effort ?? null) === mapped.effort) || this.#sent.get(session.id) === key) return;
 
+    this.#sent.set(session.id, key);
     this.ports.modelSwitched(session.id, session.launchId ?? null, { model: { requested: { id: mapped.model }, id: mapped.model }, effort: mapped.effort }, name);
   }
 
@@ -334,6 +391,7 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   close(): void {
+    this.#sent.clear();
     this.#reads.clear();
     this.#inputs.clear();
     this.#sinks.clear();

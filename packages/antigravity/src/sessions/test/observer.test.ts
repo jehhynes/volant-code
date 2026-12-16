@@ -84,11 +84,15 @@ describe('AgyObserver', () => {
 
     const observer = new AgyObserver({ volantFolder: folder, now: () => reads * 2_000, screen: async () => (reads++, { data: '? for shortcuts', cols: 40, rows: 2 }) });
 
-    expect((await observer.state({ id: 's1', launchId: 'L1' }))?.observed).toEqual({ state: 'running', detail: null });
+    expect((await observer.state({ id: 's1', launchId: 'L1', state: 'running' }))?.observed).toEqual({ state: 'running', detail: null });
     writeFileSync(join(folder, 'activity', 'L1.agy.jsonl'), `${JSON.stringify({ e: 'Stop', at: 2, cid: PARENT, root: PARENT, idle: true })}\n`, { flag: 'a' });
-    expect((await observer.state({ id: 's1', launchId: 'L1' }))?.observed).toEqual({ state: 'idle', detail: null });
+    expect((await observer.state({ id: 's1', launchId: 'L1', state: 'running' }))?.observed).toEqual({ state: 'idle', detail: null });
     expect(reads).toBe(1);
-    expect(await observer.state({ id: 's2', launchId: null })).toBeNull();
+    expect(await observer.state({ id: 's2', launchId: null, state: 'idle' })).toBeNull();
+    // A launch with no hook yet is a resume that waits for input, unless it is a start's or its turn already ended.
+    expect((await observer.state({ id: 's3', launchId: 'L3', state: 'running' }))?.observed).toEqual({ state: 'idle', detail: null });
+    expect((await observer.state({ id: 's3', launchId: 'L3', state: 'starting' }))?.observed).toBeNull();
+    expect((await observer.state({ id: 's3', launchId: 'L3', state: 'failed' }))?.observed).toBeNull();
     observer.keep([]);
     expect(new LaunchLog(join(folder, 'activity', 'none.agy.jsonl')).read().last).toBeNull();
   });

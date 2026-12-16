@@ -7,12 +7,17 @@ import type { ConversationPorts, DeliveryOutcome } from '@volant/domain/contract
 import type { Session } from '@volant/domain/model';
 import { AgyConversationAdapter, transcriptPath } from '../adapter.js';
 import { emptyHooks } from '../../sessions/events.js';
+import type { LaunchHooks } from '../../sessions/events.js';
 import type { AgyObserver } from '../../sessions/observer.js';
 import { normalize, parseVariants } from '../../models.js';
+import { parseUsage } from '../../usage.js';
+import type { UsageBucket } from '../../usage.js';
+import { agyRecord } from '../../view.js';
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 const CONVERSATION = 'b1380de9-27b1-4f7e-bc66-092cc3c5a42d';
 const MODELS = { from: 'listed' as const, at: 0, providers: [], models: normalize(parseVariants(readFileSync(join(FIXTURES, 'agy-models.txt'), 'utf8'))) };
+const USAGE = parseUsage(readFileSync(join(FIXTURES, 'agy-usage.json'), 'utf8'))!;
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -22,7 +27,7 @@ afterEach(() => {
 const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', state: 'idle', launchId: 'L1', nativeSessionId: CONVERSATION, launched: 'gemini-4-hydrogen', effort: 'low', workItemId: 1, ...patch }) as Session;
 
 /** The adapter over a home whose `.gemini` holds the recorded transcript, with the sink and the server's ports recorded. */
-function adapter(stored = session()) {
+function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: UsageBucket[] | { error: string } = USAGE) {
   const home = mkdtempSync(join(tmpdir(), 'volant-agy-home-'));
   const path = transcriptPath(home, CONVERSATION);
 
@@ -43,10 +48,10 @@ function adapter(stored = session()) {
     log: () => {},
     modelSwitched: switched,
   } as unknown as ConversationPorts;
-  const observer = { hooks: () => emptyHooks() } as unknown as AgyObserver;
+  const observer = { hooks: () => hooks } as unknown as AgyObserver;
   const observed = vi.fn(async () => {});
 
-  return { subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed }), path, messages, replies, notes, switched, observed };
+  return { subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, usage: async () => usage }), path, messages, replies, notes, switched, observed };
 }
 
 describe('AgyConversationAdapter', () => {
@@ -72,16 +77,52 @@ describe('AgyConversationAdapter', () => {
     expect(t.subject.cannotSend(session())).toBeNull();
   });
 
-  it('reports the model the session ran when it differs from what it launched, once', async () => {
-    const t = adapter(session({ launched: 'gemini-4-neon', effort: 'medium' }));
+  it('reports the model its launch’s hooks name when it differs from what it launched on, once per launch, and switches by restarting', async () => {
+    const neon = session({ launched: 'gemini-4-neon', effort: 'medium' });
+    const t = adapter(neon, { ...emptyHooks(), model: 'gemini-4-hydrogen-low' });
 
-    await t.subject.poll([session({ launched: 'gemini-4-neon', effort: 'medium' })]);
-    t.subject.readNow(session());
+    await t.subject.poll([neon]);
+    await t.subject.poll([neon]);
 
     expect(t.switched).toHaveBeenCalledTimes(1);
     expect(t.switched).toHaveBeenCalledWith('s1', 'L1', { model: { requested: { id: 'gemini-4-hydrogen' }, id: 'gemini-4-hydrogen' }, effort: 'low' }, 'gemini-4-hydrogen-low');
     expect(t.subject.models.running(session())).toEqual({ model: 'gemini-4-hydrogen', effort: 'low', speed: null });
-    expect(t.subject.models.switches(session())).toEqual({ readOnly: expect.stringContaining('Console') });
+    // Another launch has reported nothing yet; one under a restart reports nothing.
+    expect(t.subject.models.running(session({ launchId: 'L2' }))).toBeNull();
+    await t.subject.poll([session({ launchId: 'L2', launched: 'gemini-4-neon', harnessRecord: agyRecord({ from: 'L2', next: 'L3' }) })]);
+    expect(t.switched).toHaveBeenCalledTimes(1);
+    // A record that differs from what the launch runs, as after a restart whose old process kept running, is reported once again.
+    (t.subject as unknown as { ports: { store: { sessions: { session: () => Session } } } }).ports.store.sessions.session = () => session({ launched: 'gemini-4-carbon', effort: 'high' });
+    await t.subject.poll([session()]);
+    await t.subject.poll([session()]);
+    expect(t.switched).toHaveBeenCalledTimes(2);
+    await t.subject.poll([session({ launchId: 'L9' })]);
+    expect(t.switched).toHaveBeenCalledTimes(2);
+    expect(t.subject.models.switches(session())).toEqual({ model: true, effort: true, speed: false, restarts: true, effortRestarts: true });
+    expect(t.subject.models.switches(session({ nativeSessionId: null }))).toEqual({ readOnly: expect.stringContaining('conversation') });
+    await expect(t.subject.models.switch(session(), { effort: 'high' }, { check: () => null, reserve: async () => ({ refused: '' }) })).rejects.toThrow('restarting');
+  });
+
+  it('sizes the context from the latest reply step, unknown after a compaction, and reads plan usage for the session’s model', async () => {
+    const t = adapter();
+
+    await t.subject.poll([session()]);
+    expect(t.subject.context(session())).toEqual({ used: 2205 + 12109 + 24, window: 1_048_576, model: 'gemini-4-hydrogen-low' });
+
+    const details = await t.subject.details(session());
+
+    expect(details.parts).toEqual({ cacheRead: 12109, cacheWrite: null, input: 2205, output: 24, reasoning: null });
+    expect(details.windows).toEqual([
+      { minutes: 300, limit: null, usedPercent: 0, resetsAt: Date.parse('2026-12-16T04:20:40Z') },
+      { minutes: 10_080, limit: null, usedPercent: 1.3, resetsAt: Date.parse('2026-12-21T16:00:29Z') },
+      { minutes: 300, limit: 'Claude and GPT models', usedPercent: 0, resetsAt: null },
+      { minutes: 10_080, limit: 'Claude and GPT models', usedPercent: 0, resetsAt: null },
+    ]);
+
+    writeFileSync(t.path, `${readFileSync(t.path, 'utf8')}${JSON.stringify({ step_index: 21, source: 'SYSTEM', type: 'CHECKPOINT', status: 'DONE', created_at: '2026-12-15T02:09:00Z', input_tokens: 14181, content: '# Resuming from a compaction' })}\n`);
+    await t.subject.poll([session()]);
+    expect(t.subject.context(session())).toBeNull();
+    await expect(adapter(session(), emptyHooks(), { error: 'agy usage did not answer.' }).subject.details(session())).rejects.toThrow('did not answer');
   });
 
   it('notes once what it cannot read whole: a second chunk of the transcript', async () => {
