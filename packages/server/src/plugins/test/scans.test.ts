@@ -48,12 +48,12 @@ const predicate = (fields: Record<string, unknown> = {}) => ({
 });
 
 /** A scan record in gh's shape: the recorded one with this workflow as signer at `signer`, verified at `at`, holding `body`. */
-function record(signer: string, at: string, body: Record<string, unknown> = predicate(), predicateType = 'https://volant.dev/plugin-scan/v1') {
+function record(signer: string, at: string, body: Record<string, unknown> = predicate(), predicateType = 'https://github.com/jehhynes/volant-plugin-scan/blob/main/predicate-v1.md') {
   const result = structuredClone(RECORDED.verificationResult);
   const run = `https://github.com/octo/volant-week-log/actions/runs/${Date.parse(at) / 1000}/attempts/1`;
 
   Object.assign(result.signature.certificate, {
-    buildSignerURI: 'https://github.com/volant-code/plugin-scan/.github/workflows/scan.yml@refs/tags/v1',
+    buildSignerURI: 'https://github.com/jehhynes/volant-plugin-scan/.github/workflows/scan.yml@refs/tags/v1',
     buildSignerDigest: signer,
     sourceRepositoryURI: 'https://github.com/octo/volant-week-log',
     sourceRepositoryDigest: COMMIT,
@@ -84,8 +84,8 @@ describe('verifyScan', () => {
     expect(calls).toEqual([
       [
         'gh', 'attestation', 'verify', '/staging/week-log-0.2.0.zip', '--repo', 'octo/volant-week-log',
-        '--signer-workflow', 'volant-code/plugin-scan/.github/workflows/scan.yml', '--source-ref', 'refs/tags/v0.2.0', '--source-digest', COMMIT,
-        '--predicate-type', 'https://volant.dev/plugin-scan/v1', '--deny-self-hosted-runners', '--format', 'json',
+        '--signer-workflow', 'jehhynes/volant-plugin-scan/.github/workflows/scan.yml', '--source-ref', 'refs/tags/v0.2.0', '--source-digest', COMMIT,
+        '--predicate-type', 'https://github.com/jehhynes/volant-plugin-scan/blob/main/predicate-v1.md', '--deny-self-hosted-runners', '--format', 'json',
       ],
     ]);
   });

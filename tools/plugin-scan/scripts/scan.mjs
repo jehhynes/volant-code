@@ -17,7 +17,7 @@ import { anthropicCall, checkAnswer, copilotCall, Incomplete, MODEL, ROUTES, SHI
 
 /** This scanner's version, which scan-versions.json maps to the scanner's commit. */
 export const SCAN_VERSION = '1.0.0';
-export const PREDICATE_TYPE = 'https://volant.dev/plugin-scan/v1';
+export const PREDICATE_TYPE = 'https://github.com/jehhynes/volant-plugin-scan/blob/main/predicate-v1.md';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Runs `command` with `args`: its exit code and output. */

@@ -64,5 +64,5 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/scan/subject/*.zip
-          predicate-type: https://volant.dev/plugin-scan/v1
+          predicate-type: https://github.com/jehhynes/volant-plugin-scan/blob/main/predicate-v1.md
           predicate-path: ${{ runner.temp }}/scan/predicate.json
