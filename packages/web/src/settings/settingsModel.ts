@@ -1,5 +1,5 @@
 import { PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
-import { type EditorConfig, type Issue, type Json, type JsonObject, clone } from '@volant/shared/routes/settingsRoutes';
+import { type EditorConfig, type Issue, type Json, type JsonObject, type PluginUpdate, clone } from '@volant/shared/routes/settingsRoutes';
 import { isObject, SEGMENT, withoutEmptyHarnesses } from './fields.js';
 import { ADVANCED } from './pages/advanced.js';
 import { APPEARANCE } from './pages/appearance.js';
@@ -61,6 +61,8 @@ export class EditorState {
   saved = false;
   /** Models and harnesses' detection results, read from the server, and what the page did with them. */
   harnessStatus: HarnessesView = NO_HARNESSES();
+  /** Each pinned plugin's update check, by ID, read as its page or Settings › Plugins opens. */
+  pluginUpdates = new Map<string, PluginUpdate>();
   /** The name typed and kind chosen on the New source page, empty for the first kind. */
   newSource = { name: '', kind: '' };
 

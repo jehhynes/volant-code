@@ -8,8 +8,8 @@ import { manages } from '@volant/domain/settings/settings';
 import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesAnswer, LinkPairingView, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
+import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesAnswer, LinkPairingView, LinkReleasePin, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { proofHolds, tokenHash } from '../access/linkAccess.js';
 import type { LinkPair, LinkQueries, NoticeFields } from '../db/link.js';
@@ -24,12 +24,12 @@ export interface LinkResponse {
   body: unknown;
 }
 
-/** Posts JSON to another environment and reads its JSON answer; throws when it cannot reach it. Redirects are refused. */
-export type LinkPost = (url: string, body: unknown) => Promise<LinkResponse>;
+/** Posts JSON to another environment and reads its JSON answer, within `timeoutMs`; throws when it cannot reach it. Redirects are refused. */
+export type LinkPost = (url: string, body: unknown, timeoutMs?: number) => Promise<LinkResponse>;
 
-/** `LinkPost` through `fetch`, with redirects refused and a deadline of `LINK_TIMEOUT_MS`. */
-export const fetchPost: LinkPost = async (url, body) => {
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(LINK_TIMEOUT_MS) });
+/** `LinkPost` through `fetch`, with redirects refused and a deadline of `LINK_TIMEOUT_MS` unless the call names another. */
+export const fetchPost: LinkPost = async (url, body, timeoutMs = LINK_TIMEOUT_MS) => {
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
   const text = await response.text();
   let parsed: unknown = null;
 
@@ -321,11 +321,11 @@ export class LinkSender {
   }
 
   /** Posts `body` with the pairing's token to a proven peer: its 200 answer, or why not, with the refusal's code when it gave one. */
-  async #token(pair: LinkPair, path: string, body: object): Promise<{ response: LinkResponse } | { error: string; refusal?: string }> {
+  async #token(pair: LinkPair, path: string, body: object, timeoutMs?: number): Promise<{ response: LinkResponse } | { error: string; refusal?: string }> {
     let response: LinkResponse;
 
     try {
-      response = await this.#post(`https://${pair.machine}${path}`, { ...body, token: pair.token, protocol: PROTOCOL });
+      response = await this.#post(`https://${pair.machine}${path}`, { ...body, token: pair.token, protocol: PROTOCOL }, timeoutMs);
     } catch (error) {
       return { error: unreachable(pair.machine, error) };
     }
@@ -348,7 +348,7 @@ export class LinkSender {
   }
 
   /** Proves the pairing with `environment`, checks its protocol with `fit`, then posts `body` with the token; answers as `#token` does. */
-  async #call(environment: string, path: string, body: object, fit: (protocol: Protocol, machine: string) => string | null = () => null): Promise<{ response: LinkResponse } | { error: string; refusal?: string }> {
+  async #call(environment: string, path: string, body: object, fit: (protocol: Protocol, machine: string) => string | null = () => null, timeoutMs?: number): Promise<{ response: LinkResponse } | { error: string; refusal?: string }> {
     const pair = this.deps.store.pair(this.deps.environment(), environment);
 
     if (pair === null) {
@@ -363,7 +363,26 @@ export class LinkSender {
 
     const unfit = fit(ready.protocol, shortName(pair.machine));
 
-    return unfit === null ? this.#token(pair, path, body) : { error: unfit };
+    return unfit === null ? this.#token(pair, path, body, timeoutMs) : { error: unfit };
+  }
+
+  /** Asks the environment `environment` to install pin `release` of plugin `id`, which it does only where its own settings pin it: its answer, or why not. */
+  async installPlugin(environment: string, id: string, release: LinkReleasePin): Promise<{ done: boolean; message: string }> {
+    const sent = await this.#call(
+      environment,
+      LINK_PLUGIN_INSTALL.path,
+      { id, release },
+      (protocol, machine) => (protocol.capabilities.includes('plugin-install') ? null : `${machine} does not install plugins for other environments. Update Volant Code on ${machine}.`),
+      LINK_INSTALL_MS,
+    );
+
+    if ('error' in sent) {
+      return { done: false, message: sent.error };
+    }
+
+    const answer = LINK_PLUGIN_INSTALL.response.parse(sent.response.body);
+
+    return 'error' in answer ? { done: false, message: 'The other environment answered in another form.' } : answer.value;
   }
 
   /**

@@ -22,7 +22,8 @@ import { fetchPost, LinkSender } from '../linkSender.js';
 import { listenHttp } from '../../routes/http.js';
 import { handleRoute } from '../../routes/routeHandler.js';
 import { PageAccess } from '../../access/pageAccess.js';
-import { LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINKS } from '@volant/shared/routes/linkRoutes';
+import type { LinkReleasePin } from '@volant/shared/routes/linkRoutes';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import type { RouteHandler } from '../../routes/routeHandler.js';
 import type { RemoteAccess } from '../../access/pageAccess.js';
@@ -55,6 +56,9 @@ class Manager {
   managed = ['acme'];
   autoPair = false;
   readonly pageAccess = new PageAccess(this.h.store.access, () => this.h.now);
+  /** The plugin installs asked of it, and what it logged. */
+  readonly installs: [string, LinkReleasePin][] = [];
+  readonly logged: string[] = [];
   server: Server | null = null;
 
   async listen(): Promise<number> {
@@ -84,6 +88,11 @@ class Manager {
       autoPair: () => this.autoPair,
       changed: () => {},
       paired: (environment) => this.pairedTold.push(environment),
+      installPlugin: async (id, release) => {
+        this.installs.push([id, release]);
+        return { done: true, message: `${release.tag} is on.` };
+      },
+      log: (line) => this.logged.push(line),
     });
 
     this.server = createServer((incoming, response) => {
@@ -879,5 +888,36 @@ describe('auto pairing', () => {
     manager.pageAccess.revoke(deskDevice.id);
     await devices.check();
     expect(senderStore.access.pageSession(relayed)).toBeNull();
+  });
+});
+
+describe('plugin installs', () => {
+  const PIN: LinkReleasePin = { repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.1.0', commit: 'a'.repeat(40), sha256: 'b'.repeat(64) };
+
+  it("proves the pairing, presents its token with the release's deadline, and answers with what the other side's own install did", async () => {
+    const deadlines: (number | undefined)[] = [];
+    const post = servePost(() => port);
+    const one = await paired(async (url, body, timeoutMs) => {
+      deadlines.push(timeoutMs);
+      return post(url, body);
+    });
+
+    expect(await one.installPlugin(M_ID, 'week-log', PIN)).toEqual({ done: true, message: 'v1.1.0 is on.' });
+    expect(manager.calls.slice(-2)).toEqual(['/v1/link/challenge', LINK_PLUGIN_INSTALL.path]);
+    expect(deadlines.at(-1)).toBe(LINK_INSTALL_MS);
+    expect(manager.installs).toEqual([['week-log', PIN]]);
+    expect(manager.logged).toEqual(['link: laptop.example.ts.net asked to install week-log v1.1.0 here: v1.1.0 is on.']);
+  });
+
+  it('is refused without the pairing and from another machine, installing nothing', async () => {
+    expect(await sender().installPlugin(M_ID, 'week-log', PIN)).toEqual({ done: false, message: `This environment holds no pairing with environment ${M_ID}.` });
+
+    await paired();
+    const token = laptopRow()!.token;
+    const phone = await servePost(() => port, { 'X-Forwarded-For': '100.64.0.3' })(`${DESK}${LINK_PLUGIN_INSTALL.path}`, { token, id: 'week-log', release: PIN, protocol: PROTOCOL });
+
+    expect(phone).toMatchObject({ status: 403, body: { error: OTHER_MACHINE } });
+
+    expect(manager.installs).toEqual([]);
   });
 });

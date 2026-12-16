@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
-import { PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
 import { fakeGh, pluginRelease } from './ghRelease.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
@@ -179,8 +179,8 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
     status: 200,
     body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null },
   });
-  expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.' } });
-  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false } }] } });
+  expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.', others: [] } });
+  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true } }] } });
   expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).plugins['week-log'].release).toMatchObject({ repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.0.0' });
   expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
 
@@ -190,6 +190,8 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   // Without a development folder there is no other source to use.
   expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'development' })).toMatchObject({ status: 200, body: { problem: 'settings.json names no development folder for it.' } });
   expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'release' })).toMatchObject({ status: 200, body: { problem: null } });
+  // The update check reads the latest release against the one installed here.
+  expect(await post(PLUGIN_UPDATES.path, { id: 'week-log' })).toEqual({ status: 200, body: { updates: [{ id: 'week-log', latest: 'v1.1.0', note: null }] } });
 
   // An entry the parser leaves out for a malformed pin is not a removal, so its install stays.
   const pinned = JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
@@ -197,6 +199,10 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   writeFileSync(join(temp.home, '.volant', 'settings.json'), JSON.stringify({ ...pinned, plugins: { 'week-log': { release: { ...pinned.plugins['week-log'].release, sha256: 'typo' } } } }));
   await post(PLUGIN_RELOAD.path, {});
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log', 'install.json'))).toBe(true);
+  // settings.json pinning another release, as another environment's update leaves it, shows what runs here against the pin.
+  writeFileSync(join(temp.home, '.volant', 'settings.json'), JSON.stringify({ ...pinned, plugins: { 'week-log': { release: { ...pinned.plugins['week-log'].release, tag: 'v1.1.0', sha256: 'c'.repeat(64) } } } }));
+  await post(PLUGIN_RELOAD.path, {});
+  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', release: { tag: 'v1.0.0', installed: true, pinTag: 'v1.1.0', current: false } }] } });
   writeFileSync(join(temp.home, '.volant', 'settings.json'), JSON.stringify(pinned));
   await post(PLUGIN_RELOAD.path, {});
 

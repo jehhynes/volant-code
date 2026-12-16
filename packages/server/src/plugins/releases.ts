@@ -7,8 +7,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync,
 import { join } from 'node:path';
 import type { Exec } from '@volant/domain/contract/harness';
 import type { PluginManifest } from '@volant/domain/contract/plugin';
-import { PLUGIN_ID } from '@volant/domain/settings/settings';
+import { isReleasePin, PLUGIN_ID } from '@volant/domain/settings/settings';
 import type { ReleasePin } from '@volant/domain/settings/settings';
+import type { EnvironmentInstall, PluginUpdate } from '@volant/shared/routes/settingsRoutes';
 import { ArchiveError, extractArchive, LIMITS } from './archive.mjs';
 import { installsFolder, inventoryChanges, inventoryOf, ownFolder, readInstall, shownFolder, writeInstall } from './installs.js';
 import type { InstallRecord, InventoryFile } from './installs.js';
@@ -30,6 +31,8 @@ export interface StagedRelease {
   inventory: InventoryFile[];
   /** The tag this computer runs now, or null. */
   installed: string | null;
+  /** The commit and zip SHA-256 settings.json pinned, or this computer installed, for the same tag, where they differ from the staged ones. */
+  changed: { commit: string; sha256: string; since: 'pinned' | 'install' } | null;
   /** The staging folder, and the extracted files in it. */
   folder: string;
   files: string;
@@ -46,6 +49,8 @@ export interface ReleaseDeps {
   activate(): Promise<string | null>;
   /** Why plugin `id` does not run after an activation, or null. */
   failure(id: string): string | null;
+  /** Installs pin `pin` of plugin `id` on each paired environment ("Also update my other environments"): each one's answer. */
+  others(id: string, pin: ReleasePin): Promise<EnvironmentInstall[]>;
   now(): number;
 }
 
@@ -61,6 +66,10 @@ export function repositoryName(typed: string): string | null {
 /** The plugin releases this computer inspects and installs; it keeps the last one inspected until it is installed or another is inspected. */
 export class PluginReleases {
   #staged: StagedRelease | null = null;
+  /** Installs run one at a time, so a local one and one another environment asked for never restore over each other. */
+  #installing: Promise<unknown> = Promise.resolve();
+  /** Each pinned plugin's last update check, by ID. */
+  readonly #checked = new Map<string, { at: number; update: PluginUpdate }>();
 
   constructor(private readonly deps: ReleaseDeps) {
     // A staged release does not outlive the server that inspected it.
@@ -115,6 +124,16 @@ export class PluginReleases {
    * zip's SHA-256, extracts it under the archive contract and inventories it, and reads its manifest as data; nothing in it runs.
    */
   async inspect(repository: string, tag?: string): Promise<Got<StagedRelease>> {
+    this.discard();
+
+    const staged = await this.#prepare(repository, tag);
+
+    if ('value' in staged) this.#staged = staged.value;
+    return staged;
+  }
+
+  /** {@link inspect}'s work, the staged release kept by the caller. */
+  async #prepare(repository: string, tag?: string): Promise<Got<StagedRelease>> {
     const name = repositoryName(repository);
 
     if (name === null) return { error: 'Type a GitHub repository\'s address, such as https://github.com/octo/volant-week-log.' };
@@ -158,8 +177,6 @@ export class PluginReleases {
       return { error: `settings.json's plugin ${id} comes from ${pinned.repository}; remove it before installing one of that ID from ${url}.` };
     }
 
-    this.discard();
-
     let folder: string;
 
     try {
@@ -175,21 +192,28 @@ export class PluginReleases {
       return { error: `${staged.error} The release: ${url}/releases/tag/${encodeURIComponent(tagName)}` };
     }
 
-    const record = readInstall(this.deps.home, id);
+    const read = readInstall(this.deps.home, id);
+    const record = read === null || 'error' in read ? null : read;
+    const sha256 = staged.value.sha256;
+    // The pin, else this computer's install, of the same tag, whose commit or zip is not the one staged: a moved tag or a swapped asset.
+    const before = [pinned === undefined ? null : { ...pinned, since: 'pinned' as const }, record === null ? null : { ...record.release, since: 'install' as const }].find((one) => one?.tag === tagName && (one.commit !== commit.value || one.sha256 !== sha256));
+    const changed = before == null ? null : { commit: String(before.commit), sha256: String(before.sha256), since: before.since };
 
-    this.#staged = {
-      token: createHash('sha256').update(`${folder}:${this.deps.now()}`).digest('hex').slice(0, 32),
-      pin: { repository: url, repoId, tag: tagName, commit: commit.value, sha256: staged.value.sha256 },
-      manifest: staged.value.manifest,
-      warnings: unknownManifestKeys(staged.value.manifest),
-      owner: repo.value.owner?.login ?? full.split('/')[0]!,
-      description: repo.value.description ?? null,
-      inventory: staged.value.inventory,
-      installed: record !== null && !('error' in record) && record.source === 'release' ? record.release.tag : null,
-      folder,
-      files: join(folder, 'files'),
+    return {
+      value: {
+        token: createHash('sha256').update(`${folder}:${this.deps.now()}`).digest('hex').slice(0, 32),
+        pin: { repository: url, repoId, tag: tagName, commit: commit.value, sha256 },
+        manifest: staged.value.manifest,
+        warnings: unknownManifestKeys(staged.value.manifest),
+        owner: repo.value.owner?.login ?? full.split('/')[0]!,
+        description: repo.value.description ?? null,
+        inventory: staged.value.inventory,
+        installed: record?.source === 'release' ? record.release.tag : null,
+        changed,
+        folder,
+        files: join(folder, 'files'),
+      },
     };
-    return { value: this.#staged };
   }
 
   /** Downloads the zip and checksums into `folder`, checks the SHA-256 and extracts the zip into `folder/files`. */
@@ -245,13 +269,85 @@ export class PluginReleases {
    * install record, then the pin, and starts it. Where it fails to start, the previous record and entry are written back and started again.
    * Answers what happened, as it happened.
    */
-  async install(token: string): Promise<{ done: boolean; message: string } | { refused: string }> {
+  async install(token: string, { pinOnly = false, everywhere = false } = {}): Promise<{ done: boolean; message: string; others: EnvironmentInstall[] } | { refused: string }> {
     const staged = this.#staged;
 
     if (staged === null || staged.token !== token) return { refused: 'Inspect the release again; Volant Code keeps only the release it inspected last.' };
 
     this.#staged = null;
 
+    const result = await (pinOnly ? this.#pin(staged) : this.#serial(() => this.#install(staged)));
+    const others = result.done && everywhere ? await this.deps.others(staged.manifest.id, staged.pin) : [];
+
+    return { ...result, others };
+  }
+
+  /** Runs `work` once the installs before it have ended. */
+  #serial<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.#installing.then(work, work);
+
+    this.#installing = run.catch(() => {});
+    return run;
+  }
+
+  /** Set release pin: pins the staged release beside the development folder, which this computer keeps running; nothing is installed here. */
+  async #pin(staged: StagedRelease): Promise<{ done: boolean; message: string }> {
+    const { id } = staged.manifest;
+    const entry = this.deps.entry(id);
+
+    rmSync(staged.folder, { recursive: true, force: true });
+    if (entry?.['path'] === undefined) return { done: false, message: `settings.json names no development folder for ${id}; install it instead.` };
+
+    const failed = await this.deps.writeEntry(id, { ...entry, release: staged.pin });
+
+    if (failed !== null) return { done: false, message: `The settings pin was not saved: ${failed}` };
+
+    const refused = await this.deps.activate();
+
+    return { done: true, message: `settings.json pins ${staged.pin.tag}; this computer runs the development folder, as before.${refused === null ? '' : ` settings.json did not take effect: ${refused}`}` };
+  }
+
+  /**
+   * Another environment's "Also update my other environments": installs pin `pin` of plugin `id` as Update here does, only where settings.json
+   * here pins `id` from the same repository, this computer runs the release, and the tag and zip are still the ones pinned.
+   */
+  async installPin(id: string, pin: ReleasePin): Promise<{ done: boolean; message: string }> {
+    const early = this.#refusal(id, pin);
+
+    if (early !== null) return { done: false, message: early };
+
+    return this.#serial(async () => {
+      const staged = await this.#prepare(pin.repository, pin.tag);
+
+      if ('error' in staged) return { done: false, message: staged.error };
+
+      // Settings or the source may have changed while the release downloaded.
+      const refused = this.#refusal(id, pin) ?? (staged.value.manifest.id !== id || staged.value.pin.commit !== pin.commit || staged.value.pin.sha256 !== pin.sha256 ? `${pin.tag}'s tag or zip changed since it was pinned.` : null);
+
+      if (refused !== null) {
+        rmSync(staged.value.folder, { recursive: true, force: true });
+        return { done: false, message: refused };
+      }
+
+      return this.#install(staged.value);
+    });
+  }
+
+  /** Why another environment's install of pin `pin` of plugin `id` is refused here, or null. */
+  #refusal(id: string, pin: ReleasePin): string | null {
+    const entry = this.deps.entry(id);
+    const pinned = entry?.['release'];
+
+    if (!PLUGIN_ID.test(id) || !isReleasePin(pinned) || pinned.repoId !== pin.repoId) return `settings.json here does not pin ${id} from ${pin.repository}.`;
+
+    const read = readInstall(this.deps.home, id);
+    const source = read === null || 'error' in read ? (entry?.['path'] === undefined ? 'release' : 'development') : read.source;
+
+    return source === 'development' ? `This computer runs ${id} from its development folder, and keeps it.` : null;
+  }
+
+  /** Install and turn on's work for `staged`, as {@link install} describes. */
+  async #install(staged: StagedRelease): Promise<{ done: boolean; message: string }> {
     const { home } = this.deps;
     const { id } = staged.manifest;
     const { tag, sha256 } = staged.pin;
@@ -308,6 +404,8 @@ export class PluginReleases {
         if (name !== sha256 && /^[0-9a-f]{64}(\.replaced-\d+)?$|^install\.json\.new$/.test(name)) rmSync(join(installsFolder(home, id), name), { recursive: true, force: true });
       }
 
+      // The update check of the release before no longer holds.
+      this.#checked.delete(id);
       return { done: true, message: `${tag} is on.` };
     }
 
@@ -344,8 +442,43 @@ export class PluginReleases {
     }
   }
 
+  /**
+   * The update check of each plugin in `pinned`, by the release this computer installed, else the pin: from its repository's latest release
+   * only, which leaves out drafts and prereleases. `id` checks that plugin now; without it, a plugin checked in the last day keeps its answer.
+   */
+  async updates(pinned: { id: string; release: ReleasePin }[], id?: string): Promise<PluginUpdate[]> {
+    const now = this.deps.now();
+    const due = pinned.filter((one) => (id === undefined ? now - (this.#checked.get(one.id)?.at ?? -Infinity) >= DAY_MS : one.id === id));
+
+    await Promise.all(due.map(async (one) => this.#checked.set(one.id, { at: now, update: { id: one.id, ...(await this.#update(one.release)) } })));
+    return pinned.flatMap((one) => [this.#checked.get(one.id)?.update ?? []].flat());
+  }
+
+  /** Whether `release`'s repository has a newer latest release, or why none is offered. */
+  async #update({ repository, tag, commit }: ReleasePin): Promise<Omit<PluginUpdate, 'id'>> {
+    const name = repositoryName(repository)!;
+    const latest = await this.#api<{ tag_name?: string }>(`repos/${name}/releases/latest`, `${name} has no published release.`);
+
+    if ('error' in latest) return { latest: null, note: `The update check failed: ${latest.error}` };
+
+    const newer = compareTags(latest.value.tag_name ?? '', tag);
+
+    if (newer === null) return { latest: null, note: `${name}'s latest release ${latest.value.tag_name ?? ''} is not a plugin release, whose tag is v<x.y.z>.` };
+    if (newer > 0) return { latest: latest.value.tag_name!, note: null };
+    if (newer < 0) return { latest: null, note: null };
+
+    const now = await this.#commit(name, tag);
+
+    if ('error' in now) return { latest: null, note: `The update check failed: ${now.error}` };
+    return { latest: null, note: now.value === commit ? null : `The ${tag} tag or zip changed since install.` };
+  }
+
   /** Use development folder or Use release on a plugin's page: records the source this computer runs and starts it; why it does not run, or null. */
-  async use(id: string, source: InstallRecord['source']): Promise<string | null> {
+  use(id: string, source: InstallRecord['source']): Promise<string | null> {
+    return this.#serial(() => this.#use(id, source));
+  }
+
+  async #use(id: string, source: InstallRecord['source']): Promise<string | null> {
     const record = readInstall(this.deps.home, id);
 
     if (record === null || 'error' in record) return 'Install its release on this computer first.';
@@ -366,5 +499,16 @@ const sentence = (text: string): string => {
 
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 };
+
+/** A day, the least time between two update checks of Settings › Plugins. */
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Whether tag `a` is a later version than `b` (above 0), the same (0) or earlier (below 0); null where either is not v<x.y.z>. */
+function compareTags(a: string, b: string): number | null {
+  const [x, y] = [a, b].map((tag) => /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag)?.slice(1).map(Number));
+
+  if (x === undefined || y === undefined) return null;
+  return x.map((part, at) => part - y[at]!).find((difference) => difference !== 0) ?? 0;
+}
 
 const says = (record: InstallRecord | null): string => (record === null ? 'names no release' : `says ${record.release.tag}`);

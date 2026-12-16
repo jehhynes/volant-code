@@ -6,7 +6,7 @@ import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domai
 import { PLUGIN_ID } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
-import { PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
 import { FRAME_FILES, PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
@@ -107,7 +107,7 @@ function addsOf(manifest: PluginManifest | null, module: PluginModule | null): s
 function releaseInfo({ pin, installed, source, development, changed }: NonNullable<LoadedPlugin['release']>): PluginRelease {
   const { repository, tag, commit, sha256 } = installed ?? pin;
 
-  return { repository, tag, commit, sha256, installed: installed !== null, source, development, changed };
+  return { repository, tag, commit, sha256, installed: installed !== null, source, development, changed, pinTag: pin.tag, current: installed === null || (installed.sha256 === pin.sha256 && installed.commit === pin.commit) };
 }
 
 /** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */
@@ -234,25 +234,33 @@ export interface PluginRoutesDeps {
   home: string;
   /** Puts settings.json in force now, each changed server module imported anew, and answers once the plugins run, with why the file was refused, or null. */
   reload(): Promise<string | null>;
-  releases: Pick<PluginReleases, 'inspect' | 'install' | 'use'>;
+  releases: Pick<PluginReleases, 'inspect' | 'install' | 'use' | 'updates'>;
+  /** The machine names of the paired environments, which "Also update my other environments" installs on. */
+  environments(): string[];
 }
 
-export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases, environments }: PluginRoutesDeps): RouteHandler[] {
   return [
     handleRoute(PLUGIN_RELEASE_INSPECT, async ({ repository, tag }) => {
       const staged = await releases.inspect(repository, tag);
 
       if ('error' in staged) return { status: 409, body: { error: staged.error } };
 
-      const { token, manifest, warnings, owner, description, pin, installed } = staged.value;
+      const { token, manifest, warnings, owner, description, pin, installed, changed } = staged.value;
       const plugin = manifestInfo(manifest, warnings);
 
-      return { status: 200, body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed } };
+      return { status: 200, body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments() } };
     }),
-    handleRoute(PLUGIN_RELEASE_INSTALL, async ({ token }) => {
-      const installed = await releases.install(token);
+    handleRoute(PLUGIN_RELEASE_INSTALL, async ({ token, pinOnly, everywhere }) => {
+      const installed = await releases.install(token, { pinOnly: pinOnly === true, everywhere: everywhere === true });
 
       return 'refused' in installed ? { status: 409, body: { error: installed.refused } } : { status: 200, body: installed };
+    }),
+    handleRoute(PLUGIN_UPDATES, async ({ id }) => {
+      // Each pinned plugin checked by the release installed here, else its pin.
+      const pinned = plugins().plugins.flatMap((one) => (one.release === undefined ? [] : [{ id: one.id, release: one.release.installed ?? one.release.pin }]));
+
+      return { status: 200, body: { updates: await releases.updates(pinned, id) } };
     }),
     handleRoute(PLUGIN_SOURCE, async ({ id, source }) => {
       const problem = await releases.use(id, source);

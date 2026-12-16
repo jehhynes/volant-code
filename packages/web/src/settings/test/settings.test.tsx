@@ -2388,6 +2388,129 @@ describe('Settings on the web page', () => {
         expect([button('Reinstall…'), button('Use development folder')]).toEqual([undefined, undefined]);
         expect(host.querySelector('.settings-page')?.textContent).toContain('This computer runs the release, not the development folder.');
       });
+
+      describe('the shared pin', () => {
+        const pinned = (release_: Record<string, unknown>) => {
+          answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release: { ...release, ...release_ } }] }) };
+        };
+
+        it("says what this computer runs against settings.json's pin, and Update here or Install here reads the pinned tag", async () => {
+          pinned({ pinTag: 'v1.1.0', current: false });
+          await opened(true, 'plugins');
+          expect(host.querySelector('.plugin-item[data-plugin="week-log"]')?.textContent).toContain('Runs v1.0.0; settings pin v1.1.0');
+          await opened(true, 'plugin:week-log');
+          expect(texts('.settings-note')).toContain('Runs v1.0.0; settings pin v1.1.0.');
+          answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, tag: 'v1.1.0', installed: 'v1.0.0' } };
+          button('Update here').click();
+          await settle();
+          expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.1.0' });
+
+          pinned({ installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' });
+          await opened(true, 'plugin:week-log');
+          expect(texts('.settings-note')).toContain('Not installed here; settings pin v1.1.0.');
+          expect(button('Install here')).toBeDefined();
+
+          pinned({ installed: false, source: 'development', development: true, pinTag: 'v1.1.0', tag: 'v1.1.0' });
+          await opened(true, 'plugin:week-log');
+          expect(texts('.settings-note')).toContain('Runs development folder; settings pin v1.1.0.');
+          button('Use release').click();
+          await settle();
+          expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.1.0' });
+        });
+
+        it('offers the latest release its update check found, with a compare link, and Reinstall… where the tag moved', async () => {
+          pinned({});
+          answers['plugin-updates'] = { status: 200, body: { updates: [{ id: 'week-log', latest: 'v1.2.0', note: null }] } };
+          await opened(true, 'plugins');
+          expect(named('plugin-updates').map((one) => one.body)).toEqual([{}]);
+          expect(host.querySelector('.plugin-item[data-plugin="week-log"]')?.textContent).toContain('Release v1.0.0 · Update available: v1.2.0');
+          host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="week-log"] .plugin-row')!.click();
+          await settle();
+          expect(named('plugin-updates').at(-1)!.body).toEqual({ id: 'week-log' });
+
+          answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, tag: 'v1.2.0', installed: 'v1.0.0' } };
+          button('Update to v1.2.0…').click();
+          await settle();
+          expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.2.0' });
+          expect(host.querySelector<HTMLAnchorElement>('.settings-ask a[href$="/compare/v1.0.0...v1.2.0"]')?.textContent).toBe('changes since v1.0.0');
+          button('Back').click();
+          await settle();
+          button('Cancel').click();
+          await settle();
+
+          answers['plugin-updates'] = { status: 200, body: { updates: [{ id: 'week-log', latest: null, note: 'The v1.0.0 tag or zip changed since install.' }] } };
+          await opened(true, 'plugin:week-log');
+          expect(texts('.settings-note')).toContain('Release v1.0.0. The v1.0.0 tag or zip changed since install.');
+          answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, installed: 'v1.0.0', changed: { commit: 'd'.repeat(40), sha256: 'e'.repeat(64), since: 'install' } } };
+          button('Reinstall…').click();
+          await settle();
+          expect(host.querySelector('.settings-ask')?.textContent).toContain(`The v1.0.0 tag or zip changed since it was installed: it was commit ${'d'.repeat(40)}, zip SHA-256 ${'e'.repeat(64)}.`);
+        });
+
+        it('installs on the other environments only once the operator checks the box, and lists what each one did', async () => {
+          await opened(true, 'plugins');
+          answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, environments: ['laptop', 'studio'] } };
+          button('Install from GitHub…').click();
+          await settle();
+          const repository = host.querySelector<HTMLInputElement>('#settings-plugin-repository')!;
+
+          repository.value = 'octo/volant-week-log';
+          repository.dispatchEvent(new Event('input', { bubbles: true }));
+          button('Next').click();
+          await settle();
+
+          const box = host.querySelector<HTMLInputElement>('.settings-ask .dialog-check input')!;
+
+          expect([box.checked, box.parentElement?.textContent]).toEqual([false, 'Also update my other environments (laptop, studio)']);
+          box.click();
+          await settle();
+          // A new confirm, after Back, asks again.
+          button('Back').click();
+          await settle();
+          button('Next').click();
+          await settle();
+          expect(host.querySelector<HTMLInputElement>('.settings-ask .dialog-check input')!.checked).toBe(false);
+          host.querySelector<HTMLInputElement>('.settings-ask .dialog-check input')!.click();
+          await settle();
+          answers['plugin-release-install'] = { status: 200, body: { done: true, message: 'v1.0.0 is on.', others: [{ machine: 'laptop', done: true, message: 'v1.0.0 is on.' }, { machine: 'studio', done: false, message: 'studio.example.ts.net could not be reached: timed out' }] } };
+          button('Install and turn on').click();
+          await settle();
+          expect(named('plugin-release-install').map((one) => one.body)).toEqual([{ token: 't1', everywhere: true }]);
+          expect(texts('.settings-ask li')).toEqual(['laptop: v1.0.0 is on.', 'studio: studio.example.ts.net could not be reached: timed out']);
+        });
+
+        it("Set release pin… on a development plugin's page reads the repository and tag typed and pins it without installing", async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log' } } }, { plugins: [notes, weekLog] }) };
+          await opened(true, 'plugin:week-log');
+          button('Set release pin…').click();
+          await settle();
+          for (const [selector, value] of [['#settings-plugin-repository', 'octo/volant-week-log'], ['#settings-plugin-tag', 'v1.0.0']] as const) {
+            const input = host.querySelector<HTMLInputElement>(selector)!;
+
+            input.value = value;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+          answers['plugin-release-inspect'] = { status: 200, body: inspection };
+          button('Next').click();
+          await settle();
+          expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'octo/volant-week-log', tag: 'v1.0.0' });
+          expect(host.querySelector('#settings-ask-title')?.textContent).toBe('Pin Week log v1.0.0?');
+          expect(host.querySelector('.settings-ask')?.textContent).toContain('This computer keeps running the development folder.');
+          answers['plugin-release-install'] = { status: 200, body: { done: true, message: 'settings.json pins v1.0.0; this computer runs the development folder, as before.', others: [] } };
+          button('Set release pin').click();
+          await settle();
+          expect(named('plugin-release-install').map((one) => one.body)).toEqual([{ token: 't1', pinOnly: true }]);
+          expect(host.querySelector('#settings-ask-title')?.textContent).toBe('Pinned');
+        });
+
+        it("tells a paired device where the pin is not installed to install it from that computer's page, with no button", async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...weekLog, release: { ...release, installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' } }] }) };
+          await opened(false, 'plugin:week-log');
+          expect(texts('.settings-note')).toContain("Not installed here; settings pin v1.1.0. Install it from that computer's page.");
+          expect([button('Install here'), button('Set release pin…')]).toEqual([undefined, undefined]);
+          expect(named('plugin-updates')).toEqual([]);
+        });
+      });
     });
   });
 });

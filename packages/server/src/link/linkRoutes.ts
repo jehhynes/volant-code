@@ -1,12 +1,12 @@
 // The answering side of the link between environments (docs/multi-environment.md § The link between servers): another environment pairs with
 // this one, asks it to prove the pairing's secret, sends it notices, each a claim from that environment, asks it for a device's pairing code,
-// asks which devices it relayed are still on, and tells it the pairing ended.
+// asks which devices it relayed are still on, asks it to install a plugin release it pins, and tells it the pairing ended.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkReleasePin, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
 import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { Schema } from '@volant/shared/routes/schema';
 import { linkProof, otherMachine } from '../access/linkAccess.js';
@@ -55,6 +55,9 @@ export interface LinkRoutesDeps {
   changed(): void;
   /** Another environment paired by this one's link code, so the page showing that code closes it. */
   paired(environment: string): void;
+  /** Installs pin `release` of plugin `id` where this environment's settings.json pins it from that repository (`PluginReleases.installPin`). */
+  installPlugin(id: string, release: LinkReleasePin): Promise<{ done: boolean; message: string }>;
+  log(line: string): void;
 }
 
 /** Why two sides' protocols do not work together, naming the computer to update; null when they fit. */
@@ -269,6 +272,26 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     };
   };
 
+  // The paired environment installed a plugin release and asks this one to install the same pin; what this one installs is its own settings' decision.
+  const pluginInstall = async (caller: LinkCallerIdentity, input: LinkPluginInstallInput): Promise<LinkReply> => {
+    const pairing = held(input.token, caller);
+
+    if (!('peer' in pairing)) {
+      return pairing;
+    }
+
+    const unfit = incompatible(PROTOCOL, input.protocol, caller.machine);
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    const installed = await deps.installPlugin(input.id, input.release);
+
+    deps.log(`link: ${caller.machine} asked to install ${input.id} ${input.release.tag} here: ${installed.message}`);
+    return { status: 200, body: installed };
+  };
+
   // The other side ended the pairing: this side drops its own row, by the token and the calling machine together, and changes nothing else.
   const forget = (caller: LinkCallerIdentity, input: LinkForgetInput): LinkReply => {
     const pairing = held(input.token, caller);
@@ -285,7 +308,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
   return {
     answer(request, response, path) {
-      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET].find((one) => one.path === path) ?? null;
+      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL].find((one) => one.path === path) ?? null;
 
       if (request.method !== 'POST' || route === null) {
         request.resume();
@@ -329,6 +352,12 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
             const input = LINK_FORGET.input.parse(body);
 
             return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : forget(caller, input.value);
+          }
+
+          if (route === LINK_PLUGIN_INSTALL) {
+            const input = LINK_PLUGIN_INSTALL.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : pluginInstall(caller, input.value);
           }
 
           if (route === LINK_DEVICES) {

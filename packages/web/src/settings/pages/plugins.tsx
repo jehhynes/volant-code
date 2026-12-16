@@ -1,4 +1,4 @@
-import type { PluginInfo, PluginRelease, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
+import type { EnvironmentInstall, PluginInfo, PluginRelease, PluginUpdate, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import { type Section, declaredField, getAt, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -72,35 +72,61 @@ export const PLUGINS: SettingsPage = {
 
     const saved = pluginSaved(state, id);
     const release = plugin?.release;
+    const update = state.pluginUpdates.get(id);
+    // Install here installs the pinned tag: where nothing is installed, the pin moved on, or this computer chooses the release it lacks.
+    const installHere = release !== undefined && (!release.installed || (release.source === 'release' && !release.current));
     const buttons = state.local
       ? [
           ...(saved ? [{ command: 'reload-plugins', label: 'Reload', tip: 'Imports its server module again where its file changed, and starts it with its settings' }] : []),
-          ...(release?.changed === true ? [{ command: 'reinstall-plugin', label: 'Reinstall…', argument: id }] : []),
+          ...(installHere ? [{ command: 'install-here', label: release.source === 'development' ? 'Use release' : release.installed ? 'Update here' : 'Install here', argument: id, primary: true }] : []),
+          ...(update?.latest != null && update.latest !== release?.pinTag && !installHere ? [{ command: 'update-plugin', label: `Update to ${update.latest}…`, argument: id, primary: true }] : []),
+          ...(release?.changed === true || (update?.note?.includes('changed since install') ?? false) ? [{ command: 'reinstall-plugin', label: 'Reinstall…', argument: id }] : []),
           // Use release needs only the installed release, so it is there when the development folder is gone from settings.json.
           ...(release?.installed === true && release.source === 'development' ? [{ command: 'plugin-source', label: 'Use release', argument: `${id} release` }] : []),
           ...(release?.installed === true && release.source === 'release' && release.development ? [{ command: 'plugin-source', label: 'Use development folder', argument: `${id} development` }] : []),
+          ...(release === undefined && saved ? [{ command: 'set-release-pin', label: 'Set release pin…', argument: id, tip: 'Pins a GitHub release beside the development folder, for the environments that run the release' }] : []),
           { command: 'remove-plugin', label: 'Remove…', danger: true, argument: id },
         ]
       : [];
     // A section with no fields draws no card; its error paths only place the plugin's problem on this page.
     const sections = pluginFields(state, id).filter((section) => section.fields.length > 0);
     const problem = plugin?.problem == null ? [] : [plugin.problem.charAt(0).toUpperCase() + plugin.problem.slice(1)];
-    const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) ? ['It is off, so nothing of it loads.'] : []), ...(release === undefined || release.installed ? [] : releaseNotes(release, state.local)), ...problem];
-    // What an installed release is, a fact, heads the page; a pin not installed here asks for the operator's action.
-    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, release?.installed === true ? releaseNotes(release, state.local).join(' ') : null);
+    const shown = release === undefined ? [] : releaseState(release, update);
+    const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) ? ['It is off, so nothing of it loads.'] : []), ...(shown.length === 0 || (shown.length === 1 && shown[0] === `Release ${release?.tag}`) ? [] : [`${shown.join('. ')}.${state.local || !installHere ? '' : " Install it from that computer's page."}`]), ...problem];
+    // What an installed release is, a fact, heads the page; what this computer runs against the pin asks for the operator's action.
+    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, release === undefined ? null : releaseFacts(release));
 
     return sections.length === 0 && notes.length === 0 ? { ...view, message: `${plugin?.name ?? id} has no settings.` } : view;
   },
 };
 
-/** What a pinned plugin's page says of its release and of what this computer runs. */
-function releaseNotes(release: PluginRelease, local: boolean): string[] {
+/** A pinned plugin's release, and how this computer differs from the pin. */
+function releaseFacts(release: PluginRelease): string {
   const from = `${release.tag} from ${release.repository}, commit ${release.commit.slice(0, 7)}`;
 
-  return [
-    release.installed ? `Installed from release ${from}. Not listed in the Volant Code plugin index.` : `settings.json pins release ${from}; it is not installed on this computer.${local ? '' : ' Install it from that computer\'s page.'}`,
-    ...(release.installed && release.development ? [release.source === 'release' ? 'This computer runs the release, not the development folder.' : 'This computer runs the development folder, not the release.'] : []),
-  ];
+  const runs = release.installed && release.development ? (release.source === 'release' ? ' This computer runs the release, not the development folder.' : ' This computer runs the development folder, not the release.') : '';
+
+  return `${release.installed ? 'Installed from' : 'settings.json pins'} release ${from}. Not listed in the Volant Code plugin index.${runs}`;
+}
+
+/**
+ * What this computer runs of a pinned plugin against settings.json's pin (design § 3.5), with its update check: "Release v1.0.0", "Runs v1.0.0;
+ * settings pin v1.1.0", "Not installed here; settings pin v1.1.0" or "Runs development folder; settings pin v1.0.0", then "Update available:
+ * v1.2.0" or why none is offered.
+ */
+export function releaseState(release: PluginRelease, update?: PluginUpdate): string[] {
+  const runs =
+    release.source === 'development'
+      ? `Runs development folder; settings pin ${release.pinTag}`
+      : !release.installed
+        ? `Not installed here; settings pin ${release.pinTag}`
+        : release.current
+          ? `Release ${release.tag}`
+          : `Runs ${release.tag}; settings pin ${release.pinTag}`;
+  // An update to the tag the pin already names is Update here's.
+  const check = update?.latest != null ? (update.latest === release.pinTag && !release.current ? null : `Update available: ${update.latest}`) : (update?.note?.replace(/\.$/, '') ?? null);
+
+  return check === null ? [runs] : [runs, check];
 }
 
 /**
@@ -128,7 +154,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
             <button type="button" class="settings-row plugin-row" onClick={() => on.navigate(`plugin:${one.id}`)}>
               <span class="settings-caption">
                 <span class="settings-label">{one.name}</span>
-                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, one.release?.installed === true && one.release.source === 'release' ? `Release ${one.release.tag}` : null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
+                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id))), ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
               </span>
               <span class="plugin-row-end">
                 {off ? <span>Off</span> : null}
@@ -257,17 +283,31 @@ export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: 
  * Install and turn on did; busy while the server downloads or installs, and why a step failed.
  */
 export interface PluginInstall {
+  /** Set release pin… pins the release beside the development folder and installs nothing here. */
+  mode: 'install' | 'pin';
   repository: string;
+  /** The tag to read, or null for the latest release; Set release pin… takes it typed. */
   tag: string | null;
+  /** The tag this computer runs, for Update's compare link, or null. */
+  compare: string | null;
   found: ReleaseInspection | null;
+  /** "Also update my other environments", unchecked until the operator checks it. */
+  everywhere: boolean;
   busy: boolean;
   error: string | null;
-  outcome: { done: boolean; message: string } | null;
+  outcome: { done: boolean; message: string; others: readonly EnvironmentInstall[] } | null;
   /** Install and turn on saves the draft first. */
   saves: boolean;
 }
 
-export type PluginInstallAction = { kind: 'close' } | { kind: 'repository'; text: string } | { kind: 'next' } | { kind: 'back' } | { kind: 'install' };
+export type PluginInstallAction =
+  | { kind: 'close' }
+  | { kind: 'repository'; text: string }
+  | { kind: 'tag'; text: string }
+  | { kind: 'everywhere'; on: boolean }
+  | { kind: 'next' }
+  | { kind: 'back' }
+  | { kind: 'install' };
 
 /** Install from GitHub…'s steps: the repository, the confirm of what the staged release holds, and the outcome, with Retry where it failed. */
 export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (action: PluginInstallAction) => void }) {
@@ -282,7 +322,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
   if (dialog.outcome !== null) {
     return (
       <ModalFrame
-        title={dialog.outcome.done ? 'Installed' : 'Not installed'}
+        title={dialog.mode === 'pin' ? (dialog.outcome.done ? 'Pinned' : 'Not pinned') : dialog.outcome.done ? 'Installed' : 'Not installed'}
         titleId="settings-ask-title"
         dismiss={close}
         escape={close}
@@ -309,6 +349,15 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
         <p class="dialog-detail" role="status">
           {dialog.outcome.message}
         </p>
+        {dialog.outcome.others.length === 0 ? null : (
+          <ul class="dialog-detail plugin-release-others">
+            {dialog.outcome.others.map((one) => (
+              <li>
+                {one.machine}: {one.message}
+              </li>
+            ))}
+          </ul>
+        )}
         {error}
       </ModalFrame>
     );
@@ -317,7 +366,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
   if (dialog.found === null) {
     return (
       <ModalFrame
-        title={dialog.tag === null ? 'Install from GitHub' : 'Reinstall'}
+        title={dialog.mode === 'pin' ? 'Set release pin' : dialog.tag === null ? 'Install from GitHub' : 'Install release'}
         titleId="settings-ask-title"
         dismiss={close}
         escape={close}
@@ -346,14 +395,33 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
             placeholder="https://github.com/octo/volant-week-log"
             autocomplete="off"
             spellcheck={false}
-            disabled={dialog.busy || dialog.tag !== null}
+            disabled={dialog.busy || (dialog.mode === 'install' && dialog.tag !== null)}
             onInput={(event) => on({ kind: 'repository', text: event.currentTarget.value })}
             onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'next' })}
           />
+          {dialog.mode === 'pin' ? (
+            <>
+              <label class="dialog-label" for="settings-plugin-tag">
+                Tag
+              </label>
+              <input
+                type="text"
+                id="settings-plugin-tag"
+                class="dialog-input"
+                value={dialog.tag ?? ''}
+                placeholder="The latest release"
+                autocomplete="off"
+                spellcheck={false}
+                disabled={dialog.busy}
+                onInput={(event) => on({ kind: 'tag', text: event.currentTarget.value })}
+                onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'next' })}
+              />
+            </>
+          ) : null}
           <p class="settings-help">
             {dialog.busy
               ? 'Downloading and checking the release…'
-              : `Volant Code downloads ${dialog.tag === null ? 'its latest release' : `its release ${dialog.tag}`} with your gh and checks it. Nothing in it runs until you install it.`}
+              : `Volant Code downloads ${dialog.tag === null ? 'its latest release' : `its release ${dialog.tag}`} with your gh and checks it. Nothing in it runs ${dialog.mode === 'pin' ? 'here' : 'until you install it'}.`}
           </p>
           {error}
         </div>
@@ -368,7 +436,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
 
   return (
     <ModalFrame
-      title={`Install ${plugin.name} ${found.tag}?`}
+      title={`${dialog.mode === 'pin' ? 'Pin' : 'Install'} ${plugin.name} ${found.tag}?`}
       titleId="settings-ask-title"
       dismiss={close}
       escape={close}
@@ -381,7 +449,7 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
             Back
           </button>
           <button type="button" class="dialog-button primary" data-action="plugin-install-confirm" disabled={dialog.busy} onClick={() => on({ kind: 'install' })}>
-            Install and turn on
+            {dialog.mode === 'pin' ? 'Set release pin' : 'Install and turn on'}
           </button>
         </>
       }
@@ -395,15 +463,40 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
           {found.repository}
         </a>
         , tag {found.tag}, commit <code>{found.commit}</code>, zip SHA-256 <code>{found.sha256}</code>
+        {dialog.compare === null || dialog.compare === found.tag ? null : (
+          <>
+            {' '}
+            (
+            <a href={`${found.repository}/compare/${dialog.compare}...${found.tag}`} target="_blank" rel="noopener noreferrer">
+              changes since {dialog.compare}
+            </a>
+            )
+          </>
+        )}
       </p>
+      {found.changed === null ? null : (
+        <p class="dialog-detail settings-note plugin-release-facts">
+          The {found.tag} tag or zip changed since it was {found.changed.since === 'pinned' ? 'pinned' : 'installed'}: it was commit <code>{found.changed.commit}</code>, zip SHA-256 <code>{found.changed.sha256}</code>.
+        </p>
+      )}
       <p class="dialog-detail">Declares: {declares.join(' · ') || 'nothing'}.</p>
-      {found.installed === null ? null : <p class="dialog-detail">This computer has {found.installed} installed, which it replaces.</p>}
+      {dialog.mode === 'pin' ? (
+        <p class="dialog-detail">settings.json pins this release beside the development folder. This computer keeps running the development folder.</p>
+      ) : found.installed === null ? null : (
+        <p class="dialog-detail">This computer has {found.installed} installed, which it replaces.</p>
+      )}
       <p class="dialog-detail">Not listed in the Volant Code plugin index. No scan is required.</p>
       {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
       <p class="dialog-detail">
         Its server code runs with your account's access on this computer. Install only what you are prepared to trust.{dialog.saves ? ' Install and turn on saves your unsaved changes first.' : ''}
       </p>
-      {dialog.busy ? <p class="settings-help">Installing and starting it…</p> : null}
+      {found.environments.length === 0 ? null : (
+        <label class="dialog-check">
+          <input type="checkbox" checked={dialog.everywhere} disabled={dialog.busy} onChange={(event) => on({ kind: 'everywhere', on: event.currentTarget.checked })} />
+          <span>Also update my other environments ({found.environments.join(', ')})</span>
+        </label>
+      )}
+      {dialog.busy ? <p class="settings-help">{dialog.everywhere ? 'Installing it here, then on your other environments…' : 'Installing and starting it…'}</p> : null}
       {error}
     </ModalFrame>
   );

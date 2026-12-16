@@ -1038,7 +1038,7 @@ export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
 export const PLUGIN_RESERVED_KEYS: readonly string[] = ['path', 'off', 'release'];
 
 /** Whether `value` is a release pin as settings.json holds one. */
-function isReleasePin(value: unknown): value is ReleasePin {
+export function isReleasePin(value: unknown): value is ReleasePin {
   return (
     isObject(value) &&
     typeof value['repository'] === 'string' &&

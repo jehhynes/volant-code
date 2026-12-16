@@ -182,6 +182,44 @@ export const LINK_DEVICES = {
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkDevicesInput, LinkDevicesAnswer, 'POST'>;
 
+/** The release pin a plugin install names, as settings.json holds it. */
+export interface LinkReleasePin {
+  repository: string;
+  repoId: number;
+  tag: string;
+  commit: string;
+  sha256: string;
+}
+
+/**
+ * `POST /v1/link/plugin-install`: an environment that installed plugin `id`'s release asks this one to install the same pin, which this one
+ * does only where its own settings.json pins `id` from the same repository and it runs the release; whether it runs, and what happened.
+ */
+export interface LinkPluginInstallInput {
+  token: string;
+  id: string;
+  release: LinkReleasePin;
+  protocol: Protocol;
+}
+
+/** How long a server waits for another to download, install and start a plugin release. */
+export const LINK_INSTALL_MS = 200_000;
+
+export const LINK_PLUGIN_INSTALL = {
+  method: 'POST',
+  path: '/v1/link/plugin-install',
+  input: objectOf<LinkPluginInstallInput>({
+    token: hex64,
+    id: textOf(100),
+    release: objectOf<LinkReleasePin>({ repository: textOf(300), repoId: numberSchema, tag: textOf(100), commit: textOf(40), sha256: hex64 }),
+    protocol: protocolSchema,
+  }),
+  response: objectOf<{ done: boolean; message: string }>({ done: booleanSchema, message: stringSchema }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_INSTALL_MS,
+} satisfies Route<LinkPluginInstallInput, { done: boolean; message: string }, 'POST'>;
+
 /** `POST /v1/link/forget`: the other side of a pairing ended it, so this side drops its own row of it and changes nothing else. */
 export interface LinkForgetInput {
   token: string;
@@ -199,7 +237,7 @@ export const LINK_FORGET = {
 } satisfies Route<LinkForgetInput, { forgotten: boolean }, 'POST'>;
 
 /** The paths of the link routes, which the page port answers before a page's sign-in. */
-export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path];
+export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path];
 
 /** A link code for another environment: the code, the host it pairs through and when it stops working. */
 export interface LinkCode {

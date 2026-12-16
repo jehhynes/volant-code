@@ -607,6 +607,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     autoPair: () => settings().web.autoPair,
     changed: () => builder.schedule(),
     paired: (id) => toOwnPages({ access: store.access, scopes, pageEvents })(ENVIRONMENT_PAIRED, { id }),
+    installPlugin: (id, release) => releases.installPin(id, release),
+    log: (line) => log(line),
   });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
   const linkStates = new LinkStates({
@@ -840,6 +842,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     writeEntry: pluginEntryWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }),
     activate: () => activatePlugins(),
     failure: (id) => pluginFailure(plugins.current, pluginHost, id),
+    // "Also update my other environments": every paired environment at once, each answering for itself.
+    others: (id, pin) => Promise.all(linkSender.paired().map(async ({ environment: peer, machine }) => ({ machine: shortName(machine), ...(await linkSender.installPlugin(peer, id, pin)) }))),
     now,
   });
 
@@ -916,7 +920,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       activate: () => activatePlugins(),
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
-    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), releases }),
+    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), releases, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),

@@ -93,6 +93,9 @@ export interface PluginRelease {
   development: boolean;
   /** Its files changed since install, so it is off and its page offers Reinstall. */
   changed: boolean;
+  /** The tag settings.json pins, and whether the release installed here is that pin. */
+  pinTag: string;
+  current: boolean;
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -156,7 +159,7 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
 
 const pluginRelease = (value: unknown): { release?: PluginRelease } =>
   isObject(value) && ['repository', 'tag', 'commit', 'sha256'].every((key) => typeof value[key] === 'string') && (value['source'] === 'release' || value['source'] === 'development')
-    ? { release: { repository: String(value['repository']), tag: String(value['tag']), commit: String(value['commit']), sha256: String(value['sha256']), installed: value['installed'] === true, source: value['source'], development: value['development'] === true, changed: value['changed'] === true } }
+    ? { release: { repository: String(value['repository']), tag: String(value['tag']), commit: String(value['commit']), sha256: String(value['sha256']), installed: value['installed'] === true, source: value['source'], development: value['development'] === true, changed: value['changed'] === true, pinTag: text(value['pinTag']) ?? String(value['tag']), current: value['current'] !== false } }
     : {};
 
 function drawnFields(value: unknown): Field[] {
@@ -383,6 +386,17 @@ export interface ReleaseInspection {
   commit: string;
   sha256: string;
   installed: string | null;
+  /** The commit and zip SHA-256 settings.json pinned, or this computer installed, for the same tag, where they differ from these. */
+  changed: { commit: string; sha256: string; since: 'pinned' | 'install' } | null;
+  /** The machine names of the paired environments "Also update my other environments" installs on. */
+  environments: string[];
+}
+
+/** An environment's answer to "Also update my other environments": whether the release runs there, and what happened in words. */
+export interface EnvironmentInstall {
+  machine: string;
+  done: boolean;
+  message: string;
 }
 
 /** Downloading a release and unpacking it under the archive rules can take a while. */
@@ -404,21 +418,73 @@ export const PLUGIN_RELEASE_INSPECT: Route<{ repository: string; tag?: string },
 
     return plugin === undefined || texts.includes(null) || typeof body['protocol'] !== 'number'
       ? null
-      : { token: texts[0]!, plugin, protocol: body['protocol'], owner: texts[1]!, description: text(body['description']), repository: texts[2]!, tag: texts[3]!, commit: texts[4]!, sha256: texts[5]!, installed: text(body['installed']) };
+      : {
+          token: texts[0]!,
+          plugin,
+          protocol: body['protocol'],
+          owner: texts[1]!,
+          description: text(body['description']),
+          repository: texts[2]!,
+          tag: texts[3]!,
+          commit: texts[4]!,
+          sha256: texts[5]!,
+          installed: text(body['installed']),
+          changed: changedOf(body['changed']),
+          environments: strings(body['environments']),
+        };
   }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: RELEASE_MS,
 };
 
+const changedOf = (value: unknown): ReleaseInspection['changed'] =>
+  isObject(value) && typeof value['commit'] === 'string' && typeof value['sha256'] === 'string' && (value['since'] === 'pinned' || value['since'] === 'install') ? { commit: value['commit'], sha256: value['sha256'], since: value['since'] } : null;
+
+const environmentInstalls = (value: unknown): EnvironmentInstall[] =>
+  Array.isArray(value) ? value.flatMap((one) => (isObject(one) && typeof one['machine'] === 'string' && typeof one['done'] === 'boolean' && typeof one['message'] === 'string' ? [{ machine: one['machine'], done: one['done'], message: one['message'] }] : [])) : [];
+
+/** Installing here, then on each paired environment, can take a release's time for each. */
+const EVERYWHERE_MS = 2 * RELEASE_MS + 30_000;
+
 /**
  * Install and turn on: installs the release the inspection `token` names and starts it, restoring the version before where it fails to start;
- * whether it runs, and what happened in words. 409 where the inspection is gone.
+ * with `pinOnly` (Set release pin), only pins it in settings.json beside the development folder. With `everywhere`, once that succeeded, each
+ * paired environment installs the same pinned tag and digest. Whether it runs, what happened in words, and each environment's answer; 409
+ * where the inspection is gone.
  */
-export const PLUGIN_RELEASE_INSTALL: Route<{ token: string }, { done: boolean; message: string }> = {
+export const PLUGIN_RELEASE_INSTALL: Route<{ token: string; pinOnly?: boolean; everywhere?: boolean }, { done: boolean; message: string; others: EnvironmentInstall[] }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}plugin-release-install`,
-  input: object('Expected {token}.', (body) => (typeof body['token'] === 'string' ? { token: body['token'] } : null)),
-  response: object('Expected {done, message}.', (body) => (typeof body['done'] === 'boolean' && typeof body['message'] === 'string' ? { done: body['done'], message: body['message'] } : null)),
+  input: object('Expected {token, pinOnly?, everywhere?}.', (body) =>
+    typeof body['token'] === 'string' ? { token: body['token'], ...(body['pinOnly'] === true ? { pinOnly: true } : {}), ...(body['everywhere'] === true ? { everywhere: true } : {}) } : null,
+  ),
+  response: object('Expected {done, message, others}.', (body) =>
+    typeof body['done'] === 'boolean' && typeof body['message'] === 'string' ? { done: body['done'], message: body['message'], others: environmentInstalls(body['others']) } : null,
+  ),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: EVERYWHERE_MS,
+};
+
+/** A pinned plugin's update check: the newer latest release offered, or null; and why none is offered where that is not plain, or null. */
+export interface PluginUpdate {
+  id: string;
+  latest: string | null;
+  note: string | null;
+}
+
+/**
+ * The update check of the pinned plugins, from each repository's latest release with the operator's gh: of plugin `id` now, on its page, or of
+ * every pinned plugin, as Settings › Plugins opens, at most once a day.
+ */
+export const PLUGIN_UPDATES: Route<{ id?: string }, { updates: PluginUpdate[] }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-updates`,
+  input: object('Expected {id?}.', (body) => (body['id'] === undefined ? {} : typeof body['id'] === 'string' ? { id: body['id'] } : null)),
+  response: object('Expected {updates}.', (body) =>
+    Array.isArray(body['updates'])
+      ? { updates: body['updates'].flatMap((one) => (isObject(one) && typeof one['id'] === 'string' ? [{ id: one['id'], latest: text(one['latest']), note: text(one['note']) }] : [])) }
+      : null,
+  ),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: RELEASE_MS,
 };

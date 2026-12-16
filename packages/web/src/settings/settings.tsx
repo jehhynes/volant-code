@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -745,8 +745,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     dialog.error = null;
     if (action.kind === 'repository') dialog.repository = action.text;
+    if (action.kind === 'tag') dialog.tag = action.text.trim() === '' ? null : action.text.trim();
+    if (action.kind === 'everywhere') dialog.everywhere = action.on;
     if (action.kind === 'back') dialog.found = null;
-    if (action.kind === 'repository' || action.kind === 'back' || (action.kind === 'next' && dialog.repository.trim() === '')) {
+    if (action.kind === 'repository' || action.kind === 'tag' || action.kind === 'everywhere' || action.kind === 'back' || (action.kind === 'next' && dialog.repository.trim() === '')) {
       draw();
       return;
     }
@@ -755,6 +757,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
 
     if (action.kind === 'next') {
+      // Each confirm asks again whether to install on the other environments.
+      dialog.everywhere = false;
       const answer = await call(deps.post, PLUGIN_RELEASE_INSPECT, { repository: dialog.repository.trim(), ...(dialog.tag === null ? {} : { tag: dialog.tag }) });
 
       if (view.pluginInstall !== dialog) return;
@@ -780,7 +784,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (view.pluginInstall !== dialog) return;
 
-    const answer = await call(deps.post, PLUGIN_RELEASE_INSTALL, { token: dialog.found!.token });
+    const answer = await call(deps.post, PLUGIN_RELEASE_INSTALL, { token: dialog.found!.token, ...(dialog.mode === 'pin' ? { pinOnly: true } : {}), ...(dialog.everywhere ? { everywhere: true } : {}) });
 
     if (view.pluginInstall !== dialog) return;
     dialog.busy = false;
@@ -790,10 +794,25 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       return;
     }
 
-    dialog.outcome = { done: answer.value.done, message: answer.value.message };
+    dialog.outcome = answer.value;
+    // An update installed is no longer offered.
+    if (answer.value.done && dialog.mode === 'install') current.pluginUpdates.delete(dialog.found!.plugin.id);
     if (answer.value.done && state === current) current.page = `plugin:${dialog.found!.plugin.id}`;
     dialog.found = null;
     await load();
+  };
+
+  /** Install from GitHub…'s dialog, before its first step. */
+  const installDialog = (mode: 'install' | 'pin', repository: string, tag: string | null, compare: string | null = null): NonNullable<View['pluginInstall']> => ({ mode, repository, tag, compare, found: null, everywhere: false, busy: false, error: null, outcome: null, saves: false });
+
+  /** The update check of the pinned plugins as Settings › Plugins opens (the server checks at most once a day), or of one plugin as its page opens. */
+  const pluginUpdates = async (id?: string): Promise<void> => {
+    const current = state;
+    const answer = await call(deps.post, PLUGIN_UPDATES, id === undefined ? {} : { id });
+
+    if (state !== current || current === null || 'failed' in answer) return;
+    for (const update of answer.value.updates) current.pluginUpdates.set(update.id, update);
+    redraw();
   };
 
   /** Use development folder or Use release on a plugin's page: the server records the source and starts it, and answers the plugins as they run. */
@@ -1155,14 +1174,24 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         draw();
         break;
       case 'install-plugin':
-        view.pluginInstall = { repository: '', tag: null, found: null, busy: false, error: null, outcome: null, saves: false };
+        view.pluginInstall = installDialog('install', '', null);
         draw();
         break;
-      case 'reinstall-plugin': {
+      case 'set-release-pin':
+        view.pluginInstall = installDialog('pin', '', null);
+        draw();
+        break;
+      case 'reinstall-plugin':
+      case 'install-here':
+      case 'update-plugin': {
         const release = state!.config.plugins?.find((one) => one.id === pressed.argument)?.release;
+        const latest = state!.pluginUpdates.get(pressed.argument!)?.latest ?? null;
 
         if (release === undefined) break;
-        view.pluginInstall = { repository: release.repository, tag: release.tag, found: null, busy: false, error: null, outcome: null, saves: false };
+        // Reinstall reads the tag installed here, Install here and Update here the pinned one, Update the latest release.
+        const tag = pressed.command === 'reinstall-plugin' ? release.tag : pressed.command === 'install-here' ? release.pinTag : latest;
+
+        view.pluginInstall = installDialog('install', release.repository, tag, release.installed ? release.tag : null);
         void pluginInstall({ kind: 'next' });
         break;
       }
@@ -1396,6 +1425,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     state.page = target;
     view.drill = 'page';
+    if (state.local && (target === 'plugins' || target.startsWith('plugin:')) && (state.config.plugins ?? []).some((one) => one.release !== undefined)) void pluginUpdates(named(target, 'plugin:') ?? undefined);
     // The group holding the new page opens, even one the operator closed.
     view.collapsed.clear();
 
