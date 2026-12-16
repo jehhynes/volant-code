@@ -1,6 +1,7 @@
 import { join } from 'node:path';
-import { frozenNow, PARENT_STOPPED, RESULT_REPLY_BYTES, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '@volant/domain/conversation/childResults';
-import type { ChildResult } from '@volant/domain/conversation/childResults';
+import { frozenNow, turnEnd, PARENT_STOPPED, RESULT_REPLY_BYTES, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '@volant/domain/conversation/childResults';
+import type { ChildResult, TurnEnd } from '@volant/domain/conversation/childResults';
+import { redactCredentials } from '@volant/domain/reports/credential';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
@@ -20,7 +21,7 @@ export interface ChildResultsDeps {
   message(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
   /** Adds a note to the session's conversation. */
   note(sessionId: string, text: string): void;
-  conversations: Pick<ConversationQueries, 'message' | 'messagesFrom' | 'lastReplyAfter'>;
+  conversations: Pick<ConversationQueries, 'message' | 'messagesFrom' | 'lastReplyAfter' | 'firstMessageSince'>;
   /** The folder a reply too long for its message is written to, in the Volant Code folder of the parent's environment. */
   folder: string;
   writeFile(path: string, text: string): void;
@@ -59,6 +60,8 @@ export class ChildResults {
   #again = false;
   /** Children whose parent asked to stop them; their result ends with nothing pushed once the stop ends them. */
   readonly #parentStops = new Set<string>();
+  /** Each open result's turn end as first observed, which bounds its reply and artifacts though the operator starts another turn meanwhile. */
+  readonly #ends = new Map<number, TurnEnd>();
   /** When this server started: a message of a span still open from before then was never typed, or may not have been. */
   readonly #startedAt: number;
 
@@ -74,12 +77,19 @@ export class ChildResults {
       return;
     }
 
-    this.deps.results.openFor(childId, parentId, message?.ord ?? 0, this.deps.now());
+    const open = this.deps.results.openFor(childId, parentId, message?.ord ?? 0, this.deps.now());
+
+    // A message that joins the result extends its span past a turn end seen before.
+    this.#ends.delete(open.id);
   }
 
-  /** The child announced the file at `path` as an artifact. */
+  /** The child announced the file at `path` as an artifact: one of its open result, unless that result's turn already ended. */
   announced(childId: string, path: string): void {
-    this.deps.results.announced(childId, path);
+    const open = this.deps.results.open(childId);
+
+    if (open !== null && !this.#ends.has(open.id)) {
+      this.deps.results.announced(childId, path);
+    }
   }
 
   /**
@@ -132,14 +142,23 @@ export class ChildResults {
       const child = this.deps.sessions.session(result.childId);
       const span = this.deps.conversations.messagesFrom(result.childId, result.parentId, result.fromOrd);
       const stale = span.find((message) => message.delivery === 'open' && message.at < this.#startedAt);
-      const frozen = stale !== undefined ? { outcome: 'failed' as const, cause: 'The server restarted before it typed the message, so Volant Code did not send it.' } : frozenNow(this.deps.now(), result, child, span);
+      const seen = this.#ends.get(result.id) ?? (stale === undefined ? turnEnd(result, child, span) : null);
+
+      if (seen !== null && !this.#ends.has(result.id)) {
+        this.#ends.set(result.id, seen);
+      }
+
+      const frozen = stale !== undefined ? { outcome: 'failed' as const, cause: 'The server restarted before it typed the message, so Volant Code did not send it.' } : frozenNow(this.deps.now(), result, child, span, seen);
 
       if (frozen !== null && frozen.outcome === 'stopped' && this.#parentStops.delete(result.childId)) {
+        this.#ends.delete(result.id);
         this.deps.results.freeze(result.id, 'stopped', null, PARENT_STOPPED, this.deps.now(), true);
+        // Nothing goes to the parent, so its work item settles now if it waited only on this result.
+        this.deps.settle(child!.workItemId);
       } else if (frozen !== null) {
         this.#parentStops.delete(result.childId);
-        this.#freeze(result, frozen.outcome, frozen.cause);
-      } else if (child?.state === 'idle' || child?.state === 'failed') {
+        this.#freeze(result, frozen.outcome, frozen.cause, seen);
+      } else if (seen !== null) {
         settling = true;
       }
     }
@@ -232,8 +251,16 @@ export class ChildResults {
     );
   }
 
-  #freeze(result: ChildResult, outcome: NonNullable<ChildResult['outcome']>, cause: string | null): void {
-    const reply = this.deps.conversations.lastReplyAfter(result.childId, result.fromOrd)?.opening ?? null;
+  /**
+   * Freezes the result with the child's last reply of its span, which ends before the first message after the turn's end that its parent did not
+   * send, as the operator's next one. A credential in the reply or the cause, as from quoted output, goes nowhere.
+   */
+  #freeze(result: ChildResult, outcome: NonNullable<ChildResult['outcome']>, cause: string | null, end: TurnEnd | null = null): void {
+    this.#ends.delete(result.id);
+
+    const after = end === null ? null : this.deps.conversations.firstMessageSince(result.childId, result.fromOrd, end.at, result.parentId);
+    const found = this.deps.conversations.lastReplyAfter(result.childId, result.fromOrd, after?.ord ?? null)?.opening ?? null;
+    const reply = found === null ? null : redactCredentials(found);
     let kept = reply;
 
     if (reply !== null && Buffer.byteLength(reply) > RESULT_REPLY_BYTES) {
@@ -249,7 +276,7 @@ export class ChildResults {
       }
     }
 
-    if (this.deps.results.freeze(result.id, outcome, kept, cause, this.deps.now())) {
+    if (this.deps.results.freeze(result.id, outcome, kept, cause === null ? null : redactCredentials(cause), this.deps.now())) {
       this.deps.log(`session ${result.childId}: its result for session ${result.parentId} ended ${outcome}`);
     }
   }

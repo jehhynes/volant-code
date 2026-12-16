@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHILD_STOPPED, frozenNow, RESULT_SETTLE_MS, resultMessage, undeliveredNote } from '../childResults.js';
+import { QUESTION_CARD } from '../../list/group.js';
 
 const result = { openedAt: 100 };
 const child = (state: 'starting' | 'running' | 'waiting' | 'idle' | 'failed' | 'ended', stateAt: number, more: { stateDetail?: string | null; outcome?: 'done' | 'failed' | 'stopped' | 'opened' | null; outcomeDetail?: string | null } = {}) => ({
@@ -13,6 +14,13 @@ const child = (state: 'starting' | 'running' | 'waiting' | 'idle' | 'failed' | '
 const sent = (at: number, pastedAt: number | null = at) => ({ delivery: 'sent' as const, error: null, at, pastedAt });
 
 describe('frozenNow', () => {
+  it('waits while the child asks on a question card, and freezes at the first turn end seen though a later turn runs', () => {
+    expect(frozenNow(10_000, result, child('idle', 200, { stateDetail: QUESTION_CARD }), [])).toBeNull();
+    expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: null })).toEqual({ outcome: 'done', cause: null });
+    expect(frozenNow(200 + RESULT_SETTLE_MS - 1, result, child('running', 300), [], { at: 200, failed: null })).toBeNull();
+    expect(frozenNow(10_000, result, child('running', 300), [], { at: 200, failed: 'boom' })).toEqual({ outcome: 'failed', cause: 'The turn failed: boom' });
+  });
+
   it('runs from the start until the child is idle after it, a turn with background work staying a turn', () => {
     expect(frozenNow(10_000, result, child('starting', 100), [])).toBeNull();
     expect(frozenNow(10_000, result, child('running', 150, { stateDetail: 'turn ended with background tasks: 1 shell' }), [])).toBeNull();

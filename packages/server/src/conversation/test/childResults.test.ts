@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { RESULT_REPLY_BYTES, RESULT_SETTLE_MS } from '@volant/domain/conversation/childResults';
+import { QUESTION_CARD } from '@volant/domain/list/group';
 import type { Store } from '../../db/store.js';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
@@ -122,6 +123,7 @@ describe('ChildResults', () => {
     reply('Second answer.');
     clock.now = 140;
     turn('idle');
+    results.check();
     settled();
     expect(sent).toEqual([['c1', 's1', `${FINISHED}\nSecond answer.`]]);
 
@@ -285,5 +287,76 @@ describe('ChildResults', () => {
     results.stoppedByParent('c1');
     answers('Finished anyway.');
     expect(sent).toEqual([['c1', 's1', `${FINISHED}\nFinished anyway.`]]);
+  });
+
+  it("keeps the result open while the child waits on a question card, and ends it with the reply after the operator's answer", () => {
+    const { store, results, clock, reply, turn, settled, sent } = resulting();
+
+    results.opened('c1', 's1', null);
+    turn('running');
+    reply('Which port? {#port}');
+    clock.now = 200;
+    store.sessions.updateSession('c1', { state: 'idle', stateAt: clock.now, stateDetail: QUESTION_CARD });
+    results.check();
+    settled();
+    results.check();
+    expect(sent).toEqual([]);
+
+    // The operator answers; the child's next turn ends the result.
+    turn('running');
+    reply('Port 8765 it is.');
+    clock.now += 10;
+    store.sessions.updateSession('c1', { state: 'idle', stateAt: clock.now, stateDetail: null });
+    results.check();
+    settled();
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nPort 8765 it is.`]]);
+  });
+
+  it("keeps the reply and artifacts of the span's turn though the operator starts another turn before the result freezes", () => {
+    const { store, results, clock, reply, turn, settled, sent } = resulting();
+
+    results.opened('c1', 's1', null);
+    turn('running');
+    reply('The review.');
+    clock.now = 200;
+    turn('idle');
+    results.check();
+
+    // Within the settle time the operator asks something else, which the child answers.
+    clock.now += 500;
+    store.conversations.addMessage({ id: 'op1', sessionId: 'c1', workItemId: 1, at: clock.now, origin: 'typed', text: 'And the docs?', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op1', pastedAt: clock.now });
+    turn('running');
+    results.announced('c1', 'D:/acme/.wip/docs.md');
+    reply('The docs are fine.');
+    results.check();
+    settled();
+    expect(sent).toEqual([['c1', 's1', `${FINISHED}\nThe review.`]]);
+  });
+
+  it('redacts a credential from the reply, the long-reply file and a failure', () => {
+    const { store, results, files, message, sent, answers } = resulting();
+    const token = `vsc_${'a'.repeat(43)}`;
+
+    results.opened('c1', 's1', null);
+    answers(`Output: ${token}`);
+    expect(sent[0]![2]).not.toContain(token);
+    results.opened('c1', 's1', null);
+    answers(`${'x'.repeat(RESULT_REPLY_BYTES)} ${token}`);
+    expect([...files.values()].join('')).not.toContain(token);
+    message('m9', 'open', null);
+    results.opened('c1', 's1', 'm9');
+    results.lost(store.conversations.message('m9')!, `It said ${token}`);
+    expect(sent.map((one) => one[2]).join('')).not.toContain(token);
+  });
+
+  it("settles the parent's work item once its stop ended the child and closed the result", () => {
+    const { store, results, clock, settles, sent } = resulting();
+
+    results.opened('c1', 's1', null);
+    store.sessions.updateSession('c1', { state: 'running', stateAt: clock.now });
+    results.stoppedByParent('c1');
+    store.sessions.updateSession('c1', { state: 'ended', outcome: 'stopped', stateAt: clock.now });
+    results.check();
+    expect([sent, settles]).toEqual([[], [1]]);
   });
 });

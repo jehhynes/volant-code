@@ -458,9 +458,19 @@ export class ConversationQueries implements ConversationStore {
     return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND fromSession = ? AND ord >= ? ORDER BY ord', sessionId, from, ord);
   }
 
-  /** The session's last reply that shows, after the place `ord`; null with none. */
-  lastReplyAfter(sessionId: string, ord: number): ConversationReply | null {
-    return this.#replies(`SELECT * FROM replies WHERE sessionId = ? AND ord > ? AND kind = 'reply' AND withdrawn = 0 AND opening <> '' ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT 1`, sessionId, ord)[0] ?? null;
+  /** The session's last reply that shows, after the place `ord` and before the place `before` when given; null with none. */
+  lastReplyAfter(sessionId: string, ord: number, before: number | null = null): ConversationReply | null {
+    return (
+      this.#replies(
+        `SELECT * FROM replies WHERE sessionId = :id AND ord > :ord AND (:before IS NULL OR ord < :before) AND kind = 'reply' AND withdrawn = 0 AND opening <> '' ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT 1`,
+        { id: sessionId, ord, before },
+      )[0] ?? null
+    );
+  }
+
+  /** The session's first message after the place `ord`, written at `at` or later, that session `except` did not send; null with none. */
+  firstMessageSince(sessionId: string, ord: number, at: number, except: string): ConversationMessage | null {
+    return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND ord > ? AND at >= ? AND (fromSession IS NULL OR fromSession <> ?) ORDER BY ord LIMIT 1', sessionId, ord, at, except)[0] ?? null;
   }
 
   /** A session's newest replies, newest first. */

@@ -1756,11 +1756,13 @@ export class ConversationService {
     // Nothing was typed, or Claude Code did not take it, so the message leaves the conversation; its last event tells the windows to drop it,
     // and the one that sent it puts its text back in the composer with why.
     if (outcome.delivery === 'not-sent') {
+      this.deps.conversations.deleteMessage(id);
+
+      // Once the message is gone, so a result it carried no longer holds its parent's work item from settling.
       if (message.fromSession !== undefined) {
         this.deps.results?.lost(message, outcome.error);
       }
 
-      this.deps.conversations.deleteMessage(id);
       // Its answers reopen with the message gone, the card's picks still in its draft; the dismissals it told are told by the next one.
       this.deps.questions.notSent(message.sessionId, id);
       this.#unsent.set(`${message.sessionId} ${message.opId}`, outcome.error);

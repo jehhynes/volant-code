@@ -1,4 +1,5 @@
 import type { Session } from '../model.js';
+import { waitsOnCard } from '../list/group.js';
 import type { ConversationMessage } from './conversation.js';
 
 /** How a child session's result ended: its turn finished, failed, or was stopped. */
@@ -65,18 +66,37 @@ export const RESULT_SETTLE_MS = 3000;
 /** What freezes a result: its outcome, why for a failure, and the child's last reply of the span. */
 export type Frozen = { outcome: ResultOutcome; cause: string | null };
 
+/** The end of a span's turn: when the child's state said it, and why for a failed turn, else null. */
+export type TurnEnd = { at: number; failed: string | null };
+
+type ResultChild = Pick<Session, 'state' | 'stateAt' | 'stateDetail' | 'outcome' | 'outcomeDetail'>;
+type SpanMessage = Pick<ConversationMessage, 'delivery' | 'error' | 'pastedAt' | 'at'>;
+
 /**
- * Whether an open result freezes now, and how. It waits while a message of its span is not delivered yet, and while the child is in a turn or
- * runs background work, whose state stays a turn's. A turn-ended state counts only once it is newer than the span's last message was written,
- * so the idle state from before a message never ends that message's result, and only once it stood `RESULT_SETTLE_MS` at `now`. An ended child
- * ends the result: stopped when the operator stopped it, else failed with why. A message whose delivery is uncertain fails it.
+ * The end of the span's turn the child shows now: idle or failed after the span's last message was written, so the idle state from before a
+ * message never ends that message's result, and not waiting on the operator's answer to a question card; null otherwise.
  */
-export function frozenNow(
-  now: number,
-  result: Pick<ChildResult, 'openedAt'>,
-  child: Pick<Session, 'state' | 'stateAt' | 'stateDetail' | 'outcome' | 'outcomeDetail'> | null,
-  span: ReadonlyArray<Pick<ConversationMessage, 'delivery' | 'error' | 'pastedAt' | 'at'>>,
-): Frozen | null {
+export function turnEnd(result: Pick<ChildResult, 'openedAt'>, child: ResultChild | null, span: readonly SpanMessage[]): TurnEnd | null {
+  if (child === null || span.some((message) => message.delivery === 'open')) {
+    return null;
+  }
+
+  const since = Math.max(result.openedAt, ...span.map((message) => message.pastedAt ?? message.at));
+
+  if ((child.state !== 'idle' && child.state !== 'failed') || child.stateAt <= since || waitsOnCard(child)) {
+    return null;
+  }
+
+  return { at: child.stateAt, failed: child.state === 'failed' ? (child.stateDetail ?? 'unknown error') : null };
+}
+
+/**
+ * Whether an open result freezes now, and how. It waits while a message of its span is not delivered yet, while the child is in a turn or runs
+ * background work, whose state stays a turn's, and while it waits on a question card. The span's turn end (`seen`, the first one observed, else
+ * the one the child shows now) ends it once it stood `RESULT_SETTLE_MS` at `now`, so a turn the operator starts meanwhile does not replace it. An
+ * ended child ends the result: stopped when the operator stopped it, else failed with why. A message whose delivery is uncertain fails it.
+ */
+export function frozenNow(now: number, result: Pick<ChildResult, 'openedAt'>, child: ResultChild | null, span: readonly SpanMessage[], seen: TurnEnd | null = null): Frozen | null {
   if (child === null) {
     return { outcome: 'failed', cause: 'The child session is gone.' };
   }
@@ -95,11 +115,11 @@ export function frozenNow(
     return child.outcome === 'stopped' ? { outcome: 'stopped', cause: CHILD_STOPPED } : { outcome: 'failed', cause: child.outcomeDetail ?? 'The session ended.' };
   }
 
-  const since = Math.max(result.openedAt, ...span.map((message) => message.pastedAt ?? message.at));
+  const end = seen ?? turnEnd(result, child, span);
 
-  if ((child.state !== 'idle' && child.state !== 'failed') || child.stateAt <= since || now < child.stateAt + RESULT_SETTLE_MS) {
+  if (end === null || now < end.at + RESULT_SETTLE_MS) {
     return null;
   }
 
-  return child.state === 'failed' ? { outcome: 'failed', cause: `The turn failed: ${child.stateDetail ?? 'unknown error'}` } : { outcome: 'done', cause: null };
+  return end.failed !== null ? { outcome: 'failed', cause: `The turn failed: ${end.failed}` } : { outcome: 'done', cause: null };
 }

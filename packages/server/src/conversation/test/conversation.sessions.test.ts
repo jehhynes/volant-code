@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOW } from '../../test/viewFixtures.js';
 import { FakeHeld, useTempDir, setupSend, settled } from './conversationFixtures.js';
+import { ChildResults } from '../childResults.js';
 import { sendVia } from './sessionRouteCalls.js';
 
 useTempDir();
@@ -68,6 +69,48 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     await settled(() => expect(lost).toEqual([['m-2', 'Session ended.']]));
     expect(store.conversations.message('m-2')).toBeNull();
     expect(checks).toBeGreaterThan(0);
+  });
+
+  it("notes a result that never reached its parent, and lets the work item settle only once its message is gone", async () => {
+    const held = new FakeHeld();
+    const settles: boolean[] = [];
+    const notes: Array<[string, string]> = [];
+    let service: ReturnType<typeof setupSend>['service'] | null = null;
+    let results: ChildResults | null = null;
+    const made = setupSend(held, {
+      results: {
+        check: () => results?.check(),
+        announced: () => {},
+        lost: (message, error) => results?.lost(message, error),
+      },
+    });
+    const { store } = made;
+
+    service = made.service;
+    results = new ChildResults({
+      results: store.results,
+      sessions: store.sessions,
+      work: store.work,
+      conversations: store.conversations,
+      harnessLabel: (harness) => harness,
+      message: (from, to, text) => service!.sessionMessage(from, to, text),
+      note: (sessionId, text) => void notes.push([sessionId, text]),
+      folder: 'C:/results',
+      writeFile: () => {},
+      now: () => held.clock,
+      later: () => {},
+      // What settlement reads when it is asked: whether a result still holds the parent's work item.
+      settle: () => void settles.push(store.results.pending('s2')),
+      log: () => {},
+    });
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    const open = store.results.openFor('c1', 's2', 0, NOW);
+
+    store.results.freeze(open.id, 'done', 'Done.', null, NOW);
+    held.refuse = 'Session ended.';
+    results.check();
+    await settled(() => expect(settles).toEqual([false]));
+    expect(notes).toEqual([['s2', 'The claude session c1 finished; its result did not reach the claude session. Session ended.']]);
   });
 
   it('waits on a question card that opened while it waited for the session\'s input, and goes once the card is answered', async () => {
