@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
-import { PLUGIN_INDEX, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE } from '@volant/shared/routes/settingsRoutes';
 import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
 import { fakeGh, indexEntry, pluginRelease } from './ghRelease.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
@@ -177,7 +177,7 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
 
   expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toMatchObject({
     status: 200,
-    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null, listed: false, official: false, scan: null, reports: null },
+    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null, listed: false, scan: null, reports: null },
   });
   expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.', others: [] } });
   expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false, pinTag: 'v1.0.0', current: true, repoId: 812345678, listed: false, scan: null } }] } });
@@ -213,13 +213,13 @@ it('installs Week log from a GitHub release and turns it on, restores it where a
   expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
 });
 
-it("lists the plugin index for Browse with Official, availability and reports, and refuses a listed release without a valid scan record", async () => {
+it("lists the plugin index for Browse with availability and reports, and refuses a listed release without a valid scan record", async () => {
   const repo = { full: 'octo/volant-week-log', id: 812345678, description: 'Shows done work.', releases: [pluginRelease('week-log', 'v1.0.0', weekLogFiles())] };
-  const own = { full: 'jehhynes/volant-notes', id: 9, description: null, releases: [] };
+  const own = { full: 'quietfern/volant-notes', id: 9, description: null, releases: [] };
   const reports = { 'week-log': { open: 2, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log' } };
   const index = {
     'plugins.json': [indexEntry(repo), indexEntry(own, 'notes')],
-    'status.json': { 'week-log': { available: true, owner: 'octo' }, notes: { available: 'The repository is archived.', owner: 'jehhynes' } },
+    'status.json': { 'week-log': { available: true, owner: 'octo' }, notes: { available: 'The repository is archived.', owner: 'quietfern' } },
     'reports.json': reports,
   };
 
@@ -233,8 +233,8 @@ it("lists the plugin index for Browse with Official, availability and reports, a
     status: 200,
     body: {
       plugins: [
-        { ...indexEntry(repo), official: false, available: true, reports: reports['week-log'] },
-        { ...indexEntry(own, 'notes'), official: true, available: 'The repository is archived.', reports: null },
+        { ...indexEntry(repo), available: true, reports: reports['week-log'] },
+        { ...indexEntry(own, 'notes'), available: 'The repository is archived.', reports: null },
       ],
     },
   });
@@ -248,4 +248,45 @@ it('says the plugin index could not be read', async () => {
   const app = await start(undefined, fakeGh([], noCli, { index: null }));
 
   expect(await routeOf(app, PLUGIN_INDEX.path)({}, { key: app.page!.opened(), remote: false })).toEqual({ status: 409, body: { error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com' } });
+});
+
+it("runs an included plugin only once this environment turns it on, with settings.json's keys, refuses its ID to every other plugin, and checks a paired device's keys for it", async () => {
+  const included = join(import.meta.dirname, 'fixtures', 'included');
+
+  writeSettings({ plugins: { meter: { scale: 3 }, gone: { days: 2 } } });
+
+  const app = await start(undefined, noCli, included);
+  const key = app.page!.opened();
+  const post = (path: string, body: unknown, remote = false) => routeOf(app, path)(body, { key, remote });
+  const reading = () => post(PLUGIN_CALL.path, { plugin: 'meter', route: 'reading', input: {} });
+
+  // Off by default: listed, nothing of it runs, and an entry of keys alone for a plugin no one includes says what to do.
+  expect(await post(SETTINGS_READ.path, {})).toMatchObject({
+    body: {
+      plugins: [
+        { id: 'gone', problem: 'Volant Code does not include it, and settings.json names no folder or release for it. Install it, or remove its settings.' },
+        { id: 'meter', name: 'Meter', included: true, off: true, problem: null },
+      ],
+    },
+  });
+  expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running here.' } });
+
+  expect(await post(PLUGIN_ENABLE.path, { id: 'meter', on: true })).toMatchObject({ status: 200, body: { problem: null, plugins: [{ id: 'gone' }, { id: 'meter', included: true, off: false }] } });
+  expect(await reading()).toEqual({ status: 200, body: { value: { scale: 3 } } });
+  expect(await post(PLUGIN_ENABLE.path, { id: 'meter', on: false })).toMatchObject({ status: 200, body: { plugins: [{ id: 'gone' }, { id: 'meter', off: true }] } });
+  expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running here.' } });
+  expect(await post(PLUGIN_ENABLE.path, { id: 'gone', on: true })).toEqual({ status: 409, body: { error: 'Volant Code includes no plugin gone.' } });
+
+  // One ID, one plugin: Add plugin… refuses a folder of an included ID in both its steps.
+  const folder = join(temp.home, 'plugins', 'meter');
+
+  cpSync(join(included, 'meter'), folder, { recursive: true });
+  expect(await post(PLUGIN_INSPECT.path, { folder })).toEqual({ status: 409, body: { error: 'Volant Code includes a plugin with the ID meter.' } });
+  expect(await post(PLUGIN_LINK.path, { folder, id: 'meter' })).toEqual({ status: 409, body: { error: 'Volant Code includes a plugin with the ID meter.' } });
+
+  // A paired device's draft is checked with its own keys for the plugin, not the file's.
+  const read = (await post(SETTINGS_READ.path, {}, true)) as { body: { settings: { value: Record<string, unknown> } } };
+  const checked = (await post(SETTINGS_CHECK.path, { settings: { ...read.body.settings.value, plugins: { meter: { scale: 99 } } }, shape: SETTINGS_SHAPE }, true)) as { body: { issues: Array<{ path: string }> } };
+
+  expect(checked.body.issues.map((issue) => issue.path)).toContain('plugins.meter.scale');
 });

@@ -1,7 +1,7 @@
 import { homedir, uptime } from 'node:os';
 import { parseInvocation, USAGE } from './cli.js';
 import { runSession } from './sessionCommand.js';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { answers } from '@volant/core/folders/answers';
 import { serverBundlePath, serverLogPath, volantFolderOf } from '@volant/core/folders/paths';
 import { isProfileFolder, lockAddress } from '@volant/core/folders/hookFolders';
@@ -22,12 +22,15 @@ import { githubLinkKinds } from '@volant/github/links';
 import { execFile, spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
+import { autostartOn, autostartSystem, browserCommand, runTray, runTrayCommand, trayAddress, trayHost, trayOffPath, BUILT_IN_ACTIONS, buildOf, includedFolder, installRelease, pruneIncluded, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, processSystem, connectHolder, currentHolderBuild, createServerApp, dropColourOverrides, logWriter, findServer, gitBashRoot, holdSupervisorLock, ServerSupervisor, isSnapshotWorker, pendingHandover, postToServer, readStopped, recordedServerPid, reportBody, runHolder, runAutostart, runSnapshotWorker, runServer, START_FLAGS, START_WAIT_MS, startDetached, STOP_EXIT_MS, stopServer, stopSupervisor, supervisorAddress, supervisorOffPath, workActionRegistry } from '@volant/server';
 
 declare const __VOLANT_VERSION__: string | undefined;
+/** The build of the plugins included with this bundle (apps/server/carried.cjs); absent from the plain tsc build, which includes none. */
+declare const __VOLANT_INCLUDED__: string | undefined;
 
 /** The esbuild builds (apps/server/carried.cjs) define the version; the plain tsc build used by spawn tests does not. */
 const VERSION = typeof __VOLANT_VERSION__ === 'string' ? __VOLANT_VERSION__ : '0.0.0-dev';
+const INCLUDED = typeof __VOLANT_INCLUDED__ === 'string' ? __VOLANT_INCLUDED__ : null;
 
 const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
 
@@ -778,9 +781,18 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const build = bundle === undefined ? 'unknown' : buildOf(bundle);
+  const included = bundle === undefined ? null : includedFolder(dirname(resolve(bundle)), INCLUDED);
+
   const writeLine = logWriter(serverLogPath(home), (text) => process.stdout.write(text));
   writeError = logWriter(serverLogPath(home), (text) => process.stderr.write(text), 2);
   const log = (line: string, level: LogLevel = 'info') => writeLine(logLine(new Date(), level, line));
+
+  // The installed server keeps only its own included build; one it finds missing lists no included plugin, and the next install restores it.
+  if (bundle !== undefined && INCLUDED !== null && resolve(bundle) === resolve(serverBundlePath(home))) {
+    if (included === null) log(`plugins: the included plugins of this build are missing from ${join(dirname(resolve(bundle)), 'included', INCLUDED)}; install Volant Code again.`, 'warn');
+    else pruneIncluded(dirname(resolve(bundle)), INCLUDED);
+  }
+
   const loaded = loadConfigFolder(configDeps(home), flag(argv, 'config'));
 
   if ('error' in loaded) {
@@ -794,7 +806,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const configDir = loaded.dir;
-  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
+  const result = await runServer({ home, version: VERSION, build, configDir, log, app: () => createServerApp({ contributions: CONTRIBUTIONS, home, configDir, log, includedFolder: included, sourcePlugins: BUILT_IN_PLUGINS, codeHosts: (sources) => [githubCodeHost(sources)], ...(idleRelease === null ? {} : { idleReleaseMs: Number(idleRelease) }), ...(bundle === undefined ? {} : { snapshotWorker: resolve(bundle) }) }), ...(idle > 0 ? { idleMs: idle } : {}), ...(wait > 0 ? { waitMs: wait } : {}), ...(takeover === null ? {} : { takeover: Number(takeover) }), restart: { bundle: serverBundlePath(home), successor: () => startSuccessor({ execPath: process.execPath, bundle: serverBundlePath(home), args: argv, env: process.env, logPath: serverLogPath(home) }) }, ...(extensionPort === null ? {} : { browserPort: Number(extensionPort) || null }), ...(pagePort === null ? {} : { pagePort: Number(pagePort) }) });
 
   if ('existing' in result) {
     log(`server: a second start found the server already running on port ${result.existing.port}; it exited`, 'debug');

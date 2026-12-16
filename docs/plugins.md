@@ -28,6 +28,7 @@ A plugin is a folder with a `volant-plugin.json` manifest. It can add source kin
 | `fields` | The plugin's own settings under `plugins.<id>`, drawn on its Settings page. Each field is declared as a source kind's: `key`, `label`, `type` (`text`, `integer`, `boolean`, `list`, `map`, `path` or `select`), and optional `help`, `hint`, `default`, `min`, `max`, `options` and `advanced`. `path`, `off` and `release` are reserved, and a key may not hold a dot. |
 | `routes` | The routes the frame calls, each `{ "scope": "page" }`. |
 | `app` | An icon-strip button whose view is the frame at `entry`, a file under `ui`. The icon is `{ "codicon": "<name>" }` or SVG data as a source kind's icon. |
+| `defaultOn` | For an included plugin: `true` turns it on in an environment that never turned it on or off. Other plugins ignore it. |
 
 ## Server module
 
@@ -69,6 +70,15 @@ Settings checks a draft as data only. Until Save puts a new, moved or turned-on 
 
 Add plugin…, the On switch, Reload and Remove… are on this computer's page only, because they choose the code the server runs. A paired device shows the plugins and edits their own fields.
 
+## Included plugins
+
+A plugin can ship inside Volant Code's install, built from this repository, with the contract above, so it can move to its own repository later unchanged. To add one:
+
+1. Create `plugins/<id>/` with a `package.json` named `@volant/plugin-<id>`, private, whose `build` script writes the plugin's folder to `plugins/<id>/dist/` (its `volant-plugin.json`, a bundled server module and its files).
+2. Add `plugins/<id>` to the root `package.json` workspaces and `@volant/plugin-<id>` to `apps/server/package.json` dependencies, so `npm run build` builds it before the server.
+
+The server's carried build ([carried.cjs](../apps/server/carried.cjs)) copies each `plugins/*/dist` into its `included/<id>`, with Volant Code's version in the manifest, and fails without a built manifest of that ID; `npm run install-local` and the release build install them in `~/.volant/included/<build>`. An included plugin is off in each environment until turned on in Settings › Plugins, unless its manifest says `"defaultOn": true`.
+
 ## Testing
 
 Test the module's routes and source kinds with Vitest in the plugin's repository, importing the contract types from the checkout. Use recorded, scrubbed fixtures for anything the plugin fetches. For the frame, open the plugin's app on an isolated server (see [testing.md](testing.md#isolated-servers)).
@@ -83,7 +93,7 @@ Each plugin's page checks the repository's latest release when it opens, and Set
 
 ## Listing
 
-The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and its bot's checks, and its maintainer merges entries at his discretion. Settings › Plugins › Browse… shows the listed plugins, with "Official" on Volant Code's own, each one's availability and its open, unverified reports. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
+The [plugin index](https://github.com/jehhynes/volant-plugin-index) lists plugins by their repository's numeric GitHub ID; its README has the entry format and its bot's checks, and its maintainer merges entries at his discretion. Settings › Plugins › Browse… shows the listed plugins, each with its availability and its open, unverified reports. Volant Code installs a listed plugin's release only with a valid scan record, so scan each release from your release workflow at its tag:
 
 ```yaml
 scan:

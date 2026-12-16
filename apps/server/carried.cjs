@@ -82,6 +82,7 @@ function writeRelease(outdir) {
     mermaid: ['mermaid/mermaid.min.js'],
     diffViewer: under('diff'),
     browserExtension: under('chrome'),
+    includedPlugins: under('included'),
   };
   const release = { parts: {} };
 
@@ -123,10 +124,43 @@ function copyWebAssets(outdir) {
 }
 
 /**
+ * Copies each included plugin's build (`plugins/<id>/dist`, its workspace's build) into `included/<id>`, with Volant Code's version in its
+ * manifest, and writes `included/manifest.json` naming the build by a hash of every file, with an empty list when no plugin is included.
+ * Answers the build. A plugin folder without a built manifest of its own ID fails the build, since a release without it would show the plugin
+ * as missing everywhere.
+ */
+function copyIncluded(outdir, version, root = ROOT) {
+  const target = path.join(outdir, 'included');
+  const plugins = path.join(root, 'plugins');
+
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.mkdirSync(target, { recursive: true });
+
+  for (const id of fs.existsSync(plugins) ? fs.readdirSync(plugins).filter((name) => fs.existsSync(path.join(plugins, name, 'package.json'))) : []) {
+    const dist = path.join(plugins, id, 'dist');
+    let manifest;
+
+    try {
+      manifest = JSON.parse(fs.readFileSync(path.join(dist, 'volant-plugin.json'), 'utf8'));
+    } catch (error) {
+      throw new Error(`plugins/${id} has no built volant-plugin.json in dist (${error.message}); build it first.`);
+    }
+
+    if (manifest.id !== id) throw new Error(`plugins/${id}/dist/volant-plugin.json has the id ${manifest.id}; name its folder plugins/${manifest.id}.`);
+
+    fs.cpSync(dist, path.join(target, id), { recursive: true });
+    fs.writeFileSync(path.join(target, id, 'volant-plugin.json'), `${JSON.stringify({ ...manifest, version }, null, 2)}\n`);
+  }
+
+  writeManifest(target);
+  return JSON.parse(fs.readFileSync(path.join(target, 'manifest.json'), 'utf8')).build;
+}
+
+/**
  * The esbuild configs of the server bundle and the terminal holder, written under `outdir`. Every config builds from
  * apps/server, so the server bundle is the same file, and the same build, wherever it is written.
  */
-function carriedConfigs(outdir, version) {
+function carriedConfigs(outdir, version, included) {
   const out = path.resolve(outdir);
   // jsonc-parser's main, a UMD build, requires its parts at run time, which a bundle cannot follow; its ESM build is bundled instead.
   const common = { absWorkingDir: __dirname, bundle: true, format: 'cjs', platform: 'node', target: 'node22', logLevel: 'info', alias: { 'jsonc-parser': 'jsonc-parser/lib/esm/main.js' } };
@@ -136,7 +170,7 @@ function carriedConfigs(outdir, version) {
   const release = after('release', () => writeRelease(out));
 
   return [
-    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __VOLANT_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
+    { ...common, entryPoints: { server: 'src/main.ts' }, define: { __VOLANT_VERSION__: JSON.stringify(version), __VOLANT_INCLUDED__: JSON.stringify(included) }, outdir: out, sourcemap: true, plugins: [release] },
     // The terminal holder runs on the operator's Node.js because node-pty is a native module.
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.
@@ -151,7 +185,7 @@ function carriedConfigs(outdir, version) {
 async function buildCarried(outdir, { version, watch = false }) {
   copyWebAssets(outdir);
 
-  const configs = carriedConfigs(outdir, version);
+  const configs = carriedConfigs(outdir, version, copyIncluded(outdir, version));
 
   if (watch) {
     for (const config of configs) {
@@ -166,4 +200,4 @@ async function buildCarried(outdir, { version, watch = false }) {
   writeRelease(outdir);
 }
 
-module.exports = { buildCarried };
+module.exports = { buildCarried, copyIncluded };

@@ -12,6 +12,7 @@ import { tempHome } from '../../test/helpers.js';
 const HOLDER_A = 'aaaaaaaaaaaaaaaa';
 const HOLDER_B = 'bbbbbbbbbbbbbbbb';
 const DIFF = 'dddddddddddddddd';
+const INCLUDED = 'cccccccccccccccc';
 
 let root: string;
 let remove: () => void;
@@ -26,6 +27,7 @@ const PARTS: Record<string, string[]> = {
   mermaid: ['mermaid/mermaid.min.js'],
   diffViewer: ['diff/manifest.json', 'diff/diff.js'],
   browserExtension: ['chrome/manifest.json'],
+  includedPlugins: ['included/manifest.json', 'included/meter/volant-plugin.json'],
 };
 
 function put(file: string, text: string): void {
@@ -43,6 +45,8 @@ function build(holder: string, server: string): void {
   put('diff/diff.js', 'diff');
   put('diff/manifest.json', JSON.stringify({ build: DIFF, files: ['diff.js'] }));
   put('chrome/manifest.json', '{"manifest_version":3}');
+  put('included/meter/volant-plugin.json', '{"id":"meter"}');
+  put('included/manifest.json', JSON.stringify({ build: INCLUDED, files: ['meter/volant-plugin.json'] }));
   writeRelease(PARTS);
 }
 
@@ -83,6 +87,7 @@ describe('installRelease', () => {
     expect(readFileSync(join(web(), 'mermaid.min.js'), 'utf8')).toBe('mermaid');
     expect(readFileSync(join(web(), 'diff', DIFF, 'diff.js'), 'utf8')).toBe('diff');
     expect(readFileSync(join(web(), 'chrome', 'manifest.json'), 'utf8')).toBe('{"manifest_version":3}');
+    expect(readFileSync(join(volantFolderOf(home), 'included', INCLUDED, 'meter', 'volant-plugin.json'), 'utf8')).toBe('{"id":"meter"}');
     expect(readdirSync(join(volantFolderOf(home), 'staging'))).toEqual([]);
 
     expect(await installRelease(dist, home)).toEqual({ server: false });

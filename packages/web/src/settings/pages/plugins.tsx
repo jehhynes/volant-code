@@ -13,18 +13,25 @@ const pluginsOf = (state: EditorState): readonly PluginInfo[] => {
   const all = state.config.plugins ?? [];
   const named = state.value?.['plugins'];
 
-  return !state.local ? all : isObject(named) ? all.filter((one) => Object.hasOwn(named, one.id)) : [];
+  // An included plugin is there whether or not settings.json names it.
+  return !state.local ? all : all.filter((one) => one.included === true || (isObject(named) && Object.hasOwn(named, one.id)));
 };
 
-/** Whether the draft turns the plugin off; on a paired device, which reads no `off`, whether the server has it off. */
-export const pluginOff = (state: EditorState, id: string): boolean =>
-  state.local ? getAt(state.value ?? undefined, `plugins.${id}.off`) === true : (state.config.plugins ?? []).some((one) => one.id === id && one.off);
+/** An included plugin of the server's, whose switch is this environment's own, outside the draft. */
+const isIncluded = (state: EditorState, id: string): boolean => (state.config.plugins ?? []).some((one) => one.id === id && one.included === true);
 
-/** Whether settings.json names the plugin, so the server has loaded it, and not only the draft; a paired device lists only the server's. */
+/**
+ * Whether the plugin is off: for one settings.json names on this computer's page, as the draft turns it; for an included plugin, and on a paired
+ * device, which reads no `off`, as the server has it.
+ */
+export const pluginOff = (state: EditorState, id: string): boolean =>
+  state.local && !isIncluded(state, id) ? getAt(state.value ?? undefined, `plugins.${id}.off`) === true : (state.config.plugins ?? []).some((one) => one.id === id && one.off);
+
+/** Whether the server has loaded the plugin, and not only the draft: settings.json names it, or Volant Code includes it; a paired device lists only the server's. */
 const pluginSaved = (state: EditorState, id: string): boolean => {
   const saved = getAt(state.config.settings.value, 'plugins');
 
-  return !state.local || (isObject(saved) && Object.hasOwn(saved, id));
+  return !state.local || isIncluded(state, id) || (isObject(saved) && Object.hasOwn(saved, id));
 };
 
 /** A plugin's own fields, under `plugins.<id>`, its rarely changed ones under Advanced; its load problem's path, which its page shows. */
@@ -37,7 +44,10 @@ function pluginFields(state: EditorState, id: string): Section[] {
   return [{ heading: '', fields: plain, errorPaths: [`plugins.${id}`] }, ...(advanced.length > 0 ? [{ heading: 'Advanced', fields: advanced, advanced: true }] : [])];
 }
 
-const LEDE = "Plugins this environment loads, each from its folder that settings.json names under plugins. Their server code runs with this account's access.";
+const LEDE = "Plugins this environment loads: those included with Volant Code, and those settings.json names under plugins, each from its folder or release. Their server code runs with this account's access.";
+
+/** An included plugin's page lede. */
+const INCLUDED_LEDE = "Included with Volant Code: it updates when Volant Code does, and its version is Volant Code's. Whether it runs is set for each environment.";
 
 /**
  * Settings › Plugins, under All projects: the plugins this environment loads, each with its version, what it adds and its On switch, and
@@ -72,11 +82,12 @@ export const PLUGINS: SettingsPage = {
     }
 
     const saved = pluginSaved(state, id);
+    const included = plugin?.included === true;
     const release = plugin?.release;
     const update = state.pluginUpdates.get(id);
     // Install here installs the pinned tag: where nothing is installed, the pin moved on, or this computer chooses the release it lacks.
     const installHere = release !== undefined && (!release.installed || (release.source === 'release' && !release.current));
-    const buttons = state.local
+    const buttons = state.local && !included
       ? [
           ...(saved ? [{ command: 'reload-plugins', label: 'Reload', tip: 'Imports its server module again where its file changed, and starts it with its settings' }] : []),
           ...(installHere ? [{ command: 'install-here', label: release.source === 'development' ? 'Use release' : release.installed ? 'Update here' : 'Install here', argument: id, primary: true }] : []),
@@ -85,7 +96,8 @@ export const PLUGINS: SettingsPage = {
           // Use release needs only the installed release, so it is there when the development folder is gone from settings.json.
           ...(release?.installed === true && release.source === 'development' ? [{ command: 'plugin-source', label: 'Use release', argument: `${id} release` }] : []),
           ...(release?.installed === true && release.source === 'release' && release.development ? [{ command: 'plugin-source', label: 'Use development folder', argument: `${id} development` }] : []),
-          ...(release === undefined && saved ? [{ command: 'set-release-pin', label: 'Set release pin…', argument: id, tip: 'Pins a GitHub release beside the development folder, for the environments that run the release' }] : []),
+          // Set release pin… pins beside a development folder, so an entry of keys alone has none.
+          ...(release === undefined && saved && getAt(state.config.settings.value, `plugins.${id}.path`) !== undefined ? [{ command: 'set-release-pin', label: 'Set release pin…', argument: id, tip: 'Pins a GitHub release beside the development folder, for the environments that run the release' }] : []),
           { command: 'remove-plugin', label: 'Remove…', danger: true, argument: id },
         ]
       : [];
@@ -93,11 +105,15 @@ export const PLUGINS: SettingsPage = {
     const sections = pluginFields(state, id).filter((section) => section.fields.length > 0);
     const problem = plugin?.problem == null ? [] : [plugin.problem.charAt(0).toUpperCase() + plugin.problem.slice(1)];
     const shown = release === undefined ? [] : releaseState(release, update, state.pluginIndex);
-    const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) ? ['It is off, so nothing of it loads.'] : []), ...(shown.length === 0 || (shown.length === 1 && shown[0] === `Release ${release?.tag}`) ? [] : [`${shown.join('. ')}.${state.local || !installHere ? '' : " Install it from that computer's page."}`]), ...problem];
+    const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) && !included ? ['It is off, so nothing of it loads.'] : []), ...(shown.length === 0 || (shown.length === 1 && shown[0] === `Release ${release?.tag}`) ? [] : [`${shown.join('. ')}.${state.local || !installHere ? '' : " Install it from that computer's page."}`]), ...problem];
     // What an installed release is, a fact, heads the page; what this computer runs against the pin asks for the operator's action.
-    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, release === undefined ? null : releaseFacts(release, state.pluginIndex));
+    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, included ? INCLUDED_LEDE : release === undefined ? null : releaseFacts(release, state.pluginIndex));
+    // An included plugin off here says so in plain text: off is its default, not a problem.
+    const off = included && pluginOff(state, id) ? 'It is off in this environment, so nothing of it loads.' : null;
+    const none = sections.length === 0 && notes.length === 0 ? `${plugin?.name ?? id} has no settings.` : null;
+    const message = [off, none].filter((one) => one !== null).join(' ');
 
-    return sections.length === 0 && notes.length === 0 ? { ...view, message: `${plugin?.name ?? id} has no settings.` } : view;
+    return message === '' ? view : { ...view, message };
   },
 };
 
@@ -176,7 +192,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
             <button type="button" class="settings-row plugin-row" onClick={() => on.navigate(`plugin:${one.id}`)}>
               <span class="settings-caption">
                 <span class="settings-label">{one.name}</span>
-                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id), state.pluginIndex)), one.release?.scan ?? null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
+                <span class="settings-help">{[one.included === true ? 'Included with Volant Code' : one.version === '' ? null : `Version ${one.version}`, ...(one.release === undefined ? [] : releaseState(one.release, state.pluginUpdates.get(one.id), state.pluginIndex)), one.release?.scan ?? null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
               </span>
               <span class="plugin-row-end">
                 {off ? <span>Off</span> : null}
@@ -185,7 +201,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
               </span>
             </button>
             {state.local ? (
-              <label class="settings-switch settings-harness-switch" data-tip={`${one.name} is ${off ? 'off' : 'on'}; Save loads or stops it`}>
+              <label class="settings-switch settings-harness-switch" data-tip={one.included === true ? `${one.name} is ${off ? 'off' : 'on'} in this environment; turning it ${off ? 'on starts' : 'off stops'} it now` : `${one.name} is ${off ? 'off' : 'on'}; Save loads or stops it`}>
                 <input type="checkbox" role="switch" checked={!off} aria-label={`${one.name} on`} onChange={(event) => on.pluginOn(one.id, (event.currentTarget as HTMLInputElement).checked)} />
                 <span class="settings-switch-track" aria-hidden="true"></span>
               </label>
@@ -479,7 +495,6 @@ export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (
       }
     >
       <p class="dialog-detail">
-        {found.official ? <span class="plugin-official">Official</span> : null}
         {plugin.name} {plugin.version}, ID <code>{plugin.id}</code>, plugin protocol {found.protocol}, by {found.owner}
         {found.description === null || found.description === '' ? '' : `: ${found.description}`}
       </p>
@@ -593,7 +608,7 @@ export type PluginBrowseAction = { kind: 'close' } | { kind: 'retry' } | { kind:
 
 const BROWSE_LEDE = "Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access.";
 
-/** Browse's dialog: the header, then each listed plugin with Official, its availability, its open reports and Install…, or Installed. */
+/** Browse's dialog: the header, then each listed plugin with its availability, its open reports and Install…, or Installed. */
 export function PluginBrowseView({ dialog, on }: { dialog: PluginBrowse; on: (action: PluginBrowseAction) => void }) {
   const close = (): void => on({ kind: 'close' });
 
@@ -634,7 +649,6 @@ export function PluginBrowseView({ dialog, on }: { dialog: PluginBrowse; on: (ac
               <span class="settings-caption">
                 <span class="settings-label">
                   {one.name}
-                  {one.official ? <span class="plugin-official">Official</span> : null}
                 </span>
                 <span class="settings-help">{one.description}</span>
                 <span class="settings-help">

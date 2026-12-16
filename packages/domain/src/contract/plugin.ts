@@ -27,6 +27,8 @@ export interface PluginManifest {
   routes?: Record<string, { scope: 'page' }>;
   /** Its app: an icon-strip button whose view is its frame, `entry` a file under `ui`. */
   app?: { icon: PluginIcon; entry: string };
+  /** For a plugin included with Volant Code: on in an environment that never turned it on or off. Other plugins are on unless `off`. */
+  defaultOn?: boolean;
 }
 
 /** A plugin's view of a work item, read-only, from the read model. */

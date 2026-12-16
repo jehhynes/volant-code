@@ -234,6 +234,11 @@ export class PageStateQueries {
     this.#savePref.run(name, value);
   }
 
+  /** Forgets a choice, so the default holds again. */
+  dropPagePref(name: string): void {
+    this.#dropPref.run(name);
+  }
+
   /** The folders new work of project `key` was last created in, newest first, which the New session form offers for that project. */
   recentFolders(key: string): string[] {
     try {

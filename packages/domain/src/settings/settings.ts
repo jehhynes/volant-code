@@ -1056,8 +1056,8 @@ export function isReleasePin(value: unknown): value is ReleasePin {
 
 /**
  * `plugins`: a map of plugin IDs to `{ path?, release?, off?, ...its own keys }`, `path` a folder starting with `~`, since several computers share
- * the file, and `release` the GitHub release it is pinned to. A plugin's problem warns on that plugin and leaves it out, never rejecting the
- * file; so does the list of module paths of earlier builds.
+ * the file, and `release` the GitHub release it is pinned to; an entry with neither holds only keys, such as an included plugin's. A plugin's
+ * problem warns on that plugin and leaves it out, never rejecting the file; so does the list of module paths of earlier builds.
  */
 function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
   if (value === undefined) {
@@ -1082,10 +1082,16 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
       return [];
     }
 
-    const folder = isObject(entry) ? entry['path'] : undefined;
-    const release = isObject(entry) ? entry['release'] : undefined;
+    if (!isObject(entry)) {
+      read.warn(path, `${path} must be an object of the plugin's settings, as "${id}": { "path": "~/volant-plugins/${id}" }.`);
+      return [];
+    }
 
-    if ((folder !== undefined || release === undefined) && (typeof folder !== 'string' || !/^~([\\/]|$)/.test(folder))) {
+    // An entry with neither a folder nor a release holds only keys: an included plugin's, else a plugin the registry says is missing.
+    const folder = entry['path'];
+    const release = entry['release'];
+
+    if (folder !== undefined && (typeof folder !== 'string' || !/^~([\\/]|$)/.test(folder))) {
       read.warn(`${path}.path`, `${path}.path must be the plugin's folder under your home folder, starting with ~, as "~/volant-plugins/${id}".`);
       return [];
     }

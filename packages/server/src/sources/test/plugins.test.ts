@@ -361,3 +361,51 @@ describe('sourcePlugin', () => {
     expect(withFields([{ key: 'namespace.default', label: 'Namespace', type: 'text' }])).toBe('its settings.fields declares namespace.default, which every source has.');
   });
 });
+
+describe('PluginRegistry with included plugins', () => {
+  /** Writes included plugin `id` into the install's included folder, with `extra` in its manifest and with `server` its server module. */
+  function writeIncluded(id: string, name: string, server: string | null, extra: Record<string, unknown> = {}): string {
+    const dir = join(temp.home, 'included', id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, MANIFEST), JSON.stringify({ id, name, version: '1.0.0', protocol: 1, ...(server === null ? {} : { server: 'server.mjs' }), ...extra }));
+    if (server !== null) writeFileSync(join(dir, 'server.mjs'), server);
+    return join(temp.home, 'included');
+  }
+
+  it("lists settings.json's plugins first, then the included by name wherever their keys are, each on as this environment chose or by its default", async () => {
+    writeIncluded('zed', 'Alpha meter', sources(source('alpha')), { defaultOn: true });
+    const folder = writeIncluded('beta', 'Beta meter', sources(source('beta')));
+    const chosen = new Map<string, boolean>();
+    const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS, 'bash', { folder, enabled: (id, defaultOn) => chosen.get(id) ?? defaultOn });
+
+    expect(registry.includes('beta') && registry.includes('zed') && !registry.includes('forum')).toBe(true);
+
+    const set = await registry.use([{ id: 'beta', options: {} }, writePlugin('forum', sources(source('forum')))]);
+
+    expect(set.plugins.map((one) => [one.id, one.included === true, one.disabled === true])).toEqual([['forum', false, false], ['zed', true, false], ['beta', true, true]]);
+    expect(set.all().map((one) => one.kind)).toEqual(['github', 'zoho', 'forum', 'alpha']);
+    // An off included plugin is no reason to warn of every unknown kind; it is named where a source's kind is unknown.
+    expect(set.waits).toEqual([]);
+    expect(registry.makeSource('support', { ...SOURCE, kind: 'beta' }, LINK_KINDS)).toEqual({ error: 'Volant Code has no source kind beta. Included plugins that are off in this environment: Beta meter.' });
+
+    chosen.set('beta', true);
+    chosen.set('zed', false);
+    expect((await registry.use([])).plugins.map((one) => [one.id, one.disabled === true])).toEqual([['zed', true], ['beta', false]]);
+  });
+
+  it("runs an included plugin from its own folder whatever settings.json names for its ID, with a warning on the folder or release", async () => {
+    const folder = writeIncluded('forum', 'Forum', sources(source('forum')), { defaultOn: true });
+    writePlugin('forum', sources(source('elsewhere')));
+    const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS, 'bash', { folder, enabled: (_id, defaultOn) => defaultOn });
+    const set = await registry.use([{ id: 'forum', path: '~/plugins/forum', options: {} }]);
+
+    expect(set.all().map((one) => one.kind)).toEqual(['github', 'zoho', 'forum']);
+    expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: Volant Code includes forum, so plugins.forum.path and release are not used.']]);
+  });
+
+  it('names a plugin settings.json holds only by its keys, which no one includes, as missing', async () => {
+    const set = await new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS).use([{ id: 'gone', options: { days: 2 } }]);
+
+    expect(problems(set)).toEqual([['plugins.gone', 'plugins.gone: Volant Code does not include it, and settings.json names no folder or release for it. Install it, or remove its settings.']]);
+  });
+});

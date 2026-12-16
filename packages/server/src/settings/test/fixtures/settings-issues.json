@@ -1514,7 +1514,7 @@
       "settingsWarnings": [
         "plugins.Week Log: a plugin's ID must be lowercase letters, digits and hyphens.",
         "plugins.notes.path must be the plugin's folder under your home folder, starting with ~, as \"~/volant-plugins/notes\".",
-        "plugins.todo.path must be the plugin's folder under your home folder, starting with ~, as \"~/volant-plugins/todo\"."
+        "plugins.todo must be an object of the plugin's settings, as \"todo\": { \"path\": \"~/volant-plugins/todo\" }."
       ],
       "playbooks": [],
       "playbookErrors": []

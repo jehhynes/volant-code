@@ -114,9 +114,10 @@ describe('parseSettings', () => {
 
     expect(parsed(['~/plugins/forum.mjs'])).toEqual({ plugins: [], warnings: [['plugins', 'plugins now maps each plugin\'s ID to its folder; replace the list with "plugins": { "<id>": { "path": "<folder>" } }.']] });
     expect(parsed('~/plugins')).toEqual({ plugins: [], warnings: [['plugins', 'plugins must map each plugin\'s ID to its folder, as "plugins": { "<id>": { "path": "~/<folder>" } }.']] });
-    expect(parsed({ 'Week Log': { path: '~/week-log' }, abs: { path: 'D:/plugins/abs' }, bare: '~/bare', none: {}, 'week-log': { path: '~/volant-plugins/week-log', days: 3 } })).toEqual({
-      plugins: [{ id: 'week-log', path: '~/volant-plugins/week-log', options: { days: 3 } }],
-      warnings: [['plugins.Week Log', "plugins.Week Log: a plugin's ID must be lowercase letters, digits and hyphens."], folderWarning('abs'), folderWarning('bare'), folderWarning('none')],
+    // An entry with keys alone is kept: an included plugin's settings, or a plugin the registry names as missing.
+    expect(parsed({ 'Week Log': { path: '~/week-log' }, abs: { path: 'D:/plugins/abs' }, bare: '~/bare', none: {}, meter: { days: 3 }, 'week-log': { path: '~/volant-plugins/week-log', days: 3 } })).toEqual({
+      plugins: [{ id: 'none', options: {} }, { id: 'meter', options: { days: 3 } }, { id: 'week-log', path: '~/volant-plugins/week-log', options: { days: 3 } }],
+      warnings: [['plugins.Week Log', "plugins.Week Log: a plugin's ID must be lowercase letters, digits and hyphens."], folderWarning('abs'), ['plugins.bare', 'plugins.bare must be an object of the plugin\'s settings, as "bare": { "path": "~/volant-plugins/bare" }.']],
     });
   });
 

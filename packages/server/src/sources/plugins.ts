@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -144,7 +144,20 @@ export interface LoadedPlugin {
   readonly warnings?: readonly string[];
   /** For a plugin settings.json pins to a release, what runs on this computer ({@link ReleaseState}). */
   readonly release?: ReleaseState;
+  /** Included with Volant Code: it loads from the install's included folder. */
+  readonly included?: true;
+  /** An included plugin turned off in this environment: its manifest is read and nothing of it loads, apart from {@link waits}. */
+  readonly disabled?: true;
 }
+
+/** The plugins included with this install: their folder (`included/<build>`), and whether each is on in this environment. */
+export interface IncludedPlugins {
+  readonly folder: string | null;
+  /** Whether included plugin `id` is on here, `defaultOn` being its manifest's choice for an environment that never set it. */
+  enabled(id: string, defaultOn: boolean): boolean;
+}
+
+const NO_INCLUDED: IncludedPlugins = { folder: null, enabled: () => false };
 
 /** A pinned plugin on this computer: the pin, the release installed here or null, which source runs, whether it has a development folder too, and whether its files changed since install. */
 export interface ReleaseState {
@@ -163,6 +176,8 @@ export interface PluginSet {
   errors: Issue[];
   /** Each plugin's {@link LoadedPlugin.waits}, so a source of a kind it would add is a warning that says why. */
   waits: string[];
+  /** The included plugins off in this environment, as a sentence a source of an unknown kind adds; none when every one is on. */
+  offNote?: string[];
 }
 
 export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonly SourcePlugin[] = [], issues: readonly Issue[] = []): PluginSet {
@@ -194,14 +209,21 @@ export function pluginSet(loaded: readonly LoadedPlugin[] = [], initial: readonl
     }
   }
 
-  return { get: (kind) => kinds.get(kind), all: () => kinds.all().map(([, plugin]) => plugin), plugins: loaded, errors, waits: loaded.flatMap((entry) => entry.waits ?? []) };
+  // An included plugin off here explains a source of an unknown kind only by name, so it never turns every unknown kind into a warning.
+  const off = loaded.filter((entry) => entry.disabled === true).map((entry) => entry.manifest?.name ?? entry.id);
+  const offNote = off.length === 0 ? [] : [`Included plugins that are off in this environment: ${off.join(', ')}.`];
+
+  return { get: (kind) => kinds.get(kind), all: () => kinds.all().map(([, plugin]) => plugin), plugins: loaded, errors, waits: loaded.flatMap((entry) => entry.waits ?? []), offNote };
 }
+
+/** Why a plugin of an ID Volant Code includes is refused: one ID, one plugin. */
+export const includedRefusal = (id: string): string => `Volant Code includes a plugin with the ID ${id}.`;
 
 /** The manifest's file in a plugin's folder. */
 export const MANIFEST = 'volant-plugin.json';
 
 /** The manifest's keys this Volant Code reads; a plugin written for a later one may hold others, which are warned of. */
-const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'protocol', 'server', 'ui', 'fields', 'routes', 'app'];
+const MANIFEST_KEYS: readonly string[] = ['id', 'name', 'version', 'protocol', 'server', 'ui', 'fields', 'routes', 'app', 'defaultOn'];
 
 /** A warning for each key of `manifest` this Volant Code does not read. */
 export function unknownManifestKeys(manifest: object): string[] {
@@ -251,6 +273,10 @@ export function parseManifest(value: unknown, folder: string): Result<PluginMani
   }
 
   const app = manifest.app;
+
+  if (manifest.defaultOn !== undefined && typeof manifest.defaultOn !== 'boolean') {
+    return { error: `${MANIFEST}'s defaultOn must be true or false.` };
+  }
 
   if (app !== undefined && (typeof app !== 'object' || app === null || !isPluginIcon(app.icon) || ui === null || at(app.entry) === null || !inside(ui, at(app.entry)!))) {
     return { error: `${MANIFEST}'s app needs an icon, a codicon's name or SVG data, and an entry file inside its ui folder.` };
@@ -356,6 +382,8 @@ export function readManifest(folder: string, shown: string): { manifest: PluginM
 export class PluginRegistry {
   /** Each server module imported, by its file, with the modification time it was imported at. */
   private readonly modules = new Map<string, { mtime: number; module: PluginModule }>();
+  /** The included plugins' IDs and names, read once from the included folder, by name. */
+  private readonly includedIds: ReadonlyArray<{ id: string; name: string }>;
   current: PluginSet;
 
   constructor(
@@ -364,8 +392,15 @@ export class PluginRegistry {
     private readonly initial: readonly SourcePlugin[] = [],
     /** The bash that runs source commands, which the composition root finds (`findBash`); `bash` on PATH when left out. */
     private readonly bash = 'bash',
+    private readonly included: IncludedPlugins = NO_INCLUDED,
   ) {
     this.current = pluginSet([], initial);
+    this.includedIds = includedPlugins(included.folder);
+  }
+
+  /** Whether Volant Code includes a plugin with ID `id`, which no other plugin may then take. */
+  includes(id: string): boolean {
+    return this.includedIds.some((one) => one.id === id);
   }
 
   /** Builds a source with its registered kind, from the value its kind's parse gives, and the server's source ports; or why its keys are invalid. */
@@ -418,8 +453,13 @@ export class PluginRegistry {
   private async resolveWith(entries: readonly PluginEntry[], imports: 'none' | 'new' | 'rebuilt'): Promise<PluginSet> {
     const loaded: LoadedPlugin[] = [];
     const issues: Issue[] = [];
+    // settings.json's plugins in its order, then the included ones by name, each with the keys settings.json holds for it.
+    const ordered: Array<PluginEntry & { included?: true }> = [
+      ...entries.filter((entry) => !this.includes(entry.id)),
+      ...this.includedIds.map(({ id }) => ({ ...(entries.find((entry) => entry.id === id) ?? { id, options: {} }), included: true as const })),
+    ];
 
-    for (const entry of entries) {
+    for (const entry of ordered) {
       const plugin = await this.load(entry, imports);
 
       if (plugin.manifest !== null && plugin.error === null) {
@@ -439,11 +479,15 @@ export class PluginRegistry {
    * Where plugin `entry` loads from on this computer: its development folder, or with a release pin, the source its install record chose, the
    * release's folder only once its files match the record's inventory (checked with `check`, before an import); or why it does not load.
    */
-  private where(entry: PluginEntry, check: boolean): { folder: string; shown: string; release?: ReleaseState } | { error: string; release?: ReleaseState } {
+  private where(entry: PluginEntry & { included?: true }, check: boolean): { folder: string; shown: string; release?: ReleaseState } | { error: string; release?: ReleaseState } {
+    if (entry.included === true) {
+      return { folder: join(this.included.folder!, entry.id), shown: `the included ${entry.id}` };
+    }
+
     const development = entry.path === undefined ? null : { folder: join(this.home, entry.path.slice(1)), shown: entry.path };
 
     if (entry.release === undefined) {
-      return development!;
+      return development ?? { error: 'Volant Code does not include it, and settings.json names no folder or release for it. Install it, or remove its settings.' };
     }
 
     const record = readInstall(this.home, entry.id);
@@ -469,31 +513,35 @@ export class PluginRegistry {
     return changes !== null ? { error: `files in ${shown} changed since install: ${changes}. The plugin is off.`, release } : { folder: join(installsFolder(this.home, entry.id), record.release.sha256), shown, release };
   }
 
-  private async load(entry: PluginEntry, imports: 'none' | 'new' | 'rebuilt'): Promise<LoadedPlugin> {
+  private async load(entry: PluginEntry & { included?: true }, imports: 'none' | 'new' | 'rebuilt'): Promise<LoadedPlugin> {
     const where = this.where(entry, imports !== 'none');
     const release = where.release === undefined ? {} : { release: where.release };
+    const included = entry.included === true ? { included: true as const } : {};
 
     if ('error' in where) {
       return { id: entry.id, folder: '', manifest: null, module: null, settings: null, error: where.error, ...release };
     }
 
     const { folder, shown } = where;
-    const failed = (error: string, manifest: PluginManifest | null = null): LoadedPlugin => ({ id: entry.id, folder, manifest, module: null, settings: null, error, ...release });
+    const failed = (error: string, manifest: PluginManifest | null = null): LoadedPlugin => ({ id: entry.id, folder, manifest, module: null, settings: null, error, ...release, ...included });
     const read = readManifest(folder, shown);
 
     if ('error' in read) {
       return failed(read.error);
     }
 
-    const { manifest, warnings } = read;
-    const plugin = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings, ...release };
+    const { manifest } = read;
+    // An included plugin runs from its own folder whatever settings.json says of a folder or release for its ID.
+    const ignored = entry.included === true && (entry.path !== undefined || entry.release !== undefined) ? [`Volant Code includes ${entry.id}, so plugins.${entry.id}.path and release are not used.`] : [];
+    const warnings = [...read.warnings, ...ignored];
+    const plugin = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings, ...release, ...included };
 
     if (manifest.id !== entry.id) {
       return failed(`the plugin at ${shown} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
     }
 
-    if (entry.off === true) {
-      return { ...plugin, waits: `The ${manifest.name} plugin is off.` };
+    if (entry.included === true ? !this.included.enabled(entry.id, manifest.defaultOn === true) : entry.off === true) {
+      return entry.included === true ? { ...plugin, disabled: true } : { ...plugin, waits: `The ${manifest.name} plugin is off.` };
     }
 
     if (manifest.server === undefined) {
@@ -542,6 +590,27 @@ export class PluginRegistry {
   }
 }
 
+/** The included plugins in `folder`, each a folder holding a manifest of its own name, sorted by name; none without a folder. */
+function includedPlugins(folder: string | null): Array<{ id: string; name: string }> {
+  if (folder === null) return [];
+
+  let names: string[];
+
+  try {
+    names = readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+
+  return names
+    .flatMap((id) => {
+      const read = readManifest(join(folder, id), id);
+
+      return 'error' in read || read.manifest.id !== id ? [] : [{ id, name: read.manifest.name }];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** A source's own keys as its kind's parse reads them ({@link parseOptions}). */
 export function sourceOptions(plugin: SourcePlugin, name: string, options: Record<string, unknown>): { value: unknown } | { issues: Issue[] } {
   return parseOptions((value) => plugin.settings.parse(value), `sources.${name}`, `the ${plugin.kind} plugin's settings.parse`, options, 'source');
@@ -574,5 +643,5 @@ export function parseOptions(parse: (options: Record<string, unknown>) => unknow
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */
 export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
-  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors.map((issue) => issue.message), ...plugins.waits].join(' ');
+  return [`Volant Code has no source kind ${kind}.`, ...plugins.errors.map((issue) => issue.message), ...plugins.waits, ...(plugins.offNote ?? [])].join(' ');
 }

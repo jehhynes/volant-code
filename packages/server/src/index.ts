@@ -32,6 +32,7 @@ export * from './alerts/needs.js';
 export * from './lifecycle/restart.js';
 export * from './lifecycle/supervise.js';
 export * from './install/release.js';
+export { includedFolder, pruneIncluded } from './install/included.js';
 export * from './read-model/rowTarget.js';
 export * from './work-item-actions/workActions.js';
 export * from './work-item-actions/builtInActions.js';

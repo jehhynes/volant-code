@@ -2267,6 +2267,29 @@ describe('Settings on the web page', () => {
       expect(texts('.settings-note')).not.toContain('It loads when you save.');
     });
 
+    it("turns an included plugin on or off at once in this environment, outside the draft, and its page offers no Reload or Remove…", async () => {
+      const meter = { id: 'meter', name: 'Meter', version: '1.0.0', off: true, included: true, adds: ['Server module server.mjs'], problem: null, fields: [] };
+
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [meter] }) };
+      await opened(true, 'plugins');
+      expect(host.querySelector('.plugin-item[data-plugin="meter"] .settings-help')?.textContent).toBe('Included with Volant Code · Server module server.mjs');
+      expect(host.querySelector('.plugin-item[data-plugin="meter"] .plugin-row-end')?.textContent).toContain('Off');
+
+      answers['plugin-enable'] = { status: 200, body: { plugins: [{ ...meter, off: false, adds: [] }], problem: null } };
+      const checks = named('page-settings-check').length;
+
+      host.querySelector<HTMLInputElement>('.plugin-item[data-plugin="meter"] input[role="switch"]')!.click();
+      await settle(CHECK_DELAY_MS);
+      expect(named('plugin-enable').at(-1)!.body).toEqual({ id: 'meter', on: true });
+      expect(named('page-settings-check')).toHaveLength(checks);
+      expect(host.querySelector('.plugin-item[data-plugin="meter"] .plugin-row-end')?.textContent).not.toContain('Off');
+
+      host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="meter"] .plugin-row')!.click();
+      await settle();
+      expect([button('Reload'), button('Remove…'), button('Set release pin…')]).toEqual([undefined, undefined, undefined]);
+      expect(texts('.settings-note')).not.toContain('It loads when you save.');
+    });
+
     describe('Install from GitHub…', () => {
       const SHA = 'a'.repeat(64);
       const inspection = {
@@ -2281,7 +2304,6 @@ describe('Settings on the web page', () => {
         sha256: SHA,
         installed: null,
         listed: false,
-        official: false,
         scan: null as unknown,
         reports: null as unknown,
       };
@@ -2322,23 +2344,22 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('.settings-page')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index at install.');
       });
 
-      it("confirms a listed release with Official, its scan line and details, its open reports and its VirusTotal page", async () => {
+      it("confirms a listed release with its scan line and details, its open reports and its VirusTotal page", async () => {
         await opened(true, 'plugins');
         Object.assign(inspection, {
           listed: true,
-          official: true,
           scan: { line: 'Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported 1 finding', details: ['Finding at server.mjs:3 (network): Calls an address it builds.', 'Scan version 1.0.0, policy revision 3'], runUrl: 'https://github.com/octo/volant-week-log/actions/runs/1' },
           reports: { open: 2, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=week-log' },
         });
         try {
           await inspect();
         } finally {
-          Object.assign(inspection, { listed: false, official: false, scan: null, reports: null });
+          Object.assign(inspection, { listed: false, scan: null, reports: null });
         }
 
         const ask = host.querySelector('.settings-ask')!;
 
-        for (const fact of ['Official', 'Listed in the Volant Code plugin index. Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported 1 finding (run).', 'Finding at server.mjs:3 (network): Calls an address it builds.', 'Scan version 1.0.0, policy revision 3', '2 open reports (unverified)', 'Automated scans miss malicious code.']) {
+        for (const fact of ['Listed in the Volant Code plugin index. Author-run automated scan (v1, Claude Opus 5.5 via Anthropic) reported 1 finding (run).', 'Finding at server.mjs:3 (network): Calls an address it builds.', 'Scan version 1.0.0, policy revision 3', '2 open reports (unverified)', 'Automated scans miss malicious code.']) {
           expect(ask.textContent).toContain(fact);
         }
         expect(ask.textContent).not.toContain('No scan is required');
@@ -2354,7 +2375,6 @@ describe('Settings on the web page', () => {
           Object.assign(inspection, { listed: false });
         }
         expect(host.querySelector('.settings-ask')?.textContent).toContain('Report count unavailable (open the reports).');
-        expect(host.querySelector('.settings-ask .plugin-official')).toBeNull();
         button('Back').click();
         await settle();
         button('Next').click();
@@ -2362,8 +2382,8 @@ describe('Settings on the web page', () => {
         expect(host.querySelector(`.settings-ask a[href="https://www.virustotal.com/gui/file/${SHA}"]`)).not.toBeNull();
       });
 
-      it('browses the plugin index: Official, unavailability, reports and Installed, and Install… inspects the chosen repository', async () => {
-        const listed = (id: string, repoId: number, extra: Record<string, unknown> = {}) => ({ id, name: id, description: `${id} does things.`, author: 'octo', repository: `https://github.com/octo/${id}`, repoId, official: false, available: true, reports: { open: 0, url: `https://github.com/jehhynes/volant-plugin-index/issues?q=${id}` }, ...extra });
+      it('browses the plugin index: unavailability, reports and Installed, and Install… inspects the chosen repository', async () => {
+        const listed = (id: string, repoId: number, extra: Record<string, unknown> = {}) => ({ id, name: id, description: `${id} does things.`, author: 'octo', repository: `https://github.com/octo/${id}`, repoId, available: true, reports: { open: 0, url: `https://github.com/jehhynes/volant-plugin-index/issues?q=${id}` }, ...extra });
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release: { ...release, repoId: 7 } }] }) };
         await opened(true, 'plugins');
@@ -2373,24 +2393,22 @@ describe('Settings on the web page', () => {
         expect(host.querySelector('.settings-ask')?.textContent).toContain("Plugins listed by their authors. Volant Code does not review, test or vouch for them; their server code runs with your account's access.");
         expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('Could not read the plugin index. GitHub answered: error connecting to api.github.com');
 
-        answers['plugin-index'] = { status: 200, body: { plugins: [listed('week-log', 7), listed('official-one', 8, { official: true, reports: null }), listed('gone', 9, { available: 'The repository is archived.', reports: { open: 3, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=gone' } })] } };
+        answers['plugin-index'] = { status: 200, body: { plugins: [listed('week-log', 7), listed('notes', 8, { reports: null }), listed('gone', 9, { available: 'The repository is archived.', reports: { open: 3, url: 'https://github.com/jehhynes/volant-plugin-index/issues?q=gone' } })] } };
         button('Retry').click();
         await settle();
 
         const row = (id: string) => host.querySelector(`.plugin-browse-item[data-plugin="${id}"]`)!;
 
         expect(row('week-log').textContent).toContain('Installed');
-        expect(row('official-one').querySelector('.plugin-official')?.textContent).toBe('Official');
-        expect(row('official-one').textContent).toContain('Report count unavailable');
-        expect(row('week-log').querySelector('.plugin-official')).toBeNull();
+        expect(row('notes').textContent).toContain('Report count unavailable');
         expect(row('gone').textContent).toContain('Unavailable: The repository is archived.');
         expect(row('gone').textContent).toContain('3 open reports (unverified)');
         expect(row('gone').querySelector<HTMLButtonElement>('[data-action="plugin-browse-install"]')!.disabled).toBe(true);
 
-        answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, repository: 'https://github.com/octo/official-one' } };
-        row('official-one').querySelector<HTMLButtonElement>('[data-action="plugin-browse-install"]')!.click();
+        answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, repository: 'https://github.com/octo/notes' } };
+        row('notes').querySelector<HTMLButtonElement>('[data-action="plugin-browse-install"]')!.click();
         await settle();
-        expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/official-one' });
+        expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/notes' });
         expect(button('Install and turn on')).toBeDefined();
         button('Back').click();
         await settle();
@@ -2408,7 +2426,7 @@ describe('Settings on the web page', () => {
         await settle();
         expect(host.querySelector('.plugin-item[data-plugin="week-log"]')?.textContent).toContain('Release v1.0.0 · No longer listed in the plugin index · Scan verified at install (2026-12-15): reported no findings');
 
-        answers['plugin-index'] = { status: 200, body: { plugins: [{ id: 'week-log', name: 'Week log', description: 'x', author: 'octo', repository: release.repository, repoId: 7, official: false, available: 'The repository is gone or private.', reports: { open: 1, url: 'https://github.com/jehhynes/volant-plugin-index/issues' } }] } };
+        answers['plugin-index'] = { status: 200, body: { plugins: [{ id: 'week-log', name: 'Week log', description: 'x', author: 'octo', repository: release.repository, repoId: 7, available: 'The repository is gone or private.', reports: { open: 1, url: 'https://github.com/jehhynes/volant-plugin-index/issues' } }] } };
         await opened(true, 'plugin:week-log');
         await settle();
         expect(texts('.settings-note').join(' ')).toContain('Unavailable: The repository is gone or private. 1 open report (unverified).');

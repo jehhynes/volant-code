@@ -118,8 +118,8 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
 
         const onDisk = readSettingsFile(configDir).value;
         const merged = isPlainObject(settings) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, settings, remoteAllow()) : settings;
-        // A paired device's draft never names a plugin's folder; the file's plugins are checked.
-        const draft = await plugins.check(pluginEntries(onDisk, harnesses) ?? []);
+        // A paired device's draft never names a plugin's folder, release or off, which the merge keeps from the file; its plugin keys are checked.
+        const draft = await plugins.check(pluginEntries(merged, harnesses) ?? []);
 
         return { status: 200, body: { issues: checkIssues(merged, harnesses, enabled(), recorded(), draft, onDisk ?? null) } };
       }
@@ -147,7 +147,7 @@ export function settingsRoutes({ configDir, harnesses, plugins, config, enabled,
 
         const onDisk = readSettingsFile(configDir).value;
         const merged = isPlainObject(value) ? mergeRemote(isPlainObject(onDisk) ? onDisk : {}, value, remoteAllow()) : value;
-        const draft = await plugins.check(pluginEntries(onDisk, harnesses) ?? []);
+        const draft = await plugins.check(pluginEntries(merged, harnesses) ?? []);
         const result = saveSettings(configDir, merged, version, harnesses, enabled(), recorded(), draft);
 
         if (result.version === null) {

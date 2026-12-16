@@ -71,8 +71,10 @@ export interface PluginInfo {
   id: string;
   name: string;
   version: string;
-  /** Turned off in settings.json, so nothing of it loads. */
+  /** Turned off, so nothing of it loads: in settings.json, or for an included plugin in this environment. */
   off: boolean;
+  /** Included with Volant Code: it updates with Volant Code, and its switch is this environment's own, applied at once. */
+  included?: boolean;
   /** What it adds, in words, such as `Source kind Forum`, `App`, `Routes`. */
   adds: readonly string[];
   problem: string | null;
@@ -158,7 +160,7 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
   Array.isArray(value)
     ? value.flatMap((entry) =>
         isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
-          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...pluginRelease(entry['release']) }]
+          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...(entry['included'] === true ? { included: true } : {}), ...pluginRelease(entry['release']) }]
           : [],
       )
     : [];
@@ -395,6 +397,19 @@ export const PLUGIN_RELOAD: Route<Record<string, never>, { plugins: PluginInfo[]
   timeoutMs: COMMAND_MS,
 };
 
+/**
+ * Turns included plugin `id` on or off in this environment, at once, and answers the plugins as Settings › Plugins lists them, with why the
+ * settings were refused, in which case the choice stays as it was.
+ */
+export const PLUGIN_ENABLE: Route<{ id: string; on: boolean }, { plugins: PluginInfo[]; problem: string | null }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-enable`,
+  input: object('Expected {id, on}.', (body) => (typeof body['id'] === 'string' && typeof body['on'] === 'boolean' ? { id: body['id'], on: body['on'] } : null)),
+  response: PLUGIN_RELOAD.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
 /** A GitHub release staged for Install and turn on's confirm: the plugin as its manifest declares it, where it comes from, and the tag this computer runs now. */
 export interface ReleaseInspection {
   /** Names the staged copy that Install and turn on installs. */
@@ -414,8 +429,6 @@ export interface ReleaseInspection {
   environments: string[];
   /** Whether the plugin index lists its repository; a listed release's scan record was verified. */
   listed: boolean;
-  /** Listed, and its repository's owner is Volant Code's. */
-  official: boolean;
   /** A listed release's scan line, its details (findings, unexplained hits, files not read, scan version and policy revision) and its run. */
   scan: { line: string; details: string[]; runUrl: string } | null;
   /** A listed plugin's open reports, or null where the count is unavailable. */
@@ -462,7 +475,6 @@ export const PLUGIN_RELEASE_INSPECT: Route<{ repository: string; tag?: string },
           changed: changedOf(body['changed']),
           environments: strings(body['environments']),
           listed: body['listed'] === true,
-          official: body['official'] === true,
           scan: isObject(body['scan']) && typeof body['scan']['line'] === 'string' && typeof body['scan']['runUrl'] === 'string' ? { line: body['scan']['line'], details: strings(body['scan']['details']), runUrl: body['scan']['runUrl'] } : null,
           reports: reportsOf(body['reports']),
         };
@@ -536,7 +548,7 @@ export const PLUGIN_SOURCE: Route<{ id: string; source: 'release' | 'development
   timeoutMs: COMMAND_MS,
 };
 
-/** A plugin the plugin index lists, as Browse shows it: its entry, Official, its availability (null where status.json was not read) and its open reports (null where reports.json was not). */
+/** A plugin the plugin index lists, as Browse shows it: its entry, its availability (null where status.json was not read) and its open reports (null where reports.json was not). */
 export interface IndexPlugin {
   id: string;
   name: string;
@@ -544,7 +556,6 @@ export interface IndexPlugin {
   author: string;
   repository: string;
   repoId: number;
-  official: boolean;
   available: true | string | null;
   reports: { open: number; url: string } | null;
 }
@@ -567,7 +578,6 @@ export const PLUGIN_INDEX: Route<Record<string, never>, { plugins: IndexPlugin[]
                     author: String(one['author']),
                     repository: String(one['repository']),
                     repoId: one['repoId'],
-                    official: one['official'] === true,
                     available: one['available'] === true ? true : text(one['available']),
                     reports: reportsOf(one['reports']),
                   },

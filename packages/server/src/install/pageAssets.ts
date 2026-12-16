@@ -52,17 +52,8 @@ export function installDiffViewer(source: string, webDir: string): string | null
   }
 
   const root = join(webDir, 'diff');
-  const target = join(root, manifest.build);
 
-  if (readDiffManifest(target)?.build !== manifest.build || !manifest.files.every((file) => existsSync(join(target, file)))) {
-    const temporary = `${target}.${process.pid}.tmp`;
-
-    mkdirSync(root, { recursive: true });
-    rmSync(temporary, { recursive: true, force: true });
-    cpSync(source, temporary, { recursive: true });
-    rmSync(target, { recursive: true, force: true });
-    renameSync(temporary, target);
-  }
+  copyBuild(source, root, manifest, readDiffManifest);
 
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (entry.name !== manifest.build && entry.isDirectory()) {
@@ -71,6 +62,24 @@ export function installDiffViewer(source: string, webDir: string): string | null
   }
 
   return manifest.build;
+}
+
+/**
+ * Copies a build folder whose `manifest.json` names its build and files (`source`) to `<root>/<build>`, whole or not at all: copied beside it
+ * first and renamed into place, unless a complete copy of that build is there already. Throws when it cannot be copied.
+ */
+export function copyBuild(source: string, root: string, manifest: { build: string; files: readonly string[] }, read: (dir: string) => { build: string } | null): void {
+  const target = join(root, manifest.build);
+
+  if (read(target)?.build !== manifest.build || !manifest.files.every((file) => existsSync(join(target, file)))) {
+    const temporary = `${target}.${process.pid}.tmp`;
+
+    mkdirSync(root, { recursive: true });
+    rmSync(temporary, { recursive: true, force: true });
+    cpSync(source, temporary, { recursive: true });
+    rmSync(target, { recursive: true, force: true });
+    renameSync(temporary, target);
+  }
 }
 
 /** Each installed diff viewer build's manifest and gzipped files, read once; only builds with a manifest are kept, so unknown names add nothing. */

@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -860,6 +860,20 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
+  /** An included plugin's switch: on or off in this environment at once, outside the draft, since settings.json does not hold it. */
+  const enablePlugin = async (id: string, on: boolean): Promise<void> => {
+    const current = state;
+    const answer = await call(deps.post, PLUGIN_ENABLE, { id, on });
+
+    if (state !== current || current === null) return;
+    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? 'The plugin was not turned on or off.')];
+    else {
+      takePlugins(current, answer.value.plugins);
+      current.barErrors = answer.value.problem === null ? [] : [answer.value.problem];
+    }
+    draw();
+  };
+
   /** Reload on a plugin's page: the server reads settings.json again, imports each changed server module, and answers the plugins as they run. */
   const reloadPlugins = async (): Promise<void> => {
     const current = state;
@@ -1638,7 +1652,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     pluginOn: (id, on) => {
       const value = state?.value ?? null;
 
-      if (value !== null) {
+      if (state?.config.plugins?.some((one) => one.id === id && one.included === true) === true) {
+        void enablePlugin(id, on);
+      } else if (value !== null) {
         state!.setDraft(setAt(value, `plugins.${id}.off`, on ? undefined : true));
         edited();
       }

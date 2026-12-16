@@ -6,7 +6,7 @@ import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domai
 import { PLUGIN_ID } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
-import { PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_ENABLE, PLUGIN_INDEX, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, PLUGIN_UPDATES } from '@volant/shared/routes/settingsRoutes';
 import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
 import { FRAME_FILES, PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
@@ -15,11 +15,10 @@ import type { ArtifactFile } from '../routes/fileReplies.js';
 import { handlePageArtifact, handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { Snapshot } from '../read-model/snapshot.js';
-import { readManifest } from '../sources/plugins.js';
+import { includedRefusal, readManifest } from '../sources/plugins.js';
 import type { LoadedPlugin, PluginSet } from '../sources/plugins.js';
 import { BASE_CSS, UI_JS } from './frameAssets.js';
 import type { PluginHost } from './pluginHost.js';
-import { OFFICIAL_OWNER } from './pluginIndex.js';
 import type { PluginIndex } from './pluginIndex.js';
 import type { PluginReleases } from './releases.js';
 import { installedScanLine, scanDetails, scanLine } from './scans.js';
@@ -41,7 +40,7 @@ export function pluginFile(set: PluginSet, name: string): ArtifactFile | null {
   const plugin = set.plugins.find((one) => one.id === name.slice(0, slash));
   const file = name.slice(slash + 1);
 
-  if (slash < 0 || plugin?.manifest?.ui === undefined || plugin.error !== null || plugin.waits !== undefined) {
+  if (slash < 0 || plugin?.manifest?.ui === undefined || plugin.error !== null || plugin.waits !== undefined || plugin.disabled === true) {
     return null;
   }
 
@@ -78,7 +77,7 @@ export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
     const problem = plugin.error ?? host.error(plugin.id);
 
     // An off plugin shows no app.
-    const { app, ui } = plugin.waits === undefined ? plugin.manifest : { app: undefined, ui: undefined };
+    const { app, ui } = plugin.waits === undefined && plugin.disabled !== true ? plugin.manifest : { app: undefined, ui: undefined };
     // The manifest was checked to hold the entry inside the ui folder; the page addresses it from there, with forward slashes.
     const entry = app === undefined || ui === undefined ? null : relative(resolve(plugin.folder, ui), resolve(plugin.folder, app.entry)).replaceAll('\\', '/');
 
@@ -93,6 +92,7 @@ export function pluginFailure(set: PluginSet, host: Pick<PluginHost, 'error'>, i
   if (plugin === undefined) return 'settings.json does not name it.';
   if (plugin.error !== null) return plugin.error;
   if (plugin.waits !== undefined) return plugin.waits;
+  if (plugin.disabled === true) return `The ${plugin.manifest?.name ?? id} plugin is off in this environment.`;
   if (plugin.settings === null) return set.errors.filter((issue) => issue.path === `plugins.${id}` || issue.path.startsWith(`plugins.${id}.`)).map((issue) => issue.message).join(' ');
 
   return host.error(id);
@@ -146,10 +146,11 @@ export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
 
     return {
       ...(plugin.release === undefined ? {} : { release: releaseInfo(plugin.release, plugin.id) }),
+      ...(plugin.included === true ? { included: true } : {}),
       id: plugin.id,
       name: manifest?.name ?? plugin.id,
       version: manifest?.version ?? '',
-      off: plugin.waits !== undefined,
+      off: plugin.waits !== undefined || plugin.disabled === true,
       adds: addsOf(manifest, plugin.module),
       problem: [...issues, ...[host.error(plugin.id) ?? []].flat()].join(' ') || null,
       fields: manifest?.fields ?? [],
@@ -189,7 +190,7 @@ const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.s
  * Add plugin…'s look at the folder `typed`, its manifest read as data and nothing imported: the plugin as Settings › Plugins lists it, the
  * `~` path settings.json names it by, and whether Add makes `~/volant-plugins/<id>` lead to a folder outside the home folder; or why not.
  */
-export function inspectFolder(home: string, typed: string): { plugin: PluginInfo; path: string; link: boolean } | { error: string } {
+export function inspectFolder(home: string, typed: string, includes: (id: string) => boolean = () => false): { plugin: PluginInfo; path: string; link: boolean } | { error: string } {
   const folder = folderOf(home, typed.trim());
 
   if (folder === null) {
@@ -203,6 +204,11 @@ export function inspectFolder(home: string, typed: string): { plugin: PluginInfo
   }
 
   const { manifest, warnings } = read;
+
+  if (includes(manifest.id)) {
+    return { error: includedRefusal(manifest.id) };
+  }
+
   const within = relative(home, folder);
   const link = within === '' || within.startsWith('..') || isAbsolute(within);
   const linked = join(home, 'volant-plugins', manifest.id);
@@ -219,12 +225,16 @@ export function inspectFolder(home: string, typed: string): { plugin: PluginInfo
 }
 
 /** Makes `~/volant-plugins/<id>` a junction (a symbolic link outside Windows) to `typed`'s folder, or keeps one that leads there; its `~` path, or why not. */
-export function linkFolder(home: string, typed: string, id: string): { path: string } | { error: string } {
+export function linkFolder(home: string, typed: string, id: string, includes: (id: string) => boolean = () => false): { path: string } | { error: string } {
   const folder = folderOf(home, typed.trim());
   const linked = join(home, 'volant-plugins', id);
 
   if (folder === null || !PLUGIN_ID.test(id)) {
     return { error: 'Name the plugin folder by its full path, and the plugin by its ID.' };
+  }
+
+  if (includes(id)) {
+    return { error: includedRefusal(id) };
   }
 
   if (taken(linked)) {
@@ -251,26 +261,45 @@ export interface PluginRoutesDeps {
   home: string;
   /** Puts settings.json in force now, each changed server module imported anew, and answers once the plugins run, with why the file was refused, or null. */
   reload(): Promise<string | null>;
+  /** Puts settings.json in force now as a save does, without importing changed modules; answers as `reload`. */
+  activate(): Promise<string | null>;
   releases: Pick<PluginReleases, 'inspect' | 'install' | 'use' | 'updates'>;
   index: Pick<PluginIndex, 'read'>;
   /** The machine names of the paired environments, which "Also update my other environments" installs on. */
   environments(): string[];
+  /** Whether Volant Code includes a plugin of ID `id` (`PluginRegistry.includes`). */
+  includes(id: string): boolean;
+  /** Whether included plugin `id` is on in this environment, and turning it on or off (the store's per-environment choice). */
+  enabled: { get(id: string): boolean | null; set(id: string, on: boolean | null): void };
 }
 
-export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases, index, environments }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload, activate, releases, index, environments, includes, enabled }: PluginRoutesDeps): RouteHandler[] {
   return [
+    handleRoute(PLUGIN_ENABLE, async ({ id, on }) => {
+      if (!includes(id)) return { status: 409, body: { error: `Volant Code includes no plugin ${id}.` } };
+
+      // The choice is written, then the settings are put in force again; where they are refused the choice before is written back, so the
+      // stored choice and what runs never differ.
+      const before = enabled.get(id);
+
+      enabled.set(id, on);
+      const refused = await activate();
+
+      if (refused !== null) enabled.set(id, before);
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem: refused === null ? null : `settings.json did not take effect: ${refused}` } };
+    }),
     handleRoute(PLUGIN_RELEASE_INSPECT, async ({ repository, tag }) => {
       const staged = await releases.inspect(repository, tag);
 
       if ('error' in staged) return { status: 409, body: { error: staged.error } };
 
-      const { token, manifest, warnings, owner, description, pin, installed, changed, listed, official, scan, reports } = staged.value;
+      const { token, manifest, warnings, owner, description, pin, installed, changed, listed, scan, reports } = staged.value;
       const plugin = manifestInfo(manifest, warnings);
       const shown = scan === null ? null : { line: scanLine(scan), details: scanDetails(scan), runUrl: scan.runUrl };
 
       return {
         status: 200,
-        body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, official, scan: shown, reports },
+        body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed, changed, environments: environments(), listed, scan: shown, reports },
       };
     }),
     handleRoute(PLUGIN_INDEX, async () => {
@@ -281,7 +310,6 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases
       const { entries, status, reports } = read.value;
       const listed = entries.map((entry) => ({
         ...entry,
-        official: status?.[entry.id]?.owner === OFFICIAL_OWNER,
         available: status === null ? null : (status[entry.id]?.available ?? null),
         reports: reports === null ? null : (reports[entry.id] ?? null),
       }));
@@ -305,12 +333,12 @@ export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases
       return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem } };
     }),
     handleRoute(PLUGIN_INSPECT, async ({ folder }) => {
-      const found = inspectFolder(home, folder);
+      const found = inspectFolder(home, folder, includes);
 
       return 'error' in found ? { status: 409, body: { error: found.error } } : { status: 200, body: found };
     }),
     handleRoute(PLUGIN_LINK, async ({ folder, id }) => {
-      const linked = linkFolder(home, folder, id);
+      const linked = linkFolder(home, folder, id, includes);
 
       return 'error' in linked ? { status: 409, body: { error: linked.error } } : { status: 200, body: linked };
     }),

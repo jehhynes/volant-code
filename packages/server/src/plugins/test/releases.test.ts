@@ -527,7 +527,7 @@ describe('listed releases', () => {
     const { releases, exec } = releasesOf(repository(v1));
     const staged = await inspected(releases);
 
-    expect([staged.listed, staged.official, staged.scan, staged.reports]).toEqual([false, false, null, null]);
+    expect([staged.listed, staged.scan, staged.reports]).toEqual([false, null, null]);
     expect(exec.calls.some((args) => args[0] === 'attestation')).toBe(false);
     await releases.install(staged.token);
     expect(readInstall(temp.home, 'week-log')).toMatchObject({ release: { listed: false } });
@@ -539,7 +539,7 @@ describe('listed releases', () => {
     const { releases, exec } = releasesOf(repo, { policy: POLICY }, { index: listedIn(repo), attestations: [scanRecord(v1, SIGNER, 1)] });
     const staged = await inspected(releases);
 
-    expect([staged.listed, staged.official, staged.reports]).toEqual([true, false, REPORTS['week-log']]);
+    expect([staged.listed, staged.reports]).toEqual([true, REPORTS['week-log']]);
     expect(staged.scan).toMatchObject({ version: '1.0.0', signerDigest: SIGNER, policyRevision: 3, route: 'anthropic', model: 'claude-opus-5-5', findings: [{ file: 'server.mjs', line: 1 }] });
     expect(exec.calls.find((args) => args[0] === 'attestation')).toEqual(expect.arrayContaining(['--repo', 'octo/volant-week-log', '--source-ref', 'refs/tags/v1.0.0', '--source-digest', commitOf('v1.0.0')]));
 
@@ -562,13 +562,13 @@ describe('listed releases', () => {
     expect(await bundled.releases.inspect('octo/volant-week-log')).toEqual({ error: expect.stringMatching(/^This Volant Code does not recognize the scan version\. Update Volant Code, or ask the author to rescan\. The release: /) });
   });
 
-  it('marks Official only a listed plugin whose repository the Volant Code account owns', async () => {
-    const own = { ...repository(v1), full: 'jehhynes/volant-week-log' };
-    const listed = releasesOf(own, { policy: POLICY }, { index: listedIn(own), attestations: [scanRecord(v1, SIGNER)] });
-    const unlisted = releasesOf(own);
+  it('refuses a release of an ID Volant Code includes, before downloading it, and an install over the link of one', async () => {
+    const repo = repository(v1);
+    const { releases, exec } = releasesOf(repo, { includes: (id: string) => id === 'week-log' });
 
-    expect((await listed.releases.inspect('jehhynes/volant-week-log')) as object).toMatchObject({ value: { listed: true, official: true } });
-    expect((await unlisted.releases.inspect('jehhynes/volant-week-log')) as object).toMatchObject({ value: { listed: false, official: false } });
+    expect(await releases.inspect('octo/volant-week-log')).toEqual({ error: 'Volant Code includes a plugin with the ID week-log.' });
+    expect(exec.calls.some((args) => args.includes('download'))).toBe(false);
+    expect(await releases.installPin('week-log', { repository: 'https://github.com/octo/volant-week-log', repoId: repo.id, tag: 'v1.0.0', commit: commitOf('v1.0.0'), sha256: 'a'.repeat(64) })).toEqual({ done: false, message: 'Volant Code includes a plugin with the ID week-log.' });
   });
 
   it("waits for the index where it cannot be read, unless this computer's record says listed, which keeps the listed rule", async () => {

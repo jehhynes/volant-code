@@ -4,8 +4,6 @@ import type { Exec } from '@volant/domain/contract/harness';
 import { PLUGIN_ID } from '@volant/domain/settings/settings';
 
 export const INDEX_REPO = 'jehhynes/volant-plugin-index';
-/** The account that owns Volant Code: a listed plugin whose repository it owns is Official. */
-export const OFFICIAL_OWNER = 'jehhynes';
 
 /** Browse's read of the index stays this long, unless a part of it failed. */
 const KEEP_MS = 10 * 60_000;

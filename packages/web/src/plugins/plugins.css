@@ -32,10 +32,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Official marks Volant Code's own plugins, in Browse and the confirm; third-party plugins carry no mark. */
-.plugin-official { display: inline-block; margin-inline: 0 calc(var(--vc-space) * 2); padding: 0 calc(var(--vc-space) * 1.5); border: 1px solid var(--vc-border); border-radius: var(--vc-radius-pill); color: var(--vc-muted); font-size: var(--vc-text-badge); font-weight: normal; vertical-align: middle;
-  .settings-label > & { margin-inline: calc(var(--vc-space) * 2) 0; }
-}
 .plugin-scan-details { margin-block: 0 calc(var(--vc-space) * 2); padding-inline-start: calc(var(--vc-space) * 5); overflow-wrap: anywhere; }
 /* Browse: a row per listed plugin, Install… at its end. */
 .plugin-browse { margin: 0; padding: 0; list-style: none; }

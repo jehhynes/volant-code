@@ -14,11 +14,10 @@ import type { EnvironmentInstall, PluginUpdate } from '@volant/shared/routes/set
 import { ArchiveError, extractArchive, LIMITS } from './archive.mjs';
 import { installsFolder, inventoryChanges, inventoryOf, ownFolder, readInstall, shownFolder, writeInstall } from './installs.js';
 import type { InstallRecord, InventoryFile } from './installs.js';
-import { OFFICIAL_OWNER } from './pluginIndex.js';
 import type { PluginIndex } from './pluginIndex.js';
 import { SCAN_POLICY, verifyScan } from './scans.js';
 import type { ScanPolicy, ScanSummary } from './scans.js';
-import { parseManifest, unknownManifestKeys } from '../sources/plugins.js';
+import { includedRefusal, parseManifest, unknownManifestKeys } from '../sources/plugins.js';
 
 const API_MS = 30_000;
 const DOWNLOAD_MS = 120_000;
@@ -40,8 +39,6 @@ export interface StagedRelease {
   changed: { commit: string; sha256: string; since: 'pinned' | 'install' } | null;
   /** Whether the plugin index lists its repository (design § 3.4); a listed release's scan was verified, and its open reports read. */
   listed: boolean;
-  /** Listed, and its repository's owner is Volant Code's. */
-  official: boolean;
   scan: ScanSummary | null;
   /** A listed plugin's open reports, or null where the count is unavailable. */
   reports: { open: number; url: string } | null;
@@ -64,6 +61,8 @@ export interface ReleaseDeps {
   /** Installs pin `pin` of plugin `id` on each paired environment ("Also update my other environments"): each one's answer. */
   others(id: string, pin: ReleasePin): Promise<EnvironmentInstall[]>;
   index: Pick<PluginIndex, 'entries' | 'read'>;
+  /** Whether Volant Code includes a plugin of ID `id`, which no release may then take (`PluginRegistry.includes`). */
+  includes?(id: string): boolean;
   /** The scan version policy listed releases are verified against: the one this Volant Code bundles. */
   policy?: ScanPolicy;
   now(): number;
@@ -182,6 +181,9 @@ export class PluginReleases {
 
     const zip = zips[0]!;
     const id = zip.slice(0, -`-${version}.zip`.length);
+
+    if (this.deps.includes?.(id) === true) return { error: includedRefusal(id) };
+
     const commit = await this.#commit(full, tagName);
 
     if ('error' in commit) return commit;
@@ -241,7 +243,6 @@ export class PluginReleases {
         installed: record?.source === 'release' ? record.release.tag : null,
         changed,
         listed: listing.value.listed,
-        official: listing.value.listed && repo.value.owner?.login === OFFICIAL_OWNER,
         scan: verified !== null && 'scan' in verified ? verified.scan : null,
         reports: listing.value.listed ? listing.value.reports : null,
         folder,
@@ -392,6 +393,8 @@ export class PluginReleases {
 
   /** Why another environment's install of pin `pin` of plugin `id` is refused here, or null. */
   #refusal(id: string, pin: ReleasePin): string | null {
+    if (this.deps.includes?.(id) === true) return includedRefusal(id);
+
     const entry = this.deps.entry(id);
     const pinned = entry?.['release'];
 

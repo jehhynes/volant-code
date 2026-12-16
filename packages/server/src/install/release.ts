@@ -6,6 +6,7 @@ import { installBundle } from './bundle.js';
 import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
 import { installDiffViewer } from './pageAssets.js';
+import { installIncluded } from './included.js';
 import { takeLock } from '../lifecycle/processLock.js';
 import type { Lock } from '../lifecycle/processLock.js';
 
@@ -20,10 +21,12 @@ const REQUIRED_PARTS: Record<string, { title: string; holds(files: string[]): bo
   mermaid: { title: 'Mermaid', holds: (files) => files.includes('mermaid/mermaid.min.js') },
   diffViewer: { title: 'the diff viewer', holds: (files) => files.includes('diff/manifest.json') },
   browserExtension: { title: 'the browser extension', holds: (files) => files.includes('chrome/manifest.json') },
+  // Its manifest is there with no plugin included too, so a build from before included plugins is refused as incomplete.
+  includedPlugins: { title: 'the included plugins', holds: (files) => files.includes('included/manifest.json') },
 };
 
 /** The parts whose own manifest lists their files, which the release must list too. */
-const LISTING_PARTS = ['holder', 'diff'];
+const LISTING_PARTS = ['holder', 'diff', 'included'];
 
 /** Each file of a release, relative with forward slashes, and its SHA-256. */
 type ReleaseFiles = Map<string, string>;
@@ -118,7 +121,7 @@ function alive(pid: number): boolean {
 /**
  * Installs the release a build folder carries into the Volant Code folder. It copies the files release.json lists into a
  * staging folder of the Volant Code folder and checks each against its hash, so an incomplete or changed release fails before anything installed changes.
- * Then it switches: the holder build first, since its install lock can refuse, then Mermaid, the diff viewer and the browser extension, and
+ * Then it switches: the holder build first, since its install lock can refuse, then Mermaid, the diff viewer, the browser extension and the included plugins, and
  * the server bundle last, which a running server restarts onto. A running holder keeps running from its own build folder. Answers whether the server
  * bundle changed, or the error; after an error the installed server bundle is the one before. One install runs at a time in a Volant Code folder, so two cannot
  * leave a server and holder from different releases: another is refused while it runs.
@@ -207,6 +210,12 @@ async function switchRelease(dist: string, home: string, files: ReleaseFiles): P
       }
 
       installBrowserExtension(join(staged, 'chrome'), web);
+
+      // Before the server bundle, so the server that restarts onto it finds its build; the build running now keeps its own folder.
+      if (installIncluded(join(staged, 'included'), volantFolderOf(home)) === null) {
+        return { error: `The included plugins in ${dist} have an invalid manifest.` };
+      }
+
       return { server: installBundle(join(staged, 'server.js'), serverBundlePath(home)) };
     } catch (error) {
       return { error: `The release could not be installed: ${(error as Error).message}` };

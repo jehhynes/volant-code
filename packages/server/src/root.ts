@@ -461,6 +461,8 @@ export interface AppOptions {
   contributions: Contributions;
   /** The folder holding settings.json; the Volant Code folder when left out. */
   configDir?: string;
+  /** The plugins included with this install (`included/<build>` beside the server bundle); none when left out. */
+  includedFolder?: string | null;
   log(line: string, level?: LogLevel): void;
   /** How long a session the server keeps stays idle before it is released (`--idle-release-ms`); 1 hour when left out. */
   idleReleaseMs?: number;
@@ -487,7 +489,16 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   const project = projectPreflight({ configDir, database, harnesses, log: (line) => options.log(line) });
   const store = Store.open(database, project === undefined ? {} : { project });
   const activity = new Activity();
-  const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins, findBash());
+  // Whether each included plugin runs is this environment's own choice, kept in the store, not in settings.json, which environments share.
+  const pluginOn = {
+    get: (id: string): boolean | null => {
+      const kept = store.pageState.pagePref(`plugin-on:${id}`);
+
+      return kept === null ? null : kept === '1';
+    },
+    set: (id: string, on: boolean | null): void => (on === null ? store.pageState.dropPagePref(`plugin-on:${id}`) : store.pageState.setPagePref(`plugin-on:${id}`, on ? '1' : '0')),
+  };
+  const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins, findBash(), { folder: options.includedFolder ?? null, enabled: (id, defaultOn) => pluginOn.get(id) ?? defaultOn });
   const log = (line: string, level?: LogLevel) => options.log(labelSessions(line, workItemOfSession(store.sessions)), level);
   const recorded = () => store.work.defaultRepositories();
   const tools = reportTools();
@@ -881,6 +892,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     entry: pluginEntry,
     writeEntry: pluginEntryWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }),
     activate: () => activatePlugins(),
+    includes: (id) => plugins.includes(id),
     failure: (id) => pluginFailure(plugins.current, pluginHost, id),
     // "Also update my other environments": every paired environment at once, each answering for itself.
     others: (id, pin) => Promise.all(linkSender.paired().map(async ({ environment: peer, machine }) => ({ machine: shortName(machine), ...(await linkSender.installPlugin(peer, id, pin)) }))),
@@ -961,7 +973,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       activate: () => activatePlugins(),
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
-    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
+    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), activate: () => activatePlugins(), includes: (id) => plugins.includes(id), enabled: pluginOn, releases, index: pluginIndex, environments: () => linkSender.paired().map(({ machine }) => shortName(machine)) }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),
