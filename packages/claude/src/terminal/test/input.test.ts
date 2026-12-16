@@ -65,9 +65,9 @@ describe('readInputScreen', () => {
     expect(await readInputScreen({ data: [RULE, '❯ one', '  two', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: 'one\ntwo' });
     // Without TERM, Claude Code 2.1.330 draws the prompt as ">" (server.log 2026-11-22: no input box on any held session's screen); a quoted line
     // that is not under a rule is not the box.
-    expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}`, turn: false });
+    expect(await readInputScreen({ data: ['> quoted', '', RULE, '> hello there', RULE, '  ⏵⏵ auto mode on'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: 'hello there', box: `${RULE}\n> hello there\n${RULE}`, turn: false, queued: false });
     expect(await readInputScreen({ data: ['> quoted', '', RULE, '> \u001b[2mTry "fix the build"\u001b[22m', RULE].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ draft: '', box: `${RULE}\n>\n${RULE}` });
-    expect(await readInputScreen({ data: ['> quoted', 'more'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: '', box: '', turn: false });
+    expect(await readInputScreen({ data: ['> quoted', 'more'].join('\r\n'), cols: 40, rows: 6 })).toEqual({ menu: false, draft: '', box: '', turn: false, queued: false });
     // Its menu cursor is ">" too; a quoted numbered list is no menu.
     expect((await readInputScreen({ data: [' Do you want to proceed?', ' > 1. Yes', '   2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
     expect((await readInputScreen({ data: [' Do you want to proceed?', '   1. Yes', ' > 2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
@@ -90,7 +90,7 @@ describe('readInputScreen', () => {
   });
 
   it('blocks on a menu, a draft and a key typed in a terminal within 1.5 seconds', () => {
-    const clear = { menu: false, draft: '', box: '', turn: false };
+    const clear = { menu: false, draft: '', box: '', turn: false, queued: false };
 
     expect(blockedBy(clear, null, T0)).toBeNull();
     expect(blockedBy(clear, T0 - 1_499, T0)).toBe('a key was typed in a terminal');
@@ -1328,6 +1328,28 @@ describe('interruptTurn', () => {
       expect(await interruptTurn(io)).toBe(why);
       expect(written).toEqual([]);
     }
+  });
+
+  it("sends its Esc while a message waits in Claude Code's queue, whose dim hint the box shows behind a drawn cursor", async () => {
+    // As Claude Code 2.1.348 draws it: the queued message above the box, the hint's first letter inverse, the rest dim.
+    const queued = working
+      .replace('❯ \r\n', '❯ \u001b[m\u001b[7mP\u001b[2m\u001b[27mress\u001b[1Cup\u001b[1Cto\u001b[1Cedit\u001b[1Cqueued\u001b[1Cmessages\u001b[22m\r\n')
+      .replace("● I'll run", "❯ Also check the logs.\r\n  ⎿  Queued · ctrl+x ctrl+s to send now\r\n\r\n● I'll run");
+    // Claude Code sends the queued messages as a new turn in the Esc's own redraw, so "esc to interrupt" stays and the hint goes.
+    const { io, written } = terminal(queued, working);
+
+    const read = await readInputScreen({ data: queued, cols: 120, rows: 30 });
+
+    expect(read).toMatchObject({ draft: '', turn: true, menu: false, queued: true });
+    // Nor does a message from the page wait behind it: it joins Claude Code's queue, as one typed in the Console does.
+    expect(blockedBy(read, null, T0)).toBeNull();
+    expect(await interruptTurn(io)).toBeNull();
+    expect(written).toEqual([{ data: '\u001b', rev: 1 }]);
+
+    const stuck = terminal(queued, queued);
+
+    expect(await interruptTurn(stuck.io)).toBe(`Claude Code still said "esc to interrupt" ${INTERRUPT_WAIT_MS / 1000} seconds after the Esc. Check the Console.`);
+    expect(stuck.written).toHaveLength(1);
   });
 
   it('never sends a second Esc, which on an empty box opens Rewind, when the turn goes on', async () => {

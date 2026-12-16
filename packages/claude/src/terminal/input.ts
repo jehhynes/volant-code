@@ -136,6 +136,8 @@ export const screenState = {
 
     return at === null ? '' : [PROMPT.exec(lines[at.prompt]!)![1]!, ...lines.slice(at.prompt + 1, at.end)].map((line) => line.trim()).join('\n').trim();
   },
+  /** The input box shows Claude Code's hint for messages typed during a turn and waiting in its queue. */
+  queued: (text: string): boolean => /Press up to edit queued messages/i.test(screenState.box(text)),
   /** The input box as drawn, rules included, or '' with none: what an Enter changes. */
   box: (undimmed: string): string => {
     const lines = undimmed.split('\n');
@@ -287,6 +289,8 @@ export interface InputScreen {
   box: string;
   /** Claude Code says Esc interrupts its turn. */
   turn: boolean;
+  /** Messages typed during the turn wait in Claude Code's queue. */
+  queued: boolean;
 }
 
 /** Replays a snapshot and reads what typing sees of its visible rows. */
@@ -299,7 +303,7 @@ export function inputScreen({ drawn, undimmed }: { drawn: readonly string[]; und
   const shown = undimmed.join('\n');
   const plain = drawn.join('\n');
 
-  return { menu: screenState.menu(plain), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(plain) };
+  return { menu: screenState.menu(plain), draft: screenState.draft(shown), box: screenState.box(shown), turn: screenState.turn(plain), queued: screenState.queued(plain) };
 }
 
 /** The screen as a paste and its Enter see it. */
@@ -507,15 +511,22 @@ export type { InterruptIo } from '@volant/core/terminal/escape';
  * Ends a terminal session's turn as Esc in its console does (Claude Code's `chat:cancel`): one Esc, under the session's input lane, written only on
  * a screen that says "esc to interrupt" and shows no menu, which Esc would cancel instead, no draft, which Esc would start to clear, and no key typed
  * in a terminal in the last `TYPING_PAUSE_MS`. It never sends a second Esc, which on an empty box opens Rewind, and holds the lane until the screen
- * no longer says "esc to interrupt", so another interrupt finds no turn. Resolves why not, or null.
+ * no longer says "esc to interrupt", so another interrupt finds no turn. Messages waiting in Claude Code's queue start a new turn at once after the
+ * Esc, in the same redraw, so there the turn counts as ended once the queue's hint is gone. Resolves why not, or null.
  */
 export function interruptTurn(io: InterruptIo): Promise<string | null> {
+  // Whether the screen the Esc was written on showed queued messages: the last one `refusal` passed.
+  let queued = false;
+
   return escapeOnce(io, {
     program: 'Claude Code',
     runningText: 'esc to interrupt',
     read: readInputScreen,
-    refusal: (screen) => (screen.menu ? 'Claude Code shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : screen.draft !== '' ? 'The input box in the Console holds a draft. Press Esc there.' : null),
-    running: (screen) => screen.turn,
+    refusal: (screen) => {
+      queued = screen.queued;
+      return screen.menu ? 'Claude Code shows a prompt. Answer it, or press Esc in the Console.' : !screen.turn ? 'No turn runs.' : screen.draft !== '' ? 'The input box in the Console holds a draft. Press Esc there.' : null;
+    },
+    running: (screen) => screen.turn && (!queued || screen.queued),
   });
 }
 
