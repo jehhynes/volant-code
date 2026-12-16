@@ -224,6 +224,14 @@ export function observeState(records: StateRecords, state: LiveState, given: str
     return { steps, observations };
   }
 
+  // A child the operator gave a new turn after its work item settled makes it In progress again, as its parent's would; a work item blocked with
+  // why, as by its parent's failure or a stop, or waiting on an approval stays so.
+  if (item !== null && current.kind === 'child' && resumed && (item.status === 'finished' || (item.status === 'blocked' && item.error === null))) {
+    steps.push(status(item, { status: 'running', error: null }));
+
+    return { steps, observations };
+  }
+
   if (item !== null && current.kind === 'child' && TURN_ENDED.includes(state) && detail !== QUESTION_CARD) {
     steps.push(...childrenSettled({ item, parent: records.parent ?? null, approval, deferred: records.deferred?.() !== false }));
 

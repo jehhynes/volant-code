@@ -128,6 +128,24 @@ describe('a work item with a child session settles', () => {
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: boom.' });
   });
 
+  it('in progress again when the operator gives a child a new turn after it settled, and settles again at its end; not after a failure', () => {
+    const { h, parent } = withChild('idle');
+
+    h.act({ type: 'state-observed', sessionId: parent, state: 'idle', detail: null });
+    expect(h.status(1)).toBe('blocked');
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'running', detail: null });
+    expect(h.status(1)).toBe('running');
+    h.act({ type: 'state-observed', sessionId: 'c1', state: 'idle', detail: null });
+    expect(h.status(1)).toBe('blocked');
+
+    // A work item its parent's failure blocked stays blocked when the child runs again.
+    const failed = withChild('idle');
+
+    failed.h.act({ type: 'state-observed', sessionId: failed.parent, state: 'failed', detail: 'boom' });
+    failed.h.act({ type: 'state-observed', sessionId: 'c1', state: 'running', detail: null });
+    expect(failed.h.item(1)).toMatchObject({ status: 'blocked', error: 'The turn failed: boom.' });
+  });
+
   it("once a stop ends its last child after the parent's turn end, or a result that never reached the parent lets it", () => {
     const { h, parent } = withChild();
 
