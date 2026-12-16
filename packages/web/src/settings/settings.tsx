@@ -5,7 +5,7 @@ import type { Pairing } from '@volant/shared/routes/deviceRoutes';
 import { HARNESS_STATUS } from '@volant/shared/routes/harnessRoutes';
 import { THEME_IMPORT, THEME_REMOVE, THEME_SOURCES } from '@volant/shared/routes/themeRoutes';
 import { detectionInputs } from '@volant/domain/harnesses/harness';
-import { clone, type Json, type JsonObject, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELOAD, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
+import { clone, type Json, type JsonObject, PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, type PluginInfo, SETTINGS_CHECK, SETTINGS_PROJECT_REMOVE, SETTINGS_PROJECT_RENAME, SETTINGS_READ, SETTINGS_SAVE, SETTINGS_SHAPE, type SettingsSaved } from '@volant/shared/routes/settingsRoutes';
 import type { VNode } from 'preact';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
 import type { Machine } from '../connection/machineIcon.js';
@@ -19,7 +19,7 @@ import { NO_BACKGROUND } from './pages/background.js';
 import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
-import type { PluginAddAction } from './pages/plugins.js';
+import type { PluginAddAction, PluginInstallAction } from './pages/plugins.js';
 import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
@@ -131,7 +131,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const slice = store?.own<'settings', SettingsSliceState>('settings', CLOSED_SLICE);
   const queryRoot = deps.root ?? host;
   let rev = 0;
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE(), links: NO_LINKS(), background: NO_BACKGROUND(), themeError: { light: null, dark: null }, themeDialog: null, pluginAdd: null, pluginInstall: null, machine: deps.machine === undefined ? null : () => deps.machine!.get(), machineError: null };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -383,7 +383,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
       // While a question is open, the editor behind it takes no focus or clicks.
       for (const part of host.querySelectorAll('.settings > .settings-head, .settings > .settings-body, .settings > .settings-bar')) {
-        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null);
+        part.toggleAttribute('inert', view.ask !== null || view.remote.pairing !== null || view.themeDialog !== null || view.pluginAdd !== null || view.pluginInstall !== null);
       }
     }
 
@@ -725,6 +725,89 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     view.pluginAdd = null;
     takePlugins(state!, [found.plugin]);
     change(setAt(value, `plugins.${found.plugin.id}`, { path: linked.value.path }), `plugin:${found.plugin.id}`);
+  };
+
+  /**
+   * Install from GitHub… and Reinstall…: the server's look at the release, which stages it and runs nothing, then Install and turn on, which
+   * saves unsaved changes first, as the confirm says, and answers what happened; settings.json, which now pins the release, is read again.
+   */
+  const pluginInstall = async (action: PluginInstallAction): Promise<void> => {
+    const dialog = view.pluginInstall;
+    const current = state;
+
+    if (dialog === null || dialog.busy || current === null) return;
+    if (action.kind === 'close') {
+      view.pluginInstall = null;
+      draw();
+      focusLater(() => queryRoot.querySelector<HTMLElement>('[data-command="install-plugin"]'));
+      return;
+    }
+
+    dialog.error = null;
+    if (action.kind === 'repository') dialog.repository = action.text;
+    if (action.kind === 'back') dialog.found = null;
+    if (action.kind === 'repository' || action.kind === 'back' || (action.kind === 'next' && dialog.repository.trim() === '')) {
+      draw();
+      return;
+    }
+
+    dialog.busy = true;
+    draw();
+
+    if (action.kind === 'next') {
+      const answer = await call(deps.post, PLUGIN_RELEASE_INSPECT, { repository: dialog.repository.trim(), ...(dialog.tag === null ? {} : { tag: dialog.tag }) });
+
+      if (view.pluginInstall !== dialog) return;
+      dialog.busy = false;
+      dialog.outcome = null;
+      dialog.saves = current.dirty;
+      if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Volant Code did not read the release.');
+      else dialog.found = answer.value;
+      draw();
+      return;
+    }
+
+    // Unsaved changes are saved first, as the confirm says, since the server writes the pin into the file.
+    if (current.dirty && !(await save())) {
+      if (view.pluginInstall === dialog) {
+        dialog.busy = false;
+        dialog.error = NOT_SAVED;
+        draw();
+      }
+
+      return;
+    }
+
+    if (view.pluginInstall !== dialog) return;
+
+    const answer = await call(deps.post, PLUGIN_RELEASE_INSTALL, { token: dialog.found!.token });
+
+    if (view.pluginInstall !== dialog) return;
+    dialog.busy = false;
+    if ('failed' in answer) {
+      dialog.error = String(answer.failed.body['error'] ?? 'The server did not answer.');
+      draw();
+      return;
+    }
+
+    dialog.outcome = { done: answer.value.done, message: answer.value.message };
+    if (answer.value.done && state === current) current.page = `plugin:${dialog.found!.plugin.id}`;
+    dialog.found = null;
+    await load();
+  };
+
+  /** Use development folder or Use release on a plugin's page: the server records the source and starts it, and answers the plugins as they run. */
+  const pluginSource = async (id: string, source: 'release' | 'development'): Promise<void> => {
+    const current = state;
+    const answer = await call(deps.post, PLUGIN_SOURCE, { id, source });
+
+    if (state !== current || current === null) return;
+    if ('failed' in answer) current.barErrors = [String(answer.failed.body['error'] ?? 'The source was not changed.')];
+    else {
+      takePlugins(current, answer.value.plugins);
+      current.barErrors = answer.value.problem === null ? [] : [answer.value.problem];
+    }
+    draw();
   };
 
   /** Reload on a plugin's page: the server reads settings.json again, imports each changed server module, and answers the plugins as they run. */
@@ -1071,13 +1154,32 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         view.pluginAdd = { folder: '', found: null, busy: false, error: null };
         draw();
         break;
+      case 'install-plugin':
+        view.pluginInstall = { repository: '', tag: null, found: null, busy: false, error: null, outcome: null, saves: false };
+        draw();
+        break;
+      case 'reinstall-plugin': {
+        const release = state!.config.plugins?.find((one) => one.id === pressed.argument)?.release;
+
+        if (release === undefined) break;
+        view.pluginInstall = { repository: release.repository, tag: release.tag, found: null, busy: false, error: null, outcome: null, saves: false };
+        void pluginInstall({ kind: 'next' });
+        break;
+      }
+      case 'plugin-source': {
+        const [id, source] = pressed.argument!.split(' ');
+
+        void pluginSource(id!, source === 'release' ? 'release' : 'development');
+        break;
+      }
       case 'reload-plugins':
         void reloadPlugins();
         break;
       case 'remove-plugin': {
         const id = pressed.argument!;
+        const plugin = state!.config.plugins?.find((one) => one.id === id);
 
-        view.ask = { kind: 'remove-plugin', id, name: state!.config.plugins?.find((one) => one.id === id)?.name ?? id };
+        view.ask = { kind: 'remove-plugin', id, name: plugin?.name ?? id, release: plugin?.release?.installed === true };
         draw();
         focusLater(() => host.querySelector<HTMLElement>('.settings-ask [data-dismiss]'));
         break;
@@ -1461,6 +1563,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     },
     themeDialog: (action) => void themeDialog(action),
     pluginAdd: (action) => void pluginAdd(action),
+    pluginInstall: (action) => void pluginInstall(action),
     pluginOn: (id, on) => {
       const value = state?.value ?? null;
 

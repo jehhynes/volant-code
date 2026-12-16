@@ -1,4 +1,4 @@
-import type { PluginInfo } from '@volant/shared/routes/settingsRoutes';
+import type { PluginInfo, PluginRelease, ReleaseInspection } from '@volant/shared/routes/settingsRoutes';
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import { type Section, declaredField, getAt, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -62,25 +62,46 @@ export const PLUGINS: SettingsPage = {
     const plugin = pluginsOf(state).find((one) => one.id === id);
 
     if (id === null) {
-      return settingsPage(state, 'Plugins', [{ heading: '', fields: [], block: 'plugins' }], state.local ? [{ command: 'add-plugin', label: 'Add plugin…', primary: true }] : [], [], LEDE);
+      const heads = [
+        { command: 'add-plugin', label: 'Add plugin…', primary: true },
+        { command: 'install-plugin', label: 'Install from GitHub…', tip: "Installs a plugin from its repository's latest GitHub release" },
+      ];
+
+      return settingsPage(state, 'Plugins', [{ heading: '', fields: [], block: 'plugins' }], state.local ? heads : [], [], LEDE);
     }
 
     const saved = pluginSaved(state, id);
+    const release = plugin?.release;
     const buttons = state.local
       ? [
           ...(saved ? [{ command: 'reload-plugins', label: 'Reload', tip: 'Imports its server module again where its file changed, and starts it with its settings' }] : []),
+          ...(release?.changed === true ? [{ command: 'reinstall-plugin', label: 'Reinstall…', argument: id }] : []),
+          // Use release needs only the installed release, so it is there when the development folder is gone from settings.json.
+          ...(release?.installed === true && release.source === 'development' ? [{ command: 'plugin-source', label: 'Use release', argument: `${id} release` }] : []),
+          ...(release?.installed === true && release.source === 'release' && release.development ? [{ command: 'plugin-source', label: 'Use development folder', argument: `${id} development` }] : []),
           { command: 'remove-plugin', label: 'Remove…', danger: true, argument: id },
         ]
       : [];
     // A section with no fields draws no card; its error paths only place the plugin's problem on this page.
     const sections = pluginFields(state, id).filter((section) => section.fields.length > 0);
     const problem = plugin?.problem == null ? [] : [plugin.problem.charAt(0).toUpperCase() + plugin.problem.slice(1)];
-    const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) ? ['It is off, so nothing of it loads.'] : []), ...problem];
-    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes);
+    const notes = [...(saved ? [] : ['It loads when you save.']), ...(pluginOff(state, id) ? ['It is off, so nothing of it loads.'] : []), ...(release === undefined || release.installed ? [] : releaseNotes(release, state.local)), ...problem];
+    // What an installed release is, a fact, heads the page; a pin not installed here asks for the operator's action.
+    const view = settingsPage(state, plugin?.name ?? id, sections, buttons, notes, release?.installed === true ? releaseNotes(release, state.local).join(' ') : null);
 
     return sections.length === 0 && notes.length === 0 ? { ...view, message: `${plugin?.name ?? id} has no settings.` } : view;
   },
 };
+
+/** What a pinned plugin's page says of its release and of what this computer runs. */
+function releaseNotes(release: PluginRelease, local: boolean): string[] {
+  const from = `${release.tag} from ${release.repository}, commit ${release.commit.slice(0, 7)}`;
+
+  return [
+    release.installed ? `Installed from release ${from}. Not listed in the Volant Code plugin index.` : `settings.json pins release ${from}; it is not installed on this computer.${local ? '' : ' Install it from that computer\'s page.'}`,
+    ...(release.installed && release.development ? [release.source === 'release' ? 'This computer runs the release, not the development folder.' : 'This computer runs the development folder, not the release.'] : []),
+  ];
+}
 
 /**
  * The plugins list: each plugin's name, which opens its page, its version, what it adds, Off and Problem where they apply, and on this
@@ -92,7 +113,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
   if (plugins.length === 0) {
     return (
       <div class="settings-row">
-        <p class="settings-help">{state.local ? 'No plugins. Add plugin… adds one from its folder on this computer.' : 'No plugins.'}</p>
+        <p class="settings-help">{state.local ? 'No plugins. Add plugin… adds one from its folder on this computer, and Install from GitHub… one from its release.' : 'No plugins.'}</p>
       </div>
     );
   }
@@ -107,7 +128,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
             <button type="button" class="settings-row plugin-row" onClick={() => on.navigate(`plugin:${one.id}`)}>
               <span class="settings-caption">
                 <span class="settings-label">{one.name}</span>
-                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
+                <span class="settings-help">{[one.version === '' ? null : `Version ${one.version}`, one.release?.installed === true && one.release.source === 'release' ? `Release ${one.release.tag}` : null, ...one.adds].filter((part) => part !== null).join(' · ') || 'Adds nothing'}</span>
               </span>
               <span class="plugin-row-end">
                 {off ? <span>Off</span> : null}
@@ -226,6 +247,163 @@ export function PluginAddView({ dialog, on }: { dialog: PluginAdd; on: (action: 
       <p class="dialog-detail">Adds: {plugin.adds.join(' · ') || 'nothing'}.</p>
       {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
       <p class="dialog-detail">Its server code runs with your account's access on this computer. It loads when you save.</p>
+      {error}
+    </ModalFrame>
+  );
+}
+
+/**
+ * Install from GitHub…: the repository typed (and for Reinstall, the tag), then the server's look at its release with the confirm, then what
+ * Install and turn on did; busy while the server downloads or installs, and why a step failed.
+ */
+export interface PluginInstall {
+  repository: string;
+  tag: string | null;
+  found: ReleaseInspection | null;
+  busy: boolean;
+  error: string | null;
+  outcome: { done: boolean; message: string } | null;
+  /** Install and turn on saves the draft first. */
+  saves: boolean;
+}
+
+export type PluginInstallAction = { kind: 'close' } | { kind: 'repository'; text: string } | { kind: 'next' } | { kind: 'back' } | { kind: 'install' };
+
+/** Install from GitHub…'s steps: the repository, the confirm of what the staged release holds, and the outcome, with Retry where it failed. */
+export function PluginInstallView({ dialog, on }: { dialog: PluginInstall; on: (action: PluginInstallAction) => void }) {
+  const close = (): void => on({ kind: 'close' });
+  const error =
+    dialog.error === null ? null : (
+      <p class="dialog-error" role="alert">
+        {dialog.error}
+      </p>
+    );
+
+  if (dialog.outcome !== null) {
+    return (
+      <ModalFrame
+        title={dialog.outcome.done ? 'Installed' : 'Not installed'}
+        titleId="settings-ask-title"
+        dismiss={close}
+        escape={close}
+        backdrop="settings-ask"
+        role="alertdialog"
+        focus=".dialog-foot .primary"
+        buttons={
+          dialog.outcome.done ? (
+            <button type="button" class="dialog-button primary" data-dismiss onClick={close}>
+              Done
+            </button>
+          ) : (
+            <>
+              <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
+                Close
+              </button>
+              <button type="button" class="dialog-button primary" data-action="plugin-install-retry" disabled={dialog.busy} onClick={() => on({ kind: 'next' })}>
+                Retry
+              </button>
+            </>
+          )
+        }
+      >
+        <p class="dialog-detail" role="status">
+          {dialog.outcome.message}
+        </p>
+        {error}
+      </ModalFrame>
+    );
+  }
+
+  if (dialog.found === null) {
+    return (
+      <ModalFrame
+        title={dialog.tag === null ? 'Install from GitHub' : 'Reinstall'}
+        titleId="settings-ask-title"
+        dismiss={close}
+        escape={close}
+        backdrop="settings-ask"
+        focus="#settings-plugin-repository"
+        buttons={
+          <>
+            <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={close}>
+              Cancel
+            </button>
+            <button type="button" class="dialog-button primary" data-action="plugin-install-next" disabled={dialog.busy || dialog.repository.trim() === ''} onClick={() => on({ kind: 'next' })}>
+              Next
+            </button>
+          </>
+        }
+      >
+        <div class="dialog-field">
+          <label class="dialog-label" for="settings-plugin-repository">
+            GitHub repository
+          </label>
+          <input
+            type="text"
+            id="settings-plugin-repository"
+            class="dialog-input"
+            value={dialog.repository}
+            placeholder="https://github.com/octo/volant-week-log"
+            autocomplete="off"
+            spellcheck={false}
+            disabled={dialog.busy || dialog.tag !== null}
+            onInput={(event) => on({ kind: 'repository', text: event.currentTarget.value })}
+            onKeyDown={(event) => event.key === 'Enter' && on({ kind: 'next' })}
+          />
+          <p class="settings-help">
+            {dialog.busy
+              ? 'Downloading and checking the release…'
+              : `Volant Code downloads ${dialog.tag === null ? 'its latest release' : `its release ${dialog.tag}`} with your gh and checks it. Nothing in it runs until you install it.`}
+          </p>
+          {error}
+        </div>
+      </ModalFrame>
+    );
+  }
+
+  const found = dialog.found;
+  const { plugin } = found;
+  const fields = plugin.fields.map((field) => field.label);
+  const declares = [...plugin.adds, ...(fields.length === 0 ? [] : [`Settings: ${fields.join(', ')}`])];
+
+  return (
+    <ModalFrame
+      title={`Install ${plugin.name} ${found.tag}?`}
+      titleId="settings-ask-title"
+      dismiss={close}
+      escape={close}
+      backdrop="settings-ask"
+      role="alertdialog"
+      focus=".dialog-foot [data-dismiss]"
+      buttons={
+        <>
+          <button type="button" class="dialog-button" data-dismiss disabled={dialog.busy} onClick={() => on({ kind: 'back' })}>
+            Back
+          </button>
+          <button type="button" class="dialog-button primary" data-action="plugin-install-confirm" disabled={dialog.busy} onClick={() => on({ kind: 'install' })}>
+            Install and turn on
+          </button>
+        </>
+      }
+    >
+      <p class="dialog-detail">
+        {plugin.name} {plugin.version}, ID <code>{plugin.id}</code>, plugin protocol {found.protocol}, by {found.owner}
+        {found.description === null || found.description === '' ? '' : `: ${found.description}`}
+      </p>
+      <p class="dialog-detail plugin-release-facts">
+        <a href={found.repository} target="_blank" rel="noopener noreferrer">
+          {found.repository}
+        </a>
+        , tag {found.tag}, commit <code>{found.commit}</code>, zip SHA-256 <code>{found.sha256}</code>
+      </p>
+      <p class="dialog-detail">Declares: {declares.join(' · ') || 'nothing'}.</p>
+      {found.installed === null ? null : <p class="dialog-detail">This computer has {found.installed} installed, which it replaces.</p>}
+      <p class="dialog-detail">Not listed in the Volant Code plugin index. No scan is required.</p>
+      {plugin.problem === null ? null : <p class="settings-note">{plugin.problem}</p>}
+      <p class="dialog-detail">
+        Its server code runs with your account's access on this computer. Install only what you are prepared to trust.{dialog.saves ? ' Install and turn on saves your unsaved changes first.' : ''}
+      </p>
+      {dialog.busy ? <p class="settings-help">Installing and starting it…</p> : null}
       {error}
     </ModalFrame>
   );

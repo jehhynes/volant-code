@@ -26,3 +26,8 @@
 }
 .plugin-row-end { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); color: var(--vc-muted); }
 .plugin-row-problem { color: var(--vc-warning); }
+
+/* A commit and a zip SHA-256 break anywhere, so the confirm keeps its width. */
+.plugin-release-facts code {
+  overflow-wrap: anywhere;
+}

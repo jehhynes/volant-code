@@ -2266,5 +2266,128 @@ describe('Settings on the web page', () => {
       expect([button('Reload'), button('Remove…')]).toEqual([undefined, undefined]);
       expect(texts('.settings-note')).not.toContain('It loads when you save.');
     });
+
+    describe('Install from GitHub…', () => {
+      const SHA = 'a'.repeat(64);
+      const inspection = {
+        token: 't1',
+        plugin: { ...weekLog, adds: ['Server module server.mjs', 'App', 'Routes: summary'], fields: [{ key: 'days', label: 'Days to show', type: 'integer' }] },
+        protocol: 1,
+        owner: 'octo',
+        description: 'Shows done work.',
+        repository: 'https://github.com/octo/volant-week-log',
+        tag: 'v1.0.0',
+        commit: 'c'.repeat(40),
+        sha256: SHA,
+        installed: null,
+      };
+      const release = { repository: 'https://github.com/octo/volant-week-log', tag: 'v1.0.0', commit: 'c'.repeat(40), sha256: SHA, installed: true, source: 'release', development: false, changed: false };
+
+      async function inspect(): Promise<void> {
+        answers['plugin-release-inspect'] = { status: 200, body: inspection };
+        button('Install from GitHub…').click();
+        await settle();
+        const repository = host.querySelector<HTMLInputElement>('#settings-plugin-repository')!;
+
+        repository.value = 'https://github.com/octo/volant-week-log';
+        repository.dispatchEvent(new Event('input', { bubbles: true }));
+        button('Next').click();
+        await settle();
+      }
+
+      it('confirms what the staged release holds and where it comes from, then installs it, turns it on and says so', async () => {
+        await opened(true, 'plugins');
+        await inspect();
+        expect(named('plugin-release-inspect').map((one) => one.body)).toEqual([{ repository: 'https://github.com/octo/volant-week-log' }]);
+
+        const confirm = host.querySelector('.settings-ask')!.textContent!;
+
+        expect(host.querySelector('.settings-ask .dialog-title, #settings-ask-title')?.textContent).toBe('Install Week log v1.0.0?');
+        for (const fact of ['Week log 1.0.0, ID week-log, plugin protocol 1, by octo: Shows done work.', `commit ${'c'.repeat(40)}`, `zip SHA-256 ${SHA}`, 'Declares: Server module server.mjs · App · Routes: summary · Settings: Days to show.', 'Not listed in the Volant Code plugin index. No scan is required.', "Its server code runs with your account's access on this computer."]) {
+          expect(confirm).toContain(fact);
+        }
+
+        answers['plugin-release-install'] = { status: 200, body: { done: true, message: 'v1.0.0 is on.' } };
+        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release }] }) };
+        button('Install and turn on').click();
+        await settle();
+        expect(named('plugin-release-install').map((one) => one.body)).toEqual([{ token: 't1' }]);
+        expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 is on.');
+        button('Done').click();
+        await settle();
+        expect(host.querySelector('.settings-page')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index.');
+      });
+
+      it('saves unsaved changes first, as the confirm says, and shows a failed start with Retry, which inspects again', async () => {
+        await opened(true, 'plugins');
+        host.querySelector<HTMLInputElement>('.plugin-item[data-plugin="notes"] input[role="switch"]')!.click();
+        await settle(CHECK_DELAY_MS);
+        await inspect();
+        expect(host.querySelector('.settings-ask')?.textContent).toContain('Install and turn on saves your unsaved changes first.');
+
+        answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2' } };
+        answers['plugin-release-install'] = { status: 200, body: { done: false, message: 'v1.0.0 failed to start: Its create failed: boom. It was taken out of settings.json, and nothing was installed.' } };
+        button('Install and turn on').click();
+        await settle();
+        expect(named('page-settings-save')).toHaveLength(1);
+        expect(named('plugin-release-install')).toHaveLength(1);
+        expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 failed to start: Its create failed: boom. It was taken out of settings.json, and nothing was installed.');
+
+        button('Retry').click();
+        await settle();
+        expect(named('plugin-release-inspect')).toHaveLength(2);
+        expect(button('Install and turn on')).toBeDefined();
+      });
+
+      it("shows why a release is refused, and offers Reinstall… for changed files and the switch of source on a plugin's page", async () => {
+        await opened(true, 'plugins');
+        answers['plugin-release-inspect'] = { status: 409, body: { error: 'checksums.txt does not list week-log-1.0.0.zip.' } };
+        button('Install from GitHub…').click();
+        await settle();
+        const repository = host.querySelector<HTMLInputElement>('#settings-plugin-repository')!;
+
+        repository.value = 'octo/volant-week-log';
+        repository.dispatchEvent(new Event('input', { bubbles: true }));
+        button('Next').click();
+        await settle();
+        expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('checksums.txt does not list week-log-1.0.0.zip.');
+        button('Cancel').click();
+        await settle();
+
+        const changed = { ...weekLog, problem: 'files in ~/.volant/plugins/week-log/aaa changed since install: index.mjs changed. The plugin is off.', release: { ...release, changed: true, development: true } };
+
+        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log', release: {} } } }, { plugins: [notes, changed] }) };
+        await opened(true, 'plugin:week-log');
+        answers['plugin-source'] = { status: 200, body: { plugins: [notes, { ...changed, release: { ...changed.release, source: 'development' } }], problem: null } };
+        button('Use development folder').click();
+        await settle();
+        expect(named('plugin-source').map((one) => one.body)).toEqual([{ id: 'week-log', source: 'development' }]);
+        expect(button('Use release')).toBeDefined();
+
+        answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, installed: 'v1.0.0' } };
+        button('Reinstall…').click();
+        await settle();
+        expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.0.0' });
+        expect(host.querySelector('.settings-ask')?.textContent).toContain('This computer has v1.0.0 installed, which it replaces.');
+      });
+
+      it('offers Use release where this computer chose a development folder settings.json no longer names', async () => {
+        const gone = { ...weekLog, problem: 'settings.json names no development folder for it; choose Use release.', release: { ...release, source: 'development', development: false } };
+
+        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, gone] }) };
+        await opened(true, 'plugin:week-log');
+        expect([button('Use release'), button('Use development folder')]).toEqual([expect.anything(), undefined]);
+      });
+
+      it('offers a paired device no Install from GitHub…, Reinstall… or switch of source', async () => {
+        answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...weekLog, release: { ...release, changed: true, development: true } }] }) };
+        await opened(false, 'plugins');
+        expect(button('Install from GitHub…')).toBeUndefined();
+        host.querySelector<HTMLButtonElement>('.plugin-item[data-plugin="week-log"] .plugin-row')!.click();
+        await settle();
+        expect([button('Reinstall…'), button('Use development folder')]).toEqual([undefined, undefined]);
+        expect(host.querySelector('.settings-page')?.textContent).toContain('This computer runs the release, not the development folder.');
+      });
+    });
   });
 });

@@ -75,4 +75,6 @@ Test the module's routes and source kinds with Vitest in the plugin's repository
 
 ## Release
 
-Plugins load from local folders. Installing from a published release, with a pinned version and an archive Volant Code checks before it runs anything, comes later.
+Publish a release on GitHub that is not a prerelease, with the tag `v<x.y.z>` and two files: `<id>-<x.y.z>.zip`, holding `volant-plugin.json` at its root and the built files (Volant Code runs no build or package script), and `checksums.txt` in `sha256sum` format listing the zip. The zip must meet the archive rules in [archive.mjs](../packages/server/src/plugins/archive.mjs): only files and folders, stored or deflated; relative paths that Windows and macOS keep apart; at most 10 MB, 2,000 entries and 30 MB unpacked; `server` a `.mjs` file, or a `.js` file under a `package.json` with `"type": "module"`.
+
+Settings › Plugins › Install from GitHub… on the computer that runs Volant Code reads the repository's latest release with your `gh` (a private repository needs your `gh` account's access), checks and unpacks it without running it, and shows what it holds. Install and turn on installs it into `~/.volant/plugins/<id>/<zip SHA-256>` and pins the release in settings.json. Installing a later release of the same repository replaces the one installed, and the earlier one runs again where the later one fails to start. A plugin may keep its development folder beside its release; each computer runs the one it chose on the plugin's page.
