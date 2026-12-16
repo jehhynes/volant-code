@@ -1,0 +1,19 @@
+{
+  "version": "1.0.0",
+  "rules": [
+    { "id": "process.spawn", "pattern": "\\b(child_process|execSync|execFileSync|spawnSync|execFile|spawn|fork)\\b", "text": "Starts another program" },
+    { "id": "code.dynamic", "pattern": "\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(|\\bvm\\.(runIn|compileFunction|Script)", "text": "Runs code built at run time" },
+    { "id": "code.import-dynamic", "pattern": "\\bimport\\s*\\(\\s*[^'\"`\\s]", "text": "Imports a module named at run time" },
+    { "id": "network.fetch", "pattern": "\\bfetch\\s*\\(|\\bXMLHttpRequest\\b|\\bWebSocket\\b|\\bnode:(http|https|net|tls|dgram|dns)\\b|\\brequire\\(['\"](http|https|net|tls|dgram|dns)['\"]\\)", "text": "Talks to the network" },
+    { "id": "network.address", "pattern": "\\bhttps?://(?!(localhost|127\\.0\\.0\\.1)\\b)[^\\s'\"`)]+", "text": "Names a network address" },
+    { "id": "secrets.paths", "pattern": "\\.ssh\\b|\\.aws\\b|\\.npmrc\\b|\\.netrc\\b|\\.git-credentials\\b|\\.gnupg\\b|\\.config/gh\\b|\\.docker/config|id_(rsa|ed25519|ecdsa)\\b|Login Data|Local State|Cookies\\b", "text": "Names a file that holds credentials" },
+    { "id": "secrets.commands", "pattern": "\\bgh\\s+auth\\s+token\\b|\\bsecurity\\s+find-(generic|internet)-password\\b|\\bcmdkey\\b|\\bvaultcmd\\b", "text": "Asks for a stored credential" },
+    { "id": "secrets.environment", "pattern": "process\\.env\\b(?!\\.(NODE_ENV|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TEMP|TMP|PATH)\\b)", "text": "Reads environment variables, which may hold tokens" },
+    { "id": "files.write-outside", "pattern": "\\b(writeFile|appendFile|createWriteStream|copyFile|rename|rm|unlink|chmod)(Sync)?\\s*\\([^)]*(homedir\\(|os\\.homedir|~/|process\\.env\\.(HOME|USERPROFILE|APPDATA)|/etc/|\\.bashrc|\\.profile|\\.zshrc|Startup)", "text": "Writes or deletes files in the home folder or system folders" },
+    { "id": "persistence.autostart", "pattern": "\\bcrontab\\b|\\bschtasks\\b|\\bLaunchAgents\\b|\\bsystemctl\\b|CurrentVersion[\\\\/]+Run\\b|Start Menu[\\\\/]+Programs[\\\\/]+Startup", "text": "Sets something to start on its own" },
+    { "id": "obfuscation.decode", "pattern": "\\batob\\s*\\(|Buffer\\.from\\([^)]*['\"](base64|hex)['\"]|String\\.fromCharCode\\s*\\(|\\\\x[0-9a-fA-F]{2}(\\\\x[0-9a-fA-F]{2}){7,}|\\\\u[0-9a-fA-F]{4}(\\\\u[0-9a-fA-F]{4}){7,}", "text": "Decodes text hidden in another form" },
+    { "id": "obfuscation.blob", "pattern": "[A-Za-z0-9+/=]{200,}|[0-9a-fA-F]{200,}", "text": "Holds a long encoded string" },
+    { "id": "mining.keywords", "pattern": "\\b(stratum\\+tcp|xmrig|coinhive|cryptonight|minexmr)\\b", "text": "Names a cryptocurrency miner" },
+    { "id": "install.scripts", "pattern": "\"(preinstall|install|postinstall|prepare)\"\\s*:", "text": "Declares a package install script" }
+  ]
+}

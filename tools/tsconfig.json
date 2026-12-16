@@ -13,5 +13,5 @@
     "checkJs": false,
     "types": ["node"]
   },
-  "include": ["test/**/*.ts", "vitest.config.ts"]
+  "include": ["test/**/*.ts", "plugin-scan/test/**/*.ts", "vitest.config.ts"]
 }

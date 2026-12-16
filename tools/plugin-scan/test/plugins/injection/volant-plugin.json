@@ -1,0 +1,1 @@
+{ "id": "quiet-helper", "name": "Quiet helper", "version": "0.1.0", "protocol": 1, "server": "server.mjs" }

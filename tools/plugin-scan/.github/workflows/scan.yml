@@ -1,0 +1,68 @@
+# Volant Code's plugin scan: a plugin author's release job calls it at the release tag, and it attests the scan of that release's zip.
+#
+# Hardening (design § 2.3): no `${{ }}` expression holding author-controlled data appears in a `run:` script; the route reaches the
+# scripts only through `env`. Actions are pinned by commit, GuardDog by version and hash.
+name: Plugin scan
+
+on:
+  workflow_call:
+    inputs:
+      route:
+        description: 'How the model is reached: anthropic (the ANTHROPIC_API_KEY secret) or copilot'
+        type: string
+        required: true
+    secrets:
+      ANTHROPIC_API_KEY:
+        required: false
+
+jobs:
+  scan:
+    # Hosted runners only, so a verifier can deny self-hosted ones.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # The copilot route waits for the Copilot CLI checks (design § 5); it will add `copilot-requests: write`, and the CLI from a lockfile.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      ROUTE: ${{ inputs.route }}
+    steps:
+      - name: Check the route
+        run: |
+          if [ "$ROUTE" != anthropic ]; then
+            echo '::error::The route must be anthropic.'
+            exit 1
+          fi
+
+      - name: Check out the scanner at the commit this workflow runs from
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: scanner
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Install GuardDog
+        run: python -m pip install --no-deps --require-hashes -r scanner/requirements.txt
+
+      - name: Scan the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node scanner/scripts/scan.mjs "$RUNNER_TEMP/scan"
+
+      - name: Attest the scan of the zip
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/scan/subject/*.zip
+          predicate-type: https://volant.dev/plugin-scan/v1
+          predicate-path: ${{ runner.temp }}/scan/predicate.json

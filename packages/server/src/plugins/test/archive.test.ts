@@ -37,6 +37,16 @@ describe('the archive contract', () => {
     expect(() => readArchive(zip(one.entries))).toThrow('dist/index.mjs and dist/Index.mjs are the same path on Windows and macOS.');
   });
 
+  it('is the scanner\'s module, and its cases the scanner\'s, byte for byte', () => {
+    // The plugin scan workflow (tools/plugin-scan) owns the contract; the server vendors it.
+    const scanner = join(import.meta.dirname, '..', '..', '..', '..', '..', 'tools', 'plugin-scan');
+    const same = (ours: string, theirs: string): void => expect(readFileSync(join(import.meta.dirname, ours), 'utf8')).toBe(readFileSync(join(scanner, theirs), 'utf8'));
+
+    same('../archive.mjs', 'lib/archive.mjs');
+    same('archive/cases.mjs', 'test/archive/cases.mjs');
+    same('archive/zip.mjs', 'test/archive/zip.mjs');
+  });
+
   it('refuses a file that is not a zip, and data after the archive', () => {
     expect(() => readArchive(Buffer.from('not a zip'))).toThrow(expect.objectContaining({ rule: 'format' }));
     expect(() => readArchive(Buffer.concat([zip(CASES[0]!.entries), Buffer.from('trailing')]))).toThrow(expect.objectContaining({ rule: 'format' }));
