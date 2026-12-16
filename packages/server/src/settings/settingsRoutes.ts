@@ -247,6 +247,36 @@ export function autoStartSetter({ configDir, harnesses, plugins, enabled, record
   };
 }
 
+/**
+ * Writes plugin `id`'s entry under `plugins` in settings.json, or takes it out for undefined, keeping every other key, with the checks of a save
+ * from Settings; why it could not, or null. Install from GitHub… writes a release pin with it, and writes the entry before back where the
+ * release fails to start.
+ */
+export function pluginEntryWriter({ configDir, harnesses, plugins, enabled, recorded }: Pick<SettingsRoutesDeps, 'configDir' | 'harnesses' | 'plugins' | 'enabled' | 'recorded'>): (id: string, entry: Record<string, unknown> | undefined) => Promise<string | null> {
+  return async (id, entry) => {
+    const file = readSettingsFile(configDir);
+
+    if (file.error !== null) return file.error;
+    if (!isPlainObject(file.value)) return 'settings.json must contain an object.';
+
+    const named = file.value['plugins'] ?? {};
+
+    if (!isPlainObject(named)) return 'plugins must be an object in settings.json.';
+
+    const { [id]: _before, ...others } = named;
+    const next = { ...file.value, plugins: entry === undefined ? others : { ...named, [id]: entry } };
+    const draft = await plugins.check(pluginEntries(next, harnesses) ?? []);
+
+    try {
+      const result = saveSettings(configDir, next, file.version, harnesses, enabled(), recorded(), draft);
+
+      return result.version === null ? result.errors.join(' ') : null;
+    } catch (error) {
+      return `settings.json was not written: ${(error as Error).message}`;
+    }
+  };
+}
+
 /** Recursive allowlist for settings keys visible and editable on linked/paired devices (`true` allows the whole subtree). */
 type AllowTree = true | { [key: string]: AllowTree };
 

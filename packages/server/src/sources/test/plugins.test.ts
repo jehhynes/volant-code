@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import type { PluginEntry } from '@volant/domain/settings/settings';
 import { MANIFEST, parseManifest, PluginRegistry, sourcePlugin } from '../plugins.js';
 import { tempHome } from '../../test/helpers.js';
+import { installsFolder, inventoryOf, writeInstall } from '../../plugins/installs.js';
 import { LINK_KINDS } from '../../test/linkKinds.js';
 
 let temp: ReturnType<typeof tempHome>;
@@ -230,6 +231,49 @@ describe('PluginRegistry', () => {
     const set = await new PluginRegistry(temp.home).use([entry]);
 
     expect(problems(set)).toEqual([['plugins.forum', 'plugins.forum: its server module dist/index.mjs is missing.']]);
+  });
+});
+
+describe('PluginRegistry with a release pin', () => {
+  const SHA = 'a'.repeat(64);
+  const pin = { repository: 'https://github.com/octo/volant-forum', repoId: 7, tag: 'v1.0.0', commit: 'c'.repeat(40), sha256: SHA };
+
+  /** Installs plugin `forum`'s release as Install and turn on leaves it, with this computer's source `chosen`; returns its folder. */
+  function installRelease(chosen: 'release' | 'development'): string {
+    const folder = join(installsFolder(temp.home, 'forum'), SHA);
+
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, MANIFEST), JSON.stringify({ id: 'forum', name: 'Forum release', version: '1.0.0', protocol: 1, server: 'server.mjs' }));
+    writeFileSync(join(folder, 'server.mjs'), sources(source('forum')));
+    writeInstall(temp.home, 'forum', { id: 'forum', source: chosen, release: { ...pin, folder: `~/.volant/plugins/forum/${SHA}`, inventory: inventoryOf(folder), listed: false, installedAt: 0 } });
+    return folder;
+  }
+
+  it('loads the release this computer installed from its digest folder, and checks its files before each import', async () => {
+    const folder = installRelease('release');
+    const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);
+    const set = await registry.use([{ id: 'forum', release: pin, options: {} }]);
+
+    expect(set.plugins[0]).toMatchObject({ folder, manifest: { name: 'Forum release' }, error: null, release: { source: 'release', installed: { tag: 'v1.0.0' }, development: false, changed: false } });
+    expect(set.all().map((one) => one.kind)).toContain('forum');
+
+    writeFileSync(join(folder, 'extra.js'), '');
+    expect(problems(await registry.resolve([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', `plugins.forum: files in ~/.volant/plugins/forum/${SHA} changed since install: extra.js added. The plugin is off.`]]);
+    // A draft's check imports nothing, so it reads no files.
+    expect((await registry.check([{ id: 'forum', release: pin, options: {} }])).errors).toEqual([]);
+  });
+
+  it("runs the source this computer chose, never the other, and says where a pinned plugin is not installed here", async () => {
+    const registry = new PluginRegistry(temp.home, undefined, BUILT_IN_PLUGINS);
+    const both = { ...writePlugin('forum', sources(source('forum'))), release: pin };
+
+    // With no install record, the development folder runs.
+    expect((await registry.use([both])).plugins[0]).toMatchObject({ folder: join(temp.home, 'plugins', 'forum'), release: { source: 'development', installed: null, development: true } });
+    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: it is not installed on this computer; settings.json pins v1.0.0 from https://github.com/octo/volant-forum.']]);
+
+    installRelease('development');
+    expect((await registry.use([both])).plugins[0]).toMatchObject({ folder: join(temp.home, 'plugins', 'forum'), release: { source: 'development', installed: { tag: 'v1.0.0' } } });
+    expect(problems(await registry.use([{ id: 'forum', release: pin, options: {} }]))).toEqual([['plugins.forum', 'plugins.forum: settings.json names no development folder for it; choose Use release.']]);
   });
 });
 

@@ -8,7 +8,7 @@ import { OLDER_SETTINGS_SHAPE, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SET
 import { pageRoute } from '../../test/appFixtures.js';
 import { PluginRegistry, pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES, DEFAULT_SETTINGS } from '../../test/harnesses.js';
-import { settingsRoutes } from '../settingsRoutes.js';
+import { pluginEntryWriter, settingsRoutes } from '../settingsRoutes.js';
 
 const ENVIRONMENT = { id: '6f0d2c4e-8a1b-4c3d-9e5f-0a1b2c3d4e5f', address: 'https://pc.tail.ts.net', copiedFrom: null };
 
@@ -281,5 +281,27 @@ describe('settingsRoutes with a draft that adds a plugin', () => {
       status: 200,
       body: { saved: true, problem: 'settings.json was saved, but it did not take effect: plugins.week-log: another plugin has kind forum.' },
     });
+  });
+});
+
+describe('pluginEntryWriter', () => {
+  it("writes a plugin's entry keeping the rest of the file, takes it out, and answers a failed write as text", async () => {
+    const configDir = mkdtempSync(join(tmpdir(), 'plugin-entry-'));
+    const write = pluginEntryWriter({ configDir, harnesses: BUILT_IN_HARNESSES, plugins: new PluginRegistry(configDir), enabled: () => new Set(), recorded: () => ({}) });
+    const file = join(configDir, 'settings.json');
+
+    try {
+      writeFileSync(file, JSON.stringify({ sessions: { concurrency: 2 }, plugins: { notes: { path: '~/notes' } } }));
+      expect(await write('week-log', { path: '~/week-log', days: 3 })).toBeNull();
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ sessions: { concurrency: 2 }, plugins: { notes: { path: '~/notes' }, 'week-log': { path: '~/week-log', days: 3 } } });
+      expect(await write('notes', undefined)).toBeNull();
+      expect(JSON.parse(readFileSync(file, 'utf8')).plugins).toEqual({ 'week-log': { path: '~/week-log', days: 3 } });
+
+      // The atomic write's temporary file cannot be made where a folder has its name.
+      mkdirSync(`${file}.tmp`);
+      expect(await write('notes', { path: '~/notes' })).toMatch(/^settings\.json was not written: /);
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
   });
 });

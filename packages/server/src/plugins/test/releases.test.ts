@@ -1,0 +1,311 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tempHome } from '../../test/helpers.js';
+import { readInstall } from '../installs.js';
+import { PluginReleases, repositoryName } from '../releases.js';
+import type { ReleaseDeps } from '../releases.js';
+import { commitOf, fakeGh, pluginRelease, releaseZip, sha256 } from './ghRelease.js';
+import type { FakeRepository } from './ghRelease.js';
+
+let temp: ReturnType<typeof tempHome>;
+
+beforeEach(() => {
+  temp = tempHome();
+});
+
+afterEach(() => {
+  temp.remove();
+});
+
+const MANIFEST = { id: 'week-log', name: 'Week log', version: '1.0.0', protocol: 1, server: 'server.mjs', routes: { summary: { scope: 'page' } } };
+const files = (version: string, extra: Record<string, string> = {}): Record<string, string> => ({
+  'volant-plugin.json': JSON.stringify({ ...MANIFEST, version }),
+  'server.mjs': `export default { create: () => ({ routes: { summary: async () => '${version}' } }) };`,
+  ...extra,
+});
+const repository = (...releases: FakeRepository['releases']): FakeRepository => ({ full: 'octo/volant-week-log', id: 812345678, description: 'Shows the last seven days of finished work.', releases });
+
+/** Releases over `repo`, with settings.json's entries in memory, an activation that answers as `failures` say, and the calls made. */
+function releasesOf(repo: FakeRepository, deps: Partial<ReleaseDeps> = {}) {
+  const entries = new Map<string, Record<string, unknown>>();
+  const exec = fakeGh([repo]);
+  const writeEntry = vi.fn(async (id: string, entry: Record<string, unknown> | undefined): Promise<string | null> => {
+    if (entry === undefined) entries.delete(id);
+    else entries.set(id, entry);
+    return null;
+  });
+  const activate = vi.fn(async () => null);
+  const failure = vi.fn((_id: string): string | null => null);
+  const releases = new PluginReleases({ home: temp.home, exec, entry: (id) => entries.get(id), writeEntry, activate, failure, now: () => 1_700_000_000_000, ...deps });
+
+  return { releases, entries, exec, writeEntry, activate, failure };
+}
+
+const installed = (id = 'week-log'): string[] => readdirSync(join(temp.home, '.volant', 'plugins', id)).sort();
+
+describe('repositoryName', () => {
+  it("reads a repository's address in the forms GitHub shows it, and refuses others", () => {
+    for (const typed of ['https://github.com/octo/volant-week-log', 'github.com/octo/volant-week-log.git', 'https://github.com/octo/volant-week-log/', ' octo/volant-week-log ']) {
+      expect(repositoryName(typed)).toBe('octo/volant-week-log');
+    }
+
+    for (const typed of ['https://gitlab.com/octo/week-log', 'octo', 'https://github.com/octo/week-log/../x', '../../etc']) {
+      expect(repositoryName(typed)).toBeNull();
+    }
+  });
+});
+
+describe('PluginReleases.inspect', () => {
+  it("stages the latest release: its pin, manifest and files' inventory, read as data with nothing run", async () => {
+    const { releases, exec } = releasesOf(repository(pluginRelease('week-log', 'v0.9.0', files('0.9.0')), pluginRelease('week-log', 'v1.0.0', files('1.0.0'))));
+    const staged = await releases.inspect('https://github.com/octo/volant-week-log');
+
+    if (!('value' in staged)) throw new Error(staged.error);
+
+    const zipBytes = releaseZip(files('1.0.0'));
+
+    expect(staged.value.pin).toEqual({ repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.0.0', commit: commitOf('v1.0.0'), sha256: sha256(zipBytes) });
+    expect([staged.value.manifest.id, staged.value.owner, staged.value.description, staged.value.installed]).toEqual(['week-log', 'octo', 'Shows the last seven days of finished work.', null]);
+    expect(staged.value.inventory).toEqual(Object.entries(files('1.0.0')).map(([path, text]) => ({ path, size: Buffer.byteLength(text), sha256: sha256(text) })).sort((a, b) => (a.path < b.path ? -1 : 1)));
+    expect(readFileSync(join(staged.value.files, 'server.mjs'), 'utf8')).toBe(files('1.0.0')['server.mjs']);
+    expect(exec.calls.map((call) => call.slice(0, 2).join(' '))).toEqual(['api repos/octo/volant-week-log', 'api repos/octo/volant-week-log/releases/latest', 'api repos/octo/volant-week-log/git/ref/tags/v1.0.0', 'release download']);
+  });
+
+  it("resolves an annotated tag to its commit, and reads a release by its tag for Reinstall", async () => {
+    const { releases } = releasesOf(repository({ ...pluginRelease('week-log', 'v0.9.0', files('0.9.0')), annotated: true }, pluginRelease('week-log', 'v1.0.0', files('1.0.0'))));
+    const staged = await releases.inspect('octo/volant-week-log', 'v0.9.0');
+
+    expect('value' in staged && staged.value.pin).toMatchObject({ tag: 'v0.9.0', commit: commitOf('v0.9.0') });
+  });
+
+  it('keeps only the last release inspected, and deletes the staging folder of one refused', async () => {
+    const repo = repository(pluginRelease('week-log', 'v1.0.0', files('1.0.0')));
+    const { releases } = releasesOf(repo);
+    const first = await releases.inspect('octo/volant-week-log');
+    const second = await releases.inspect('octo/volant-week-log');
+
+    expect('value' in first && existsSync(first.value.folder)).toBe(false);
+    expect('value' in second && existsSync(second.value.folder)).toBe(true);
+
+    repo.releases.push({ ...pluginRelease('week-log', 'v1.1.0', files('1.1.0')), assets: { ...pluginRelease('week-log', 'v1.1.0', files('1.1.0')).assets, 'checksums.txt': `${'0'.repeat(64)}  week-log-1.1.0.zip\n` } });
+    expect(await releases.inspect('octo/volant-week-log')).toEqual({ error: expect.stringContaining("week-log-1.1.0.zip's SHA-256 is") });
+    expect(readdirSync(join(temp.home, '.volant', 'staging'))).toEqual([]);
+  });
+
+  const refusals: [string, FakeRepository | null, string, string?][] = [
+    ['an address that is not GitHub', null, "Type a GitHub repository's address, such as https://github.com/octo/volant-week-log.", 'https://example.com/x'],
+    ['a repository GitHub does not show', null, 'GitHub says this repository is not found or not accessible with your gh account.'],
+    ['a repository with no release', repository(), 'octo/volant-week-log has no published release.'],
+    ['a tag not v<x.y.z>', repository({ tag: 'latest', assets: {} }), "octo/volant-week-log's release latest is not a plugin release, whose tag is v<x.y.z>."],
+    ['a release without checksums.txt', repository({ tag: 'v1.0.0', assets: { 'week-log-1.0.0.zip': releaseZip(files('1.0.0')) } }), "octo/volant-week-log's release v1.0.0 needs one <plugin ID>-1.0.0.zip and a checksums.txt among its files."],
+    ['a zip checksums.txt does not list', repository({ tag: 'v1.0.0', assets: { 'week-log-1.0.0.zip': releaseZip(files('1.0.0')), 'checksums.txt': '' } }), 'checksums.txt does not list week-log-1.0.0.zip. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
+    ['a zip that breaks the archive rules', repository(pluginRelease('week-log', 'v1.0.0', { ...files('1.0.0'), 'Server.mjs': '' })), 'week-log-1.0.0.zip breaks the plugin archive rules: server.mjs and Server.mjs are the same path on Windows and macOS. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
+    ['a plugin whose ID is not its zip\'s', repository(pluginRelease('notes', 'v1.0.0', files('1.0.0'))), 'notes-1.0.0.zip holds the plugin week-log; its file name says notes. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
+    ['a plugin of another protocol', repository(pluginRelease('week-log', 'v1.0.0', { ...files('1.0.0'), 'volant-plugin.json': JSON.stringify({ ...MANIFEST, protocol: 2 }) })), 'It is written for plugin protocol 2, and this Volant Code runs protocol 1; update Volant Code. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0'],
+  ];
+
+  for (const [name, repo, error, typed] of refusals) {
+    it(`refuses ${name}`, async () => {
+      const { releases } = releasesOf(repo ?? { full: 'other/repo', id: 1, description: null, releases: [] });
+
+      expect(await releases.inspect(typed ?? 'octo/volant-week-log')).toEqual({ error });
+    });
+  }
+
+  it('refuses a zip over the archive size limit before reading it, naming the release', async () => {
+    const big = Buffer.alloc(10 * 1024 * 1024 + 1);
+    const { releases } = releasesOf(repository({ tag: 'v1.0.0', assets: { 'week-log-1.0.0.zip': big, 'checksums.txt': `${sha256(big)}  week-log-1.0.0.zip\n` } }));
+
+    expect(await releases.inspect('octo/volant-week-log')).toEqual({ error: 'week-log-1.0.0.zip is larger than 10485760 bytes, the plugin archive limit. The release: https://github.com/octo/volant-week-log/releases/tag/v1.0.0' });
+  });
+
+  it('says to sign in to gh where it is missing or signed out, and passes on what else GitHub answers', async () => {
+    const answer = (result: Partial<Awaited<ReturnType<ReleaseDeps['exec']>>>) => releasesOf(repository(), { exec: async () => ({ code: 1, stdout: '', stderr: '', missing: false, timedOut: false, ...result }) }).releases.inspect('octo/x');
+
+    expect(await answer({ code: null, missing: true })).toEqual({ error: 'Install the GitHub CLI and run gh auth login.' });
+    expect(await answer({ code: 4, stderr: 'To get started with GitHub CLI, please run:  gh auth login' })).toEqual({ error: 'Install the GitHub CLI and run gh auth login.' });
+    expect(await answer({ stderr: 'gh: API rate limit exceeded (HTTP 403)' })).toEqual({ error: 'GitHub answered: API rate limit exceeded (HTTP 403)' });
+  });
+
+  it('refuses a plugin ID settings.json pins to another repository', async () => {
+    const { releases, entries } = releasesOf(repository(pluginRelease('week-log', 'v1.0.0', files('1.0.0'))));
+
+    entries.set('week-log', { release: { repository: 'https://github.com/someone/else', repoId: 5 } });
+    expect(await releases.inspect('octo/volant-week-log')).toEqual({ error: "settings.json's plugin week-log comes from https://github.com/someone/else; remove it before installing one of that ID from https://github.com/octo/volant-week-log." });
+  });
+
+  it('refuses to stage through a staging folder that is a link', async () => {
+    const { releases } = releasesOf(repository(pluginRelease('week-log', 'v1.0.0', files('1.0.0'))));
+    const elsewhere = join(temp.home, 'elsewhere');
+
+    mkdirSync(elsewhere);
+    mkdirSync(join(temp.home, '.volant'), { recursive: true });
+    symlinkSync(elsewhere, join(temp.home, '.volant', 'staging'), 'junction');
+    expect(await releases.inspect('octo/volant-week-log')).toEqual({ error: '~/.volant/staging is a link or a file; Volant Code installs plugins only into folders of its own.' });
+    expect(readdirSync(elsewhere)).toEqual([]);
+  });
+});
+
+describe('PluginReleases.install', () => {
+  const v1 = pluginRelease('week-log', 'v1.0.0', files('1.0.0'));
+  const v2 = pluginRelease('week-log', 'v1.1.0', files('1.1.0'));
+
+  async function staged(releases: PluginReleases, tag?: string): Promise<string> {
+    const got = await releases.inspect('octo/volant-week-log', tag);
+
+    if (!('value' in got)) throw new Error(got.error);
+    return got.value.token;
+  }
+
+  it("moves the release into its digest folder, records it, pins it in settings.json, starts it and says it is on", async () => {
+    const { releases, entries, activate } = releasesOf(repository(v1));
+
+    entries.set('week-log', { path: '~/volant-plugins/week-log', off: true, days: 3 });
+    expect(await releases.install(await staged(releases))).toEqual({ done: true, message: 'v1.0.0 is on.' });
+
+    const digest = sha256(v1.assets['week-log-1.0.0.zip']!);
+    const record = readInstall(temp.home, 'week-log');
+
+    expect(installed()).toEqual([digest, 'install.json']);
+    expect(record).toMatchObject({ id: 'week-log', source: 'release', release: { tag: 'v1.0.0', sha256: digest, folder: `~/.volant/plugins/week-log/${digest}`, listed: false, inventory: expect.arrayContaining([expect.objectContaining({ path: 'server.mjs' })]) } });
+    // Install and turn on keeps the development folder and the plugin's keys, and turns it on.
+    expect(entries.get('week-log')).toEqual({ path: '~/volant-plugins/week-log', days: 3, release: { repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.0.0', commit: commitOf('v1.0.0'), sha256: digest } });
+    expect(activate).toHaveBeenCalledTimes(1);
+    expect(readdirSync(join(temp.home, '.volant', 'staging'))).toEqual([]);
+  });
+
+  it('deletes the previous release once the new one is on', async () => {
+    const repo = repository(v1);
+    const { releases } = releasesOf(repo);
+
+    await releases.install(await staged(releases));
+    repo.releases.push(v2);
+    expect((await releases.inspect('octo/volant-week-log')) as unknown).toMatchObject({ value: { installed: 'v1.0.0' } });
+    expect(await releases.install(await staged(releases))).toEqual({ done: true, message: 'v1.1.0 is on.' });
+    expect(installed()).toEqual([sha256(v2.assets['week-log-1.1.0.zip']!), 'install.json']);
+  });
+
+  it('restores the previous release where the new one fails to start, and says it runs again', async () => {
+    const repo = repository(v1);
+    const { releases, entries, failure } = releasesOf(repo);
+
+    await releases.install(await staged(releases));
+    const before = entries.get('week-log');
+
+    repo.releases.push(v2);
+    failure.mockReturnValueOnce('its create failed: no database');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'v1.1.0 failed to start: Its create failed: no database. v1.0.0 was restored and is running.' });
+    expect(entries.get('week-log')).toEqual(before);
+    expect(readInstall(temp.home, 'week-log')).toMatchObject({ release: { tag: 'v1.0.0' } });
+    expect(installed()).toEqual([sha256(v1.assets['week-log-1.0.0.zip']!), 'install.json']);
+  });
+
+  it('says the previous release failed to restart and the plugin is off where both fail', async () => {
+    const repo = repository(v1);
+    const { releases, failure } = releasesOf(repo);
+
+    await releases.install(await staged(releases));
+    repo.releases.push(v2);
+    failure.mockReturnValueOnce('its create failed: no database').mockReturnValueOnce('its create failed: port in use');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'v1.1.0 failed to start: Its create failed: no database. v1.0.0 failed to restart: Its create failed: port in use. The plugin is off.' });
+  });
+
+  it('takes a first install that fails to start out of settings.json, and restores a development folder that ran before', async () => {
+    const { releases, entries, failure } = releasesOf(repository(v1));
+
+    failure.mockReturnValueOnce('its server module could not be loaded: SyntaxError');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'v1.0.0 failed to start: Its server module could not be loaded: SyntaxError. It was taken out of settings.json, and nothing was installed.' });
+    expect([entries.has('week-log'), readInstall(temp.home, 'week-log')]).toEqual([false, null]);
+
+    entries.set('week-log', { path: '~/volant-plugins/week-log' });
+    failure.mockReturnValueOnce('its create failed: no database');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'v1.0.0 failed to start: Its create failed: no database. The development folder was restored and is running.' });
+    expect(entries.get('week-log')).toEqual({ path: '~/volant-plugins/week-log' });
+  });
+
+  it('says the version before was restored and is off where it was off', async () => {
+    const repo = repository(v1);
+    const { releases, entries, failure } = releasesOf(repo);
+
+    await releases.install(await staged(releases));
+    entries.set('week-log', { ...entries.get('week-log'), off: true });
+    repo.releases.push(v2);
+    failure.mockReturnValueOnce('its create failed: no database').mockReturnValueOnce('The Week log plugin is off.');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: 'v1.1.0 failed to start: Its create failed: no database. v1.0.0 was restored, and the plugin is off, as it was.' });
+    expect(entries.get('week-log')).toMatchObject({ off: true });
+  });
+
+  it('keeps the new folder where its record could not be written back, since the record still names it', async () => {
+    const repo = repository(v1);
+    const { releases, writeEntry } = releasesOf(repo);
+    const recordFile = join(temp.home, '.volant', 'plugins', 'week-log', 'install.json');
+
+    // The pin's write fails, and so does the record's write back, where install.json is a folder.
+    writeEntry.mockImplementationOnce(async () => {
+      rmSync(recordFile);
+      mkdirSync(join(recordFile, 'x'), { recursive: true });
+      return 'settings.json changed on disk.';
+    });
+
+    const message = await releases.install(await staged(releases));
+
+    expect(message).toMatchObject({ done: false, message: expect.stringContaining("This computer's record was not restored") });
+    expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log', sha256(v1.assets['week-log-1.0.0.zip']!)))).toBe(true);
+  });
+
+  it("says which write failed and what each copy says: the pin, or the restore", async () => {
+    const repo = repository(v1);
+    const { releases, writeEntry, failure } = releasesOf(repo);
+
+    writeEntry.mockResolvedValueOnce('settings.json changed on disk.');
+    expect(await releases.install(await staged(releases))).toEqual({ done: false, message: "The settings pin was not saved: settings.json changed on disk. This computer's record names no release again." });
+    expect(readInstall(temp.home, 'week-log')).toBeNull();
+
+    failure.mockReturnValueOnce('its create failed: no database');
+    writeEntry.mockResolvedValueOnce(null).mockResolvedValueOnce('settings.json is not valid JSON.');
+    expect(await releases.install(await staged(releases))).toEqual({
+      done: false,
+      message: 'v1.0.0 failed to start: Its create failed: no database. It was not restored: settings.json was not written back (settings.json is not valid JSON.). Install it again, or remove it.',
+    });
+  });
+
+  it('refuses a token it did not stage, and files changed after inspection', async () => {
+    const { releases, entries } = releasesOf(repository(v1));
+
+    expect(await releases.install('other')).toEqual({ refused: 'Inspect the release again; Volant Code keeps only the release it inspected last.' });
+
+    const got = await releases.inspect('octo/volant-week-log');
+
+    if (!('value' in got)) throw new Error(got.error);
+    writeFileSync(join(got.value.files, 'server.mjs'), 'export default {};');
+    writeFileSync(join(got.value.files, 'extra.js'), '');
+    expect(await releases.install(got.value.token)).toEqual({ done: false, message: 'The installed files differ from the inspected ones: server.mjs changed, extra.js added. Nothing was installed.' });
+    expect([entries.has('week-log'), readInstall(temp.home, 'week-log')]).toEqual([false, null]);
+  });
+
+  it('reinstalls into a fresh folder, setting the damaged one aside and deleting it once the fresh one is on', async () => {
+    const { releases } = releasesOf(repository(v1));
+
+    await releases.install(await staged(releases));
+
+    const digest = sha256(v1.assets['week-log-1.0.0.zip']!);
+
+    writeFileSync(join(temp.home, '.volant', 'plugins', 'week-log', digest, 'server.mjs'), 'damaged');
+    expect(await releases.install(await staged(releases, 'v1.0.0'))).toEqual({ done: true, message: 'v1.0.0 is on.' });
+    expect(installed()).toEqual([digest, 'install.json']);
+    expect(readFileSync(join(temp.home, '.volant', 'plugins', 'week-log', digest, 'server.mjs'), 'utf8')).toBe(files('1.0.0')['server.mjs']);
+  });
+
+  it('switches the source this computer runs, only once the release is installed and to a development folder settings.json names', async () => {
+    const { releases, activate, entries } = releasesOf(repository(v1));
+
+    expect(await releases.use('week-log', 'development')).toBe('Install its release on this computer first.');
+    await releases.install(await staged(releases));
+    expect(await releases.use('week-log', 'development')).toBe('settings.json names no development folder for it.');
+    entries.set('week-log', { ...entries.get('week-log'), path: '~/volant-plugins/week-log' });
+    expect(await releases.use('week-log', 'development')).toBeNull();
+    expect(readInstall(temp.home, 'week-log')).toMatchObject({ source: 'development' });
+    expect(activate).toHaveBeenCalledTimes(2);
+  });
+});

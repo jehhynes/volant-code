@@ -25,7 +25,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && node -e \"require('node:fs').cpSync('src/plugins/archive.mjs', 'dist/plugins/archive.mjs')\"",
     "watch": "tsc -b -w",
     "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "test": "vitest run --coverage",

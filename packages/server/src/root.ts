@@ -121,13 +121,16 @@ import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
 import { harnessRoots, sessionOpsOf, sessionResumes } from './sessions/sessionOps.js';
 import { ConfigService } from './settings/configService.js';
-import { autoStartSetter, settingsRoutes } from './settings/settingsRoutes.js';
+import { readSettingsFile } from './settings/config.js';
+import { autoStartSetter, pluginEntryWriter, settingsRoutes } from './settings/settingsRoutes.js';
 import { seedModel } from './settings/modelSeed.js';
 import type { HarnessModels } from '@volant/shared/models';
 import { projectPreflight } from './settings/preflight.js';
 import { PluginRegistry } from './sources/plugins.js';
 import { PluginHost } from './plugins/pluginHost.js';
-import { pluginInfos, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
+import { pluginFailure, pluginInfos, pluginRoutes, pluginSlots, pluginWorkItems } from './plugins/pluginRoutes.js';
+import { PluginReleases } from './plugins/releases.js';
+import { pruneInstalls } from './plugins/installs.js';
 import { findBash } from './sources/bash.js';
 import { SourcesService } from './sources/service.js';
 import { TriageRunner } from './triage/triageRunner.js';
@@ -810,12 +813,34 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
   // The plugins' server code, made again as their keys change; each stream's `hello` lists their slots.
   const pluginHost = new PluginHost({ log, workItems: (projects) => pluginWorkItems(views().snapshot, projects) });
   // Settings › Plugins' Save and Reload answer once the plugins the file names are imported and running.
+  // settings.json's `plugins` as the file holds it, so an entry the parser leaves out for a typo is not taken for a removal.
+  const pluginsNamed = (): unknown => {
+    const value = readSettingsFile(configDir).value;
+
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value['plugins'] : undefined;
+  };
+  // A release whose pin a save took out goes from this computer.
   const activatePlugins = async (rebuilt = false): Promise<string | null> => {
     const refused = await config.reloadNow(rebuilt);
 
     await pluginHost.sync(plugins.current);
+    if (refused === null) pruneInstalls(options.home, pluginsNamed());
     return refused;
   };
+  const pluginEntry = (id: string): Record<string, unknown> | undefined => {
+    const named = (pluginsNamed() as Record<string, unknown> | undefined)?.[id];
+
+    return typeof named === 'object' && named !== null && !Array.isArray(named) ? (named as Record<string, unknown>) : undefined;
+  };
+  const releases = new PluginReleases({
+    home: options.home,
+    exec,
+    entry: pluginEntry,
+    writeEntry: pluginEntryWriter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }),
+    activate: () => activatePlugins(),
+    failure: (id) => pluginFailure(plugins.current, pluginHost, id),
+    now,
+  });
 
   // Each page hears of the plugins once they are made again, so a plugin added, removed or fixed shows without a reload.
   config.onReload(() => void pluginHost.sync(plugins.current).then(() => pageEvents.pages().forEach((key) => pageEvents.notify(key, PLUGINS, { plugins: pluginSlots(plugins.current, pluginHost) }))));
@@ -890,7 +915,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       activate: () => activatePlugins(),
     }),
     ...themeRoutes(appearance, () => pageSettings.fileChanged(), () => findVsCodeThemes(homedir(), process.env)),
-    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true) }),
+    ...pluginRoutes({ plugins: () => plugins.current, host: pluginHost, projectsOf: (key) => scopes.projectsOf(key), home: options.home, reload: () => activatePlugins(true), releases }),
     ...listHeaderRoutes({ sources, setAutoStart: autoStartSetter({ configDir, harnesses, plugins, enabled: () => sources.enabled(), recorded }), notices, doneSearch: new DoneSearch(registered.all(), linkKinds, workActions), store, views, snapshotInputs: () => services.snapshotInputs(), windows, pageList: () => rowsOf(listNow(), firstProject()), projectsOf: (key) => scopes.projectsOf(key), sourcesChanged: () => pageSettings.fileChanged(), noticesChanged: () => listStream.changed() }),
     ...harnessListRoutes(registered, () => config.current(), services.detection),
     ...harnessStatusRoutes(services.detection),

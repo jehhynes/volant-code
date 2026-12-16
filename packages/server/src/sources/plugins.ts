@@ -7,13 +7,15 @@ import type { Issue } from '@volant/shared/settings/issue';
 import type { Result, Schema } from '@volant/shared/routes/schema';
 import type { Source, SourceOptionsIssue, SourceOptionsParse, SourcePlugin } from '@volant/domain/contract/source';
 import { PLUGIN_ID, PLUGIN_RESERVED_KEYS } from '@volant/domain/settings/settings';
-import type { PluginEntry, SourceSettings } from '@volant/domain/settings/settings';
+import type { PluginEntry, ReleasePin, SourceSettings } from '@volant/domain/settings/settings';
 import { PLUGIN_PROTOCOL } from '@volant/domain/contract/plugin';
 import type { PluginManifest, PluginModule } from '@volant/domain/contract/plugin';
 import type { Field } from '@volant/shared/settings/field';
 import { SOURCE_FIELDS } from '@volant/domain/settings/sections';
 import { linksIn } from '@volant/domain/links/linkKinds';
 import type { LinkKinds } from '@volant/domain/links/linkKinds';
+import { installsFolder, inventoryChanges, readInstall, shownFolder } from '../plugins/installs.js';
+import type { InstallRecord } from '../plugins/installs.js';
 const KIND = /^[a-z0-9][a-z0-9-]*$/;
 
 /** A source kind a plugin's module adds. */
@@ -140,6 +142,17 @@ export interface LoadedPlugin {
   readonly waits?: string;
   /** What its manifest holds that this Volant Code does not read. */
   readonly warnings?: readonly string[];
+  /** For a plugin settings.json pins to a release, what runs on this computer ({@link ReleaseState}). */
+  readonly release?: ReleaseState;
+}
+
+/** A pinned plugin on this computer: the pin, the release installed here or null, which source runs, whether it has a development folder too, and whether its files changed since install. */
+export interface ReleaseState {
+  readonly pin: ReleasePin;
+  readonly installed: InstallRecord['release'] | null;
+  readonly source: 'release' | 'development';
+  readonly development: boolean;
+  readonly changed: boolean;
 }
 
 /** The plugins one settings file names, the source kinds the built-ins and they add, and each plugin's problems, at its own path. */
@@ -422,20 +435,61 @@ export class PluginRegistry {
     return pluginSet(loaded, this.initial, issues);
   }
 
+  /**
+   * Where plugin `entry` loads from on this computer: its development folder, or with a release pin, the source its install record chose, the
+   * release's folder only once its files match the record's inventory (checked with `check`, before an import); or why it does not load.
+   */
+  private where(entry: PluginEntry, check: boolean): { folder: string; shown: string; release?: ReleaseState } | { error: string; release?: ReleaseState } {
+    const development = entry.path === undefined ? null : { folder: join(this.home, entry.path.slice(1)), shown: entry.path };
+
+    if (entry.release === undefined) {
+      return development!;
+    }
+
+    const record = readInstall(this.home, entry.id);
+
+    if (record !== null && 'error' in record) {
+      return record;
+    }
+
+    const source = record?.source ?? (development === null ? 'release' : 'development');
+    const changes = record !== null && source === 'release' && check ? inventoryChanges(join(installsFolder(this.home, entry.id), record.release.sha256), record.release.inventory) : null;
+    const release: ReleaseState = { pin: entry.release, installed: record?.release ?? null, source, development: development !== null, changed: changes !== null };
+
+    if (source === 'development') {
+      return development === null ? { error: 'settings.json names no development folder for it; choose Use release.', release } : { ...development, release };
+    }
+
+    if (record === null) {
+      return { error: `it is not installed on this computer; settings.json pins ${entry.release.tag} from ${entry.release.repository}.`, release };
+    }
+
+    const shown = shownFolder(entry.id, record.release.sha256);
+
+    return changes !== null ? { error: `files in ${shown} changed since install: ${changes}. The plugin is off.`, release } : { folder: join(installsFolder(this.home, entry.id), record.release.sha256), shown, release };
+  }
+
   private async load(entry: PluginEntry, imports: 'none' | 'new' | 'rebuilt'): Promise<LoadedPlugin> {
-    const folder = join(this.home, entry.path.slice(1));
-    const failed = (error: string, manifest: PluginManifest | null = null): LoadedPlugin => ({ id: entry.id, folder, manifest, module: null, settings: null, error });
-    const read = readManifest(folder, entry.path);
+    const where = this.where(entry, imports !== 'none');
+    const release = where.release === undefined ? {} : { release: where.release };
+
+    if ('error' in where) {
+      return { id: entry.id, folder: '', manifest: null, module: null, settings: null, error: where.error, ...release };
+    }
+
+    const { folder, shown } = where;
+    const failed = (error: string, manifest: PluginManifest | null = null): LoadedPlugin => ({ id: entry.id, folder, manifest, module: null, settings: null, error, ...release });
+    const read = readManifest(folder, shown);
 
     if ('error' in read) {
       return failed(read.error);
     }
 
     const { manifest, warnings } = read;
-    const plugin = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings };
+    const plugin = { id: entry.id, folder, manifest, module: null, settings: null, error: null, warnings, ...release };
 
     if (manifest.id !== entry.id) {
-      return failed(`the plugin at ${entry.path} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
+      return failed(`the plugin at ${shown} has the id ${manifest.id}; name it ${manifest.id} under plugins.`, manifest);
     }
 
     if (entry.off === true) {

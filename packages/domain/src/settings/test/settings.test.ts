@@ -120,12 +120,16 @@ describe('parseSettings', () => {
     });
   });
 
-  it("reads off, keeps release out of a plugin's own keys, and warns of an off that is not true or false", () => {
-    const result = parseSettings(JSON.stringify({ plugins: { forum: { path: '~/plugins/forum', off: true, release: { tag: 'v1.0.0' }, board: 7 }, desk: { path: '~/plugins/desk', off: false }, notes: { path: '~/plugins/notes', off: 'yes' } } }), HARNESSES);
+  it("reads off and a release pin, keeps them out of a plugin's own keys, and warns of an off or a pin it cannot read", () => {
+    const release = { repository: 'https://github.com/octo/volant-forum', repoId: 7, tag: 'v1.0.0', commit: 'c'.repeat(40), sha256: 'a'.repeat(64) };
+    const result = parseSettings(
+      JSON.stringify({ plugins: { forum: { path: '~/plugins/forum', off: true, release, board: 7 }, desk: { path: '~/plugins/desk', off: false }, notes: { path: '~/plugins/notes', off: 'yes' }, pinned: { release }, torn: { release: { ...release, sha256: 'x' } } } }),
+      HARNESSES,
+    );
 
     expect('settings' in result ? [result.settings.plugins, result.warnings.map((issue) => issue.message)] : result).toEqual([
-      [{ id: 'forum', path: '~/plugins/forum', off: true, options: { board: 7 } }, { id: 'desk', path: '~/plugins/desk', options: {} }],
-      ['plugins.notes.off must be true or false.'],
+      [{ id: 'forum', path: '~/plugins/forum', release, off: true, options: { board: 7 } }, { id: 'desk', path: '~/plugins/desk', options: {} }, { id: 'pinned', release, options: {} }],
+      ['plugins.notes.off must be true or false.', 'plugins.torn.release must be { repository, repoId, tag, commit, sha256 } as Volant Code wrote it; install the plugin again.'],
     ]);
   });
 

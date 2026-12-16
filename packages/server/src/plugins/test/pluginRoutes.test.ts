@@ -1,10 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
-import { PLUGIN_RELOAD } from '@volant/shared/routes/settingsRoutes';
-import { closers, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
+import { PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE, SETTINGS_READ, SETTINGS_SAVE } from '@volant/shared/routes/settingsRoutes';
+import { closers, noCli, routeOf, start, temp, useAppHome, writeSettings } from '../../test/appFixtures.js';
+import { fakeGh, pluginRelease } from './ghRelease.js';
 import { inspectFolder, linkFolder, pluginWorkItems } from '../pluginRoutes.js';
 
 useAppHome();
@@ -149,4 +150,59 @@ it('links ~/volant-plugins/<id> to a folder outside the home folder, keeps a lin
   rmSync(join(home, 'volant-plugins', 'week-log'), { recursive: true, force: true });
   mkdirSync(join(home, 'volant-plugins', 'week-log'));
   expect(inspectFolder(home, outside)).toEqual({ error: '~/volant-plugins/week-log is another folder. Move or rename it, or add the plugin from there.' });
+});
+
+/** Week log's fixture files as its release zip holds them, with `server` in place of its server module. */
+function weekLogFiles(server?: string): Record<string, string> {
+  const fixture = join(import.meta.dirname, 'fixtures', 'week-log');
+  const read = (path: string): string => readFileSync(join(fixture, path), 'utf8');
+
+  return { 'volant-plugin.json': read('volant-plugin.json'), 'server.mjs': server ?? read('server.mjs'), 'ui/app.html': read('ui/app.html') };
+}
+
+it('installs Week log from a GitHub release and turns it on, restores it where an update fails to start, and deletes it once a save drops its pin', async () => {
+  const repo = { full: 'octo/volant-week-log', id: 812345678, description: 'Shows done work.', releases: [pluginRelease('week-log', 'v1.0.0', weekLogFiles())] };
+
+  writeSettings({});
+
+  const app = await start(undefined, fakeGh([repo], noCli));
+  const key = app.page!.opened();
+  const post = (path: string, body: unknown) => routeOf(app, path)(body, { key, remote: false });
+  const install = async (): Promise<unknown> => {
+    const inspected = (await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'https://github.com/octo/volant-week-log' })) as { body: { token: string } };
+
+    return post(PLUGIN_RELEASE_INSTALL.path, { token: inspected.body.token });
+  };
+  const summary = () => post(PLUGIN_CALL.path, { plugin: 'week-log', route: 'summary', input: {} });
+
+  expect(await post(PLUGIN_RELEASE_INSPECT.path, { repository: 'octo/volant-week-log' })).toMatchObject({
+    status: 200,
+    body: { plugin: { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['Server module server.mjs', 'App', 'Routes: summary'] }, protocol: 1, owner: 'octo', description: 'Shows done work.', tag: 'v1.0.0', installed: null },
+  });
+  expect(await install()).toEqual({ status: 200, body: { done: true, message: 'v1.0.0 is on.' } });
+  expect(await post(SETTINGS_READ.path, {})).toMatchObject({ body: { plugins: [{ id: 'week-log', problem: null, release: { tag: 'v1.0.0', installed: true, source: 'release', development: false, changed: false } }] } });
+  expect(JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8')).plugins['week-log'].release).toMatchObject({ repository: 'https://github.com/octo/volant-week-log', repoId: 812345678, tag: 'v1.0.0' });
+  expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
+
+  repo.releases.push(pluginRelease('week-log', 'v1.1.0', weekLogFiles("export default { create() { throw new Error('boom'); } };")));
+  expect(await install()).toMatchObject({ status: 200, body: { done: false, message: 'v1.1.0 failed to start: Its create failed: boom. v1.0.0 was restored and is running.' } });
+  expect(await summary()).toEqual({ status: 200, body: { value: { days: 7, items: [] } } });
+  // Without a development folder there is no other source to use.
+  expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'development' })).toMatchObject({ status: 200, body: { problem: 'settings.json names no development folder for it.' } });
+  expect(await post(PLUGIN_SOURCE.path, { id: 'week-log', source: 'release' })).toMatchObject({ status: 200, body: { problem: null } });
+
+  // An entry the parser leaves out for a malformed pin is not a removal, so its install stays.
+  const pinned = JSON.parse(readFileSync(join(temp.home, '.volant', 'settings.json'), 'utf8'));
+
+  writeFileSync(join(temp.home, '.volant', 'settings.json'), JSON.stringify({ ...pinned, plugins: { 'week-log': { release: { ...pinned.plugins['week-log'].release, sha256: 'typo' } } } }));
+  await post(PLUGIN_RELOAD.path, {});
+  expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log', 'install.json'))).toBe(true);
+  writeFileSync(join(temp.home, '.volant', 'settings.json'), JSON.stringify(pinned));
+  await post(PLUGIN_RELOAD.path, {});
+
+  const read = (await post(SETTINGS_READ.path, {})) as { body: { settings: { value: Record<string, unknown>; version: string }; configDir: string } };
+  const { plugins: _plugins, ...rest } = read.body.settings.value;
+
+  expect(await post(SETTINGS_SAVE.path, { value: rest, version: read.body.settings.version, configDir: read.body.configDir })).toMatchObject({ status: 200 });
+  expect(existsSync(join(temp.home, '.volant', 'plugins', 'week-log'))).toBe(false);
 });

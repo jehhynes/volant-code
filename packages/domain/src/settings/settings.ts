@@ -194,10 +194,23 @@ export function absolutePath(path: string): boolean {
   return /^([A-Za-z]:[\\/]|[\\/])/.test(path);
 }
 
-/** A plugin settings.json names under `plugins`: its ID, its folder, starting with `~`, whether it is off, and its own keys. */
+/** The GitHub release a plugin's `release` pins: its repository's URL and numeric ID, the tag, the tag's commit and the zip's SHA-256. */
+export interface ReleasePin {
+  repository: string;
+  repoId: number;
+  tag: string;
+  commit: string;
+  sha256: string;
+}
+
+/**
+ * A plugin settings.json names under `plugins`: its ID, its development folder starting with `~`, its release pin, or both, whether it is off,
+ * and its own keys.
+ */
 export interface PluginEntry {
   id: string;
-  path: string;
+  path?: string;
+  release?: ReleasePin;
   /** Turned off in Settings › Plugins: its manifest is read, and nothing of it loads. */
   off?: true;
   options: Record<string, unknown>;
@@ -1021,12 +1034,30 @@ function parseExplorerFolders(read: Reader, value: unknown, path: string): strin
 /** A plugin's ID: lowercase letters, digits and hyphens. */
 export const PLUGIN_ID = /^[a-z0-9][a-z0-9-]*$/;
 
-/** The keys under `plugins.<id>` that Volant Code reads, which no plugin's own field may take; `release` is kept for release pins. */
+/** The keys under `plugins.<id>` that Volant Code reads, which no plugin's own field may take. */
 export const PLUGIN_RESERVED_KEYS: readonly string[] = ['path', 'off', 'release'];
 
+/** Whether `value` is a release pin as settings.json holds one. */
+function isReleasePin(value: unknown): value is ReleasePin {
+  return (
+    isObject(value) &&
+    typeof value['repository'] === 'string' &&
+    /^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(value['repository']) &&
+    Number.isSafeInteger(value['repoId']) &&
+    (value['repoId'] as number) > 0 &&
+    typeof value['tag'] === 'string' &&
+    value['tag'] !== '' &&
+    typeof value['commit'] === 'string' &&
+    /^[0-9a-f]{40}$/.test(value['commit']) &&
+    typeof value['sha256'] === 'string' &&
+    /^[0-9a-f]{64}$/.test(value['sha256'])
+  );
+}
+
 /**
- * `plugins`: a map of plugin IDs to `{ path, off?, ...its own keys }`, `path` a folder starting with `~`, since several computers share the file. A
- * plugin's problem warns on that plugin and leaves it out, never rejecting the file; so does the list of module paths of earlier builds.
+ * `plugins`: a map of plugin IDs to `{ path?, release?, off?, ...its own keys }`, `path` a folder starting with `~`, since several computers share
+ * the file, and `release` the GitHub release it is pinned to. A plugin's problem warns on that plugin and leaves it out, never rejecting the
+ * file; so does the list of module paths of earlier builds.
  */
 function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
   if (value === undefined) {
@@ -1052,9 +1083,15 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
     }
 
     const folder = isObject(entry) ? entry['path'] : undefined;
+    const release = isObject(entry) ? entry['release'] : undefined;
 
-    if (typeof folder !== 'string' || !/^~([\\/]|$)/.test(folder)) {
+    if ((folder !== undefined || release === undefined) && (typeof folder !== 'string' || !/^~([\\/]|$)/.test(folder))) {
       read.warn(`${path}.path`, `${path}.path must be the plugin's folder under your home folder, starting with ~, as "~/volant-plugins/${id}".`);
+      return [];
+    }
+
+    if (release !== undefined && !isReleasePin(release)) {
+      read.warn(`${path}.release`, `${path}.release must be { repository, repoId, tag, commit, sha256 } as Volant Code wrote it; install the plugin again.`);
       return [];
     }
 
@@ -1065,7 +1102,7 @@ function parsePlugins(read: Reader, value: unknown): PluginEntry[] {
       return [];
     }
 
-    return [{ id, path: folder, ...(off === true ? { off } : {}), options }];
+    return [{ id, ...(typeof folder === 'string' ? { path: folder } : {}), ...(release === undefined ? {} : { release: release as ReleasePin }), ...(off === true ? { off } : {}), options }];
   });
 }
 

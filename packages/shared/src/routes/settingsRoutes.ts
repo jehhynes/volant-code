@@ -73,6 +73,22 @@ export interface PluginInfo {
   adds: readonly string[];
   problem: string | null;
   fields: readonly Field[];
+  /** For a plugin settings.json pins to a GitHub release, that release and what this computer runs. */
+  release?: PluginRelease;
+}
+
+/** A plugin's release: the one installed on this computer, else the pin's; whether it is installed, which source runs, and whether its files changed. */
+export interface PluginRelease {
+  repository: string;
+  tag: string;
+  commit: string;
+  sha256: string;
+  installed: boolean;
+  source: 'release' | 'development';
+  /** settings.json names a development folder too, so the plugin's page offers to switch. */
+  development: boolean;
+  /** Its files changed since install, so it is off and its page offers Reinstall. */
+  changed: boolean;
 }
 
 /** Every error and warning of a draft, each at its settings path. */
@@ -129,10 +145,15 @@ const pluginInfos = (value: unknown): PluginInfo[] =>
   Array.isArray(value)
     ? value.flatMap((entry) =>
         isObject(entry) && typeof entry['id'] === 'string' && typeof entry['name'] === 'string'
-          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']) }]
+          ? [{ id: entry['id'], name: entry['name'], version: text(entry['version']) ?? '', off: entry['off'] === true, adds: strings(entry['adds']), problem: text(entry['problem']), fields: drawnFields(entry['fields']), ...pluginRelease(entry['release']) }]
           : [],
       )
     : [];
+
+const pluginRelease = (value: unknown): { release?: PluginRelease } =>
+  isObject(value) && ['repository', 'tag', 'commit', 'sha256'].every((key) => typeof value[key] === 'string') && (value['source'] === 'release' || value['source'] === 'development')
+    ? { release: { repository: String(value['repository']), tag: String(value['tag']), commit: String(value['commit']), sha256: String(value['sha256']), installed: value['installed'] === true, source: value['source'], development: value['development'] === true, changed: value['changed'] === true } }
+    : {};
 
 function drawnFields(value: unknown): Field[] {
   return Array.isArray(value) ? value.filter((field): field is Field => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && DRAWN_TYPES.includes(String(field['type']))) : [];
@@ -340,6 +361,69 @@ export const PLUGIN_RELOAD: Route<Record<string, never>, { plugins: PluginInfo[]
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}plugin-reload`,
   input: { parse: () => ({ value: {} }) },
+  response: object('Expected {plugins, problem}.', (body) => (Array.isArray(body['plugins']) && (body['problem'] === null || typeof body['problem'] === 'string') ? { plugins: pluginInfos(body['plugins']), problem: body['problem'] } : null)),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
+};
+
+/** A GitHub release staged for Install and turn on's confirm: the plugin as its manifest declares it, where it comes from, and the tag this computer runs now. */
+export interface ReleaseInspection {
+  /** Names the staged copy that Install and turn on installs. */
+  token: string;
+  plugin: PluginInfo;
+  protocol: number;
+  owner: string;
+  description: string | null;
+  repository: string;
+  tag: string;
+  commit: string;
+  sha256: string;
+  installed: string | null;
+}
+
+/** Downloading a release and unpacking it under the archive rules can take a while. */
+const RELEASE_MS = 180_000;
+
+/**
+ * Install from GitHub…'s look at a repository's latest release, or its release `tag`, with the operator's gh: downloaded into a new staging
+ * folder, checked against its checksums, extracted under the archive rules and read as data, with nothing run; 409 with why it is refused.
+ */
+export const PLUGIN_RELEASE_INSPECT: Route<{ repository: string; tag?: string }, ReleaseInspection> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-release-inspect`,
+  input: object('Expected {repository, tag?}.', (body) =>
+    typeof body['repository'] === 'string' && (body['tag'] === undefined || typeof body['tag'] === 'string') ? { repository: body['repository'], ...(typeof body['tag'] === 'string' ? { tag: body['tag'] } : {}) } : null,
+  ),
+  response: object('Expected a release inspection.', (body) => {
+    const [plugin] = pluginInfos([body['plugin']]);
+    const texts = ['token', 'owner', 'repository', 'tag', 'commit', 'sha256'].map((key) => text(body[key]));
+
+    return plugin === undefined || texts.includes(null) || typeof body['protocol'] !== 'number'
+      ? null
+      : { token: texts[0]!, plugin, protocol: body['protocol'], owner: texts[1]!, description: text(body['description']), repository: texts[2]!, tag: texts[3]!, commit: texts[4]!, sha256: texts[5]!, installed: text(body['installed']) };
+  }),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: RELEASE_MS,
+};
+
+/**
+ * Install and turn on: installs the release the inspection `token` names and starts it, restoring the version before where it fails to start;
+ * whether it runs, and what happened in words. 409 where the inspection is gone.
+ */
+export const PLUGIN_RELEASE_INSTALL: Route<{ token: string }, { done: boolean; message: string }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-release-install`,
+  input: object('Expected {token}.', (body) => (typeof body['token'] === 'string' ? { token: body['token'] } : null)),
+  response: object('Expected {done, message}.', (body) => (typeof body['done'] === 'boolean' && typeof body['message'] === 'string' ? { done: body['done'], message: body['message'] } : null)),
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: RELEASE_MS,
+};
+
+/** Use development folder or Use release: records the source this computer runs plugin `id` from and starts it; the plugins, and why it does not run, or null. */
+export const PLUGIN_SOURCE: Route<{ id: string; source: 'release' | 'development' }, { plugins: PluginInfo[]; problem: string | null }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}plugin-source`,
+  input: object('Expected {id, source}.', (body) => (typeof body['id'] === 'string' && (body['source'] === 'release' || body['source'] === 'development') ? { id: body['id'], source: body['source'] } : null)),
   response: object('Expected {plugins, problem}.', (body) => (Array.isArray(body['plugins']) && (body['problem'] === null || typeof body['problem'] === 'string') ? { plugins: pluginInfos(body['plugins']), problem: body['problem'] } : null)),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,

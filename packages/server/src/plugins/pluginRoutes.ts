@@ -1,13 +1,13 @@
 // The plugins' page routes: their frames' files and the calls their frames relay; what `hello` says of them; what Settings › Plugins
-// lists of each; and Add plugin…'s look at a folder, its link, and Reload.
+// lists of each; Add plugin…'s look at a folder, its link, and Reload; and Install from GitHub…, Reinstall and the choice of source.
 import { lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domain/contract/plugin';
 import { PLUGIN_ID } from '@volant/domain/settings/settings';
 import { groupOf } from '@volant/domain/list/group';
 import { shownTitle } from '@volant/domain/model';
-import { PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELOAD } from '@volant/shared/routes/settingsRoutes';
-import type { PluginInfo } from '@volant/shared/routes/settingsRoutes';
+import { PLUGIN_INSPECT, PLUGIN_LINK, PLUGIN_RELEASE_INSPECT, PLUGIN_RELEASE_INSTALL, PLUGIN_RELOAD, PLUGIN_SOURCE } from '@volant/shared/routes/settingsRoutes';
+import type { PluginInfo, PluginRelease } from '@volant/shared/routes/settingsRoutes';
 import { FRAME_FILES, PLUGIN_CALL, PLUGIN_FILE } from '@volant/shared/routes/pluginRoutes';
 import type { PluginSlots } from '@volant/shared/routes/pluginRoutes';
 import { artifactMime } from '../files/artifactFiles.js';
@@ -16,9 +16,10 @@ import { handlePageArtifact, handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler } from '../routes/routeHandler.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { readManifest } from '../sources/plugins.js';
-import type { PluginSet } from '../sources/plugins.js';
+import type { LoadedPlugin, PluginSet } from '../sources/plugins.js';
 import { BASE_CSS, UI_JS } from './frameAssets.js';
 import type { PluginHost } from './pluginHost.js';
+import type { PluginReleases } from './releases.js';
 
 /** The largest file a frame loads from a plugin's `ui` folder. */
 const FRAME_FILE_MAX = 20 * 1024 * 1024;
@@ -82,6 +83,18 @@ export function pluginSlots(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
   });
 }
 
+/** Why plugin `id` does not run once settings are in force: it failed to load, waits, its keys do not check, or its `create` failed; or null. */
+export function pluginFailure(set: PluginSet, host: Pick<PluginHost, 'error'>, id: string): string | null {
+  const plugin = set.plugins.find((one) => one.id === id);
+
+  if (plugin === undefined) return 'settings.json does not name it.';
+  if (plugin.error !== null) return plugin.error;
+  if (plugin.waits !== undefined) return plugin.waits;
+  if (plugin.settings === null) return set.errors.filter((issue) => issue.path === `plugins.${id}` || issue.path.startsWith(`plugins.${id}.`)).map((issue) => issue.message).join(' ');
+
+  return host.error(id);
+}
+
 /** What a plugin adds, in words: its module's source kinds, or its server module while that is not imported, its app and its routes. */
 function addsOf(manifest: PluginManifest | null, module: PluginModule | null): string[] {
   const kinds = module !== null ? (module.sources ?? []).map((source) => `Source kind ${source.label}`) : manifest?.server === undefined ? [] : [`Server module ${manifest.server}`];
@@ -90,6 +103,24 @@ function addsOf(manifest: PluginManifest | null, module: PluginModule | null): s
   return [...kinds, ...(manifest?.app === undefined ? [] : ['App']), ...(routes.length === 0 ? [] : [`Routes: ${routes.join(', ')}`])];
 }
 
+/** What Settings › Plugins shows of a pinned plugin's release: the one installed here, else the pin. */
+function releaseInfo({ pin, installed, source, development, changed }: NonNullable<LoadedPlugin['release']>): PluginRelease {
+  const { repository, tag, commit, sha256 } = installed ?? pin;
+
+  return { repository, tag, commit, sha256, installed: installed !== null, source, development, changed };
+}
+
+/** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */
+const manifestInfo = (manifest: PluginManifest, warnings: readonly string[]): PluginInfo => ({
+  id: manifest.id,
+  name: manifest.name,
+  version: manifest.version,
+  off: false,
+  adds: addsOf(manifest, null),
+  problem: warnings.map(sentence).join(' ') || null,
+  fields: manifest.fields ?? [],
+});
+
 /** What Settings › Plugins lists of each plugin settings.json names. */
 export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): PluginInfo[] {
   return set.plugins.map((plugin) => {
@@ -97,6 +128,7 @@ export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
     const issues = set.errors.filter((issue) => issue.path === `plugins.${plugin.id}`).map((issue) => issue.message.replace(`plugins.${plugin.id}: `, ''));
 
     return {
+      ...(plugin.release === undefined ? {} : { release: releaseInfo(plugin.release) }),
       id: plugin.id,
       name: manifest?.name ?? plugin.id,
       version: manifest?.version ?? '',
@@ -163,7 +195,7 @@ export function inspectFolder(home: string, typed: string): { plugin: PluginInfo
   }
 
   return {
-    plugin: { id: manifest.id, name: manifest.name, version: manifest.version, off: false, adds: addsOf(manifest, null), problem: warnings.map(sentence).join(' ') || null, fields: manifest.fields ?? [] },
+    plugin: manifestInfo(manifest, warnings),
     path: link ? `~/volant-plugins/${manifest.id}` : `~/${within.replaceAll('\\', '/')}`,
     link,
   };
@@ -202,10 +234,31 @@ export interface PluginRoutesDeps {
   home: string;
   /** Puts settings.json in force now, each changed server module imported anew, and answers once the plugins run, with why the file was refused, or null. */
   reload(): Promise<string | null>;
+  releases: Pick<PluginReleases, 'inspect' | 'install' | 'use'>;
 }
 
-export function pluginRoutes({ plugins, host, projectsOf, home, reload }: PluginRoutesDeps): RouteHandler[] {
+export function pluginRoutes({ plugins, host, projectsOf, home, reload, releases }: PluginRoutesDeps): RouteHandler[] {
   return [
+    handleRoute(PLUGIN_RELEASE_INSPECT, async ({ repository, tag }) => {
+      const staged = await releases.inspect(repository, tag);
+
+      if ('error' in staged) return { status: 409, body: { error: staged.error } };
+
+      const { token, manifest, warnings, owner, description, pin, installed } = staged.value;
+      const plugin = manifestInfo(manifest, warnings);
+
+      return { status: 200, body: { token, plugin, protocol: manifest.protocol, owner, description, repository: pin.repository, tag: pin.tag, commit: pin.commit, sha256: pin.sha256, installed } };
+    }),
+    handleRoute(PLUGIN_RELEASE_INSTALL, async ({ token }) => {
+      const installed = await releases.install(token);
+
+      return 'refused' in installed ? { status: 409, body: { error: installed.refused } } : { status: 200, body: installed };
+    }),
+    handleRoute(PLUGIN_SOURCE, async ({ id, source }) => {
+      const problem = await releases.use(id, source);
+
+      return { status: 200, body: { plugins: pluginInfos(plugins(), host), problem } };
+    }),
     handleRoute(PLUGIN_INSPECT, async ({ folder }) => {
       const found = inspectFolder(home, folder);
 
