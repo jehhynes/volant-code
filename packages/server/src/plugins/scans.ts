@@ -5,8 +5,8 @@ import type { Exec } from '@volant/domain/contract/harness';
 import type { InstallRecord } from './installs.js';
 
 /** The workflow whose attestations are scan records, and their predicate type. */
-export const SCAN_WORKFLOW = 'jehhynes/volant-plugin-scan/.github/workflows/scan.yml';
-export const SCAN_PREDICATE = 'https://github.com/jehhynes/volant-plugin-scan/blob/main/predicate-v1.md';
+export const SCAN_WORKFLOW = 'jehhynes/volant-code/.github/workflows/plugin-scan.yml';
+export const SCAN_PREDICATE = 'https://github.com/jehhynes/volant-code/blob/main/tools/plugin-scan/predicate-v1.md';
 
 export interface ScanPolicy {
   revision: number;

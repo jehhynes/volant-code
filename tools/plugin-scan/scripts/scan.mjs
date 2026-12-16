@@ -1,4 +1,4 @@
-// The scan of one plugin release (design § 2.4): run by scan.yml at the release's tag, it downloads the zip once, checks it under the
+// The scan of one plugin release (design § 2.4): run by plugin-scan.yml at the release's tag, it downloads the zip once, checks it under the
 // archive contract, covers it by content within the budget, runs the fixed checks and the model pass, and writes the predicate that the
 // workflow attests with that same zip. A scan that cannot complete throws Incomplete, and the job fails with no attestation.
 //
@@ -17,7 +17,7 @@ import { anthropicCall, checkAnswer, copilotCall, Incomplete, MODEL, ROUTES, SHI
 
 /** This scanner's version, which scan-versions.json maps to the scanner's commit. */
 export const SCAN_VERSION = '1.0.0';
-export const PREDICATE_TYPE = 'https://github.com/jehhynes/volant-plugin-scan/blob/main/predicate-v1.md';
+export const PREDICATE_TYPE = 'https://github.com/jehhynes/volant-code/blob/main/tools/plugin-scan/predicate-v1.md';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Runs `command` with `args`: its exit code and output. */

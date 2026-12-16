@@ -5,7 +5,9 @@
 name: Tests
 
 on:
+  # Branches only: a plugin-scan/v* tag (the scanner's version) starts no run.
   push:
+    branches: ['**']
   workflow_dispatch:
 
 concurrency:

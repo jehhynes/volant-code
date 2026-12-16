@@ -316,8 +316,8 @@ describe('copilotCall', () => {
   });
 });
 
-describe('scan.yml', () => {
-  const workflow = readFileSync(join(HERE, '..', '.github', 'workflows', 'scan.yml'), 'utf8');
+describe('plugin-scan.yml', () => {
+  const workflow = readFileSync(join(HERE, '..', '..', '..', '.github', 'workflows', 'plugin-scan.yml'), 'utf8');
 
   it('holds no expression in a run script, and pins every action by commit', () => {
     const lines = workflow.split('\n');
