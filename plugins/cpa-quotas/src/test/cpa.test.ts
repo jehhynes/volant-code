@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { CLAUDE_PROFILE_TTL_MS, CpaClient, parseAntigravityUsage, parseClaudeProfileTier, parseClaudeUsage, parseCodexUsage, parseCredentials, QuotaPoller, readManagementKey, REFRESH_COOLDOWN_MS } from '../cpa.js';
 import type { CpaSettings, FetchLike, PollerPages } from '../cpa.js';
@@ -8,7 +9,7 @@ const jsonResponse = (status: number, body: unknown) => Promise.resolve({ ok: st
 
 describe('CPA parsers and key loading', () => {
   it('reads management key from keyFile first, then CPA_MANAGEMENT_KEY, else null (viewer-only)', () => {
-    expect(readManagementKey('~/key', { home: '/home/ada', readFile: (p) => (p === '/home/ada/key' ? ' file-key \n' : ''), env: { CPA_MANAGEMENT_KEY: 'env-key' } })).toBe('file-key');
+    expect(readManagementKey('~/key', { home: '/home/ada', readFile: (p) => (p === join('/home/ada', 'key') ? ' file-key \n' : ''), env: { CPA_MANAGEMENT_KEY: 'env-key' } })).toBe('file-key');
     expect(readManagementKey('~/missing', { home: '/home/ada', readFile: () => { throw new Error('ENOENT'); }, env: { CPA_MANAGEMENT_KEY: 'env-key' } })).toBe('env-key');
     expect(readManagementKey('~/missing', { home: '/home/ada', readFile: () => { throw new Error('ENOENT'); }, env: {} })).toBeNull();
   });
