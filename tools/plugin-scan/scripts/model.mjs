@@ -81,6 +81,9 @@ export function checkAnswer(text, { parts, hits }) {
   return { hits: [...accounted.values()], findings };
 }
 
+/** A refusal: the provider would not review the code, so no scan record is made. */
+const declined = (who) => `${who} declined to review this code, which usually means it looks like credential theft or malware. No scan record was made; the plugin can only be installed unlisted.`;
+
 /**
  * One call through the anthropic route: the Messages API at its fixed host with the author's key. Its text and the model that answered,
  * from the response's `model` field; throws NoResponse where no response came, and Incomplete for a refusal, a cut-off answer or an error.
@@ -103,7 +106,7 @@ export async function anthropicCall({ system, user, apiKey, fetch = globalThis.f
   const body = await response.json().catch(() => null);
 
   if (!response.ok) throw new Incomplete(`The Anthropic API refused the call: HTTP ${response.status} ${body?.error?.message ?? ''}`.trim());
-  if (body?.stop_reason === 'refusal') throw new Incomplete(`The model refused the chunk${body.stop_details?.category ? ` (${body.stop_details.category})` : ''}.`);
+  if (body?.stop_reason === 'refusal') throw new Incomplete(declined(`Anthropic's API${body.stop_details?.category ? ` (${body.stop_details.category})` : ''}`));
   if (body?.stop_reason !== 'end_turn') throw new Incomplete(`The model's answer stopped with ${JSON.stringify(body?.stop_reason)}, not at its end.`);
   if (typeof body.model !== 'string') throw new Incomplete('The response does not name the model that answered.');
 
@@ -133,7 +136,7 @@ export async function copilotCall({ system, user, cwd, run = runCopilot }) {
   const models = [...new Set(usage.map((one) => one.model))];
 
   if (usage.length === 0 || models.length !== 1 || typeof models[0] !== 'string') throw new Incomplete(`The Copilot CLI did not report one model that served the request (it reported ${JSON.stringify(models)}).`);
-  if (usage.some((one) => one.contentFilterTriggered === true)) throw new Incomplete('The model refused the chunk (content filter).');
+  if (usage.some((one) => one.contentFilterTriggered === true)) throw new Incomplete(declined('The Copilot content filter'));
   if (usage.some((one) => ['length', 'max_tokens'].includes(one.finishReason))) throw new Incomplete('The model\'s answer was cut off at its token limit.');
   if (typeof messages.at(-1) !== 'string') throw new Incomplete('The Copilot CLI gave no answer.');
 

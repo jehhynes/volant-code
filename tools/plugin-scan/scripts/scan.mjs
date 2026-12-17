@@ -16,7 +16,7 @@ import { chunk, classify, estimate } from './coverage.mjs';
 import { anthropicCall, checkAnswer, copilotCall, Incomplete, MODEL, ROUTES, SHIPPED_ROUTES, systemPrompt, userMessage, withRetry } from './model.mjs';
 
 /** This scanner's version, which scan-versions.json maps to the scanner's commit. */
-export const SCAN_VERSION = '1.0.0';
+export const SCAN_VERSION = '1.0.1';
 export const PREDICATE_TYPE = 'https://github.com/jehhynes/volant-code/blob/main/tools/plugin-scan/predicate-v1.md';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 

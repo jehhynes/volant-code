@@ -114,7 +114,7 @@ describe('scan', () => {
     const predicate = await scan({ env: ENV, out: folder, exec: release.exec, call: model.call });
 
     expect(predicate).toMatchObject({
-      scanVersion: '1.0.0',
+      scanVersion: '1.0.1',
       route: 'anthropic',
       tag: 'v0.2.0',
       commit: COMMIT,
@@ -238,7 +238,7 @@ describe('scan', () => {
     ['a GuardDog match with no line', { entries: plugin('clean'), guarddog: { results: { 'threat-runtime-obfuscation': [{ location: 'server.mjs' }] }, errors: {} } }, /names no file and line: "server.mjs"/, { called: false }],
     ['a GuardDog rule answering an object', { entries: plugin('clean'), guarddog: { results: { 'threat-runtime-obfuscation': { hit: 1 } }, errors: {} } }, /threat-runtime-obfuscation answered \{"hit":1\}/, { called: false }],
     ['a cut-off answer', { entries: plugin('clean'), model: [{ body: (user: string) => message(JSON.stringify(explainAll(user)), { stop_reason: 'max_tokens' }) }] }, /stopped with "max_tokens"/, { called: true }],
-    ['a refusal', { entries: plugin('clean'), model: [{ body: () => message('', { stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber' } }) }] }, /refused the chunk \(cyber\)/, { called: true }],
+    ['a refusal', { entries: plugin('clean'), model: [{ body: () => message('', { stop_reason: 'refusal', stop_details: { type: 'refusal', category: 'cyber' } }) }] }, /Anthropic's API \(cyber\) declined to review this code, which usually means it looks like credential theft or malware\. No scan record was made; the plugin can only be installed unlisted\./, { called: true }],
     ['an answer that is not JSON', { entries: plugin('clean'), model: [{ body: () => message('Here is my review.') }] }, /did not answer with JSON/, { called: true }],
     ['JSON without the lists', { entries: plugin('clean'), model: [() => ({ verdict: 'fine' })] }, /does not have the hits and findings lists/, { called: true }],
     ['an unaccounted hit', { entries: plugin('malicious'), model: [() => ({ hits: [], findings: [] })] }, /did not account for h1, h2/, { called: true }],
@@ -301,7 +301,7 @@ describe('copilotCall', () => {
     ['no usage events', event('assistant.message', { content: '{}' }), /did not report one model/],
     ['two models', [usage(), usage({ model: 'gpt-5.6-sol' }), event('assistant.message', { content: '{}' })].join('\n'), /did not report one model/],
     ['a cut-off answer', [usage({ finishReason: 'length' }), event('assistant.message', { content: '{' })].join('\n'), /cut off/],
-    ['a filtered answer', [usage({ contentFilterTriggered: true }), event('assistant.message', { content: '' })].join('\n'), /refused/],
+    ['a filtered answer', [usage({ contentFilterTriggered: true }), event('assistant.message', { content: '' })].join('\n'), /The Copilot content filter declined to review this code/],
     ['a line that is not JSON', 'Thinking…', /not JSON/],
   ];
 
