@@ -35,9 +35,7 @@ export type MessageHold =
   /** An earlier message of the session waits, and this one goes after it. */
   | { on: 'queue' }
   /** The harness's own guard holds it, with its words, such as "a menu is open in the terminal". */
-  | { on: 'session'; reason: string }
-  /** A message from another session waits while the receiving session's question card is open, since it never answers one. */
-  | { on: 'question' };
+  | { on: 'session'; reason: string };
 
 export interface ReplyView {
   type: 'reply';

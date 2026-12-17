@@ -77,8 +77,8 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
           <span class="codicon codicon-watch" aria-hidden="true"></span>
           <span>{holdText(item.hold)}</span>
         </span>
-        {/* What holds it is answered or cleared in the terminal; a message behind another waits on that one, and one behind a question on its card. */}
-        {item.hold.on === 'queue' || item.hold.on === 'question' || openConsole == null ? null : (
+        {/* What holds it is answered or cleared in the terminal; a message behind another waits on that one. */}
+        {item.hold.on === 'queue' || openConsole == null ? null : (
           <button class="resend" type="button" data-action="open-console" onClick={openConsole}>
             Open console
           </button>
@@ -125,9 +125,7 @@ export function holdText(hold: MessageHold): string {
     case 'permission':
       return 'Waits for your answer to the permission prompt';
     case 'queue':
-      return 'Waits behind your earlier message';
-    case 'question':
-      return 'Waits for your answer to the question';
+      return 'Waits behind an earlier message';
     default:
       return `Waits: ${hold.reason}`;
   }

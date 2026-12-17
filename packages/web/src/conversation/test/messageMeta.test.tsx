@@ -41,14 +41,12 @@ describe('the message meta line the web page draws', () => {
     const text = (hold: NonNullable<MessageView['hold']>) => html(deliveryMark({ ...message, hold }));
 
     expect(text({ on: 'permission', requestId: 'L:1' })).toBe('<span class="delivery held" role="status"><span class="codicon codicon-watch" aria-hidden="true"></span><span>Waits for your answer to the permission prompt</span></span>');
-    expect(text({ on: 'queue' })).toContain('<span>Waits behind your earlier message</span>');
+    expect(text({ on: 'queue' })).toContain('<span>Waits behind an earlier message</span>');
     expect(text({ on: 'session', reason: 'a menu is open in the terminal' })).toContain('<span>Waits: a menu is open in the terminal</span>');
     expect(deliveryMark({ ...message, delivery: 'sent', hold: { on: 'queue' } })).toBeNull();
     expect(deliveryMark(message)).toBeNull();
     // Open console where the session has one, but not for a message that waits behind another.
     expect(html(deliveryMark({ ...message, hold: { on: 'session', reason: 'a menu is open in the terminal' } }, undefined, () => {}))).toContain('data-action="open-console"');
     expect(html(deliveryMark({ ...message, hold: { on: 'queue' } }, undefined, () => {}))).not.toContain('open-console');
-    // Another session's message behind a question card waits for the operator's answer on the card, not in the Console.
-    expect(html(deliveryMark({ ...message, hold: { on: 'question' } }, undefined, () => {}))).toBe('<span class="delivery held" role="status"><span class="codicon codicon-watch" aria-hidden="true"></span><span>Waits for your answer to the question</span></span>');
   });
 });

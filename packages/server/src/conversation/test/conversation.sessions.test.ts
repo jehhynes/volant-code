@@ -20,18 +20,16 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     expect(service.sessionMessage('s3', 's9', FROM)).toEqual({ refused: 'Unknown session s9.' });
   });
 
-  it("waits while the session's question card is open, never answering it, while the operator's message goes and answers it; then it goes", async () => {
+  it("arrives while a question stays open for the operator to answer", async () => {
     const { service, store, open, body } = setupSend();
-    const { key, frames } = open(2);
+    const { key } = open(2);
 
     store.conversations.addReply({ id: 'q1', sessionId: 's2', workItemId: 2, at: NOW, kind: 'reply', answers: null, opening: ASK, source: 'transcript', withdrawn: false, transcriptUuid: 'q1' });
     service.sessionMessage('s3', 's2', FROM);
-    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', fromSession: 's3', delivery: 'open', hold: { on: 'question' } } }));
+    await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ fromSession: 's3', delivery: 'sent', answers: [] }));
 
     await sendVia(service, body(key, { text: 'B' }));
     await settled(() => expect(store.conversations.message('m-3')).toMatchObject({ delivery: 'sent', answers: [expect.objectContaining({ replyId: 'q1', letters: ['B'] })] }));
-    service.sessionsChanged();
-    await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ delivery: 'sent', answers: [] }));
   });
 
   it("reaches a child session, which is never its work item's current session", async () => {
@@ -111,26 +109,6 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     results.check();
     await settled(() => expect(settles).toEqual([false]));
     expect(notes).toEqual([['s2', 'The claude session c1 finished; its result did not reach the claude session. Session ended.']]);
-  });
-
-  it('waits on a question card that opened while it waited for the session\'s input, and goes once the card is answered', async () => {
-    const { service, store, held, open } = setupSend();
-    const { frames } = open(2);
-    const reserve = held.reserve.bind(held);
-    let asked = false;
-
-    // The question arrives after the queue let the message go, while it takes the session's input.
-    held.reserve = async (sessionId, launch, kind) => {
-      if (!asked) {
-        asked = true;
-        store.conversations.addReply({ id: 'q1', sessionId: 's2', workItemId: 2, at: NOW, kind: 'reply', answers: null, opening: ASK, source: 'transcript', withdrawn: false, transcriptUuid: 'q1' });
-      }
-
-      return reserve(sessionId, launch, kind);
-    };
-    service.sessionMessage('s3', 's2', FROM);
-    await settled(() => expect(frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'open', hold: { on: 'question' } } }));
-    expect(held.writes).toEqual([]);
   });
 });
 

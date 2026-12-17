@@ -172,10 +172,6 @@ export class Questions implements HelloPart, ConversationQuestions {
     return this.deps.index.ledger(sessionId);
   }
 
-  questionOpen(sessionId: string): boolean {
-    return this.ledger(sessionId).open.length > 0;
-  }
-
   /**
    * How many of a work item's questions wait on the operator, for its list row: the open questions of its latest session's cards, the
    * number the conversation's chip shows, while the page can answer them; and those of each background session waiting on a prompt, at least

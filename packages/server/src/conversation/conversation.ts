@@ -269,8 +269,6 @@ export interface ConversationQuestions {
   told(sessionId: string, dismissals: AnswerText['dismissals'], messageId: string): void;
   /** Message `messageId` was not sent, so the dismissals it told are untold. */
   notSent(sessionId: string, messageId: string): void;
-  /** Whether the session's conversation holds an open question card. */
-  questionOpen(sessionId: string): boolean;
 }
 
 export interface ConversationServiceDeps {
@@ -1405,7 +1403,7 @@ export class ConversationService {
   /**
    * A message from session `from` to session `to`, whose text starts with the line naming its sender (`[from …]`), so the agent does not take it for
    * the operator's. It takes the operator's path: it starts a turn, joins or queues behind the running one, resumes a session the idle release
-   * ended, and waits behind an open permission or question card, which it never answers. `queued` when it does not start a turn now.
+   * ended, and waits behind an open permission prompt. `queued` when it does not start a turn now.
    */
   sessionMessage(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string } {
     const session = this.deps.sessions.session(to);
@@ -1476,8 +1474,7 @@ export class ConversationService {
       pasting: (at) => this.deps.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
-      // Another session's message also waits on a question card that opened while it waited for the session's input.
-      blocked: () => this.#blocked(sessionId) ?? (options.from !== undefined && this.deps.questions.questionOpen(sessionId) ? { on: 'question' } : null),
+      blocked: () => this.#blocked(sessionId),
       // Messages for the same launch may be typed as one, the operator's apart from other sessions'; the usage limit's continue text has a guard
       // of its own, so it goes alone.
       ...(options.guard === undefined ? { combine: `${options.from === undefined ? '' : 'session '}${toLaunch ?? ''}` } : {}),
@@ -1606,22 +1603,12 @@ export class ConversationService {
       return;
     }
 
-    // Another session's messages wait while a question card is open, as they never answer one; the operator's go, and may answer it.
-    const fromSessions = this.deps.questions.questionOpen(sessionId) ? ids.filter((id) => this.deps.conversations.message(id)?.fromSession !== undefined) : [];
-
-    if (fromSessions.length > 0) {
-      this.#waiting.set(sessionId, fromSessions);
-      fromSessions.forEach((id, index) => this.#hold(id, index === 0 ? { on: 'question' } : { on: 'queue' }));
-      this.#retryLater();
-    } else {
-      // A message its harness held keeps its reason until its harness says otherwise.
-      this.#waiting.delete(sessionId);
-    }
+    this.#waiting.delete(sessionId);
 
     // The operator's messages go before other sessions', which a harness may hold until its turn ends, so they never wait behind those.
     const fromSession = (id: string): boolean => this.deps.conversations.message(id)?.fromSession !== undefined;
 
-    for (const id of [...ids.filter((one) => !fromSession(one)), ...ids.filter((one) => fromSession(one) && !fromSessions.includes(one))]) {
+    for (const id of [...ids.filter((one) => !fromSession(one)), ...ids.filter((one) => fromSession(one))]) {
       this.#starts.get(id)?.();
     }
   }
