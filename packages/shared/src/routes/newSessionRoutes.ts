@@ -5,6 +5,7 @@ import type { HarnessStatus } from '../harnessStatus.js';
 // The New session form's routes: the harnesses a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
+import { MAX_UPLOAD_BYTES } from './sessionInputRoutes.js';
 import type { Route } from './route.js';
 import type { Schema } from './schema.js';
 import { sessionModeSchema } from '../sessionMode.js';
@@ -13,6 +14,7 @@ import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSc
 
 /** The harnesses whose CLI the server finds, in its order, with each one's configured model and the form's model choices. */
 export interface HarnessList {
+  sessionFiles?: boolean;
   defaultHarness: string;
   harnesses: HarnessDescriptor[];
   models: Record<string, string>;
@@ -38,6 +40,7 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
   path: `${PAGE_COMMAND_PATH}harnesses`,
   input: { parse: () => ({ value: {} }) },
   response: objectOf<HarnessList>({
+    sessionFiles: absentOr(booleanSchema),
     defaultHarness: stringSchema,
     harnesses: arrayOf(objectOf<HarnessDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
     models: recordOf(stringSchema),
@@ -103,7 +106,32 @@ const modelSchema: Schema<string | null> = { parse: (value) => (value === undefi
 /** An effort or speed chosen for a new session: a name of up to 40 characters; absent, also when null, for the inherited one. */
 export const levelSchema: Schema<string | undefined> = { parse: (value) => (value === undefined || value === null ? { value: undefined } : typeof value === 'string' && value.trim() !== '' && value.length <= 40 ? { value } : { error: 'Expected an effort or speed.' }) };
 
+export const MAX_SESSION_FILE_BYTES = MAX_UPLOAD_BYTES;
+export const MAX_SESSION_FILES = 10;
+const MAX_ENCODED_FILES = 4 * Math.ceil(MAX_SESSION_FILE_BYTES / 3) + 4 * MAX_SESSION_FILES;
+/** JSON overhead for the command fields plus the base64 file bodies. */
+export const SESSION_FILE_BODY_LIMIT = MAX_ENCODED_FILES + 1024 * 1024;
+
+export interface SessionFile {
+  name: string;
+  base64: string;
+}
+
+const sessionFilesSchema: Schema<SessionFile[]> = {
+  parse(value) {
+    if (!Array.isArray(value) || value.length > MAX_SESSION_FILES) return { error: 'A message takes at most 10 files.' };
+
+    const parsed = arrayOf(objectOf<SessionFile>({ name: textUpTo(255), base64: textUpTo(MAX_ENCODED_FILES) })).parse(value);
+
+    if ('error' in parsed) return parsed;
+    return parsed.value.reduce((sum, file) => sum + file.base64.length, 0) > MAX_ENCODED_FILES
+      ? { error: 'Files in the first message must total at most 10 MB.' }
+      : parsed;
+  },
+};
+
 export type NewSession = {
+  files?: SessionFile[];
   /** The form's operation ID, the same for its retries, so the server creates once. */
   opId: string;
   folder: string;
@@ -149,6 +177,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       speed: levelSchema,
       modelRef: absentOr(modelRefSchema),
       project: absentOr(stringSchema),
+      files: absentOr(sessionFilesSchema),
     }),
   ),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema }),
@@ -163,6 +192,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
 export const ITEM_SESSION_STOP_MS = 190_000;
 
 export type ItemSession = {
+  files?: SessionFile[];
   scopeGen: number;
   /** The draft's operation ID, the same for its retries, so the server starts one session. */
   opId: string;
@@ -192,7 +222,7 @@ export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: s
   path: `${PAGE_COMMAND_PATH}page-session`,
   input: expecting(
     'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema, modelRef: absentOr(modelRefSchema) }),
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema, modelRef: absentOr(modelRefSchema), files: absentOr(sessionFilesSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

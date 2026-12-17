@@ -10,7 +10,8 @@ import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
-import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
+import { MAX_SESSION_FILE_BYTES, MAX_SESSION_FILES } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
@@ -27,7 +28,8 @@ import type { Attached } from './attachments.js';
 import type { CardLinks } from './cardLinks.js';
 import { Composer, EARLIER_NOTES } from './composer.js';
 import type { ComposerActions } from './composer.js';
-import { composerInput, mentionOf } from './composerInput.js';
+import { mentionOf } from '@volant/shared/fileMention';
+import { composerInput } from './composerInput.js';
 import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
@@ -139,6 +141,16 @@ export interface ComposerOwners {
   readonly cover?: { owner(): string | null; kind(): 'new-work-item' | 'pool-start' | null; subscribe(listener: () => void): () => void };
 }
 
+function encodeFile(file: File): Promise<SessionFile> {
+  const name = (file.name || 'Pasted file').slice(0, 255);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ name, base64: String(reader.result).split(',')[1]! });
+    reader.onerror = () => reject(`${name} could not be read.`);
+    reader.readAsDataURL(file);
+  });
+}
+
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
@@ -206,6 +218,20 @@ export function composerFeature(
   const files = attachments(store, server.requests, connection, refuse);
   const shownFiles = (): readonly Attached[] => (shown() === null ? [] : files.of(shown()!));
   const kinds = kindDrafts(store, server.newOp, connection);
+  let draftFiles: Array<{ size: number; chip: Attached; encoded: SessionFile | null }> = [];
+  let draftFileId = 0;
+  let attachmentTarget = kinds.get()?.target;
+  const clearDraftFiles = (): void => {
+    for (const { chip } of draftFiles) if (chip.preview !== null) URL.revokeObjectURL(chip.preview);
+    draftFiles = [];
+  };
+  kinds.subscribe(() => {
+    const target = kinds.get()?.target;
+    if (target === attachmentTarget) return;
+
+    clearDraftFiles();
+    attachmentTarget = target;
+  });
   const newSession = newSessionDraft(store, server, session, selection, kinds, keyOf);
   const start = startDraft(
     store,
@@ -406,15 +432,19 @@ export function composerFeature(
     showError(null);
     box.current?.focus();
   };
-  /** Whether the composer takes files now: a conversation shown whose session can take a reply. */
-  const canAttach = (): boolean => shown() !== null && connection.key() !== null && session.scope() !== null && connection.connected() && session.session()?.conversation === 'full' && other() === null;
-  // A draft of another kind sends its text alone, with no session yet to take files or commands, when its kind takes it.
+  const takesDraftFiles = (): boolean => {
+    const spec = other();
+    return (spec?.kind === 'new-session' || spec?.kind === 'new-work-item') && spec.off?.(kinds.get()!) == null;
+  };
+  const canAttach = (): boolean => connection.connected() && (takesDraftFiles()
+    ? !kinds.frozen()
+    : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
   // Dictated words that may still change go with the text, as they are when Send is pressed.
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
     (other() !== null
-      ? kinds.ready(joinWords(text(), slice.get().live))
+      ? (!takesDraftFiles() || draftFiles.every(({ encoded }) => encoded !== null)) && kinds.ready(joinWords(text(), slice.get().live), takesDraftFiles() ? draftFiles.length : 0)
       : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0));
   /** An interrupt is on its way: Stop takes no press until it settles. */
   let interrupting = false;
@@ -512,13 +542,14 @@ export function composerFeature(
           chip: cards.chip(),
           sent,
           menu: list.shown(),
-          files: previewed(shownFiles(), selectedKey(connection.key(), session.scope())),
+          files: spec === null ? previewed(shownFiles(), selectedKey(connection.key(), session.scope())) : takesDraftFiles() ? draftFiles.map(({ chip }) => chip) : [],
+          filesReadOnly: spec !== null && kinds.frozen(),
           text: off === null ? typed : '',
           live,
           placeholder: off ?? placeholder(full),
           disabled: !full || off !== null,
           readOnly: sending || (spec !== null && kinds.frozen()),
-          attach: replies(),
+          attach: canAttach(),
           send: stops() ? connection.connected() && !interrupting : canSend(),
           stop: stops(),
           meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
@@ -539,6 +570,46 @@ export function composerFeature(
   /** Attaches files picked, pasted or dropped to the shown work item. */
   const attach = (picked: readonly File[]): void => {
     if (!canAttach() || picked.length === 0) {
+      return;
+    }
+
+    if (takesDraftFiles()) {
+      let size = draftFiles.reduce((sum, entry) => sum + entry.size, 0);
+      const refused: string[] = [];
+
+      for (const file of picked) {
+        const name = file.name || 'Pasted file';
+        if (draftFiles.length >= MAX_SESSION_FILES) {
+          refused.push(`A message takes at most ${MAX_SESSION_FILES} files.`);
+          break;
+        }
+        if (file.size === 0 || size + file.size > MAX_SESSION_FILE_BYTES) {
+          refused.push(file.size === 0 ? `${name} is empty.` : 'Files in the first message must total at most 10 MB.');
+          continue;
+        }
+
+        const image = file.type.startsWith('image/');
+        const preview = image && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null;
+        const chip = { id: ++draftFileId, name, image, preview, path: name, abort: null };
+        const entry: (typeof draftFiles)[number] = { size: file.size, chip, encoded: null };
+        draftFiles.push(entry);
+        size += file.size;
+
+        void encodeFile(file).then((encoded) => {
+          if (!draftFiles.includes(entry)) return;
+          entry.encoded = encoded;
+          draw();
+        }, (error: unknown) => {
+          if (!draftFiles.includes(entry)) return;
+          if (preview !== null) URL.revokeObjectURL(preview);
+          draftFiles = draftFiles.filter((one) => one !== entry);
+          showError(String(error));
+          draw();
+        });
+      }
+
+      if (refused.length > 0) showError(refused.join(' '));
+      draw();
       return;
     }
 
@@ -637,7 +708,7 @@ export function composerFeature(
     }
   };
   /** Whether the draft of another kind shown holds an empty box that goes only from its button, as the list header's New session's. */
-  const buttonOnly = (): boolean => other()?.emptyByButton === true && joinWords(text(), slice.get().live).trim() === '';
+  const buttonOnly = (): boolean => other()?.emptyByButton === true && !(takesDraftFiles() && draftFiles.length > 0) && joinWords(text(), slice.get().live).trim() === '';
   /**
    * Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown, whose empty box goes
    * only from the button (`button`) where its kind says so.
@@ -657,7 +728,7 @@ export function composerFeature(
       }
 
       // The box takes the work item's own draft once the draft went, while the composer still shows its work item and no other draft.
-      if ((await kinds.send(text())) && shown() === from && other() === null) {
+      if ((await kinds.send(text(), takesDraftFiles() ? draftFiles.map(({ encoded }) => encoded!) : [])) && shown() === from && other() === null) {
         restoreBox();
       }
 
@@ -1045,7 +1116,7 @@ export function composerFeature(
       const data = event.clipboardData;
       const pasted = [...(data?.files ?? [])];
 
-      if (data === null || pasted.length === 0 || [...data.types].includes('text/plain')) {
+      if (!canAttach() || data === null || pasted.length === 0 || [...data.types].includes('text/plain')) {
         return;
       }
 
@@ -1069,7 +1140,13 @@ export function composerFeature(
     attach,
     // A chip's remove button drops its file and ends its upload.
     remove: (id) => {
-      if (shown() === null || !files.remove(shown()!, id)) {
+      if (takesDraftFiles()) {
+        if (kinds.frozen()) return;
+        const entry = draftFiles.find(({ chip }) => chip.id === id);
+        if (entry === undefined) return;
+        if (entry.chip.preview !== null) URL.revokeObjectURL(entry.chip.preview);
+        draftFiles = draftFiles.filter((one) => one !== entry);
+      } else if (shown() === null || !files.remove(shown()!, id)) {
         return;
       }
 
@@ -1205,6 +1282,7 @@ export function composerFeature(
   );
   signal.addEventListener('abort', () => {
     clearTimeout(sentTimer);
+    clearDraftFiles();
     dictation.abort('closed');
   });
   followShown();
@@ -1383,7 +1461,7 @@ export function composerFeature(
      * which goes then, holds a message, which the operator is asked to discard first; Discard drops it and runs `go`, the choice again.
      */
     mayLeave(go: () => void): boolean {
-      if ((other()?.kind !== 'new-session' && other()?.kind !== 'new-work-item') || kinds.frozen() || text().trim() === '') return true;
+      if ((other()?.kind !== 'new-session' && other()?.kind !== 'new-work-item') || kinds.frozen() || (text().trim() === '' && draftFiles.length === 0)) return true;
 
       asking.set(go);
       return false;

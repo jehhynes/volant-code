@@ -224,7 +224,7 @@ export type Attachments = ReturnType<typeof attachments>;
  * pageFeatures.ts), or its file type icon, as for a preview that did not load, such as one the server deleted after a week; its name; and a
  * button that removes it.
  */
-function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }) {
+function Chip({ file, onRemove, readOnly }: { file: Attached; onRemove(id: number): void; readOnly: boolean }) {
   const [failed, setFailed] = useState<string | null>(null);
 
   return (
@@ -235,7 +235,7 @@ function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }
         file.path === null ? <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span> : <FileIcon path={file.name} />
       )}
       <span class="attachment-name">{file.name}</span>
-      <button type="button" class="attachment-remove" aria-label={`Remove ${file.name}`} onClick={() => onRemove(file.id)}>
+      <button type="button" class="attachment-remove" disabled={readOnly} aria-label={`Remove ${file.name}`} onClick={() => onRemove(file.id)}>
         <span class="codicon codicon-close" aria-hidden="true"></span>
       </button>
     </span>
@@ -243,11 +243,11 @@ function Chip({ file, onRemove }: { file: Attached; onRemove(id: number): void }
 }
 
 /** The shown work item's files as chips above the box, whose list is hidden while there are none. */
-export function AttachedFiles({ files, onRemove }: { files: readonly Attached[]; onRemove(id: number): void }) {
+export function AttachedFiles({ files, onRemove, readOnly = false }: { files: readonly Attached[]; onRemove(id: number): void; readOnly?: boolean }) {
   return (
     <div class="attachments" role="list" aria-label="Attached files" hidden={files.length === 0}>
       {files.map((file) => (
-        <Chip key={file.id} file={file} onRemove={onRemove} />
+        <Chip key={file.id} file={file} onRemove={onRemove} readOnly={readOnly} />
       ))}
     </div>
   );

@@ -22,6 +22,7 @@ import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import type { ScopeSource, WorkItemScope } from '../access/pageScopes.js';
 import { deviceRoutes } from '../access/deviceRoutes.js';
 import { pairPage, refuseSignedOut, signInPage } from '../access/pageSignIn.js';
+import { NEW_SESSION, PAGE_SESSION, SESSION_FILE_BODY_LIMIT } from '@volant/shared/routes/newSessionRoutes';
 import { failed, json, jsonCompressed, queryOf, readJson, refuseHeld } from './jsonReplies.js';
 import { PageStreams } from './pageStreams.js';
 import { handleRoute, handleStream, handleWorkItemStream } from './routeHandler.js';
@@ -544,7 +545,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         }
       }
     } else {
-      readJson(request).then(
+      readJson(request, false, declared.route.path === NEW_SESSION.path || declared.route.path === PAGE_SESSION.path ? SESSION_FILE_BODY_LIMIT : undefined).then(
         (body) => {
           const key = (body as { pageKey?: unknown } | null)?.pageKey;
           const now = stillAllowed() ? keyRefusal(key) : DEVICE_GONE;

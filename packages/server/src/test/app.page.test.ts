@@ -28,6 +28,7 @@ import { recordPath } from '@volant/holder';
 import type { SessionEntry } from '@volant/holder';
 import type { HolderConnection } from '../sessions/holder.js';
 import { FOLDERS, NEW_SESSION, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
+import { uploadFolder } from '../conversation/uploads.js';
 import { SELECT } from '@volant/shared/routes/selectionRoutes';
 import { CONSOLE_INPUT, RESUME } from '@volant/shared/routes/sessionInputRoutes';
 import { LOCAL_FILE } from '@volant/shared/routes/fileRoutes';
@@ -152,10 +153,11 @@ describe('createServerApp', () => {
     writer.close();
   });
 
-  it('answers two overlapping New session requests with one operation ID with one work item', async () => {
+  it('keeps an image-only first prompt and creates one work item for two overlapping requests', async () => {
     writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
-    const session = { opId: 'one', folder: temp.home, harness: 'codex' };
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==', 'base64');
+    const session = { opId: 'one', folder: temp.home, harness: 'codex', files: [{ name: 'image.png', base64: png.toString('base64') }] };
     // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
     const [first, second] = await Promise.all([
       routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-a'), ...session }),
@@ -170,7 +172,14 @@ describe('createServerApp', () => {
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
     const keys = writer.work.adhocKeys();
     expect(keys).toHaveLength(1);
-    expect(writer.work.workItemsForTicket(writer.work.findTicket('adhoc', keys[0]!)!.id).map((item) => item.id)).toEqual([(first.body as { workItemId: number }).workItemId]);
+    const { workItemId } = first.body as { workItemId: number };
+    const items = writer.work.workItemsForTicket(writer.work.findTicket('adhoc', keys[0]!)!.id);
+    expect(items.map((item) => item.id)).toEqual([workItemId]);
+    const mention = items[0]!.taskPrompt!;
+    expect(mention).toMatch(/^@"?.*pasted-.*\.png"?$/);
+    const path = mention.replace(/^@"?|"$/g, '');
+    expect(path.startsWith(uploadFolder(workItemId).replaceAll('\\', '/') + '/')).toBe(true);
+    expect(readFileSync(path)).toEqual(png);
     writer.close();
   });
 

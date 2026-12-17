@@ -302,7 +302,7 @@ describe('New session in this work item…', () => {
     let answer!: (value: unknown) => void;
     const over = (read: () => Promise<unknown>) =>
       draftOver({ callRoute: (async (route: { path: string }) => (route.path.endsWith('/start-draft') ? read() : { value: listed })) as never, callRetrying: async () => ({ value: { workItemId: 1, sessionId: 's2' } }) }, 'claude');
-    const ready = (draft: ReturnType<typeof draftOver>) => draft.drafts.spec()!.ready!(draft.drafts.get()!, 'Hello');
+    const ready = (draft: ReturnType<typeof draftOver>) => draft.drafts.spec()!.ready(draft.drafts.get()!, 'Hello', 0);
     const slow = over(() => new Promise((resolve) => (answer = resolve)));
 
     slow.open();

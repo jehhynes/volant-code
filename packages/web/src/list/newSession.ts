@@ -5,9 +5,10 @@
 // folder browser over it; only this module writes it and the cover.
 import { launchedId } from '@volant/domain/harnesses/models';
 import type { ModelPreference } from '@volant/shared/models';
+import { UPLOAD_MS } from '@volant/shared/routes/route';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import type { EnvironmentIcon } from '@volant/shared/routes/pageRoutes';
-import type { HarnessDescriptor, HarnessList, FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
+import type { HarnessDescriptor, HarnessList, FolderPlaces, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import { FOLDERS, NEW_SESSION, HARNESS_LIST, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
 import { h } from 'preact';
 import type { VNode } from 'preact';
@@ -62,6 +63,7 @@ export interface FolderBrowser {
 
 /** What the chosen environment lists for a new session: its harnesses with their models, defaults and warnings. */
 export interface NewSessionListed {
+  readonly sessionFiles?: boolean;
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly defaults: Readonly<Record<string, ModelPreference>>;
@@ -338,6 +340,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
       choice,
       ...(gone === null ? {} : { notice: [`${nameOf(address)} does not offer ${moved!.label}.`, offered?.unavailable?.[gone], `Using ${installed.find((one) => one.id === base.harness)?.label ?? base.harness} instead.`].filter((one) => one !== undefined).join(' ') }),
       listed: {
+        sessionFiles: offered?.sessionFiles === true,
         harnesses: installed,
         lists: offered?.lists ?? {},
         defaults: offered?.defaults ?? {},
@@ -414,13 +417,14 @@ export function newSession(store: Store, owners: NewSessionOwners) {
    * Sends the draft with its opId: a run of its schedule at the managing environment, else a new session at the draft's environment. Done, the
    * draft goes, and, while it still shows, the work item it made opens in its place; refused, it stays with why; with no answer, it waits.
    */
-  const send = async (draft: ShownDraft, text: string): Promise<DraftOutcome> => {
+  const send = async (draft: ShownDraft, text: string, _dictated: boolean, files: SessionFile[]): Promise<DraftOutcome> => {
     const form = slice.get()!;
     const project = projectOf(form);
 
     if (project === null) return { refused: 'Choose a project.' };
 
     const scheduled = form.schedule !== '';
+    if (!scheduled && files.length > 0 && form.listed?.sessionFiles !== true) return { refused: 'Update Volant Code on this environment to attach files to the first message.' };
     const manager = where.manager(project);
     const address = addressOf(form);
     const post = where.post(address);
@@ -433,7 +437,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
     const answer = scheduled
       ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
-      : await call(post!, NEW_SESSION, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }) });
+      : await call(post!, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
 
     if ('failed' in answer) {
       const error = String(answer.failed.body['error'] ?? 'The server did not answer.');

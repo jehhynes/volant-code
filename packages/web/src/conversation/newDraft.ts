@@ -16,6 +16,7 @@ export interface NewDraft {
   /** The Model and harness chip's choice; {} to inherit. */
   readonly choice: Readonly<ModelPreference>;
   readonly listed: {
+    readonly sessionFiles?: boolean;
     readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
     /** The harness the draft inherits: the shown session's while offered, else the default while Ready, else the first Ready one (`harnessChoice`). */
     readonly base: string;

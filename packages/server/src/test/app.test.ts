@@ -241,7 +241,7 @@ describe('session harness metadata', () => {
     await app.services.detection.all();
     expect(await routeOf(app, HARNESS_LIST.path)({})).toEqual({
       status: 200,
-      body: { defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, warnings: {}, unavailable: { claude: 'Claude is not installed.', codex: 'Codex is not installed.' }, statuses: {}, lists: {}, defaults: {}, error: 'Neither Claude nor Codex is installed.' },
+      body: { sessionFiles: true, defaultHarness: 'claude', harnesses: [], models: {}, modelChoices: {}, modes: {}, warnings: {}, unavailable: { claude: 'Claude is not installed.', codex: 'Codex is not installed.' }, statuses: {}, lists: {}, defaults: {}, error: 'Neither Claude nor Codex is installed.' },
     });
     const missing = (label: string) => ({ label, reason: `${label} is not installed.` });
     expect([noneOffered([]), noneOffered([missing('Claude')]), noneOffered(['Ada', 'Ben', 'Claude'].map(missing))]).toEqual(['No harness is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);

@@ -1,7 +1,10 @@
 // The routes that make new sessions or read folders for them: the New session form's folders, its new session or task, a schedule
 // run now, and New session in this work item….
-import { FOLDERS, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
-import type { NewSessionMade } from '@volant/shared/routes/newSessionRoutes';
+import { mentionOf } from '@volant/shared/fileMention';
+import { rmSync } from 'node:fs';
+import { writeUpload } from '../conversation/uploads.js';
+import { FOLDERS, MAX_SESSION_FILE_BYTES, NEW_SESSION, PAGE_SESSION, SCHEDULE_RUN } from '@volant/shared/routes/newSessionRoutes';
+import type { NewSessionMade, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionMode } from '@volant/shared/sessionMode';
 import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
@@ -36,11 +39,12 @@ export interface NewSessionDeps {
   /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
   actor(key: string): string | null;
   now(): number;
+  uploadDir?: string;
   /**
    * Makes a standalone session, empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
    * runs with the work item in the transaction that makes it.
    */
-  newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels): { workItemId: number } | { refused: string };
+  newStandalone(project: string, folder: string, harness: string, model: ModelRef | null, prompt: string | null, made: (workItemId: number) => void, mode?: SessionMode, levels?: ModelLevels, attachPrompt?: (workItemId: number) => string): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now: the run's work item, or why not. */
@@ -63,7 +67,7 @@ export interface NewSessionDeps {
 export function flowWork(flow: Pick<FlowRunner, 'makeWorkItem' | 'runSchedule' | 'startItemSession'>): Pick<NewSessionDeps, 'newStandalone' | 'runSchedule' | 'newItemSession'> {
   return {
     newItemSession: (workItemId, prompt, harness, model, made, mode, levels) => flow.startItemSession(workItemId, prompt, harness, model, made, undefined, mode, levels),
-    newStandalone: (project, folder, harness, model, prompt, made, mode, levels) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels }, 'The session was not made.', made),
+    newStandalone: (project, folder, harness, model, prompt, made, mode, levels, attachPrompt) => flow.makeWorkItem({ type: 'new-session', project, repoRoot: folder, harness, model, ...(prompt === null ? {} : { prompt }), ...(mode === undefined ? {} : { mode }), ...levels, ...(attachPrompt === undefined ? {} : { attachPrompt }) }, 'The session was not made.', made),
     runSchedule: (name) => flow.runSchedule(name),
   };
 }
@@ -83,6 +87,45 @@ function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
   for (const old of [...answers.keys()].slice(0, -KEPT)) {
     answers.delete(old);
   }
+}
+
+class AttachmentError extends Error {}
+
+function firstMessageFiles(files: SessionFile[], text: string, now: number, dir?: string) {
+  const paths: string[] = [];
+  return {
+    prompt(workItemId: number): string {
+      const decoded = files.map(({ name, base64 }) => {
+        const bytes = Buffer.from(base64, 'base64');
+        if (bytes.toString('base64') !== base64) throw new AttachmentError(`${name} is not a valid attachment.`);
+        return { name, bytes };
+      });
+
+      if (decoded.reduce((size, file) => size + file.bytes.length, 0) > MAX_SESSION_FILE_BYTES) {
+        throw new AttachmentError('Files in the first message must total at most 10 MB.');
+      }
+
+      const mentions = decoded.map(({ name, bytes }) => {
+        let saved: ReturnType<typeof writeUpload>;
+        try {
+          saved = writeUpload(name, bytes, now, workItemId, dir);
+        } catch (error) {
+          throw new AttachmentError(`${name} was not saved: ${(error as Error).message}`);
+        }
+
+        if ('error' in saved) throw new AttachmentError(saved.error);
+        paths.push(saved.path);
+        const mention = mentionOf(saved.path.replaceAll('\\', '/'));
+        if (mention === null) throw new AttachmentError(`${name} could not be attached because its path contains quotes or line breaks.`);
+        return mention;
+      });
+
+      return [text.trimEnd(), ...mentions].filter(Boolean).join(' ');
+    },
+    discard(): void {
+      for (const path of paths) rmSync(path, { force: true });
+    },
+  };
 }
 
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
@@ -107,7 +150,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     }),
     // A standalone session that starts at once, with the first message when there is one. The folder must pass `allowedFolder`; the work
     // item opens on the page.
-    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, mode, effort, speed, project: named }, { key, remote }) => {
+    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, mode, effort, speed, files, project: named }, { key, remote }) => {
       const harnesses = deps.harnesses();
 
       if (!harnesses.some((one) => one.id === harness)) {
@@ -130,7 +173,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       // Without a mode, effort or speed the key is the one it had before they could be chosen, `now` being the Run as every New session has.
       const levels = levelsOf(effort, speed);
       const project = named ?? deps.project(key) ?? '';
-      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, 'now', ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef), ...(named === undefined ? [] : [named])]);
+      const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, 'now', ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef), ...(named === undefined ? [] : [named]), ...(files?.length ? [files] : [])]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
       if (earlier !== null) {
@@ -146,9 +189,18 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const chosen = chosenRef(model, modelRef);
       const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder });
       const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
-      const result = deps.newStandalone(project, allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels);
+      const attachments = files?.length ? firstMessageFiles(files, message, deps.now(), deps.uploadDir) : null;
+      let result: ReturnType<NewSessionDeps['newStandalone']>;
+      try {
+        result = deps.newStandalone(project, allowed.folder, harness, chosen, message === '' ? null : message, made, mode, levels, attachments?.prompt);
+      } catch (error) {
+        if (!(error instanceof AttachmentError)) throw error;
+        attachments?.discard();
+        return { status: 400, body: { error: error.message } };
+      }
 
       if ('refused' in result) {
+        attachments?.discard();
         return { status: 409, body: { error: result.refused } };
       }
 
@@ -163,16 +215,16 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // server restart, answers the first session and starts none while the page shows its work item and sends the same text, harness and model.
     handleWorkItemRoute(
       PAGE_SESSION,
-      async ({ opId, harness, model, modelRef, text, mode, effort, speed }, { key, workItemId }) => {
+      async ({ opId, harness, model, modelRef, text, mode, effort, speed, files }, { key, workItemId }) => {
         const actor = deps.actor(key)!;
 
-        if (text.trim() === '') {
+        if (text.trim() === '' && !files?.length) {
           return { status: 400, body: { error: 'Write the first message of the new conversation.' } };
         }
 
         const chosen = chosenRef(model, modelRef);
         const levels = levelsOf(effort, speed);
-        const operation = newConversation(actor, opId, workItemId, text, harness, model?.trim() ?? null, mode, levels, modelRef);
+        const operation = newConversation(actor, opId, workItemId, text, harness, model?.trim() ?? null, mode, levels, modelRef, files);
         const waiting = starting.get(`${actor} ${opId}`);
 
         if (waiting !== undefined) {
@@ -181,9 +233,20 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
         const reply = (async (): Promise<ReplyTo<typeof PAGE_SESSION>> => {
           const before = deps.shown(key);
-          const made = await deps.newItemSession(workItemId, text, harness, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()), mode, levels);
+          const attachments = files?.length ? firstMessageFiles(files, text, deps.now(), deps.uploadDir) : null;
+          let prompt: string;
+          try {
+            prompt = attachments?.prompt(workItemId) ?? text;
+          } catch (error) {
+            if (!(error instanceof AttachmentError)) throw error;
+            attachments?.discard();
+            return { status: 400, body: { error: error.message } };
+          }
+
+          const made = await deps.newItemSession(workItemId, prompt, harness, chosen, (sessionId) => record(deps.operations, operation, { workItemId, sessionId }, deps.now()), mode, levels);
 
           if ('refused' in made) {
+            attachments?.discard();
             return { status: 409, body: { error: made.refused } };
           }
 
@@ -208,7 +271,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       {
         // The harness and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a
         // new key and scope generation.
-        before: ({ opId, harness, model, modelRef, text, mode, effort, speed }, { key }, shown) => {
+        before: ({ opId, harness, model, modelRef, text, mode, effort, speed, files }, { key }, shown) => {
           const harnesses = deps.harnesses();
 
           if (harness !== undefined && !harnesses.some((one) => one.id === harness)) {
@@ -231,7 +294,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
             return pageClosed();
           }
 
-          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, harness, model?.trim() ?? null, mode, levelsOf(effort, speed), modelRef)) ?? undefined);
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, harness, model?.trim() ?? null, mode, levelsOf(effort, speed), modelRef, files)) ?? undefined);
         },
       },
     ),
@@ -263,11 +326,11 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 }
 
 /** A New session in this work item…'s operation, kept by sign-in and bound to the work item the page shows. */
-function newConversation(actor: string, opId: string, workItemId: number, text: string, harness: string | undefined, model: string | null, mode?: SessionMode, levels: ModelLevels = {}, modelRef?: ModelRef): OperationKey {
+function newConversation(actor: string, opId: string, workItemId: number, text: string, harness: string | undefined, model: string | null, mode?: SessionMode, levels: ModelLevels = {}, modelRef?: ModelRef, files?: SessionFile[]): OperationKey {
   // Default keeps the key it had before a model, mode, effort or speed could be chosen, so a send retried across an upgrade answers its first session.
   const more = [...levelKey(levels), ...refKey(modelRef)];
 
-  return operationKey(actor, 'new-conversation', opId, [workItemId, text, harness ?? null, ...(model === null && mode === undefined && more.length === 0 ? [] : [model]), ...(mode === undefined && more.length === 0 ? [] : [mode ?? null]), ...more]);
+  return operationKey(actor, 'new-conversation', opId, [workItemId, text, harness ?? null, ...(model === null && mode === undefined && more.length === 0 ? [] : [model]), ...(mode === undefined && more.length === 0 ? [] : [mode ?? null]), ...more, ...(files?.length ? [files] : [])]);
 }
 
 /** The model a request chose: its reference, else its model ID; null for the inherited one. */

@@ -5,6 +5,7 @@
 import type { ComponentProps } from 'preact';
 import type { ModelPreference } from '@volant/shared/models';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS, PAGE_SESSION } from '@volant/shared/routes/newSessionRoutes';
+import { UPLOAD_MS } from '@volant/shared/routes/route';
 import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import { transient } from '../connection/request.js';
 import { harnessChoice, NO_HARNESS } from '../list/newSession.js';
@@ -18,7 +19,7 @@ import { showToast } from '../shell/toast.js';
 import { DraftNote } from './composer.js';
 import type { ComposerServer } from './composerServer.js';
 import type { KeptDraft } from './drafts.js';
-import type { DraftKindSpec, DraftOutcome, KindDrafts, ShownDraft } from './kindDrafts.js';
+import type { DraftKindSpec, DraftOutcome, KindDrafts } from './kindDrafts.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
@@ -103,7 +104,7 @@ export function newSessionDraft(
     const preset = slice.get()!.preset;
     const base = harnessChoice(preset === '' ? value.defaultHarness : preset, value.defaultHarness, value.harnesses, value.statuses ?? {}, value.unavailable ?? {});
 
-    update({ listed: { harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
+    update({ listed: { sessionFiles: value.sessionFiles === true, harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
   };
 
   const spec: DraftKindSpec = {
@@ -125,15 +126,20 @@ export function newSessionDraft(
     // Choosing a session leaves the draft; one sent with no answer stays kept over that choice and shows again, so only Cancel drops it.
     cancel: (shown, controls) => (shown.phase === 'unknown' ? { disabled: false, press: controls.cancel } : null),
     dictates: false,
-    // Its first message is its prompt, so an empty box sends nothing, however asked.
+    // Its first message needs text or a file.
     // It waits for what the session inherits too, so it never starts on a choice other than the chip's.
-    ready: (_shown, text) => text.trim() !== '' && slice.get()?.listed != null && slice.get()?.inherits?.answer != null && harnessOf(slice.get()!) !== '',
+    ready: (_shown, text, files) => (text.trim() !== '' || files > 0) && slice.get()?.listed != null && slice.get()?.inherits?.answer != null && harnessOf(slice.get()!) !== '',
     /**
      * Sends `text` as the draft's first message: the server starts a new session of the work item with it as its prompt and shows that session,
      * its earlier ones staying in the dropdown. The opId stays across retries, so the server starts one session however often it arrives.
      */
-    async send(shown: ShownDraft, text: string): Promise<DraftOutcome> {
+    async send(shown, text, _dictated, files): Promise<DraftOutcome> {
       const draft = slice.get()!;
+      if (files.length > 0 && draft.listed?.sessionFiles !== true) {
+        const error = 'Update Volant Code on this environment to attach files to the first message.';
+        showToast(error);
+        return { refused: error };
+      }
       const item = shown.target.item;
       const harness = harnessOf(draft);
       const { model, effort, speed } = draft.choice;
@@ -144,7 +150,7 @@ export function newSessionDraft(
       // reconnect to the same work item takes its new generation. The server may first wait for the sessions in a turn it stops, so the sends
       // go on for that wait too.
       const answer = await server.callRetrying(
-        PAGE_SESSION,
+        files.length === 0 ? PAGE_SESSION : { ...PAGE_SESSION, timeoutMs: UPLOAD_MS },
         () =>
           ({
             scopeGen: keyOrNull(session.scope()?.workItemId) === item ? session.scope()!.scopeGen : -1,
@@ -154,8 +160,9 @@ export function newSessionDraft(
             ...(effort === undefined ? {} : { effort }),
             ...(speed === undefined ? {} : { speed }),
             text,
+            ...(files.length === 0 ? {} : { files }),
           }),
-        ITEM_SESSION_STOP_MS + SEND_RETRY_MS,
+        ITEM_SESSION_STOP_MS + SEND_RETRY_MS + (files.length === 0 ? 0 : UPLOAD_MS),
       );
 
       if ('value' in answer) {

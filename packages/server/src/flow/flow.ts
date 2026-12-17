@@ -80,7 +80,7 @@ export type FlowEvent =
   | DoneCheckedEvent
   | StopResultEvent
   | WorktreeFoundEvent
-  | AdhocEvent
+  | (AdhocEvent & { attachPrompt?: (workItemId: number) => string })
   | ConversationTitleEvent
   | RunScheduleEvent
   | WorkItemCommandEvent
@@ -319,7 +319,10 @@ class Flow {
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
         this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness), now));
-        startSession(store, writes, store.work.workItem(this.made!.workItemId)!);
+        const item = this.made!.workItemId;
+
+        if (event.attachPrompt !== undefined) store.work.updateWorkItem(item, { taskPrompt: event.attachPrompt(item) });
+        startSession(store, writes, store.work.workItem(item)!);
         return;
       }
       case 'item-session':

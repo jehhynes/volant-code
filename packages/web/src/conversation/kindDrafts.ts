@@ -6,6 +6,7 @@
 // by its opId; and, with no answer, read-only until Cancel drops it. Nothing is sent
 // again by itself: the server keeps an operation by its sign-in, which the page cannot tell has stayed the same, so a send again could be taken
 // as new.
+import type { SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import type { ComponentProps, VNode } from 'preact';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -66,9 +67,9 @@ export interface DraftKindSpec {
   /** Whether the box takes dictation: the mic and a hold, whose release sends as in a reply. */
   readonly dictates: boolean;
   /** Whether the box's text, with dictated words that may still change, can be sent now. */
-  ready(draft: ShownDraft, text: string): boolean;
+  ready(draft: ShownDraft, text: string, files: number): boolean;
   /** Sends the draft with its opId and the fields kept with it, so the server acts once however often the send arrives. */
-  send(draft: ShownDraft, text: string, dictated: boolean): Promise<DraftOutcome>;
+  send(draft: ShownDraft, text: string, dictated: boolean, files: SessionFile[]): Promise<DraftOutcome>;
   /** Whether the page choosing another work item or session drops the draft, as it does New session in this work item…'s. */
   readonly dropsOnLeave: boolean;
   /** Whether an empty box goes only from the button, not from Enter or a hold's release, as the list header's New session's. */
@@ -153,7 +154,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     return false;
   };
   /** Sends the draft shown with `text`; true when it went, so the box takes the owner's reply again. */
-  const sendNow = async (text: string): Promise<boolean> => {
+  const sendNow = async (text: string, files: SessionFile[]): Promise<boolean> => {
     const draft = slice.get()!;
     const spec = specOf(draft)!;
 
@@ -162,7 +163,7 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
     write(draft, { text, sent: true });
     onTheirWay.add(draft.opId);
 
-    const outcome = await spec.send(slice.get()!, text, keptDraft(draft.target)?.dictated === true);
+    const outcome = await spec.send(slice.get()!, text, keptDraft(draft.target)?.dictated === true, files);
 
     onTheirWay.delete(draft.opId);
     return finish(draft.target, draft.opId, outcome);
@@ -267,24 +268,24 @@ export function kindDrafts(store: Store, newOp: () => string, connection: Pick<C
       }
     },
     /** Whether the draft shown can be sent with the box's text now. */
-    ready(text: string): boolean {
+    ready(text: string, files = 0): boolean {
       const draft = slice.get();
 
-      return draft !== null && draft.phase === 'editing' && connection.connected() && specOf(draft)!.ready(draft, text);
+      return draft !== null && draft.phase === 'editing' && connection.connected() && specOf(draft)!.ready(draft, text, files);
     },
     /**
      * Sends the draft shown, by Enter, the button or a hold's release alike, with its opId: read-only until the answer; done, it goes;
      * refused, it is editable again with why; with no answer, it stays read-only, kept as sent. True when the draft shown went, so the box takes
      * the owner's reply again.
      */
-    async send(text: string): Promise<boolean> {
+    async send(text: string, files: SessionFile[] = []): Promise<boolean> {
       const draft = slice.get();
 
-      if (draft === null || draft.phase !== 'editing' || !connection.connected() || !specOf(draft)!.ready(draft, text)) {
+      if (draft === null || draft.phase !== 'editing' || !connection.connected() || !specOf(draft)!.ready(draft, text, files.length)) {
         return false;
       }
 
-      return sendNow(text);
+      return sendNow(text, files);
     },
     /**
      * Cancel: the draft shown goes, and the box goes back to the reply; not while it is on its way. One sent with no answer goes too, whatever

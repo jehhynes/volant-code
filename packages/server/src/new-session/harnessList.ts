@@ -146,6 +146,7 @@ export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>,
     return {
       status: 200,
       body: {
+        sessionFiles: true,
         defaultHarness: config().settings.models.default.harness,
         harnesses: installed.map(({ id, kind }) => harnessDescriptor([id, kind])),
         models: Object.fromEntries(installed.map(({ id, configured }) => [id, configured])),

@@ -1306,7 +1306,7 @@ describe('drafts of other kinds in the composer', () => {
     expect(box.getAttribute('aria-label')).toBe('Message');
     expect(box.placeholder).toBe('First message of the new session…');
     expect(box.value).toBe('');
-    expect(host.querySelector<HTMLButtonElement>('button.attach')!.disabled).toBe(true);
+    expect(host.querySelector<HTMLButtonElement>('button.attach')!.disabled).toBe(false);
 
     // Enter on the empty box sends nothing: the first message is the new session's prompt.
     key('Enter');
@@ -1379,6 +1379,27 @@ describe('attaching files from the composer', () => {
     Object.defineProperty(event, field, { value: { files, types, dropEffect: 'none' } });
     return event;
   };
+
+  it('keeps a pasted file and explains when an older environment cannot attach it to a new session', async () => {
+    const list = HARNESS_LIST.path.split('/').at(-1)!;
+    const { host, box, composer, calls, error, send, close } = start({}, {
+      answers: {
+        ...INHERITS,
+        [list]: { value: { defaultHarness: 'claude', harnesses: HARNESSES, models: {}, modelChoices: {}, modes: {} } },
+      },
+    });
+
+    composer.newSession();
+    await flush();
+    box.dispatchEvent(carrying('paste', 'clipboardData', [new File(['picture'], 'image.png', { type: 'image/png' })]));
+    await vi.waitFor(() => expect(send().disabled).toBe(false));
+    send().click();
+
+    await vi.waitFor(() => expect(error()).toBe('Update Volant Code on this environment to attach files to the first message.'));
+    expect(host.querySelector('.attachment-name')?.textContent).toBe('image.png');
+    expect(calls.filter((one) => one.route === 'page-session')).toEqual([]);
+    close();
+  });
 
   it('puts + left of /, sends picked files to the server as chips, and sends their paths as mentions after the text once all have arrived', async () => {
     const { fetch, waiting: uploads } = heldFetch();

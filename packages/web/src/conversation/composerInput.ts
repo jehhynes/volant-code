@@ -65,15 +65,6 @@ export function composerInput(): ComposerInput {
   };
 }
 
-/** The mention of a path as Claude Code writes it: `@path`, or `@"path"` for one with a space or a colon or an odd end; null for one with a quote. */
-export function mentionOf(path: string): string | null {
-  if (path === '' || /["\r\n]/.test(path)) {
-    return null;
-  }
-
-  return !/[\s:]/.test(path) && /\w$/.test(path.replace(/\/+$/, '')) ? `@${path}` : `@"${path}"`;
-}
-
 /** The `@` query that ends the text before the caret, with where it starts; null for none. */
 export function mentionQuery(before: string): { start: number; query: string } | null {
   const match = /(^|\s)@("[^"\n]*|[^\s"]*)$/.exec(before);

@@ -38,6 +38,7 @@ describe("the list header's New session draft", () => {
   const shownModel = (harness: string, id: string, patch: Record<string, unknown>) => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
   const PLACES = { recent: ['D:/git/gizmos'], repos: [{ name: 'widgets', folder: 'D:/git/widgets' }, { name: 'support', folder: 'D:/git/support' }], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
   const HARNESSES_ANSWER = {
+    sessionFiles: true,
     defaultHarness: 'claude',
     harnesses: HARNESSES,
     models: { claude: 'sonnet', codex: '' },
@@ -115,6 +116,30 @@ describe("the list header's New session draft", () => {
     // The next draft starts at the defaults again.
     await click('[data-action="list-new-session"]');
     expect(chips()[0]).toBe('widgets');
+    page.close();
+  });
+
+  it('starts with a pasted image alone when Enter is pressed', async () => {
+    const { page } = await open();
+    await click('[data-action="list-new-session"]');
+
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    const image = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' });
+    Object.defineProperty(paste, 'clipboardData', { value: { files: [image], types: ['Files'] } });
+    act(() => void box().dispatchEvent(paste));
+
+    expect(paste.defaultPrevented).toBe(true);
+    expect(root.querySelector('.attachment-name')?.textContent).toBe('image.png');
+    expect(box().value).toBe('');
+    expect(sent('page-new-session')).toEqual([]);
+
+    await vi.waitFor(() => expect(button()?.disabled).toBe(false));
+    await enter();
+    await vi.waitFor(() => expect(sent('page-new-session')).toEqual([{
+      pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: null,
+      files: [{ name: 'image.png', base64: 'iVBORw==' }],
+    }]));
+    expect(root.querySelector('.attachment-name')).toBeNull();
     page.close();
   });
 

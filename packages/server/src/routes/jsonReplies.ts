@@ -9,7 +9,7 @@ const RETRY_AFTER_S = 2;
 const BODY_LIMIT = 1024 * 1024;
 
 /** The JSON body of a request; an empty body is `{}` when `emptyOk`. */
-export function readJson(request: IncomingMessage, emptyOk = false): Promise<unknown> {
+export function readJson(request: IncomingMessage, emptyOk = false, limit = BODY_LIMIT): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let text = '';
 
@@ -17,7 +17,7 @@ export function readJson(request: IncomingMessage, emptyOk = false): Promise<unk
     request.on('data', (chunk: string) => {
       text += chunk;
 
-      if (text.length > BODY_LIMIT) {
+      if (text.length > limit) {
         reject(new Error('body too large'));
         request.destroy();
       }

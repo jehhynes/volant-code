@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -421,14 +421,18 @@ describe("the New session form's routes", () => {
     expect(made).toHaveLength(3);
   });
 
-  it('answers a retry sent while the start waits for the sessions it stopped with that start, and refuses its opId with other details', async () => {
+  it('saves the first prompt attachment once when the start is retried while a session stops', async () => {
+    const uploadDir = join(dir, 'uploads');
+    let prompt: string | undefined;
     let finish: (() => void) | null = null;
     let starts = 0;
     let scopes: PageScopes | null = null;
     const { answer, store } = setup({
-      newItemSession: (_workItemId, _prompt, _harness, _model, recorded) =>
+      uploadDir,
+      newItemSession: (_workItemId, message, _harness, _model, recorded) =>
         new Promise((resolve) => {
           starts++;
+          prompt = message;
           finish = () => {
             recorded('new-1');
             resolve({ sessionId: 'new-1' });
@@ -447,15 +451,18 @@ describe("the New session form's routes", () => {
 
     scopes.select(page, 3);
 
-    const ask = (text: string) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, opId: 'w', text, harness: 'codex' }, { key: page, scopes: scopes! });
-    const first = ask('Hi');
-    const retry = ask('Hi');
+    const ask = (base64: string) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, opId: 'w', text: '', harness: 'codex', files: [{ name: 'image.png', base64 }] }, { key: page, scopes: scopes! });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==', 'base64');
+    const first = ask(png.toString('base64'));
+    const retry = ask(png.toString('base64'));
 
-    expect(await ask('Other')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
+    expect(await ask('b3RoZXI=')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
     finish!();
     expect(await first).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(await retry).toEqual(await first);
     expect(starts).toBe(1);
+    expect(prompt).toMatch(/^@"?.*pasted-.*\.png"?$/);
+    expect(readFileSync(prompt!.replace(/^@"?|"$/g, ''))).toEqual(png);
   });
 
   it('leaves the page on what it chose while the start waited, and shows the new session otherwise', async () => {

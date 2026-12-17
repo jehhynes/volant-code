@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { composerInput, mentionOf, mentionQuery, commandQuery } from '../composerInput.js';
+import { mentionOf } from '@volant/shared/fileMention';
+import { composerInput, mentionQuery, commandQuery } from '../composerInput.js';
 
 describe('the composer input state', () => {
   it('keeps a chosen command only while the text is one line that starts with it', () => {

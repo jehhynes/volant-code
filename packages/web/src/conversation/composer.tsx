@@ -40,6 +40,7 @@ export interface ComposerView {
   /** The `@` or `/` list open, with its active option. */
   menu: { readonly list: ComposerMenu; readonly active: number } | null;
   files: readonly Attached[];
+  filesReadOnly?: boolean;
   text: string;
   /** Dictated words that may still change; '' for none. */
   live: string;
@@ -206,7 +207,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : menu.list.kind === 'files' ? 'Files' : 'Slash commands'}>
           {menu === null ? null : <Menu list={menu.list} active={menu.active} />}
         </div>
-        <AttachedFiles files={view.files} onRemove={actions.remove} />
+        <AttachedFiles files={view.files} onRemove={actions.remove} readOnly={view.filesReadOnly === true} />
         <Box view={view} />
         <div class="composer-footer">
           <div class="composer-controls">
