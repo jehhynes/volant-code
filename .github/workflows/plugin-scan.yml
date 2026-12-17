@@ -1,6 +1,7 @@
 # Volant Code's plugin scan: a plugin author's release job calls it at the release tag, and it attests the scan of that release's zip.
 # Authors call jehhynes/volant-code/.github/workflows/plugin-scan.yml@plugin-scan/v1; its scripts are in tools/plugin-scan. It runs only
-# through workflow_call, so no event of this repository starts it.
+# through workflow_call, so no event of this repository starts it. Keep plugin-scan/v<n> a lightweight tag: an annotated tag's records are
+# signed with the tag object's SHA, which scan-versions.json, naming commits, never matches.
 #
 # Hardening (design § 2.3): no `${{ }}` expression holding author-controlled data appears in a `run:` script; the route reaches the
 # scripts only through `env`. Actions are pinned by commit, GuardDog by version and hash.
