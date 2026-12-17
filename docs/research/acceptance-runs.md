@@ -13,6 +13,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [AG32. Live acceptance of Antigravity model switches, usage, compaction and handoffs, 2026-12-15](#ag32-live-acceptance-of-antigravity-model-switches-usage-compaction-and-handoffs-2026-12-15)
 - [M200. Live acceptance of the report credential, 2026-12-15](#m200-live-acceptance-of-the-report-credential-2026-12-15)
 - [Codex launch credentials, 2026-12-17](#codex-launch-credentials-2026-12-17)
+- [AG34. Structured Antigravity sessions, 2026-12-17](#ag34-structured-antigravity-sessions-2026-12-17)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -107,3 +108,12 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - Windows, Codex CLI 0.177.4, Node.js 26.14.0. Isolated app-server over stdio, scratch database and Volant Code folder, no browser or model call.
 - A thread ran a shell command at start and after a fresh Volant Code runner rejoined it on the same subscription, where Codex keeps the previous environment. Both times the report and session command checks accepted the shell's credential.
 - This exercises the retained environment from M200. A full server handover with an open Console and an active model turn was not run.
+
+## AG34. Structured Antigravity sessions, 2026-12-17
+
+Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch Git repository and a temporary polling fallback for file watches because even a standalone Node watch returned EMFILE. The fallback stayed outside the build.
+
+- A new session opened in structured mode on Hydrogen Low. At phone width (390 × 844), a follow-up waited behind a permission card for `git status --short`. Deny released the follow-up once.
+- The desktop model control changed the running conversation to Carbon Low. The transcript confirmed the next turn used it. After stop and resume, the agent recalled the previous reply and retained Carbon Low.
+- Restarting the server with a report command awaiting permission restored the card. Allow once on the phone let the session report its stage. No browser console errors appeared.
+- Direct ACP checks covered a question form and effort changes. This run did not exercise those in the browser, idle release, other harnesses or source ingestion.

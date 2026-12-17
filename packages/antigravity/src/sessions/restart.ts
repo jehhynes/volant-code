@@ -57,7 +57,8 @@ export class AgyRestart {
     const session = this.ports.session(action.sessionId);
     const record = session === null ? null : agyOf(session, ANTIGRAVITY_ID);
 
-    if (session === null || record === null || action.to !== 'terminal') return { error: 'Volant Code does not hold this session in its terminal host, so it cannot restart it.' };
+    if (record?.structured || action.to !== 'terminal') return { error: 'Start a new session to change between structured and terminal mode.' };
+    if (session === null || record === null) return { error: 'Volant Code does not hold this session in its terminal host, so it cannot restart it.' };
     if (record.restarting !== undefined || session.launchId !== action.launchId || session.nativeSessionId === null) return { error: 'The session changed; try again.' };
 
     const found = await this.ports.holder(false);
@@ -100,7 +101,7 @@ export class AgyRestart {
 
     if (now === null || launch === null || now.launchId !== from || !operation.current()) return fail(`The switch was cancelled. ${START_AGAIN}`);
 
-    const resumed = await this.ports.runner.resumeHeld(now, '', launch.label, action.nextLaunchId, launch.contract);
+    const resumed = await this.ports.runner.resumeHeld(now, launch.permissionMode, launch.label, action.nextLaunchId, launch.contract);
 
     if ('error' in resumed) return fail(`The session did not resume on its new model: ${resumed.error} ${START_AGAIN}`);
     // The terminal host may run the new process without having said so: the record keeps the restart for the next read to settle.

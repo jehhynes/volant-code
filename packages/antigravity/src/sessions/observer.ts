@@ -4,6 +4,8 @@ import type { Session } from '@volant/domain/model';
 import { launchFiles } from '../hooks/script.js';
 import { readScreen } from '../terminal/screen.js';
 import type { AgyScreen } from '../terminal/screen.js';
+import type { HolderAccess } from '@volant/holder';
+import { AgyAcp } from './acp.js';
 import { WAITS } from '../view.js';
 import { hookState, LaunchLog } from './events.js';
 import type { HookEvent, LaunchHooks } from './events.js';
@@ -40,6 +42,24 @@ export interface ObserverPorts {
 
 /** Each launch's event log and last screen, which the roster reads and the conversation's polls share; launches no longer read are dropped. */
 export class AgyObserver {
+  readonly #pipes = new Map<string, AgyAcp>();
+  acp(launch: string | null | undefined) {
+    const pipe = launch == null ? undefined : this.#pipes.get(launch);
+    return pipe?.closed ? undefined : pipe;
+  }
+
+  async attach(holder: HolderAccess, id: string, launch: string, conversation: string) {
+    const pipe = new AgyAcp(holder, id, launch, conversation, this.ports.now);
+    this.#pipes.set(launch, pipe);
+    try {
+      await pipe.follow();
+      return pipe;
+    } catch (error) {
+      pipe.close();
+      throw error;
+    }
+  }
+
   readonly #logs = new Map<string, LaunchLog>();
   readonly #screens = new Map<string, { at: number; screen: AgyScreen | null }>();
   /** Each launch's turn the screen showed interrupted, by the hook it ran on and when the interrupt was first seen; a newer hook replaces it. */
@@ -68,6 +88,8 @@ export class AgyObserver {
     if (session.launchId == null) return null;
 
     const hooks = this.hooks(session.launchId);
+    const pipe = this.acp(session.launchId);
+    if (pipe) return { hooks, observed: pipe.marker()?.observed ?? hookState(hooks) ?? { state: 'idle' as const, detail: null } };
     const base = hookState(hooks);
     const screen = base?.state === 'running' ? await this.#screen(session.id) : null;
     const observed = reconcile(hooks, screen) ?? (hooks.last === null && (session.state === 'running' || session.state === 'waiting') ? { state: 'idle' as const, detail: null } : null);
@@ -84,6 +106,8 @@ export class AgyObserver {
    * the screen showed, idle since the interrupt was seen, since an Esc writes no hook.
    */
   marker(launchId: string): MarkerReading | null {
+    const marker = this.acp(launchId)?.marker();
+    if (marker) return marker;
     const hooks = this.hooks(launchId);
 
     if (hooks.last === null) return null;
@@ -117,11 +141,23 @@ export class AgyObserver {
     return screen;
   }
 
+  close() {
+    for (const pipe of this.#pipes.values()) pipe.close();
+    this.#pipes.clear();
+    this.keep([]);
+  }
+
   /** Forgets the launches and screens of sessions not in `live`. */
   keep(live: ReadonlyArray<Pick<Session, 'id' | 'launchId'>>): void {
     const launches = new Set(live.flatMap((one) => (one.launchId == null ? [] : [one.launchId])));
     const ids = new Set(live.map((one) => one.id));
 
+    // A resume opens its pipe before the session returns to the active roster. Only the holder knows when it exits.
+    for (const [launch, pipe] of this.#pipes)
+      if (pipe.closed) {
+        pipe.close();
+        this.#pipes.delete(launch);
+      }
     for (const [launch, log] of this.#logs) {
       if (!launches.has(launch)) {
         log.close();

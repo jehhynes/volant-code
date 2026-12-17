@@ -2,23 +2,35 @@ import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import { hostPlatform } from '@volant/domain/git/pathCase';
 import { ENABLED_KEY, MODEL_COMPANIONS, modelFields, programFields } from '@volant/domain/harnesses/harness';
 
-/** The one mode Antigravity sessions run in: edits apply, and commands outside the report rule ask in the Console. */
+import { SESSION_MODES } from '@volant/shared/sessionMode';
+
+/** Initial permission mode for new sessions. */
 export const AGY_MODE = 'accept-edits';
 
 /** What the On switch adds off Windows, where launches carry no report rule (`launchSettings`). */
-export const REPORT_PROMPT_NOTE = 'Each report a session sends asks for permission in the Console; on Windows, reports run without a prompt.';
+export const REPORT_PROMPT_NOTE = 'Reports can ask for permission. Windows terminal sessions include an allow rule for their own reports.';
 
-/**
- * Antigravity's settings in settings.json's `harnesses.antigravity` object: no permission mode, since every session runs in `accept-edits`. Off
- * Windows the On switch's help says that reports ask in the Console.
- */
+const PERMISSIONS = ['default', AGY_MODE, 'plan', 'auto'] as const;
 export function agySettings(platform: string | undefined = hostPlatform()): HarnessSettings {
   const program = programFields('Antigravity CLI').map((field) => (platform === 'win32' || field.key !== ENABLED_KEY ? field : { ...field, help: `${field.help} ${REPORT_PROMPT_NOTE}` }));
 
   return {
-    fields: [{ key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS }, ...modelFields(), ...program],
-    permissionModes: [AGY_MODE],
-    launch: { permissionMode: '', model: 'model' },
+    fields: [
+      { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
+      ...modelFields(),
+      { key: 'mode', label: 'Mode', type: 'select', default: 'structured', options: SESSION_MODES, help: 'New sessions keep the mode they start in. Terminal includes the Console.' },
+      {
+        key: 'permissionMode',
+        label: 'Permission mode',
+        type: 'select',
+        default: AGY_MODE,
+        options: PERMISSIONS,
+        help: 'Default requires structured mode. Auto requires support from Antigravity on this computer.',
+      },
+      ...program,
+    ],
+    permissionModes: PERMISSIONS,
+    launch: { mode: 'mode', permissionMode: 'permissionMode', model: 'model' },
   };
 }
 

@@ -10,7 +10,7 @@ import type { HolderAccess, SessionEntry } from '@volant/holder';
 import { launchFiles } from '../../hooks/script.js';
 import { AgyObserver } from '../observer.js';
 import { AgyRunner, START_WAIT_MS } from '../runner.js';
-import { NO_HOOK } from '../../view.js';
+import { agyRecord, NO_HOOK } from '../../view.js';
 
 const dirs: string[] = [];
 
@@ -41,7 +41,7 @@ function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: H
     spawn:
       options.spawn ??
       (async (request: { args: string[]; env: Record<string, string> }) => {
-        spawned.push({ args: request.args, env: request.env });
+        spawned.push(request);
         if (options.hooked === true) appendFileSync(launchFiles(folder, 'L1').events, `${JSON.stringify({ e: 'SessionStart', at: 1, cid: 'conv-12345678', root: 'conv-12345678' })}\n`);
         return { session: 's1', pid: 9 };
       }),
@@ -71,6 +71,27 @@ function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: H
 }
 
 describe('AgyRunner.start', () => {
+  it('refuses terminal Default and cleans up a pipe that cannot connect', async () => {
+    const t = runner();
+    expect(await t.subject.start(action({ permissionMode: 'default' }))).toMatchObject({ error: expect.stringContaining('structured') });
+    expect(t.spawned).toHaveLength(0);
+    vi.spyOn(t.observer, 'attach').mockRejectedValue(new Error('Disconnected'));
+    expect(await t.subject.start(action({ mode: 'structured' }))).toMatchObject({ error: expect.stringContaining('Disconnected') });
+    expect(t.spawned[0]).toMatchObject({ args: ['acp'], io: 'pipe', env: { VOLANT_LAUNCH: 'L1' } });
+    expect(readFileSync(launchFiles(t.folder, 'L1').instructions, 'utf8')).toBe('Report. Rules.');
+    expect(t.killed).toEqual([['s1', 'L1']]);
+  });
+
+  it('isolates failed reconnects and stops an interrupted handshake only for its own launch', async () => {
+    const owner = { session: 's1', workItemId: 1, key: null, nativeSessionId: null, role: 'agent', launch: 'L1' };
+    const t = runner({ entries: [entry({ io: 'pipe', owner }), entry({ session: 's2' })] });
+    const live = { id: 's1', harness: 'antigravity', harnessRecord: agyRecord(undefined, true), nativeSessionId: 'conv', launchId: 'L1', state: 'running' } as Session;
+    vi.spyOn(t.observer, 'attach').mockRejectedValue(new Error('Disconnected'));
+    expect(await t.subject.observe([live, { id: 's2', launchId: 'L2', state: 'running' } as Session])).toMatchObject({ unobserved: ['s1'], sessions: [{ sessionId: 's2' }] });
+    expect(await t.subject.reconcile([{ ...live, nativeSessionId: null }])).toEqual([{ sessionId: 's1', failed: expect.stringContaining('interrupted') }]);
+    expect(t.killed).toEqual([['s1', 'L1']]);
+  });
+
   it('writes the launch’s files, spawns the recipe and confirms the start by its first hook', async () => {
     const t = runner({ hooked: true });
 

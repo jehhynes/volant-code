@@ -36,7 +36,7 @@ export const NO_TRIAGE = 'Antigravity does not triage yet. Choose Claude or Code
 
 const isAgy = (session: Pick<Session, 'harness' | 'harnessRecord'>) => agyOf(session, ANTIGRAVITY_ID) !== null;
 
-/** The Antigravity CLI as the server knows it before running it: held terminal sessions only. */
+/** The Antigravity CLI as the server knows it before running it: structured and terminal sessions. */
 export const ANTIGRAVITY: HarnessDeclaration = {
   label: 'Antigravity',
   icon: ICON,
@@ -45,7 +45,7 @@ export const ANTIGRAVITY: HarnessDeclaration = {
   settings: agySettings(),
   ownsModel: agyOwnsModel,
   view: (session) => agyView(session, ANTIGRAVITY_ID),
-  modes: { run: 'only', mode: 'terminal' },
+  modes: { run: 'switch' },
   ownProvider: GOOGLE,
   noTriage: NO_TRIAGE,
 };
@@ -124,7 +124,17 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
   });
   const stops = new HeldStop({ session: sessions.session, held: runner, idleMs: ports.idleMs, now: ports.now, log: ports.log });
   const usage = new AgyUsage({ exec: ports.exec, launch: ports.launch, now: ports.now });
-  const restart = new AgyRestart({ session: sessions.session, holder: ports.holder, runner, screen: (sessionId) => ports.terminals.screen(sessionId), observer, launch: ports.resumeLaunch, send: ports.send, now: ports.now, log: ports.log });
+  const restart = new AgyRestart({
+    session: sessions.session,
+    holder: ports.holder,
+    runner,
+    screen: (sessionId) => ports.terminals.screen(sessionId),
+    observer,
+    launch: ports.resumeLaunch,
+    send: ports.send,
+    now: ports.now,
+    log: ports.log,
+  });
   /** Each session's state last sent between roster reads, so an unchanged one is not sent again. */
   const sent = new Map<string, string>();
   /** Each session's last turn end checked for a limit. */
@@ -196,9 +206,7 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
 
   return {
     session: (session): SessionOps =>
-      !isAgy(session)
-        ? {}
-        : { resume: () => held.resume(session.id), terminal: () => ({ kind: 'session' as const, id: session.id }) },
+      !isAgy(session) ? {} : { resume: () => held.resume(session.id), ...(agyOf(session, ANTIGRAVITY_ID)?.structured ? {} : { terminal: () => ({ kind: 'session' as const, id: session.id }) }) },
     stopTarget: agyStopTarget,
     stop: (action, settle) => stops.stop(action, settle),
     wake: () => pruneLaunches(ports.volantFolder, new Set(sessions.active().flatMap((one) => (one.launchId == null ? [] : [one.launchId]))), ports.now()),
@@ -220,12 +228,12 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
       return { ...(await observeRunners([{ name: 'Antigravity', runner, sessions: own }], ports.repeated)), typedAt };
     },
     switchMode: (action, settle, operation) => restart.switchMode(action, settle, operation),
-    close: () => observer.keep([]),
+    close: () => observer.close(),
     models: async () => {
       list = await antigravityModels(ports.exec, ports.launch(), ports.now());
       return list;
     },
-    prepare: (_settings, newUuid) => ({ launchId: newUuid(), harnessRecord: agyRecord() }),
+    prepare: (_settings, newUuid, mode) => ({ launchId: newUuid(), harnessRecord: agyRecord(undefined, mode === 'structured') }),
     start: (action) => runner.start(action),
     reconcile: async (all): Promise<Reconciled[]> => {
       for (const session of all.filter((one) => one.state === 'ended')) held.revive(session.id);
@@ -240,6 +248,7 @@ function createAntigravity(ports: HarnessPorts<HolderLookup>): HarnessRuntime {
     exportConversation: async (session) => exportAgy(session, (conversation) => transcriptPath(ports.osHome, conversation)),
     contextWindow: async (model) => agyWindow(model),
     titles: { title: () => null },
-    conversation: (conversationPorts) => new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, usage: () => usage.read(), messages: join(ports.volantFolder, 'messages') }),
+    conversation: (conversationPorts) =>
+      new AgyConversationAdapter(conversationPorts, { observer, home: ports.osHome, models: () => list, observed, usage: () => usage.read(), messages: join(ports.volantFolder, 'messages') }),
   };
 }

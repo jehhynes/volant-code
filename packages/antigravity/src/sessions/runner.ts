@@ -9,6 +9,7 @@ import type { Session } from '@volant/domain/model';
 import { HolderError } from '@volant/holder';
 import type { HolderAccess, HolderLookup, SessionEntry } from '@volant/holder';
 import { ANTIGRAVITY_ID, variantOf } from '../models.js';
+import { AGY_MODE } from '../settings.js';
 import { agyOf, NO_HOOK } from '../view.js';
 import type { AgyObserver } from './observer.js';
 import { agyEnvironment, COLS, launchSettings, resumeArgs, ROWS, startArgs, writeLaunch } from './launch.js';
@@ -80,19 +81,54 @@ export class AgyRunner {
 
     if ('error' in chosen) return chosen;
 
-    const settings = writeLaunch(this.deps.volantFolder, launchId, this.deps.instructions(action.contract, action.cwd, action.workItemId), launchSettings(action.cwd, this.deps.nodePath(), this.deps.volantFolder, action.sessionId));
-    const spawned = await this.#spawn(action.sessionId, action.workItemId, null, `${action.name} ${launchId.slice(0, 8)}`.trim(), startArgs(action.prompt, chosen.variant, settings), action.cwd, { launchId, expected: launchId });
+    const structured = action.mode === 'structured';
+    if (!structured && action.permissionMode === 'default') return { error: 'Antigravity requires structured mode for Default permissions.' };
+    // ACP uses the same global hook and VOLANT_LAUNCH to read instructions. Only the terminal consumes --settings.
+    const settings = writeLaunch(
+      this.deps.volantFolder,
+      launchId,
+      this.deps.instructions(action.contract, action.cwd, action.workItemId),
+      launchSettings(action.cwd, this.deps.nodePath(), this.deps.volantFolder, action.sessionId),
+    );
+    const spawned = await this.#spawn(
+      action.sessionId,
+      action.workItemId,
+      null,
+      `${action.name} ${launchId.slice(0, 8)}`.trim(),
+      startArgs(action.prompt, chosen.variant, settings, action.permissionMode),
+      action.cwd,
+      { launchId, expected: launchId, structured },
+    );
 
     if ('error' in spawned) {
-      return spawned.mayRun === true ? { launchId, unconfirmed: `The terminal host did not confirm the start: ${spawned.error}` } : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
+      return spawned.mayRun === true
+        ? { launchId, unconfirmed: `The terminal host did not confirm the start: ${spawned.error}` }
+        : { error: spawned.error, ...(spawned.missing === true ? { missing: true as const } : {}) };
     }
 
+    if (structured) {
+      const result = await this.#open(spawned.holder, action.sessionId, launchId, action.cwd, '', action.permissionMode, chosen.variant, action.prompt);
+      if (result.error !== undefined) return result;
+      return { shortId: result.id.slice(0, 8), nativeSessionId: result.id, launchId };
+    }
     return this.#confirm(spawned.holder, action.sessionId, launchId);
+  }
+
+  async #open(holder: HolderAccess, session: string, launch: string, cwd: string, conversation: string, mode: string, variant: string, prompt: string) {
+    try {
+      const pipe = await this.deps.observer.attach(holder, session, launch, conversation);
+      await pipe.start(cwd, mode || AGY_MODE, variant);
+      if (prompt) await pipe.prompt(prompt);
+      return { id: pipe.conversation };
+    } catch (error) {
+      await holder.kill(session, launch).catch(() => undefined);
+      return { error: 'Antigravity could not open the structured session: ' + (error as Error).message };
+    }
   }
 
   /** Waits for the launch's first hook of its own conversation; an exit fails the start with the screen's last lines. */
   async #confirm(holder: HolderAccess, sessionId: string, launchId: string): Promise<StartResult> {
-    for (const until = this.deps.now() + START_WAIT_MS; ; ) {
+    for (const until = this.deps.now() + START_WAIT_MS; ;) {
       const conversation = this.deps.observer.hooks(launchId).conversation;
 
       if (conversation !== null) return { shortId: conversation.slice(0, 8), nativeSessionId: conversation, launchId };
@@ -122,7 +158,13 @@ export class AgyRunner {
    * Resumes an ended session's conversation in the holder under a new launch, on its recorded variant, with its current instructions, which the
    * hook script injects at the first model call. A spawn whose answer was lost resumes `unconfirmed`.
    */
-  async resumeHeld(session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>, _permissionMode: string, label: string, launch: string | undefined, contract: string): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
+  async resumeHeld(
+    session: Pick<Session, 'id' | 'harness' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'harnessRecord' | 'effort' | 'launched' | 'launchId'>,
+    permissionMode: string,
+    label: string,
+    launch: string | undefined,
+    contract: string,
+  ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) return { error: 'The session never reported its conversation, so it cannot be resumed.' };
 
     const launchId = launch ?? this.newLaunchId();
@@ -130,11 +172,26 @@ export class AgyRunner {
 
     if ('error' in chosen) return chosen;
 
-    const settings = writeLaunch(this.deps.volantFolder, launchId, this.deps.instructions(contract, session.cwd, session.workItemId), launchSettings(session.cwd, this.deps.nodePath(), this.deps.volantFolder, session.id));
-    const spawned = await this.#spawn(session.id, session.workItemId, session.nativeSessionId, label, resumeArgs(session.nativeSessionId, chosen.variant, settings), session.cwd, { launchId, expected: session.launchId ?? null });
+    const structured = agyOf(session, ANTIGRAVITY_ID)?.structured === true;
+    if (!structured && permissionMode === 'default') return { error: 'Antigravity requires structured mode for Default permissions.' };
+    const settings = writeLaunch(
+      this.deps.volantFolder,
+      launchId,
+      this.deps.instructions(contract, session.cwd, session.workItemId),
+      launchSettings(session.cwd, this.deps.nodePath(), this.deps.volantFolder, session.id),
+    );
+    const spawned = await this.#spawn(session.id, session.workItemId, session.nativeSessionId, label, resumeArgs(session.nativeSessionId, chosen.variant, settings, permissionMode), session.cwd, {
+      launchId,
+      expected: session.launchId ?? null,
+      structured,
+    });
 
     if ('error' in spawned) return spawned.mayRun === true ? { launchId, unconfirmed: spawned.error } : { error: spawned.error };
 
+    if (structured) {
+      const result = await this.#open(spawned.holder, session.id, launchId, session.cwd, session.nativeSessionId, permissionMode, chosen.variant, '');
+      if (result.error !== undefined) return result;
+    }
     return { launchId };
   }
 
@@ -142,7 +199,15 @@ export class AgyRunner {
    * Spawns `agy` in a pseudo-terminal under `launchId`, with a report credential issued for it while the session runs under `expected`. `mayRun`:
    * the spawn failed without the holder refusing it, so the process may run.
    */
-  async #spawn(sessionId: string, workItemId: number, nativeSessionId: string | null, label: string, args: string[], cwd: string, { launchId, expected }: { launchId: string; expected: string | null }): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
+  async #spawn(
+    sessionId: string,
+    workItemId: number,
+    nativeSessionId: string | null,
+    label: string,
+    args: string[],
+    cwd: string,
+    { launchId, expected, structured }: { launchId: string; expected: string | null; structured: boolean },
+  ): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) return { error: 'error' in found ? found.error : 'The terminal host did not start.' };
@@ -167,7 +232,15 @@ export class AgyRunner {
     try {
       const env = agyEnvironment(this.deps.environment ?? process.env, launch.program, this.deps.volantFolder, launchId, artifacts, credential);
 
-      await found.holder.spawn({ session: sessionId, label, owner: { session: sessionId, workItemId, key: this.deps.workItemKey(workItemId), nativeSessionId, role: 'agent', launch: launchId }, file, args: [...launch.args, ...args], cwd, env, cols: COLS, rows: ROWS });
+      await found.holder.spawn({
+        session: sessionId,
+        label,
+        owner: { session: sessionId, workItemId, key: this.deps.workItemKey(workItemId), nativeSessionId, role: 'agent', launch: launchId },
+        file,
+        cwd,
+        env,
+        ...(structured ? { io: 'pipe' as const, args: [...launch.args, 'acp'] } : { args: [...launch.args, ...args], cols: COLS, rows: ROWS }),
+      });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };
     }
@@ -210,6 +283,15 @@ export class AgyRunner {
 
       if (entry === undefined || entry.exitedAt !== null) continue;
 
+      if (entry.io === 'pipe' && session.launchId && session.nativeSessionId && entry.owner?.launch === session.launchId && !this.deps.observer.acp(session.launchId)) {
+        try {
+          await this.deps.observer.attach(found.holder, session.id, session.launchId, session.nativeSessionId);
+        } catch (error) {
+          this.deps.log(`Could not reconnect to Antigravity session ${session.id}: ${(error as Error).message}`, 'warn');
+          unobserved.push(session.id);
+          continue;
+        }
+      }
       const read = await this.deps.observer.state(session);
       const tree = entry.tree === undefined ? {} : { tree: entry.tree };
 
@@ -219,7 +301,7 @@ export class AgyRunner {
       }
 
       const ended = read.observed.state === 'idle' || read.observed.state === 'failed';
-      const since = Math.max(entry.startedAt, entry.lastInputAt ?? 0, ended ? (read.hooks.last?.at ?? 0) : (entry.lastOutputAt ?? 0));
+      const since = Math.max(entry.startedAt, entry.lastInputAt ?? 0, ended ? (this.deps.observer.acp(session.launchId)?.marker()?.at ?? read.hooks.last?.at ?? 0) : (entry.lastOutputAt ?? 0));
 
       idleSince[session.id] = since;
 
@@ -266,7 +348,10 @@ export class AgyRunner {
       sessions.map(async (session): Promise<Reconciled> => {
         if (!('holder' in found)) return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'The terminal host stopped while the session was starting.' };
 
-        const entry = await found.holder.list().then((entries) => entries.find((one) => one.session === session.id), () => null);
+        const entry = await found.holder.list().then(
+          (entries) => entries.find((one) => one.session === session.id),
+          () => null,
+        );
 
         if (entry === null) return { sessionId: session.id, pending: 'The terminal host did not answer.' };
 
@@ -274,8 +359,21 @@ export class AgyRunner {
 
         if (conversation !== null) return { sessionId: session.id, started: { shortId: conversation.slice(0, 8), nativeSessionId: conversation } };
 
-        if (entry === undefined || entry.exitedAt !== null) return { sessionId: session.id, failed: entry === undefined ? 'The server stopped while the session was starting.' : `Antigravity exited with code ${String(entry.exitCode)} before its session hook was received.` };
+        if (entry === undefined || entry.exitedAt !== null)
+          return {
+            sessionId: session.id,
+            failed: entry === undefined ? 'The server stopped while the session was starting.' : `Antigravity exited with code ${String(entry.exitCode)} before its session hook was received.`,
+          };
 
+        // A pipe that never finished startup cannot run the original prompt without the lost handshake.
+        if (entry.io === 'pipe' && session.launchId && entry.owner?.launch === session.launchId && !this.deps.observer.acp(session.launchId)) {
+          try {
+            await found.holder.kill(session.id, session.launchId);
+          } catch (error) {
+            return { sessionId: session.id, pending: 'Could not stop the incomplete Antigravity launch: ' + (error as Error).message };
+          }
+          return { sessionId: session.id, failed: 'Antigravity startup was interrupted. Check the working folder before starting again.' };
+        }
         return { sessionId: session.id, pending: NO_HOOK };
       }),
     );

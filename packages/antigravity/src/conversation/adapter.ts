@@ -1,11 +1,22 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
-import type { ConversationAdapter, ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitching, PermissionRequests, ResolveGuard, SendGuard, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type {
+  ConversationAdapter,
+  ConversationPorts,
+  ConversationSink,
+  DeliveryOutcome,
+  ModelSwitching,
+  PermissionRequests,
+  ResolveGuard,
+  SendGuard,
+  TerminalPrompts,
+} from '@volant/domain/contract/conversation';
 import type { Session } from '@volant/domain/model';
 import type { HarnessModels } from '@volant/shared/models';
 import type { ContextView, HarnessContextDetails } from '@volant/shared/routes/sessionRoutes';
-import { agyWindow, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
+import { answerRefusal } from '@volant/domain/conversation/permissions';
+import { agyWindow, variantOf, ANTIGRAVITY_ID, reverse, splitVariant } from '../models.js';
 import { usageWindows } from '../usage.js';
 import type { UsageBucket } from '../usage.js';
 import { agyOf } from '../view.js';
@@ -24,6 +35,7 @@ export function transcriptPath(home: string, conversation: string): string {
 }
 
 /** Text with its spacing taken out, as a pasted message's step keeps its words but may wrap them. */
+const structured = (session: Session) => agyOf(session, ANTIGRAVITY_ID)?.structured === true;
 const flat = (text: string) => text.replace(/\s+/g, '');
 
 /** What the adapter gets beside the server's conversation ports. */
@@ -94,21 +106,78 @@ export class AgyConversationAdapter implements ConversationAdapter {
    * still reaches the session from its hooks.
    */
   readonly models: ModelSwitching = {
-    switches: (session) => (session.nativeSessionId === null ? { readOnly: 'The session has not reported its conversation yet.' } : { model: true, effort: true, speed: false, restarts: true, effortRestarts: true }),
+    switches: (session) =>
+      session.nativeSessionId === null
+        ? { readOnly: 'The session has not reported its conversation yet.' }
+        : { model: true, effort: true, speed: false, ...(structured(session) ? {} : { restarts: true as const, effortRestarts: true as const }) },
     running: (session) => {
+      if (structured(session)) {
+        const variant = this.deps.observer.acp(session.launchId)?.variant;
+        return variant ? { ...splitVariant(variant), speed: null } : null;
+      }
       const found = this.#running.get(session.id);
 
       return found === undefined || found.launch !== session.launchId ? null : { model: found.model, effort: found.effort, speed: null };
     },
-    switch: () => Promise.reject(new Error('An Antigravity session switches its model and effort by restarting.')),
+    switch: async (session, to, guard) => {
+      if (!structured(session)) throw new Error('An Antigravity session switches its model and effort by restarting.');
+      const current = this.models.running(session);
+      const model = to.model?.id ?? current?.model ?? session.launched;
+      if (!model) throw new Error('Choose a model.');
+      const variant = variantOf(model, to.effort === undefined ? (current?.effort ?? session.effort ?? null) : to.effort);
+      await this.#reserved(guard, async () => {
+        await this.#pipe(session).model(variant);
+        this.ports.modelSwitched(session.id, session.launchId ?? null, to, variant);
+      });
+      return 'confirmed';
+    },
   };
+
+  #pipe(session: Session) {
+    const pipe = this.deps.observer.acp(session.launchId);
+    if (!pipe || pipe.conversation !== session.nativeSessionId) throw new Error('Antigravity is reconnecting. Try again once the session is ready.');
+    return pipe;
+  }
+
+  async #reserved(guard: ResolveGuard, run: () => Promise<void>) {
+    const lane = await guard.reserve();
+    if ('refused' in lane) throw new Error(lane.refused);
+    try {
+      const reason = guard.check();
+      if (reason !== null || !lane.current()) throw new Error(reason ?? 'The session changed.');
+      await run();
+    } finally {
+      lane.release();
+    }
+  }
+
+  requests(session: Session) {
+    return structured(session) ? (this.deps.observer.acp(session.launchId)?.questions() ?? []) : [];
+  }
+
+  async answer(session: Session, id: string, answer: unknown) {
+    await this.#pipe(session).answer(id, answer);
+    this.ports.viewChanged();
+  }
 
   readonly #permissions: AgyPermissions;
 
   readonly permissions: PermissionRequests = {
-    open: (session) => this.#permissions.cards(session),
-    blocker: (session) => this.#permissions.blocker(session),
-    answer: (session, id, answer, from, guard) => this.#permissions.answer(session, id, answer, from, guard),
+    open: (session) => (structured(session) ? (this.deps.observer.acp(session.launchId)?.cards() ?? []) : this.#permissions.cards(session)),
+    blocker: (session) => {
+      const card = this.permissions.open(session)[0];
+      return card ? { requestId: card.id } : null;
+    },
+    answer: async (session, id, answer, from, guard) => {
+      if (!structured(session)) return this.#permissions.answer(session, id, answer, from, guard);
+      const card = this.permissions.open(session).find((one) => one.id === id);
+      const refused = guard.check() ?? answerRefusal(card, answer);
+      if (refused !== null) throw new Error(refused);
+      const kind = card!.decisions.find((one) => one.id === answer.decision)!.kind;
+      await this.#pipe(session).answer(id, answer.decision);
+      this.ports.permissionEnded(session.id, card!, { how: 'answered', kind, from });
+      this.ports.viewChanged();
+    },
   };
 
   /** Question menus read from the screen; a permission prompt shows there too, but only its card answers it. */
@@ -145,12 +214,12 @@ export class AgyConversationAdapter implements ConversationAdapter {
   async poll(sessions: Session[]): Promise<void> {
     await this.deps.observed(sessions);
     // Fresh from the store, which takes the states the observer sends.
-    await this.#permissions.refresh(sessions.map((session) => this.ports.store.sessions.session(session.id) ?? session));
+    await this.#permissions.refresh(sessions.filter((one) => !structured(one)).map((session) => this.ports.store.sessions.session(session.id) ?? session));
 
     for (const session of sessions) {
       this.#read(session);
 
-      const model = session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId).model;
+      const model = structured(session) || session.launchId == null || agyOf(session, ANTIGRAVITY_ID)?.restarting !== undefined ? null : this.deps.observer.hooks(session.launchId).model;
 
       if (model !== null) this.#reported(session, model);
     }
@@ -270,7 +339,6 @@ export class AgyConversationAdapter implements ConversationAdapter {
       } else if (item?.kind === 'note') {
         sink.note(item.text, null, `${session.id}-${stepId(conversation, step.index)}`);
       }
-
     }
 
     for (const sign of ['chunked', 'unrecognized', 'split'] as const) {
@@ -340,9 +408,33 @@ export class AgyConversationAdapter implements ConversationAdapter {
 
   send(session: Session, message: ConversationMessage, full: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
     const typed = this.#typed.get(session.id) ?? [];
-    const text = this.#typedText(message, full);
-
     this.#typed.set(session.id, typed);
+    if (structured(session)) {
+      let outcome: DeliveryOutcome = { delivery: 'sent' };
+      let writing = false;
+      void this.#reserved(guard, async () => {
+        const hold = guard.blocked?.();
+        if (hold) {
+          outcome = { delivery: 'held', hold };
+          return;
+        }
+        const pipe = this.#pipe(session);
+        if (pipe.questions().length || pipe.cards().length || (guard.fromSession && pipe.marker()?.observed?.state === 'running')) {
+          outcome = { delivery: 'held', hold: { on: 'session', reason: 'Antigravity is busy' } };
+          return;
+        }
+        const at = this.ports.now();
+        guard.pasting?.(at);
+        typed.push({ id: message.id, text: full, at });
+        writing = true;
+        await pipe.prompt(full);
+      }).then(
+        () => done(outcome),
+        (error: Error) => done({ delivery: writing ? 'uncertain' : 'not-sent', error: error.message }),
+      );
+      return;
+    }
+    const text = this.#typedText(message, full);
 
     if (text !== full) {
       try {
@@ -379,18 +471,18 @@ export class AgyConversationAdapter implements ConversationAdapter {
    * it is never typed again. Its step, read now or later, is published as this message.
    */
   resolve(message: ConversationMessage, full: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
-    const text = this.#typedText(message, full);
     const session = this.ports.store.sessions.session(message.sessionId);
+    const text = session && structured(session) ? full : pasteText(this.#typedText(message, full));
     const since = message.pastedAt ?? message.at;
 
     if (guard.check() === null && session !== null) {
       const typed = this.#typed.get(session.id) ?? [];
 
       this.#typed.set(session.id, typed);
-      if (!typed.some((one) => one.id === message.id)) typed.push({ id: message.id, text: pasteText(text), at: since });
+      if (!typed.some((one) => one.id === message.id)) typed.push({ id: message.id, text, at: since });
     }
 
-    if (guard.check() === null && session !== null && this.#confirmed(session, pasteText(text), since)) {
+    if (guard.check() === null && session !== null && this.#confirmed(session, text, since)) {
       done({ delivery: 'sent' });
       return;
     }
@@ -407,6 +499,11 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   interrupt(session: Session, guard: ResolveGuard): Promise<string | null> {
+    if (structured(session))
+      return this.#reserved(guard, () => this.#pipe(session).cancel()).then(
+        () => null,
+        (error: Error) => error.message,
+      );
     return interruptAgy({
       snapshot: () => this.ports.screen(session.id, 0),
       write: (data, rev) => this.ports.input.write(session.id, data, rev),

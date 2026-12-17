@@ -28,13 +28,14 @@ export interface AgyRestarting {
  */
 export interface AgyRecord {
   held: true;
+  structured?: true;
   restarting?: AgyRestarting;
 }
 
 const VERSION = 1;
 
-export function agyRecord(restarting?: AgyRestarting): HarnessRecord {
-  return { version: VERSION, data: { held: true, ...(restarting === undefined ? {} : { restarting }) } satisfies AgyRecord };
+export function agyRecord(restarting?: AgyRestarting, structured = false): HarnessRecord {
+  return { version: VERSION, data: { held: true, ...(structured ? { structured: true } : {}), ...(restarting === undefined ? {} : { restarting }) } satisfies AgyRecord };
 }
 
 /** The session's record; null for one of another harness or version. */
@@ -45,6 +46,7 @@ export function agyOf(session: Pick<Session, 'harness' | 'harnessRecord'>, harne
 
   if (data?.held !== true) return null;
 
+  if (data.structured === true) return { held: true, structured: true };
   return typeof restarting?.from === 'string' && typeof restarting.next === 'string' ? { held: true, restarting: { from: restarting.from, next: restarting.next } } : { held: true };
 }
 
@@ -54,24 +56,32 @@ function waitOf(session: Pick<Session, 'state' | 'stateDetail'>): WaitKind | nul
 
 /** An Antigravity session as the server shows it: held in the terminal host, whose Console shows `agy`; its waits show as cards. */
 export function agyView(session: Session, harness: string): HarnessSessionView {
-  const held = agyOf(session, harness) !== null;
+  const record = agyOf(session, harness);
+  const held = record !== null;
+  const structured = record?.structured === true;
   const waitsOn = waitOf(session);
   const noHold = 'Volant Code did not hold this session in its terminal host, so it cannot reach it.';
 
   return {
     displayId: session.shortId,
-    ...(held ? { console: AGY_TERMINAL } : {}),
+    ...(held && !structured ? { console: AGY_TERMINAL } : {}),
     // A session whose conversation was never reported has nothing to resume.
     messageResumes: held && session.nativeSessionId !== null,
     waitsOn,
     pending:
-      waitsOn === null
+      waitsOn === null || structured
         ? []
-        : [{ shape: 'terminal-prompt', title: waitsOn === 'permission' ? 'Antigravity asks for permission' : 'Antigravity asks you', asks: waitsOn === 'permission' ? 'Antigravity asks to approve a command.' : 'Antigravity asks you a question.' }],
+        : [
+            {
+              shape: 'terminal-prompt',
+              title: waitsOn === 'permission' ? 'Antigravity asks for permission' : 'Antigravity asks you',
+              asks: waitsOn === 'permission' ? 'Antigravity asks to approve a command.' : 'Antigravity asks you a question.',
+            },
+          ],
     held,
     noMessages: held ? null : noHold,
     noConsole: held ? null : noHold,
-    modes: { run: 'only', mode: 'terminal' },
+    modes: { run: 'switch', mode: structured ? 'structured' : 'terminal', switchRefusal: record?.restarting ? 'The session is restarting.' : null },
     limitContinues: null,
   };
 }

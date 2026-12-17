@@ -1,0 +1,188 @@
+import { describe, it, expect, vi } from 'vitest';
+import type { HolderAccess, TailOptions } from '@volant/holder';
+import { AgyObserver } from '../observer.js';
+import { AgyAcp } from '../acp.js';
+
+// Scrubbed agy 1.5.32 exchanges (AG33, AG34).
+const permission = {
+  id: '1',
+  method: 'session/request_permission',
+  params: {
+    sessionId: 'conv',
+    toolCall: { name: 'run_command', toolCallId: 'call_1', rawInput: { CommandLine: 'git status --short' } },
+    options: [
+      { optionId: 'allow', kind: 'allow_once', name: 'Allow' },
+      { optionId: 'deny', kind: 'reject_once', name: 'Deny' },
+    ],
+  },
+};
+const question = {
+  id: '2',
+  method: 'elicitation/create',
+  params: {
+    sessionId: 'conv',
+    toolCallId: 'call_2',
+    mode: 'form',
+    message: 'The agent has a question.',
+    requestedSchema: {
+      type: 'object',
+      properties: {
+        q1: {
+          type: 'string',
+          title: 'Which color?',
+          oneOf: [
+            { const: '1', title: 'Red' },
+            { const: '2', title: 'Blue' },
+          ],
+        },
+        q1_other: { type: 'string', title: 'Other' },
+      },
+    },
+  },
+};
+const opened = {
+  sessionId: 'conv',
+  modes: { currentModeId: 'default', availableModes: [{ id: 'default' }, { id: 'accept-edits' }, { id: 'plan' }] },
+  models: { currentModelId: 'gemini-4-neon-high' },
+  configOptions: [{ id: 'mode', currentValue: 'default' }],
+};
+
+function peer() {
+  let options: TailOptions;
+  const writes: Array<{ id: string; method: string; params: Record<string, unknown>; result?: unknown }> = [];
+  let seq = 0;
+  const ack = vi.fn(async () => {});
+  const line = (data: object) => options.onLine(++seq, JSON.stringify({ jsonrpc: '2.0', ...data }));
+  const holder = {
+    tail: async (o: TailOptions) => {
+      options = o;
+      o.onReplayed?.();
+      return { close: vi.fn() };
+    },
+    writePipe: async (_s: string, _l: string, data: string) => {
+      writes.push(JSON.parse(data));
+    },
+    ack,
+  } as unknown as HolderAccess;
+  const pipe = new AgyAcp(holder, 's', 'launch', 'conv', () => 123);
+  async function reply(method: string, result: object) {
+    await vi.waitFor(() => expect(writes.at(-1)?.method).toBe(method));
+    line({ id: writes.at(-1)!.id, result });
+  }
+  return { holder, writes, line, pipe, reply, ack };
+}
+
+describe('Antigravity ACP', () => {
+  it('keeps a resume connected while its session is still absent from the active roster and restores options before sending', async () => {
+    const t = peer();
+    const observer = new AgyObserver({ volantFolder: '', screen: async () => null, now: () => 123 });
+    const pipe = await observer.attach(t.holder, 's', 'launch', 'conv');
+    observer.keep([]);
+    const started = pipe.start('/work', 'accept-edits', 'gemini-4-carbon-low');
+    await t.reply('initialize', { protocolVersion: 1 });
+    await t.reply('session/resume', opened);
+    await t.reply('session/set_config_option', { configOptions: [{ id: 'mode', currentValue: 'accept-edits' }] });
+    await t.reply('session/set_model', {});
+    expect(t.writes[2]?.params).toEqual({ sessionId: 'conv', configId: 'mode', value: 'accept-edits' });
+    expect(t.writes[3]?.params).toEqual({ sessionId: 'conv', modelId: 'gemini-4-carbon-low' });
+    t.line({
+      method: 'session/update',
+      params: {
+        sessionId: 'conv',
+        update: {
+          sessionUpdate: 'config_option_update',
+          configOptions: [
+            { id: 'model', currentValue: 'gemini-4-carbon' },
+            { id: 'thought_level', currentValue: 'low' },
+          ],
+        },
+      },
+    });
+    await started;
+    expect(pipe.variant).toBe('gemini-4-carbon-low');
+    await pipe.model('gemini-4-carbon-low');
+    expect(t.writes).toHaveLength(4);
+    await pipe.prompt('Hello');
+    expect(pipe.marker()?.observed?.state).toBe('running');
+    const id = t.writes.at(-1)!.id;
+    await pipe.cancel();
+    expect(t.writes.at(-1)).toMatchObject({ method: 'session/cancel', params: { sessionId: 'conv' } });
+    t.line({ id, result: { stopReason: 'cancelled' } });
+    expect(pipe.marker()?.observed?.state).toBe('idle');
+    observer.close();
+  });
+  it('refuses an unavailable permission mode before sending a prompt', async () => {
+    const t = peer();
+    const pipe = new AgyAcp(t.holder, 's', 'launch', '', () => 0);
+    await pipe.follow();
+    const start = pipe.start('/work', 'auto', 'gemini-4-carbon-low');
+    await t.reply('initialize', { protocolVersion: 1 });
+    await t.reply('session/new', opened);
+    await expect(start).rejects.toThrow('does not offer auto');
+    expect(t.writes).toHaveLength(2);
+  });
+  it('rejects a failed model change without waiting for a config notification', async () => {
+    const t = peer();
+    await t.pipe.follow();
+    const switched = t.pipe.model('unknown');
+    t.line({ id: t.writes[0]!.id, error: { message: 'No such model' } });
+    await expect(switched).rejects.toThrow('No such model');
+  });
+  it('answers only offered options once, retaining an older permission while a question is answered', async () => {
+    const t = peer();
+    await t.pipe.follow();
+    t.line(permission);
+    t.line(question);
+    const card = t.pipe.cards()[0]!;
+    expect(card.summary).toBe('git status --short');
+    expect(t.pipe.marker()?.observed?.state).toBe('waiting');
+    const q = t.pipe.questions()[0]!;
+    expect(q.questions[0]?.options).toEqual(['Red', 'Blue']);
+    await t.pipe.answer(q.id, { q1: 'Blue' });
+    expect(t.writes[0]).toMatchObject({ id: '2', result: { action: 'accept', content: { q1: '2' } } });
+    expect(t.ack).not.toHaveBeenCalled();
+    await expect(t.pipe.answer(card.id, 'always')).rejects.toThrow();
+    const answer = t.pipe.answer(card.id, 'deny');
+    await expect(t.pipe.answer(card.id, 'allow')).rejects.toThrow();
+    await answer;
+    expect(t.writes[1]).toMatchObject({ id: '1', result: { outcome: { outcome: 'selected', optionId: 'deny' } } });
+    expect(t.ack).toHaveBeenCalledWith('s', 'launch', 2);
+    expect(t.pipe.cards()).toEqual([]);
+  });
+  it('requires confirmation when changing permissions and rejects a different conversation', async () => {
+    const t = peer();
+    await t.pipe.follow();
+    const start = t.pipe.start('/work', 'plan', 'gemini-4-neon-high');
+    await t.reply('initialize', {});
+    await t.reply('session/resume', opened);
+    await t.reply('session/set_config_option', opened);
+    await expect(start).rejects.toThrow('did not confirm permission');
+    const again = t.pipe.start('/work', 'default', 'gemini-4-neon-high');
+    await t.reply('initialize', {});
+    await t.reply('session/resume', { ...opened, sessionId: 'other' });
+    await expect(again).rejects.toThrow('requested conversation');
+  });
+
+  it('withdraws finished requests and surfaces turn errors', async () => {
+    const t = peer();
+    await t.pipe.follow();
+    expect(t.pipe.marker()).toBeNull();
+    t.line({ ...permission, params: { ...permission.params, sessionId: 'other' } });
+    expect(t.pipe.cards()).toEqual([]);
+    expect(t.writes.pop()).toMatchObject({ error: { code: -32602 } });
+    await t.pipe.prompt('Hello');
+    t.line(question);
+    expect(t.pipe.marker()?.observed?.state).toBe('waiting');
+    await expect(t.pipe.answer('launch:2', {})).rejects.toThrow('Which color');
+    await t.pipe.answer('launch:2', { q1: 'Green' });
+    expect(t.writes[1]?.result).toMatchObject({ content: { q1_other: 'Green' } });
+    t.line({ ...permission, params: { ...permission.params, options: [{ kind: 'other' }] } });
+    expect(t.pipe.cards()[0]?.notNow).toContain('Unknown');
+    t.line({ method: 'session/update', params: { sessionId: 'conv', update: { sessionUpdate: 'tool_call_update', toolCallId: 'call_1', status: 'failed' } } });
+    expect(t.pipe.cards()).toEqual([]);
+    t.line({ id: t.writes[0]!.id, error: { message: 'Unavailable' } });
+    expect(t.pipe.marker()?.observed).toEqual({ state: 'failed', detail: 'Unavailable' });
+    t.pipe.close();
+    await expect(t.pipe.prompt('Hello')).rejects.toThrow('disconnected');
+  });
+});

@@ -54,14 +54,14 @@ export function launchSettings(cwd: string, nodePath: string, volantFolder: stri
   };
 }
 
-/** A fresh start: the first prompt run interactively, the variant alone (never `--effort`, AG21), `accept-edits`, and the launch's settings file. */
-export function startArgs(prompt: string, variant: string, settingsPath: string): string[] {
-  return [...(prompt === '' ? [] : ['-i', prompt]), '--model', variant, '--mode', AGY_MODE, '--settings', settingsPath];
+/** A fresh start: the first prompt run interactively, the variant alone (never `--effort`, AG21), the permission mode, and the launch's settings file. */
+export function startArgs(prompt: string, variant: string, settingsPath: string, mode: string = AGY_MODE): string[] {
+  return [...(prompt === '' ? [] : ['-i', prompt]), '--model', variant, '--mode', mode || AGY_MODE, '--settings', settingsPath];
 }
 
-/** A resume of the conversation on the session's variant, which `agy` applies (AG25), in `accept-edits`, which a resume does not keep (AG12). */
-export function resumeArgs(conversation: string, variant: string, settingsPath: string): string[] {
-  return ['--conversation', conversation, '--model', variant, '--mode', AGY_MODE, '--settings', settingsPath];
+/** A resume of the conversation on the session's variant, which `agy` applies (AG25), with its permission mode, which a resume does not keep (AG12). */
+export function resumeArgs(conversation: string, variant: string, settingsPath: string, mode: string = AGY_MODE): string[] {
+  return ['--conversation', conversation, '--model', variant, '--mode', mode || AGY_MODE, '--settings', settingsPath];
 }
 
 /**

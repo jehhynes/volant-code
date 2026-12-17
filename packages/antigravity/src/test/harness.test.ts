@@ -16,17 +16,26 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness: 'antigravity', harnessRecord: agyRecord(), state: 'running', stateDetail: null, shortId: 'abcd1234', launchId: 'L1', nativeSessionId: 'conv-1', ...patch }) as Session;
+const held = (patch: Partial<Session> = {}): Session =>
+  ({ id: 's1', harness: 'antigravity', harnessRecord: agyRecord(), state: 'running', stateDetail: null, shortId: 'abcd1234', launchId: 'L1', nativeSessionId: 'conv-1', ...patch }) as Session;
 
 describe('Antigravity’s declaration and view', () => {
-  it('runs terminal sessions only, does not triage, and serves Google’s models by its own sign-in', () => {
-    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'only', mode: 'terminal' }, ownProvider: 'google', noTriage: NO_TRIAGE });
+  it('offers structured and terminal sessions, does not triage, and serves Google’s models by its own sign-in', () => {
+    expect(ANTIGRAVITY).toMatchObject({ label: 'Antigravity', modes: { run: 'switch' }, ownProvider: 'google', noTriage: NO_TRIAGE });
     expect(ANTIGRAVITY).not.toHaveProperty('environment');
     expect(ANTIGRAVITY.ownsModel('gemini-4-neon')).toBe(true);
     expect(ANTIGRAVITY.ownsModel('claude-opus-5-5')).toBe(false);
   });
 
-  it('says on the On switch, off Windows only, that reports ask in the Console', () => {
+  it('defaults to structured sessions and keeps earlier sessions terminal', () => {
+    expect(ANTIGRAVITY.settings.fields.find((one) => one.key === 'mode')?.default).toBe('structured');
+    expect(ANTIGRAVITY.view(held()).modes).toMatchObject({ mode: 'terminal' });
+    const view = ANTIGRAVITY.view(held({ harnessRecord: agyRecord(undefined, true) }));
+    expect(view.modes).toMatchObject({ mode: 'structured' });
+    expect(view.console).toBeUndefined();
+  });
+
+  it('explains report permissions off Windows', () => {
     const help = (platform: string) => agySettings(platform).fields.find((field) => field.key === 'enabled')?.help;
 
     expect(help('win32')).toBe('Offer Antigravity CLI for new work when it is installed.');
@@ -36,7 +45,10 @@ describe('Antigravity’s declaration and view', () => {
 
   it('shows a held session with its Console, its waits answered there, and one it did not hold with nothing', () => {
     expect(ANTIGRAVITY.view(held())).toMatchObject({ displayId: 'abcd1234', console: expect.any(Object), messageResumes: true, waitsOn: null, pending: [], held: true, noMessages: null });
-    expect(ANTIGRAVITY.view(held({ state: 'waiting', stateDetail: 'permission-prompt' }))).toMatchObject({ waitsOn: 'permission', pending: [{ shape: 'terminal-prompt', title: 'Antigravity asks for permission' }] });
+    expect(ANTIGRAVITY.view(held({ state: 'waiting', stateDetail: 'permission-prompt' }))).toMatchObject({
+      waitsOn: 'permission',
+      pending: [{ shape: 'terminal-prompt', title: 'Antigravity asks for permission' }],
+    });
     expect(ANTIGRAVITY.view(held({ state: 'waiting', stateDetail: 'question-menu' }))).toMatchObject({ waitsOn: 'question' });
     expect(ANTIGRAVITY.view(held({ harnessRecord: null }))).toMatchObject({ held: false, noConsole: expect.any(String), messageResumes: false });
   });
@@ -73,7 +85,13 @@ describe('Antigravity as a harness', () => {
     dirs.push(folder);
     mkdirSync(join(folder, 'activity'));
 
-    const exec = vi.fn(async (_file: string, args: readonly string[]): Promise<ExecResult> => ({ code: 0, stdout: args.includes('usage') ? (options.usage ?? '') : 'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n', stderr: '', missing: false, timedOut: false }));
+    const exec = vi.fn(async (_file: string, args: readonly string[]): Promise<ExecResult> => ({
+      code: 0,
+      stdout: args.includes('usage') ? (options.usage ?? '') : 'gemini-4-hydrogen-low\tGemini 4 Hydrogen (Low)\n',
+      stderr: '',
+      missing: false,
+      timedOut: false,
+    }));
     const ports = {
       osHome: folder,
       env: {},
@@ -85,7 +103,16 @@ describe('Antigravity as a harness', () => {
       artifactsDir: () => null,
       running: () => true,
       idleMs: 1000,
-      sessions: { session: (id: string) => stored.find((one) => one.id === id) ?? null, started: () => stored, active: () => stored, byNativeId: () => null, nativeIds: () => new Set(), latest: () => true, revivable: () => true, update: () => {} },
+      sessions: {
+        session: (id: string) => stored.find((one) => one.id === id) ?? null,
+        started: () => stored,
+        active: () => stored,
+        byNativeId: () => null,
+        nativeIds: () => new Set(),
+        latest: () => true,
+        revivable: () => true,
+        update: () => {},
+      },
       workItemKey: () => null,
       resumeLaunch: () => null,
       contract: () => '',
@@ -129,7 +156,23 @@ describe('Antigravity as a harness', () => {
 
     expect(t.runtime.prepare({}, () => 'L9', 'terminal')).toEqual({ launchId: 'L9', harnessRecord: agyRecord() });
     expect((await t.runtime.models({})).models.map((one) => one.id)).toEqual(['gemini-4-hydrogen']);
-    expect(await t.runtime.start({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/w', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'accept-edits', model: 'gemini-4-hydrogen', effort: 'high', speed: null, mode: 'terminal', launchId: 'L1' })).toEqual({ error: expect.stringContaining('does not list gemini-4-hydrogen-high') });
+    expect(
+      await t.runtime.start({
+        sessionId: 's1',
+        workItemId: 1,
+        harness: 'antigravity',
+        cwd: 'C:/w',
+        prompt: 'p',
+        contract: 'c',
+        name: 'n',
+        permissionMode: 'accept-edits',
+        model: 'gemini-4-hydrogen',
+        effort: 'high',
+        speed: null,
+        mode: 'terminal',
+        launchId: 'L1',
+      }),
+    ).toEqual({ error: expect.stringContaining('does not list gemini-4-hydrogen-high') });
     expect(await t.runtime.observe([held()])).toMatchObject({ lost: ['s1'] });
     expect(t.runtime.oneShot).toBeUndefined();
     expect(await t.runtime.exportConversation(held({ nativeSessionId: null }))).toEqual([]);
@@ -155,7 +198,9 @@ describe('Antigravity as a harness', () => {
 
     await adapter.poll([ended, restarting, fine]);
     await adapter.poll([ended, restarting, fine]);
-    await vi.waitFor(() => expect(t.sent).toContainEqual({ type: 'limit-found', sessionId: 's1', limit: expect.objectContaining({ kind: 'usage', window: '5h', resetsAt: Date.parse('2026-12-16T04:20:40Z') }), launchId: 'L1' }));
+    await vi.waitFor(() =>
+      expect(t.sent).toContainEqual({ type: 'limit-found', sessionId: 's1', limit: expect.objectContaining({ kind: 'usage', window: '5h', resetsAt: Date.parse('2026-12-16T04:20:40Z') }), launchId: 'L1' }),
+    );
     expect(t.sent.filter((event) => event.type === 'limit-found')).toHaveLength(1);
     expect(t.sent.filter((event) => 'sessionId' in event && event.sessionId === 's3')).toEqual([]);
 

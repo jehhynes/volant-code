@@ -37,6 +37,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG27. Coexistence with plain `agy` and the App, 2026-12-14](#ag27-coexistence-with-plain-agy-and-the-app-2026-12-14)
 - [AG29. Answering prompts with keys, 2026-12-15](#ag29-answering-prompts-with-keys-2026-12-15)
 - [AG31. `/model`, `/compact`, `agy usage` and context sizes, 2026-12-15](#ag31-model-compact-agy-usage-and-context-sizes-2026-12-15)
+- [AG33. ACP settings and resume, 2026-12-17](#ag33-acp-settings-and-resume-2026-12-17)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -294,6 +295,15 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **Context:** each `PLANNER_RESPONSE` step carries `input_tokens`, `cache_read_tokens` and `output_tokens` of its model call; their sum before `/compact` (12.5k) is close to the screen's "context 14.2k", which also counts the `/compact` request.
 - **`agy usage --json`:** one object whose `command.data.groups[]` each have a `name` ("Gemini Models", "Claude and GPT models"), a `description` naming its models ("Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Orchestrator (…)") and `buckets[]` of `id`, `name`, `window` (`5h`, `weekly`), `remaining_fraction` and, once used, `reset_time` (ISO). The text form (`response`) prints the same as tab-separated lines. It does not print the account.
 - **Limits:** a used-up limit was not reached, to save the plan's usage, so how `agy` shows one on its screen, in its transcript or in `Stop` is still unknown; Volant Code reads a used-up bucket from `agy usage` at each turn end instead.
+
+## AG33. ACP settings and resume, 2026-12-17
+
+- **Setup.** Linux, `agy` 1.5.32, a scratch git repository under `.wip/`. Node started `agy acp` over stdio, sent `initialize` (protocol 1) and opened sessions with the repository as `cwd` and no MCP servers supplied. Each reopen used a fresh process after the previous one stopped. Checked the model on the reply steps in `transcript_full.jsonl`.
+- **Direct switches.** After `session/new`, `session/set_mode` with `modeId: "accept-edits"` returned an empty result followed by `current_mode_update` and `config_option_update`. Setting `modelId: "gemini-4-hydrogen-low"` with `session/set_model` gave a Hydrogen Low reply. After `session/load`, a switch to Carbon Low gave a Carbon Low step. In another session, successive switches to Neon Medium, Hydrogen Low and Hydrogen Medium before sending gave a Hydrogen Medium reply.
+- **Permissions.** The session offered `default`, `accept-edits` and `plan`. A request for `auto` after load failed with JSON-RPC error -32602 citing OS sandbox support or rollout. A prompt to run `git status --short` produced `session/request_permission` with the command, tool call ID and two options, `allow_once` and `reject_once`. Returning a cancelled outcome produced a failed tool update and the prompt ended with `end_turn`.
+- **Config options.** In a fresh session with form elicitation advertised, sent `session/set_config_option` with `sessionId`, `configId` and `value` for each change. The responses carried the updated options. Set `mode` to `accept-edits`, then `model` to `gemini-4-carbon`. The `thought_level` list lost `xhigh` and kept low, medium and high. Low succeeded, then xhigh failed with -32602. The next reply ran on Carbon Low.
+- **Resume.** With that conversation ID, `session/resume` reported Neon High and `default`, the same settings as a fresh session. Another resume followed by a prompt without setting options produced a Neon High reply in the same transcript after Carbon Low. A client that wants to keep its choices needs to check them again on resume.
+- **Limits.** One installation. No live switch during a running turn, permission grant, form answer, plan execution, report injection or recovery of a pending request tested. The resumed permission mode is the reported value. No tool was requested to test enforcement on resume.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 

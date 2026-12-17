@@ -53,10 +53,37 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: U
 
   const folder = join(home, '.volant', 'messages');
 
-  return { subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, usage: async () => usage, messages: folder }), path, folder, messages, replies, notes, switched, observed };
+  return { observer, subject: new AgyConversationAdapter(ports, { observer, home, models: () => MODELS, observed, usage: async () => usage, messages: folder }), path, folder, messages, replies, notes, switched, observed };
 }
 
 describe('AgyConversationAdapter', () => {
+  it('sends structured text once, holds behind a question and switches effort in the same launch', async () => {
+    const live = session({ harnessRecord: agyRecord(undefined, true) });
+    const t = adapter(live);
+    const pipe = { variant: 'gemini-4-carbon-low', conversation: CONVERSATION, prompt: vi.fn(), model: vi.fn(), cancel: vi.fn(), questions: vi.fn((): unknown[] => []), cards: () => [] };
+    t.observer.acp = vi.fn(() => pipe) as unknown as AgyObserver['acp'];
+    const release = vi.fn();
+    const guard = { check: () => null, reserve: async () => ({ current: () => true, release }) };
+    const send = () => new Promise<DeliveryOutcome>((done) => t.subject.send(live, { id: 'm1' } as ConversationMessage, 'Hello', done, guard));
+    expect(await send()).toEqual({ delivery: 'sent' });
+    expect(pipe.prompt).toHaveBeenCalledWith('Hello');
+    pipe.questions.mockReturnValueOnce([{}]);
+    expect(await send()).toMatchObject({ delivery: 'held' });
+    expect(pipe.prompt).toHaveBeenCalledTimes(1);
+    expect(t.subject.models.switches(live)).toEqual({ model: true, effort: true, speed: false });
+    expect(await t.subject.models.switch(live, { effort: 'medium' }, guard)).toBe('confirmed');
+    expect(pipe.model).toHaveBeenCalledWith('gemini-4-carbon-medium');
+    expect(t.switched).toHaveBeenCalledWith('s1', 'L1', { effort: 'medium' }, 'gemini-4-carbon-medium');
+    expect(await t.subject.interrupt(live, guard)).toBeNull();
+    expect(pipe.cancel).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledTimes(4);
+    pipe.conversation = 'other';
+    expect(await t.subject.interrupt(live, guard)).toContain('reconnecting');
+    expect(await t.subject.interrupt(live, { ...guard, check: () => 'stale' })).toBe('stale');
+    expect(await t.subject.interrupt(live, { ...guard, reserve: async () => ({ refused: 'busy' }) })).toBe('busy');
+    expect(pipe.cancel).toHaveBeenCalledOnce();
+  });
+
   it('reads messages and replies from the conversation’s transcript once each, keyed by conversation and step', async () => {
     const t = adapter();
 

@@ -97,7 +97,7 @@ describe('AgyRestart', () => {
     const t = restart();
 
     expect(await t.subject.switchMode(action({ launchId: 'L0' }), t.settle, t.current)).toEqual({ error: 'The session changed; try again.' });
-    expect(await t.subject.switchMode(action({ to: 'structured' }), t.settle, t.current)).toEqual({ error: expect.stringContaining('terminal host') });
+    expect(await t.subject.switchMode(action({ to: 'structured' }), t.settle, t.current)).toEqual({ error: expect.stringContaining('Start a new session') });
 
     const first = t.subject.switchMode(action(), t.settle, t.current);
 
