@@ -67,9 +67,12 @@ function fromOklch([lightness, chroma, hue]: readonly [number, number, number]):
   return hexOf(linear.map((part) => fromLinear(Math.min(1, Math.max(0, part))) * 255));
 }
 
-/** The arithmetic of a relative colour's channel, `calc(<channel> <op> <number>)` or the bare channel, applied to `value`. */
+/** The arithmetic of a relative colour's channel: a literal number, `calc(<channel> <op> <number>)`, or the bare channel, applied to `value`. */
 function channel(text: string, name: string, value: number): number {
-  const match = new RegExp(`^(?:calc\\(\\s*${name}\\s*([*+-])\\s*(-?[\\d.]+)\\s*\\)|${name})$`).exec(text.trim());
+  const trimmed = text.trim();
+
+  if (/^-?[\d.]+$/.test(trimmed)) return Number(trimmed);
+  const match = new RegExp(`^(?:calc\\(\\s*${name}\\s*([*+-])\\s*(-?[\\d.]+)\\s*\\)|${name})$`).exec(trimmed);
 
   if (match === null) throw new Error(`cannot read ${text} for ${name}`);
   if (match[1] === undefined) return value;
@@ -89,7 +92,7 @@ export function schemeColours(css: string): { dark: Map<string, string>; light: 
       if (depth > 20) throw new Error(`${text} refers to itself`);
       let out = text.replace(/var\((--[\w-]+)\)/g, (call, name: string) => (variables.has(name) ? value(variables.get(name)!, depth + 1) : call));
 
-      out = out.replace(/oklch\(from (#[0-9A-Fa-f]{6}) (calc\([^()]*\)|l) (calc\([^()]*\)|c) (calc\([^()]*\)|h)\)/g, (_call, origin: string, l: string, c: string, h: string) => {
+      out = out.replace(/oklch\(from (#[0-9A-Fa-f]{6}) (calc\([^()]*\)|l|-?[\d.]+) (calc\([^()]*\)|c|-?[\d.]+) (calc\([^()]*\)|h|-?[\d.]+)\)/g, (_call, origin: string, l: string, c: string, h: string) => {
         const [lightness, chroma, hue] = toOklch(origin);
 
         return fromOklch([channel(l, 'l', lightness), channel(c, 'c', chroma), channel(h, 'h', hue)]);

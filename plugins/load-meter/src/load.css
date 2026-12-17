@@ -1,21 +1,22 @@
 /* The load meter (loadMeter.tsx): the icon strip's dials with their environments' icons, the card they open, Server's load line and its picker's
    notes. Grey while below Busy; Busy takes the status amber and High the status red, and the card and the line mark a value at that level with its icon. */
+.load-anchor, .menu.load-card, .load-line { --load-normal: light-dark(color-mix(in srgb, var(--vc-muted) 45%, transparent), var(--vc-muted)); }
 .load-anchor { position: relative; display: flex; flex: none; }
 .load-meter > .load-dial { width: 36px; height: 36px; overflow: visible; }
 .load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
-  & > .load-dial-track { stroke-width: 1.5; stroke-opacity: 0.35; }
-  & > .load-dial-rim { stroke-width: 2.9; }
+  & > .load-dial-track { stroke-width: 1.5; stroke-opacity: 0.22; }
+  & > .load-dial-rim { stroke-width: 2.9; color: var(--load-normal); }
   /* The needle in the text's own colour and heavier, so it stands out from the strip's muted rim and track (operator decision 2026-12-14). */
   & > .load-dial-needle { stroke-width: 2.4; fill: currentColor; color: var(--vc-foreground); }
-  & .busy { color: var(--vc-status-warning); }
-  & .high { color: var(--vc-status-error); }
+  & .busy { color: var(--vc-status-warning); stroke-opacity: 1; }
+  & .high { color: var(--vc-status-error); stroke-opacity: 1; }
 }
 .load-dials { display: flex; flex-direction: column; gap: var(--vc-space); }
 /* A dial's environment icon, bare, at its lower right where the strip's count badges sit (operator decision 2026-12-15). */
 .load-machine { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; pointer-events: none;
   & > .machine-icon { width: 14px; height: 14px; stroke-width: 2.2; font-size: calc(var(--vc-font-size) * 14 / 13); line-height: 1; }
-  &.busy { color: var(--vc-warning); }
-  &.high { color: var(--vc-error); }
+  &.busy { color: var(--vc-status-warning); }
+  &.high { color: var(--vc-status-error); }
 }
 
 /* The card: to the strip's right, its bottom at the meter's (placeCard), scrolling once taller than the room above. */
@@ -50,7 +51,7 @@
   &.high > polyline { stroke: var(--vc-status-error); }
 }
 .load-bar { position: relative; height: 6px; border-radius: calc(var(--vc-roundness) * 0.75); overflow: hidden; background: color-mix(in srgb, var(--vc-foreground) 16%, transparent);
-  --load-fill: var(--vc-muted);
+  --load-fill: var(--load-normal);
   &.busy { --load-fill: var(--vc-status-warning); }
   &.high { --load-fill: var(--vc-status-error); }
 }

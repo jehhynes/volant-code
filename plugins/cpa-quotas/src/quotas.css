@@ -1,19 +1,20 @@
 /* CPA quotas widget (quotaMeter.tsx): 36 px cumulative weighted dual-ring gauges in `.icon-strip-bottom` and the glass flyout card.
    Grey while below 75%; warning (75%–99%) takes status amber; capped (100% / error) takes status red. */
+.quota-anchor, .menu.quota-card { --quota-normal: light-dark(color-mix(in srgb, var(--vc-muted) 45%, transparent), var(--vc-muted)); }
 .quota-anchor { position: relative; display: flex; flex: none; }
 .quota-rings { display: flex; flex-direction: column; gap: var(--vc-space); }
 .quota-ring-wrap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; }
 .quota-ring { width: 36px; height: 36px; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round;
-  & > .quota-track { stroke-opacity: 0.3; }
+  & > .quota-track { stroke-opacity: 0.22; }
   & > .quota-outer-track { stroke-width: 1.5; }
   & > .quota-inner-track { stroke-width: 1.2; }
-  & > .quota-outer { stroke-width: 2.9; }
-  & > .quota-inner { stroke-width: 2.0; stroke-opacity: 0.88; }
-  & .warning { color: var(--vc-status-warning); }
-  & .error { color: var(--vc-status-error); }
+  & > .quota-outer { stroke-width: 2.9; color: var(--quota-normal); }
+  & > .quota-inner { stroke-width: 2.0; stroke-opacity: 0.88; color: var(--quota-normal); }
+  & .warning { color: var(--vc-status-warning); stroke-opacity: 1; }
+  & .error { color: var(--vc-status-error); stroke-opacity: 1; }
 }
 .quota-pip { stroke: none; fill: currentColor;
-  &.normal { fill-opacity: 0.45; }
+  &.normal { fill-opacity: 0.35; }
   &.warning { color: var(--vc-status-warning); }
   &.error { color: var(--vc-status-error); }
 }
@@ -65,7 +66,7 @@
 .quota-windows { display: grid; grid-template-columns: 76px minmax(0, 1fr) 36px 70px; align-items: center; gap: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 2); margin-top: calc(var(--vc-space) * 1.25); font-size: var(--vc-text-secondary); }
 .quota-win-label { color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quota-bar { position: relative; height: 6px; border-radius: calc(var(--vc-roundness) * 0.75); overflow: hidden; background: color-mix(in srgb, var(--vc-foreground) 16%, transparent); }
-.quota-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--vc-roundness) * 0.75); background: var(--vc-muted);
+.quota-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--vc-roundness) * 0.75); background: var(--quota-normal);
   &.warning { background: var(--vc-status-warning); }
   &.error { background: var(--vc-status-error); }
 }

@@ -148,8 +148,8 @@
  *   solid block of colour.
  */
 :root {
-  --vc-status-warning: light-dark(#A37A00, #F2CC0C);
-  --vc-status-error: light-dark(#8F0A14, #F14C4C);
+  --vc-status-warning: oklch(from var(--vc-warning) 0.83 0.17 h);
+  --vc-status-error: oklch(from var(--vc-error) 0.635 0.21 h);
   --vc-status-turn: light-dark(#005FB8, #3794FF);
   --vc-danger: light-dark(#B3261E, #C72E0F);
   --vc-danger-hover: light-dark(#9C2018, #B02A0E);
