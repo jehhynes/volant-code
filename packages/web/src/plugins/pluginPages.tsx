@@ -60,8 +60,8 @@ export interface AppProps {
 /** What a page module contributes; each is optional. */
 export interface PluginPage {
   App?: ComponentType<AppProps>;
-  /** The strip's gauges, Server's line for an environment and its picker's note for one. */
-  gauge?: { Strip: ComponentType; Line: ComponentType<{ address: string }>; note(address: string): VNode | undefined };
+  /** The strip's gauges, with optional Server load line and picker note. */
+  gauge?: { Strip: ComponentType; Line?: ComponentType<{ address: string }>; note?(address: string): VNode | undefined };
   /** Ends what `start` began, as the module stops. */
   stop?(): void;
 }
@@ -222,19 +222,29 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
     /** Imports and starts each plugin of the page's own environment with a page module, and stops each it no longer runs. */
     sync: (slots: readonly PluginSlots[] = deps.environments.own.link.plugins()): void => {
       const wanted = new Map(slots.flatMap((one) => (one.native?.hash != null && one.problem === undefined ? [[one.id, one.native.hash] as const] : [])));
+      const startedNow: Array<[string, Loaded]> = [];
+      const next = new Map<string, Loaded>();
 
       for (const [id, one] of loaded) {
         if (wanted.get(id) !== one.hash) stop(id, one);
       }
 
       for (const [id, hash] of wanted) {
-        if (!loaded.has(id)) {
+        const existing = loaded.get(id);
+
+        if (existing !== undefined) {
+          next.set(id, existing);
+        } else {
           const one: Loaded = { hash, events: [], hellos: [], sheets: [], page: null, error: null };
 
-          loaded.set(id, one);
-          void start(id, one);
+          next.set(id, one);
+          startedNow.push([id, one]);
         }
       }
+
+      loaded.clear();
+      for (const [id, one] of next) loaded.set(id, one);
+      for (const [id, one] of startedNow) void start(id, one);
 
       drawn.set(drawn.get() + 1);
     },
@@ -255,6 +265,9 @@ export function pluginPages(store: Store, deps: PluginPagesDeps) {
 
       return one === undefined ? null : one.error !== null ? { error: one.error } : one.page === null ? null : { page: one.page };
     },
+    /** Every started plugin's gauge, in the order the environment lists its plugins, or why one failed since. */
+    gauges: (): Array<{ plugin: string; gauge: NonNullable<PluginPage['gauge']> } | { plugin: string; error: string }> =>
+      [...loaded].flatMap(([plugin, one]) => (one.page?.gauge === undefined ? [] : [one.error !== null ? { plugin, error: one.error } : { plugin, gauge: one.page.gauge }])),
     /** The first started plugin's gauge, in the order the environment lists its plugins, or why it failed since; null with none. */
     gauge: (): { plugin: string; gauge: NonNullable<PluginPage['gauge']> } | { plugin: string; error: string } | null => {
       const found = [...loaded].find(([, one]) => one.page?.gauge !== undefined);
@@ -313,16 +326,18 @@ export function gaugeParts(found: NonNullable<ReturnType<PluginPages['gauge']>>,
 
   return {
     strip: <PluginBoundary fallback={mark} failed={failed}><Strip /></PluginBoundary>,
-    line: (address) => <PluginBoundary fallback={line} failed={failed}><Line address={address} /></PluginBoundary>,
-    note: (address) => {
-      try {
-        const drawn = note(address);
+    line: Line === undefined ? () => null : (address) => <PluginBoundary fallback={line} failed={failed}><Line address={address} /></PluginBoundary>,
+    note: note === undefined
+      ? () => undefined
+      : (address) => {
+          try {
+            const drawn = note(address);
 
-        return drawn === undefined ? undefined : <PluginBoundary fallback={() => null} failed={failed}>{drawn}</PluginBoundary>;
-      } catch (error) {
-        failed(`${error instanceof Error ? error.message : String(error)}. Update the plugin.`);
-        return undefined;
-      }
-    },
+            return drawn === undefined ? undefined : <PluginBoundary fallback={() => null} failed={failed}>{drawn}</PluginBoundary>;
+          } catch (error) {
+            failed(`${error instanceof Error ? error.message : String(error)}. Update the plugin.`);
+            return undefined;
+          }
+        },
   };
 }

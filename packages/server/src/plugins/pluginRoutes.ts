@@ -97,8 +97,12 @@ function releaseInfo({ pin, installed, source, development, changed }: NonNullab
   };
 }
 
-/** A manifest's description and app icon, which a plugin's card shows. */
-const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'icon'> => ({ ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(manifest?.app === undefined ? {} : { icon: manifest.app.icon }) });
+/** A manifest's description and icon (its own, else its app's), which a plugin's card shows. */
+const cardOf = (manifest: PluginManifest | null): Pick<PluginInfo, 'description' | 'icon'> => {
+  const icon = manifest?.icon ?? manifest?.app?.icon;
+
+  return { ...(manifest?.description === undefined ? {} : { description: manifest.description }), ...(icon === undefined ? {} : { icon }) };
+};
 
 /** A plugin as Settings › Plugins would list it from its manifest read as data, nothing imported, with `warnings` as its problem. */
 const manifestInfo = (manifest: PluginManifest, warnings: readonly string[]): PluginInfo => ({

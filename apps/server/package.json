@@ -20,6 +20,7 @@
     "@volant/domain": "*",
     "@volant/github": "*",
     "@volant/holder": "*",
+    "@volant/plugin-cpa-quotas": "*",
     "@volant/plugin-load-meter": "*",
     "@volant/server": "*",
     "@volant/shared": "*"

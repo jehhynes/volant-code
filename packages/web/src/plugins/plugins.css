@@ -27,7 +27,7 @@
   & > .plugin-more { margin-inline-start: auto; }
 }
 .plugin-tab-count { color: var(--vc-muted); }
-.plugin-layout button { display: inline-flex; align-items: center; }
+.plugin-layout button { display: inline-flex; align-items: center; justify-content: center; }
 :where(html.phone) .plugin-head { flex-wrap: wrap;
   & > .plugin-search { order: 1; flex-basis: 100%; }
   & > .plugin-layout { display: none; }
@@ -64,10 +64,11 @@
 .plugin-card-foot { display: flex; align-items: center; gap: var(--vc-space); margin-top: auto; padding-top: var(--vc-space); }
 .plugin-card-end { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); margin-inline-start: auto; }
 a.plugin-card-link { color: var(--vc-muted); display: inline-flex; }
-/* A list's card is a row: its head, description and meta stacked, its footer beside them. */
+/* A list's card is a row: its head across the full width so its chevron aligns with the right edge, its description and meta beside its footer below. */
 .plugin-page[data-layout="list"] .settings-card.plugin-card { display: grid; grid-template-columns: 1fr auto; column-gap: calc(var(--vc-space) * 3);
-  & > :not(.plugin-card-foot) { grid-column: 1; }
-  & > .plugin-card-foot { grid-column: 2; grid-row: 1 / span 5; align-self: center; margin: 0; padding: 0; border-top: none; }
+  & > .plugin-card-head { grid-column: 1 / -1; }
+  & > :not(.plugin-card-head, .plugin-card-foot) { grid-column: 1; }
+  & > .plugin-card-foot { grid-column: 2; grid-row: 2 / span 4; align-self: center; margin: 0; padding: 0; border-top: none; }
 }
 :where(html.phone) .plugin-page[data-layout="list"] .settings-card.plugin-card { display: flex; }
 .plugin-index-error { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); }

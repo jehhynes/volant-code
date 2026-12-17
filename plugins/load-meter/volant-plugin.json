@@ -3,6 +3,7 @@
   "name": "Load meter",
   "version": "0.0.0",
   "description": "Each environment's CPU and memory, with Volant Code's own, on the icon strip and on Server.",
+  "icon": { "codicon": "dashboard" },
   "server": "server.mjs",
   "page": "page.mjs",
   "defaultOn": true

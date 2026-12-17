@@ -1,19 +1,19 @@
 /* The load meter (loadMeter.tsx): the icon strip's dials with their environments' icons, the card they open, Server's load line and its picker's
    notes. Grey while below Busy; Busy takes the status amber and High the status red, and the card and the line mark a value at that level with its icon. */
 .load-anchor { position: relative; display: flex; flex: none; }
-.load-meter > .load-dial { width: 22px; height: 22px; overflow: visible; }
+.load-meter > .load-dial { width: 36px; height: 36px; overflow: visible; }
 .load-dial { fill: none; stroke: currentColor; stroke-linecap: round;
-  & > .load-dial-track { stroke-width: 1.4; stroke-opacity: 0.45; }
-  & > .load-dial-rim { stroke-width: 2.8; }
+  & > .load-dial-track { stroke-width: 1.5; stroke-opacity: 0.35; }
+  & > .load-dial-rim { stroke-width: 2.9; }
   /* The needle in the text's own colour and heavier, so it stands out from the strip's muted rim and track (operator decision 2026-12-14). */
-  & > .load-dial-needle { stroke-width: 2.2; fill: currentColor; color: var(--vc-foreground); }
+  & > .load-dial-needle { stroke-width: 2.4; fill: currentColor; color: var(--vc-foreground); }
   & .busy { color: var(--vc-status-warning); }
   & .high { color: var(--vc-status-error); }
 }
 .load-dials { display: flex; flex-direction: column; gap: var(--vc-space); }
 /* A dial's environment icon, bare, at its lower right where the strip's count badges sit (operator decision 2026-12-15). */
-.load-machine { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; pointer-events: none;
-  & > .machine-icon { width: 11px; height: 11px; stroke-width: 2.5; font-size: calc(var(--vc-font-size) * 11 / 13); line-height: 1; }
+.load-machine { position: absolute; right: 3px; bottom: 3px; display: grid; place-items: center; pointer-events: none;
+  & > .machine-icon { width: 14px; height: 14px; stroke-width: 2.2; font-size: calc(var(--vc-font-size) * 14 / 13); line-height: 1; }
   &.busy { color: var(--vc-warning); }
   &.high { color: var(--vc-error); }
 }

@@ -20,6 +20,7 @@ A plugin is a folder with a `volant-plugin.json` manifest. It can add source kin
 |---|---|
 | `id` | Lowercase letters, digits and hyphens. It is the key under `plugins` in settings.json and in every URL. |
 | `name`, `version` | Shown in Settings › Plugins. The version is free text. |
+| `icon` | Optional icon in Settings › Plugins (`{ "codicon": "<name>" }` or SVG data); falls back to `app.icon`, then a plug. |
 | `server` | An ES module inside the folder, whose default export is a `PluginModule`. |
 | `page` | One bundled `.mjs` file inside the folder: the page module (§ Page module). Only this file is served to the page. |
 | `fields` | The plugin's own settings under `plugins.<id>`, drawn on its Settings page. Each field is declared as a source kind's: `key`, `label`, `type` (`text`, `integer`, `boolean`, `list`, `map`, `path` or `select`), and optional `help`, `hint`, `default`, `min`, `max`, `options` and `advanced`. `path`, `off` and `release` are reserved, and a key may not hold a dot. |
@@ -50,7 +51,7 @@ export default function start(host) {
 ```
 
 - `App({ environment, projects, phone })`: the app's view, for the environment its picker chose. Reload and a new choice draw it anew.
-- `gauge`: `Strip` in the icon strip's gauge area, `Line({ address })` above Server's sessions, and `note(address)` in Server's environment picker. Only the first plugin with a gauge draws one.
+- `gauge`: `Strip` in the icon strip's gauge area, and optional `Line({ address })` above Server's sessions and `note(address)` in Server's environment picker. Every plugin with a gauge draws its `Strip` in load order; the first with `Line` or `note` draws those.
 - `stop()`: ends what `start` began, before a new build starts and when the plugin goes off.
 
 `host` holds `slice(name, initial)` (a store slice kept across restarts), `style(css)`, `choices()`, `connected(address)`, `state(address)` (`on`, `off`, `problem`, `absent` or `older`), `on(handler(environment, data))` for the plugin's events from every reached environment, `hello(handler(environment, { key, host }))`, `call(route, input, address?)`, `openServer(address)`, `openWorkItem(address, id)`, `projects()` and `phone()`. Events and `hello`s that arrive while the module imports are given to it, the latest of each environment, once it starts.

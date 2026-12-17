@@ -1,0 +1,165 @@
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { EnvironmentChoice } from '../../../../packages/web/src/connection/dialogEnvironment.js';
+import type { PluginSlice } from '../../../../packages/web/src/plugins/pluginPages.js';
+import { quotaMeter } from '../quotaMeter.js';
+import type { Kept } from '../quotaMeter.js';
+import type { QuotaSnapshot } from '../types.js';
+
+function makeSlice<T>(initial: T): PluginSlice<T> {
+  let value = initial;
+  const listeners = new Set<(next: T, prev: T) => void>();
+
+  return {
+    get: () => value,
+    set: (next) => {
+      const prev = value;
+
+      value = next;
+      for (const listener of listeners) listener(next, prev);
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+const SNAPSHOT: QuotaSnapshot = {
+  at: 1_700_000_000_000,
+  stale: false,
+  error: null,
+  pips: 'always',
+  providers: [
+    {
+      id: 'claude',
+      name: 'Claude',
+      accounts: [
+        {
+          id: 'c1',
+          label: 'Primary',
+          tier: 'Max 20x',
+          weight: 20,
+          status: 'capped',
+          windows: [
+            { kind: 'five_hour', label: '5-hour', usedPercent: 100, resetsAt: 1_700_003_600_000 },
+            { kind: 'weekly', label: 'Weekly', usedPercent: 80, resetsAt: null },
+          ],
+        },
+        {
+          id: 'c2',
+          label: 'Backup',
+          tier: 'Pro',
+          weight: 1,
+          status: 'ok',
+          windows: [
+            { kind: 'five_hour', label: '5-hour', usedPercent: 10, resetsAt: null },
+            { kind: 'weekly', label: 'Weekly', usedPercent: 20, resetsAt: null },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+const CHOICES: EnvironmentChoice[] = [
+  { address: 'https://dev.ts.net', name: 'dev-box', icon: 'linux', local: true, reached: true },
+  { address: 'https://cpa.ts.net', name: 'mac-mini', icon: 'apple', local: false, reached: true },
+];
+
+const roots: HTMLElement[] = [];
+
+afterEach(() => {
+  for (const root of roots.splice(0)) render(null, root);
+});
+
+describe('quotaMeter', () => {
+  it('renders nothing while no reached environment has sent a snapshot', () => {
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: () => true,
+      state: () => 'on',
+      refresh: vi.fn(),
+      now: () => 1_700_000_010_000,
+    });
+    const root = document.createElement('div');
+
+    roots.push(root);
+    act(() => render(<meter.Strip />, root));
+    expect(root.innerHTML).toBe('');
+  });
+
+  it('renders a remote CPA collector snapshot on a viewer-only machine, applies 75%/100% levels, and routes Refresh to the CPA host', () => {
+    const refresh = vi.fn(async () => SNAPSHOT);
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: () => true,
+      state: () => 'on',
+      refresh,
+      now: () => 1_700_000_010_000,
+    });
+
+    meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
+    meter.reading('https://cpa.ts.net', SNAPSHOT);
+
+    const root = document.createElement('div');
+
+    roots.push(root);
+    act(() => render(<meter.Strip />, root));
+
+    const btn = root.querySelector<HTMLButtonElement>('[data-action="quota-meter"][data-provider="claude"]');
+
+    expect(btn).not.toBeNull();
+    // Weighted 5-hour = (20*100 + 1*10)/21 = 95.7% -> warning (amber), NOT red because Backup still has headroom.
+    expect(btn!.querySelector('.quota-outer')?.classList.contains('warning')).toBe(true);
+    // Two pips: first capped (error), second ok (normal).
+    const pips = [...btn!.querySelectorAll('.quota-pip')];
+
+    expect(pips.map((p) => p.classList.contains('error'))).toEqual([true, false]);
+
+    // Open flyout card and click Refresh -> calls refresh on the remote CPA environment address.
+    act(() => btn!.click());
+    expect(root.querySelector('.quota-card-host')?.textContent).toBe('CLI Proxy API · mac-mini');
+    const refreshBtn = root.querySelector<HTMLButtonElement>('[data-action="quota-refresh"]')!;
+
+    act(() => refreshBtn.click());
+    expect(refresh).toHaveBeenCalledWith('https://cpa.ts.net');
+  });
+
+  it('hides cached readings when the collector switches off or clears to viewer-only, and surfaces refresh failures in the card', async () => {
+    let pluginState: 'on' | 'off' = 'on';
+    const refresh = vi.fn(async () => {
+      throw new Error('CPA collector timed out.');
+    });
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: () => true,
+      state: (addr) => (addr === 'https://cpa.ts.net' ? pluginState : 'on'),
+      refresh,
+      now: () => 1_700_000_010_000,
+    });
+
+    meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
+    meter.reading('https://cpa.ts.net', SNAPSHOT);
+
+    const root = document.createElement('div');
+
+    roots.push(root);
+    act(() => render(<meter.Strip />, root));
+    act(() => root.querySelector<HTMLButtonElement>('[data-action="quota-meter"]')!.click());
+    act(() => root.querySelector<HTMLButtonElement>('[data-action="quota-refresh"]')!.click());
+    await vi.waitFor(() => expect(root.querySelector('.quota-card-error')?.textContent).toBe('CPA collector timed out.'));
+
+    // Switching the collector plugin off hides the stale widget immediately.
+    pluginState = 'off';
+    act(() => render(<meter.Strip />, root));
+    expect(root.innerHTML).toBe('');
+
+    // Re-enabling and clearing (collector -> viewer-only transition) also leaves it hidden.
+    pluginState = 'on';
+    meter.clear('https://cpa.ts.net');
+    act(() => render(<meter.Strip />, root));
+    expect(root.innerHTML).toBe('');
+  });
+});

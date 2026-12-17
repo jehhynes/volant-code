@@ -69,33 +69,33 @@ export function rowText(row: LoadRow): string {
   return `${level === 'normal' ? '' : `${LEVEL_WORD[level]} · `}CPU ${percent(cpuOf(row.load!))} · RAM ${percent(ramOf(row.load!))}`;
 }
 
-/** The dial's arc point at `value` percent on radius `radius`: 240° from the lower left, clockwise. */
+/** The dial's arc point at `value` percent on radius `radius`: 244° from the lower left, clockwise. */
 function at(value: number, radius: number): [number, number] {
-  const angle = ((150 + (240 * Math.min(100, Math.max(0, value))) / 100) * Math.PI) / 180;
+  const angle = ((148 + (244 * Math.min(100, Math.max(0, value))) / 100) * Math.PI) / 180;
 
-  return [12 + radius * Math.cos(angle), 13.2 + radius * Math.sin(angle)];
+  return [18 + radius * Math.cos(angle), 19 + radius * Math.sin(angle)];
 }
 
 function arc(value: number): string {
-  const [x0, y0] = at(0, 9);
-  const [x1, y1] = at(value, 9);
+  const [x0, y0] = at(0, 14.8);
+  const [x1, y1] = at(value, 14.8);
 
-  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A9 9 0 ${(240 * value) / 100 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)}A14.8 14.8 0 ${(244 * value) / 100 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 
 /** The gauge: its track; with a reading, the rim to RAM in use and the needle at CPU, each in its level's colour. */
 export function Dial({ load }: { load: EnvironmentLoad | null }): VNode {
-  const [nx, ny] = load === null ? [12, 13.2] : at(cpuOf(load), 6.4);
+  const [nx, ny] = load === null ? [18, 19] : at(cpuOf(load), 10.6);
 
   return (
-    <svg class="load-dial" viewBox="0 0 24 24" aria-hidden="true">
+    <svg class="load-dial" viewBox="0 0 36 36" aria-hidden="true">
       <path class="load-dial-track" d={arc(100)} />
       {load === null ? null : (
         <>
           <path class={`load-dial-rim ${load.ram}`} data-value={String(Math.round(ramOf(load)))} d={arc(ramOf(load))} />
           <g class={`load-dial-needle ${load.cpu}`} data-value={String(Math.round(cpuOf(load)))}>
-            <path d={`M12 13.2L${nx.toFixed(2)} ${ny.toFixed(2)}`} />
-            <circle cx="12" cy="13.2" r="1.7" />
+            <path d={`M18 19L${nx.toFixed(2)} ${ny.toFixed(2)}`} />
+            <circle cx="18" cy="19" r="2.2" />
           </g>
         </>
       )}

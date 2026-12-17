@@ -196,11 +196,11 @@ export interface StatusIconStripProps {
   onToggle?: ((view: MainView) => void) | undefined;
   /** The plugins' apps, each a button after the status groups. */
   apps?: readonly PluginApp[] | undefined;
-  /** The load meter, above the main views' buttons after a rule. */
-  meter?: ComponentChild | undefined;
+  /** The strip's gauge widgets, each above a rule before the main views' buttons. */
+  meters?: readonly { readonly id: string; readonly strip: ComponentChild }[] | undefined;
 }
 
-export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle, apps = [], meter = null }: StatusIconStripProps): VNode {
+export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpenPinned, onCustomize, onOpen, shown = null, onToggle, apps = [], meters = [] }: StatusIconStripProps): VNode {
   const workItemsActive = shown === null;
   const pins = onOpenPinned === undefined ? [] : pinnedEntries(groups);
 
@@ -263,12 +263,12 @@ export function StatusIconStrip({ groups, icons = {}, openWorkItem = null, onOpe
           ))}
       {onToggle === undefined ? null : (
         <div class="icon-strip-bottom">
-          {meter === null ? null : (
-            <>
-              {meter}
+          {meters.map(({ id, strip }) => (
+            <div class="icon-strip-gauge-group" key={id}>
+              <div class="icon-strip-gauge">{strip}</div>
               <div class="icon-strip-rule" aria-hidden="true"></div>
-            </>
-          )}
+            </div>
+          ))}
           {VIEW_BUTTONS.map(({ view, title, icon }) => (
             <button
               type="button"

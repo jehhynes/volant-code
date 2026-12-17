@@ -135,6 +135,28 @@ describe('pluginPages', () => {
     await expect(host.call('summary', {}, 'https://gone.test')).rejects.toThrow('https://gone.test is not reached.');
   });
 
+  it('collects every gauge plugin in load order and allows a strip-only gauge without Line or note', async () => {
+    const { pages } = pagesOf(async (url) => ({
+      default: (): PluginPage => (url.includes('quotas') ? { gauge: { Strip: () => <span data-g="q" /> } } : { gauge: { Strip: () => <span data-g="l" />, Line: () => <div data-l="1" />, note: () => <span data-n="1" /> } }),
+    }));
+
+    pages.sync([slot('quotas', 'aa'), slot('load', 'bb')]);
+    await settle();
+
+    const list = pages.gauges();
+
+    expect(list.map((one) => one.plugin)).toEqual(['quotas', 'load']);
+    const [first, second] = list.map((one) => gaugeParts(one, pages));
+
+    expect([first!.line(OWN.address), first!.note(OWN.address)]).toEqual([null, undefined]);
+    expect([second!.line(OWN.address), second!.note(OWN.address)]).toEqual([expect.anything(), expect.anything()]);
+
+    // Reloading the first plugin (new hash) preserves slot order instead of moving it to the end.
+    pages.sync([slot('quotas', 'cc'), slot('load', 'bb')]);
+    await settle();
+    expect(pages.gauges().map((one) => one.plugin)).toEqual(['quotas', 'load']);
+  });
+
   it("records a contribution that throws as it draws, shows the gauge's failure in its places, and keeps a note's failure in the note", async () => {
     const Broken = (): null => {
       throw new Error('no reading');

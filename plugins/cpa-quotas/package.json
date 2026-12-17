@@ -1,0 +1,24 @@
+{
+  "name": "@volant/plugin-cpa-quotas",
+  "version": "0.0.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Multi-subscription quota headroom from a local CLIProxyAPI instance on the icon strip.",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "preact": "^11.2.0",
+    "typescript": "7.1.1-rc",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@volant/core": "*"
+  }
+}

@@ -601,7 +601,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
     return rowControls(h(ListActionsContext.Provider, { value: listActions }, renderListPane(renderList(listedGroups, listSelected(), collapsed, shown.filtering, menuState, bands, true, listed.iconsOf, menuCloseOn, itemNumbers.get(), listed.harnessesOf, projectBadges.get()), h(SearchEnd, { search, empty: shown.groups.every((group) => group.rows.length === 0) }))));
   };
   /** The left vertical icon strip, drawn into its host by the page's tree; it shows the pinned work items' icons whether or not the list is pinned. */
-  const IconStrip = ({ meter }: { meter?: ComponentChild }): ComponentChild => {
+  const IconStrip = ({ meters }: { meters?: readonly { readonly id: string; readonly strip: ComponentChild }[] }): ComponentChild => {
     const strip = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.icon-strip') : null;
 
     // A pinned icon that had the focus and went, as the column restores, gives it to the strip's first button, so it does not fall to the page.
@@ -630,7 +630,7 @@ export function listFeature(ports: ListPorts, owners: ListOwners) {
       },
       shown: views.shown(),
       apps: apps.apps(),
-      meter,
+      meters,
       onToggle: (view) => {
         drawer.close();
         views.toggle(view);

@@ -1,0 +1,54 @@
+{
+  "id": "cpa-quotas",
+  "name": "CLI Proxy API quotas",
+  "version": "0.0.0",
+  "description": "Multi-subscription quota headroom from a local CLI Proxy API instance on the icon strip.",
+  "icon": { "codicon": "pie-chart" },
+  "server": "server.mjs",
+  "page": "page.mjs",
+  "defaultOn": false,
+  "fields": [
+    {
+      "key": "cpaUrl",
+      "label": "CLI Proxy API URL",
+      "type": "text",
+      "hint": "http://127.0.0.1:8317",
+      "help": "Local CLI Proxy API address on the machine that runs it."
+    },
+    {
+      "key": "keyFile",
+      "label": "Management key file",
+      "type": "path",
+      "hint": "~/.volant/cpa-management-key",
+      "help": "Local file holding the CLI Proxy API management key. Leave absent on environments without CLI Proxy API (viewer-only). Also reads CPA_MANAGEMENT_KEY."
+    },
+    {
+      "key": "pollSeconds",
+      "label": "Poll interval",
+      "type": "integer",
+      "default": 300,
+      "min": 30,
+      "max": 600,
+      "unit": "s"
+    },
+    {
+      "key": "pips",
+      "label": "Account pips",
+      "type": "select",
+      "default": "always",
+      "options": ["always", "issues", "off"],
+      "optionLabels": {
+        "always": "Always",
+        "issues": "Warnings and capped only",
+        "off": "None"
+      }
+    },
+    {
+      "key": "weights",
+      "label": "Account weights",
+      "type": "map",
+      "advanced": true,
+      "help": "Optional relative pool weights by account label or auth_index."
+    }
+  ]
+}

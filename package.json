@@ -21,6 +21,7 @@
     "packages/server",
     "extensions/chrome",
     "extensions/firefox",
+    "plugins/cpa-quotas",
     "plugins/load-meter",
     "apps/server"
   ],

@@ -132,12 +132,16 @@ describe('the status icon strip', () => {
     expect([...open.host.querySelectorAll<HTMLButtonElement>('.icon-strip-bottom > button')].map((button) => [button.getAttribute('aria-pressed'), button.classList.contains('active')])).toEqual([['false', false], ['false', false], ['true', true]]);
   });
 
-  it('draws the load meter first in the bottom group, a rule between it and the main views', () => {
+  it('draws each gauge widget in the bottom group, a rule after each before the main views', () => {
     const host = document.createElement('div');
 
     hosts.push(host);
-    mount(host, <StatusIconStrip groups={[]} onOpen={vi.fn()} onToggle={vi.fn()} meter={<button type="button" data-action="load-meter"></button>} />);
-    expect([...host.querySelector('.icon-strip-bottom')!.children].map((one) => (one as HTMLElement).dataset['action'] ?? one.className)).toEqual(['load-meter', 'icon-strip-rule', 'icon-strip-worktrees', 'icon-strip-task-manager', 'icon-strip-settings']);
+    mount(host, <StatusIconStrip groups={[]} onOpen={vi.fn()} onToggle={vi.fn()} meters={[{ id: 'quotas', strip: <button type="button" data-action="quota-meter"></button> }, { id: 'load', strip: <button type="button" data-action="load-meter"></button> }]} />);
+    expect([...host.querySelector('.icon-strip-bottom')!.children].map((one) => (one as HTMLElement).dataset['action'] ?? one.className)).toEqual(['icon-strip-gauge-group', 'icon-strip-gauge-group', 'icon-strip-worktrees', 'icon-strip-task-manager', 'icon-strip-settings']);
+    expect([...host.querySelectorAll('.icon-strip-gauge-group')].map((group) => [group.querySelector<HTMLElement>('.icon-strip-gauge > button')?.dataset['action'], group.querySelector('.icon-strip-rule') !== null])).toEqual([
+      ['quota-meter', true],
+      ['load-meter', true],
+    ]);
   });
 
   it("draws each plugin's app after a rule below the status groups, pressed while shown, and toggles it", () => {

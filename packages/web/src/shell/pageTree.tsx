@@ -177,13 +177,27 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return ports.fetch(environmentUrl(environment, String(input)), { ...init, credentials: credentialsOf(environment) });
   };
   /** The environment picker of Server. */
-  // The gauge's three places, empty without a plugin's gauge.
-  const gauge = (): GaugeParts | null => {
-    const found = owners.plugins.gauge();
+  // The gauges' three places: every plugin's strip widget, and the first plugin that provides Server's load line or picker note.
+  const gauges = (): Array<{ id: string; parts: GaugeParts }> => owners.plugins.gauges().map((found) => ({ id: found.plugin, parts: gaugeParts(found, owners.plugins) }));
+  const gaugeLine = (address: string): ComponentChild => {
+    for (const { parts } of gauges()) {
+      const drawn = parts.line(address);
 
-    return found === null ? null : gaugeParts(found, owners.plugins);
+      if (drawn !== null) return drawn;
+    }
+
+    return null;
   };
-  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: (address: string) => gauge()?.note(address) });
+  const gaugeNote = (address: string): VNode | undefined => {
+    for (const { parts } of gauges()) {
+      const drawn = parts.note(address);
+
+      if (drawn !== undefined) return drawn;
+    }
+
+    return undefined;
+  };
+  const switcher = (): ComponentChild => h(EnvironmentPicker, { choice: header.dialogEnvironment, note: gaugeNote });
   /** The list header's dialogs: New session in the environment its switcher shows, the holder's restart in the header's. */
   const headerDialogs = (): ComponentChild => {
     return h(HeaderDialogs, {
@@ -373,7 +387,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
         createPortal(null, hosts.detailHead),
         createPortal(null, hosts.note),
         // Keyed by its environment, so its log reads anew from another.
-        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gauge()?.line(address) ?? null, held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
+        panesTree({ id: 'task-manager', classes: ['task-manager-pane'], content: h(ServerPane, { key: address, load: gaugeLine(address), held: header.held, fetch: readLog, onOpenWorkItem: (workItemId) => void selecting.select(workItemId, null, false, header.dialogEnvironment.address()), phone: isPhone(), sheet: logSheet }) }, null),
       ];
     }
 
@@ -498,7 +512,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
     return [
       h(RootClasses, null),
       createPortal(view === 'settings' ? header.settings.SideNav() : view === 'task-manager' ? h(ServerNav, { held: header.held }) : view === 'worktrees' ? h(WorktreeList, null) : h(list.Rows, null), hosts.list),
-      createPortal(h(list.IconStrip, { meter: gauge()?.strip ?? null }), hosts.iconStrip),
+      createPortal(h(list.IconStrip, { meters: gauges().map(({ id, parts }) => ({ id, strip: parts.strip })) }), hosts.iconStrip),
       createPortal(h(PhoneBar, null), hosts.phoneBar),
       h(composer.Shows, null),
       createPortal(h(owners.holdTalk.Button, { covered: holdCovered() }), hosts.holdTalk),

@@ -77,8 +77,9 @@ describe('the Settings model (settingsModel.ts)', () => {
     const plugins = [
       { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['App'], problem: null, fields: [{ key: 'days', label: 'Days to show', type: 'integer', default: 7 }, { key: 'token', label: 'Token', type: 'text', advanced: true }] },
       { id: 'notes', name: 'notes', version: '', adds: [], problem: 'no volant-plugin.json at ~/notes.', fields: [] },
+      { id: 'disabled-one', name: 'Disabled', version: '1.0.0', off: true, adds: [], problem: null, fields: [] },
     ];
-    const state = new EditorState(parseConfig(config({ plugins: { 'week-log': { path: '~/week-log', days: 0 }, notes: { path: '~/notes' } } }, { plugins })));
+    const state = new EditorState(parseConfig(config({ plugins: { 'week-log': { path: '~/week-log', days: 0 }, notes: { path: '~/notes' }, 'disabled-one': { path: '~/disabled', off: true } } }, { plugins })));
     const warning = (path: string, message: string): Issue => ({ path, message, scope: 'warning' });
 
     state.issues = [warning('plugins.week-log.days', 'plugins.week-log.days must be a whole number in its range.'), warning('plugins.notes', 'plugins.notes: no volant-plugin.json at ~/notes.'), warning('plugins', 'plugins now maps each plugin\'s ID to its folder.')];

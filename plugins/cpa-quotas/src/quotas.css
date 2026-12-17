@@ -1,0 +1,76 @@
+/* CPA quotas widget (quotaMeter.tsx): 36 px cumulative weighted dual-ring gauges in `.icon-strip-bottom` and the glass flyout card.
+   Grey while below 75%; warning (75%–99%) takes status amber; capped (100% / error) takes status red. */
+.quota-anchor { position: relative; display: flex; flex: none; }
+.quota-rings { display: flex; flex-direction: column; gap: var(--vc-space); }
+.quota-ring-wrap { position: relative; display: grid; place-items: center; width: 36px; height: 36px; }
+.quota-ring { width: 36px; height: 36px; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round;
+  & > .quota-track { stroke-opacity: 0.3; }
+  & > .quota-outer-track { stroke-width: 1.5; }
+  & > .quota-inner-track { stroke-width: 1.2; }
+  & > .quota-outer { stroke-width: 2.9; }
+  & > .quota-inner { stroke-width: 2.0; stroke-opacity: 0.88; }
+  & .warning { color: var(--vc-status-warning); }
+  & .error { color: var(--vc-status-error); }
+}
+.quota-pip { stroke: none; fill: currentColor;
+  &.normal { fill-opacity: 0.45; }
+  &.warning { color: var(--vc-status-warning); }
+  &.error { color: var(--vc-status-error); }
+}
+.quota-logo { position: absolute; display: grid; place-items: center; width: 15px; height: 15px; pointer-events: none;
+  & > svg { display: block; width: 15px; height: 15px; }
+  &.brand-claude { color: light-dark(#C96442, #D97757); }
+  &.brand-codex { color: var(--vc-foreground); }
+  &.brand-antigravity { color: light-dark(#1A73E8, #8AB4F8); }
+}
+
+/* The flyout card: to the strip's right, its bottom at the widget's (placeCard), scrolling once taller than the room above. */
+.menu.quota-card { position: fixed; top: auto; width: 380px; max-width: calc(100vw - 64px); padding: var(--vc-space) 0; font-size: var(--vc-text-body); }
+.quota-card-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); }
+.quota-card-title { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 1.5); min-width: 0; font-weight: var(--vc-weight-strong); }
+.quota-card-host { font-weight: normal; font-size: var(--vc-text-secondary); color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quota-card-actions { display: flex; align-items: center; gap: var(--vc-space); flex: none; }
+.quota-card-age { font-size: var(--vc-text-secondary); color: var(--vc-muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+  &.stale { color: var(--vc-warning); }
+}
+.quota-card-error { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); border-top: 1px solid var(--vc-menu-separator); font-size: var(--vc-text-secondary); color: var(--vc-error); }
+
+.quota-section { border-top: 1px solid var(--vc-menu-separator); }
+.quota-section-head { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3); background: color-mix(in srgb, var(--vc-foreground) 4%, transparent); font-weight: var(--vc-weight-strong); }
+.quota-section-name { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 1.5); min-width: 0;
+  & > .quota-section-logo { display: inline-flex; width: 14px; height: 14px; flex: none;
+    &.brand-claude { color: light-dark(#C96442, #D97757); }
+    &.brand-codex { color: var(--vc-foreground); }
+    &.brand-antigravity { color: light-dark(#1A73E8, #8AB4F8); }
+  }
+}
+.quota-section-count { font-size: var(--vc-text-secondary); font-weight: normal; color: var(--vc-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quota-section-summary { display: inline-flex; align-items: baseline; gap: calc(var(--vc-space) * 2.5); font-size: var(--vc-text-secondary); font-weight: normal; color: var(--vc-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quota-section-stat { display: inline-flex; align-items: baseline; gap: var(--vc-space); }
+.quota-section-pct { color: var(--vc-foreground); font-weight: var(--vc-weight-medium);
+  &.warning { color: var(--vc-warning); font-weight: var(--vc-weight-strong); }
+  &.error { color: var(--vc-error); font-weight: var(--vc-weight-strong); }
+}
+
+.quota-account { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) calc(var(--vc-space) * 1.75); border-top: 1px solid color-mix(in srgb, var(--vc-menu-separator) 65%, transparent); }
+.quota-account-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--vc-space) * 2); }
+.quota-account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-medium); }
+.quota-account-tier { font-weight: normal; color: var(--vc-muted); }
+.quota-account-meta { flex: none; font-size: var(--vc-text-secondary); color: color-mix(in srgb, var(--vc-muted) 65%, transparent); font-variant-numeric: tabular-nums; white-space: nowrap;
+  &.error { color: var(--vc-error); font-weight: var(--vc-weight-strong); }
+}
+.quota-account-why { margin-top: var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-error); }
+.quota-account-disabled { margin-top: var(--vc-space); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+
+.quota-windows { display: grid; grid-template-columns: 76px minmax(0, 1fr) 36px 70px; align-items: center; gap: calc(var(--vc-space) * 0.75) calc(var(--vc-space) * 2); margin-top: calc(var(--vc-space) * 1.25); font-size: var(--vc-text-secondary); }
+.quota-win-label { color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quota-bar { position: relative; height: 6px; border-radius: calc(var(--vc-roundness) * 0.75); overflow: hidden; background: color-mix(in srgb, var(--vc-foreground) 16%, transparent); }
+.quota-bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--vc-roundness) * 0.75); background: var(--vc-muted);
+  &.warning { background: var(--vc-status-warning); }
+  &.error { background: var(--vc-status-error); }
+}
+.quota-win-val { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right;
+  &.warning { color: var(--vc-warning); font-weight: var(--vc-weight-strong); }
+  &.error { color: var(--vc-error); font-weight: var(--vc-weight-strong); }
+}
+.quota-win-reset { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; color: var(--vc-muted); }

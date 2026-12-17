@@ -16,6 +16,8 @@ export interface PluginManifest {
   version: string;
   /** What it does, in a sentence, which its card in Settings › Plugins shows. */
   description?: string;
+  /** Its icon in Settings › Plugins (falls back to `app.icon`, then a plug). */
+  icon?: PluginIcon;
   /** The ESM module in the folder whose default export is a `PluginModule`. */
   server?: string;
   /** The bundled ESM file in the folder the page imports, whose default export starts its contributions (an app, a gauge). */

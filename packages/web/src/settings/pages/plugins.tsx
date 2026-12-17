@@ -62,7 +62,7 @@ export const PLUGINS: SettingsPage = {
   owns: ['plugins', 'pluginRepositories'],
   holds: (page) => page === 'plugins' || named(page, 'plugin:') !== null || named(page, 'listing:') !== null,
   entry: (state) => {
-    const plugins = pluginsOf(state);
+    const plugins = pluginsOf(state).filter((one) => !pluginOff(state, one.id));
 
     return plugins.length === 0 ? item(state, 'plugins', 'Plugins') : group(state, 'plugins', 'Plugins', plugins.map((one) => item(state, `plugin:${one.id}`, one.name, one.problem === null ? undefined : 'Problem')), { page: 'plugins', label: 'All plugins' });
   },
@@ -418,7 +418,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
               <span class="codicon codicon-table" aria-hidden="true"></span>
             </button>
           </span>
-          <MenuButton as="span" anchor="menu-anchor plugin-more" look="bar" action="plugin-more" name="Plugin actions" title="Plugin actions" icon="ellipsis" menu="">
+          <MenuButton as="span" anchor="menu-anchor plugin-more" look="icon" action="plugin-more" name="Plugin actions" title="Plugin actions" icon="ellipsis" menu="">
             {(close) => (
               <>
                 <MenuRow action="add-plugin" icon="folder-opened" label="Add plugin…" onClick={() => (close(false), on.button({ command: 'add-plugin', label: 'Add plugin…' }))} />
