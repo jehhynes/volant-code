@@ -90,6 +90,30 @@ describe('quotaMeter', () => {
     expect(root.innerHTML).toBe('');
   });
 
+  it('shows Codex status labels and preserves unknown plan codes', () => {
+    const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {
+      choices: () => CHOICES,
+      connected: () => true,
+      state: () => 'on',
+      refresh: vi.fn(),
+      now: () => SNAPSHOT.at,
+    });
+    const accounts = ['prolite', 'pro', 'promax', 'team', 'futurePlan'].map((tier) => ({
+      ...SNAPSHOT.providers[0]!.accounts[1]!, id: tier, tier,
+    }));
+
+    meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
+    meter.reading('https://cpa.ts.net', { ...SNAPSHOT, providers: [{ id: 'codex', name: 'Codex', accounts }] });
+    const root = document.createElement('div');
+
+    roots.push(root);
+    act(() => render(<meter.Strip />, root));
+    act(() => root.querySelector<HTMLButtonElement>('[data-provider="codex"]')!.click());
+    expect([...root.querySelectorAll('.quota-account-tier')].map((el) => el.textContent)).toEqual([
+      ' · Pro 100', ' · Pro 200', ' · Pro 500', ' · Business', ' · futurePlan',
+    ]);
+  });
+
   it('renders a remote CPA collector snapshot on a viewer-only machine, applies 75%/100% levels, and routes Refresh to the CPA host', () => {
     const refresh = vi.fn(async () => SNAPSHOT);
     const meter = quotaMeter(makeSlice<ReadonlyMap<string, Kept>>(new Map()), {

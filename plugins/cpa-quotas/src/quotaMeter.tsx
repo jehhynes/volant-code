@@ -127,7 +127,36 @@ function providerTip(provider: ProviderQuota): string {
   return `${provider.name}: ${parts.length > 0 ? parts.join(' · ') : 'No readings'} (${provider.accounts.length} ${provider.accounts.length === 1 ? 'subscription' : 'subscriptions'})`;
 }
 
-function AccountRow({ account, totalWeight, showShare, now }: { account: AccountQuota; totalWeight: number; showShare: boolean; now: number }): VNode {
+// Match Codex /status (codex-rs/tui/src/subscription.rs). Pool weights use the raw codes.
+const CODEX_PLAN_NAMES = new Map([
+  ['free', 'Free'],
+  ['go', 'Go'],
+  ['plus', 'Plus'],
+  ['pro', 'Pro 200'],
+  ['prolite', 'Pro 100'],
+  ['promax', 'Pro 500'],
+  ['team', 'Business'],
+  ['self_serve_business_usage_based', 'Business'],
+  ['self_serve_business_prolite', 'Business Premium'],
+  ['business', 'Enterprise'],
+  ['enterprise', 'Enterprise'],
+  ['ent26', 'Enterprise'],
+  ['enterprise_cbp_usage_based', 'Enterprise'],
+  ['enterprise_cbp_automation', 'Enterprise (Automation)'],
+  ['edu', 'Edu'],
+  ['edu_plus', 'Edu Plus'],
+  ['edu_pro', 'Edu Pro'],
+  ['hc', 'Enterprise'],
+  ['hc_consumption', 'Enterprise'],
+  ['law', 'Enterprise'],
+  ['finserv', 'Enterprise'],
+  ['education', 'Edu'],
+  ['sci', 'Academic Researchers'],
+  ['sci_plus', 'Academic Researchers Plus'],
+]);
+
+function AccountRow({ provider, account, totalWeight, showShare, now }: { provider: ProviderId; account: AccountQuota; totalWeight: number; showShare: boolean; now: number }): VNode {
+  const tier = provider === 'codex' && account.tier !== null ? CODEX_PLAN_NAMES.get(account.tier.toLowerCase()) ?? account.tier : account.tier;
   const share = totalWeight > 0 ? Math.round((account.weight / totalWeight) * 100) : 0;
   const meta = account.status === 'error' ? 'Error' : account.status === 'disabled' ? 'Disabled' : showShare ? `~${share}% of pool` : '';
 
@@ -136,7 +165,7 @@ function AccountRow({ account, totalWeight, showShare, now }: { account: Account
       <div class="quota-account-head">
         <span class="quota-account-name">
           {account.label}
-          {account.tier !== null ? <span class="quota-account-tier">{` · ${account.tier}`}</span> : null}
+          {tier !== null ? <span class="quota-account-tier">{` · ${tier}`}</span> : null}
         </span>
         {meta.length > 0 ? <span class={`quota-account-meta${account.status === 'error' ? ' error' : ''}`}>{meta}</span> : null}
       </div>
@@ -323,7 +352,7 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
                     ) : null}
                   </div>
                   {provider.accounts.map((account) => (
-                    <AccountRow key={account.id} account={account} totalWeight={totalWeight} showShare={provider.accounts.length > 1} now={ts} />
+                    <AccountRow key={account.id} provider={provider.id} account={account} totalWeight={totalWeight} showShare={provider.accounts.length > 1} now={ts} />
                   ))}
                 </div>
               );

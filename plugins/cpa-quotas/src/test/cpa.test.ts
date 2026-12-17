@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { CLAUDE_PROFILE_TTL_MS, CpaClient, parseAntigravityUsage, parseClaudeProfileTier, parseClaudeUsage, parseCodexUsage, parseCredentials, QuotaPoller, readManagementKey, REFRESH_COOLDOWN_MS } from '../cpa.js';
+import { CpaClient, parseAntigravityTier, parseAntigravityUsage, parseClaudeProfileTier, parseClaudeUsage, parseCodexUsage, parseCredentials, QuotaPoller, readManagementKey, REFRESH_COOLDOWN_MS, TIER_TTL_MS } from '../cpa.js';
 import type { CpaSettings, FetchLike, PollerPages } from '../cpa.js';
 
 const SETTINGS: CpaSettings = { cpaUrl: 'http://127.0.0.1:8317', keyFile: '~/.volant/cpa-management-key', pollSeconds: 60, pips: 'always', weights: {} };
@@ -138,6 +138,15 @@ describe('CPA parsers and key loading', () => {
     expect(parseClaudeProfileTier({ account: { has_claude_max: true } })).toBe('Max');
     expect(parseClaudeProfileTier({})).toBeNull();
   });
+
+  it('extracts readable Google AI plans from loadCodeAssist payloads', () => {
+    expect(parseAntigravityTier({ currentTier: { id: 'free-tier' }, paidTier: { id: 'g1-pro-tier', name: 'Google AI Pro' } })).toBe('Pro');
+    expect(parseAntigravityTier({ paidTier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' } })).toBe('Ultra');
+    expect(parseAntigravityTier({ paidTier: { id: 'g1-plus-tier' } })).toBe('Plus');
+    expect(parseAntigravityTier({ currentTier: { id: 'free-tier', name: 'Antigravity' } })).toBe('Free');
+    expect(parseAntigravityTier({ paidTier: { name: 'Premium', id: 'g1-pro-tier' } })).toBe('Pro');
+    expect(parseAntigravityTier({ currentTier: { id: 'standard-tier' } })).toBeNull();
+  });
 });
 
 describe('CpaClient and QuotaPoller', () => {
@@ -225,7 +234,7 @@ describe('CpaClient and QuotaPoller', () => {
     expect(profileCalls).toBe(2);
 
     // After 24 hours, a 403 refusal preserves the previously known tiers and backs off for 24 hours.
-    clock += CLAUDE_PROFILE_TTL_MS;
+    clock += TIER_TTL_MS;
     profileStatus = 403;
     const refused = await client.poll(SETTINGS);
     const afterRefusal = await client.poll(SETTINGS);
@@ -235,17 +244,47 @@ describe('CpaClient and QuotaPoller', () => {
     expect('providers' in afterRefusal && afterRefusal.providers[0]!.accounts.map((a) => a.tier)).toEqual(['Max 20x', 'Max 5x']);
   });
 
-  it('tries retrieveUserQuotaSummary for Antigravity, falls back to retrieveUserQuota on 404, and keeps summary on 429', async () => {
+  it('uses stored Antigravity plans and keeps the last plan after a refused lookup', async () => {
+    let clock = 0;
+    const lookups: string[] = [];
+    const client = new CpaClient(SETTINGS.cpaUrl, 'secret', async (url, init) => {
+      if (url.endsWith('/credentials')) return jsonResponse(200, { credentials: [
+        { auth_index: 'stored', provider: 'antigravity', plan: 'Pro' },
+        { auth_index: 'missing', provider: 'antigravity' },
+      ] });
+      const body = JSON.parse(String(init?.body)) as { url: string; auth_index: string };
+
+      if (body.url.endsWith(':loadCodeAssist')) {
+        lookups.push(body.auth_index);
+        return jsonResponse(200, { status_code: clock === 0 ? 200 : 400, body: clock === 0 ? { paidTier: { name: 'Ultra' } } : {} });
+      }
+      return jsonResponse(200, { body: { groups: [{ displayName: 'Gemini Models', buckets: [{ window: 'weekly', remainingFraction: 0.9 }] }] } });
+    }, () => clock);
+
+    await client.poll(SETTINGS);
+    clock += TIER_TTL_MS;
+    await client.poll(SETTINGS);
+    const result = await client.poll(SETTINGS);
+
+    expect(lookups).toEqual(['missing', 'missing']);
+    expect('providers' in result && result.providers[0]!.accounts.map((account) => account.tier).sort()).toEqual(['Pro', 'Ultra']);
+  });
+
+  it('tries retrieveUserQuotaSummary for Antigravity, falls back to retrieveUserQuota on 404, keeps summary on 429, and reads the plan once', async () => {
     const upstreamUrls: string[] = [];
     const fetchMock: FetchLike = async (url, init) => {
       if (url.endsWith('/v8/management/credentials')) {
         return jsonResponse(200, { credentials: [{ auth_index: 'ag1', provider: 'antigravity', label: 'Main' }] });
       }
       if (url.endsWith('/v8/management/requests/api-call')) {
-        const body = JSON.parse(String(init?.body)) as { url: string };
+        const body = JSON.parse(String(init?.body)) as { url: string; method: string; data?: string };
 
         upstreamUrls.push(body.url);
         if (body.url.endsWith(':retrieveUserQuotaSummary')) return jsonResponse(200, { status_code: 404, body: {} });
+        if (body.url.endsWith(':loadCodeAssist')) {
+          expect([body.method, JSON.parse(body.data ?? '{}')]).toEqual(['POST', { metadata: { ideType: 'ANTIGRAVITY' } }]);
+          return jsonResponse(200, { status_code: 200, body: { paidTier: { id: 'g1-ultra-tier', name: 'Google AI Ultra' } } });
+        }
         return jsonResponse(200, { status_code: 200, body: { buckets: [{ modelId: 'gemini-3-flash', remainingFraction: 0.6, resetTime: null }] } });
       }
       return jsonResponse(500, {});
@@ -257,9 +296,11 @@ describe('CpaClient and QuotaPoller', () => {
 
     expect('providers' in first && first.providers[0]!.accounts[0]!.windows[0]!.usedPercent).toBe(40);
     expect('providers' in second && second.providers[0]!.accounts[0]!.windows[0]!.usedPercent).toBe(40);
+    expect('providers' in second && [second.providers[0]!.accounts[0]!.tier, second.providers[0]!.accounts[0]!.weight]).toEqual(['Ultra', 5]);
     expect(upstreamUrls).toEqual([
       'https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary',
       'https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota',
+      'https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
       'https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota',
     ]);
 
@@ -288,6 +329,7 @@ describe('CpaClient and QuotaPoller', () => {
     expect(summaryUrls).toEqual([
       'https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary',
       'https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary',
+      'https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
     ]);
   });
 

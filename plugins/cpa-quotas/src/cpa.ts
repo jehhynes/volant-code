@@ -8,7 +8,7 @@ import type { AccountQuota, PipsMode, ProviderId, ProviderQuota, QuotaSnapshot, 
 
 export const REQUEST_TIMEOUT_MS = 10_000;
 export const REFRESH_COOLDOWN_MS = 10_000;
-export const CLAUDE_PROFILE_TTL_MS = 24 * 60 * 60 * 1000;
+export const TIER_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_CONCURRENCY = 6;
 
 export interface CpaSettings {
@@ -180,6 +180,26 @@ export function parseClaudeProfileTier(body: unknown): string | null {
   if (account['has_claude_max'] === true) return 'Max';
   if (account['has_claude_pro'] === true) return 'Pro';
   return null;
+}
+
+/** Extracts a readable Google AI plan from Code Assist `loadCodeAssist` JSON (`paidTier`, else free `currentTier`), or null. */
+export function parseAntigravityTier(body: unknown): string | null {
+  if (!isRecord(body)) return null;
+
+  const paid = isRecord(body['paidTier']) ? body['paidTier'] : {};
+  const name = str(paid['name']);
+  const id = str(paid['id']);
+
+  for (const value of [name, id]) {
+    const plan = value?.match(/\b(ultra|pro|plus)\b/i)?.[0];
+
+    if (plan) return plan[0]!.toUpperCase() + plan.slice(1).toLowerCase();
+  }
+  if (name !== null || id !== null) return name ?? id;
+
+  const current = isRecord(body['currentTier']) ? body['currentTier'] : {};
+
+  return str(current['id'])?.toLowerCase().includes('free') ? 'Free' : null;
 }
 
 /** Parses ChatGPT/Codex `/backend-api/wham/usage` JSON into normalized windows. */
@@ -356,6 +376,28 @@ function unwrapApiCall(raw: unknown): { status: number; body: unknown } | { erro
 // Cloud Code omits newer Gemini model groups for Antigravity User-Agents below 2.23.0.
 const ANTIGRAVITY_HUB_USER_AGENT = 'antigravity/hub/2.23.0 darwin/arm64';
 
+/** Upstream request for an account's plan when CPA does not store it; Codex reports its plan in the usage response. */
+function tierRequestFor(provider: ProviderId): { method: 'GET' | 'POST'; url: string; header: Record<string, string>; data?: string } | null {
+  if (provider === 'claude') {
+    return {
+      method: 'GET',
+      url: 'https://api.anthropic.com/api/oauth/profile',
+      header: { Authorization: 'Bearer $TOKEN$', 'anthropic-beta': 'oauth-2025-04-20' },
+    };
+  }
+
+  if (provider === 'antigravity') {
+    return {
+      method: 'POST',
+      url: 'https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
+      header: { Authorization: 'Bearer $TOKEN$', 'Content-Type': 'application/json', 'User-Agent': ANTIGRAVITY_HUB_USER_AGENT },
+      data: JSON.stringify({ metadata: { ideType: 'ANTIGRAVITY' } }),
+    };
+  }
+
+  return null;
+}
+
 function upstreamRequestFor(
   cred: CpaCredential,
   agyEndpoint: 'summary' | 'legacy' = 'summary',
@@ -413,7 +455,7 @@ type ApiVersion = 'v8' | 'v0';
 export class CpaClient {
   #version: ApiVersion | null = null;
   #agyEndpoint: 'summary' | 'legacy' = 'summary';
-  #claudeTiers = new Map<string, { tier: string | null; at: number }>();
+  #tiers = new Map<string, { tier: string | null; at: number }>();
 
   constructor(
     private readonly baseUrl: string,
@@ -563,9 +605,7 @@ export class CpaClient {
 
     let tier = parsed.tier ?? cred.tier;
 
-    if (cred.provider === 'claude' && tier === null) {
-      tier = await this.#fetchClaudeTier(version, cred.authIndex);
-    }
+    if (tier === null) tier = await this.#fetchTier(version, cred);
 
     const resolvedWeight = accountWeight(cred.provider, cred.authIndex, cred.label, tier, weights);
     const capped = parsed.windows.some((w) => w.usedPercent >= CAPPED_PERCENT);
@@ -580,24 +620,24 @@ export class CpaClient {
     };
   }
 
-  /** Fetches a Claude account's subscription tier from `/api/oauth/profile`, cached per account for 24 hours. */
-  async #fetchClaudeTier(version: ApiVersion, authIndex: string): Promise<string | null> {
-    const now = this.now();
-    const cached = this.#claudeTiers.get(authIndex);
+  /** Fetches a Claude or Antigravity account's plan from its provider, cached per account for 24 hours. */
+  async #fetchTier(version: ApiVersion, cred: CpaCredential): Promise<string | null> {
+    const req = tierRequestFor(cred.provider);
 
-    if (cached !== undefined && now - cached.at < CLAUDE_PROFILE_TTL_MS) return cached.tier;
+    if (req === null) return null;
+
+    const authIndex = cred.authIndex;
+    const now = this.now();
+    const cached = this.#tiers.get(authIndex);
+
+    if (cached !== undefined && now - cached.at < TIER_TTL_MS) return cached.tier;
 
     const apiCallPath = version === 'v8' ? '/v8/management/requests/api-call' : '/v0/management/api-call';
 
     try {
       const response = await this.#request(apiCallPath, {
         method: 'POST',
-        body: JSON.stringify({
-          auth_index: authIndex,
-          method: 'GET',
-          url: 'https://api.anthropic.com/api/oauth/profile',
-          header: { Authorization: 'Bearer $TOKEN$', 'anthropic-beta': 'oauth-2025-04-20' },
-        }),
+        body: JSON.stringify({ auth_index: authIndex, ...req }),
       });
 
       if (!response.ok) return cached?.tier ?? null;
@@ -605,16 +645,16 @@ export class CpaClient {
       const unwrapped = unwrapApiCall(response.json);
 
       if ('error' in unwrapped) {
-        // Cache permanent auth/endpoint refusals (403/404) so we don't repeat them every poll, preserving any previously known tier.
-        if (unwrapped.error.includes('403') || unwrapped.error.includes('404')) {
-          this.#claudeTiers.set(authIndex, { tier: cached?.tier ?? null, at: now });
+        // Cache permanent request failures so we don't repeat them every poll, preserving any previously known tier.
+        if (/HTTP (400|403|404|501)\b/.test(unwrapped.error)) {
+          this.#tiers.set(authIndex, { tier: cached?.tier ?? null, at: now });
         }
         return cached?.tier ?? null;
       }
 
-      const tier = parseClaudeProfileTier(unwrapped.body);
+      const tier = cred.provider === 'claude' ? parseClaudeProfileTier(unwrapped.body) : parseAntigravityTier(unwrapped.body);
 
-      this.#claudeTiers.set(authIndex, { tier, at: now });
+      this.#tiers.set(authIndex, { tier, at: now });
       return tier;
     } catch {
       return cached?.tier ?? null;
