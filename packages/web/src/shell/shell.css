@@ -105,6 +105,15 @@ body { color: var(--vc-foreground); background: var(--vc-content); font-family: 
    in the conversation's column only. */
 #root { --vc-bottom-bars: max(var(--vc-phone-bar-height, 0px), var(--vc-console-keys-top, 0px), var(--vc-hold-talk-top, 0px), var(--vc-settings-bar-top, 0px), env(safe-area-inset-bottom)); --vc-bottom-room: max(var(--vc-bottom-bars), var(--vc-composer-height, 0px)); }
 .codicon { font: normal normal normal var(--vc-icon)/1 codicon; display: inline-block; text-decoration: none; text-rendering: auto; -webkit-font-smoothing: antialiased; user-select: none; }
+/* Single-line text beside an icon: trim the line box to cap height and alphabetic baseline, with symmetric padding back to 1lh so descenders
+   stay unclipped inside overflow: hidden and flex align-items: center locks the glyphs onto the icon across OS fonts and display scales.
+   New components and plugins can add class="icon-text" or list their label selector here. */
+@supports (text-box: trim-both cap alphabetic) {
+  :where(.icon-text, .group-title, .band-title, .row-title, .row-head > .row-time, .row-repo-name, .row-environment-name, .row-link-text, .playbook, .row-detail, .tab-label, .menu-row .title, .list-header .list-title, .settings-nav-label, .change-row > .name) {
+    text-box: trim-both cap alphabetic;
+    padding-block: calc((1lh - 1cap) / 2);
+  }
+}
 /* Every box stuck to the top of a scroller (the list's group heads, History's toolbar, Server's table head; the diffs' file headers in
    viewer.ts) paints its fill one hairline above itself. At a fractional scale, such as 125% or 150%, Chrome snaps the scrolled content and the
    stuck box to device pixels apart, which left a device pixel of the content showing between the box and the bar above the scroller while it

@@ -302,8 +302,8 @@ export function quotaMeter(slice: PluginSlice<ReadonlyMap<string, Kept>>, deps: 
                           <path fill="currentColor" d={PROVIDER_ICONS[provider.id]} />
                         </svg>
                       </span>
-                      <span>{provider.name}</span>
-                      {provider.accounts.length > 1 ? <span class="quota-section-count">{`${activeCount}/${provider.accounts.length} active`}</span> : null}
+                      <span class="icon-text">{provider.name}</span>
+                      {provider.accounts.length > 1 ? <span class="quota-section-count icon-text">{`${activeCount}/${provider.accounts.length} active`}</span> : null}
                     </span>
                     {outer !== null || inner !== null ? (
                       <span class="quota-section-summary">
