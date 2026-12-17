@@ -255,7 +255,7 @@ describe('a resumed session after an approval report', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
   });
 
-  it('keeps a pending approval that a done report leaves blocked, and never starts it: Retry checks the done report again', () => {
+  it('keeps a pending approval that a done report leaves blocked, and never starts it', () => {
     const h = rig();
     const { item, session } = awaitingApproval(h);
 
@@ -268,10 +268,10 @@ describe('a resumed session after an approval report', () => {
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
     expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');
 
-    // Retry reads the source again for the done report, and starts nothing.
+    // Retry is refused and starts nothing.
     h.act({ type: 'roster', sessions: [] });
-    expect(h.send({ type: 'retry', workItemId: item })).toEqual({ refused: null, actions: [{ type: 'recheck-done' }] });
-    expect(h.item(item)).toMatchObject({ status: 'running' });
+    expect(h.send({ type: 'retry', workItemId: item })).toEqual({ refused: 'The work item has not failed.', actions: [] });
+    expect(h.item(item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
   });
 

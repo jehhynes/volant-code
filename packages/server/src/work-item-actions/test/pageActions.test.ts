@@ -193,14 +193,17 @@ describe('pageActions', () => {
     expect(sendsOn(pinned, 'pin', {})).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
   });
 
-  it("offers Retry as the main control and Mark done on a done report's blocked check, while its session is still open", () => {
-    const blocked = item(1, { status: 'blocked', error: 'The session reported done, but Volant Code could not check whether the ticket is still assigned to you.', sessions: [session({ id: 's1', workItemId: 1, kind: 'task', state: 'idle', outcome: 'done' })] });
-    const ids = rowOf(blocked).actions.map((one) => [one.id, one.group]);
+  it("offers Mark done and no Retry on a done report's blocked check, whether its session is open or ended", () => {
+    for (const state of ['idle', 'ended'] as const) {
+      const blocked = item(1, { status: 'blocked', error: 'The session reported done, but Volant Code could not check whether the ticket is still assigned to you.', sessions: [session({ id: 's1', workItemId: 1, kind: 'task', state, outcome: 'done' })] });
+      const row = rowOf(blocked);
+      const ids = row.actions.map((one) => one.id);
 
-    expect(ids[0]).toEqual(['retry', 'main']);
-    expect(ids.map(([id]) => id)).toContain('mark-done');
-    expect(ids.map(([id]) => id)).not.toContain('retry-in');
-    expect(sendsOn(blocked, 'retry', { until: null })).toEqual({ event: { type: 'retry', workItemId: 1 } });
+      expect(row.main).toBeNull();
+      expect(ids).toContain('mark-done');
+      expect(ids).not.toContain('retry');
+      expect(ids).not.toContain('retry-in');
+    }
   });
 
   it('offers Retry, and Retry setup in another harness… by harness label, for a blocked setup whose session ended with no worktree linked', () => {

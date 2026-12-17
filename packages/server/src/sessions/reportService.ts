@@ -215,7 +215,7 @@ export class ReportService {
 
   /**
    * After RECHECK_MS, reads the ticket's source again, behind any read in flight, and sends whether it still lists the ticket as assigned, or why
-   * the lookup failed, which blocks the work item until the operator retries or marks it done. A read over REPORT_CHECK_MS in the managing
+   * the lookup failed, which blocks the work item until the next poll or Mark done settles it. A read over REPORT_CHECK_MS in the managing
    * environment, or a source turned off there, accepts the done report; a stop leaves it for the next start.
    */
   private async recheck(sessionId: string, attempt: number, ticket: Ticket): Promise<void> {

@@ -10,12 +10,9 @@ import type { SessionStep } from './observation.js';
  */
 export type DoneCheckedEvent = { type: 'done-checked'; sessionId: string; attempt: number } & ({ assigned: boolean } | { failed: string });
 
-/** Asks the server to start the second read of each done report that waits for one, as Retry of a blocked done report does. */
-export type RecheckDone = { type: 'recheck-done' };
-
 export const DONE_STILL_ASSIGNED = 'The session reported done, but the ticket is still assigned to you.';
 
-/** Why a done report blocks when its lookup failed, with the lookup's `cause`, a sentence; Retry reads again and Mark done accepts it. */
+/** Why a done report blocks when its lookup failed, with the lookup's `cause`, a sentence; the next poll or Mark done settles it. */
 export function doneUnchecked(cause: string): string {
   return `The session reported done, but Volant Code could not check whether the ticket is still assigned to you. ${cause}`;
 }

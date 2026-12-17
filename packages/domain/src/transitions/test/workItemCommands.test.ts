@@ -93,7 +93,7 @@ describe('Change start…', () => {
 describe('Retry and Mark done', () => {
   const RETRY = { type: 'retry', workItemId: 4 } as const;
   const failed = { id: 4, status: 'failed' as const, interactive: false };
-  const ended = { id: 's1', kind: 'setup' as const, state: 'ended' as const, outcome: null };
+  const ended = { kind: 'setup' as const, state: 'ended' as const };
   const none = { latest: null, worktree: false, triage: null };
 
   it('queues a failed work item, triages one that failed at triage, and starts a standalone session again at once', () => {
@@ -110,17 +110,8 @@ describe('Retry and Mark done', () => {
     }
 
     expect(retry({ item: blocked, ...none, latest: { ...ended, kind: 'task' } }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
+    expect(retry({ item: blocked, ...none, latest: { kind: 'task', state: 'idle' } }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
     expect(retry({ item: blocked, ...none }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
-  });
-
-  it("checks a task's blocked done report again, while its session is open too", () => {
-    const blocked = { ...failed, status: 'blocked' as const };
-    const reported = { ...ended, kind: 'task' as const, outcome: 'done' as const };
-
-    expect(retry({ item: blocked, ...none, latest: reported }, RETRY)).toEqual({ changes: { next: 'recheck', sessionId: 's1' } });
-    expect(retry({ item: blocked, ...none, latest: { ...reported, state: 'idle' } }, RETRY)).toEqual({ changes: { next: 'recheck', sessionId: 's1' } });
-    expect(retry({ item: { ...failed, status: 'running' }, ...none, latest: reported }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
-    expect(retry({ item: blocked, ...none, latest: { ...reported, outcome: 'stopped' } }, RETRY)).toEqual({ refused: 'The work item has not failed.' });
   });
 
   it('starts setup in the chosen harness only for a setup with no worktree linked', () => {

@@ -1,4 +1,4 @@
-import { failedAtTriage, ownPrompt, rechecksDone, retries } from '../list/group.js';
+import { failedAtTriage, ownPrompt, retries } from '../list/group.js';
 import type { Approval, Session, SessionMode, Ticket, Triage, WorkItem, WorkItemStatus, Harness } from '../model.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { Playbook } from '../settings/playbook.js';
@@ -190,18 +190,15 @@ export function changeStart({ item, ticket, playbooks, sessions }: ChangeStartRe
 export interface RetryRecords {
   item: Pick<WorkItem, 'id' | 'status' | 'interactive'> | null;
   /** The work item's latest session, or null. */
-  latest: Pick<Session, 'id' | 'kind' | 'state' | 'outcome'> | null;
+  latest: Pick<Session, 'kind' | 'state'> | null;
   /** Whether the work item's ticket has a worktree linked. */
   worktree: boolean;
   /** The work item's latest triage, or null. */
   triage: Pick<Triage, 'error'> | null;
 }
 
-/**
- * What Retry does next: start a standalone session, triage again, queue, start setup in the harness the operator chose, or check the done report
- * of the task session `sessionId` again.
- */
-export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; harness: Harness } | { next: 'recheck'; sessionId: string };
+/** What Retry does next: start a standalone session, triage again, queue, or start setup in the harness the operator chose. */
+export type RetryNext = { next: 'start' | 'triage' | 'queue' } | { next: 'setup'; harness: Harness };
 
 /** Why Retry in another harness is refused: only setup, whose session takes none of its playbook's launch options, runs in another harness. */
 export const SETUP_ONLY = 'Only worktree setup retries in another harness.';
@@ -209,8 +206,7 @@ export const SETUP_ONLY = 'Only worktree setup retries in another harness.';
 /**
  * a work item that failed at triage triages again; any other failure, or a blocked setup, queues it, so its next start runs setup, the
  * approved prompt or the task session, as before it failed; a standalone session starts again at once. A setup retried in another harness
- * starts at once, as New session in this work item… does. Its playbook, approval, guidance and readiness stay. A done report that blocked the
- * work item, while its session may still be open, is checked again.
+ * starts at once, as New session in this work item… does. Its playbook, approval, guidance and readiness stay.
  */
 export function retry({ item, latest, worktree, triage }: RetryRecords, event: Extract<WorkItemCommandEvent, { type: 'retry' }>): Outcome<RetryNext> {
   const refused = openRefusal(item, event.workItemId);
@@ -221,10 +217,6 @@ export function retry({ item, latest, worktree, triage }: RetryRecords, event: E
 
   if (!retries({ ...item, sessions: latest === null ? [] : [latest] })) {
     return { refused: 'The work item has not failed.' };
-  }
-
-  if (event.harness === undefined && latest !== null && rechecksDone({ ...item, sessions: [latest] })) {
-    return { changes: { next: 'recheck', sessionId: latest.id } };
   }
 
   if (latest !== null && latest.state !== 'ended') {

@@ -70,7 +70,7 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
-  it('waits for the second read after a failed lookup, blocks a done report whose second lookup failed with its cause, and Retry, with the session still open, waits for another read', () => {
+  it('waits for the second read after a failed lookup, blocks a done report whose second lookup failed with its cause, and settles on poll or Mark done', () => {
     const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
@@ -82,23 +82,19 @@ describe('sessions', () => {
       error: 'The session reported done, but Volant Code could not check whether the ticket is still assigned to you. Could not look up #1: GitHub is not reachable.',
     });
     expect(h.store.sessions.doneCheck(session)).toBeNull();
+    expect(h.send({ type: 'retry', workItemId: item }).refused).toBe('The work item has not failed.');
 
-    expect(h.send({ type: 'retry', workItemId: item })).toEqual({ actions: [{ type: 'recheck-done' }], refused: null });
-    expect(h.item(item)).toMatchObject({ status: 'running', error: null });
-    expect(h.store.sessions.session(session)?.state).toBe('idle');
-
-    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, assigned: false });
-    expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', error: null });
+    h.poll();
+    expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
-  it('offers Retry on a done report blocked while its ticket is still assigned, and Mark done ends it', () => {
+  it('refuses Retry on a done report blocked while its ticket is still assigned, and Mark done ends it', () => {
     const h = new Rig({ playbooks: playbooks(undefined, FINISH) });
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
     h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, assigned: true });
-    expect(h.send({ type: 'retry', workItemId: item }).refused).toBeNull();
-    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)!.attempt, assigned: true });
+    expect(h.send({ type: 'retry', workItemId: item }).refused).toBe('The work item has not failed.');
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
 
     h.send({ type: 'mark-done', workItemId: item });
