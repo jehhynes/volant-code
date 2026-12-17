@@ -12,6 +12,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [AG30. Live acceptance of Antigravity permission and question cards, 2026-12-15](#ag30-live-acceptance-of-antigravity-permission-and-question-cards-2026-12-15)
 - [AG32. Live acceptance of Antigravity model switches, usage, compaction and handoffs, 2026-12-15](#ag32-live-acceptance-of-antigravity-model-switches-usage-compaction-and-handoffs-2026-12-15)
 - [M200. Live acceptance of the report credential, 2026-12-15](#m200-live-acceptance-of-the-report-credential-2026-12-15)
+- [Codex launch credentials, 2026-12-17](#codex-launch-credentials-2026-12-17)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -101,3 +102,8 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - **Delegated callers:** a Claude Task subagent's report was recorded as its session. P5: a Codex subagent thread (`spawn_agent`) inherits its parent's override; its report was recorded as the parent's.
 - **Not run:** `/clear`, `/branch` and `/resume` (a report after `/clear` was recorded, but the stored native ID did not change, so the roster adoption path was not exercised), a nested `claude -p --resume`, and an outside `codex resume --remote` at the rejoin (the Console case shows the same subscription rule).
 
+## Codex launch credentials, 2026-12-17
+
+- Windows, Codex CLI 0.177.4, Node.js 26.14.0. Isolated app-server over stdio, scratch database and Volant Code folder, no browser or model call.
+- A thread ran a shell command at start and after a fresh Volant Code runner rejoined it on the same subscription, where Codex keeps the previous environment. Both times the report and session command checks accepted the shell's credential.
+- This exercises the retained environment from M200. A full server handover with an open Console and an active model turn was not run.

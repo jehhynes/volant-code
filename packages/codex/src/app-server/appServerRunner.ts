@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { LimitReading, HarnessRecord, Session } from '@volant/domain/model';
 import type { CredentialPort, LiveState, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@volant/domain/contract/harness';
@@ -64,7 +64,7 @@ export interface AppServerRunnerDeps {
   /** A reset time for a limit read earlier, from a rate-limit update that came after the failed turn. */
   limitFound?(id: string, limit: LimitReading): void;
   /** Issues the report credential a thread's start or first join sends; none is sent without it. */
-  credentials?: CredentialPort;
+  credentials?: { port: CredentialPort; folder: string };
   now(): number;
 }
 
@@ -128,8 +128,6 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   readonly #started = new Map<string, ThreadSettings>();
   /** The connection generation each thread's subscription was made on, from its start or first join until it unsubscribes. */
   readonly #subscribed = new Map<string, number>();
-  /** A first join's credential whose outcome a lost answer left unknown, sent again by the next join on the same connection. */
-  readonly #delivering = new Map<string, { generation: number; credential: string }>();
   /** Each thread's resumes, one at a time, so it never has two joins in flight. */
   readonly #joins = new Map<string, Promise<unknown>>();
 
@@ -228,9 +226,9 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     if (!isCodexPermissionMode(action.permissionMode)) return { error: `Codex cannot use permission mode ${action.permissionMode}.` };
     let threadId: string | null = null;
     let attempted = false;
-    const credential = action.launchId === undefined ? undefined : this.deps.credentials?.issue(action.sessionId, action.launchId, action.launchId);
-    if (credential === null) return { error: 'The session changed while it started; try again.' };
     try {
+      const credential = action.launchId === undefined ? undefined : this.#issue(action.sessionId, action.launchId, action.launchId);
+      if (credential === null) return { error: 'The session changed while it started; try again.' };
       const dir = this.deps.artifactsDir?.(action.cwd, action.workItemId) ?? null;
       const permissions = permissionOptions(action.permissionMode);
       const instructions = this.deps.instructions(action);
@@ -334,34 +332,32 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   }
 
   /**
-   * Sends `thread/resume` in the thread's chain. Only the first join on a connection, with no subscription of Volant Code's on it, issues and sends
-   * a report credential, for `launchId` while the session runs under its stored launch: a resume on a subscription Volant Code holds keeps the
-   * thread's value whatever it sends (Y1, Y2). A join whose answer was lost sends the same credential again on the same connection (Y3). One for
-   * the launch the session runs under is settled once Codex answers; one for a new launch is confirmed by the `resumed` that holds it.
+   * A running turn or another subscriber can keep the old shell environment across a reconnect. Derive the same value for that launch
+   * whether Codex applies the override or keeps it. Stop and resume assigns a new launch. Only hashes go in the database.
    */
+  #issue(sessionId: string, expected: string, launch: string): string | null | undefined {
+    const credentials = this.deps.credentials;
+    if (credentials === undefined) return undefined;
+
+    const path = resolve(credentials.folder, 'codex-credential.key');
+    if (!existsSync(path)) writeFileSync(path, randomBytes(32), { mode: 0o600, flag: 'wx' });
+    const key = readFileSync(path);
+    if (key.length !== 32) throw new Error('Invalid Codex credential key. Remove codex-credential.key and resume the affected sessions.');
+
+    const value = createHmac('sha256', key).update(JSON.stringify([sessionId, launch])).digest('base64url');
+    return credentials.port.issue(sessionId, expected, launch, `vsc_${value}`);
+  }
+
+  /** Only the first join on a connection sends the credential. A new launch waits for the resumed transition to confirm it. */
   #resume(session: Session, check?: () => string | null, launchId = session.launchId ?? undefined): Promise<Json> {
     const id = session.nativeSessionId!;
     const work = (this.#joins.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
       const generation = this.deps.appServer.generation;
-      const kept = this.#delivering.get(id);
-      const credential = this.#subscribed.get(id) === generation || session.launchId == null || launchId === undefined ? null : this.deps.credentials?.issue(session.id, session.launchId, launchId, kept?.generation === generation ? kept.credential : undefined);
-      let written: number | null = null;
-      const writes = (): string | null => {
-        const why = check?.() ?? null;
-        if (why === null) written = this.deps.appServer.generation;
-        return why;
-      };
-      this.#delivering.delete(id);
-      try {
-        const result = await this.deps.appServer.request('thread/resume', { threadId: id, excludeTurns: true, ...this.#resumeOptions(session, credential) }, writes);
-        this.#subscribed.set(id, this.deps.appServer.generation);
-        if (credential != null && launchId === session.launchId) this.deps.credentials?.settle(session.id, credential);
-        return result;
-      } catch (error) {
-        // Codex may have applied a credential whose answer was lost, so the next join on that connection sends it again.
-        if (credential != null && written !== null && !(error instanceof AppServerError && error.refused)) this.#delivering.set(id, { generation: written, credential });
-        throw error;
-      }
+      const credential = this.#subscribed.get(id) === generation || session.launchId == null || launchId === undefined ? null : this.#issue(session.id, session.launchId, launchId);
+      const result = await this.deps.appServer.request('thread/resume', { threadId: id, excludeTurns: true, ...this.#resumeOptions(session, credential) }, check);
+      this.#subscribed.set(id, this.deps.appServer.generation);
+      if (credential != null && launchId === session.launchId) this.deps.credentials?.port.settle(session.id, credential);
+      return result;
     }).finally(() => { if (this.#joins.get(id) === work) this.#joins.delete(id); });
     this.#joins.set(id, work);
     return work;
@@ -613,8 +609,6 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       await this.deps.appServer.request('thread/unsubscribe', { threadId }, check);
       this.#joined.delete(threadId);
       this.#subscribed.delete(threadId);
-      // A join whose answer was lost sends its credential again only while Volant Code stays subscribed; after a stop, a resume issues a new one.
-      this.#delivering.delete(threadId);
       return null;
     } catch (error) { return { error: `Codex ${reason} failed: ${String(error)}` }; }
   }
