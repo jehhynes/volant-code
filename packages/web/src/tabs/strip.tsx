@@ -203,7 +203,7 @@ export function stripContent(layout: StripLayout, shown: string, strip: TabStrip
 }
 
 /** Left and Right, Home and End move between a strip's tabs, as in a tab list; Enter or Space then chooses one. */
-function tabKeys(event: KeyboardEvent): void {
+export function tabKeys(event: KeyboardEvent): void {
   const tab = event.target instanceof HTMLElement && event.target.getAttribute('role') === 'tab' ? event.target : null;
   const tabs = tab === null ? [] : [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]')];
 

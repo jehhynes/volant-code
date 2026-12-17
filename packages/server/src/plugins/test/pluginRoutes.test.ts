@@ -326,7 +326,7 @@ it("runs an included plugin only once this environment turns it on, with setting
   expect(await reading()).toEqual({ status: 409, body: { error: 'The plugin meter is not running here.' } });
   expect(await post(PLUGIN_ENABLE.path, { id: 'gone', on: true })).toEqual({ status: 409, body: { error: 'Volant Code includes no plugin gone.' } });
 
-  // One ID, one plugin: Add plugin… refuses a folder of an included ID in both its steps.
+  // One ID, one plugin: Add plugin folder… refuses a folder of an included ID in both its steps.
   const folder = join(temp.home, 'plugins', 'meter');
 
   cpSync(join(included, 'meter'), folder, { recursive: true });

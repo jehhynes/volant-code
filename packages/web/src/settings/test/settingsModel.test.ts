@@ -73,7 +73,7 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(other.find((field) => field.path === 'model')?.kind).toBe('model');
   });
 
-  it("lists the plugins under All projects, each page with its problem and its own fields, a key's warning on its field and not in the bar", () => {
+  it("lists the plugins with fields under All projects, each page with its own fields, a key's warning on its field and not in the bar", () => {
     const plugins = [
       { id: 'week-log', name: 'Week log', version: '1.0.0', adds: ['App'], problem: null, fields: [{ key: 'days', label: 'Days to show', type: 'integer', default: 7 }, { key: 'token', label: 'Token', type: 'text', advanced: true }] },
       { id: 'notes', name: 'notes', version: '', adds: [], problem: 'no volant-plugin.json at ~/notes.', fields: [] },
@@ -85,14 +85,15 @@ describe('the Settings model (settingsModel.ts)', () => {
     state.issues = [warning('plugins.week-log.days', 'plugins.week-log.days must be a whole number in its range.'), warning('plugins.notes', 'plugins.notes: no volant-plugin.json at ~/notes.'), warning('plugins', 'plugins now maps each plugin\'s ID to its folder.')];
     const plugin = nav(state).find((category) => category.label === 'All projects')!.entries.find((entry) => entry.key === 'plugins')!;
 
-    expect([plugin.page, plugin.children!.map((entry) => [entry.page, entry.label, entry.note ?? null])]).toEqual(['plugins', [['plugin:week-log', 'Week log', null], ['plugin:notes', 'notes', 'Problem']]]);
+    expect([plugin.page, plugin.children!.map((entry) => [entry.page, entry.label, entry.note ?? null])]).toEqual(['plugins', [['plugin:week-log', 'Week log', null]]]);
     state.page = 'plugin:week-log';
     const weekLog = pageView(state);
 
     expect(weekLog.sections.map((section) => [section.heading, section.fields.map((one) => [one.field.path, one.errors])])).toEqual([['', [['plugins.week-log.days', ['Use a whole number in its range.']]]], ['Advanced', [['plugins.week-log.token', []]]]]);
+    // A plugin with no fields has no page: its address shows Settings › Plugins, whose card shows its problem.
     state.page = 'plugin:notes';
-    expect([pageView(state).notes, pageView(state).sections, pageView(state).message]).toEqual([['No volant-plugin.json at ~/notes.'], [], null]);
-    // A plugin's issues show on its page; the old list's, which no page shows, stays in the bar.
+    expect([pageView(state).title, pageView(state).sections.map((section) => section.block)]).toEqual(['Plugins', ['plugins']]);
+    // A plugin's issues show on it; the old list's, which no plugin shows, stays in the bar.
     expect(state.warnings).toEqual(["plugins now maps each plugin's ID to its folder."]);
   });
 

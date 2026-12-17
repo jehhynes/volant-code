@@ -69,8 +69,8 @@ export class EditorState {
   /** Browse's added repositories (settings.json's `pluginRepositories`), as this environment's gh reads them; null until read. */
   pluginAdded: readonly AddedPlugin[] | null = null;
   pluginAddedError: string | null = null;
-  /** Settings › Plugins' tab and search, kept while its listing pages show, and how its cards lie, kept on this device. */
-  pluginBrowse: { tab: 'installed' | 'browse'; search: string; layout: 'grid' | 'list' } = { tab: 'installed', search: '', layout: 'grid' };
+  /** Settings › Plugins' tab and search, kept while its listing pages show. */
+  pluginBrowse: { tab: 'installed' | 'browse'; search: string } = { tab: 'installed', search: '' };
   /** A listing page's look at its release: the inspection staged for Install…, while it reads, or why it failed. */
   pluginListing: { key: string; inspection: ReleaseInspection | null; busy: boolean; error: string | null } | null = null;
   /** The name typed and kind chosen on the New source page, empty for the first kind. */

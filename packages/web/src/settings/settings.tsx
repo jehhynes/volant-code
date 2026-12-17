@@ -20,8 +20,7 @@ import { isHarnessPage } from './pages/harnesses.js';
 import { NO_REMOTE } from './pages/devices.js';
 import { NO_LINKS, pairedWith } from './pages/links.js';
 import type { PluginAddAction, PluginInstallAction, PluginRepositoryAddAction } from './pages/plugins.js';
-import { installedOf, listings } from './pages/plugins.js';
-import { device } from '../shell/deviceStorage.js';
+import { hasPluginPage, installedOf, listings } from './pages/plugins.js';
 import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
 import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
@@ -45,9 +44,6 @@ export interface SettingsSliceState {
   readonly depth: number;
   readonly rev: number;
 }
-
-/** Settings › Plugins' List or Grid, kept on this device. */
-const PLUGINS_LAYOUT = 'volant.pluginsView';
 
 export interface SettingsDeps {
   /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
@@ -495,7 +491,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (state === null) {
       state = new EditorState(config, isLocal());
-      state.pluginBrowse = { ...state.pluginBrowse, layout: device.readJson(PLUGINS_LAYOUT) === 'list' ? 'list' : 'grid' };
       state.catalog = () => deps.catalog?.() ?? [];
       state.shownProjects = () => deps.shownProjects?.() ?? [];
       state.listedProject = (key) => deps.listedProject?.(key) ?? null;
@@ -506,7 +501,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
       const before = state.config.plugins ?? [];
 
       state.refresh(config);
-      // A plugin Add plugin… put in the draft is not in the server's list until a save.
+      // A plugin Add plugin folder… put in the draft is not in the server's list until a save.
       takePlugins(state, state.config.plugins ?? [], before);
     }
 
@@ -671,7 +666,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     draw();
   };
 
-  /** The plugins the server answered, keeping each of `before` it does not list, such as one Add plugin… put in the draft, as Add read it. */
+  /** The plugins the server answered, keeping each of `before` it does not list, such as one Add plugin folder… put in the draft, as Add read it. */
   const withFailures = (plugins: readonly PluginInfo[]): PluginInfo[] => {
     const failures = deps.pluginFailures?.() ?? new Map<string, string>();
 
@@ -680,11 +675,16 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
   const takePlugins = (current: EditorState, taken: readonly PluginInfo[], before = current.config.plugins ?? []): void => {
     const plugins = withFailures(taken);
 
-    current.config = { ...current.config, plugins: [...plugins, ...before.filter((one) => !plugins.some((loaded) => loaded.id === one.id))] };
+    // Only this computer's page puts plugins in the draft; a paired device lists what the server answered.
+    current.config = { ...current.config, plugins: [...plugins, ...before.filter((one) => current.local && !plugins.some((loaded) => loaded.id === one.id))] };
+    // A plugin page whose plugin lost its fields, or went, gives way to Settings › Plugins.
+    const shown = named(current.page, 'plugin:');
+
+    if (shown !== null && !hasPluginPage(current, shown)) current.page = 'plugins';
   };
 
   /**
-   * Add plugin…: the folder typed, the server's look at it, which reads its manifest and imports nothing, then Add, which makes the link a folder
+   * Add plugin folder…: the folder typed, the server's look at it, which reads its manifest and imports nothing, then Add, which makes the link a folder
    * outside the home folder needs and puts the plugin in the draft; the save loads it.
    */
   const pluginAdd = async (action: PluginAddAction): Promise<void> => {
@@ -739,7 +739,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     view.pluginAdd = null;
     takePlugins(state!, [found.plugin]);
-    change(setAt(value, `plugins.${found.plugin.id}`, { path: linked.value.path }), `plugin:${found.plugin.id}`);
+    state!.pluginBrowse = { tab: 'installed', search: '' };
+    change(setAt(value, `plugins.${found.plugin.id}`, { path: linked.value.path }), 'plugins');
+    // Its page, once the draft names it, where it has fields.
+    if (hasPluginPage(state!, found.plugin.id)) navigate(`plugin:${found.plugin.id}`);
   };
 
   /**
@@ -754,7 +757,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     if (action.kind === 'close') {
       view.pluginInstall = null;
       draw();
-      focusLater(() => queryRoot.querySelector<HTMLElement>(`[data-command="${dialog.opener}"]`));
+      // A card's action takes the focus back, or its ⋯ menu where the action was a row of it.
+      const card = dialog.plugin === undefined ? null : queryRoot.querySelector<HTMLElement>(`.plugin-card[data-plugin="${dialog.plugin}"]`);
+
+      focusLater(() => (card ?? queryRoot).querySelector<HTMLElement>(`[data-command="${dialog.opener}"]`) ?? card?.querySelector<HTMLElement>('[data-action="plugin-card-more"]') ?? null);
       return;
     }
 
@@ -820,9 +826,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     dialog.outcome = answer.value;
     // An update installed is no longer offered.
     if (answer.value.done && dialog.mode === 'install') current.pluginUpdates.delete(dialog.found!.plugin.id);
-    if (answer.value.done && state === current) current.page = `plugin:${dialog.found!.plugin.id}`;
+    const installed = answer.value.done && named(current.page, 'listing:') !== null ? dialog.found!.plugin.id : null;
+
     dialog.found = null;
     await load();
+    // Installed from its listing, it opens its page where it has fields, else its card on Installed.
+    if (installed !== null && state === current) {
+      current.pluginBrowse = { tab: 'installed', search: '' };
+      navigate(hasPluginPage(current, installed) ? `plugin:${installed}` : 'plugins');
+    }
   };
 
   /** The plugin index as Settings › Plugins opens on this computer's page; Browse shows why it was not read. */
@@ -884,16 +896,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     });
   };
 
-  const keepLayout = (layout: 'grid' | 'list'): void => void device.writeJson(PLUGINS_LAYOUT, layout);
   /** The listing pages' inspections, one after another; and the count of repository reads, the last of which alone is taken. */
   let inspections: Promise<void> = Promise.resolve();
   let repositoryReads = 0;
 
-  /** Settings › Plugins' tab, search and layout; the layout is kept on this device. */
+  /** Settings › Plugins' tab and search. */
   const pluginBrowse = (change: Partial<EditorState['pluginBrowse']>): void => {
     if (state === null) return;
     state.pluginBrowse = { ...state.pluginBrowse, ...change };
-    if (change.layout !== undefined) keepLayout(change.layout);
     redraw();
   };
 
@@ -1389,7 +1399,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         void removeRepository(pressed.argument!);
         break;
       case 'set-release-pin':
-        view.pluginInstall = installDialog('pin', '', null);
+        view.pluginInstall = { ...installDialog('pin', '', null), plugin: pressed.argument! };
         draw();
         break;
       case 'reinstall-plugin':
@@ -1402,7 +1412,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
         // Reinstall reads the tag installed here, Install here and Update here the pinned one, Update the latest release.
         const tag = pressed.command === 'reinstall-plugin' ? release.tag : pressed.command === 'install-here' ? release.pinTag : latest;
 
-        view.pluginInstall = installDialog('install', release.repository, tag, release.installed ? release.tag : null);
+        view.pluginInstall = { ...installDialog('install', release.repository, tag, release.installed ? release.tag : null, pressed.command), plugin: pressed.argument! };
         void pluginInstall({ kind: 'next' });
         break;
       }
@@ -1632,7 +1642,9 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
 
     if (key !== null && state.projectChoices.includes(key)) state.picked = key;
 
-    const target = pageOf(state, page) !== null ? page : generalPage(state);
+    const plugin = named(page, 'plugin:');
+    // A plugin with no settings fields has no page: its address shows Settings › Plugins.
+    const target = pageOf(state, page) === null ? generalPage(state) : plugin !== null && !hasPluginPage(state, plugin) ? 'plugins' : page;
 
     state.page = target;
     view.drill = 'page';

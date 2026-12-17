@@ -377,7 +377,7 @@ export interface HarnessSettings {
 }
 
 /**
- * Add plugin…'s look at a folder on this computer, read as data with nothing imported: the plugin as Settings › Plugins would list it, the
+ * Add plugin folder…'s look at a folder on this computer, read as data with nothing imported: the plugin as Settings › Plugins would list it, the
  * `path` settings.json names it by, and `link` when the folder is outside the home folder, so Add makes `~/volant-plugins/<id>` lead to it; 409
  * with why it is refused.
  */

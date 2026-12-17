@@ -68,7 +68,7 @@ export interface View {
   themeError: Record<BackgroundScheme, string | null>;
   /** Import VS Code theme… or Remove…'s question, while open. */
   themeDialog: ThemeDialog | null;
-  /** Add plugin…, while open. */
+  /** Add plugin folder…, while open. */
   pluginAdd: PluginAdd | null;
   /** Install from GitHub… or Reinstall…, while open. */
   pluginInstall: PluginInstall | null;
@@ -145,11 +145,11 @@ export interface Handlers {
   removeTheme(scheme: BackgroundScheme, theme: ThemeView): void;
   /** A theme dialog's control. */
   themeDialog(action: ThemeDialogAction): void;
-  /** Add plugin…'s controls. */
+  /** Add plugin folder…'s controls. */
   pluginAdd(action: PluginAddAction): void;
   /** Install from GitHub…'s controls. */
   pluginInstall(action: PluginInstallAction): void;
-  /** Settings › Plugins' tab, search or layout. */
+  /** Settings › Plugins' tab or search. */
   pluginBrowse(change: Partial<EditorState['pluginBrowse']>): void;
   /** Add from GitHub…'s controls. */
   pluginRepositoryAdd(action: PluginRepositoryAddAction): void;

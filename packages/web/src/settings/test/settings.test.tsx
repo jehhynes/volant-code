@@ -2159,9 +2159,22 @@ describe('Settings on the web page', () => {
       answers['page-settings-read'] = { status: 200, body: config(saved, { plugins: [notes] }) };
     });
 
-    /** Plugin `id`'s card, and the head that opens its page. */
+    /** Plugin `id`'s card, the head that opens its page, and its lines asking for something, as one text. */
     const card = (id: string) => host.querySelector<HTMLElement>(`.plugin-card[data-plugin="${id}"]`);
-    const openCard = (id: string) => card(id)!.querySelector<HTMLButtonElement>('.plugin-card-head')!.click();
+    const openCard = (id: string) => card(id)!.querySelector<HTMLButtonElement>('button.plugin-card-head')!.click();
+    const cardState = (id: string) => texts(`.plugin-card[data-plugin="${id}"] .plugin-card-state`).join(' ');
+    /** The rows of plugin `id`'s card ⋯ menu, which it opens; `label` presses that row. */
+    const cardMenu = async (id: string, label?: string) => {
+      card(id)!.querySelector<HTMLElement>('[data-action="plugin-card-more"]')!.click();
+      await settle();
+      const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+
+      if (label !== undefined) {
+        rows.find((one) => one.textContent?.trim() === label)!.click();
+        await settle();
+      }
+      return rows.map((one) => one.textContent?.trim());
+    };
     /** Presses a row of the head's ⋯ menu. */
     const fromMenu = async (action: string) => {
       host.querySelector<HTMLElement>('[data-action="plugin-more"]')!.click();
@@ -2174,10 +2187,7 @@ describe('Settings on the web page', () => {
       pluginFailures = new Map([['notes', 'no host.thing. Update the plugin.']]);
       await opened(true, 'plugins');
 
-      expect(texts('.plugin-badge.warning')).toEqual(['Problem']);
-      openCard('notes');
-      await settle();
-      expect(texts('.settings-note')).toContain('No host.thing. Update the plugin.');
+      expect(card('notes')?.querySelector('.plugin-card-problem')?.textContent).toBe('No host.thing. Update the plugin.');
     });
 
     it("adds a plugin from its folder: reads it as data, asks with what its server code can do, links a folder outside the home folder, and puts it in the draft", async () => {
@@ -2200,14 +2210,13 @@ describe('Settings on the web page', () => {
       await settle(CHECK_DELAY_MS);
       expect(named('plugin-link').map((one) => one.body)).toEqual([{ folder: 'D:/code/week-log', id: 'week-log' }]);
       expect(host.querySelector('.settings-ask')).toBeNull();
-      expect(texts('.settings-note')).toContain('It loads when you save.');
+      expect(cardState('week-log')).toBe('It loads when you save');
       expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log' } } });
 
       // A read as the window gets the focus keeps it, though the server lists only the saved plugins.
       window.dispatchEvent(new Event('focus'));
       await settle();
-      expect(texts('.settings-nav-entry')).toContain('Week log');
-      expect(texts('.settings-note')).toContain('It loads when you save.');
+      expect(cardState('week-log')).toBe('It loads when you save');
 
       // A save the server could not put in force says why.
       answers['page-settings-save'] = { status: 200, body: { saved: true, version: 'v2', problem: 'settings.json was saved, but it did not take effect: plugins.week-log: another plugin has kind forum.' } };
@@ -2235,9 +2244,8 @@ describe('Settings on the web page', () => {
     });
 
     it('refuses to add a plugin whose removal is not saved yet, since its saved folder could load the new one', async () => {
-      await opened(true, 'plugin:notes');
-      button('Remove…').click();
-      await settle();
+      await opened(true, 'plugins');
+      await cardMenu('notes', 'Remove…');
       buttonIn('.settings-ask', 'Remove').click();
       await settle();
       answers['plugin-inspect'] = { status: 200, body: { plugin: notes, path: '~/volant-plugins/notes', link: true } };
@@ -2253,23 +2261,20 @@ describe('Settings on the web page', () => {
       expect(host.querySelector('.settings-ask .dialog-error')?.textContent).toBe('settings.json still names the plugin notes; save its removal first.');
     });
 
-    it("turns a plugin off in the draft with its switch, removes it after asking, and reloads the plugins from its page", async () => {
+    it("turns a plugin off in the draft with its switch, removes it after asking, and reloads the plugins from its card", async () => {
       await opened(true, 'plugins');
       card('notes')!.querySelector<HTMLInputElement>('input[role="switch"]')!.click();
       await settle(CHECK_DELAY_MS);
       expect(named('page-settings-check').at(-1)!.body['settings']).toEqual({ ...saved, plugins: { notes: { path: '~/volant-plugins/notes', off: true } } });
       expect(card('notes')?.querySelector('.plugin-card-off')?.textContent).toBe('Off');
 
-      openCard('notes');
-      await settle();
       answers['plugin-reload'] = { status: 200, body: { plugins: [{ ...notes, problem: 'its create failed: boom' }], problem: null } };
-      button('Reload').click();
+      card('notes')!.querySelector<HTMLButtonElement>('.plugin-card-actions [data-command="reload-plugins"]')!.click();
       await settle();
       expect(named('plugin-reload')).toHaveLength(1);
-      expect(texts('.settings-note')).toContain('Its create failed: boom');
+      expect(card('notes')?.querySelector('.plugin-card-problem')?.textContent).toBe('Its create failed: boom');
 
-      button('Remove…').click();
-      await settle();
+      expect(await cardMenu('notes', 'Remove…')).toEqual(['Set release pin…', 'Remove…']);
       expect(host.querySelector('.settings-ask')?.textContent).toContain('its folder stays');
       buttonIn('.settings-ask', 'Remove').click();
       await settle(CHECK_DELAY_MS);
@@ -2277,7 +2282,7 @@ describe('Settings on the web page', () => {
       expect(host.querySelector('.plugin-card')).toBeNull();
     });
 
-    it('shows a paired device the plugins as the server runs them, with no Add plugin…, switch, Reload or Remove…', async () => {
+    it('shows a paired device the plugins as the server runs them, with no Add plugin folder…, switch, Reload or Remove…', async () => {
       // A paired device reads only the plugins' own keys, so not their paths or off.
       answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...notes, off: true }] }) };
       await opened(false, 'plugins');
@@ -2285,14 +2290,13 @@ describe('Settings on the web page', () => {
       expect(host.querySelector('.plugin-card input[role="switch"], .plugin-head, [data-action="plugin-more"]')).toBeNull();
       // The trust notice shows on every device.
       expect(host.querySelector('.plugin-trust')?.textContent).toContain('Plugins run with full access');
-      openCard('notes');
-      await settle();
-      expect([button('Reload'), button('Remove…')]).toEqual([undefined, undefined]);
-      expect(texts('.settings-note')).not.toContain('It loads when you save.');
+      expect(card('notes')?.querySelector('.plugin-card-actions')).toBeNull();
+      expect(cardState('notes')).toBe('');
     });
 
-    it("turns an included plugin on or off at once in this environment, outside the draft, and its page offers no Reload or Remove…", async () => {
-      const meter = { id: 'meter', name: 'Meter', version: '1.0.0', off: true, included: true, adds: ['Server module server.mjs'], problem: null, fields: [] };
+    const meter = { id: 'meter', name: 'Meter', version: '1.0.0', off: true, included: true, adds: ['Server module server.mjs'], problem: null, fields: [] };
+
+    it("turns an included plugin on or off at once in this environment, outside the draft, and its card offers no Reload or Remove…", async () => {
 
       answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [meter] }) };
       await opened(true, 'plugins');
@@ -2308,10 +2312,50 @@ describe('Settings on the web page', () => {
       expect(named('page-settings-check')).toHaveLength(checks);
       expect(card('meter')?.querySelector('.plugin-card-off')).toBeNull();
 
+      expect(card('meter')?.querySelector('.plugin-card-actions')).toBeNull();
+    });
+
+    it('gives a plugin a page only for its settings fields: without them its card opens nothing, the navigation omits it, and its address shows Settings › Plugins', async () => {
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...meter, off: false, problem: 'its start failed: boom' }] }) };
+      await opened(true, 'plugin:meter');
+      expect(card('meter')?.querySelector('button.plugin-card-head, .codicon-chevron-right')).toBeNull();
+      expect(card('meter')?.querySelector('.plugin-card-problem')?.textContent).toBe('Its start failed: boom');
+      expect(host.querySelector('.settings-nav-entry[data-key="plugin:meter"]')).toBeNull();
+
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...meter, fields: [{ key: 'every', label: 'Every', type: 'integer' }] }] }) };
+      await opened(true, 'plugins');
       openCard('meter');
       await settle();
-      expect([button('Reload'), button('Remove…'), button('Set release pin…')]).toEqual([undefined, undefined, undefined]);
-      expect(texts('.settings-note')).not.toContain('It loads when you save.');
+      expect(card('meter')).toBeNull();
+      expect(field('plugins.meter.every')).not.toBeNull();
+      expect(host.querySelector('.settings-page')?.textContent).toContain('It is off in this environment, so nothing of it loads.');
+    });
+
+    it('moves between Installed and Browse with the arrow keys, as a tab list', async () => {
+      answers['plugin-index'] = { status: 200, body: { plugins: [] } };
+      await opened(true, 'plugins');
+      const installed = host.querySelector<HTMLElement>('[role="tab"][data-action="plugin-tab-installed"]')!;
+
+      expect([installed.getAttribute('aria-selected'), installed.tabIndex]).toEqual(['true', 0]);
+      installed.focus();
+      installed.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      expect(document.activeElement?.getAttribute('data-action')).toBe('plugin-tab-browse');
+      expect(host.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe('plugin-tab-installed');
+    });
+
+    it('opens the page of a plugin folder added with its own fields', async () => {
+      await opened(true, 'plugins');
+      answers['plugin-inspect'] = { status: 200, body: { plugin: { ...weekLog, fields: [{ key: 'days', label: 'Days to show', type: 'integer' }] }, path: '~/volant-plugins/week-log', link: false } };
+      await fromMenu('add-plugin');
+      const folder = host.querySelector<HTMLInputElement>('#settings-plugin-folder')!;
+
+      folder.value = '~/volant-plugins/week-log';
+      folder.dispatchEvent(new Event('input', { bubbles: true }));
+      button('Next').click();
+      await settle();
+      button('Add').click();
+      await settle(CHECK_DELAY_MS);
+      expect(field('plugins.week-log.days')).not.toBeNull();
     });
 
     describe('Browse and installing', () => {
@@ -2361,14 +2405,18 @@ describe('Settings on the web page', () => {
         }
 
         answers['plugin-release-install'] = { status: 200, body: { done: true, message: 'v1.0.0 is on.' } };
-        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release }] }) };
+        answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, fields: inspection.plugin.fields, release }] }) };
         button('Install and turn on').click();
         await settle();
         expect(named('plugin-release-install').map((one) => one.body)).toEqual([{ token: 't1' }]);
         expect(host.querySelector('.settings-ask [role="status"]')?.textContent).toBe('v1.0.0 is on.');
         button('Done').click();
         await settle();
-        expect(host.querySelector('.settings-page')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index.');
+        // With its own fields it opens its page; its card, on Installed, says what was installed.
+        expect(field('plugins.week-log.days')).not.toBeNull();
+        await go('plugins');
+        expect(host.querySelector('.plugin-page')?.getAttribute('data-tab')).toBe('installed');
+        expect(card('week-log')?.textContent).toContain('Installed from release v1.0.0 from https://github.com/octo/volant-week-log, commit ccccccc. Not listed in the Volant Code plugin index.');
       });
 
       it("confirms a listed release with its scan line and details, its open reports and its VirusTotal page", async () => {
@@ -2408,7 +2456,7 @@ describe('Settings on the web page', () => {
         expect(host.querySelector(`.settings-ask a[href="https://www.virustotal.com/gui/file/${SHA}"]`)).not.toBeNull();
       });
 
-      it('browses the index and the added repositories as cards: reports, unavailability, Installed, search, list or grid, and a listing page with Install…', async () => {
+      it('browses the index and the added repositories as cards: reports, unavailability, Installed, search, and a listing page with Install…', async () => {
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, { ...weekLog, release: { ...release, repoId: 7 } }] }) };
         answers['plugin-index'] = { status: 409, body: { error: 'Could not read the plugin index. GitHub answered: error connecting to api.github.com' } };
         answers['plugin-repositories'] = { status: 200, body: { plugins: [{ ...added, repository: 'quietfern/volant-tally', url: 'https://github.com/quietfern/volant-tally', id: 'tally', description: 'Counts things.', owner: 'quietfern' }] } };
@@ -2438,7 +2486,7 @@ describe('Settings on the web page', () => {
         host.querySelector<HTMLElement>('[data-action="plugin-tab-browse"]')!.click();
         await settle();
 
-        // Search keeps every word typed, over name, description and owner; the layout is kept on the device.
+        // Search keeps every word typed, over name, description and owner.
         const search = host.querySelector<HTMLInputElement>('.plugin-search input')!;
 
         search.value = 'counts quietfern';
@@ -2449,9 +2497,6 @@ describe('Settings on the web page', () => {
         search.dispatchEvent(new Event('input', { bubbles: true }));
         await settle();
         expect(host.querySelector('.plugin-page')?.textContent).toContain('No listed plugin matches “nothing like it”.');
-        host.querySelector<HTMLElement>('[data-action="plugin-layout-list"]')!.click();
-        await settle();
-        expect([host.querySelector<HTMLElement>('.plugin-page')!.dataset['layout'], localStorage.getItem('volant.pluginsView')]).toEqual(['list', '"list"']);
         search.value = '';
         search.dispatchEvent(new Event('input', { bubbles: true }));
         await settle();
@@ -2530,10 +2575,10 @@ describe('Settings on the web page', () => {
         expect(card('week-log')?.querySelector('.plugin-card-state')?.textContent).toBe('No longer listed in the plugin index');
 
         answers['plugin-index'] = { status: 200, body: { plugins: [{ ...listed('week-log', 7), repository: release.repository, available: 'The repository is gone or private.', reports: { open: 1, url: 'https://github.com/jehhynes/volant-plugin-index/issues' } }] } };
-        await opened(true, 'plugin:week-log');
+        await opened(true, 'plugins');
         await settle();
-        expect(texts('.settings-note').join(' ')).toContain('Unavailable: The repository is gone or private. 1 open report (unverified).');
-        expect(host.querySelector('.settings-page')?.textContent).toContain('Listed in the Volant Code plugin index. Scan verified at install (2026-12-15): reported no findings.');
+        expect(texts('.plugin-card[data-plugin="week-log"] .plugin-badge')).toEqual(['1 open report', 'Unavailable: The repository is gone or private']);
+        expect(card('week-log')?.textContent).toContain('Listed in the Volant Code plugin index. Scan verified at install (2026-12-15): reported no findings.');
       });
 
       it('saves unsaved changes first, as the confirm says, and shows a failed start with Retry, which inspects again', async () => {
@@ -2565,7 +2610,7 @@ describe('Settings on the web page', () => {
         expect(button('Install and turn on')).toBeDefined();
       });
 
-      it("shows why a release is refused, and offers Reinstall… for changed files and the switch of source on a plugin's page", async () => {
+      it("shows why a release is refused, and offers Reinstall… for changed files and the switch of source on a plugin's card", async () => {
         // A listing page shows why its release was refused, with Retry, and no Install….
         answers['plugin-index'] = { status: 200, body: { plugins: [] } };
         answers['plugin-repositories'] = { status: 200, body: { plugins: [added] } };
@@ -2593,16 +2638,15 @@ describe('Settings on the web page', () => {
         const changed = { ...weekLog, problem: 'files in ~/.volant/plugins/week-log/aaa changed since install: index.mjs changed. The plugin is off.', release: { ...release, changed: true, development: true } };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log', release: {} } } }, { plugins: [notes, changed] }) };
-        await opened(true, 'plugin:week-log');
+        await opened(true, 'plugins');
+        expect(card('week-log')?.querySelector('.plugin-card-problem')?.textContent).toContain('changed since install');
         answers['plugin-source'] = { status: 200, body: { plugins: [notes, { ...changed, release: { ...changed.release, source: 'development' } }], problem: null } };
-        button('Use development folder').click();
-        await settle();
+        expect(await cardMenu('week-log', 'Use development folder')).toEqual(['Reload', 'Reinstall…', 'Use development folder', 'Remove…']);
         expect(named('plugin-source').map((one) => one.body)).toEqual([{ id: 'week-log', source: 'development' }]);
-        expect(button('Use release')).toBeDefined();
 
         answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, installed: 'v1.0.0' } };
-        button('Reinstall…').click();
-        await settle();
+        // Running the development folder, Reload is the card's button.
+        expect(await cardMenu('week-log', 'Reinstall…')).toEqual(['Reinstall…', 'Use release', 'Remove…']);
         expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.0.0' });
         expect(host.querySelector('.settings-ask')?.textContent).toContain('This computer has v1.0.0 installed, which it replaces.');
       });
@@ -2611,8 +2655,8 @@ describe('Settings on the web page', () => {
         const gone = { ...weekLog, problem: 'settings.json names no development folder for it; choose Use release.', release: { ...release, source: 'development', development: false } };
 
         answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { release: {} } } }, { plugins: [notes, gone] }) };
-        await opened(true, 'plugin:week-log');
-        expect([button('Use release'), button('Use development folder')]).toEqual([expect.anything(), undefined]);
+        await opened(true, 'plugins');
+        expect(await cardMenu('week-log')).toEqual(['Use release', 'Remove…']);
       });
 
       it('offers a paired device no Install from GitHub…, Reinstall… or switch of source', async () => {
@@ -2620,10 +2664,8 @@ describe('Settings on the web page', () => {
         await opened(false, 'plugins');
         expect([host.querySelector('[data-action="plugin-more"]'), host.querySelector('[data-action="plugin-tab-browse"]')]).toEqual([null, null]);
         expect(named('plugin-index')).toEqual([]);
-        openCard('week-log');
-        await settle();
-        expect([button('Reinstall…'), button('Use development folder')]).toEqual([undefined, undefined]);
-        expect(host.querySelector('.settings-page')?.textContent).toContain('This computer runs the release, not the development folder.');
+        expect(card('week-log')?.querySelector('.plugin-card-actions')).toBeNull();
+        expect(card('week-log')?.textContent).toContain('This computer runs the release, not the development folder.');
       });
 
       describe('the shared pin', () => {
@@ -2635,21 +2677,19 @@ describe('Settings on the web page', () => {
           pinned({ pinTag: 'v1.1.0', current: false });
           await opened(true, 'plugins');
           expect(card('week-log')?.querySelector('.plugin-card-state')?.textContent).toBe('Runs v1.0.0; settings pin v1.1.0');
-          await opened(true, 'plugin:week-log');
-          expect(texts('.settings-note')).toContain('Runs v1.0.0; settings pin v1.1.0.');
           answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, tag: 'v1.1.0', installed: 'v1.0.0' } };
           button('Update here').click();
           await settle();
           expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.1.0' });
 
           pinned({ installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' });
-          await opened(true, 'plugin:week-log');
-          expect(texts('.settings-note')).toContain('Not installed here; settings pin v1.1.0.');
+          await opened(true, 'plugins');
+          expect(cardState('week-log')).toBe('Not installed here; settings pin v1.1.0');
           expect(button('Install here')).toBeDefined();
 
           pinned({ installed: false, source: 'development', development: true, pinTag: 'v1.1.0', tag: 'v1.1.0' });
-          await opened(true, 'plugin:week-log');
-          expect(texts('.settings-note')).toContain('Runs development folder; settings pin v1.1.0.');
+          await opened(true, 'plugins');
+          expect(cardState('week-log')).toBe('Runs development folder; settings pin v1.1.0');
           button('Use release').click();
           await settle();
           expect(named('plugin-release-inspect').at(-1)!.body).toEqual({ repository: 'https://github.com/octo/volant-week-log', tag: 'v1.1.0' });
@@ -2661,9 +2701,6 @@ describe('Settings on the web page', () => {
           await opened(true, 'plugins');
           expect(named('plugin-updates').map((one) => one.body)).toEqual([{}]);
           expect(card('week-log')?.querySelector('.plugin-card-state')?.textContent).toBe('Update available: v1.2.0');
-          openCard('week-log');
-          await settle();
-          expect(named('plugin-updates').at(-1)!.body).toEqual({ id: 'week-log' });
 
           answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, tag: 'v1.2.0', installed: 'v1.0.0' } };
           button('Update to v1.2.0…').click();
@@ -2675,12 +2712,27 @@ describe('Settings on the web page', () => {
           expect(host.querySelector('.settings-ask')).toBeNull();
 
           answers['plugin-updates'] = { status: 200, body: { updates: [{ id: 'week-log', latest: null, note: 'The v1.0.0 tag or zip changed since install.' }] } };
-          await opened(true, 'plugin:week-log');
-          expect(texts('.settings-note')).toContain('Release v1.0.0. The v1.0.0 tag or zip changed since install.');
+          await opened(true, 'plugins');
+          expect(cardState('week-log')).toBe('The v1.0.0 tag or zip changed since install');
           answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, installed: 'v1.0.0', changed: { commit: 'd'.repeat(40), sha256: 'e'.repeat(64), since: 'install' } } };
-          button('Reinstall…').click();
-          await settle();
+          await cardMenu('week-log', 'Reinstall…');
           expect(host.querySelector('.settings-ask')?.textContent).toContain(`The v1.0.0 tag or zip changed since it was installed: it was commit ${'d'.repeat(40)}, zip SHA-256 ${'e'.repeat(64)}.`);
+        });
+
+        it("checks a plugin's update as its page opens, and gives the focus back to the card whose action opened the confirm", async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { notes: { release: {} }, 'week-log': { release: {} } } }, { plugins: [{ ...notes, release: { ...release, repository: 'https://github.com/octo/notes' } }, { ...weekLog, fields: [{ key: 'days', label: 'Days to show', type: 'integer' }], release }] }) };
+          answers['plugin-updates'] = { status: 200, body: { updates: [{ id: 'notes', latest: 'v1.2.0', note: null }, { id: 'week-log', latest: 'v1.2.0', note: null }] } };
+          await opened(true, 'plugins');
+          answers['plugin-release-inspect'] = { status: 200, body: { ...inspection, tag: 'v1.2.0', installed: 'v1.0.0' } };
+          card('week-log')!.querySelector<HTMLButtonElement>('[data-command="update-plugin"]')!.click();
+          await settle();
+          button('Back').click();
+          await settle();
+          expect(document.activeElement?.closest('.plugin-card')?.getAttribute('data-plugin')).toBe('week-log');
+
+          openCard('week-log');
+          await settle();
+          expect(named('plugin-updates').at(-1)!.body).toEqual({ id: 'week-log' });
         });
 
         it('installs on the other environments only once the operator checks the box, and lists what each one did', async () => {
@@ -2707,11 +2759,10 @@ describe('Settings on the web page', () => {
           expect(texts('.settings-ask li')).toEqual(['laptop: v1.0.0 is on.', 'studio: studio.example.ts.net could not be reached: timed out']);
         });
 
-        it("Set release pin… on a development plugin's page reads the repository and tag typed and pins it without installing", async () => {
+        it("Set release pin… on a development plugin's card reads the repository and tag typed and pins it without installing", async () => {
           answers['page-settings-read'] = { status: 200, body: config({ ...saved, plugins: { ...saved.plugins, 'week-log': { path: '~/volant-plugins/week-log' } } }, { plugins: [notes, weekLog] }) };
-          await opened(true, 'plugin:week-log');
-          button('Set release pin…').click();
-          await settle();
+          await opened(true, 'plugins');
+          await cardMenu('week-log', 'Set release pin…');
           for (const [selector, value] of [['#settings-plugin-repository', 'octo/volant-week-log'], ['#settings-plugin-tag', 'v1.0.0']] as const) {
             const input = host.querySelector<HTMLInputElement>(selector)!;
 
@@ -2733,9 +2784,9 @@ describe('Settings on the web page', () => {
 
         it("tells a paired device where the pin is not installed to install it from that computer's page, with no button", async () => {
           answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' } }, { plugins: [{ ...weekLog, release: { ...release, installed: false, pinTag: 'v1.1.0', tag: 'v1.1.0' } }] }) };
-          await opened(false, 'plugin:week-log');
-          expect(texts('.settings-note')).toContain("Not installed here; settings pin v1.1.0. Install it from that computer's page.");
-          expect([button('Install here'), button('Set release pin…')]).toEqual([undefined, undefined]);
+          await opened(false, 'plugins');
+          expect(cardState('week-log')).toBe("Not installed here; settings pin v1.1.0. Install it from that computer's page");
+          expect(card('week-log')?.querySelector('.plugin-card-actions')).toBeNull();
           expect(named('plugin-updates')).toEqual([]);
         });
       });

@@ -1,5 +1,5 @@
 // The plugins' page routes: the calls their page modules make; their page modules' files; what `hello` says of them; what Settings › Plugins
-// lists of each; Add plugin…'s look at a folder, its link, and Reload; and Install from GitHub…, Reinstall and the choice of source.
+// lists of each; Add plugin folder…'s look at a folder, its link, and Reload; and Install from GitHub…, Reinstall and the choice of source.
 import { lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { PluginManifest, PluginModule, PluginWorkItem } from '@volant/domain/contract/plugin';
@@ -137,7 +137,7 @@ export function pluginInfos(set: PluginSet, host: Pick<PluginHost, 'error'>): Pl
   });
 }
 
-/** `typed`, a folder Add plugin… names, as a full path: the home folder in place of a leading `~`; null for a relative path. */
+/** `typed`, a folder Add plugin folder… names, as a full path: the home folder in place of a leading `~`; null for a relative path. */
 function folderOf(home: string, typed: string): string | null {
   const folder = /^~([\\/]|$)/.test(typed) ? join(home, typed.slice(1)) : typed;
 
@@ -166,7 +166,7 @@ const leadsTo = (path: string, folder: string): boolean => {
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
- * Add plugin…'s look at the folder `typed`, its manifest read as data and nothing imported: the plugin as Settings › Plugins lists it, the
+ * Add plugin folder…'s look at the folder `typed`, its manifest read as data and nothing imported: the plugin as Settings › Plugins lists it, the
  * `~` path settings.json names it by, and whether Add makes `~/volant-plugins/<id>` lead to a folder outside the home folder; or why not.
  */
 export function inspectFolder(home: string, typed: string, includes: (id: string) => boolean = () => false): { plugin: PluginInfo; path: string; link: boolean } | { error: string } {

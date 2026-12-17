@@ -19,34 +19,44 @@
     & > .bottom-bar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   }
 }
-/* Settings › Plugins (settings/pages/plugins.tsx): the head row (tabs, search, List | Grid, the ⋯ menu), the trust notice and the cards, in a grid
-   as wide as fits or as rows; one column on a phone, whose head puts the search on its own row and has no List | Grid. */
-.plugin-page { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); }
+/* Settings › Plugins (settings/pages/plugins.tsx): the Installed and Browse tab bar, the head row (search, the ⋯ menu), the trust notice and the
+   cards, in a grid as wide as fits; one column on a phone. */
+.plugin-page, .plugin-panel { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); }
+/* The tabs as the page's other tab strips: muted, the foreground when chosen with the --vc-tab-accent marker, over a rule as wide as the page. */
+.plugin-tabbar { display: flex; align-items: stretch; border-bottom: 1px solid var(--vc-border);
+  & > button { display: inline-flex; align-items: center; gap: var(--vc-gap-stack); box-sizing: border-box; height: var(--vc-target, calc(var(--vc-space) * 10)); margin-bottom: calc(-1 * var(--vc-hairline)); padding: 0 calc(var(--vc-space) * 4); border: none; border-bottom: 2px solid transparent; border-radius: var(--vc-radius-control) var(--vc-radius-control) 0 0; background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-text-heading); font-weight: var(--vc-weight-medium); cursor: pointer;
+    & > .codicon { font-size: var(--vc-icon-bar); }
+    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+    @media (hover: hover) { &:hover { color: var(--vc-foreground); background: var(--vc-hover); } }
+    &[aria-selected="true"] { color: var(--vc-foreground); border-bottom-color: var(--vc-tab-accent); }
+  }
+}
+:where(html.phone) .plugin-tabbar > button { flex: 1; justify-content: center; }
+.plugin-tab-count { min-width: 1.6em; padding: 0 calc(var(--vc-space) * 1.5); border-radius: var(--vc-radius-pill); background: var(--vc-hover); font-size: var(--vc-text-caption); font-weight: normal; line-height: 1.6; text-align: center; color: var(--vc-muted); }
+/* The search at the input height, half the page wide; a phone's fills the row beside the ⋯ menu. */
 .plugin-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2);
-  & > .plugin-search { flex: 1 1 auto; }
+  & > .plugin-search { flex: 0 1 50%; height: var(--vc-control-height); }
   & > .plugin-more { margin-inline-start: auto; }
 }
-.plugin-tab-count { color: var(--vc-muted); }
-.plugin-layout button { display: inline-flex; align-items: center; justify-content: center; }
-:where(html.phone) .plugin-head { flex-wrap: wrap;
-  & > .plugin-search { order: 1; flex-basis: 100%; }
-  & > .plugin-layout { display: none; }
-}
+:where(html.phone) .plugin-head > .plugin-search { flex-basis: 100%; }
 .settings-card.plugin-trust { display: flex; align-items: flex-start; gap: calc(var(--vc-space) * 3); padding: calc(var(--vc-space) * 3);
   & > * + * { border-top: none; }
   & > .codicon { font-size: calc(var(--vc-font-size) * 20 / 13); color: var(--vc-muted); }
   & > .settings-caption { display: flex; flex-direction: column; gap: var(--vc-space); }
 }
 .plugin-cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: calc(var(--vc-space) * 3); }
-:where(html.phone) .plugin-cards, .plugin-page[data-layout="list"] .plugin-cards { grid-template-columns: 1fr; }
+:where(html.phone) .plugin-cards { grid-template-columns: 1fr; }
 .settings-card.plugin-card { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 1.5); padding: calc(var(--vc-space) * 3); min-width: 0;
   & p { margin: 0; overflow-wrap: anywhere; }
   /* Only the footer is ruled off, not each part as a settings card's rows are. */
   & > * + * { border-top: none; }
   & > .plugin-card-foot { border-top: 1px solid var(--vc-border); }
 }
-.plugin-card-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; min-height: var(--vc-target, auto);
+.plugin-card-head { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: start; min-height: var(--vc-target, auto);
   & > .codicon-chevron-right { margin-inline-start: auto; color: var(--vc-muted); }
+}
+/* A head that opens the plugin's page; a plugin with no page has a plain head. */
+button.plugin-card-head { cursor: pointer;
   @media (hover: hover) { &:hover > .plugin-card-name { text-decoration: underline; } }
 }
 .plugin-card-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--vc-radius-control); background: var(--vc-selected-background);
@@ -63,14 +73,9 @@
 }
 .plugin-card-foot { display: flex; align-items: center; gap: var(--vc-space); margin-top: auto; padding-top: var(--vc-space); }
 .plugin-card-end { display: inline-flex; align-items: center; gap: calc(var(--vc-space) * 2); margin-inline-start: auto; }
+/* The card's asked-for action and its ⋯ menu, before the switch. */
+.plugin-card-actions { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); margin-inline-end: var(--vc-space); }
 a.plugin-card-link { color: var(--vc-muted); display: inline-flex; }
-/* A list's card is a row: its head across the full width so its chevron aligns with the right edge, its description and meta beside its footer below. */
-.plugin-page[data-layout="list"] .settings-card.plugin-card { display: grid; grid-template-columns: 1fr auto; column-gap: calc(var(--vc-space) * 3);
-  & > .plugin-card-head { grid-column: 1 / -1; }
-  & > :not(.plugin-card-head, .plugin-card-foot) { grid-column: 1; }
-  & > .plugin-card-foot { grid-column: 2; grid-row: 2 / span 4; align-self: center; margin: 0; padding: 0; border-top: none; }
-}
-:where(html.phone) .plugin-page[data-layout="list"] .settings-card.plugin-card { display: flex; }
 .plugin-index-error { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); }
 /* A listing page's facts, a label beside each value. */
 .settings-row.plugin-fact { display: grid; grid-template-columns: 9em 1fr; gap: calc(var(--vc-space) * 2); align-items: baseline;
