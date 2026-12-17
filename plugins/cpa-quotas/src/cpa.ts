@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { accountWeight, CAPPED_PERCENT, PROVIDER_NAMES, PROVIDER_ORDER } from './types.js';
+import { accountWeight, CAPPED_PERCENT, claudeTier, PROVIDER_NAMES, PROVIDER_ORDER } from './types.js';
 import type { AccountQuota, PipsMode, ProviderId, ProviderQuota, QuotaSnapshot, QuotaWindow } from './types.js';
 
 export const REQUEST_TIMEOUT_MS = 10_000;
@@ -95,7 +95,8 @@ export function parseCredentials(json: unknown): CpaCredential[] | { error: stri
 
     const meta = isRecord(entry['metadata']) ? entry['metadata'] : {};
     const label = str(entry['label']) ?? str(entry['email']) ?? str(entry['account']) ?? str(meta['email']) ?? str(entry['name']) ?? authIndex;
-    const tier = str(entry['plan']) ?? str(entry['tier']) ?? str(entry['subscription']) ?? str(meta['plan']) ?? str(meta['tier']);
+    const plan = str(entry['plan']) ?? str(entry['tier']) ?? str(entry['subscription']) ?? str(meta['plan']) ?? str(meta['tier']);
+    const tier = provider === 'claude' && plan !== null ? claudeTier(plan) : plan;
     const disabled = entry['disabled'] === true || str(entry['status'])?.toLowerCase() === 'disabled';
     const accountId = str(entry['account_id']) ?? str(entry['chatgpt_account_id']) ?? str(meta['account_id']) ?? str(meta['chatgpt_account_id']);
     const projectId = str(entry['project_id']) ?? str(meta['project_id']) ?? str(meta['project']);
@@ -149,7 +150,7 @@ export function parseClaudeUsage(body: unknown, now: number): { windows: QuotaWi
   if (windows.length === 0) return { error: 'Claude usage returned no rate-limit windows.' };
   const tier = str(body['plan']) ?? str(body['subscription_type']);
 
-  return tier === null ? { windows } : { windows, tier };
+  return tier === null ? { windows } : { windows, tier: claudeTier(tier) };
 }
 
 /** Extracts a readable Claude subscription tier from Anthropic `/api/oauth/profile` JSON, or null if absent. */
@@ -158,23 +159,20 @@ export function parseClaudeProfileTier(body: unknown): string | null {
 
   const org = isRecord(body['organization']) ? body['organization'] : {};
   const account = isRecord(body['account']) ? body['account'] : {};
-  const raw =
-    str(org['rate_limit_tier']) ??
-    str(body['rate_limit_tier']) ??
-    str(org['organization_type']) ??
-    str(account['subscription_type']) ??
-    str(body['plan']);
+  const rate = str(org['rate_limit_tier']) ?? str(body['rate_limit_tier']);
+  const type = str(org['organization_type']);
+  const raw = rate ?? type ?? str(account['subscription_type']) ?? str(body['plan']);
 
   if (raw !== null) {
-    const lower = raw.toLowerCase();
+    const plan = claudeTier(raw);
 
-    if (lower.includes('20x')) return 'Max 20x';
-    if (lower.includes('5x')) return 'Max 5x';
-    if (lower.includes('max')) return 'Max';
-    if (lower.includes('pro')) return 'Pro';
-    if (lower.includes('team')) return 'Team';
-    if (lower.includes('enterprise')) return 'Enterprise';
-    return raw;
+    // Organization seats can share a personal plan's limits.
+    if (type === 'claude_team' || type === 'claude_enterprise') {
+      const organization = claudeTier(type);
+
+      return plan === 'Max' || plan === 'Ultra' ? `${organization} (${plan} limits)` : organization;
+    }
+    return plan;
   }
 
   if (account['has_claude_max'] === true) return 'Max';

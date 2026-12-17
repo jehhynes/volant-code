@@ -57,21 +57,36 @@ const RANK: Readonly<Record<QuotaLevel, number>> = { normal: 0, warning: 1, erro
 
 export const worseLevel = (a: QuotaLevel, b: QuotaLevel): QuotaLevel => (RANK[a] >= RANK[b] ? a : b);
 
+// Anthropic kept the Max 20x rate-limit code after renaming the plan to Ultra.
+export function claudeTier(raw: string): string {
+  const lower = raw.toLowerCase();
+
+  if (/^(team|enterprise) \((max|ultra) limits\)$/.test(lower)) return raw;
+  if (lower.includes('team')) return 'Team';
+  if (lower.includes('enterprise')) return 'Enterprise';
+  if (lower.includes('ultra') || lower === '20x' || lower === '10x' || /max[ _-]?20x\b/.test(lower)) return 'Ultra';
+  if (lower.includes('max') || lower === '5x') return 'Max';
+  if (/(^|[ _-])pro($|[ _-])/.test(lower)) return 'Pro';
+  return raw;
+}
+
 /** Infers a default relative pool weight from a provider and plan tier label; falls back to 1. */
 export function defaultTierWeight(provider: ProviderId, tier: string | null): number {
   if (tier === null) return 1;
   const lower = tier.toLowerCase();
 
   if (provider === 'claude') {
-    if (lower.includes('20x')) return 20;
-    if (lower.includes('5x')) return 5;
-    if (lower.includes('max')) return 5;
+    const plan = claudeTier(tier);
+
+    if (plan === 'Ultra' || lower.endsWith('(ultra limits)')) return 10;
+    if (plan === 'Max' || lower.endsWith('(max limits)')) return 5;
     return 1;
   }
 
   if (provider === 'codex') {
-    if (lower.includes('prolite') || lower.includes('pro_lite') || lower.includes('pro-lite')) return 5;
-    if (lower.includes('pro')) return 10;
+    if (lower === 'promax' || lower === 'pro 500') return 25;
+    if (lower === 'pro 100' || lower.includes('prolite') || lower.includes('pro_lite') || lower.includes('pro-lite')) return 5;
+    if (lower === 'pro' || lower === 'pro 200') return 10;
     return 1;
   }
 

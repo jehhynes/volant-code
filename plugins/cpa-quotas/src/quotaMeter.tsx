@@ -156,7 +156,10 @@ const CODEX_PLAN_NAMES = new Map([
 ]);
 
 function AccountRow({ provider, account, totalWeight, showShare, now }: { provider: ProviderId; account: AccountQuota; totalWeight: number; showShare: boolean; now: number }): VNode {
-  const tier = provider === 'codex' && account.tier !== null ? CODEX_PLAN_NAMES.get(account.tier.toLowerCase()) ?? account.tier : account.tier;
+  let tier = account.tier;
+
+  if (tier !== null && provider === 'codex') tier = CODEX_PLAN_NAMES.get(tier.toLowerCase()) ?? tier;
+  if (tier !== null && provider === 'claude') tier = tier.replace(/ \((Max|Ultra) limits\)$/i, '');
   const share = totalWeight > 0 ? Math.round((account.weight / totalWeight) * 100) : 0;
   const meta = account.status === 'error' ? 'Error' : account.status === 'disabled' ? 'Disabled' : showShare ? `~${share}% of pool` : '';
 
@@ -164,8 +167,8 @@ function AccountRow({ provider, account, totalWeight, showShare, now }: { provid
     <div class="quota-account" data-status={account.status}>
       <div class="quota-account-head">
         <span class="quota-account-name">
-          {account.label}
-          {tier !== null ? <span class="quota-account-tier">{` · ${tier}`}</span> : null}
+          <span class="quota-account-label">{account.label}</span>
+          <span class="quota-account-tier">{tier === null ? ` · ${account.weight}x` : ` · ${tier} (${account.weight}x)`}</span>
         </span>
         {meta.length > 0 ? <span class={`quota-account-meta${account.status === 'error' ? ' error' : ''}`}>{meta}</span> : null}
       </div>

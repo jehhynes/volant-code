@@ -5,6 +5,7 @@ import type { EnvironmentChoice } from '../../../../packages/web/src/connection/
 import type { PluginSlice } from '../../../../packages/web/src/plugins/pluginPages.js';
 import { quotaMeter } from '../quotaMeter.js';
 import type { Kept } from '../quotaMeter.js';
+import { defaultTierWeight } from '../types.js';
 import type { QuotaSnapshot } from '../types.js';
 
 function makeSlice<T>(initial: T): PluginSlice<T> {
@@ -39,8 +40,8 @@ const SNAPSHOT: QuotaSnapshot = {
         {
           id: 'c1',
           label: 'Primary',
-          tier: 'Max 20x',
-          weight: 20,
+          tier: 'Max',
+          weight: 5,
           status: 'capped',
           windows: [
             { kind: 'five_hour', label: '5-hour', usedPercent: 100, resetsAt: 1_700_003_600_000 },
@@ -98,8 +99,9 @@ describe('quotaMeter', () => {
       refresh: vi.fn(),
       now: () => SNAPSHOT.at,
     });
-    const accounts = ['prolite', 'pro', 'promax', 'team', 'futurePlan'].map((tier) => ({
-      ...SNAPSHOT.providers[0]!.accounts[1]!, id: tier, tier,
+    const accounts = ['prolite', 'pro', 'promax', 'team', 'futurePlan', null].map((tier) => ({
+      ...SNAPSHOT.providers[0]!.accounts[1]!, id: tier ?? 'unknown', tier,
+      weight: tier === null ? 7 : tier === 'team' ? 3 : defaultTierWeight('codex', tier),
     }));
 
     meter.hello('https://cpa.ts.net', { key: 'k1', host: 'mac-mini' });
@@ -110,7 +112,7 @@ describe('quotaMeter', () => {
     act(() => render(<meter.Strip />, root));
     act(() => root.querySelector<HTMLButtonElement>('[data-provider="codex"]')!.click());
     expect([...root.querySelectorAll('.quota-account-tier')].map((el) => el.textContent)).toEqual([
-      ' · Pro 100', ' · Pro 200', ' · Pro 500', ' · Business', ' · futurePlan',
+      ' · Pro 100 (5x)', ' · Pro 200 (10x)', ' · Pro 500 (25x)', ' · Business (3x)', ' · futurePlan (1x)', ' · 7x',
     ]);
   });
 
@@ -135,7 +137,7 @@ describe('quotaMeter', () => {
     const btn = root.querySelector<HTMLButtonElement>('[data-action="quota-meter"][data-provider="claude"]');
 
     expect(btn).not.toBeNull();
-    // Weighted 5-hour = (20*100 + 1*10)/21 = 95.7% -> warning (amber), NOT red because Backup still has headroom.
+    // Weighted 5-hour = (5*100 + 1*10)/6 = 85% -> warning (amber), NOT red because Backup still has headroom.
     expect(btn!.querySelector('.quota-outer')?.classList.contains('warning')).toBe(true);
     // Two pips: first capped (error), second ok (normal).
     const pips = [...btn!.querySelectorAll('.quota-pip')];
@@ -144,6 +146,7 @@ describe('quotaMeter', () => {
 
     // Open flyout card and click Refresh -> calls refresh on the remote CPA environment address.
     act(() => btn!.click());
+    expect(root.querySelector('.quota-account-tier')?.textContent).toBe(' · Max (5x)');
     expect(root.querySelector('.quota-card-host')?.textContent).toBe('CLI Proxy API · mac-mini');
     const refreshBtn = root.querySelector<HTMLButtonElement>('[data-action="quota-refresh"]')!;
 

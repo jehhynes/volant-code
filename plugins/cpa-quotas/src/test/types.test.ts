@@ -22,11 +22,24 @@ describe('quota levels and weighting', () => {
   });
 
   it('infers tier weights and honors explicit overrides by label or auth_index', () => {
-    expect([defaultTierWeight('claude', 'Max 20x'), defaultTierWeight('claude', 'Max 5x'), defaultTierWeight('claude', 'Pro'), defaultTierWeight('claude', null)]).toEqual([20, 5, 1, 1]);
+    expect([defaultTierWeight('claude', 'Max 20x'), defaultTierWeight('claude', 'Max 5x'), defaultTierWeight('claude', 'Pro'), defaultTierWeight('claude', null)]).toEqual([10, 5, 1, 1]);
+    expect(['20x', '5x'].map((tier) => defaultTierWeight('claude', tier))).toEqual([10, 5]);
+    expect(['Ultra', 'Max', 'Team (Max limits)', 'Enterprise (Ultra limits)'].map((tier) => defaultTierWeight('claude', tier))).toEqual([10, 5, 5, 10]);
+    expect(['promax', 'Pro 500', 'Pro 200', 'Pro 100', 'edu_pro'].map((tier) => defaultTierWeight('codex', tier))).toEqual([25, 25, 10, 5, 1]);
     expect([defaultTierWeight('codex', 'Pro'), defaultTierWeight('codex', 'prolite'), defaultTierWeight('codex', 'Plus')]).toEqual([10, 5, 1]);
     expect([defaultTierWeight('antigravity', 'AI Ultra'), defaultTierWeight('antigravity', 'Pro')]).toEqual([5, 1]);
     expect(accountWeight('claude', 'auth-1', 'Primary', 'Pro', { Primary: 15 })).toBe(15);
     expect(accountWeight('claude', 'auth-1', 'Primary', 'Pro', { 'auth-1': 8 })).toBe(8);
+  });
+
+  it('includes weekly-only Ultra usage only in the weekly pool', () => {
+    const accounts = [
+      acc({ tier: 'Ultra', weight: 10, windows: [{ kind: 'weekly', label: 'Weekly', usedPercent: 90, resetsAt: null }] }),
+      acc({ id: 'a2', tier: 'Max', weight: 5 }),
+    ];
+
+    expect(weightedPool(accounts, 'weekly')?.percent).toBe(70);
+    expect(weightedPool(accounts, 'five_hour')?.percent).toBe(20);
   });
 
   it('computes cumulative weighted pool averages without letting a small capped account skew a large fresh one', () => {

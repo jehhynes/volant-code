@@ -19,7 +19,7 @@ describe('CPA parsers and key loading', () => {
     const claude = parseClaudeUsage({ five_hour: { utilization: 1, resets_at: '2026-12-16T20:00:00Z' }, seven_day: { utilization: 0.5, resets_at: null }, plan: 'Max 20x' }, now);
 
     expect(claude).toEqual({
-      tier: 'Max 20x',
+      tier: 'Ultra',
       windows: [
         { kind: 'five_hour', label: '5-hour', usedPercent: 1, resetsAt: Date.parse('2026-12-16T20:00:00Z') },
         { kind: 'weekly', label: 'Weekly', usedPercent: 0.5, resetsAt: null },
@@ -125,6 +125,7 @@ describe('CPA parsers and key loading', () => {
     expect(Array.isArray(creds)).toBe(true);
     if (!Array.isArray(creds)) return;
     expect(creds).toHaveLength(3);
+    expect(creds[0]?.tier).toBe('Ultra');
     expect(creds[1]?.accountId).toBe('acc-9');
     expect(creds[2]?.disabled).toBe(true);
     expect(parseCredentials(null)).toEqual({ error: 'CLI Proxy API returned credentials in an unexpected shape.' });
@@ -132,8 +133,12 @@ describe('CPA parsers and key loading', () => {
   });
 
   it('extracts readable Claude subscription tiers from /api/oauth/profile payloads', () => {
-    expect(parseClaudeProfileTier({ organization: { rate_limit_tier: 'default_claude_max_20x' } })).toBe('Max 20x');
-    expect(parseClaudeProfileTier({ organization: { rate_limit_tier: 'default_claude_max_5x' } })).toBe('Max 5x');
+    expect(parseClaudeProfileTier({ organization: { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x' } })).toBe('Ultra');
+    expect(parseClaudeProfileTier({ organization: { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_5x' } })).toBe('Max');
+    expect(parseClaudeProfileTier({ organization: { organization_type: 'claude_team', rate_limit_tier: 'default_claude_max_5x' } })).toBe('Team (Max limits)');
+    expect(parseClaudeProfileTier({ organization: { organization_type: 'claude_enterprise', rate_limit_tier: 'default_claude_max_20x' } })).toBe('Enterprise (Ultra limits)');
+    expect(parseClaudeUsage({ seven_day: { utilization: 40 }, plan: 'Team (Max limits)' }, 0)).toMatchObject({ tier: 'Team (Max limits)' });
+    expect(parseClaudeProfileTier({ organization: { organization_type: 'claude_ultra' } })).toBe('Ultra');
     expect(parseClaudeProfileTier({ organization: { organization_type: 'claude_pro' } })).toBe('Pro');
     expect(parseClaudeProfileTier({ account: { has_claude_max: true } })).toBe('Max');
     expect(parseClaudeProfileTier({})).toBeNull();
@@ -180,7 +185,7 @@ describe('CpaClient and QuotaPoller', () => {
     if (!('providers' in result)) return;
     expect(result.providers).toHaveLength(1);
     expect(result.providers[0]!.accounts.map((a) => [a.label, a.status, a.weight])).toEqual([
-      ['Primary', 'ok', 20],
+      ['Primary', 'ok', 10],
       ['Broken', 'error', 1],
       ['Off', 'disabled', 1],
     ]);
@@ -223,8 +228,8 @@ describe('CpaClient and QuotaPoller', () => {
     expect('providers' in first).toBe(true);
     if (!('providers' in first)) return;
     expect(first.providers[0]!.accounts.map((a) => [a.label, a.tier, a.weight])).toEqual([
-      ['Big', 'Max 20x', 20],
-      ['Small', 'Max 5x', 5],
+      ['Big', 'Ultra', 10],
+      ['Small', 'Max', 5],
     ]);
     expect(profileCalls).toBe(2);
 
@@ -240,8 +245,8 @@ describe('CpaClient and QuotaPoller', () => {
     const afterRefusal = await client.poll(SETTINGS);
 
     expect(profileCalls).toBe(4);
-    expect('providers' in refused && refused.providers[0]!.accounts.map((a) => a.tier)).toEqual(['Max 20x', 'Max 5x']);
-    expect('providers' in afterRefusal && afterRefusal.providers[0]!.accounts.map((a) => a.tier)).toEqual(['Max 20x', 'Max 5x']);
+    expect('providers' in refused && refused.providers[0]!.accounts.map((a) => a.tier)).toEqual(['Ultra', 'Max']);
+    expect('providers' in afterRefusal && afterRefusal.providers[0]!.accounts.map((a) => a.tier)).toEqual(['Ultra', 'Max']);
   });
 
   it('uses stored Antigravity plans and keeps the last plan after a refused lookup', async () => {

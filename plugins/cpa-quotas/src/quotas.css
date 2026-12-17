@@ -55,8 +55,9 @@
 
 .quota-account { padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 3) calc(var(--vc-space) * 1.75); border-top: 1px solid color-mix(in srgb, var(--vc-menu-separator) 65%, transparent); }
 .quota-account-head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--vc-space) * 2); }
-.quota-account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-medium); }
-.quota-account-tier { font-weight: normal; color: var(--vc-muted); }
+.quota-account-name { display: flex; min-width: 0; white-space: nowrap; font-weight: var(--vc-weight-medium); }
+.quota-account-label { overflow: hidden; text-overflow: ellipsis; }
+.quota-account-tier { white-space: pre; font-weight: normal; color: var(--vc-muted); }
 .quota-account-meta { flex: none; font-size: var(--vc-text-secondary); color: color-mix(in srgb, var(--vc-muted) 65%, transparent); font-variant-numeric: tabular-nums; white-space: nowrap;
   &.error { color: var(--vc-error); font-weight: var(--vc-weight-strong); }
 }
