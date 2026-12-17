@@ -14,7 +14,7 @@ export interface ScanPolicy {
 }
 
 /** The scan version policy this Volant Code release bundles: plugin-scan's scan-versions.json, which a test keeps equal. */
-export const SCAN_POLICY: ScanPolicy = { revision: 1, versions: [] };
+export const SCAN_POLICY: ScanPolicy = { revision: 2, versions: [{ version: '1.0.0', commit: 'be71a613d0bfb0ac7a251a0f4a5a05568de33eb8', status: 'accepted' }] };
 
 export interface ScanHit {
   id: string;
