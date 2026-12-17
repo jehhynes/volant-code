@@ -12,10 +12,10 @@
   & .send { color: var(--vc-button-foreground); background: var(--vc-button);
     @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-button-hover); } }
   }
-  /* Stop ends the turn, so it reads as destructive: a soft danger tint and a square in the error colour, set apart from Send's blue without a
-     heavy red block, with a soft danger border for definition (operator decisions 2026-12-14). */
-  & .send.stop { color: var(--vc-error); background: color-mix(in srgb, var(--vc-danger) 25%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vc-danger) 75%, transparent);
-    @media (hover: hover) { &:hover:not(:disabled) { background: color-mix(in srgb, var(--vc-danger) 35%, transparent); } }
+  /* Stop: a quiet grey fill with only the square in the error colour, the one red that keeps 3:1 contrast on these greys in both themes. */
+  & .send.stop { color: var(--vc-error); background: var(--vc-hover);
+    @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-selection); } }
+    &:active:not(:disabled) { background: var(--vc-selection); }
   }
 }
 .composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
