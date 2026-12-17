@@ -1,6 +1,6 @@
 import { NotWritten, SUPERSEDED, TYPING_PAUSE_MS } from '@volant/domain/harnesses/sessionWrites';
 import { screenLines } from '@volant/core/terminal/screenLines';
-import { CLEAR_LINE, GUARD_POLL_MS, inputScreen, screenState } from './input.js';
+import { CLEAR_LINE, GUARD_POLL_MS, inputScreen, menuLines, screenState } from './input.js';
 import type { InputScreen, InterruptIo } from './input.js';
 
 /**
@@ -32,7 +32,9 @@ export interface EffortPicker {
  * Claude Code's effort picker on the screen, or null while none shows or its scale cannot be read: the labels row ("low  medium  high  xhigh  max",
  * then "tab to toggle"), under the scale whose "▲" marks the level nearest it.
  */
-export function readEffortPicker(rows: readonly string[]): EffortPicker | null {
+export function readEffortPicker(screen: readonly string[]): EffortPicker | null {
+  // The picker is drawn in the input box's place; a quoted one above the box is the transcript's.
+  const rows = menuLines(screen);
   const footer = lastRow(rows, (row) => PICKER_FOOTER.test(row));
 
   for (let at = footer - 1; at > 0 && at >= footer - 8; at--) {
@@ -60,7 +62,7 @@ export function effortConfirmed(rows: readonly string[], level: string): boolean
   const command = lastRow(rows, (row) => EFFORT_COMMAND.test(row.trim()));
   const said = lastRow(rows, (row) => row.includes('Set effort level to '));
 
-  return !rows.some((row) => PICKER_FOOTER.test(row)) && command >= 0 && said > command && rows[said]!.includes(`Set effort level to ${level} (this session only)`);
+  return !menuLines(rows).some((row) => PICKER_FOOTER.test(row)) && command >= 0 && said > command && rows[said]!.includes(`Set effort level to ${level} (this session only)`);
 }
 
 /** A screen read for the switch: its plain rows, as the picker is read, and the input box as typing reads it. */

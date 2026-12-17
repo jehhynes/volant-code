@@ -51,6 +51,35 @@ describe('readPrompt', () => {
     expect(readPrompt(['Some text', '  1. a list item in a reply', '  2. another'])).toBeNull();
   });
 
+  it('finds no prompt in a sent prompt that starts with a numbered list, echoed above the input box', () => {
+    const answered = screen('answered');
+    const at = answered.findIndex((line) => line.startsWith('❯ Call'));
+    const echoed = [...answered.slice(0, at), '❯ 1. make the search box taller', '  2. remove the toggle', '', '● Press Enter to confirm.', ...answered.slice(at + 3)];
+
+    expect(readPrompt(echoed)).toBeNull();
+    expect(readDialog(echoed)).toBeNull();
+  });
+
+  it("reads a question form with its cursor on the option under the form's own rule, which is no input box", () => {
+    for (const name of ['question-form', 'multi-select']) {
+      for (const cursor of ['❯', '>']) {
+        const moved = screen(name).map((line) => line.replace(/^❯ 1\./, '  1.').replace(/^ {2}(\d\. Chat about this)$/, `${cursor} $1`));
+        const prompt = readPrompt(moved)!;
+
+        expect(prompt.options.find((option) => option.selected)?.label).toBe('Chat about this');
+      }
+    }
+  });
+
+  it('reads a permission dialog under a sent prompt that quotes "Enter to confirm"', () => {
+    const rows = screen('permission');
+    const at = rows.findIndex((line) => line.startsWith('❯ Run this'));
+    const quoted = [...rows.slice(0, at), '❯ Explain the difference between', '  these two hints in the Console:', '  Enter to confirm and Esc to cancel', ...rows.slice(at + 1)];
+
+    expect(readPrompt(quoted)!.options.map((option) => option.key)).toEqual(['1', '2', '3', '4']);
+    expect(readDialog(quoted)?.tool).toBe('Bash');
+  });
+
   it("reads a start prompt's unnumbered options, numbered by position, with the cursor's", () => {
     const prompt = readPrompt(screen('trust'))!;
 

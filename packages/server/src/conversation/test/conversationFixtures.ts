@@ -126,7 +126,8 @@ export class FakeHeld {
       return { data: this.shown.join('\r\n'), cols: 110, rows: this.shown.length, rev: this.rev, keyAt: this.keyAt };
     }
 
-    return { data: [this.menu ? '❯ 1. Yes' : '', RULE, `❯ ${this.box === '' ? '\u001b[2mTry "fix it"\u001b[22m' : this.box}`, RULE].join('\r\n'), cols: 40, rows: 5, rev: this.rev, keyAt: null };
+    // A menu is drawn in the input box's place.
+    return { data: ['', RULE, ...(this.menu ? [' ❯ 1. Yes', '   2. No'] : [`❯ ${this.box === '' ? '\u001b[2mTry "fix it"\u001b[22m' : this.box}`, RULE])].join('\r\n'), cols: 40, rows: 5, rev: this.rev, keyAt: null };
   }
 
   async reserve(sessionId: string, launch: string | null, _kind: 'send' | 'answer'): Promise<Reservation> {

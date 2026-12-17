@@ -114,14 +114,25 @@ function boxAt(lines: readonly string[]): { prompt: number; end: number } | null
   return null;
 }
 
+/**
+ * The lines a menu can be on, the others blanked. Claude Code draws a menu in place of its input box, so while an input box shows, the lines down to
+ * its closing rule are the transcript and the box, where a prompt sent as "1. …" echoes as "❯ 1. …" and a reply can quote "Esc to cancel". Only
+ * a box with its closing rule counts: a question form's last option, "❯ 4. Chat about this" under a rule of the form's, has none.
+ */
+export function menuLines(lines: readonly string[]): string[] {
+  const at = boxAt(lines);
+
+  return at === null || at.end === lines.length ? [...lines] : lines.map((line, index) => (index < at.end ? '' : line));
+}
+
 /** What the visible screen says about typing, from Claude Code's classic renderer. */
 export const screenState = {
   /**
-   * A numbered choice or confirmation is open; typed text would answer it. Claude Code's wait for a usage limit's reset says "Esc to cancel" but
-   * takes a message, which re-arms it, so its lines do not count.
+   * A numbered choice or confirmation is open in place of the input box (`menuLines`); typed text would answer it. Claude Code's wait for a usage
+   * limit's reset says "Esc to cancel" under the input box but takes a message, which re-arms it, so its lines do not count.
    */
   menu: (text: string): boolean => {
-    const shown = text.split('\n').filter((line) => !/continuing automatically/i.test(line)).join('\n');
+    const shown = menuLines(text.split('\n')).filter((line) => !/continuing automatically/i.test(line)).join('\n');
 
     return menuCursor(shown.split('\n')) || /Esc to (cancel|exit|go back)|Enter to (confirm|select)/i.test(shown);
   },

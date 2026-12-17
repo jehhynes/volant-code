@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import headless from '@xterm/headless';
 import type { PromptKey } from '@volant/domain/contract/conversation';
 import type { ScreenPrompt } from '@volant/shared/routes/sessionRoutes';
-import { menuCursor } from './input.js';
+import { menuCursor, menuLines } from './input.js';
 
 const RULE = /^\s*[─━]{10,}/;
 const OPTION = /^\s*(❯\s*)?(\d)\.\s+(.*?)\s*$/;
@@ -82,7 +82,7 @@ export function samePrompt(one: ScreenPrompt, other: ScreenPrompt): boolean {
 }
 
 function readMenu(rows: readonly string[]): { prompt: ScreenPrompt; numbered: boolean; start: number } | null {
-  const lines = [...rows];
+  const lines = menuLines(rows);
 
   while (lines.length > 0 && lines.at(-1)!.trim() === '') {
     lines.pop();
@@ -142,6 +142,11 @@ function readStartPrompt(lines: readonly string[]): { prompt: ScreenPrompt; numb
 
   while (confirm >= 0 && !/Enter to confirm/.test(lines[confirm]!)) {
     confirm--;
+  }
+
+  // A start prompt is drawn below the last rule; an "Enter to confirm" above it is the transcript's, as in a prompt the operator sent.
+  if (lines.slice(confirm + 1).some((line) => RULE.test(line))) {
+    return null;
   }
 
   let cursor = -1;

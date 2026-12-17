@@ -41,6 +41,14 @@ describe('readEffortPicker and effortConfirmed', () => {
     // A line from an earlier /effort, above the last one, confirms nothing.
     expect(effortConfirmed([...CONFIRMED, '', '❯ /effort', '  ⎿  Effort level unchanged'], 'low')).toBe(false);
   });
+
+  it('takes a picker quoted in the transcript above the input box for none', () => {
+    const at = CONFIRMED.findIndex((row) => row.startsWith('❯ Reply OK'));
+    const quoted = [...CONFIRMED.slice(0, at), '● The picker reads: low  medium  high', '  ▲', '  low  medium  high', '  enter to use this session only', ...CONFIRMED.slice(at)];
+
+    expect(readEffortPicker(quoted)).toBeNull();
+    expect(effortConfirmed(quoted, 'low')).toBe(true);
+  });
 });
 
 describe('switchEffort', () => {
@@ -77,7 +85,7 @@ describe('switchEffort', () => {
     const working = readFileSync(join(import.meta.dirname, 'fixtures', 'screens', 'focus-working.txt'), 'utf8').split(/\r?\n/);
     const cases: Array<[ReturnType<typeof effortTerminal>, Parameters<typeof io>[1], string]> = [
       [effortTerminal({ screen: working }), {}, 'Claude is working. Change the effort once its turn ends.'],
-      [effortTerminal({ screen: [...IDLE.slice(0, 9), 'Do you want to proceed?', '❯ 1. Yes', '  2. No', ...IDLE.slice(9)] }), {}, 'Claude Code shows a prompt. Answer it in the Console, then change the effort.'],
+      [effortTerminal({ screen: [...IDLE.slice(0, 10), ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'] }), {}, 'Claude Code shows a prompt. Answer it in the Console, then change the effort.'],
       [effortTerminal({ screen: PICKER }), {}, 'Claude Code shows a prompt. Answer it in the Console, then change the effort.'],
       [effortTerminal({ screen: idleWith('half typed') }), {}, 'The input box in the Console holds a draft. Send or clear it, then change the effort.'],
       [effortTerminal({ keyAt: T0 - 500 }), {}, 'A key was just typed in the terminal. Try again in a moment.'],

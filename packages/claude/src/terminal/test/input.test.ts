@@ -13,9 +13,9 @@ import type { InputOutcome, InputSteps, SubmitScreen } from '../input.js';
 const RULE = '─'.repeat(30);
 const T0 = Date.parse('2026-11-19T12:00:00Z');
 
-/** A screen as Claude Code's classic renderer draws its input box: the dim placeholder while empty, and a menu above it when one is open. */
+/** A screen as Claude Code's classic renderer draws its input box: the dim placeholder while empty, and a menu in its place when one is open. */
 function drawn(box: string, menu = false): string {
-  return [menu ? '❯ 1. Yes' : '● Done.', '', RULE, `❯ ${box === '' ? '\u001b[2mTry "fix the build"\u001b[22m' : box}`, RULE].join('\r\n');
+  return ['● Done.', '', RULE, ...(menu ? [' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'] : [`❯ ${box === '' ? '\u001b[2mTry "fix the build"\u001b[22m' : box}`, RULE])].join('\r\n');
 }
 
 const user = (text: string, at: number) => JSON.stringify({ type: 'user', timestamp: new Date(at).toISOString(), message: { role: 'user', content: text } });
@@ -72,6 +72,19 @@ describe('readInputScreen', () => {
     expect((await readInputScreen({ data: [' Do you want to proceed?', ' > 1. Yes', '   2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
     expect((await readInputScreen({ data: [' Do you want to proceed?', '   1. Yes', ' > 2. No'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(true);
     expect((await readInputScreen({ data: ['● Steps:', '> 1. Build', '> 2. Test'].join('\r\n'), cols: 40, rows: 6 })).menu).toBe(false);
+  });
+
+  it('reads no menu in the transcript or the input box above which Claude Code would draw one in its place', async () => {
+    // A sent prompt that starts with a numbered list echoes as "❯ 1. …"; a reply can quote a menu's hints; a draft can start with "1. ".
+    const echoed = ['❯ 1. make the search box taller', '  2. remove the toggle', '', '● Done. Press Esc to cancel, Enter to confirm.', '', RULE, '❯ ', RULE, '  ⏵⏵ auto mode on'].join('\r\n');
+    const ascii = ['> 1. make the search box taller', '  2. remove the toggle', '', RULE, '> ', RULE].join('\r\n');
+
+    expect(await readInputScreen({ data: echoed, cols: 60, rows: 10 })).toMatchObject({ menu: false, draft: '' });
+    expect(await readInputScreen({ data: ascii, cols: 60, rows: 10 })).toMatchObject({ menu: false, draft: '' });
+    expect(await readInputScreen({ data: [RULE, '❯ 1. first', '  2. second', RULE].join('\r\n'), cols: 40, rows: 6 })).toMatchObject({ menu: false, draft: '1. first\n2. second' });
+    // The same echo above a menu drawn in the box's place, and a hint under the box, still count.
+    expect((await readInputScreen({ data: ['❯ 1. make the search box taller', '', RULE, ' Do you want to proceed?', ' ❯ 1. Yes', '   2. No'].join('\r\n'), cols: 60, rows: 8 })).menu).toBe(true);
+    expect((await readInputScreen({ data: [RULE, '❯ ', RULE, ' Enter to confirm · Esc to cancel'].join('\r\n'), cols: 60, rows: 8 })).menu).toBe(true);
   });
 
   it('reads a suggested prompt as an empty box as Claude Code 2.1.331 draws it with colour, and as a draft without it', async () => {
@@ -1343,13 +1356,11 @@ describe('interruptTurn', () => {
   });
 
   it('sends no Esc without a turn, over a menu or a draft, just after a key, or when the lane is refused', async () => {
-    const menu = working.replace('● I\'ll run', 'Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No\r\n\r\n● I\'ll run');
-    // A permission prompt replaces the status line, so it is no turn Esc ends, but the prompt is what to say.
+    // A permission prompt replaces the input box and the status line, so it is no turn Esc ends, but the prompt is what to say.
     const prompt = ['Bash command', '  npm test', 'Do you want to proceed?', '❯ 1. Yes', '  2. No', 'Esc to cancel · Tab to amend'].join('\r\n');
     const draft = working.replace('❯\u00a0\r\n', '❯ half typed\r\n');
     const cases: Array<[ReturnType<typeof terminal>, string]> = [
       [terminal(ended), 'No turn runs.'],
-      [terminal(menu), 'Claude Code shows a prompt. Answer it, or press Esc in the Console.'],
       [terminal(prompt), 'Claude Code shows a prompt. Answer it, or press Esc in the Console.'],
       [terminal(working, ended, { lost: true }), SUPERSEDED],
       [terminal(draft), 'The input box in the Console holds a draft. Press Esc there.'],
