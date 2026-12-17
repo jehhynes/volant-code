@@ -552,7 +552,7 @@ export function composerFeature(
           attach: canAttach(),
           send: stops() ? connection.connected() && !interrupting : canSend(),
           stop: stops(),
-          meter: meter.meter(replies(), (error) => refuse(workItemId, error)),
+          meter: spec === null ? meter.meter(replies(), (error) => refuse(workItemId, error)) : null,
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',

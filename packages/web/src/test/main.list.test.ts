@@ -397,7 +397,9 @@ describe('the page in use', () => {
     };
 
     await hello(source, { groups: [listGroup('unstarted', [pool])] });
+    expect(root.querySelector('#composer .context-ring')).not.toBeNull();
     await click('[data-action="list-new-session"]');
+    expect(root.querySelector('#composer .context-ring')).toBeNull();
     act(() => {
       const box = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
 
@@ -413,6 +415,7 @@ describe('the page in use', () => {
     await click('[data-action="leave-discard"]');
     await flush();
     expect(root.querySelector('.new-session-head .title')?.textContent).toBe('Pool ticket');
+    expect(root.querySelector('#composer .context-ring')).toBeNull();
     page.close();
   });
 
