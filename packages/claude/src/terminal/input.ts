@@ -559,6 +559,8 @@ function held(reservation: Exclude<Reservation, { refused: string }>, check: () 
 
 /** A message in a session's queue. */
 interface QueuedMessage {
+  /** The conversation message's id, which stays the same each time the server's queue sends it again. */
+  id?: string;
   text: string;
   done(outcome: InputOutcome): void;
   pasting?(at: number): void;
@@ -600,6 +602,8 @@ export class SessionInput {
   #heldThrough = 0;
   /** The reason the last message was held for, as logged. */
   #holdLogged: string | null = null;
+  /** The ids of messages held back, which the server's queue sends again each second, so their joining again is not news to log. */
+  #heldIds = new Set<string>();
   /** The last transaction queued, which a new message may join until it starts. */
   #open: Transaction | null = null;
   /** The last screen read and what it showed, since polling while a message waits mostly reads an unchanged screen, and each replay waits on a timer. */
@@ -623,14 +627,15 @@ export class SessionInput {
    * Queues a message; `done` gets what became of it. `guard` replaces the check and reservation for this message, such as for the launch it names,
    * `pasting` is told when the paste is about to be written, `command` types a slash command chosen from the composer's list as it is,
    * `steps` gets when each step happened, just before `done`, and `combine` lets the message join a waiting one given the same key, whose
-   * check and reservation then stand for both. Messages typed as one get the same outcome, paste time and steps, each with its own `queuedAt`.
+   * check and reservation then stand for both. Messages typed as one get the same outcome, paste time and steps, each with its own `queuedAt`. `id`
+   * names the message, so one held and sent again by the server's queue is not logged as joining again.
    */
   send(
     text: string,
     done: (outcome: InputOutcome) => void,
-    guard: Partial<Pick<SessionInputDeps, 'check' | 'reserve'>> & { pasting?(at: number): void; command?: boolean; steps?(steps: InputSteps): void; combine?: string; blocked?(): MessageHold | null; fromSession?: true } = {},
+    guard: Partial<Pick<SessionInputDeps, 'check' | 'reserve'>> & { id?: string; pasting?(at: number): void; command?: boolean; steps?(steps: InputSteps): void; combine?: string; blocked?(): MessageHold | null; fromSession?: true } = {},
   ): Promise<void> {
-    const message: QueuedMessage = { text, done, queuedAt: this.deps.now(), ...(guard.pasting === undefined ? {} : { pasting: guard.pasting }), ...(guard.steps === undefined ? {} : { steps: guard.steps }) };
+    const message: QueuedMessage = { text, done, queuedAt: this.deps.now(), ...(guard.id === undefined ? {} : { id: guard.id }), ...(guard.pasting === undefined ? {} : { pasting: guard.pasting }), ...(guard.steps === undefined ? {} : { steps: guard.steps }) };
     const command = guard.command === true;
     const open = this.#open;
 
@@ -638,7 +643,10 @@ export class SessionInput {
 
     if (open !== null && !open.started && !command && !open.command && guard.combine !== undefined && open.combine === guard.combine && joinMessages([...open.messages.map((one) => one.text), text]).length <= MAX_MESSAGE_CHARS) {
       open.messages.push(message);
-      this.deps.log(`session ${this.sessionId}: a new message joins the ${open.messages.length === 2 ? 'message' : `${open.messages.length - 1} messages`} waiting to be typed, to go as one`);
+
+      if (guard.id === undefined || !this.#heldIds.has(guard.id)) {
+        this.deps.log(`session ${this.sessionId}: a new message joins the ${open.messages.length === 2 ? 'message' : `${open.messages.length - 1} messages`} waiting to be typed, to go as one`);
+      }
 
       return open.run;
     }
@@ -649,6 +657,11 @@ export class SessionInput {
       transaction.started = true;
 
       for (const one of transaction.messages) {
+        if (one.id !== undefined) {
+          if (outcome.delivery === 'held') this.#heldIds.add(one.id);
+          else this.#heldIds.delete(one.id);
+        }
+
         try {
           one.steps?.({ ...steps, queuedAt: one.queuedAt });
           one.done(outcome);

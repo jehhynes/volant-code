@@ -481,7 +481,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     }
     const { steps, ...rest } = guard;
     // Only the terminal escapes a dictated message's words; the structured leg above sends them as written.
-    void this.#input(session).send(message.origin === 'voice' ? terminalText(message) : text, done, { ...rest, ...(steps === undefined ? {} : { steps: (typed: InputSteps) => steps({ text: (now) => stepsText(typed, now), sent: (now) => sentLine(typed, now) }) }) });
+    void this.#input(session).send(message.origin === 'voice' ? terminalText(message) : text, done, { ...rest, id: message.id, ...(steps === undefined ? {} : { steps: (typed: InputSteps) => steps({ text: (now) => stepsText(typed, now), sent: (now) => sentLine(typed, now) }) }) });
   }
   resolve(message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: ResolveGuard): void {
     const session = this.deps.store.sessions.session(message.sessionId);

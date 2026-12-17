@@ -1039,6 +1039,34 @@ describe('SessionInput joining queued messages', () => {
     expect(input.pending).toBe(0);
   });
 
+  it('logs a held message joining once, not each time the server sends it again, and types each text once', async () => {
+    const session = new FakeSession();
+    const { deps, logs } = session.deps();
+    const input = new SessionInput('s1', deps);
+    const outcomes: string[] = [];
+    const send = (ids: string[]) => Promise.all(ids.map((id) => input.send(`text ${id}`, (outcome) => outcomes.push(`${id} ${outcome.delivery}`), { id, combine: 'L1' })));
+
+    session.menu = true;
+    await send(['a', 'b']);
+    // The server's queue sends the held messages again each second, and a third joins them.
+    await send(['a', 'b']);
+    await send(['a', 'b']);
+    await send(['a', 'b', 'c']);
+    await send(['a', 'b', 'c']);
+    expect(outcomes.every((one) => one.endsWith(' held'))).toBe(true);
+    expect(logs.filter((line) => line.includes('joins'))).toEqual([
+      'session s1: a new message joins the message waiting to be typed, to go as one',
+      'session s1: a new message joins the 2 messages waiting to be typed, to go as one',
+    ]);
+
+    outcomes.length = 0;
+    session.menu = false;
+    await send(['a', 'b', 'c']);
+    expect(session.writes).toEqual(['\u001b[200~text a\n\ntext b\n\ntext c\u001b[201~', '\r']);
+    expect(outcomes).toEqual(['a sent', 'b sent', 'c sent']);
+    expect(logs.filter((line) => line.includes('joins'))).toHaveLength(2);
+  });
+
   it('never joins a message to one already being pasted, and lets the next message join the one now waiting', async () => {
     const session = new FakeSession();
     const { deps } = session.deps();
