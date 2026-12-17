@@ -22,6 +22,7 @@
     "@volant/holder": "*",
     "@volant/plugin-cpa-quotas": "*",
     "@volant/plugin-load-meter": "*",
+    "@volant/plugin-zoho": "*",
     "@volant/server": "*",
     "@volant/shared": "*"
   },

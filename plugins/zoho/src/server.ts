@@ -1,13 +1,9 @@
-import type { SourcePlugin } from '@volant/domain/contract/source';
+// The Zoho Desk plugin's server module: the `zoho` source kind.
+import type { PluginModule, SourcePlugin } from '@volant/core';
 import { ZOHO_SETTINGS } from './config.js';
 import type { ZohoConfig } from './config.js';
 import { commandToken, deskClient } from './desk.js';
 import { ZohoSource } from './source.js';
-
-export * from './config.js';
-export * from './desk.js';
-export * from './source.js';
-export * from './text.js';
 
 /** Zoho Desk's green, for each theme, which its outline and its ticket key pills take; darker in light, to keep a mark's 3:1 on the selected row. */
 const ZOHO_COLOR = { dark: '#089949', light: '#07803c' };
@@ -26,3 +22,7 @@ export const zohoPlugin: SourcePlugin<ZohoConfig> = {
   // The ports' bash runs the token command.
   create: (name, config, ports) => new ZohoSource(config, deskClient(config, commandToken(config.tokenCommand, ports.bash)), Date.now, name, ports.findLinks),
 };
+
+const zoho: PluginModule = { sources: [zohoPlugin] };
+
+export default zoho;

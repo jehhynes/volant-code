@@ -2,8 +2,6 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "incremental": true,
-    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.test.tsbuildinfo",
     "composite": false,
     "declaration": false,
     "declarationMap": false,
@@ -11,5 +9,5 @@
     "moduleResolution": "bundler",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "vitest.config.ts"]
+  "include": ["src/**/*.ts", "build.mjs", "vitest.config.ts"]
 }

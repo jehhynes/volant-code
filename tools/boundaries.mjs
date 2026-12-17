@@ -30,13 +30,13 @@ export const LAYERS = {
   'extensions/chrome': 'extension',
   'extensions/firefox': 'extension',
   'packages/github': 'module',
-  'packages/zoho': 'module',
   'packages/claude': 'module',
   'packages/codex': 'module',
   'packages/antigravity': 'module',
   'apps/server': 'app',
   'plugins/cpa-quotas': 'plugin',
   'plugins/load-meter': 'plugin',
+  'plugins/zoho': 'plugin',
 };
 
 /**

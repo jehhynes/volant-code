@@ -12,7 +12,6 @@
     "packages/domain",
     "packages/core",
     "packages/github",
-    "packages/zoho",
     "packages/holder",
     "packages/claude",
     "packages/codex",
@@ -23,6 +22,7 @@
     "extensions/firefox",
     "plugins/cpa-quotas",
     "plugins/load-meter",
+    "plugins/zoho",
     "apps/server"
   ],
   "scripts": {

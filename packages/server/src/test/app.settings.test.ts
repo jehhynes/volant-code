@@ -1,4 +1,4 @@
-import { zohoPlugin } from '@volant/zoho';
+import { zohoPlugin } from '@volant/plugin-zoho';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS, writeSourcePlugin } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';

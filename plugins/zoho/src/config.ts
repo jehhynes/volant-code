@@ -1,5 +1,4 @@
-import type { Field } from '@volant/shared/settings/field';
-import type { SourceOptionsParse, SourceSettingsSchema } from '@volant/domain/contract/source';
+import type { Field, SourceOptionsParse, SourceSettingsSchema } from '@volant/core';
 
 export interface ZohoConfig {
   /** Prints a Desk access token on stdout, such as a runner script. Volant Code never reads the credentials. */

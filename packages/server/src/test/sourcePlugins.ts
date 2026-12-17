@@ -3,12 +3,13 @@ import { basename, join } from 'node:path';
 import { githubCodeHost, githubPlugin } from '@volant/github';
 import type { CodeHost } from '@volant/domain/contract/codeHost';
 import type { SourceSettings } from '@volant/domain/settings/settings';
-import { zohoPlugin } from '@volant/zoho';
+import { zohoPlugin } from '@volant/plugin-zoho';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import { pluginSet } from '../sources/plugins.js';
 import type { LoadedPlugin } from '../sources/plugins.js';
 import { keyLabelsOf } from '../read-model/rows.js';
 
+// Zoho Desk's kind comes from its included plugin, which the server loads from its folder; here it stands in as a second kind.
 export const BUILT_IN_PLUGINS = [githubPlugin, zohoPlugin];
 export const TEST_PLUGINS = pluginSet([], BUILT_IN_PLUGINS);
 export const BUILT_IN_CODE_HOSTS = (sources: () => Record<string, SourceSettings>): readonly CodeHost[] => [githubCodeHost(sources)];

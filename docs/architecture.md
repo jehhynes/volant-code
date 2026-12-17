@@ -29,7 +29,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 | `packages/domain` | `domain` | Pure domain model: types, settings/playbook parsing and rendering, report tools, state transitions, scheduler, link kinds, conversation rules, and plugin contracts (`contract/`). Imports only `shared` (no Node types, no route/event declarations). |
 | `packages/core` | `core` | Shared Node utilities: process runner, logging, Volant Code folder paths, server config, answer lock, icon assets, the mechanics two harnesses share (incremental JSON-lines reading, terminal snapshot rows and one-Esc interrupts, held resume, stop and release), and a root entry re-exporting the source-plugin contract for external plugins. |
 | `packages/claude`, `packages/codex`, `packages/antigravity` | `module` | Harness modules: runners, classifiers, conversation adapters, and hooks. |
-| `packages/github`, `packages/zoho` | `module` | Built-in ticket source (and GitHub code host / link kind) implementations. |
+| `packages/github` | `module` | Built-in ticket source, code host and link kind implementations. |
 | `packages/holder` | `holder` | Persistent program host: pseudo-terminals (with `node-pty`) and pipe programs, and the native-free client/protocol. |
 | `packages/web` | `web` | Preact SPA front end and theme served by the server. |
 | `packages/server` | `server` | Core runtime: SQLite store (`db/`), flow and event log (`flow/`), transitions, source polling, HTTP/SSE server, conversation service, read-model snapshot worker, and holder supervision. |
@@ -40,7 +40,7 @@ Volant Code is an npm workspace monorepo in strict TypeScript on Node >= 26.
 
 [tools/boundaries.mjs](../tools/boundaries.mjs) enforces four rules on `npm run verify` and pre-commit with no exceptions file:
 
-- **Layer edges:** `shared` imports nothing; `domain` imports only `shared`; `core` imports `shared` and `domain`; `holder` imports `shared` and core's answer lock; modules (`claude`, `codex`, `github`, `zoho`) import `shared`, `domain`, core's Node subpaths, and `@volant/holder`; `server` imports `shared`, `domain`, `core`, `holder`, and web's asset list; `web` and extensions import `shared` and `domain`. No workspace imports `@volant/core`'s root entry (reserved for external source plugins).
+- **Layer edges:** `shared` imports nothing; `domain` imports only `shared`; `core` imports `shared` and `domain`; `holder` imports `shared` and core's answer lock; modules (`claude`, `codex`, `github`) import `shared`, `domain`, core's Node subpaths, and `@volant/holder`; `server` imports `shared`, `domain`, `core`, `holder`, and web's asset list; `web` and extensions import `shared` and `domain`. No workspace imports `@volant/core`'s root entry (reserved for external source plugins).
 - **Included plugins:** a workspace under `plugins/` imports only `@volant/page`, `preact`, `preact/hooks`, `preact/jsx-runtime` and Node's modules, and as types `@volant/core`'s root and `packages/web/src`, the contract a plugin of its own repository builds against.
 - **Composition roots:** Only `apps/server` imports full modules. `packages/web/src/entry.ts` and the extensions' `entry.ts` may import only a module's browser-safe `links` subpath (such as `@volant/github/links`).
 - **No implementation names:** Shared production code outside modules and composition roots cannot compare against, union, or pass literal implementation names (`'claude'`, `'codex'`, `'antigravity'`, `'github'`, `'zoho'`, `'adhoc'`, `'schedule'`, `'app-server'`) or harness-specific flags.
@@ -60,7 +60,7 @@ Extension points use two patterns: **interfaces** declared in `packages/domain/s
 
 | Interface | Declared in | Role |
 |---|---|---|
-| `SourcePlugin` / `Source` | [contract/source.ts](../packages/domain/src/contract/source.ts) | Polls tickets, defines assigned/pool state, builds triage context, declares settings fields. Built-ins: GitHub, Zoho Desk; a plugin's module adds others (`sources`). |
+| `SourcePlugin` / `Source` | [contract/source.ts](../packages/domain/src/contract/source.ts) | Polls tickets, defines assigned/pool state, builds triage context, declares settings fields. Built-in: GitHub; a plugin's module adds others (`sources`), such as the included Zoho Desk plugin ([plugins/zoho](../plugins/zoho)). |
 | `PluginManifest` / `PluginModule` | [contract/plugin.ts](../packages/domain/src/contract/plugin.ts) | A plugin folder named under `plugins` in settings: its manifest (`volant-plugin.json`: name, version, server, page, fields, app) read as data, its optional server module, whose `create` gets `log`, `pages` and `usage` and gives the routes its page module calls with the calling page's work items (read-only), and `stop`, and its optional page module. |
 | `CodeHost` | [contract/codeHost.ts](../packages/domain/src/contract/codeHost.ts) | Recognizes repository remotes and pull request URLs and reads branch stacks. Built-in: GitHub. |
 | `LinkKind` | [contract/linkKind.ts](../packages/domain/src/contract/linkKind.ts) | Canonicalizes, labels, and styles recognized URLs; unmatched URLs fall back to generic web links. |

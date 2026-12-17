@@ -1,5 +1,4 @@
-import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext } from '@volant/domain/contract/source';
-import type { Ticket } from '@volant/domain/model';
+import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext, Ticket } from '@volant/core';
 import type { ZohoConfig } from './config.js';
 import type { DeskGet, DeskResult } from './desk.js';
 import { clip, stripHtml } from './text.js';

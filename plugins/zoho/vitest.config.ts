@@ -9,6 +9,7 @@ lowPriority();
 export default defineConfig({
   ...sourceResolution,
   test: {
+    name: '@volant/plugin-zoho',
     env: { ...testTemp(), TZ: TEST_TIME_ZONE },
     ...ciTimeouts,
     setupFiles: ['../../tools/vitest-wait.ts'],
@@ -16,7 +17,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/index.ts', 'src/**/test/**'],
+      exclude: ['src/**/test/**'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },

@@ -40,7 +40,6 @@
     "@volant/holder": "*",
     "@volant/shared": "*",
     "@volant/web": "*",
-    "@volant/zoho": "*",
     "jsonc-parser": "^3.3.1"
   },
   "devDependencies": {
@@ -48,5 +47,8 @@
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "7.1.1-rc",
     "vitest": "^5.1.2"
+  },
+  "volant": {
+    "testDependencies": ["@volant/plugin-zoho"]
   }
 }

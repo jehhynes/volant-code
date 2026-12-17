@@ -13,7 +13,6 @@ import { claude } from '@volant/claude';
 import { codex } from '@volant/codex';
 import { antigravity } from '@volant/antigravity';
 import { githubCodeHost, githubPlugin } from '@volant/github';
-import { zohoPlugin } from '@volant/zoho';
 import type { SourcePlugin } from '@volant/domain/contract/source';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { AutostartCli, Contributions } from '@volant/server';
@@ -32,7 +31,7 @@ declare const __VOLANT_INCLUDED__: string | undefined;
 const VERSION = typeof __VOLANT_VERSION__ === 'string' ? __VOLANT_VERSION__ : '0.0.0-dev';
 const INCLUDED = typeof __VOLANT_INCLUDED__ === 'string' ? __VOLANT_INCLUDED__ : null;
 
-const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin, zohoPlugin];
+const BUILT_IN_PLUGINS: readonly SourcePlugin[] = [githubPlugin];
 
 /**
  * How long a command waits for the running server to answer before it says the server did not: a server starting up, or on a loaded machine,
