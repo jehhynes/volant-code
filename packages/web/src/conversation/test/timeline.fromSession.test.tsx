@@ -14,6 +14,12 @@ const items: MessageView[] = [
   // The sender session is no longer stored: its line still names it, with nothing to open.
   message('m6', 6, { text: '[from parent Claude session s0]\nGone.' }),
   message('m7', 7, { text: 'Skip the UI files.' }),
+  // A paired environment's session and Volant Code: named, with nothing here to open.
+  message('m8', 8, { text: '[from Codex session s-9 on laptop · Port the importer]\nRun the Linux tests.', sender: { name: 'Codex s-9 on laptop' } }),
+  message('m9', 9, { text: '[from Volant Code]\nYour message to laptop:s-51 was sent.', sender: { name: 'Volant Code' } }),
+  // The operator's own messages that start with those lines, with no sender stored, stay the operator's.
+  message('m10', 10, { text: '[from Volant Code]\nQuoted.' }),
+  message('m11', 11, { text: '[from Codex session s-9 on laptop · Port]\nQuoted.' }),
 ];
 
 const draw = (host: HTMLElement, open: string[] = []) => {
@@ -42,9 +48,12 @@ describe('a message from another session in the timeline', () => {
       ['codicon-debug-stop stopped', 'Codex c3 stopped', '— stopped by the operator', false],
       ['codicon-inbox', 'From Claude s12 · Fix flaky upload test', '— The fixture is shared.', false],
       ['codicon-type-hierarchy-super', 'From parent Claude s0', '— Gone.', false],
+      ['codicon-remote', 'From Codex s-9 on laptop · Port the importer', '— Run the Linux tests.', false],
+      ['codicon-info', 'From Volant Code', '— Your message to laptop:s-51 was sent.', false],
     ]);
-    expect([...host.querySelectorAll('li.message')].map((one) => one.getAttribute('data-id'))).toEqual(['m7']);
+    expect([...host.querySelectorAll('li.message')].map((one) => one.getAttribute('data-id'))).toEqual(['m7', 'm10', 'm11']);
     expect(host.querySelector('li[data-id="m6"] button.from-name')).toBeNull();
+    expect(host.querySelectorAll('li[data-id="m8"] button.from-name, li[data-id="m9"] button.from-name')).toHaveLength(0);
     render(null, host);
     host.remove();
   });

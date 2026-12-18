@@ -135,6 +135,8 @@ export interface Handlers {
   reloadLinks(): void;
   /** Ends this environment's pairing with another, by its ID, on both sides. */
   forgetEnvironment(environment: string): void;
+  /** Lets the paired environment's sessions message sessions here, or stops them. */
+  takeMessages(environment: string, on: boolean): void;
   /** Makes a file a colour scheme's background image, or removes it. */
   setBackground(scheme: BackgroundScheme, file: File): void;
   removeBackground(scheme: BackgroundScheme): void;

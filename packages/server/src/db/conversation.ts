@@ -1,6 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { CONVERSATION_RETENTION } from '@volant/domain/conversation/conversation';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, MessageSender, TranscriptCheckpoint } from '@volant/domain/conversation/conversation';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
@@ -52,6 +52,14 @@ function isAnswers(value: unknown): value is MessageAnswer[] {
   );
 }
 
+function isSender(value: unknown): value is MessageSender {
+  if (!isRecord(value)) return false;
+  if (value['server'] === true) return Object.keys(value).length === 1;
+  const peer = value['peer'];
+
+  return Object.keys(value).length === 1 && isRecord(peer) && ['environment', 'session', 'label'].every((key) => typeof peer[key] === 'string');
+}
+
 function isBlocks(value: unknown): value is ReplyBlock[] {
   return Array.isArray(value) && value.every((one: unknown) => isRecord(one) && (one['uuid'] === null || typeof one['uuid'] === 'string') && typeof one['text'] === 'string');
 }
@@ -61,7 +69,7 @@ function isList(value: unknown): value is unknown[] {
 }
 
 /** A message as stored: with its answers null when it has none. */
-type StoredMessage = Omit<ConversationMessage, 'answers' | 'fromSession'> & { answers: MessageAnswer[] | null; fromSession: string | null };
+type StoredMessage = Omit<ConversationMessage, 'answers' | 'fromSession' | 'sender'> & { answers: MessageAnswer[] | null; fromSession: string | null; sender: MessageSender | null };
 
 const MESSAGE: Columns<StoredMessage> = {
   ord: number,
@@ -81,14 +89,15 @@ const MESSAGE: Columns<StoredMessage> = {
   launch: optionalText,
   answers: optional(json(isAnswers, 'a JSON list of answers')),
   fromSession: optionalText,
+  sender: optional(json(isSender, 'a JSON message sender')),
 };
 
 /** Reads a `messages` row; throws naming the column when the row does not hold a message. */
 export function decodeMessage(row: StoredRow): ConversationMessage {
-  const { answers, fromSession, ...message } = readRow('messages', MESSAGE, row);
+  const { answers, fromSession, sender, ...message } = readRow('messages', MESSAGE, row);
 
   // Answers are left out for a message stored without them, which is read by its text; the sender for a message no session sent.
-  return { ...message, ...(answers === null ? {} : { answers }), ...(fromSession === null ? {} : { fromSession }) };
+  return { ...message, ...(answers === null ? {} : { answers }), ...(fromSession === null ? {} : { fromSession }), ...(sender === null ? {} : { sender }) };
 }
 
 const REPLY: Columns<ConversationReply> = {
@@ -251,7 +260,7 @@ export class ConversationQueries implements ConversationStore {
 
     this.#statements.insert(
       'messages',
-      writeRow('messages', MESSAGE, { ord: this.#nextOrd(), id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch: message.launch ?? null, answers: message.answers ?? null, fromSession: message.fromSession ?? null }),
+      writeRow('messages', MESSAGE, { ord: this.#nextOrd(), id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch: message.launch ?? null, answers: message.answers ?? null, fromSession: message.fromSession ?? null, sender: message.sender ?? null }),
     );
     this.#changed(sessionId);
     this.#prune(sessionId);
@@ -456,6 +465,19 @@ export class ConversationQueries implements ConversationStore {
   /** The messages session `from` sent the session from the place `ord` on, in order. */
   messagesFrom(sessionId: string, from: string, ord: number): ConversationMessage[] {
     return this.#messages('SELECT * FROM messages WHERE sessionId = ? AND fromSession = ? AND ord >= ? ORDER BY ord', sessionId, from, ord);
+  }
+
+  /**
+   * Records that session `sessionId` received a message from session `peerSession` of the paired environment `environment`, which lets it message
+   * that session back without the operator's approval. Kept apart from the conversation, so pruning its messages keeps it.
+   */
+  addReplyGrant(sessionId: string, environment: string, peerSession: string, at: number): void {
+    this.#run('INSERT OR IGNORE INTO messageReplies (sessionId, environment, peerSession, at) VALUES (?, ?, ?, ?)', sessionId, environment, peerSession, at);
+  }
+
+  /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment`. */
+  mayReply(sessionId: string, environment: string, peerSession: string): boolean {
+    return this.#get('SELECT 1 FROM messageReplies WHERE sessionId = ? AND environment = ? AND peerSession = ?', sessionId, environment, peerSession) !== undefined;
   }
 
   /** The session's last reply that shows, after the place `ord` and before the place `before` when given; null with none. */

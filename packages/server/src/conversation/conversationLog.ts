@@ -10,7 +10,7 @@ import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 
 /** What the log reaches: the store, a clock, new IDs, the windows to tell, and the server log. */
 export interface ConversationDeps {
-  store: Pick<ConversationQueries, 'addMessage' | 'addReply' | 'latestMessageId' | 'message' | 'messageByTranscriptUuid' | 'placeLast' | 'reply' | 'replyOfApiMessage' | 'setApiMessage' | 'setState' | 'state' | 'updateMessage' | 'updateReply'>;
+  store: Pick<ConversationQueries, 'addMessage' | 'addReply' | 'addReplyGrant' | 'latestMessageId' | 'message' | 'messageByTranscriptUuid' | 'placeLast' | 'reply' | 'replyOfApiMessage' | 'setApiMessage' | 'setState' | 'state' | 'updateMessage' | 'updateReply'>;
   now(): number;
   newId(): string;
   onChange(change: ConversationChange): void;
@@ -22,11 +22,18 @@ export interface ConversationDeps {
  * each change, in order, moving a message after every item before it when its transcript line was just read. The server's one writer of a
  * message's delivery; returns the messages it changed as stored once all are, for its caller to tell the windows.
  */
-export function settleDelivery(store: Pick<ConversationQueries, 'message' | 'updateMessage' | 'placeLast'>, sessionId: string, messageIds: readonly string[], fact: DeliveryFact): ConversationMessage[] {
+export function settleDelivery(store: Pick<ConversationQueries, 'message' | 'updateMessage' | 'placeLast' | 'addReplyGrant'>, sessionId: string, messageIds: readonly string[], fact: DeliveryFact): ConversationMessage[] {
   const changed: string[] = [];
 
   for (const id of messageIds) {
     const message = store.message(id);
+
+    // The session received a paired environment's session's message only once its harness took it or its transcript holds it, though its
+    // delivery may already read sent: only then may it message that session back without the operator's approval.
+    if (message !== null && message.sessionId === sessionId && message.sender !== undefined && 'peer' in message.sender && (fact.kind === 'accepted' || fact.kind === 'transcript')) {
+      store.addReplyGrant(sessionId, message.sender.peer.environment, message.sender.peer.session, fact.kind === 'transcript' ? fact.at : (message.pastedAt ?? message.at));
+    }
+
     const settled = message === null ? null : deliveryPatch(message, sessionId, fact);
 
     if (settled === null) {

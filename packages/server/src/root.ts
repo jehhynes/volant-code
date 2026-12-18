@@ -120,6 +120,7 @@ import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
 import { addChildWorktree, isFolder } from './git/worktrees.js';
 import { SessionCommands, sessionCommandRoutes } from './sessions/sessionCommands.js';
+import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { ChildResults } from './conversation/childResults.js';
 import { Roster } from './sessions/roster.js';
 import { SessionStarts, folderRefusal } from './sessions/sessionStarts.js';
@@ -207,7 +208,7 @@ export interface ServiceParts {
   /** Adds a note to the session's conversation (`ConversationService.sessionNote`). */
   sessionNote(sessionId: string, text: string): void;
   /** Sends a message from one session to another (`ConversationService.sessionMessage`). */
-  sessionMessage(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
+  sessionMessage(from: string | MessageSender, to: string, text: string): { queued: boolean; id: string } | { refused: string };
   /** The parent's start or message opened or joined its child's result (`ChildResults.opened`). */
   resultOpened(childId: string, parentId: string, messageId: string | null): void;
   /** The parent stopped its child (`ChildResults.stoppedByParent`). */
@@ -655,6 +656,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     changed: () => builder.schedule(),
     paired: (id) => toOwnPages({ access: store.access, scopes, pageEvents })(ENVIRONMENT_PAIRED, { id }),
     installPlugin: (id, release) => releases.installPin(id, release),
+    sessionList: (project) => (settings().projects[project] === undefined ? { refused: `This environment does not run project ${project}.` } : services.sessionCommands.peerList(project)),
+    sessionMessage: (peer, machine, input) => (settings().projects[input.project] === undefined ? { refused: `This environment does not run project ${input.project}.` } : services.sessionCommands.peerMessage(peer, machine, input)),
     log: (line) => log(line),
   });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.

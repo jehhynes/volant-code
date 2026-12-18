@@ -25,6 +25,7 @@ const MESSAGE_ROW = {
   launch: 'launch-1',
   answers: '[{"replyId":"r1","slug":"port-choice","letters":["B"],"other":"","via":"card"}]',
   fromSession: null,
+  sender: null,
 };
 
 const REPLY_ROW = {
@@ -60,11 +61,17 @@ const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): 
 
 describe('conversation row decoders', () => {
   it('reads a message with its flags, answers and sender, leaving out the answers of one stored without them and the sender of one no session sent', () => {
-    const { seq: _seq, fromSession: _fromSession, ...stored } = MESSAGE_ROW;
+    const { seq: _seq, fromSession: _fromSession, sender: _sender, ...stored } = MESSAGE_ROW;
 
     expect(decodeMessage(MESSAGE_ROW)).toEqual({ ...stored, provisional: true, withdrawn: false, answers: [{ replyId: 'r1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' }] });
     expect(decodeMessage({ ...MESSAGE_ROW, answers: null })).not.toHaveProperty('answers');
     expect(decodeMessage({ ...MESSAGE_ROW, fromSession: 's9' })).toMatchObject({ fromSession: 's9' });
+    expect(decodeMessage(MESSAGE_ROW)).not.toHaveProperty('sender');
+
+    const peer = { peer: { environment: 'env-laptop', session: 's-9', label: 'Codex session s-9 on laptop · Port the importer' } };
+
+    expect(decodeMessage({ ...MESSAGE_ROW, sender: JSON.stringify(peer) })).toMatchObject({ sender: peer });
+    expect(decodeMessage({ ...MESSAGE_ROW, sender: '{"server":true}' })).toMatchObject({ sender: { server: true } });
   });
 
   it('reads a reply, a state, a checkpoint, a dismissal and an artifact without the columns their models lack', () => {
@@ -84,6 +91,8 @@ describe('conversation row decoders', () => {
     expect(() => decodeMessage({ ...MESSAGE_ROW, answers: '[{"replyId":"r1","slug":"port-choice","letters":[],"other":"","via":"card","dismissed":1}]' })).toThrow(
       "A messages row's answers is not a JSON list of answers.",
     );
+    expect(() => decodeMessage({ ...MESSAGE_ROW, sender: '{"peer":{"environment":"e"}}' })).toThrow("A messages row's sender is not a JSON message sender.");
+    expect(() => decodeMessage({ ...MESSAGE_ROW, sender: '{"server":true,"peer":null}' })).toThrow("A messages row's sender is not a JSON message sender.");
     expect(() => decodeReply({ ...REPLY_ROW, ord: '8' })).toThrow("A replies row's ord is not a number.");
     expect(() => decodeState({ ...STATE_ROW, headline: null })).toThrow("A states row's headline is not text.");
     expect(() => decodeCheckpoint({ sessionId: 's1', transcript: 'x', offset: null, lastUuid: null, lastAt: null })).toThrow("A checkpoints row's offset is not a number.");

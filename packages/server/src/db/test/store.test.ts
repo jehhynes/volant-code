@@ -33,12 +33,17 @@ describe('Store', () => {
     raw.close();
   }
 
-  /** SQL that takes an empty `messages` table and the result table back to before migrations 141 and 142, which added them. */
+  /**
+   * SQL that takes an empty `messages` table and the result table back to before migrations 141 and 142, which added them, and the tables
+   * migrations 145 to 147 changed back to before them.
+   */
   const MESSAGES_BEFORE_141 = [
     'DROP TABLE childResults;',
     'DROP TABLE messages;',
-    SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL', ''),
+    SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL,\n    sender TEXT', ''),
     ...SCHEMA.match(/CREATE INDEX messages\w+ ON messages [^;]*;/g)!,
+    'DROP TABLE messageReplies;',
+    'ALTER TABLE linkPairs DROP COLUMN takesMessages;',
   ].join('\n');
 
   const version = (path: string): unknown => {
@@ -638,6 +643,31 @@ describe('Store', () => {
     after.close();
   });
 
+  it("migrates a database at version 144 to 147: a pairing takes no messages, a message has no other sender and can't have two, and no session may reply yet", () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 144, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 144 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO linkPairs (self, peer, machine, token, tokenHash, secret, pairedAt, usedAt) VALUES ('a', 'b', 'laptop.example.ts.net', 't', 'h', 's', 1, 1);
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'adhoc', 'k', 't', '', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1);
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'C:/r', 'idle', 1, 1, 0);
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text) VALUES (1, 'm1', 's1', 1, 3, 'typed', 'Hello');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect(store.link.pair('a', 'b')).toMatchObject({ takesMessages: false });
+    expect(store.conversations.message('m1')).not.toHaveProperty('sender');
+    expect(store.conversations.mayReply('s1', 'b', 's-9')).toBe(false);
+    store.close();
+
+    const after = new DatabaseSync(path);
+    expect(() => after.exec(`INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, fromSession, sender) VALUES (2, 'm2', 's1', 1, 4, 'typed', 'Hi', 's1', '{"server":true}')`)).toThrow(/A message has one sender\./);
+    after.close();
+  });
+
   it('rolls a migration back, leaving the database at the version before it, when a row then references a missing one, as foreign keys are off while it runs', () => {
     const path = join(dir, 'volant.db');
 
@@ -699,7 +729,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 144. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 147. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -715,8 +745,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 144. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [145, 'The database is schema version 145, and this build needs version 144. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 147. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [148, 'The database is schema version 148, and this build needs version 147. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -738,17 +768,17 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 144\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 147\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);
     raw.close();
   });
 
-  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a version-144 database missing a table', (open) => {
+  it.each(['open', 'openReadOnly'] as const)('closes the file when %s fails on a current-version database missing a table', (open) => {
     const path = join(dir, 'broken.db');
 
-    databaseAt(path, 144, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
+    databaseAt(path, SCHEMA_VERSION, `${RECORDED_SCHEMA}; ${MIGRATIONS.join(' ')} DROP TABLE pageSessions`);
 
     expect(() => Store[open](path)).toThrow(/no such table: pageSessions/);
     // An open connection would hold the file on Windows.

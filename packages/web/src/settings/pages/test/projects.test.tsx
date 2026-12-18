@@ -339,7 +339,7 @@ describe("Settings › a project's General page", () => {
   });
 
   it('shows Not paired on the Managing environment row while this environment is not paired with it, and pairs there by its code', async () => {
-    const pairing = { environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 1, usedAt: 1 };
+    const pairing = { environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 1, usedAt: 1, takesMessages: false };
 
     links['links'] = { status: 200, body: { paired: [] } };
     await open({ projects: { 'acme-storefront': { name: 'ACME Storefront', managedBy: OTHER } } });
@@ -409,7 +409,7 @@ describe("Settings › a project's General page", () => {
     const headers: Record<string, ReturnType<typeof header>> = { [OTHER.address]: header('acme-storefront', 'ACME Storefront'), 'https://desk.example.ts.net': header('harbor', 'Harbor') };
     const catalog = projectJoins({ all: () => [reached(HERE.address, HERE.id, true), reached(OTHER.address, OTHER.id), reached('https://desk.example.ts.net', 'desk-id')] }, (address) => headers[address] ?? null);
 
-    links['links'] = { status: 200, body: { paired: [{ environment: 'desk-id', machine: 'desk.example.ts.net', pairedAt: 1, usedAt: 1 }] } };
+    links['links'] = { status: 200, body: { paired: [{ environment: 'desk-id', machine: 'desk.example.ts.net', pairedAt: 1, usedAt: 1, takesMessages: false }] } };
     await open({}, HERE, true, [], { catalog: () => catalog });
     entry('+ New project').click();
     await vi.advanceTimersByTimeAsync(0);
@@ -437,7 +437,7 @@ describe("Settings › a project's General page", () => {
     expect(posts.filter((one) => one.name === 'link-pair-at').map((one) => one.body)).toEqual([{ address: OTHER.address, code: 'ABCD-EFGH', manager: OTHER.id }]);
     expect([join('acme-storefront').querySelector('.settings-error')?.textContent, host.querySelector('.settings-bar')]).toEqual([`laptop.example.ts.net is environment desk-id, not ${OTHER.id}.`, null]);
 
-    links['link-pair-at'] = { status: 200, body: { paired: [{ environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 2, usedAt: 2 }] } };
+    links['link-pair-at'] = { status: 200, body: { paired: [{ environment: OTHER.id, machine: 'laptop.example.ts.net', pairedAt: 2, usedAt: 2, takesMessages: false }] } };
     press('Pair and join');
     await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
     expect(checked().projects).toEqual({ 'acme-storefront': { name: 'ACME Storefront', managedBy: { id: OTHER.id, address: OTHER.address } } });

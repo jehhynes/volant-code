@@ -1,6 +1,6 @@
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@volant/domain/conversation/conversation';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageSender } from '@volant/domain/conversation/conversation';
 import type { Harness, Session } from '@volant/domain/model';
 import type { HarnessSessionView, TerminalPrompt, TitleReader } from '@volant/domain/contract/harness';
 import type { Store } from '../db/store.js';
@@ -8,9 +8,9 @@ import type { ConversationAdapter, ConversationChange, ConversationChanged, Conv
 import type { ArtifactTag } from '@volant/shared/conversation/replyTags';
 import { plainError, RepeatedLog } from '@volant/core/log';
 import { activeModes, CANNOT_RESUME, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
-import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
+import { countsUnread, fromAnotherSession, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
-import { shownName } from '@volant/domain/conversation/sender';
+import { shownName, VOLANT_LINE } from '@volant/domain/conversation/sender';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
@@ -27,7 +27,7 @@ import type { ConversationDeps } from './conversationLog.js';
 import { ARTIFACT, HELLO, MESSAGE, REPLY, SCOPE, SESSION, STATE, UNREAD, WORK_ITEM } from '@volant/shared/routes/pageEvents';
 import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
-import type { ConversationHistoryRequest, MessageHold, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
+import type { ConversationHistoryRequest, MessageHold, MessageSender as ShownSender, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
 import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
@@ -75,7 +75,7 @@ export interface SessionView extends Omit<PageSessionView, 'harness'> {
 }
 
 /** A message names its work item, so a window that hears one was not sent puts it back in that conversation's draft only. */
-export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers'> & { hold?: MessageHold };
+export type MessageView = { type: 'message' } & Omit<ConversationMessage, 'transcriptUuid' | 'opId' | 'pastedAt' | 'launch' | 'answers' | 'sender'> & { hold?: MessageHold; sender?: ShownSender };
 /**
  * `provisional`: not in the transcript yet, so placed by when it was first seen (`inTranscript`); `unread`: it counts as unread and the operator
  * has not seen it.
@@ -183,13 +183,11 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
   const { transcriptUuid: _transcriptUuid, ...view } = item;
 
   if (view.type === 'message') {
-    delete (view as { opId?: unknown }).opId;
-    delete (view as { pastedAt?: unknown }).pastedAt;
-    delete (view as { launch?: unknown }).launch;
-    // The page reads which questions a message answered from the questions view (`QuestionsView.answers`).
-    delete (view as { answers?: unknown }).answers;
+    // The page reads which questions a message answered from the questions view (`QuestionsView.answers`); a stored sender is not the page's,
+    // which `#messageView` names.
+    const { opId: _opId, pastedAt: _pastedAt, launch: _launch, answers: _answers, sender: _sender, ...message } = view;
 
-    return { ...view, provisional: !inTranscript(item) } as ItemView;
+    return { ...message, provisional: !inTranscript(item) } as ItemView;
   }
 
   const { seenAt, workItemId: _workItemId, primaryResponse, ...reply } = view;
@@ -910,8 +908,8 @@ export class ConversationService {
     const item = change.type === 'message' ? this.#messageView(change.message) : itemView({ type: 'reply', ...change.reply });
     const keys = new Set(this.deps.pageScopes.showing(sessionId));
 
-    // A child's messages, from its parent, never name its work item.
-    if (change.type === 'message' && change.message.delivery !== 'not-sent' && !change.message.withdrawn && change.message.workItemId !== null && change.message.fromSession === undefined) {
+    // Another session's messages and Volant Code's never name the work item.
+    if (change.type === 'message' && change.message.delivery !== 'not-sent' && !change.message.withdrawn && change.message.workItemId !== null && !fromAnotherSession(change.message)) {
       this.deps.messageAdded?.(change.message.workItemId, change.message.text);
     }
 
@@ -1520,7 +1518,7 @@ export class ConversationService {
    * the operator's. It takes the operator's path: it starts a turn, joins or queues behind the running one, resumes a session the idle release
    * ended, and waits behind an open permission prompt. `queued` when it does not start a turn now.
    */
-  sessionMessage(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string } {
+  sessionMessage(from: string | MessageSender, to: string, text: string): { queued: boolean; id: string } | { refused: string } {
     const session = this.deps.sessions.session(to);
 
     if (session === null) {
@@ -1533,14 +1531,14 @@ export class ConversationService {
       return { refused };
     }
 
-    const message = this.#type(session, null, session.launchId ?? null, text, { opId: `session-${this.deps.newId()}`, command: false, from });
+    const message = this.#type(session, null, session.launchId ?? null, text, { opId: `session-${this.deps.newId()}`, command: false, ...(typeof from === 'string' ? { from } : { sender: from }) });
 
     return { queued: TURN_IN_PROGRESS.includes(session.state) || this.#holds.has(message.id), id: message.id };
   }
 
   /**
    * Stores a message `open` and queues its typing in the session's input, with `[voice]` before a dictated one. `from` names the session that sent
-   * it, whose messages are typed together only with each other, and which a harness that would queue it behind a running turn holds until the
+   * it, or `sender` a paired environment's session or Volant Code; such messages are typed together only with each other, and which a harness that would queue it behind a running turn holds until the
    * turn ends.
    */
   #type(
@@ -1548,7 +1546,7 @@ export class ConversationService {
     pageKey: string | null,
     launch: string | null,
     text: string,
-    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[]; from?: string; choice?: PlannedChoice },
+    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[]; from?: string; sender?: MessageSender; choice?: PlannedChoice },
   ): ConversationMessage {
     const sessionId = session.id;
     const dictated = options.dictated === true;
@@ -1572,7 +1570,9 @@ export class ConversationService {
       launch,
       answers,
       ...(options.from === undefined ? {} : { fromSession: options.from }),
+      ...(options.sender === undefined ? {} : { sender: options.sender }),
     };
+    const another = fromAnotherSession(added);
     const typed = typedText(added);
 
     this.deps.conversations.addMessage(added);
@@ -1594,8 +1594,8 @@ export class ConversationService {
       blocked: () => this.#blocked(sessionId),
       // Messages for the same launch may be typed as one, the operator's apart from other sessions'; the usage limit's continue text has a guard
       // of its own, so it goes alone.
-      ...(options.guard === undefined && options.choice === undefined ? { combine: `${options.from === undefined ? '' : 'session '}${toLaunch ?? ''}` } : {}),
-      ...(options.from === undefined ? {} : { fromSession: true }),
+      ...(options.guard === undefined && options.choice === undefined ? { combine: `${another ? 'session ' : ''}${toLaunch ?? ''}` } : {}),
+      ...(another ? { fromSession: true as const } : {}),
       ...(carry === null ? {} : { switch: carry }),
     });
 
@@ -1758,7 +1758,11 @@ export class ConversationService {
     }
 
     // The operator's messages go before other sessions', which a harness may hold until its turn ends, so they never wait behind those.
-    const fromSession = (id: string): boolean => this.deps.conversations.message(id)?.fromSession !== undefined;
+    const fromSession = (id: string): boolean => {
+      const message = this.deps.conversations.message(id);
+
+      return message !== null && fromAnotherSession(message);
+    };
     // A message with a choice goes alone, its choice and dispatch as one operation: once every message before it settled, and every message
     // after it waits until it settles.
     const inFlight = (except: string): boolean => [...this.#sending.keys()].some((id) => id !== except && this.deps.conversations.message(id)?.sessionId === sessionId);
@@ -1850,8 +1854,11 @@ export class ConversationService {
   #messageView(message: ConversationMessage): MessageView {
     const hold = this.#holds.get(message.id);
     const from = message.fromSession === undefined ? null : this.deps.sessions.session(message.fromSession);
+    // The page's sender: a session here, with its work item; a paired environment's session or Volant Code, which open nothing here.
+    const { sender: other, ...stored } = message;
+    const shownSender = from !== null ? { name: this.#shownName(from), workItemId: from.workItemId } : other === undefined ? null : { name: 'peer' in other ? other.peer.label : 'Volant Code' };
 
-    return { ...itemView({ type: 'message', ...message }), ...(hold === undefined ? {} : { hold }), ...(from === null ? {} : { sender: { name: this.#shownName(from), workItemId: from.workItemId } }) };
+    return { ...itemView({ type: 'message', ...stored }), ...(hold === undefined ? {} : { hold }), ...(shownSender === null ? {} : { sender: shownSender }) };
   }
 
   /** A session's name on the page (`shownName`), such as `Claude s1`, or the name its parent gave a child. */
@@ -1935,6 +1942,17 @@ export class ConversationService {
         this.deps.results?.lost(message, outcome.error);
       }
 
+      // No window sent a message from a paired environment's session or from Volant Code, so the conversation says it did not arrive; Volant Code's
+      // own message, an outcome the operator decided, keeps its text, as when the session refuses it at once.
+      if (message.sender !== undefined) {
+        this.sessionNote(
+          message.sessionId,
+          'peer' in message.sender
+            ? `The message from the ${message.sender.peer.label} did not reach this session: ${outcome.error}`
+            : `${message.text.startsWith(VOLANT_LINE) ? message.text.slice(VOLANT_LINE.length).trim() : message.text} Volant Code could not tell the session: ${outcome.error}`,
+        );
+      }
+
       // Its answers reopen with the message gone, the card's picks still in its draft; the dismissals it told are told by the next one.
       this.deps.questions.notSent(message.sessionId, id);
       this.#unsent.set(`${message.sessionId} ${message.opId}`, outcome.error);
@@ -1947,6 +1965,9 @@ export class ConversationService {
 
       // A refusal may come with the session's end, as when its process exited, so the windows see the ended session before the draft comes back.
       this.#sendSessions();
+
+      // Only the operator's message goes back to a composer; another session's or Volant Code's never does.
+      giveBack &&= !fromAnotherSession(message);
 
       // A window that closed while the message was settled gets it when a window shows the session again.
       if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.deps.pageEvents.isOpen(key))) {

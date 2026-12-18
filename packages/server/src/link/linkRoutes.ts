@@ -1,12 +1,13 @@
 // The answering side of the link between environments (docs/multi-environment.md § The link between servers): another environment pairs with
 // this one, asks it to prove the pairing's secret, sends it notices, each a claim from that environment, asks it for a device's pairing code,
-// asks which devices it relayed are still on, asks it to install a plugin release it pins, and tells it the pairing ended.
+// asks which devices it relayed are still on, asks it to install a plugin release it pins, lists and messages its sessions for its own sessions,
+// and tells it the pairing ended.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { PROTOCOL, protocolFit } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkReleasePin, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesInput, LinkForgetInput, LinkPairCodeInput, LinkPairInput, LinkPluginInstallInput, LinkReleasePin, LinkSessionLine, LinkSessionListInput, LinkSessionMessageAnswer, LinkSessionMessageInput, NoticeAnswer, NoticeInput, RelayedDeviceState } from '@volant/shared/routes/linkRoutes';
 import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { Schema } from '@volant/shared/routes/schema';
 import { linkProof, otherMachine } from '../access/linkAccess.js';
@@ -57,6 +58,10 @@ export interface LinkRoutesDeps {
   paired(environment: string): void;
   /** Installs pin `release` of plugin `id` where this environment's settings.json pins it from that repository (`PluginReleases.installPin`). */
   installPlugin(id: string, release: LinkReleasePin): Promise<{ done: boolean; message: string }>;
+  /** The live sessions of project `project` here that another environment's session may message (`SessionCommands.peerList`), or why none. */
+  sessionList(project: string): { sessions: LinkSessionLine[] } | { refused: string };
+  /** Delivers a message from session `input.from` of the paired environment `peer` on `machine` (`SessionCommands.peerMessage`), or why not. */
+  sessionMessage(peer: string, machine: string, input: Omit<LinkSessionMessageInput, 'token' | 'protocol'>): LinkSessionMessageAnswer | { refused: string };
   log(line: string): void;
 }
 
@@ -81,7 +86,7 @@ export const shortName = (host: string): string => host.split('.')[0] ?? host;
 /**
  * The link routes. Each call is admitted by `linkCaller` before its body counts: through `tailscale serve`, from another machine of the
  * tailnet that Tailscale names. Pairing uses up a link code; the challenge answers only the machine a pairing was made with; the notice, the
- * pairing code, the device check and the forget take the pairing's token from that machine, and their sender is the pairing's, never the
+ * pairing code, the device check, the session list and message and the forget take the pairing's token from that machine, and their sender is the pairing's, never the
  * message's.
  */
 export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMessage, response: ServerResponse, path: string): void } {
@@ -292,6 +297,57 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     return { status: 200, body: installed };
   };
 
+  /**
+   * The pairing a session list or message comes through, once its caller names `session-message` and this environment's operator let that
+   * pairing's sessions message sessions here; or the refusal to answer.
+   */
+  const messaging = (caller: LinkCallerIdentity, token: string, protocol: Protocol): LinkPair | LinkReply => {
+    const pairing = held(token, caller);
+
+    if (!('peer' in pairing)) {
+      return pairing;
+    }
+
+    const unfit = incompatible(PROTOCOL, protocol, caller.machine) ?? (protocol.capabilities.includes('session-message') ? null : `${shortName(caller.machine)} does not message sessions on other environments. Update Volant Code on ${shortName(caller.machine)}.`);
+
+    if (unfit !== null) {
+      return refusal(409, unfit, REFUSAL.incompatible);
+    }
+
+    if (!pairing.takesMessages) {
+      const here = shortName(caller.host);
+
+      return refusal(403, `Sessions on ${shortName(pairing.machine)} may not message sessions on ${here}. Turn it on for ${shortName(pairing.machine)} in Settings › Devices on ${here}.`);
+    }
+
+    return pairing;
+  };
+
+  const sessionList = (caller: LinkCallerIdentity, input: LinkSessionListInput): LinkReply => {
+    const pairing = messaging(caller, input.token, input.protocol);
+
+    if (!('peer' in pairing)) {
+      return pairing;
+    }
+
+    const listed = deps.sessionList(input.project);
+
+    return 'refused' in listed ? refusal(409, listed.refused) : { status: 200, body: listed };
+  };
+
+  const sessionMessage = (caller: LinkCallerIdentity, input: LinkSessionMessageInput): LinkReply => {
+    const pairing = messaging(caller, input.token, input.protocol);
+
+    if (!('peer' in pairing)) {
+      return pairing;
+    }
+
+    const { token: _token, protocol: _protocol, ...message } = input;
+    const answer = deps.sessionMessage(pairing.peer, shortName(pairing.machine), message);
+
+    return 'refused' in answer ? refusal(409, answer.refused) : { status: 200, body: answer };
+  };
+
   // The other side ended the pairing: this side drops its own row, by the token and the calling machine together, and changes nothing else.
   const forget = (caller: LinkCallerIdentity, input: LinkForgetInput): LinkReply => {
     const pairing = held(input.token, caller);
@@ -308,7 +364,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
 
   return {
     answer(request, response, path) {
-      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL].find((one) => one.path === path) ?? null;
+      const route = [LINK_PAIR, LINK_CHALLENGE, LINK_NOTICE, LINK_PAIR_CODE, LINK_DEVICES, LINK_FORGET, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE].find((one) => one.path === path) ?? null;
 
       if (request.method !== 'POST' || route === null) {
         request.resume();
@@ -358,6 +414,18 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
             const input = LINK_PLUGIN_INSTALL.input.parse(body);
 
             return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : pluginInstall(caller, input.value);
+          }
+
+          if (route === LINK_SESSION_LIST) {
+            const input = LINK_SESSION_LIST.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : sessionList(caller, input.value);
+          }
+
+          if (route === LINK_SESSION_MESSAGE) {
+            const input = LINK_SESSION_MESSAGE.input.parse(body);
+
+            return 'error' in input ? refusal(400, input.error, REFUSAL.invalidInput) : sessionMessage(caller, input.value);
           }
 
           if (route === LINK_DEVICES) {

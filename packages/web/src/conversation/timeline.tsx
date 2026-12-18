@@ -101,9 +101,19 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
   );
 }
 
-/** The icon of a message from another session: the parent's, a child's result by its outcome, or another work item's session's. */
+/**
+ * Whether a message is another session's, folded as one line: its first line names a sender, and one from a paired environment's session or from
+ * Volant Code also has that sender stored, so an operator's message that starts with such a line stays the operator's.
+ */
+function fromSession(item: MessageView): boolean {
+  const parsed = parseSender(item.text);
+
+  return parsed !== null && (item.sender !== undefined || (parsed.sender.kind !== 'volant' && !(parsed.sender.kind === 'other' && parsed.sender.machine !== undefined)));
+}
+
+/** The icon of a message from another session: the parent's, a child's result by its outcome, another work item's session's, or Volant Code's. */
 function senderIcon(sender: Sender): string {
-  return sender.kind === 'parent' ? 'type-hierarchy-super' : sender.kind === 'other' ? 'inbox' : sender.outcome === 'finished' ? 'check' : sender.outcome === 'failed' ? 'close' : 'debug-stop';
+  return sender.kind === 'parent' ? 'type-hierarchy-super' : sender.kind === 'other' ? (sender.machine === undefined ? 'inbox' : 'remote') : sender.kind === 'volant' ? 'info' : sender.outcome === 'finished' ? 'check' : sender.outcome === 'failed' ? 'close' : 'debug-stop';
 }
 
 /**
@@ -116,10 +126,10 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
   const { sender, body: after } = parseSender(item.text)!;
   // Blank lines around the text show nothing.
   const body = after.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
-  const name = item.sender?.name ?? `${sender.harness} ${sender.id}`;
-  const from = item.sender;
+  const name = item.sender?.name ?? (sender.kind === 'volant' ? 'Volant Code' : `${sender.harness} ${sender.id}${sender.kind === 'other' && sender.machine !== undefined ? ` on ${sender.machine}` : ''}`);
+  const workItemId = item.sender?.workItemId;
   const sessionId = item.fromSession;
-  const openSender = from === undefined || sessionId === undefined ? null : () => actions.openSession(from.workItemId, sessionId);
+  const openSender = workItemId === undefined || sessionId === undefined ? null : () => actions.openSession(workItemId, sessionId);
   // A press on the sender in the line opens its session and leaves the line folded or open.
   const who =
     openSender === null ? (
@@ -138,7 +148,7 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
           <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
           <span class={`codicon codicon-${senderIcon(sender)} from-icon${sender.kind === 'child' ? ` ${sender.outcome}` : ''}`} aria-hidden="true"></span>
           <span class="from-who">
-            {sender.kind === 'parent' ? <>From parent {who}</> : sender.kind === 'child' ? <>{who} {sender.outcome}</> : <>From {who} · {sender.title}</>}
+            {sender.kind === 'parent' ? <>From parent {who}</> : sender.kind === 'child' ? <>{who} {sender.outcome}</> : sender.kind === 'volant' ? <>From {who}</> : <>From {who} · {sender.title}</>}
           </span>
           {gist === '' ? null : <span class="from-gist">— {gist}</span>}
           {deliveryMark(item, undefined, actions.openConsole)}
@@ -573,7 +583,7 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
     const row =
       entry.type === 'message' && note !== null ? (
         <ContinuedRows key={entry.item.id} item={entry.item} note={note} continued={state.continued} stamped={shown} details={state.messageTimes} />
-      ) : entry.type === 'message' && parseSender(entry.item.text) !== null ? (
+      ) : entry.type === 'message' && fromSession(entry.item) ? (
         <KeptSessionMessage key={entry.item.id} item={entry.item} open={open.has(`from:${entry.item.id}`)} stamped={shown} />
       ) : entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />

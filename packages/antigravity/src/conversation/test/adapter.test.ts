@@ -336,6 +336,44 @@ describe('AgyConversationAdapter', () => {
     expect(t.messages.at(-1)).toEqual({ nativeId: `${CONVERSATION}:21`, text: pointer, clientId: 'm9' });
   });
 
+  it.each([
+    ["a paired environment's session", { peer: { environment: 'env-laptop', session: 's-9', label: 'Codex session s-9 on laptop · Port' } }],
+    ['Volant Code', { server: true as const }],
+  ])('types the file line for a message from %s, and settles one a stopped server left by that line', async (_from, sender) => {
+    const t = adapter();
+    const idle = readFileSync(join(FIXTURES, 'screen-idle.txt'), 'utf8').trimEnd().split('\n').join('\r\n');
+    const ports = (t.subject as unknown as { ports: ConversationPorts }).ports as unknown as Record<string, unknown>;
+    const written: string[] = [];
+    const text = '[from Codex session s-9 on laptop · Port]\nRun the Linux tests.';
+    const pointer = (id: string) => pointerLine(`${t.folder.replaceAll('\\', '/')}/${id}.md`);
+    const step = (index: number, id: string, at: string) => `${JSON.stringify({ step_index: index, source: 'USER_EXPLICIT', type: 'USER_INPUT', status: 'DONE', created_at: at, content: `<USER_REQUEST>\n${pointer(id)}\n</USER_REQUEST>` })}\n`;
+
+    ports['screen'] = async () => ({ data: idle, cols: 120, rows: 40, rev: 1, keyAt: null });
+    ports['input'] = {
+      write: async (_id: string, data: string) => {
+        written.push(data);
+        if (data === '\r') writeFileSync(t.path, step(21, 'm9', '2026-12-15T02:04:41Z'), { flag: 'a' });
+        return { rev: 2 };
+      },
+    };
+
+    const outcome = await new Promise<DeliveryOutcome>((resolve) => t.subject.send(session(), { id: 'm9', sender } as ConversationMessage, text, resolve, { check: () => null, reserve: async () => ({ current: () => true, release: () => {} }), fromSession: true }));
+
+    await t.subject.poll([session()]);
+    expect(outcome).toEqual({ delivery: 'sent' });
+    expect(readFileSync(join(t.folder, 'm9.md'), 'utf8')).toBe(text);
+    expect(written).toEqual([`\u001b[200~${pointer('m9')}\u001b[201~`, '\r']);
+
+    // A stopped server left m10 being typed; its step shows the file line, so it was sent.
+    writeFileSync(t.path, step(22, 'm10', '2026-12-15T02:05:40Z'), { flag: 'a' });
+
+    const outcomes: DeliveryOutcome[] = [];
+
+    t.subject.resolve({ id: 'm10', sessionId: 's1', at: Date.parse('2026-12-15T02:05:00Z'), pastedAt: Date.parse('2026-12-15T02:05:30Z'), text, sender } as ConversationMessage, text, (one) => outcomes.push(one), { check: () => null, reserve: async () => ({ refused: 'unused' }) });
+    expect(outcomes).toEqual([{ delivery: 'sent' }]);
+    t.subject.close();
+  });
+
   it('settles a message a stopped server left from its step, published as that message, else as uncertain without typing it again', () => {
     const t = adapter();
     const outcomes: DeliveryOutcome[] = [];

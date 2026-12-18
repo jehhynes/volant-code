@@ -45,6 +45,19 @@ export interface ConversationMessage {
   answers?: MessageAnswer[] | null;
   /** The session that sent it, as a parent to its child; left out for the operator's and the terminal's, and once the sender is deleted. */
   fromSession?: string;
+  /** Its sender when that is neither the operator nor a session of this environment; never with `fromSession`. */
+  sender?: MessageSender;
+}
+
+/**
+ * A sender other than the operator or a session of this environment: a session on a paired environment, by that environment's ID, its session
+ * ID and the label it is shown by, such as `Claude session s1 on desktop · Fix the login`, which stays though the pairing ends; or Volant Code.
+ */
+export type MessageSender = { peer: { environment: string; session: string; label: string } } | { server: true };
+
+/** Whether the message came from a session, of this environment or a paired one, or from Volant Code, rather than from the operator. */
+export function fromAnotherSession(message: Pick<ConversationMessage, 'fromSession' | 'sender'>): boolean {
+  return message.fromSession !== undefined || message.sender !== undefined;
 }
 
 /** A question a message answered: the reply that asked it and its slug, the letters and Other text, how it was given, and a dismissal. */

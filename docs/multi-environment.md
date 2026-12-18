@@ -44,7 +44,7 @@ Separating projects is for order, not security: one environment and one store ma
 | Project | A group of sources, repositories, playbooks and schedules, identified by its key in the settings file, such as `acme-storefront`, and shown by its name, such as "ACME Storefront". Every ticket and work item belongs to one project. The same key in two environments' settings files is the same project. |
 | Managing environment | The one environment that polls a project's sources for new work, triages its tickets, runs its schedules and starts its work automatically. The project's settings name it. |
 | Ticket lookup | A source's read of one ticket, which says of it what a poll would: whether it is in the assigned state, for which assignment, and its blockers. |
-| Notice | The one message a server sends another: that the sending environment handles a ticket's current assignment. |
+| Notice | The record a server sends the managing environment: that the sending environment handles a ticket's current assignment. |
 
 ## Design
 
@@ -55,7 +55,7 @@ Every environment runs the whole server as it is today: one server per Volant Co
 Two things connect environments, and no others:
 
 - **The page** reaches each environment directly, routes each request to the one that holds the work item, and merges their lists. It carries no fact from one server to another and starts nothing the operator did not ask for.
-- **Servers** exchange the [notice](#the-link-between-servers), the end of their pairing, and for [auto pairing](#auto-pairing) a device's pairing code and whether a device is still on.
+- **Servers** exchange the [notice](#the-link-between-servers), the end of their pairing, for [auto pairing](#auto-pairing) a device's pairing code and whether a device is still on, and [a session's message](#session-messages) and the list of sessions it may message.
 
 ### Projects
 
@@ -123,7 +123,7 @@ An ad-hoc prompt and a standalone session, both made in New session, run in the 
 
 ### The link between servers
 
-Servers exchange only what the design cannot do without: the notice, the end of a pairing, the two requests of [auto pairing](#auto-pairing), and a plugin release install the operator asked for.
+Servers exchange only what the design cannot do without: the notice, the end of a pairing, the two requests of [auto pairing](#auto-pairing), a plugin release install the operator asked for, and a session's message to a session on the other environment with the list of sessions it may message ([Session messages](#session-messages)).
 
 - **The notice is a claim from another environment.** A claim holds another ticket's current assignment, so that no duplicate work is made for it, as a session's `claim` report did before it was removed (operator decision 2026-12-14). The notice is such a claim, sent by an environment, with the same effects and refusals.
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there.
@@ -135,11 +135,21 @@ Servers exchange only what the design cannot do without: the notice, the end of 
 - **A record, not a command.** No environment starts, stops or changes anything in another through the link, with two exceptions: Forget ends the pairing on both sides, and a plugin update with "Also update my other environments" checked (operator decision 2026-12-15) asks each paired environment to install the same release pin (`/v1/link/plugin-install`). The asked environment installs it only where its own settings.json pins that plugin from the same repository, by GitHub's repository ID, it runs the release rather than a development folder, and the tag's commit and the zip's SHA-256 are the ones named; it then installs it as its own Update here would, and answers what happened. Nothing is queued or retried.
 - **Not a lock.** The sender starts its work without waiting for the notice to arrive. While the managing environment is unreachable, or its answer is lost, the sender keeps the notice and sends it again with the same request ID.
 - **Pairing.** Two environments pair once, for both directions and every project they share: the operator takes a code from one environment's own page (Settings › Devices › Pair an environment…) and enters it with that environment's address on the other's own page, or in a project's Managing environment row or Join row, which also names the environment expected. Both steps need the operator at that computer, and both need tailscale serve. The exchange is one round trip: the side that enters the code sends the token the other will present to it; the other uses up the code only once the expected environment, if named, is its own, binds the pairing to the calling machine, and answers the token it will take and the pairing's secret. Each side keeps one row per paired environment (`linkPairs`): the other's ID and machine, the token it presents there, the SHA-256 of the token it takes, and the secret; it lists the row in Devices and forgets it there. The side that gave the code tells its own pages (`environment-paired`, as `device-paired` for a device), so the page that shows the code closes it and lists the pairing. A call from the paired environment on another machine is refused with 403, "Paired with <ID> on <machine>, not <caller>. Forget and pair again.", never as revoked. A side drops its row on a 401 revoked only from `https://<machine>`, while the row still holds the token sent, and only for a token sent after the proof held or for the challenge itself. An older build, without `pair-both`, is refused either way: "<machine> runs an older Volant Code. Update Volant Code on <machine>."
-- **What the pairing allows.** Each side's token is accepted, only from the other side's machine, for the notice, the end of the pairing, the device check, a plugin release install, and, while the side asked has `web.autoPair` on, a device's pairing code ([Auto pairing](#auto-pairing)): it reads nothing and reaches no other route. A request still passes the checks of any remote request, an allowed host and an allowed Tailscale login. A side always dials the other at `https://<its machine>`, with redirects refused, and sends its token only after the other proves it holds the pairing's secret there, not merely its ID, which settings files show.
+- **What the pairing allows.** Each side's token is accepted, only from the other side's machine, for the notice, the end of the pairing, the device check, a plugin release install, while the side asked has `web.autoPair` on a device's pairing code ([Auto pairing](#auto-pairing)), and while it lets that pairing's sessions message its own, a session's message and the session list ([Session messages](#session-messages)): the session list is the one read it reaches, and it reaches no other route. A request still passes the checks of any remote request, an allowed host and an allowed Tailscale login. A side always dials the other at `https://<its machine>`, with redirects refused, and sends its token only after the other proves it holds the pairing's secret there, not merely its ID, which settings files show.
 - **Forget** on either side proves the pairing to the other, tells it the pairing ended (`/v1/link/forget`, with the token), and drops its own row whether or not the other answered. A side that was not told learns it at its next call or challenge, which is refused as revoked, and drops its own row then.
 - **An environment not yet paired** with a project's managing environment shows that on its page and still runs the work the operator starts there; its notices wait for the pairing.
 
 A later need is added here only as another record that an environment writes or reads, never as an instruction from one server to another.
+
+### Session messages
+
+A session can list the sessions of its project on a paired environment and message one of them, as it messages a session of another work item on its own environment. The message is the third record that crosses the link: the receiving environment accepts or refuses it by its own rules, as the managing environment does a notice.
+
+- **The receiving side opts in.** Settings › Devices shows, on each paired environment, the switch "Sessions on <machine> can message sessions here", off by default. It is kept on the pairing (`linkPairs.takesMessages`), set off by a new pairing and dropped by Forget. Off, `/v1/link/session-list` and `/v1/link/session-message` are refused with that switch named.
+- **The list** (`/v1/link/session-list`) answers the current session of each work item of the named project that is not done and has started, never a child, with its harness, state and title. It is the one read a pairing token reaches.
+- **The message** (`/v1/link/session-message`) names the sending session, its harness, its work item's title, the project and the target. The target must be in that project and take a message as from another work item's session here: not a child, its work item's current session, the work item not done, the session started and its harness ready. It goes on the message path under `[from <harness> session <id> on <machine> · <title>]`, counts as a session's message and never the operator's, so the page folds it as one line, "From Codex s-9 on laptop · <title>" with the remote mark and nothing here to open, and the receiving work item's History records it. The receiver answers `sent` or `queued` with the target's title, or why not. Nothing is queued or retried.
+- **A reply needs no approval.** Once the receiving session's harness takes such a message, or its transcript holds it, that session may message the sending session back (`messageReplies`); a queued or taken-back message does not count.
+- **Both sides name `session-message`** in their protocol; an older build is refused, naming the machine to update.
 
 ### Auto pairing
 

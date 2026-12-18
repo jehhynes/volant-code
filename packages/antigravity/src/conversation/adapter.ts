@@ -1,6 +1,7 @@
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
+import { fromAnotherSession } from '@volant/domain/conversation/conversation';
 import type {
   ConversationAdapter,
   ConversationPorts,
@@ -470,8 +471,8 @@ export class AgyConversationAdapter implements ConversationAdapter {
   }
 
   /** What is typed for the message: its text, or for a message from another session the line naming the file that holds it. */
-  #typedText(message: Pick<ConversationMessage, 'id' | 'fromSession'>, text: string): string {
-    return message.fromSession === undefined ? text : pointerLine(join(this.deps.messages, `${message.id}.md`).replaceAll('\\', '/'));
+  #typedText(message: Pick<ConversationMessage, 'id' | 'fromSession' | 'sender'>, text: string): string {
+    return !fromAnotherSession(message) ? text : pointerLine(join(this.deps.messages, `${message.id}.md`).replaceAll('\\', '/'));
   }
 
   send(session: Session, message: ConversationMessage, full: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {

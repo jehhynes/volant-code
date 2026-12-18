@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { NOW } from '../../test/viewFixtures.js';
-import { FakeHeld, useTempDir, setupSend, settled } from './conversationFixtures.js';
+import { FakeHeld, useTempDir, setupSend, settled, pageOn } from './conversationFixtures.js';
 import { ChildResults } from '../childResults.js';
 import { sendVia } from './sessionRouteCalls.js';
+import { settleDelivery } from '../conversationLog.js';
+import type { MessageSender } from '@volant/domain/conversation/conversation';
 
 useTempDir();
 
@@ -128,5 +130,82 @@ describe("a page's reply in a child session", { timeout: 20_000 }, () => {
     expect(sent).toMatchObject({ status: 200, body: { message: { sessionId: 'c1', text: 'Look at the tests too.' } } });
     await settled(() => expect(store.conversations.messageByOpId('c1', 'r-1')?.delivery).toBe('sent'));
     expect(store.sessions.sessionsFor(2).at(-1)?.id).toBe('s2');
+  });
+});
+
+describe("a message from a paired environment's session or from Volant Code", { timeout: 20_000 }, () => {
+  const PEER: MessageSender = { peer: { environment: 'env-laptop', session: 's-9', label: 'Codex s-9 on laptop' } };
+  const TEXT = '[from Codex session s-9 on laptop · Port the importer]\nRun the Linux tests.';
+
+  it("is stored with its sender, labelled by it, typed as a session's message and never counted as the operator's", async () => {
+    const added: string[] = [];
+    const { service, store, open } = setupSend(undefined, { messageAdded: (_workItemId, text) => void added.push(text) });
+    const { frames } = open(2);
+
+    expect(service.sessionMessage(PEER, 's2', TEXT)).toEqual({ queued: true, id: 'm-2' });
+    expect(service.sessionMessage({ server: true }, 's2', '[from Volant Code]\nYour message was sent.')).toMatchObject({ queued: true });
+    await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ sender: PEER, text: TEXT, delivery: 'sent', answers: [] }));
+    expect(store.conversations.message('m-2')).not.toHaveProperty('fromSession');
+    await settled(() =>
+      expect(frames.filter((frame) => frame.type === 'message').map((frame) => (frame as unknown as { message: { sender?: { name: string } } }).message.sender)).toEqual(
+        expect.arrayContaining([{ name: 'Codex s-9 on laptop' }, { name: 'Volant Code' }]),
+      ),
+    );
+    expect(added).toEqual([]);
+  });
+
+  it('is noted in the conversation and goes back to no composer when it does not reach the session', async () => {
+    const held = new FakeHeld();
+    const { service, store, open } = setupSend(held);
+    const { frames } = open(2);
+
+    held.refuse = 'Session ended.';
+    service.sessionMessage(PEER, 's2', TEXT);
+    await settled(() => expect(store.conversations.message('m-2')).toBeNull());
+    await settled(() => expect(store.conversations.conversation('s2', null, 50).items.some((item) => item.type === 'reply' && item.kind === 'note' && item.opening === 'The message from the Codex s-9 on laptop did not reach this session: Session ended.')).toBe(true));
+    expect(frames.filter((frame) => frame.type === 'message' && frame['giveBack'] === true)).toEqual([]);
+  });
+
+  it('is not given back to a composer when a restarted server settles it unsent, as the operator\'s is', async () => {
+    const { store, make, scopes, view } = setupSend();
+    const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: null, launch: 'launch-1' };
+
+    store.conversations.addMessage({ ...typed, id: 'm-peer', text: TEXT, opId: 'op-p', sender: PEER });
+    store.conversations.addMessage({ ...typed, id: 'm-mine', text: 'never pasted', opId: 'op-m' });
+
+    const next = make();
+    const frames: Array<{ type: string; [field: string]: unknown }> = [];
+
+    next.pageEvents.open(pageOn(scopes, view.view, 2), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
+    await settled(() => expect([store.conversations.message('m-peer'), store.conversations.message('m-mine')]).toEqual([null, null]));
+    next.service.stop();
+    expect(frames.filter((frame) => frame.type === 'message' && frame['giveBack'] === true).map((frame) => (frame['message'] as { id: string }).id)).toEqual(['m-mine']);
+  });
+});
+
+describe("a paired environment's session's message received", () => {
+  it('lets the receiving session reply only once its harness took it or its transcript holds it, kept though the message is pruned', () => {
+    const { store } = setupSend();
+    const peer: MessageSender = { peer: { environment: 'env-laptop', session: 's-9', label: 'Codex s-9 on laptop' } };
+    const base = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, text: 'Hi', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, sender: peer };
+
+    store.conversations.addMessage({ ...base, id: 'm-q', opId: 'op-q' });
+    // Queued in the transcript, or counted sent by the server's send: not yet received.
+    settleDelivery(store.conversations, 's2', ['m-q'], { kind: 'queued' });
+    settleDelivery(store.conversations, 's2', ['m-q'], { kind: 'sent' });
+    expect(store.conversations.mayReply('s2', 'env-laptop', 's-9')).toBe(false);
+    // The harness took it, though its delivery already reads sent.
+    settleDelivery(store.conversations, 's2', ['m-q'], { kind: 'accepted' });
+    expect(store.conversations.mayReply('s2', 'env-laptop', 's-9')).toBe(true);
+    // Only that session, from only that peer session.
+    expect([store.conversations.mayReply('s3', 'env-laptop', 's-9'), store.conversations.mayReply('s2', 'env-laptop', 's-8'), store.conversations.mayReply('s2', 'env-desk', 's-9')]).toEqual([false, false, false]);
+    store.conversations.deleteMessage('m-q');
+    expect(store.conversations.mayReply('s2', 'env-laptop', 's-9')).toBe(true);
+
+    // A transcript line confirms another; an operator's or a local session's message grants nothing.
+    store.conversations.addMessage({ ...base, id: 'm-t', opId: 'op-t', sender: { peer: { ...peer.peer, session: 's-7' } } });
+    store.conversations.addMessage({ ...base, id: 'm-o', opId: 'op-o', sender: undefined as never });
+    settleDelivery(store.conversations, 's2', ['m-t', 'm-o'], { kind: 'transcript', at: NOW + 1, transcriptUuid: 'u1' });
+    expect(store.conversations.mayReply('s2', 'env-laptop', 's-7')).toBe(true);
   });
 });

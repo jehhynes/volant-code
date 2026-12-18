@@ -1,7 +1,8 @@
 /**
  * The line that starts a message one session sends another, naming its sender so the agent does not take it for the operator's:
  * `[from parent Claude session s1]` to a child, `[from child Codex session c1] finished:` with a child's result, and
- * `[from Claude session s1 · <work item title>]` between work items. The server writes it and the page reads it back (`parseSender`).
+ * `[from Claude session s1 · <work item title>]` between work items, `[from Claude session s1 on laptop · <work item title>]` from a paired
+ * environment's session, and `[from Volant Code]` from Volant Code itself. The server writes it and the page reads it back (`parseSender`).
  */
 
 /** How a child's result ended, as its line says it. */
@@ -11,7 +12,8 @@ export type SenderOutcome = 'finished' | 'failed' | 'stopped';
 export type Sender =
   | { kind: 'parent'; harness: string; id: string }
   | { kind: 'child'; harness: string; id: string; outcome: SenderOutcome }
-  | { kind: 'other'; harness: string; id: string; title: string };
+  | { kind: 'other'; harness: string; id: string; title: string; machine?: string }
+  | { kind: 'volant' };
 
 /** The line naming a parent to its child. */
 export function parentLine(harness: string, id: string): string {
@@ -23,14 +25,18 @@ export function childLine(harness: string, id: string): string {
   return `[from child ${harness} session ${id}]`;
 }
 
-/** The line naming a session of another work item, with that work item's title. */
-export function otherLine(harness: string, id: string, title: string): string {
-  return `[from ${harness} session ${id} · ${title}]`;
+/** The line naming a session of another work item, with that work item's title; with `machine`, a session of the paired environment there. */
+export function otherLine(harness: string, id: string, title: string, machine?: string): string {
+  // The line is one line, so a title's line breaks, Unicode's line and paragraph separators included, become spaces.
+  return `[from ${harness} session ${id}${machine === undefined ? '' : ` on ${machine}`} · ${title.replace(/\s*[\r\n\u0085\u2028\u2029]+\s*/g, ' ')}]`;
 }
+
+/** The line naming Volant Code, which tells a session what became of its message to a paired environment. */
+export const VOLANT_LINE = '[from Volant Code]';
 
 const PARENT = /^\[from parent (.+?) session (\S+)\]$/;
 const CHILD = /^\[from child (.+?) session (\S+)\] (finished:|failed: |stopped|)(.*)$/;
-const OTHER = /^\[from (?!parent |child )(.+?) session (\S+) · (.*)\]$/;
+const OTHER = /^\[from (?!parent |child )(.+?) session (\S+)(?: on (\S+))? · (.*)\]$/;
 
 /**
  * The sender a message's first line names, and the text after that line: a child's result's text, its failure's cause, or why it stopped, as
@@ -57,9 +63,13 @@ export function parseSender(text: string): { sender: Sender; body: string } | nu
     return { sender: { kind: 'child', harness, id, outcome }, body };
   }
 
+  if (first === VOLANT_LINE) {
+    return { sender: { kind: 'volant' }, body: rest };
+  }
+
   const other = OTHER.exec(first);
 
-  return other === null ? null : { sender: { kind: 'other', harness: other[1]!, id: other[2]!, title: other[3]! }, body: rest };
+  return other === null ? null : { sender: { kind: 'other', harness: other[1]!, id: other[2]!, title: other[4]!, ...(other[3] === undefined ? {} : { machine: other[3] }) }, body: rest };
 }
 
 /** A session's name on the page: the name its parent gave a child, else its harness's label and short ID, such as `Codex c1`. */

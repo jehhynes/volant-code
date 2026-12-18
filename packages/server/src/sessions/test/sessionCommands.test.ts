@@ -7,6 +7,7 @@ import type { FlowEvent } from '../../flow/flow.js';
 import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 import { SessionCommands } from '../sessionCommands.js';
+import type { MessageSender } from '@volant/domain/conversation/conversation';
 
 const stores: Store[] = [];
 
@@ -47,7 +48,7 @@ function commanding() {
 
   const sent: FlowEvent[] = [];
   const notes: Array<[string, string]> = [];
-  const messages: Array<[string, string, string]> = [];
+  const messages: Array<[string | MessageSender, string, string]> = [];
   const unready = new Map<string, string>();
   const opened: Array<[string, string, string | null]> = [];
   const stopped: string[] = [];
@@ -277,5 +278,60 @@ describe("a child's stage in list", () => {
 
     store.conversations.setState({ id: 'st1', sessionId: 'c1', workItemId: 1, replyId: null, at: 5, headline: 'Reviewing the diff' });
     expect((await commands.list(caller('s1'))) as { lines: string[] }).toMatchObject({ lines: expect.arrayContaining(['c1 · Codex · idle · your child session: Reviewing the diff']) });
+  });
+});
+
+describe('SessionCommands.peerList', () => {
+  it("lists the open work items' current sessions of the named project for a paired environment's session, without children or another project's", () => {
+    const { store, commands } = commanding();
+    const other = store.work.insertTicket({ project: 'q', source: 'adhoc', sourceKey: 'other', ref: '#other', sourceId: null, title: 'Other', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = store.work.insertWorkItem({ ticketId: other.id, status: 'running', createdAt: 1 } as never);
+
+    store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's4', workItemId: item.id, shortId: 'short-s4', currentAt: undefined as never, currents: undefined as never });
+
+    expect(commands.peerList('p')).toEqual({
+      sessions: [
+        { id: 's2', harness: 'Codex', state: 'running', title: 'Review the plan' },
+        { id: 's1', harness: 'Claude', state: 'running', title: 'Fix the login bug' },
+      ],
+    });
+    expect(commands.peerList('q')).toEqual({ sessions: [{ id: 's4', harness: 'Claude', state: 'running', title: 'Other' }] });
+    expect(commands.peerList('r')).toEqual({ sessions: [] });
+  });
+});
+
+describe('SessionCommands.peerMessage', () => {
+  const FROM = { session: 's-9', harness: 'Codex', title: 'Port the importer' };
+
+  it("delivers under a line naming the sender and its machine, as that peer session's message, redacted, and records it in the receiving work item's History", () => {
+    const { commands, messages, sent } = commanding();
+
+    expect(commands.peerMessage('env-laptop', 'laptop', { project: 'p', from: FROM, target: 'short-s2', text: `Run it with vsc_${'A'.repeat(43)}.` })).toEqual({ outcome: 'queued', title: 'Review the plan' });
+
+    const label = 'Codex s-9 on laptop';
+
+    expect(messages).toEqual([[{ peer: { environment: 'env-laptop', session: 's-9', label } }, 's2', '[from Codex session s-9 on laptop · Port the importer]\nRun it with vsc_[redacted].']]);
+    expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's2', sent: false, other: 'Codex session s-9 on laptop', title: 'Port the importer' }]);
+  });
+
+  it("refuses an unknown session, a child, one that is not current, a done work item's, another project's, a starting one and one whose harness is not ready", () => {
+    const { store, commands, messages, unready } = commanding();
+    const send = (target: string, project = 'p') => commands.peerMessage('env-laptop', 'laptop', { project, from: FROM, target, text: 'Hi.' });
+
+    expect(send('s9')).toEqual({ refused: 'This environment has no session s9 in project p.' });
+    expect(send('c1')).toEqual({ refused: 'c1 is a child session; only its parent can message it.' });
+    expect(send('s3')).toEqual({ refused: expect.stringMatching(/^s3's work item is done/) });
+    expect(send('s1', 'q')).toEqual({ refused: 'This environment has no session s1 in project q.' });
+
+    store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's5', shortId: 'short-s5', state: 'starting', currentAt: undefined as never, currents: undefined as never });
+    expect(send('s1')).toEqual({ refused: 's1 is not current; its work item\'s current session is s5.' });
+    expect(send('s5')).toEqual({ refused: 's5 is still starting; send again once `list` shows it running.' });
+
+    // From another project, a child, a replaced session and a done work item's say nothing of the session.
+    for (const target of ['c1', 's1', 's3', 'short-s1']) expect(send(target, 'q')).toEqual({ refused: `This environment has no session ${target} in project q.` });
+
+    unready.set('codex', 'Codex is signed out.');
+    expect(send('s2')).toEqual({ refused: 'Codex is signed out.' });
+    expect(messages).toEqual([]);
   });
 });

@@ -22,7 +22,7 @@ import { NO_LINKS, pairedWith } from './pages/links.js';
 import type { PluginAddAction, PluginInstallAction, PluginRepositoryAddAction } from './pages/plugins.js';
 import { hasPluginPage, installedOf, listings } from './pages/plugins.js';
 import { THEME_SCHEME_FIELDS, type ThemeDialog, type ThemeDialogAction, type ThemeImport } from './pages/theme.js';
-import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CODE, LINK_FORGET_ENVIRONMENT, LINK_PAIR_AT, LINK_TAKE_MESSAGES, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkCode } from '@volant/shared/routes/linkRoutes';
 import { applyPlaybookField, setPlaybook, withPlaybook, withPlaybookChoice } from './pages/playbooks.js';
 import { managedHere, managerOf, type ProjectJoin } from './pages/projects.js';
@@ -1920,6 +1920,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps, layers?: Pick<La
     },
     reloadLinks: () => void links(),
     forgetEnvironment: (environment) => void links(() => call(deps.post, LINK_FORGET_ENVIRONMENT, { environment })),
+    takeMessages: (environment, on) => void links(() => call(deps.post, LINK_TAKE_MESSAGES, { environment, on })),
     // A relayed device pairs here again through its environment while auto pairing is on, so its sign-out asks first.
     signOut: (id) => {
       const device = view.remote.devices?.find((one) => one.id === id);

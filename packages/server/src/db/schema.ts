@@ -307,6 +307,21 @@ export const MIGRATIONS: readonly string[] = [
   'ALTER TABLE sessions ADD COLUMN permissionMode TEXT;',
   // 144: the name a parent gave its child session.
   'ALTER TABLE sessions ADD COLUMN name TEXT;',
+  // 145: whether the paired environment's sessions may list and message this environment's sessions; off until the operator turns it on.
+  'ALTER TABLE linkPairs ADD COLUMN takesMessages INTEGER NOT NULL DEFAULT 0;',
+  // 146: a message's sender when that is a paired environment's session or Volant Code, as JSON. A message has at most one sender; an added
+  // column's CHECK cannot name another column, so a trigger refuses a message with both.
+  `ALTER TABLE messages ADD COLUMN sender TEXT;
+  CREATE TRIGGER messagesOneSender BEFORE INSERT ON messages WHEN NEW.sender IS NOT NULL AND NEW.fromSession IS NOT NULL
+    BEGIN SELECT RAISE(ABORT, 'A message has one sender.'); END;`,
+  // 147: the paired environments' sessions each session received a message from, which it may message back without the operator's approval.
+  `CREATE TABLE messageReplies (
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    peerSession TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (sessionId, environment, peerSession)
+  );`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -590,11 +605,14 @@ export const SCHEMA = `
     pastedAt INTEGER,
     launch TEXT,
     answers TEXT,
-    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL
+    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+    sender TEXT
   );
   CREATE INDEX messagesBySession ON messages (sessionId, at);
   CREATE INDEX messagesByOrd ON messages (ord);
   CREATE INDEX messagesByOpId ON messages (opId);
+  CREATE TRIGGER messagesOneSender BEFORE INSERT ON messages WHEN NEW.sender IS NOT NULL AND NEW.fromSession IS NOT NULL
+    BEGIN SELECT RAISE(ABORT, 'A message has one sender.'); END;
 
   CREATE TABLE replies (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -766,8 +784,17 @@ export const SCHEMA = `
     secret TEXT NOT NULL,
     pairedAt INTEGER NOT NULL,
     usedAt INTEGER NOT NULL,
+    takesMessages INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (self, peer),
     UNIQUE (self, tokenHash)
+  );
+
+  CREATE TABLE messageReplies (
+    sessionId TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    peerSession TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (sessionId, environment, peerSession)
   );
 
   CREATE TABLE linkNotices (

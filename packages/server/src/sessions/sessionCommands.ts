@@ -7,6 +7,8 @@ import { otherLine, parentLine } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
 import type { ChildStart, SessionCaller, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
+import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
+import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
@@ -38,8 +40,8 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   harnessRefusal(harness: string): string | null;
   /** The headline of the session's latest state, as its `stage` report or a reply set it; null with none. */
   stage(sessionId: string): string | null;
-  /** Sends `text` from session `from` to session `to` on the operator's message path (`ConversationService.sessionMessage`). */
-  message(from: string, to: string, text: string): { queued: boolean; id: string } | { refused: string };
+  /** Sends `text` from session `from`, or a paired environment's session, to session `to` on the operator's message path (`ConversationService.sessionMessage`). */
+  message(from: string | MessageSender, to: string, text: string): { queued: boolean; id: string } | { refused: string };
   /** The parent's start (`messageId` null) or message opened or joined its child's result (`ChildResults.opened`). */
   opened(childId: string, parentId: string, messageId: string | null): void;
   /** The parent stopped its child: its open result ends with nothing pushed (`ChildResults.stoppedByParent`). */
@@ -243,6 +245,11 @@ export class SessionCommands {
       return { refused: 'A session cannot message itself.' };
     }
 
+    return this.#messageable(target);
+  }
+
+  /** The session, when another work item's session may message it: not a child, its work item's current session, and that work item not done; or why not. */
+  #messageable(target: Session): Session | { refused: string } {
     if (target.kind === 'child') {
       return { refused: `${target.id} is a child session; only its parent can message it.` };
     }
@@ -254,6 +261,65 @@ export class SessionCommands {
     }
 
     return itemRefusal(this.deps.work.workItem(target.workItemId)!) === null ? target : { refused: `${target.id}'s work item is done, or Volant Code is triaging, queueing or setting it up.` };
+  }
+
+  /**
+   * The sessions of project `project` a paired environment's session may message, as `list` reads them: each work item's current session that is
+   * not done and started; never a child.
+   */
+  peerList(project: string): { sessions: LinkSessionLine[] } {
+    const { sessions, work } = this.deps;
+    const listed = work
+      .workItems(Number.MAX_SAFE_INTEGER)
+      .filter((item) => item.status !== 'done' && work.ticket(item.ticketId)?.project === project)
+      .flatMap((item) => {
+        const session = sessions.sessionsFor(item.id).at(-1);
+
+        return session === undefined || session.shortId === null ? [] : [{ id: session.id, harness: this.deps.harnessLabel(session.harness), state: this.#state(session), title: shownTitle(item, work.ticket(item.ticketId)!) }];
+      });
+
+    return { sessions: listed };
+  }
+
+  /**
+   * A message from session `input.from` of the paired environment `peer` on `machine` to session `input.target` here, which must be in project
+   * `input.project` and take a message from another work item's session. It goes on the message path under the line that names the sender with its
+   * machine, and the receiving work item's History records it.
+   */
+  peerMessage(peer: string, machine: string, input: Omit<LinkSessionMessageInput, 'token' | 'protocol'>): LinkSessionMessageAnswer | { refused: string } {
+    const found = this.deps.sessions.session(input.target) ?? this.deps.sessions.sessionByShortId(input.target);
+
+    // Nothing is said of a session outside the sender's project, not even that it exists.
+    if (found === null || this.deps.work.ticket(this.deps.work.workItem(found.workItemId)!.ticketId)?.project !== input.project) {
+      return { refused: `This environment has no session ${input.target} in project ${input.project}.` };
+    }
+
+    const target = this.#messageable(found);
+
+    if ('refused' in target) {
+      return target;
+    }
+
+    if (target.state === 'starting') {
+      return { refused: `${target.id} is still starting; send again once \`list\` shows it running.` };
+    }
+
+    const unready = this.deps.harnessRefusal(target.harness);
+
+    if (unready !== null) {
+      return { refused: unready };
+    }
+
+    const other = `${input.from.harness} session ${input.from.session} on ${machine}`;
+    const label = `${input.from.harness} ${input.from.session} on ${machine}`;
+    const sent = this.deps.message({ peer: { environment: peer, session: input.from.session, label } }, target.id, `${otherLine(input.from.harness, input.from.session, input.from.title, machine)}\n${redactCredentials(input.text)}`);
+
+    if ('refused' in sent) {
+      return sent;
+    }
+
+    this.deps.send({ type: 'session-messaged', sessionId: target.id, sent: false, other, title: input.from.title });
+    return { outcome: sent.queued ? 'queued' : 'sent', title: this.#title(target) };
   }
 
   /** The title of the session's work item, as the page shows it. */
@@ -303,7 +369,11 @@ export class SessionCommands {
   }
 
   #line(session: Session, title: string, mark: string): string {
-    return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${waitsOnCard(session) ? 'asking the operator' : session.state} · ${title}${mark}`;
+    return `${session.id} · ${this.deps.harnessLabel(session.harness)} · ${this.#state(session)} · ${title}${mark}`;
+  }
+
+  #state(session: Session): string {
+    return waitsOnCard(session) ? 'asking the operator' : session.state;
   }
 
   /** Why `caller` may not run `verb`: an unknown session, its credential, or its place among its work item's sessions (`callerRefusal`). */

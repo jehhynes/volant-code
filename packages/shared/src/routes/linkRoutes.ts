@@ -1,6 +1,6 @@
 // The link between environments (docs/multi-environment.md § The link between servers): the routes either side of a pairing calls on the other through
 // `tailscale serve`, and the page's local-only commands that pair environments, list the pairings and end them.
-import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
 import { protocolSchema } from './pageRoutes.js';
 import type { Protocol } from './pageRoutes.js';
@@ -236,8 +236,69 @@ export const LINK_FORGET = {
   timeoutMs: LINK_TIMEOUT_MS,
 } satisfies Route<LinkForgetInput, { forgotten: boolean }, 'POST'>;
 
+/** `POST /v1/link/session-list`: the paired environment asks for the live sessions of project `project` here that its sessions may message. */
+export interface LinkSessionListInput {
+  token: string;
+  project: string;
+  protocol: Protocol;
+}
+
+/** A session another environment's session may message: its ID, its harness and state as the page names them, and its work item's title. */
+export interface LinkSessionLine {
+  id: string;
+  harness: string;
+  state: string;
+  title: string;
+}
+
+export const LINK_SESSION_LIST = {
+  method: 'POST',
+  path: '/v1/link/session-list',
+  input: objectOf<LinkSessionListInput>({ token: hex64, project: textOf(100), protocol: protocolSchema }),
+  response: objectOf<{ sessions: LinkSessionLine[] }>({ sessions: arrayOf(objectOf<LinkSessionLine>({ id: stringSchema, harness: stringSchema, state: stringSchema, title: stringSchema })) }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkSessionListInput, { sessions: LinkSessionLine[] }, 'POST'>;
+
+/**
+ * `POST /v1/link/session-message`: session `from` of the paired environment, of the work item titled `from.title` in project `project`, sends
+ * session `target` here a message.
+ */
+export interface LinkSessionMessageInput {
+  token: string;
+  project: string;
+  from: { session: string; harness: string; title: string };
+  target: string;
+  text: string;
+  protocol: Protocol;
+}
+
+/** What became of the message: it started a turn (`sent`) or waits for the running one (`queued`); `title` names the target's work item. */
+export interface LinkSessionMessageAnswer {
+  outcome: 'sent' | 'queued';
+  title: string;
+}
+
+export const LINK_SESSION_MESSAGE = {
+  method: 'POST',
+  path: '/v1/link/session-message',
+  input: objectOf<LinkSessionMessageInput>({
+    token: hex64,
+    project: textOf(100),
+    from: objectOf<{ session: string; harness: string; title: string }>({ session: id, harness: textOf(100), title: textOf(1000) }),
+    target: id,
+    text: textOf(MAX_MESSAGE_CHARS),
+    protocol: protocolSchema,
+  }),
+  response: objectOf<LinkSessionMessageAnswer>({ outcome: oneOf('sent', 'queued'), title: stringSchema }),
+  // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
+  access: { scope: 'none', localOnly: false },
+  timeoutMs: LINK_TIMEOUT_MS,
+} satisfies Route<LinkSessionMessageInput, LinkSessionMessageAnswer, 'POST'>;
+
 /** The paths of the link routes, which the page port answers before a page's sign-in. */
-export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path];
+export const LINK_PATHS: readonly string[] = [LINK_PAIR.path, LINK_CHALLENGE.path, LINK_NOTICE.path, LINK_PAIR_CODE.path, LINK_DEVICES.path, LINK_FORGET.path, LINK_PLUGIN_INSTALL.path, LINK_SESSION_LIST.path, LINK_SESSION_MESSAGE.path];
 
 /** A link code for another environment: the code, the host it pairs through and when it stops working. */
 export interface LinkCode {
@@ -246,12 +307,13 @@ export interface LinkCode {
   expiresAt: number;
 }
 
-/** An environment this one is paired with: its ID, its machine, and when the pairing was made and last used. */
+/** An environment this one is paired with: its ID, its machine, when the pairing was made and last used, and whether its sessions may message sessions here. */
 export interface LinkPairingView {
   environment: string;
   machine: string;
   pairedAt: number;
   usedAt: number;
+  takesMessages: boolean;
 }
 
 export interface LinksView {
@@ -275,7 +337,7 @@ export const LINKS: Route<Record<string, never>, LinksView> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}links`,
   input: nothing,
-  response: objectOf<LinksView>({ paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, machine: stringSchema, pairedAt: numberSchema, usedAt: numberSchema })) }),
+  response: objectOf<LinksView>({ paired: arrayOf(objectOf<LinkPairingView>({ environment: stringSchema, machine: stringSchema, pairedAt: numberSchema, usedAt: numberSchema, takesMessages: booleanSchema })) }),
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,
 };
@@ -291,6 +353,16 @@ export const LINK_PAIR_AT: Route<{ address: string; code: string; manager?: stri
   response: LINKS.response,
   access: { localOnly: true, scope: 'page', project: 'machine' },
   timeoutMs: 2 * COMMAND_MS,
+};
+
+/** Lets the paired environment `environment`'s sessions list and message this environment's sessions, or stops them. */
+export const LINK_TAKE_MESSAGES: Route<{ environment: string; on: boolean }, LinksView> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}link-take-messages`,
+  input: expecting('Expected {pageKey, environment, on}.', objectOf<{ environment: string; on: boolean }>({ environment: id, on: booleanSchema })),
+  response: LINKS.response,
+  access: { localOnly: true, scope: 'page', project: 'machine' },
+  timeoutMs: COMMAND_MS,
 };
 
 /** Ends this environment's pairing with the environment `environment`, on both sides when the other answers. */

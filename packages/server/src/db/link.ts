@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import { number, optionalNumber, optionalText, readRow, text } from './columns.js';
+import { flag, number, optionalNumber, optionalText, readRow, text } from './columns.js';
 import type { Columns } from './columns.js';
 
 // The link between environments (docs/multi-environment.md § The link between servers): one row per paired environment, the notices this
@@ -19,6 +19,8 @@ export interface LinkPair {
   secret: string;
   pairedAt: number;
   usedAt: number;
+  /** Whether the peer's sessions may list and message this environment's sessions; off for a new pairing. */
+  takesMessages: boolean;
 }
 
 /** What a notice says, as the sender queues it. */
@@ -42,7 +44,7 @@ export interface LinkNotice extends NoticeFields {
   lastError: string | null;
 }
 
-const PAIR: Columns<LinkPair> = { self: text, peer: text, machine: text, token: text, tokenHash: text, secret: text, pairedAt: number, usedAt: number };
+const PAIR: Columns<LinkPair> = { self: text, peer: text, machine: text, token: text, tokenHash: text, secret: text, pairedAt: number, usedAt: number, takesMessages: flag };
 const NOTICE: Columns<LinkNotice> = {
   requestId: text,
   self: text,
@@ -65,6 +67,7 @@ export class LinkQueries {
   readonly #holding: StatementSync;
   readonly #savePair: StatementSync;
   readonly #usePair: StatementSync;
+  readonly #takesMessages: StatementSync;
   readonly #dropPair: StatementSync;
   readonly #dropHeld: StatementSync;
   readonly #enqueue: StatementSync;
@@ -81,8 +84,9 @@ export class LinkQueries {
     this.#pairs = db.prepare('SELECT * FROM linkPairs WHERE self = ? ORDER BY pairedAt');
     this.#holding = db.prepare('SELECT * FROM linkPairs WHERE self = ? AND tokenHash = ?');
     this.#savePair = db.prepare(`INSERT INTO linkPairs (self, peer, machine, token, tokenHash, secret, pairedAt, usedAt) VALUES (:self, :peer, :machine, :token, :tokenHash, :secret, :pairedAt, :usedAt)
-      ON CONFLICT (self, peer) DO UPDATE SET machine = excluded.machine, token = excluded.token, tokenHash = excluded.tokenHash, secret = excluded.secret, pairedAt = excluded.pairedAt, usedAt = excluded.usedAt`);
+      ON CONFLICT (self, peer) DO UPDATE SET machine = excluded.machine, token = excluded.token, tokenHash = excluded.tokenHash, secret = excluded.secret, pairedAt = excluded.pairedAt, usedAt = excluded.usedAt, takesMessages = 0`);
     this.#usePair = db.prepare('UPDATE linkPairs SET usedAt = ? WHERE self = ? AND peer = ?');
+    this.#takesMessages = db.prepare('UPDATE linkPairs SET takesMessages = ? WHERE self = ? AND peer = ?');
     this.#dropPair = db.prepare('DELETE FROM linkPairs WHERE self = :self AND peer = :peer AND (:token IS NULL OR token = :token)');
     this.#dropHeld = db.prepare('DELETE FROM linkPairs WHERE self = ? AND tokenHash = ? AND machine = ?');
     this.#enqueue = db.prepare(`INSERT INTO linkNotices (requestId, self, project, source, sourceKey, url, key, createdAt)
@@ -120,13 +124,20 @@ export class LinkQueries {
     return row === undefined ? null : readRow('linkPairs', PAIR, row);
   }
 
-  /** Keeps a pairing, replacing an earlier one with the same peer, so a new pairing ends the old tokens. */
-  savePair(pair: LinkPair): void {
-    this.#savePair.run({ ...pair });
+  /** Keeps a pairing, replacing an earlier one with the same peer, so a new pairing ends the old tokens and takes no messages. */
+  savePair(pair: Omit<LinkPair, 'takesMessages'>): void {
+    const { self, peer, machine, token, tokenHash, secret, pairedAt, usedAt } = pair;
+
+    this.#savePair.run({ self, peer, machine, token, tokenHash, secret, pairedAt, usedAt });
   }
 
   usePair(self: string, peer: string, at: number): void {
     this.#usePair.run(at, self, peer);
+  }
+
+  /** Sets whether `peer`'s sessions may list and message `self`'s sessions; answers whether `self` holds that pairing. */
+  setTakesMessages(self: string, peer: string, on: boolean): boolean {
+    return Number(this.#takesMessages.run(on ? 1 : 0, self, peer).changes) > 0;
   }
 
   /** Forgets `self`'s pairing with `peer`; with `token`, only while the pairing still holds that token, so a newer pairing stays. */

@@ -58,8 +58,8 @@ export function CodeEntry({ label, value, busy, go, type, press, cancel }: { lab
 }
 
 /**
- * Devices' Environments: each paired environment by its machine, when it was paired and last used, its ID as its tooltip, and Forget, which
- * ends the pairing on both sides. Then Pair an environment…, whose panel shows this side's address and code and takes the other side's.
+ * Devices' Environments: each paired environment by its machine, when it was paired and last used, its ID as its tooltip, the switch that lets
+ * its sessions message sessions here, and Forget, which ends the pairing on both sides. Then Pair an environment…, whose panel shows this side's address and code and takes the other side's.
  */
 export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
   const paired = links.view?.paired ?? null;
@@ -87,6 +87,13 @@ export function LinksBlock({ links, on }: { links: LinkState; on: Handlers }) {
                 <span class="device-detail">
                   paired {timeAt(one.pairedAt, Date.now())} · last used {timeAt(one.usedAt, Date.now())}
                 </span>
+                <label class="device-detail link-messages" data-tip={`Whether sessions on ${one.machine.split('.')[0]} can list this environment's sessions and message them`}>
+                  <span class="settings-switch">
+                    <input type="checkbox" role="switch" checked={one.takesMessages} disabled={links.busy} onChange={(event) => on.takeMessages(one.environment, (event.currentTarget as HTMLInputElement).checked)} />
+                    <span class="settings-switch-track" aria-hidden="true"></span>
+                  </span>
+                  Sessions on {one.machine.split('.')[0]} can message sessions here
+                </label>
               </span>
               <button type="button" class="dialog-button danger" data-tip="End this pairing on both environments" disabled={links.busy} onClick={() => on.forgetEnvironment(one.environment)}>
                 Forget

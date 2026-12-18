@@ -67,7 +67,7 @@ export interface LinkReport {
 }
 
 export interface LinkSenderDeps {
-  store: Pick<LinkQueries, 'pair' | 'pairs' | 'savePair' | 'usePair' | 'dropPair' | 'enqueue' | 'waiting' | 'settle' | 'attempt'>;
+  store: Pick<LinkQueries, 'pair' | 'pairs' | 'savePair' | 'usePair' | 'dropPair' | 'setTakesMessages' | 'enqueue' | 'waiting' | 'settle' | 'attempt'>;
   /** This environment's ID. */
   environment(): string;
   /** The projects in settings. */
@@ -492,7 +492,18 @@ export class LinkSender {
 
   /** The environments this environment is paired with, oldest first. */
   paired(): LinkPairingView[] {
-    return this.deps.store.pairs(this.deps.environment()).map(({ peer, machine, pairedAt, usedAt }) => ({ environment: peer, machine, pairedAt, usedAt }));
+    return this.deps.store.pairs(this.deps.environment()).map(({ peer, machine, pairedAt, usedAt, takesMessages }) => ({ environment: peer, machine, pairedAt, usedAt, takesMessages }));
+  }
+
+  /** Lets the paired environment `environment`'s sessions list and message this environment's sessions, or stops them; answers why not, or null. */
+  takeMessages(environment: string, on: boolean): string | null {
+    if (!this.deps.store.setTakesMessages(this.deps.environment(), environment, on)) {
+      return `This environment holds no pairing with environment ${environment}.`;
+    }
+
+    this.deps.log(`link: sessions on environment ${environment} ${on ? 'may' : 'may no longer'} message sessions here`);
+    this.deps.changed();
+    return null;
   }
 
   /** Each environment that manages a project this one runs, with whether they are paired and the notices waiting for it. */
