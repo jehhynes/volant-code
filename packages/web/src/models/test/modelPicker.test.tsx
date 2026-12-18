@@ -163,7 +163,7 @@ describe('ModelPicker', () => {
 
     expect(tab).toHaveBeenCalledWith('codex');
     expect(title()).toBe('Codex');
-    expect([...host.querySelectorAll('.mp-head')].map((one) => one.textContent)).toEqual(['OpenAI', 'Anthropic']);
+    expect([...host.querySelectorAll('.mp-group')].map((one) => [one.getAttribute('aria-label'), one.querySelector('.mp-head')])).toEqual([['OpenAI', null], ['Anthropic', null]]);
     // A rail press only browses: the harness shows the choice it would run with, and nothing is stored.
     expect(rows()).toEqual([['gpt-6.2', true], ['cx-opus', false]]);
     expect(host.querySelector('.mp-body.mp-browsing')).not.toBeNull();
@@ -374,7 +374,7 @@ describe("ModelPicker as a running session's chip", () => {
     expect(host.querySelector('.mp-row .codicon-loading, .mp-level .mp-spin')).toBeNull();
   });
 
-  it('during a turn still switches harness from the rail, but takes no pick in the bar, its warning box ending the models above the bar', () => {
+  it('during a turn shows only the harness of the choice and takes no pick in the rail or the bar, its warning box ending the models above the bar', () => {
     const pick = vi.fn();
     const modes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }], chosen: 'auto', pick };
 
@@ -386,9 +386,10 @@ describe("ModelPicker as a running session's chip", () => {
     expect([...host.querySelectorAll<HTMLButtonElement>('.mp-speed button, [data-action="permission-menu"]')].map((one) => one.disabled)).toEqual([true, true, true]);
     click('[data-action="permission-menu"]');
     expect(host.querySelector('.mp-flyout')).toBeNull();
+    const codex = host.querySelector('.mp-rail [data-harness="codex"]');
+    expect([codex?.getAttribute('aria-disabled'), codex?.getAttribute('data-tip')]).toEqual(['true', 'These settings can change once this turn ends.']);
     click('.mp-rail [data-harness="codex"]');
-    expect(title()).toBe('Codex');
-    click('.mp-row[data-model="gpt-6.2"]');
+    expect(title()).toBe('Claude');
     expect([changes, pick.mock.calls]).toEqual([[], []]);
   });
 

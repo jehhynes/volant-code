@@ -54,12 +54,11 @@
     &.on { background: var(--vc-hover); }
     &.on::before { content: ""; position: absolute; top: 25%; bottom: 25%; left: calc(var(--vc-space) * -2); width: 3px; border-radius: var(--vc-radius-capsule); background: var(--vc-selected); }
     &[aria-disabled="true"] { cursor: default; opacity: 0.5; }
-    & .harness { display: inline-flex; color: var(--harness-color, var(--vc-foreground)); }
+    & .harness { display: inline-flex; color: var(--harness-color, var(--vc-foreground)); font-size: inherit; }
   }
 }
-/* The shown harness's name, over its models. */
-.mp-title { padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 6); font-weight: var(--vc-weight-strong); color: var(--vc-foreground); }
-.mp-head { text-transform: uppercase; }
+/* The shown harness's name, over its models, at the rows' left edge, where the tick starts. */
+.mp-title { padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) var(--vc-space); font-weight: var(--vc-weight-strong); color: var(--vc-foreground); }
 .mp-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-choice-height)); margin: 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:focus { outline: none; background: var(--vc-menu-selection); }
   /* The chosen row keeps its fill, so the keyboard's row is outlined too. */
@@ -68,7 +67,7 @@
   &.chosen { background: var(--vc-menu-selection); }
   &.mp-unlisted { cursor: default; }
 }
-.mp-tick { display: flex; flex: none; align-items: center; justify-content: center; width: 24px; }
+.mp-tick { display: flex; flex: none; align-items: center; justify-content: center; width: calc(var(--vc-space) * 6); }
 /* A long name gives way, its full text in the row's tooltip, so its context window stays in view. */
 .mp-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-sub { flex: none; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-muted);
@@ -127,7 +126,7 @@
 .mp-flyout { position: absolute; z-index: 1; right: calc(var(--vc-space) * 1.5); bottom: calc(100% + var(--vc-space)); box-sizing: border-box; width: max-content; min-width: 200px; max-width: calc(100% - var(--vc-space) * 3); padding: var(--vc-popover-padding); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover);
   & .mp-row.warn { color: var(--vc-warning); }
   & .mp-row > .codicon, & .mp-row > .mp-shield { flex: none; }
-  & .mp-note { margin-left: calc(var(--vc-space) * 6); }
+  & .mp-note { margin-left: calc(var(--vc-space) * 6 + var(--vc-gap-inline)); }
 }
 .mp-flyout-title { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 /* During a turn nothing takes a pick: the rows read muted, the chosen one as it is. */
@@ -155,7 +154,7 @@
   &:disabled { color: var(--vc-muted); cursor: default; }
   &:focus-visible { outline: 1px solid var(--vc-focus); }
 }
-.mp-note { margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6); font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
+.mp-note { margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6 + var(--vc-gap-inline)); font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
 /* A refusal, why a session takes no pick, or a start's default, above the list in muted text, with its Retry or Reset. */
 .mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) 0; color: var(--vc-muted);
   & .mp-link { margin-left: auto; }

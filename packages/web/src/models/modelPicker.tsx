@@ -325,9 +325,11 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
 
   const blocked = props.frozen !== undefined;
 
-  // A frozen list, as while Send is on its way, closes the flyout.
+  // A frozen list, as while Send is on its way or a turn runs, closes the flyout and shows the choice's harness, the only one it shows.
   useEffect(() => {
-    if (blocked) shutFlyout();
+    if (!blocked) return;
+    shutFlyout();
+    setTab(home());
   }, [blocked]);
   // A press outside the flyout and its button closes the flyout, and only that, before the list hears it: what it pressed takes no click, and
   // a press outside the list leaves the list open.
@@ -478,9 +480,10 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
                 aria-pressed={one.id === tab}
                 aria-label={one.mark.label}
                 data-harness={one.id}
-                aria-disabled={one.unavailable === undefined ? undefined : 'true'}
-                data-tip={one.unavailable ?? one.mark.label}
+                aria-disabled={one.unavailable === undefined && (!blocked || one.id === tab) ? undefined : 'true'}
+                data-tip={one.unavailable ?? (blocked && one.id !== tab ? props.frozen : one.mark.label)}
                 onClick={() => {
+                  if (blocked) return;
                   setWhy(one.unavailable ?? null);
                   if (one.unavailable !== undefined) return;
                   if (one.id !== tab) shutFlyout();
@@ -508,8 +511,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
               </div>
             )}
             {groups.map((group) => (
-              <div class="mp-group" role="group" key={group.provider?.id ?? ''}>
-                {group.provider === null ? null : <div class="menu-head mp-head">{group.provider.label}</div>}
+              <div class="mp-group" role="group" aria-label={group.provider?.label} key={group.provider?.id ?? ''}>
                 {group.rows.map(({ model, ref }) => {
                   const on = checked?.id === model.id && unlisted === null;
                   const refused = harness?.refuses?.[model.id];
