@@ -1,7 +1,7 @@
 /* The Model and harness selector (modelPicker.tsx): a form field or a bar's chip, and the list it opens, a menu on a desktop and a sheet on a
-   phone: a segment per harness, then its models in 28 px rows (a 44 px target on touch), Effort and Speed, and a pick's question. */
+   phone: a segment per harness, then its models in 32 px rows (a 44 px target on touch), Effort and Speed, and a pick's question. */
 .mp-anchor { display: inline-flex; min-width: 0; max-width: 100%; }
-.mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
+.mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
   & > .codicon-chevron-down { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
   & > .mp-mark { flex: none; color: var(--harness-color, var(--vc-foreground)); }
 }
@@ -25,7 +25,7 @@
 .mp-label { cursor: default; }
 .mp-menu { width: 420px; max-width: min(420px, calc(100vw - 16px)); }
 .mp-head { text-transform: uppercase; }
-.mp-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); margin: 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+.mp-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-choice-height)); margin: 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:focus { outline: none; background: var(--vc-menu-selection); }
   /* The chosen row keeps its fill, so the keyboard's row is outlined too. */
   &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
@@ -56,7 +56,7 @@
 /* Effort, Speed and Runs as under the models, after a separator: a line each, the label and its value in parentheses at the left, its control
    at the right: a dot per choice, the chosen one filled and larger, or Speed's switch, drawn as Settings' switches are. */
 .mp-level-rows { margin: var(--vc-space) 0 0; padding-top: var(--vc-space); border-top: 1px solid var(--vc-menu-separator); }
-.mp-level { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 6 + var(--vc-gap-inline));
+.mp-level { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-choice-height)); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 6 + var(--vc-gap-inline));
   /* One line: the label keeps its words together, and the dots give way first. */
   & .mp-level-label { flex: none; white-space: nowrap; }
   & .mp-level-value { color: var(--vc-muted); }

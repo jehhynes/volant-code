@@ -65,7 +65,7 @@ describe('the installable page', () => {
     expect(own).not.toMatch(/button\.picker:hover|\.conversation-row\[aria-checked="true"\]/);
 
     // The menu opens under its button with their left edges aligned unless placeMenus flips it.
-    expect(menu).toMatch(/\n\.menu \{[^}]*top: calc\(100% \+ 2px\); left: 0;/);
+    expect(menu).toMatch(/\n\.menu \{[^}]*top: calc\(100% \+ 4px\); left: 0;/);
     expect(own).not.toMatch(/(^|\n)\.menu \{|align-right/);
   });
 

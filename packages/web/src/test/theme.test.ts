@@ -386,7 +386,7 @@ describe('the theme copy', () => {
     expect(css).toMatch(/\.detail-head \{[^}]*align-items: flex-start;[^}]*padding-top: 1px;/);
     expect(css).not.toMatch(/\.detail-head \{[^}]*min-height/);
     expect(css).not.toMatch(/\.detail-head \.tab \{/);
-    expect(css).toMatch(/\.tab \{[^}]*height: 35px;[^}]*border-top: 1px solid transparent;/);
+    expect(css).toMatch(/\.tab \{[^}]*height: 36px;[^}]*border-top: 1px solid transparent;/);
     expect(css).toMatch(/\.tab\.selected \{[^}]*border-top-color: var\(--vc-tab-accent\);/);
     // The tabs are one group: only More and the maximize button sit apart, at the strip's end, with no border of their own, so the last tab's
     // right border is the one line before them whether or not they touch it; no tab is pushed there or borders its left.

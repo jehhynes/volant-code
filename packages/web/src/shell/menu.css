@@ -3,16 +3,16 @@
    pass the viewport's edge, and sizes it to the room on that side. A menu marked `aligns-right` gets flip-x, and one marked `opens-up` both
    flips, unless that side lacks the room. */
 .menu-anchor { position: relative; display: flex; min-width: 0; }
-.menu { position: absolute; z-index: var(--vc-z-menu); top: calc(100% + 2px); left: 0; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); margin: 0; padding: var(--vc-popover-padding); list-style: none; border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); font-weight: normal; line-height: 1.4; text-transform: none;
+.menu { position: absolute; z-index: var(--vc-z-menu); top: calc(100% + var(--vc-space)); left: 0; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); margin: 0; padding: var(--vc-popover-padding); list-style: none; border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); font-weight: normal; line-height: 1.4; text-transform: none;
   &.flip-x { left: auto; right: 0; }
-  &.flip-y { top: auto; bottom: calc(100% + 2px); }
+  &.flip-y { top: auto; bottom: calc(100% + var(--vc-space)); }
 }
 /* A menu that is a sheet's whole content (a phone's sheet in place of the menu, ModalFrame) flows in the sheet, which is its panel. */
 .dialog-body > .menu { position: static; width: auto; min-width: 0; max-width: none; max-height: none; padding: 0; border: none; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* Menus, drawn as VS Code's context menus from its menu colours: a panel as wide as its content, at least
    160 px and never wider than the view, anchored under the button that opens it and overlapping what is below; 13 px single-line rows in normal
    weight with a gutter for a check mark, a muted note at the right, a rounded highlight inset from the edges, and separators inset from both. */
-.menu-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-control-height-large)); margin: 0; padding: 0 calc(var(--vc-space) * 4) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
+.menu-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; height: var(--vc-target, var(--vc-choice-height)); margin: 0; padding: 0 calc(var(--vc-space) * 4) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; font-weight: normal; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer;
   &:focus { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); }
   @media (hover: hover) { &:hover { outline: none; background: var(--vc-menu-selection); color: var(--vc-foreground); } }
   &:disabled { cursor: default; opacity: 0.5; }
@@ -21,7 +21,7 @@
   @media (hover: hover) { &:hover .menu-note { color: inherit; opacity: 0.8; } }
   &[aria-haspopup] > .codicon { margin-left: auto; }
 }
-.menu-gutter { display: flex; flex: none; align-items: center; justify-content: center; width: 28px;
+.menu-gutter { display: flex; flex: none; align-items: center; justify-content: center; width: calc(var(--vc-space) * 7.5);
   & .codicon { font-size: var(--vc-icon); }
 }
 .menu-row .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; font-weight: normal; }
@@ -30,11 +30,11 @@
 /* A long note shrinks with the title, so neither pushes the other out of the row. */
 .menu-note { flex: 0 1 auto; min-width: 0; margin-left: calc(var(--vc-space) * 6); overflow: hidden; text-overflow: ellipsis; color: var(--vc-muted); }
 .menu .menu-head { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-caption); font-weight: var(--vc-weight-strong); letter-spacing: 0.05em; color: var(--vc-muted); }
-.menu-separator { height: 1px; margin: var(--vc-space) calc(var(--vc-space) * 2.5); background: var(--vc-menu-separator); }
+.menu-separator { height: 1px; margin: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); background: var(--vc-menu-separator); }
 .menu-message { max-width: 320px; padding: var(--vc-row-padding-y) calc(var(--vc-space) * 4) var(--vc-row-padding-y) calc(var(--vc-space) * 8); color: var(--vc-muted); white-space: normal; }
 /* A quiet chip, as the composer's model chip: a button that opens a menu without a border, its chevron muted, filled while hovered, pressed or
    open (the work list's range and Projects, Settings' project picker). */
-.quiet-chip { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; min-width: 0; height: var(--vc-control-height); min-height: var(--vc-target, auto); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); white-space: nowrap; cursor: pointer;
+.quiet-chip { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; min-width: 0; height: var(--vc-control-height-large); min-height: var(--vc-target, auto); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 2.5); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); white-space: nowrap; cursor: pointer;
   & > .codicon { flex: none; font-size: var(--vc-icon-small); color: var(--vc-muted); }
   & > .quiet-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -45,10 +45,10 @@
 /* Its chevron, which points down, points up while what it opens shows: the glyph of codicon-chevron-up, so the chevron keeps its box. */
 :is(button, [role="button"])[aria-haspopup][aria-expanded="true"]:not(.menu-row) > .codicon-chevron-down::before { content: "\eab7"; }
 @media (hover: hover) { .quiet-chip:hover { background: var(--vc-toolbar-hover); } }
-/* A bar's dropdown, every button in a bar that opens a menu or the tree (the worktree chip, Go to, the range, Filters, the log's source): 24 px with a
+/* A bar's dropdown, every button in a bar that opens a menu or the tree (the worktree chip, Go to, the range, Filters, the log's source): 28 px with a
    mouse, 34 px drawn inside a 44 px target on touch, 13 px text, a muted icon and chevron, and the one border a bar's buttons have, so a
    border means "opens a menu". `.on` marks a filter that hides something, its count after the name. */
-.bar-dropdown { position: relative; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-icon); box-sizing: border-box; height: var(--vc-control-height-compact); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 2); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); line-height: 1; white-space: nowrap; cursor: pointer;
+.bar-dropdown { position: relative; flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; height: var(--vc-control-height-large); padding: 0 calc(var(--vc-space) * 2) 0 calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; font-size: var(--vc-text-body); line-height: 1; white-space: nowrap; cursor: pointer;
   &[aria-pressed="true"] { background: var(--vc-toolbar-hover); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
   &.on { border-color: var(--vc-selected); background: var(--vc-selected-background); }

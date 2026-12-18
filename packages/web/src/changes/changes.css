@@ -12,7 +12,7 @@
     }
   }
   & > [data-menu] { display: contents; }
-  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
     @media (hover: hover) { &:hover:not([aria-pressed="true"]) { background: var(--vc-toolbar-hover); } }
     &:disabled { cursor: default; opacity: 0.6; }
   }
@@ -44,7 +44,7 @@
   &.error { order: 1; flex-basis: 100%; padding: 0 calc(var(--vc-space) * 1.5) var(--vc-space); color: var(--vc-error); white-space: normal; }
 }
 /* After the chip, the way back from a file shown. */
-.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+.changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
 }
 /* The range button, cut to its share of the bar, opens the range menu under it; on a narrow touch bar the menu takes the bar's width. */
@@ -318,7 +318,7 @@
 }
 /* Diff | File, and Customize's Icon | Letter (list/workIcon.tsx): a segmented control as tall as a bar's dropdown, 34 px drawn in a 44 px
    target on touch, its shown side selected. */
-.file-toggle { flex: none; display: inline-flex; box-sizing: border-box; height: var(--vc-control-height-compact); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); font-size: var(--vc-text-body); vertical-align: middle;
+.file-toggle { flex: none; display: inline-flex; box-sizing: border-box; height: var(--vc-control-height-large); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); font-size: var(--vc-text-body); vertical-align: middle;
   & button { position: relative; border: none; padding: 0 calc(var(--vc-space) * 2.5); background: transparent; color: var(--vc-muted); font: inherit; cursor: pointer;
     &:first-child { border-top-left-radius: var(--vc-radius-small); border-bottom-left-radius: var(--vc-radius-small); }
     &:last-child { border-top-right-radius: var(--vc-radius-small); border-bottom-right-radius: var(--vc-radius-small); }

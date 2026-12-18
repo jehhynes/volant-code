@@ -100,7 +100,7 @@
  * - gap-stack: blocks stacked in a card or a form, and the buttons of a row of actions.
  * - gap-section: sections and cards.
  * - button-padding-y, button-padding-x, button-padding-x-compact: a text button's padding, and a small one's in a line of text or a bar.
- * - field-padding-y, field-padding-x, field-padding-x-compact: a text field's, and a compact field's or a select's.
+ * - field-padding-y, field-padding-x, field-padding-x-compact: a text field's, and a compact field's.
  * - row-padding-y, row-padding-x: a list's or a menu's row.
  * - card-padding-y, card-padding-x: a card (a question, the composer's field, a settings row).
  * - popover-padding: the inset of a menu's rows.
@@ -123,7 +123,7 @@
   --vc-row-padding-x: calc(var(--vc-space) * 2);
   --vc-card-padding-y: calc(var(--vc-space) * 2.5);
   --vc-card-padding-x: calc(var(--vc-space) * 3.5);
-  --vc-popover-padding: var(--vc-space);
+  --vc-popover-padding: calc(var(--vc-space) * 1.5);
   --vc-pane-padding: calc(var(--vc-space) * 5);
   --vc-pane-padding-narrow: calc(var(--vc-space) * 3);
   --vc-dialog-padding-x: calc(var(--vc-space) * 5);
@@ -133,8 +133,8 @@
  * - row-height: a tree's or a file list's row, a compact field.
  * - control-height-compact: a toolbar's icon button in a dense pane (Changes, a card's menu, a notice).
  * - control-height: a button or a field in a bar or a form.
- * - control-height-large: a dialog's or a menu's control.
- * - choice-height: a choice in a dialog's card, the conversation picker.
+ * - control-height-large: a dialog's control, and a bar's dropdown, chip and the controls beside them.
+ * - choice-height: a choice in a dialog's card, the conversation picker, a select, a menu's row.
  * - bar-height: a tab strip's and a top bar's height.
  * - list-row-height: a work item's row.
  * - action-bar-height: a dialog's and Settings' footer of buttons.
@@ -145,7 +145,7 @@
   --vc-control-height: calc(var(--vc-space) * 6.5);
   --vc-control-height-large: calc(var(--vc-space) * 7);
   --vc-choice-height: calc(var(--vc-space) * 8);
-  --vc-bar-height: calc(var(--vc-space) * 8.75);
+  --vc-bar-height: calc(var(--vc-space) * 9);
   --vc-list-row-height: calc(var(--vc-space) * 11);
   --vc-action-bar-height: calc(var(--vc-space) * 13);
 }

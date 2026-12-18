@@ -1,7 +1,12 @@
 /* The dialogs over the page (modalFrame.tsx, dialog.tsx) and the controls they share. */
-.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-control); }
-/* A native select draws its caret inside its padding, so a compact field's end padding put it against the border. */
-select.dialog-select { padding-inline-end: calc(var(--vc-space) * 3); }
+.dialog-select { box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-choice-height)); padding: var(--vc-field-padding-y) calc(var(--vc-space) * 2.5); font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-dropdown-border, transparent); border-radius: var(--vc-radius-control);
+  & > .codicon-chevron-down { flex: none; font-size: var(--vc-icon-small); color: var(--vc-muted); }
+  &:disabled { cursor: default; opacity: 0.5; }
+}
+/* Custom chevron for native selects so its inset, size and alignment match custom select buttons; forced colours keep the system arrow. */
+select.dialog-select { appearance: none; padding-inline-end: calc(var(--vc-space) * 7.5); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23808080' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.25 6.25L8 10l3.75-3.75'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right calc(var(--vc-space) * 2.5) center; background-size: var(--vc-icon-small) var(--vc-icon-small); cursor: pointer;
+  @media (forced-colors: active) { appearance: auto; background-image: none; padding-inline-end: calc(var(--vc-space) * 3.5); }
+}
 .dialog-error { margin: 0 0 var(--vc-gap-section); color: var(--vc-error); }
 .dialog-field .dialog-error { margin: 0; }
 .dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vc-foreground); background: var(--vc-input); border: 1px solid var(--vc-input-border, transparent); border-radius: var(--vc-radius-control); padding: var(--vc-field-padding-y) var(--vc-field-padding-x); }

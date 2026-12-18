@@ -25,9 +25,9 @@
 /* The bar, one row at every pane width: outside the phone the log, the filter, Filters, Pause or Play and Log options; on a phone the filter,
    Filters and Pause or Play, the rest in the Log filters sheet. The dropdowns are bar dropdowns (menu.css); the filter takes what is left. */
 .server-log-bar { display: flex; align-items: center; gap: calc(var(--vc-space) * 2); flex: none; min-width: 0;
-  & > .dialog-input { flex: 1 1 auto; min-width: 0; width: auto; height: var(--vc-control-height-compact); min-height: var(--vc-target, 0); max-height: none; }
+  & > .dialog-input { flex: 1 1 auto; min-width: 0; width: auto; height: var(--vc-control-height-large); min-height: var(--vc-target, 0); max-height: none; }
   & > .bar-dropdown, & > .server-log-anchor { flex: none; }
-  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-target, var(--vc-control-height-compact)); height: var(--vc-target, var(--vc-control-height-compact)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
+  & button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-target, var(--vc-control-height-large)); height: var(--vc-target, var(--vc-control-height-large)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); cursor: pointer;
     @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); } }
     & > .codicon { font-size: var(--vc-icon-large); }
     @media (hover: none), (pointer: coarse) { & > .codicon { font-size: var(--vc-icon-bar); } }

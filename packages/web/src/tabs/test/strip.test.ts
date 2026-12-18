@@ -269,7 +269,7 @@ describe("an artifact view's head", () => {
   const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
   it('is one bar for every type: the tab surface, a fixed height, and its tools as 24 px buttons with 14 px icons, a link drawn as a button is', () => {
-    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 35px; padding: 4px 12px; border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-surface, transparent); }');
+    expect(css).toContain('.artifact-head { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 12px; border-bottom: 1px solid var(--vc-border); background: var(--vc-tab-surface, transparent); }');
     expect(css).toContain('.artifact-head .icon { box-sizing: border-box; flex: none; justify-content: center; width: var(--vc-target, 24px); height: var(--vc-target, 24px); padding: 0; text-decoration: none; }');
     expect(css).toContain('.artifact-head .icon > .codicon { font-size: 14px; line-height: 1; }');
     expect(css).toContain('@media (hover: none), (pointer: coarse) { .artifact-head { min-height: 52px; } }');
@@ -281,8 +281,8 @@ describe("an artifact view's head", () => {
 describe("a bar's dropdowns", () => {
   const css = stylesheet(PAGE_ASSETS['page.css']!.body);
 
-  it('draws every menu button of a bar in one style: 24 px with a mouse, 34 px in a 44 px target on touch, 13 px text and the dropdown border', () => {
-    expect(css).toMatch(/\.bar-dropdown \{[^}]*height: 24px;[^}]*border: 1px solid var\(--vc-dropdown-border\); border-radius: 4px;[^}]*font-size: 13px;/);
+  it('draws every menu button of a bar in one style: 28 px with a mouse, 34 px in a 44 px target on touch, 13 px text and the dropdown border', () => {
+    expect(css).toMatch(/\.bar-dropdown \{[^}]*height: 28px;[^}]*border: 1px solid var\(--vc-dropdown-border\); border-radius: 4px;[^}]*font-size: 13px;/);
     expect(css).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{ \.bar-dropdown \{ height: 34px; \}/);
     expect(css).toMatch(/\.bar-dropdown::after \{[^}]*height: 44px;/);
   });
