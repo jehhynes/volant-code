@@ -61,7 +61,7 @@ describe('Code Mode command', () => {
         CLAUDE_CODE_GIT_BASH_PATH: 'C:/git/bin/bash.exe',
         CLAUDE_CODE_MESSAGING_PORT: '9',
         CLAUDE_CODE_NO_FLICKER: '1',
-        // It would override --effort and the effort picker's switch.
+        // It would override --effort and a typed /effort.
         CLAUDE_CODE_EFFORT_LEVEL: 'high',
         // A Claude session's Bash tool sets NO_COLOR, which would draw the suggested prompt as a draft.
         NO_COLOR: '1',

@@ -1,13 +1,21 @@
- ▐▛███▛█   Claude Code v2.1.346
-▝▜██████▀  Opus 5.5 with high effort · API Usage Billing
- ▝▝   ▝▝   D:\git\volant\.wip\probe-effort\repo
+ ▐▛███▛█   Claude Code v2.1.353
+▝▜██████▀  Sonnet 5.5 with low effort · Claude Max
+ ▝▝   ▝▝   /home/operator/repo
 
-▎ Auto mode is now Claude Code's default permission mode.
-▎ Auto mode lets Claude handle permission prompts automatically. Claude checks each tool call for risky actions and prompt injection before
-▎ executing, runs the ones it assesses as lower-risk, and blocks the rest.
-▎ https://code.claude.com/docs/en/permission-modes
+❯ Reply with just OK
 
+● OK
+
+✻ Worked for 0s · done 6:23 PM
+
+❯ /model claude-sonnet-5-5
+  ⎿  Set model to Sonnet 5.5 and saved as your default for new sessions
+
+❯ /effort low
+  ⎿  Set effort level to low (saved as your default for new sessions): Quick, straightforward implementation with minimal overhead
+
+                                                                                                                           ○ low · /effort
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-❯
+❯ 
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents                                                                     ● high · /effort
+  ⏵⏵ auto mode on (shift+tab to cycle)

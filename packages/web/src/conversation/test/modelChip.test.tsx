@@ -24,7 +24,9 @@ const lists = {
   defaultHarness: 'codex', models: {}, modelChoices: {}, modes: { claude: { default: 'terminal' as const } },
 };
 const running: NonNullable<SessionView['model']> = { model: 'gpt-a', effort: 'high', speed: null, requested: { id: 'gpt-a' }, switches: { model: true, effort: true, speed: true }, readOnly: null };
-const terminal: NonNullable<SessionView['model']> = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false, restarts: true }, readOnly: null };
+const terminal: NonNullable<SessionView['model']> = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
+/** A session whose harness switches its model only by restarting it, as a terminal Antigravity session's. */
+const restarting: NonNullable<SessionView['model']> = { ...terminal, switches: { ...terminal.switches!, restarts: true } };
 const preview = { revision: 'r1', stops: [{ sessionId: 's', name: 'Codex s', background: null }], messages: 4, tokens: 900, targets: [{ id: 'claude opus', harness: 'claude', harnessLabel: 'Claude', model: 'opus', modelLabel: 'Opus 5.5', fits: true, text: 'fits' }, { id: 'claude sonnet', harness: 'claude', harnessLabel: 'Claude', model: 'sonnet', modelLabel: 'Sonnet 5.5', fits: false, text: 'About 900 tokens; Sonnet 5.5 takes 200.' }], chosen: 'claude opus' };
 const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const] } };
 
@@ -264,8 +266,8 @@ describe("a running session's model chip", () => {
     expect(retried).toBe(0);
   });
 
-  it("restarts a terminal session for a model it cannot switch in place from an empty box, one restart with the background work's consent; a message carries the choice and the consent", async () => {
-    const t = start(terminal, [], { ...claudeTerminal, background: { agents: 0, shells: 1, other: 0 }, state: 'running' });
+  it("restarts a session for a model its harness switches only by restarting, from an empty box, one restart with the background work's consent; a message carries the choice and the consent", async () => {
+    const t = start(restarting, [], { ...claudeTerminal, background: { agents: 0, shells: 1, other: 0 }, state: 'running' });
 
     t.show({ state: 'running' });
     t.chip.follow();
@@ -280,7 +282,7 @@ describe("a running session's model chip", () => {
   });
 
   it('sends a restart whose answer was lost again with the same operation ID, and one refused again as a new operation with the part that still does not run', async () => {
-    const t = start(terminal, [lost, { value: { applied: true } }], claudeTerminal);
+    const t = start(restarting, [lost, { value: { applied: true } }], claudeTerminal);
 
     t.chip.follow();
     await flush();
@@ -289,7 +291,7 @@ describe("a running session's model chip", () => {
     expect((await t.send('')).outcome).toEqual({ done: true });
     expect(t.sentTo('/apply-choice').map((one) => (one as { opId: string }).opId)).toEqual(['op1', 'op1']);
 
-    const refused = start(terminal, [{ failed: { status: 409, body: { error: 'Claude refused the effort.' }, failure: 'refused' } }], { ...claudeTerminal, permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto'], restart: true, refusal: null } });
+    const refused = start(restarting, [{ failed: { status: 409, body: { error: 'Claude refused the effort.' }, failure: 'refused' } }], { ...claudeTerminal, permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto'], restart: true, refusal: null } });
 
     refused.chip.follow();
     await flush();
@@ -298,7 +300,7 @@ describe("a running session's model chip", () => {
     expect((await refused.send('')).outcome).toEqual({ refused: 'Claude refused the effort.' });
     expect([refused.chip.chip()!.held, noteOf(refused.chip)]).toEqual([true, { text: 'Claude refused the effort.Retry', retry: true }]);
     // The model and mode were applied before the effort failed: Retry sends only the effort, as a new operation.
-    refused.show({ launch: 'L2', model: { ...terminal, model: 'sonnet', requested: { id: 'sonnet' } }, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: true, refusal: null } });
+    refused.show({ launch: 'L2', model: { ...restarting, model: 'sonnet', requested: { id: 'sonnet' } }, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: true, refusal: null } });
     expect(refused.chip.again()).toMatchObject({ kind: 'restart', launch: 'L2', choice: { effort: 'high' } });
     expect(refused.chip.again()).not.toHaveProperty('choice.model');
     expect((await refused.send('')).outcome).toEqual({ done: true });
@@ -307,15 +309,18 @@ describe("a running session's model chip", () => {
     expect(noteOf(refused.chip).retry).toBe(false);
   });
 
-  it('routes a choice by the fields it changes: an effort alone in place, an effort where its harness restarts for it, and a permission mode the session takes only by restarting', async () => {
+  it('routes a choice by the fields it changes: a terminal Claude model and an effort alone in place, an effort where its harness restarts for it, and a permission mode the session takes only by restarting', async () => {
     const live = start(terminal, [], claudeTerminal);
 
     live.chip.follow();
     await flush();
+    live.pick({ harness: 'claude', model: { id: 'sonnet' } });
+    expect(live.line()).toBe('Your next message switches this session to Sonnet 5.5.');
+    expect(live.chip.ahead()!.performs).toBe(false);
     live.pick({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
     expect(live.chip.ahead()!.performs).toBe(false);
 
-    const effortRestarts = start({ ...terminal, switches: { ...terminal.switches!, effortRestarts: true } }, [], claudeTerminal);
+    const effortRestarts = start({ ...restarting, switches: { ...restarting.switches!, effortRestarts: true } }, [], claudeTerminal);
 
     effortRestarts.chip.follow();
     await flush();

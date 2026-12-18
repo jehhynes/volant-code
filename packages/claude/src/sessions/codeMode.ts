@@ -50,7 +50,7 @@ const CODE_MODE_VARIABLE = 'CLAUDE_CODE_EXPERIMENTAL_CODE_MODE';
  * markers a parent Claude session leaves, which make a child think it is a subprocess. Other `CLAUDE_CODE_*` settings pass through.
  * `NO_COLOR` and `FORCE_COLOR` go too: a Claude session's Bash tool sets `NO_COLOR=1`, so a server started from one passes it on, and Claude Code
  * without colour draws its suggested prompt as plain text, which typing then reads as a draft. `CLAUDE_CODE_EFFORT_LEVEL` goes, since it
- * overrides `--effort` and the effort picker's in-place switch (M196).
+ * overrides `--effort` and a typed `/effort` (M196).
  */
 const REMOVED =
   /^(ELECTRON_.*|VSCODE_.*|NODE_OPTIONS|CLAUDECODE|CLAUDE_PID|CLAUDE_AGENT_SDK_VERSION|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_SESSION|SESSION_ID|ENTRYPOINT|EXECPATH|SSE_PORT|SESSION_ATTENDED|MESSAGING_\w+|EMIT_STARTUP_TIMING|STARTUP_FAILURE_RESULTS|ENABLE_SDK_FILE_CHECKPOINTING|QUESTION_PREVIEW_FORMAT|ENABLE_TASKS|NO_FLICKER|EFFORT_LEVEL)|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_CUSTOM_HEADERS|ANTHROPIC_API_KEY|NO_COLOR|FORCE_COLOR|VOLANT_SESSION_TOKEN)$/i;

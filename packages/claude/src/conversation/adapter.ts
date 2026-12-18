@@ -6,12 +6,12 @@ import { sessionName } from '@volant/domain/transitions/sessionStart';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session, Ticket, WorkItem } from '@volant/domain/model';
-import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitching, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
+import type { ConversationAdapter, ConversationChanged, ConversationPorts, ConversationStore, DeliveryOutcome, HeldInput, ModelSwitch, ModelSwitching, PermissionRequests, ReadHeldScreen, ResolveGuard, SendGuard, SessionLog, TerminalPrompts } from '@volant/domain/contract/conversation';
 import type { TerminalPermissions } from '../terminal/permissions.js';
 import type { ContextView, HarnessContextDetails, SlashCommand, UsageWindow } from '@volant/shared/routes/sessionRoutes';
 import { interruptTurn, joinMessages, SessionInput, stepsText, terminalText } from '../terminal/input.js';
 import type { InputSteps, InterruptIo } from '../terminal/input.js';
-import { switchEffort } from '../terminal/effort.js';
+import { typeCommands } from '../terminal/command.js';
 import { promptInput, readDialog, readPermissionDialog, readPrompt, samePrompt, screenRows } from '../terminal/prompt.js';
 import { readSnapshot, SNAPSHOT_SCROLLBACK } from '../terminal/screen.js';
 import { SessionCommands } from '../transcript/commands.js';
@@ -244,10 +244,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     };
   }
   /**
-   * A structured session switches its model and effort at once with control requests (M192). A terminal one switches its effort in place through
-   * the effort picker, for this session only (`switchEffort`, M196), and its model only by typing /model, which also rewrites the operator's
-   * settings, so Volant Code never types it: the server stops the session and resumes it in the terminal on the choice (`restarts`), which a
-   * resume passes as flags. Claude has no speed to switch.
+   * A structured session switches its model and effort with control requests (M192); a terminal one by typing `/model <id>` and `/effort <level>`
+   * in its console (`typeCommands`), which saves Claude Code's defaults for new sessions as typed there, `/effort max` excepted (operator decision 2026-12-18).
+   * Claude has no speed to switch.
    */
   readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
     current: (session) => this.deps.structured?.input.permissionMode(session) ?? null,
@@ -258,7 +257,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   };
 
   readonly models: ModelSwitching = {
-    switches: (session) => (isStructured(session) ? { model: true, effort: true, speed: false } : { model: true, effort: true, speed: false, restarts: true }),
+    switches: () => ({ model: true, effort: true, speed: false }),
     // A transcript shows a switch only after the next turn, so the record holds where it names a model. A session an older build started on
     // Claude's own model, in either mode, records none: it runs the model and effort its transcript's turns show, or an effort switched since.
     running: (session) => {
@@ -277,11 +276,17 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
         return;
       }
 
-      if (to.model !== undefined || typeof to.effort !== 'string') throw new Error('A terminal session switches only its effort in place.');
-      const why = await switchEffort(to.effort, this.#keys(session, guard));
+      const { model, effort } = to;
+      // `/model` keeps the session's effort; a model that takes none ignores it.
+      const steps = [
+        ...(model === undefined ? [] : [{ command: `/model ${model.id}`, took: (reply: string) => reply.startsWith('Set model to ') }]),
+        ...(typeof effort !== 'string' ? [] : [{ command: `/effort ${effort}`, took: (reply: string) => reply.startsWith(`Set effort level to ${effort} (`) }]),
+      ];
+      const { took, why } = await typeCommands(steps, this.#keys(session, guard), () => this.#transcript(session));
+      const applied: ModelSwitch = { ...(model !== undefined && took > 0 ? { model } : {}), ...(effort !== undefined && took === steps.length ? { effort } : {}) };
 
+      if (Object.keys(applied).length > 0) this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, null);
       if (why !== null) throw new Error(why);
-      this.deps.modelSwitched?.(session.id, session.launchId ?? null, { effort: to.effort }, null);
     },
   };
   supports(session: Session): boolean { return isHeld(session); }
