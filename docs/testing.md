@@ -16,7 +16,7 @@ Use automated checks for behavior and integration, and visual inspection for lay
 | Runner, source fetch, or report path | [Live acceptance](#live-acceptance) |
 | Markdown only | Check accuracy and links |
 
-A failed GitHub Actions run on `main` is fixed before other work.
+Follow the [CI results rule](../.agents/skills/volant-ship/SKILL.md#ci-results) for failures on `main`.
 
 ## Test layout and execution
 
