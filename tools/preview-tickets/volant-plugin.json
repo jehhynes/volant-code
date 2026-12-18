@@ -1,0 +1,7 @@
+{
+  "id": "preview-tickets",
+  "name": "Preview tickets",
+  "version": "1.0.0",
+  "description": "Local sample tickets for browser checks.",
+  "server": "server.mjs"
+}
