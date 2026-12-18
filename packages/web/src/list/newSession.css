@@ -16,21 +16,15 @@
 }
 #root.new-session-open #panel { flex: 2 1 auto; display: flex; flex-direction: column; padding: var(--vc-pane-padding) 0 0; }
 :where(html.phone) #root.new-session-open #panel { padding: var(--vc-pane-padding-narrow) 0 0; }
-/* Outside a phone the stage heading names New session once, so the top bar stays quiet while keeping the connection dot and any drawer button. */
-:where(html:not(.phone)) #root.new-session-open .new-session-head { border-bottom-color: transparent;
+/* The stage heading names New session once, so the top bar stays quiet while keeping Back, the connection dot and any drawer button. */
+#root.new-session-open .new-session-head { border-bottom-color: transparent;
   & > .opening-title { visibility: hidden; }
 }
 .new-session-stage { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 680px); margin: auto auto 0; padding: 0 var(--vc-composer-pad); }
-.new-session-hero { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); margin: 0 0 calc(var(--vc-space) * 3.5);
-  & > .project-tile { width: 28px; height: 28px; border-radius: var(--vc-radius-container); font-size: var(--vc-text-caption); }
-}
-:where(html.phone) .new-session-hero { display: none; }
-.new-session-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--vc-radius-container); background: var(--vc-button); color: var(--vc-button-foreground);
-  & > .codicon { font-size: var(--vc-icon); }
-}
-.new-session-titles { display: flex; flex-direction: column; min-width: 0; }
+.new-session-hero { display: flex; flex-direction: column; align-items: center; gap: var(--vc-space); min-width: 0; margin: 0 0 calc(var(--vc-space) * 6); text-align: center; }
+:where(html.phone) .new-session-hero { margin-bottom: calc(var(--vc-space) * 4); }
 .new-session-title { margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.25; }
-.new-session-sub { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.new-session-sub { max-width: 100%; margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Keep the New session card rounded, padded and multi-line on narrow screens and phone landscape too, since no timeline sits above it. */
 #root.new-session-open #composer .composer textarea { min-height: calc(4.5em + 2 * var(--vc-card-padding-y)); }
@@ -41,6 +35,10 @@
 }
 #root.new-session-open .session-note { border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); }
 :where(html.phone) #root.new-session-open .draft-choices { padding: 0; }
+/* The New session chips wrap on a phone too, with no sideways scroll or fade: a chip too wide for the row ends in an ellipsis. */
+:where(html.phone) #root.new-session-open .draft-chips { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none;
+  & .bar-dropdown { flex-shrink: 1; max-width: 100%; min-width: 0; }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   :where(html.phone) #root.new-session-open > .main { --vc-composer-pad: var(--vc-pane-padding-narrow); }
   :where(html.phone) #root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }

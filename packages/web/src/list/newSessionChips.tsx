@@ -134,28 +134,16 @@ export function NewSessionStage({
   const form = session.get();
   const projects = session.projects();
   const projectKey = form === null ? null : session.projectOf(form);
-  const named = projectKey !== null && !projectKey.startsWith('@') ? lookOf(projectKey) : null;
   const folder = form === null || projectKey === null ? '' : shownFolderOf(session, form);
   const frozen = (session.shown()?.phase ?? 'editing') !== 'editing';
-  const sub =
-    projectKey === null
-      ? 'Choose a project'
-      : [named?.name ?? null, form !== null && form.schedule !== '' ? `Run ${form.schedule} now` : folder !== '' ? folder : null].filter((one) => one !== null).join(' · ');
+  // The Project chip names the project, so the heading says only where the session runs.
+  const sub = projectKey === null ? 'Choose a project' : form !== null && form.schedule !== '' ? `Run ${form.schedule} now` : folder;
 
   return (
     <div class="new-session-stage new-session-pane">
       <div class="new-session-hero">
-        {named !== null ? (
-          <ProjectTile project={named} size="menu" />
-        ) : (
-          <span class="new-session-mark" aria-hidden="true">
-            <span class="codicon codicon-add"></span>
-          </span>
-        )}
-        <div class="new-session-titles">
-          <h2 class="new-session-title">New session</h2>
-          {sub === '' ? null : <p class="new-session-sub">{sub}</p>}
-        </div>
+        <h2 class="new-session-title">New session</h2>
+        {sub === '' ? null : <p class="new-session-sub">{sub}</p>}
       </div>
       {projectKey === null && projects.length > 0 ? (
         <div class="new-session-projects" role="group" aria-label="Project">

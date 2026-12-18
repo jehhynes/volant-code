@@ -650,7 +650,7 @@ describe('a page that reaches two environments', () => {
       expect(root.querySelector('#panel [data-action="new-project-pick"]')).toBeNull();
       expect([document.activeElement === root.querySelector('#composer textarea') || document.activeElement === root.querySelector('#composer [data-action="new-project"]')]).toEqual([true]);
       expect(root.querySelector('#composer [data-action="new-project"]')?.textContent).toBe('COContoso');
-      expect(root.querySelector('#panel .new-session-sub')?.textContent).toBe('Contoso · /home/me/contoso-app');
+      expect(root.querySelector('#panel .new-session-sub')?.textContent).toBe('/home/me/contoso-app');
       expect(root.querySelector('#composer [data-action="new-environment"]')).toBeNull();
       expect(posts.filter((one) => one.url.endsWith('/page-folders')).map((one) => [one.url, one.body['project']])).toEqual([[`${LAPTOP}/v1/conversation/page-folders`, 'contoso']]);
       await click('#composer [data-action="new-run-as"]');
