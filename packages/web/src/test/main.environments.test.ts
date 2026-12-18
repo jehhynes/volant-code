@@ -22,6 +22,9 @@ class Streams extends FakeSource {
 
 const header = (project: string): PageHeader => ({ notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [], project: { key: project, name: project === 'acme' ? 'ACME' : 'Home lab', managedBy: null } });
 
+/** The page's own environment as the page names it. */
+const OWN_NAME = 'This computer';
+
 /** The page's width before a test widens it. */
 const WIDTH = window.innerWidth;
 
@@ -115,6 +118,33 @@ describe('a page that reaches two environments', () => {
     await click('#list .row[data-row="item:1"]');
     expect(posted('/select')).toEqual([`${LAPTOP}/v1/conversation/select`, '/v1/conversation/select']);
     expect(location.hash).toBe('#w=1');
+    page.close();
+  });
+
+  /** The composer's chip that says where a reply goes: its icon and its labels; null with none. */
+  const place = (): [string | null, string[]] | null => {
+    const chip = root.querySelector('#composer .place-chip');
+
+    return chip === null ? null : [chip.querySelector('.machine-icon')?.getAttribute('data-icon') ?? null, [...chip.querySelectorAll('.place-label')].map((one) => one.textContent ?? '')];
+  };
+
+  it("names the shown work item's environment in the composer, with its icon, and follows the work item shown", async () => {
+    const { page, own, laptop } = await start();
+
+    await hellos(own, laptop);
+    act(() => own.emit('hello', { key: 'k', icon: 'windows' }));
+    act(() => laptop.emit('hello', { key: 'k', icon: 'laptop' }));
+    // No work item shown, so no chip.
+    expect(place()).toBeNull();
+
+    await click('#list .row[data-row="item:env-b/1"]');
+    await shows(laptop, 'Laptop work');
+    // One project, so the chip names the environment alone; these rows name no project, as an older server's.
+    expect(place()).toEqual(['laptop', ['laptop']]);
+
+    await click('#list .row[data-row="item:1"]');
+    await shows(own, 'Desktop work');
+    expect(place()).toEqual(['windows', [OWN_NAME]]);
     page.close();
   });
 
@@ -542,6 +572,22 @@ describe('a page that reaches two environments', () => {
       );
       await rendered();
     };
+
+    it("names the project beside the environment in the composer while several are checked, and drops it once one is", async () => {
+      const { page, own, laptop } = await start();
+
+      await twoProjects(own, laptop);
+      await click('#list .row[data-row="item:1"]');
+      await shows(own, 'ACME work');
+      expect(place()?.[1]).toEqual([OWN_NAME, 'ACME']);
+
+      // The conversation stays open while Contoso is unchecked: both environments still run ACME, so the environment stays named.
+      await click('[data-action="list-search"]');
+      await click('[data-action="project-select"]');
+      await click('.project-menu [data-action="project-check"][data-value="contoso"]');
+      await vi.waitFor(() => expect(place()?.[1]).toEqual([OWN_NAME]));
+      page.close();
+    });
 
     it("merges the header, sends each source's toggle and the auto-start switch to its project's managing machine, and turns a mixed switch off", async () => {
       const { page, own, laptop } = await start();

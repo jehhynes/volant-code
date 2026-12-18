@@ -162,9 +162,40 @@
 }
 .composer-input { position: relative; }
 .live-showing .composer textarea::placeholder { color: transparent; }
-.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-tight); }
+/* No wider than the footer: at the conversation's least width the model chip's text gives way with an ellipsis rather than pass the composer's edge. */
+.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-tight); max-width: 100%; min-width: 0; }
 /* The paper clip and the context meter stay left; the model chip and any chips after it sit by the mic and Send. */
 .composer-controls > :is(.mp-anchor, .mp-chip-field) { margin-inline-start: auto; }
+/* Where a reply goes (placeChip.tsx), after the context meter: the environment's icon, its name and the project's name, drawn as the model chip
+   is, with no border, fill or chevron, the text muted until hovered or open. The controls do not shrink, so the names give way by the
+   conversation's width, at the widths where the footer still holds permission mode, the model chip, the mic and Send in one row: the project's
+   first, then the environment's; a phone shows the icon alone. */
+.bar-dropdown.place-chip { flex: none; gap: var(--vc-gap-icon); padding: 0 calc(var(--vc-space) * 2); border-color: transparent; background: transparent; color: var(--vc-muted);
+  &[aria-expanded="true"] { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
+  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); } }
+  & > .place-label { max-width: 10em; overflow: hidden; text-overflow: ellipsis; line-height: calc(var(--vc-font-size) * 18 / 13); }
+  & > .place-environment + .place-project::before { content: "·"; margin-right: var(--vc-gap-icon); }
+}
+@container conversation (max-width: 800px) { .place-chip > .place-project { display: none; } }
+@container conversation (max-width: 640px) { .place-chip > .place-environment { display: none; } }
+:where(html.phone) .place-chip > .place-label { display: none; }
+/* A phone on its side whose conversation is under 700 px wide: the composer is one row whose controls keep their width, so the box takes what is left, 189 px at
+   667 px and 42 px at 520 px; the chip would take 36 px of it, so it is not drawn. */
+@media (orientation: landscape) and (max-height: 500px) {
+  @container conversation (max-width: 700px) { :where(html.phone) #composer .place-chip { display: none; } }
+}
+.menu.place-panel { min-width: 240px; max-width: min(420px, calc(100vw - 16px)); padding: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 3); }
+.place-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 3); margin: 0; font-size: var(--vc-text-secondary); white-space: normal;
+  & dt { color: var(--vc-muted); }
+  & dd { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--vc-gap-icon); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+  & dd :is(.codicon, .machine-icon) { flex: none; width: var(--vc-icon); height: var(--vc-icon); font-size: var(--vc-icon); color: var(--vc-muted); }
+  & .place-muted { color: var(--vc-muted); }
+  & .place-folder { flex-wrap: nowrap;
+    & > code { min-width: 0; overflow-wrap: anywhere; font-family: var(--vc-code-font); }
+    & > button.icon { flex: none; }
+  }
+}
+.place-sheet .place-facts { font-size: var(--vc-text-body); gap: calc(var(--vc-space) * 2.5) calc(var(--vc-space) * 4); }
 .sending .composer { opacity: 0.7; }
 /* A message on its way shows in the conversation; the box hides its text until the send is taken, or shows it again with why it was not. */
 .message-out .composer textarea { color: transparent; }

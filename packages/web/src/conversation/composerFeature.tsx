@@ -28,6 +28,7 @@ import type { Attached } from './attachments.js';
 import type { CardLinks } from './cardLinks.js';
 import { Composer, EARLIER_NOTES } from './composer.js';
 import type { ComposerActions } from './composer.js';
+import type { PlaceView } from './placeChip.js';
 import { mentionOf } from '@volant/shared/fileMention';
 import { composerInput } from './composerInput.js';
 import { composerList } from './composerList.js';
@@ -126,6 +127,8 @@ export interface ComposerOwners {
   readonly tabs: Pick<TabCommands, 'homeShown' | 'homeChosen' | 'showHome'>;
   readonly cards: Pick<CardLinks, 'chip' | 'subscribe'>;
   readonly parts: () => { readonly links: { readonly pool: Pick<Pool, 'row'> } };
+  /** Where the shown work item runs, for the reply composer's chip (`placeOf`); null while it would name nothing. */
+  readonly place: () => PlaceView | null;
   /** The key of a work item of the shown environment (`itemKey`), which its draft, files and sends are kept by; its ID as text when left out. */
   readonly keyOf?: (workItemId: number) => string;
   /** The shown environment's registered harnesses, whose marks the model chip shows for one its harness list leaves out. */
@@ -155,7 +158,7 @@ function encodeFile(file: File): Promise<SessionFile> {
 /** Adds the composer's slices to the store and draws it into its host. */
 export function composerFeature(
   { store, host, server, signal, voice = quietVoice() }: ComposerPorts,
-  { session, connection, selection, layout, tabs, cards, parts, keyOf = String, harnesses, starting, cover }: ComposerOwners,
+  { session, connection, selection, layout, tabs, cards, parts, place, keyOf = String, harnesses, starting, cover }: ComposerOwners,
 ) {
   const slice = store.own<'composer', ComposerState>('composer', { workItemId: null, text: '', live: '', sending: false, pending: [], sent: false, dictation: 'off', errors: new Map(), held: [], micHold: null });
   /** The choice of another work item or session waiting for the operator to discard the draft's message (`mayLeave`); null with none. */
@@ -554,6 +557,7 @@ export function composerFeature(
           send: stops() ? connection.connected() && !interrupting : canSend(),
           stop: stops(),
           meter: spec === null ? meter.meter(replies(), (error) => refuse(workItemId, error)) : null,
+          place: spec === null ? place() : null,
           permissionMode: spec !== null ? null : (() => {
             const shown = session.session();
             const scope = session.scope();

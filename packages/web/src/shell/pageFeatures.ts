@@ -21,6 +21,7 @@ import type { ConsoleModule } from '../console/consoleFeature.js';
 import { heldSessions } from '../console/heldSessions.js';
 import { cardLinks } from '../conversation/cardLinks.js';
 import { composerFeature } from '../conversation/composerFeature.js';
+import { placeOf } from '../conversation/placeChip.js';
 import { conversationPane } from '../conversation/conversationPane.js';
 import { conversationKind as newConversationKind } from '../conversation/conversationTab.js';
 import { cardDictation } from '../conversation/cardDictation.js';
@@ -404,6 +405,11 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
       tabs,
       cards,
       parts: () => ({ links }),
+      place: () => {
+        const row = listed.row();
+
+        return placeOf({ machine: { name: environmentName(shown.environment), icon: link.icon() }, environments: listed.projectEnvironments().length, row, look: listed.lookOf, repos: row === null ? [] : listed.reposOf(row), scope: session.scope(), session: session.session() });
+      },
       keyOf: shown.keyOf,
       harnesses: () => listed.shownHeader()?.harnesses ?? [],
       cover,

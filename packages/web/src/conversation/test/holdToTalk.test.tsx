@@ -126,6 +126,7 @@ function start(patch: Partial<Shown> = {}, { on = true, touch = true, recognitio
       tabs: { homeShown: () => chat && !maximized, homeChosen: () => chat, showHome: () => {} },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
+      place: () => null,
       ...(row === undefined ? {} : { starting: { row: () => row, subscribe: () => () => {}, starts: null, environment: () => 'env-a' } }),
     },
   );

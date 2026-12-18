@@ -1,3 +1,4 @@
+import type { PlaceView } from '../placeChip.js';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Shown as Page } from '../../test/pageFixtures.js';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
@@ -50,6 +51,8 @@ interface Options {
   hold?: RegExp | null;
   /** Answers by route name; a send not held is taken, and any other route is refused. */
   answers?: Record<string, Reply>;
+  /** Where the shown work item runs, for the composer's chip; none when left out. */
+  place?: PlaceView;
 }
 
 /** A fetch whose answers wait until the test gives them; a request its signal ends fails. */
@@ -71,7 +74,7 @@ function heldFetch() {
  * of the session and of New session in this work item…'s draft. Each route it calls is recorded by name; the routes `hold` names wait until the
  * test answers them (sends by default). The page's toast shows what the composer says.
  */
-function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {}, phone = false }: Options = {}) {
+function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, answers = {}, page: reads = {}, phone = false, place }: Options = {}) {
   const host = document.createElement('div');
   const note = document.createElement('div');
   const toastHost = document.createElement('div');
@@ -149,6 +152,7 @@ function start(patch: Partial<Shown> = {}, { fetch = vi.fn(), hold = /^send$/, a
       tabs: { homeShown: reads.homeShown ?? (() => true), homeChosen: reads.homeChosen ?? reads.homeShown ?? (() => true), showHome: reads.showHome ?? (() => {}) },
       cards: { chip: () => ({ count: 0, hidden: true, go: () => {} }), subscribe: () => () => {} },
       parts: () => ({ links: { pool: { row: () => null } } }),
+      place: () => place ?? null,
     },
   );
   // The page's dialog host, where the question before a choice discards a draft's message shows.
@@ -1598,6 +1602,32 @@ describe('attaching files from the composer', () => {
     expect(own.defaultPrevented).toBe(false);
     document.body.dispatchEvent(new Event('dragend', { bubbles: true }));
     expect(uploads).toHaveLength(2);
+    close();
+  });
+});
+
+describe('where a reply goes', () => {
+  const place: PlaceView = { machine: { name: 'studio-laptop', icon: 'laptop' }, environment: 'studio-laptop', project: 'ACME Storefront', facts: { project: null, repository: null, folder: null, playbook: null } };
+
+  it("draws the chip after the context meter in a reply's composer, and none in a draft's", async () => {
+    const { host, composer, close } = start({ session: session({ harness: 'claude' }) }, { hold: /page-session/, answers: INHERITS, place });
+    const chip = () => host.querySelector<HTMLElement>('.composer-controls .place-chip');
+
+    expect(chip()?.textContent).toBe('studio-laptopACME Storefront');
+    expect(host.querySelector('.composer-controls .context-meter')!.compareDocumentPosition(chip()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector('textarea')!.placeholder).toBe('Message…');
+
+    composer.newSession();
+    await flush();
+
+    expect(chip()).toBeNull();
+    close();
+  });
+
+  it('draws no chip while the page names no place', () => {
+    const { host, close } = start();
+
+    expect(host.querySelector('.place-chip')).toBeNull();
     close();
   });
 });

@@ -18,6 +18,8 @@ import type { DraftCancel } from './kindDrafts.js';
 import type { NewDraft } from './newDraft.js';
 import { LiveWords, MicButton, useLiveWords } from './voiceControls.js';
 import { Note } from './note.js';
+import { PlaceChip } from './placeChip.js';
+import type { PlaceView } from './placeChip.js';
 
 const COMPOSER_MAX_PX = 200;
 
@@ -56,6 +58,8 @@ export interface ComposerView {
   stop: boolean;
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
+  /** Where a reply goes, after the context meter: the shown work item's environment and project; null for a draft and while it would name nothing. */
+  place: PlaceView | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
   permissionMode?: VNode | null;
   model: ComponentProps<typeof ModelPicker> | null;
@@ -232,6 +236,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class="context-meter" ref={view.meterHost}>
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>
+            {view.place === null ? null : <PlaceChip view={view.place} />}
             {view.permissionMode}
             {view.model === null ? null : <ModelPicker {...view.model} />}
           </div>
