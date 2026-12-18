@@ -9,14 +9,14 @@ import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/model
 import { STANDARD_SPEED } from '@volant/shared/models';
 import { offeredEfforts } from '@volant/domain/harnesses/models';
 import { HarnessMark } from '../shell/harnessIcons.js';
-import { MenuButton } from '../shell/menu.js';
+import { MenuButton, stepFocus } from '../shell/menu.js';
 import { useReadDelay } from '../shell/readDelay.js';
 import { choiceText, effortLabel, modelOf, pickerGroups, picked, shownChoice, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
 
-/** A permission mode the flyout offers: null is the inherited mode; `icon` is its codicon; `bypass` marks one that skips every prompt. */
+/** A permission mode the flyout offers: `icon` is its codicon; `bypass` marks one that skips every prompt. */
 export interface PermissionChoice {
-  readonly value: string | null;
+  readonly value: string;
   readonly label: string;
   readonly icon: string;
   readonly bypass?: boolean;
@@ -31,11 +31,7 @@ export interface PermissionSection {
   readonly bypass: string | null;
   /** Why no mode can be picked, as a harness that cannot change it now. */
   readonly blocked?: string;
-  /** A line under the flyout's modes, as a change that applies from the next turn. */
-  readonly note?: string;
-  /** Whether a change is on its way: a spinner on the bar's button and the mode chosen, and no pick until it ends. */
-  readonly busy?: boolean;
-  pick(mode: string | null): void;
+  pick(mode: string): void;
 }
 
 export interface ModelPickerProps {
@@ -64,20 +60,20 @@ export interface ModelPickerProps {
   readonly id?: string;
   /** The open list's first line, as a refusal, with its actions. */
   readonly note?: ComponentChildren;
-  /** The pick on its way, as a running session's switch: the list shows it, a spinner on what it changes, and takes no pick until it ends. */
-  readonly switching?: ModelPreference | undefined;
   /** Why nothing can be chosen, as an earlier session: the field is a plain label with this as its tooltip, and opens no list. */
   readonly readOnly?: string | undefined;
-  /** Why nothing can be chosen for now, as during a turn: the list opens and shows what runs, this line ends the models in a warning box, and it takes no pick; the rail still shows another harness. */
+  /** Why nothing can be chosen for now, as during a turn or while Send is on its way: the list opens and shows the choice, this line ends the models in a warning box, and it takes no pick; the rail still shows another harness. */
   readonly frozen?: string | undefined;
   /** A problem the closed field marks, with its text as the mark's title, such as a refused switch. */
   readonly warning?: string | undefined;
-  /** Whether the value is a choice held until the next send, not applied yet: the closed chip shows it tinted. */
+  /** Whether the value is a choice waiting for Send, not applied yet: the closed chip shows it tinted. */
   readonly held?: boolean;
   /** The permission modes, in the bar while the list shows their harness: one harness's, or one section for each of several. */
   readonly permission?: PermissionSection | readonly PermissionSection[] | undefined;
   /** Hears the harness whose models the list shows, once the operator presses its rail button. */
   onTab?(harness: string): void;
+  /** Hears the list open, as a host that reads its lists again then does. */
+  onOpen?(): void;
   onChange(next: ModelPreference): void;
 }
 
@@ -202,19 +198,20 @@ export function ModelPicker(props: ModelPickerProps) {
       name={label}
       action="model-picker"
       disabled={disabled}
+      {...(props.onOpen === undefined ? {} : { onPress: props.onOpen })}
       face={<Closed props={props} />}
       // The composer's chip is plain text, as a chat app's model name is: no chevron.
       chevron={variant !== 'chip'}
       sheet={{ title: label, class: 'mp-sheet', buttons: (close) => <button type="button" class="dialog-button primary" onClick={close}>Done</button> }}
     >
-      {(close, inSheet) =>
+      {(_close, inSheet) =>
         inSheet ? (
-          <PickerBody props={props} close={close} />
+          <PickerBody props={props} inSheet />
         ) : (
           // Its right edge lines up with the field's, so it stays put while a pick changes the field's width; the composer's chip opens its
           // list above it, so the list stays over the conversation (`opens-up`).
           <div class={`menu glass mp-menu ${variant === 'chip' ? 'opens-up' : 'aligns-right'}`} role="menu" aria-label={label}>
-            <PickerBody props={props} close={() => close(true)} />
+            <PickerBody props={props} />
           </div>
         )
       }
@@ -229,8 +226,7 @@ interface Level {
   readonly value: string;
   readonly choices: readonly { readonly value: string; readonly text: string }[];
   readonly chosen: string;
-  /** Whether a pick on its way changes it, and whether it takes no pick until it ends. */
-  readonly changing: boolean;
+  /** Whether it takes no pick for now. */
   readonly blocked: boolean;
   /** Takes the chosen one too, which stores a level inherited; a pick the value already holds changes nothing. */
   pick(value: string): void;
@@ -252,11 +248,6 @@ function LevelRow({ level }: { level: Level }) {
 
   return (
     <div class="mp-level" data-level={level.key}>
-      {level.changing ? (
-        <span class="mp-tick mp-spin">
-          <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
-        </span>
-      ) : null}
       <span class="mp-level-label">
         {level.label} <span class="mp-level-value">({level.value})</span>
       </span>
@@ -273,7 +264,6 @@ function LevelRow({ level }: { level: Level }) {
 function SpeedControl({ level }: { level: Level }) {
   return (
     <span class="mp-speed" role="radiogroup" aria-label={level.label} data-level={level.key} aria-disabled={level.blocked ? 'true' : undefined}>
-      {level.changing ? <span class="codicon codicon-loading codicon-modifier-spin mp-spin" aria-hidden="true"></span> : null}
       {level.choices.map((one) => (
         <button type="button" role="radio" class={one.value === level.chosen ? 'on' : ''} aria-checked={one.value === level.chosen} data-value={one.value} disabled={level.blocked} onClick={() => level.pick(one.value)}>
           {one.value === STANDARD_SPEED ? null : <span class="codicon codicon-zap" aria-hidden="true"></span>}
@@ -289,15 +279,31 @@ function ModeIcon({ choice }: { choice: PermissionChoice }) {
   return choice.bypass === true ? <BypassShield /> : <span class={`codicon codicon-${choice.icon}`} aria-hidden="true"></span>;
 }
 
-/** The permission flyout's rows, which Up and Down move between while the focus is in it. */
-const MODE_ROWS = '.mp-flyout .mp-row[tabindex]';
+/** Drops the click that ends the press under way, so a press that closed the flyout activates nothing under it. */
+function swallowClick(): void {
+  const drop = (event: Event): void => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  // The click follows the press's end in the same task; a press that ends with none, as a drag, leaves no listener for a later click.
+  const ended = (): void => {
+    document.removeEventListener('pointerup', ended, { capture: true });
+    document.removeEventListener('pointercancel', ended, { capture: true });
+    setTimeout(() => document.removeEventListener('click', drop, { capture: true }));
+  };
+
+  document.addEventListener('click', drop, { capture: true, once: true });
+  document.addEventListener('pointerup', ended, { capture: true });
+  document.addEventListener('pointercancel', ended, { capture: true });
+}
 
 /**
  * The list: a rail with a button per harness, then the shown harness's name, its shown models and Effort, and a bar under both with Speed at
- * its left and the permission mode's button at its right, which opens the modes in a flyout above it. A model pick closes the list, as a chat
- * app's model menu does; an Effort, Speed or permission pick leaves it open (operator decision 2026-12-14).
+ * its left and the permission mode's button at its right, which opens the modes in a flyout above it. A rail press only shows a harness, with
+ * the choice it would run with; the first pick there makes it the choice's. No pick closes the list: Escape, a press outside or Done does,
+ * which neither applies nor discards the choice (operator decision 2026-12-18).
  */
-function PickerBody({ props, close }: { props: ModelPickerProps; close: () => void }) {
+function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inSheet?: boolean }) {
   const { harnesses, value, base: inherited, scope, bases = {} } = props;
   // Whether the modes' flyout is open.
   const [flyout, setFlyout] = useState(false);
@@ -312,89 +318,133 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
   // Why a harness that cannot be chosen cannot, once its button is pressed, at the head of the list: a phone shows no tooltip.
   const [why, setWhy] = useState<string | null>(null);
 
-  // The choice the list shows: one on its way, else the field's.
-  const current = props.switching ?? value;
-  const blocked = props.switching !== undefined || props.frozen !== undefined;
+  const blocked = props.frozen !== undefined;
 
-  // A pick on its way, as a Retry, closes the flyout.
+  // A frozen list, as while Send is on its way, closes the flyout.
   useEffect(() => {
     if (blocked) shutFlyout();
   }, [blocked]);
-  // A press outside the flyout and its button closes the flyout; outside the list it closes the list too.
+  // A press outside the flyout and its button closes the flyout, and only that, before the list hears it: what it pressed takes no click, and
+  // a press outside the list leaves the list open.
   useEffect(() => {
     if (!flyout) return;
 
     const outside = (event: Event): void => {
       if (event.target instanceof Node && (flyoutBox.current?.contains(event.target) === true || modeButton.current?.contains(event.target) === true)) return;
+      event.stopPropagation();
       shutFlyout();
+      swallowClick();
     };
 
     (flyoutBox.current?.querySelector<HTMLElement>('.mp-row[aria-checked="true"]') ?? flyoutBox.current?.querySelector<HTMLElement>('.mp-row[tabindex]'))?.focus();
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    document.addEventListener('pointerdown', outside, { capture: true });
+    return () => document.removeEventListener('pointerdown', outside, { capture: true });
   }, [flyout]);
-  const shown = effective(current, inherited, scope, bases);
-  const running = effective(value, inherited, scope, bases);
+  // The choice the field runs with, and the harness it runs in.
+  const active = effective(value, inherited, scope, bases);
   const listed = scope === undefined ? harnesses : harnesses.filter((one) => one.id === scope);
   // The harness the choice runs in, else the first that can be chosen, as when the value names one this list does not offer.
-  const [tab, setTab] = useState(listed.find((one) => one.id === shown.harness)?.id ?? listed.find((one) => one.unavailable === undefined)?.id ?? '');
+  const home = (): string => listed.find((one) => one.id === active.harness)?.id ?? listed.find((one) => one.unavailable === undefined)?.id ?? '';
+  const [tab, setTab] = useState(home);
+  const body = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  // Whether the last change of the value came from a pick here; any other, as Reset or Undo, shows the choice's harness again.
+  const picking = useRef(false);
+  const valueKey = JSON.stringify(value);
+
+  // A phone's sheet starts on the checked row, so Up and Down move from it.
+  useEffect(() => {
+    if (inSheet) (body.current?.querySelector<HTMLElement>('.mp-row.chosen') ?? body.current?.querySelector<HTMLElement>(ROWS))?.focus();
+  }, []);
+  // A harness the list no longer offers, as after the environment changed, gives way to the choice's.
+  useEffect(() => {
+    if (!listed.some((one) => one.id === tab)) setTab(home());
+  });
+  // The value changed from outside, as by Reset: the list shows the choice's harness and its checked row.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current || picking.current) {
+      first.current = false;
+      picking.current = false;
+      return;
+    }
+
+    moved.current = true;
+    setTab(home());
+  }, [valueKey]);
+  // Once it shows, a focus left on a control that went, as Reset, goes to its checked row.
+  useEffect(() => {
+    const root = body.current;
+
+    if (!moved.current || root === null || tab !== home()) return;
+    moved.current = false;
+    if (!root.contains(document.activeElement)) (root.querySelector<HTMLElement>('.mp-row.chosen') ?? root.querySelector<HTMLElement>(ROWS))?.focus();
+  });
+
   const harness = listed.find((one) => one.id === tab);
   const models = harness?.list?.models ?? [];
+  // Nothing here takes a pick: the list is frozen, or the harness shown takes none, as an ended session's that cannot resume.
+  const off = blocked || harness?.blocked !== undefined;
   const named = harness?.mark.label ?? tab;
   const inheritedHarness = scope ?? inherited?.harness;
-  // The model checked, while the choice shown runs in this tab's harness.
-  const here = shown.harness === tab;
-  const checked = here ? modelOf(shown.model, models) : undefined;
+  // Another harness shows the choice it would run with before a pick there: what its base gives.
+  const here = active.harness === tab;
+  const shown = here ? active : effective({ harness: tab }, inherited, scope, bases);
+  const checked = modelOf(shown.model, models);
   const groups = harness === undefined ? [] : pickerGroups(harness);
   // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
   const unlisted = here && shown.model !== undefined && (checked === undefined || !checked.shown) ? choiceText(shown, harnesses) : null;
   // The permission modes, while the list shows their harness.
   const modes = sectionOf(props.permission, tab);
 
-  /** Applies a pick; `done` closes the list. */
-  const choose = (next: ModelPreference, done: boolean): void => {
-    if (blocked) return;
+  /** Applies a pick; the list stays open. */
+  const choose = (next: ModelPreference): void => {
+    if (off) return;
+    picking.current = true;
     props.onChange(next);
-    if (done) close();
   };
-  /** A model row's pick, stored even where it is the model inherited; one the value already sets changes nothing. */
+  /** A model row's pick, stored even where it is the model inherited; one the value already sets in its harness changes nothing. */
   const pickModel = (model: ShownModel, ref: ModelRef): void => {
-    if (running.harness === tab && value.model !== undefined && modelOf(value.model, models)?.id === model.id) {
-      close();
-      return;
-    }
+    if (here && value.model !== undefined && modelOf(value.model, models)?.id === model.id) return;
 
-    choose(picked(running.harness === tab ? value : current, tab, ref, model), true);
+    // The levels shown carry to the model picked where it takes them: the value's in its harness, in another the levels that harness shows.
+    choose(picked(here ? value : shownChoice(shown, harness?.list ?? null), tab, ref, model));
   };
-  /** A level's pick, stored even where it is the level inherited; one the value already sets changes nothing. */
+  /** A level's pick, stored even where it is the level inherited; one the value already sets in its harness changes nothing. */
   const setLevel = (key: 'effort' | 'speed', level: string): void => {
-    if (current[key] === level && (current.harness ?? inheritedHarness) === tab) return;
+    if (here && value[key] === level && (value.harness ?? inheritedHarness) === tab) return;
 
-    const next: ModelPreference = { ...current, harness: tab, [key]: level };
+    const next: ModelPreference = { ...(here ? value : {}), harness: tab, [key]: level };
 
     // A level set beside an inherited model keeps following the inherited harness.
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
-    choose(next, false);
+    choose(next);
   };
-  /** A permission row's pick; the chosen one only closes the flyout. */
+  /** A permission row's pick, the chosen one too, which makes its harness the choice's; it closes the flyout. */
   const pickMode = (one: PermissionChoice): void => {
-    if (modes === undefined || blocked || modes.busy === true || modes.blocked !== undefined) return;
-    if (one.value !== modes.chosen) modes.pick(one.value);
+    if (modes === undefined || off || modes.blocked !== undefined) return;
+    picking.current = true;
+    modes.pick(one.value);
     shutFlyout(true);
   };
-  // Esc closes the flyout before the list; Up and Down stay in the flyout while the focus is in it.
+  // Esc closes the flyout before the list; Up and Down stay in the flyout while the focus is in it. A phone's sheet, which is no menu, moves
+  // between the list's rows itself.
   const keyDown = (event: KeyboardEvent): void => {
-    if (!flyout) return;
+    if (!flyout) {
+      if (inSheet && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && body.current !== null) {
+        event.preventDefault();
+        stepFocus([...body.current.querySelectorAll<HTMLElement>(ROWS)], event.key);
+      }
+
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       shutFlyout(true);
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && event.target instanceof Node && flyoutBox.current?.contains(event.target) === true) {
-      const rows = [...flyoutBox.current.parentElement!.querySelectorAll<HTMLElement>(MODE_ROWS)].filter((row) => !row.matches(':disabled'));
-      const at = rows.indexOf(document.activeElement as HTMLElement);
-
       event.preventDefault();
-      rows[Math.max(0, Math.min(rows.length - 1, at + (event.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+      stepFocus([...flyoutBox.current.querySelectorAll<HTMLElement>('.mp-row[tabindex]')], event.key);
     }
   };
 
@@ -402,17 +452,17 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
   const { effort = null, speed = null } = shownChoice(shown, harness?.list ?? null);
   const effortLevel: Level | null =
     checked !== undefined && effort !== null
-      ? { key: 'effort', label: 'Effort', value: effortLabel(effort), choices: offeredEfforts(checked.efforts, props.extremeEffort === true, effort).map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, changing: blocked && shown.effort !== running.effort, blocked, pick: (level: string) => setLevel('effort', level) }
+      ? { key: 'effort', label: 'Effort', value: effortLabel(effort), choices: offeredEfforts(checked.efforts, props.extremeEffort === true, effort).map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, blocked: off, pick: (level: string) => setLevel('effort', level) }
       : null;
   const speedLevel: Level | null =
     checked !== undefined && speed !== null && props.speeds !== false
-      ? { key: 'speed', label: 'Speed', value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, changing: blocked && shown.speed !== running.speed, blocked, pick: (level: string) => setLevel('speed', level) }
+      ? { key: 'speed', label: 'Speed', value: speedLabel(speed, checked), choices: checked.speeds.map((one) => ({ value: one, text: speedLabel(one, checked) })), chosen: speed, blocked: off, pick: (level: string) => setLevel('speed', level) }
       : null;
   const chosenMode = modes?.choices.find((one) => one.value === modes.chosen);
-  const modeOff = blocked || modes?.busy === true || modes?.blocked !== undefined;
+  const modeOff = off || modes?.blocked !== undefined;
 
   return (
-    <div class={`mp-body${props.frozen === undefined ? '' : ' mp-frozen-on'}`} onKeyDown={keyDown}>
+    <div ref={body} class={`mp-body${props.frozen === undefined ? '' : ' mp-frozen-on'}${here ? '' : ' mp-browsing'}`} onKeyDown={keyDown}>
       <div class="mp-top">
         {listed.length < 2 ? null : (
           <div class="mp-rail" role="group" aria-label="Harness">
@@ -457,7 +507,6 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
                 {group.provider === null ? null : <div class="menu-head mp-head">{group.provider.label}</div>}
                 {group.rows.map(({ model, ref }) => {
                   const on = checked?.id === model.id && unlisted === null;
-                  const changing = on && blocked && (running.harness !== tab || modelOf(running.model, models)?.id !== model.id);
                   const refused = harness?.refuses?.[model.id];
                   const press = (): void => {
                     if (refused === undefined) pickModel(model, ref);
@@ -468,14 +517,14 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
                       class={`mp-row${on ? ' chosen' : ''}`}
                       role="menuitemradio"
                       aria-checked={on}
-                      aria-disabled={refused === undefined && !blocked ? undefined : 'true'}
-                      data-tip={refused ?? model.label}
+                      aria-disabled={refused === undefined && !off ? undefined : 'true'}
+                      data-tip={refused ?? harness?.blocked ?? model.label}
                       tabIndex={-1}
                       data-model={model.id}
                       onClick={press}
                       onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), press())}
                     >
-                      <span class="mp-tick">{on ? <span class={`codicon ${changing ? 'codicon-loading codicon-modifier-spin mp-spin' : 'codicon-check'}`} aria-hidden="true"></span> : null}</span>
+                      <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
                       <span class="mp-name">{model.label}</span>
                       <span class="mp-sub">{windowOf(model)}</span>
                     </div>
@@ -515,9 +564,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
               disabled={blocked}
               onClick={() => (flyout ? shutFlyout() : setFlyout(true))}
             >
-              {modes.busy === true ? (
-                <span class="codicon codicon-loading codicon-modifier-spin" aria-hidden="true"></span>
-              ) : modes.bypass !== null ? (
+              {modes.bypass !== null ? (
                 <BypassShield />
               ) : chosenMode === undefined ? null : (
                 <ModeIcon choice={chosenMode} />
@@ -541,17 +588,17 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
                     data-tip={modes.blocked}
                     tabIndex={-1}
                     data-action="permission-mode"
-                    data-mode={one.value ?? ''}
+                    data-mode={one.value}
                     onClick={() => pickMode(one)}
                     onKeyDown={(event) => (event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget && (event.preventDefault(), pickMode(one))}
                   >
-                    <span class="mp-tick">{on ? <span class={`codicon ${modes.busy === true ? 'codicon-loading codicon-modifier-spin mp-spin' : 'codicon-check'}`} aria-hidden="true"></span> : null}</span>
+                    <span class="mp-tick">{on ? <span class="codicon codicon-check" aria-hidden="true"></span> : null}</span>
                     <ModeIcon choice={one} />
                     <span class="mp-name">{one.label}</span>
                   </div>
                 );
               })}
-              {modes.blocked === undefined && modes.note === undefined ? null : <p class="mp-note">{modes.blocked ?? modes.note}</p>}
+              {modes.blocked === undefined ? null : <p class="mp-note">{modes.blocked}</p>}
             </div>
           )}
         </div>

@@ -200,7 +200,6 @@ describe("the list header's New session draft", () => {
     await click('.mp-rail [data-harness="codex"]');
     await click('.mp-row[data-model="gpt-6.2-sol"]');
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).not.toContain('Accept edits');
-    await click('#composer [data-action="model-picker"]');
     await click('[data-action="permission-menu"]');
     expect(root.querySelector('[data-action="permission-mode"][aria-checked="true"]')?.textContent).toBe('Inherit Auto');
     await click('#composer [data-action="model-picker"]');

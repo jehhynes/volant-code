@@ -1540,13 +1540,13 @@ describe('Settings on the web page', () => {
           await go('harnesses');
 
           expect(picker('models.default.harness')!.textContent).toBe('Opus 5.5 · High in Claude');
-          // GPT 6.2 on Codex's segment chooses Codex too; it takes High, so the effort stays.
+          // GPT 6.2 on Codex's segment chooses Codex too, at the levels Codex shows for it: Claude's High stays Claude's.
           await choose('models.default.harness', '.mp-rail [data-harness="codex"]');
           host.querySelector<HTMLElement>('[data-path="models.default.harness"] .mp-row[data-model="gpt-6.2"]')!.click();
           await settle();
           await settle(CHECK_DELAY_MS);
           expect(drafted('models.default.harness')).toBe('codex');
-          expect(drafted('harnesses')).toEqual({ claude: { model: { follow: 'opus' }, effort: 'high' }, codex: { model: { follow: 'gpt' }, effort: 'high' } });
+          expect(drafted('harnesses')).toEqual({ claude: { model: { follow: 'opus' }, effort: 'high' }, codex: { model: { follow: 'gpt' } } });
           // The card shows what the head chose, since they are the same keys.
           expect(picker('harnesses.codex.model')!.textContent).toBe('GPT 6.2 · High');
           expect(picker('models.default.harness')!.textContent).toBe('GPT 6.2 · High in Codex');

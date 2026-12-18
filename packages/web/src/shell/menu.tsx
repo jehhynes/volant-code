@@ -25,6 +25,20 @@ export function placeInView(anchor: HTMLElement): void {
 }
 
 /**
+ * Moves the focus to the next enabled row of `rows` for ArrowDown, the one before for ArrowUp, stopping at either end; from outside them, to the
+ * first or last. False where none is enabled.
+ */
+export function stepFocus(rows: readonly HTMLElement[], key: string): boolean {
+  const enabled = rows.filter((row) => !row.matches(':disabled'));
+  const at = enabled.indexOf(document.activeElement as HTMLElement);
+  const step = key === 'ArrowDown' ? 1 : -1;
+  const next = enabled[at === -1 ? (step === 1 ? 0 : enabled.length - 1) : Math.max(0, Math.min(enabled.length - 1, at + step))];
+
+  next?.focus();
+  return next !== undefined;
+}
+
+/**
  * In the page's tree, after all it draws: opens each open menu under `root` down and to the right of its button, or the other way where the page
  * has no room (`placeMenus`), after each draw, a resize and a scroll, which moves a menu's anchor.
  */
@@ -96,14 +110,8 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       close(true);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       const menu = anchor.current;
-      const rows = [...menu.querySelectorAll<HTMLElement>(rowSelector)].filter((row) => !row.matches(':disabled') && shows(row, menu));
-      const at = rows.indexOf(document.activeElement as HTMLElement);
-      const step = event.key === 'ArrowDown' ? 1 : -1;
 
-      if (rows.length > 0) {
-        rows[at === -1 ? (step === 1 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + step))]!.focus();
-        event.preventDefault();
-      }
+      if (stepFocus([...menu.querySelectorAll<HTMLElement>(rowSelector)].filter((row) => shows(row, menu)), event.key)) event.preventDefault();
     }
   };
 

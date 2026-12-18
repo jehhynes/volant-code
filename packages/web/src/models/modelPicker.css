@@ -39,8 +39,9 @@
 .mp-menu { display: flex; flex-direction: column; width: 420px; max-width: min(420px, calc(100vw - 16px)); padding: 0; overflow: visible; }
 .mp-body { --mp-row: var(--vc-target, var(--vc-choice-height)); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* The rail and content take one fixed height, ten rows, whichever harness shows and whatever notes it carries, so the menu never changes size
-   or place; the models take what the title, Effort and any note leave, and scroll inside it. */
-.mp-top { display: flex; flex: none; height: calc(var(--mp-row) * 10 + var(--vc-popover-padding) * 2); }
+   or place; the models take what the title, Effort and any note leave, and scroll inside it. A short window shrinks the models, so the bar
+   and its flyout stay in reach. */
+.mp-top { display: flex; flex: none; height: min(calc(var(--mp-row) * 10 + var(--vc-popover-padding) * 2), calc(100dvh - var(--mp-row) * 5)); }
 .mp-main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--vc-popover-padding); }
 .mp-main > * { flex: none; }
 .mp-main > .mp-models { flex: 1 1 0; min-height: var(--mp-row); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
@@ -83,8 +84,6 @@
   /* One line: the label keeps its words together, and the dots give way first. */
   & .mp-level-label { flex: none; white-space: nowrap; }
   & .mp-level-value { color: var(--vc-muted); }
-  /* A level on its way spins in the models' tick column, so nothing in the row moves. */
-  & > .mp-spin { position: absolute; top: 0; bottom: 0; left: 0; }
 }
 .mp-spin { color: var(--vc-muted); }
 .mp-dots { display: inline-flex; align-items: center; border-radius: var(--vc-radius-capsule);
@@ -106,7 +105,6 @@
 .mp-foot { position: relative; display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-space) calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-menu-border); border-radius: 0 0 var(--vc-radius-popover) var(--vc-radius-popover); background: var(--vc-menu-foot); }
 /* Speed's segments, as Standard | Fast, the chosen one raised. */
 .mp-speed { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: var(--vc-gap-icon); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-control); background: var(--vc-menu-rail);
-  & > .mp-spin { padding: 0 var(--vc-space); }
   & button { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, auto); padding: var(--vc-gap-icon) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-text-secondary); cursor: pointer;
     &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
     @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); } }
@@ -134,9 +132,11 @@
 .mp-flyout-title { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
 /* During a turn nothing takes a pick: the rows read muted, the chosen one as it is. */
 .mp-frozen-on .mp-main .mp-row:not(.chosen) { opacity: 0.55; }
-/* On a phone each level is a 44px touch target (the invisible ::before reaches the row's height), narrowing to 20px wide where the rail beside the models leaves a narrow screen no more room. */
-.mp-sheet .mp-dots { min-width: 0; border-radius: var(--vc-radius-capsule);
-  & button { flex: 0 1 44px; min-width: 20px; width: auto; height: 32px; &::before { content: ""; position: absolute; inset: -6px 0; }
+/* On a phone each level is a 44 px square touch target; Effort's dots wrap under its label where the rail beside them leaves no more room,
+   extreme levels included. */
+.mp-sheet .mp-level { flex-wrap: wrap; row-gap: var(--vc-space); }
+.mp-sheet .mp-dots { flex: none; border-radius: var(--vc-radius-capsule);
+  & button { flex: none; width: 44px; height: 44px;
     &.in.first { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
     &.on { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; &::after { width: 14px; height: 14px; } }
     &.first.on { border-radius: var(--vc-radius-capsule); }
@@ -160,13 +160,14 @@
 .mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) 0; color: var(--vc-muted);
   & .mp-link { margin-left: auto; }
 }
-/* On a phone every row is a touch target. The sheet scrolls as a whole, so the bands take
-   no corners and the flyout opens in the bar, on its own line above Speed and the button. */
+/* On a phone every row is a touch target. The sheet sizes to its content; where the window is too short for it, as a landscape phone, the
+   models shrink and scroll so the bar stays in view. The bands take no corners and the flyout opens in the bar, on its own line above Speed
+   and the button. */
 .mp-sheet {
+  & > .dialog-body { display: flex; flex-direction: column; overflow: hidden; }
   & .mp-row { min-height: var(--vc-target, 44px); }
-  & .mp-top { height: auto; }
-  & .mp-main > .mp-models { flex: none; overflow: visible; }
-  & .mp-main { overflow: visible; }
+  & .mp-top { flex: 0 1 auto; height: auto; min-height: 0; }
+  & .mp-main > .mp-models { flex: 0 1 auto; }
   & .mp-rail, & .mp-foot { border-radius: 0; }
   & .mp-foot { flex-wrap: wrap; }
   & .mp-flyout { position: static; order: -1; flex: 1 0 100%; max-width: none; }
