@@ -54,7 +54,7 @@ export const baseName = (path: string): string => path.slice(path.lastIndexOf('/
 export const leafName = (path: string): string => path.split(/[\\/]/).filter((part) => part !== '').pop() ?? '';
 export const dirName = (path: string): string => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '');
 
-/** Whether a tree row starts open: REPOSITORIES, FILES, COMMITS, this branch and its Not pushed and Pushed groups do; a base, a commit and a folder do not. */
+/** Whether a tree row starts open: REPOSITORIES, FILES, COMMITS, this branch and its Outgoing and Pushed groups do; a base, a commit and a folder do not. */
 const startsOpen = (key: string): boolean => key === 'repos' || key === 'files' || key === 'commits' || key === 'branch' || key === 'push:out' || key === 'push:in';
 
 export function isOpen(state: TreeChoices, key: string): boolean {

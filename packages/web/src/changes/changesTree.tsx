@@ -288,9 +288,9 @@ function Sections({ state, list, shown, selectedPath, now, commits, useCommitter
 }
 
 /**
- * The branch's own commits split by its upstream: Not pushed, the commits the upstream lacks, then Pushed, each a group that folds and is left
+ * The branch's own commits split by its upstream: Outgoing, the commits the upstream lacks, then Pushed, each a group that folds and is left
  * out when empty, then the upstream's row with its counts as of the last fetch and the way to Outgoing; a branch never pushed, or one that tracks
- * the base, has every commit in Not pushed and says so. While every commit is pushed, or git could not tell which are, the commits list ungrouped.
+ * the base, has every commit in Outgoing and says so. While every commit is pushed, or git could not tell which are, the commits list ungrouped.
  */
 function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commits, useCommitterDate }: { stack: StackData; own: readonly string[]; depth: number; state: TreeState; now: number; shown: TreeRange; selectedPath: string | null; commits: Map<string, CommitInfo & { files?: string[] }>; useCommitterDate: boolean }): VNode {
   const upstream = stack.upstream!;
@@ -319,7 +319,7 @@ function PushGroups({ stack, own, depth, state, now, shown, selectedPath, commit
   return (
     <>
       {grouped ? null : own.map((sha) => <CommitRow sha={sha} info={commits.get(sha)} depth={depth} state={state} now={now} shown={shown} selectedPath={selectedPath} useCommitterDate={useCommitterDate} />)}
-      {grouped ? group('push:out', 'Not pushed', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined) : null}
+      {grouped ? group('push:out', 'Outgoing', out, 'cloud-upload', upstream.state === 'none' ? 'no upstream' : upstream.state === 'base' ? `tracks ${upstream.ref}` : undefined) : null}
       {grouped ? group('push:in', 'Pushed', pushed, 'cloud', undefined) : null}
       {!never ? <UpstreamRow upstream={upstream} depth={depth} now={now} /> : own.length === 0 ? <p class="tree-note outgoing-note" style={`--depth: ${depth}`}>Nothing to push: no commits since {base}.</p> : null}
     </>

@@ -396,12 +396,12 @@
 .ab { flex: none; align-self: center; margin-right: var(--vc-space); font-size: var(--vc-text-caption); color: var(--vc-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ab .up { color: var(--vc-accent); }
 .ab .down { color: var(--vc-warning); }
-/* COMMITS: the Not pushed and Pushed groups, each a toggle row with a count badge; Not pushed's icon and badge take the accent. */
+/* COMMITS: the Outgoing and Pushed groups, each a toggle row with a count badge; Outgoing's icon and badge take the accent. */
 .tree-item.push-group .tree-label { font-weight: var(--vc-weight-strong); }
 .tree-item.push-group .codicon.group-icon { flex: none; margin-right: calc(var(--vc-space) * 0.5); color: var(--vc-muted); }
 .tree-item.push-group.out .codicon.group-icon { color: var(--vc-accent); }
 .tree-item.push-group > .push-count { align-self: center; margin-right: calc(var(--vc-space) * 1.5); }
-/* Not pushed's count asks for attention, so it takes the accent badge; the other counts are list.css's neutral pill. */
+/* Outgoing's count asks for attention, so it takes the accent badge; the other counts are list.css's neutral pill. */
 .push-count.out { color: var(--vc-badge-foreground); background: var(--vc-badge); }
 /* The upstream's row: its ref, then ahead and behind as of the last fetch; behind takes the warning colour. */
 .tree-item.upstream .codicon.up-icon { flex: none; color: var(--vc-muted); }

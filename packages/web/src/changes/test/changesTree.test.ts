@@ -1067,7 +1067,7 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
   });
 
-  it("splits this branch's commits into Not pushed and Pushed, then its upstream's counts as of the last fetch, whose diff shows Outgoing", async () => {
+  it("splits this branch's commits into Outgoing and Pushed, then its upstream's counts as of the last fetch, whose diff shows Outgoing", async () => {
     const fetchedAt = NOW * 1000 - 2 * 3600_000;
 
     fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 1, unpushed: [C3], fetchedAt } }];
@@ -1075,7 +1075,7 @@ describe('the Changes tree', () => {
     await fixture.openTab();
 
     expect(fixture.rows().slice(4)).toEqual([
-      ['Not pushed', ''],
+      ['Outgoing', ''],
       ['query the match pool by exact distance', '3 h ago'],
       ['Pushed', ''],
       ['drop HNSW rebuild job', '4 h ago'],
@@ -1093,7 +1093,7 @@ describe('the Changes tree', () => {
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('Outgoing');
   });
 
-  it('lists the commits without Not pushed and Pushed while every commit is pushed', async () => {
+  it('lists the commits without Outgoing and Pushed while every commit is pushed', async () => {
     fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 0, behind: 0, unpushed: [], fetchedAt: null } }];
     await fixture.start();
     await fixture.openTab();
@@ -1106,7 +1106,7 @@ describe('the Changes tree', () => {
     expect(fixture.tree().querySelector('.push-group')).toBeNull();
   });
 
-  it('collapses and expands Not pushed and Pushed from a click and from Left and Right, keeping the count', async () => {
+  it('collapses and expands Outgoing and Pushed from a click and from Left and Right, keeping the count', async () => {
     fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'tracking', ahead: 1, behind: 0, unpushed: [C3], fetchedAt: null } }];
     await fixture.start();
     await fixture.openTab();
@@ -1114,10 +1114,10 @@ describe('the Changes tree', () => {
     const heading = (label: string) => fixture.row(label).querySelector<HTMLElement>('.tree-row')!;
     const labels = () => fixture.rows().slice(4).map(([label]) => label);
 
-    expect([heading('Not pushed').getAttribute('aria-expanded'), heading('Pushed').getAttribute('aria-expanded')]).toEqual(['true', 'true']);
+    expect([heading('Outgoing').getAttribute('aria-expanded'), heading('Pushed').getAttribute('aria-expanded')]).toEqual(['true', 'true']);
     act(() => heading('Pushed').click());
     await rendered();
-    expect(labels()).toEqual(['Not pushed', 'query the match pool by exact distance', 'Pushed', 'origin/201-exact-scan']);
+    expect(labels()).toEqual(['Outgoing', 'query the match pool by exact distance', 'Pushed', 'origin/201-exact-scan']);
     expect(heading('Pushed').getAttribute('aria-expanded')).toBe('false');
     expect(heading('Pushed').querySelector('.codicon-chevron-right')).not.toBeNull();
     expect(fixture.row('Pushed').querySelector('.push-count')!.textContent).toBe('1');
@@ -1130,21 +1130,21 @@ describe('the Changes tree', () => {
       await rendered();
     };
 
-    heading('Not pushed').focus();
+    heading('Outgoing').focus();
     await press('ArrowLeft');
-    expect(labels()).toEqual(['Not pushed', 'Pushed', 'drop HNSW rebuild job', 'origin/201-exact-scan']);
-    expect(heading('Not pushed').getAttribute('aria-expanded')).toBe('false');
+    expect(labels()).toEqual(['Outgoing', 'Pushed', 'drop HNSW rebuild job', 'origin/201-exact-scan']);
+    expect(heading('Outgoing').getAttribute('aria-expanded')).toBe('false');
     await press('ArrowRight');
     expect(labels()).toContain('query the match pool by exact distance');
   });
 
-  it('puts every commit of a branch never pushed in Not pushed, ending at the base, and lists a gone or detached branch flat', async () => {
+  it('puts every commit of a branch never pushed in Outgoing, ending at the base, and lists a gone or detached branch flat', async () => {
     fixture.stackAnswers = [{ ...STACK, links: [], upstream: { ref: 'origin/201-exact-scan', state: 'none', ahead: 2, behind: null, unpushed: [C3, C2], fetchedAt: null } }];
     await fixture.start();
     await fixture.openTab();
 
     expect(fixture.rows().slice(4)).toEqual([
-      ['Not pushed', 'no upstream'],
+      ['Outgoing', 'no upstream'],
       ['query the match pool by exact distance', '3 h ago'],
       ['drop HNSW rebuild job', '4 h ago'],
       ['main', 'behind 15 · last fetch here 2 h ago'],

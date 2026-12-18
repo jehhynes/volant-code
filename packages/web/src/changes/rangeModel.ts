@@ -81,7 +81,7 @@ export function outgoingTitle(stack: StackData | null): string {
   }
 
   if (upstream.state === 'none' || upstream.state === 'base') {
-    return `Not pushed yet: every change since ${base} is outgoing`;
+    return `No upstream yet: every change since ${base} is outgoing`;
   }
 
   const ahead = upstream.ahead === null ? 'its commits' : commitCount(upstream.ahead);

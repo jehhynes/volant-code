@@ -90,7 +90,7 @@ describe('the range and compare model', () => {
     expect([rangeKind(outgoing, COMMITS), rangeLabel(outgoing, COMMITS, BASE).text, tickRange({ ...LIST, ...outgoing })]).toEqual(['outgoing', 'Outgoing', '']);
     expect(outgoingTitle(upstream({}))).toBe('Changes not on origin/feature/top: 2 commits and the working tree');
     expect(outgoingTitle(upstream({ ahead: 1, behind: 3 }))).toBe('Changes not on origin/feature/top: 1 commit and the working tree. origin/feature/top has 3 commits this branch lacks');
-    expect(outgoingTitle(upstream({ state: 'none' }))).toBe('Not pushed yet: every change since main is outgoing');
+    expect(outgoingTitle(upstream({ state: 'none' }))).toBe('No upstream yet: every change since main is outgoing');
     expect(outgoingTitle(upstream({ state: 'gone' }))).toBe('Changes not on the upstream');
   });
 
