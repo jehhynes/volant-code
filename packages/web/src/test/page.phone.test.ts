@@ -53,9 +53,9 @@ describe('the page on a phone', () => {
   });
 
   it("keeps every composer's controls on one row, a draft's included, the model chip's text cut short before the mic and Send give way", () => {
-    expect(css).toContain(':where(html.phone) .composer .composer-footer { flex-wrap: nowrap; }');
-    expect(css).toContain(':where(html.phone) .composer .composer-controls { flex: 1 1 auto; min-width: 0; }');
-    expect(css).toContain(':where(html.phone) .composer .composer-end { flex: none; }');
+    expect(css).toMatch(/\.composer-footer \{ display: flex; align-items: center;/);
+    expect(css).toMatch(/\.composer-controls \{ display: flex; flex: 1 1 auto;[^}]* min-width: 0; \}/);
+    expect(css).toMatch(/\.composer-end \{ display: flex; flex: none;/);
     // No rule gives a draft's composer a second row.
     expect(css).not.toContain('data-draft-kind');
   });

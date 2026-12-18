@@ -26,11 +26,11 @@
   & > .mp-link { flex: none; margin-left: auto; }
 }
 .composer-ahead-text { min-width: 0; }
-.composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
-/* The footer's two clusters: the message tools and the context meter on the left, which never shrink under their buttons, and the mic and Send
-   together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn
-   beside the context meter. */
-.composer-end { display: flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-inline); min-width: 0; max-width: 100%; margin-left: auto; }
+.composer-footer { display: flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
+/* The footer's two clusters, on one row for every kind of draft (a draft's chips are in their own row above the composer): the message tools
+   and the context meter on the left, and the mic and Send, or a draft's Start, together on the right, which never shrink. Where both do not fit,
+   the left cluster gives way: the place chip's names first, then the model chip's text, each cut short with an ellipsis. */
+.composer-end { display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); min-width: 0; max-width: 100%; margin-left: auto; }
 .composer-tool, .composer .send { display: flex; flex: none; align-items: center; justify-content: center; width: var(--vc-control-height); height: var(--vc-control-height); padding: 0; border: none; border-radius: var(--vc-radius-control); cursor: pointer; min-width: var(--vc-target, auto); min-height: var(--vc-target, auto); }
 .composer-tool { color: var(--vc-muted); background: transparent; font: inherit;
   @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); background: var(--vc-toolbar-hover); } }
@@ -170,23 +170,36 @@
 }
 .composer-input { position: relative; }
 .live-showing .composer textarea::placeholder { color: transparent; }
-/* No wider than the footer: at the conversation's least width the model chip's text gives way with an ellipsis rather than pass the composer's edge. */
-.composer-controls { display: flex; flex: 1 0 auto; align-items: center; gap: var(--vc-gap-tight); max-width: 100%; min-width: 0; }
+.composer-controls { display: flex; flex: 1 1 auto; align-items: center; gap: var(--vc-gap-tight); max-width: 100%; min-width: 0; }
 /* The paper clip and the context meter stay left; the model chip and any chips after it sit by the mic and Send. */
 .composer-controls > :is(.mp-anchor, .mp-chip-field) { margin-inline-start: auto; }
 /* Where a reply goes (placeChip.tsx), after the context meter: the environment's icon, its name and the project's name, drawn as the model chip
-   is, with no border, fill or chevron, the text muted until hovered or open. The controls do not shrink, so the names give way by the
-   conversation's width, at the widths where the footer still holds permission mode, the model chip, the mic and Send in one row: the project's
-   first, then the environment's; a phone shows the icon alone. */
-.bar-dropdown.place-chip { flex: none; gap: var(--vc-gap-icon); padding: 0 calc(var(--vc-space) * 2); border-color: transparent; background: transparent; color: var(--vc-muted);
+   is, with no border, fill or chevron, the text muted until hovered or open. Each name is at most 10em (130 px), with an ellipsis.
+   The names give way by the conversation's width (.main), the project's first, where the footer would no longer hold its controls in one row
+   with the model chip whole. The footer is .main less 42 px (20 px padding each side, the composer's 1 px borders) and holds its 4 px padding
+   each side; its row is the attach button, the context meter, this chip, the model chip, the mic and Send, with 2 px gaps in the controls and
+   6 px before the mic and Send. The model chip is taken at 192 px, its widest usual text (Opus 5.5 · High · Fast with the Bypass shield,
+   191 px). This chip is 34 px with the icon alone, 168 px with one name and 302 px with two (the dot sits inside the project's 130 px).
+   - 26 px controls: 26 + 2 + 26 + 2 + chip + 2 + 192 + 6 + (26 + 6 + 26) + 8 = chip + 322, so one name needs a 490 px footer (532 px of
+     conversation, kept at 540 px) and two 624 px (666 px, kept at 670 px).
+   - 44 px targets (hover: none or a coarse pointer, as tokens.css sets them): 44 + 2 + 44 + 2 + chip + 2 + 192 + 6 + (44 + 6 + 44) + 8 =
+     chip + 394, so one name needs 562 px (604 px, kept at 610 px) and two 696 px (738 px, kept at 740 px).
+   A wider model chip still keeps its text where the row is short: this chip, or the menu anchor that holds it on a desktop, gives way first,
+   its names cut with an ellipsis down to the icon alone. */
+.composer-controls > :is(.place-anchor, .place-chip) { flex: 0 1000 auto; min-width: calc(16px + var(--vc-space) * 4 + 2px); }
+.bar-dropdown.place-chip { gap: var(--vc-gap-icon); padding: 0 calc(var(--vc-space) * 2); border-color: transparent; background: transparent; color: var(--vc-muted);
   &[aria-expanded="true"] { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
   @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); color: var(--vc-foreground); } }
-  & > .place-label { max-width: 10em; overflow: hidden; text-overflow: ellipsis; line-height: calc(var(--vc-font-size) * 18 / 13); }
+  & > .machine-icon { flex: none; }
+  & > .place-label { flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: calc(var(--vc-font-size) * 18 / 13); }
   & > .place-environment + .place-project::before { content: "·"; margin-right: var(--vc-gap-icon); }
 }
-@container conversation (max-width: 800px) { .place-chip > .place-project { display: none; } }
-@container conversation (max-width: 640px) { .place-chip > .place-environment { display: none; } }
-:where(html.phone) .place-chip > .place-label { display: none; }
+@container conversation (width < 670px) { .place-chip > .place-environment + .place-project { display: none; } }
+@container conversation (width < 540px) { .place-chip > .place-label { display: none; } }
+@media (hover: none), (pointer: coarse) {
+  @container conversation (width < 740px) { .place-chip > .place-environment + .place-project { display: none; } }
+  @container conversation (width < 610px) { .place-chip > .place-label { display: none; } }
+}
 /* A phone on its side whose conversation is under 700 px wide: the composer is one row whose controls keep their width, so the box takes what is left, 189 px at
    667 px and 42 px at 520 px; the chip would take 36 px of it, so it is not drawn. */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -381,10 +394,3 @@ button.icon.start-strip-edit { flex: none; justify-content: center; min-width: v
 }
 .start-strip-body { flex: 1 1 100%; box-sizing: border-box; max-height: min(180px, 30vh); overflow: auto; overscroll-behavior: contain; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--vc-code-font); font-size: var(--vc-code-doc); }
 :where(html.phone) .start-strip { margin-inline: calc(var(--vc-space) * 2); }
-/* On a phone the footer stays on one row for every kind of draft, its chips being in their own row above the composer: the model chip's text
-   is cut short with an ellipsis before the mic and Send, or a draft's Start, give way. */
-:where(html.phone) .composer {
-  & .composer-footer { flex-wrap: nowrap; }
-  & .composer-controls { flex: 1 1 auto; min-width: 0; }
-  & .composer-end { flex: none; }
-}
