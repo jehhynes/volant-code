@@ -10,7 +10,7 @@ import type { AssignmentLookup } from '@volant/domain/contract/source';
 import type { ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import { Store } from '../../db/store.js';
-import { LinkAccess, tokenHash } from '../../access/linkAccess.js';
+import { LinkAccess, linkProof, tokenHash } from '../../access/linkAccess.js';
 import { deviceId } from '../../access/pageAccess.js';
 import type { PageOrigin } from '../../access/pageAccess.js';
 import { LinkDevices } from '../linkDevices.js';
@@ -18,11 +18,11 @@ import type { WhoIs } from '../../access/linkCaller.js';
 import { Rig, issue } from '../../flow/test/flowRig.js';
 import { until } from '../../test/helpers.js';
 import { linkRoutes } from '../linkRoutes.js';
-import { fetchPost, LinkSender } from '../linkSender.js';
+import { fetchPost, LinkSender, machineNameIn } from '../linkSender.js';
 import { listenHttp } from '../../routes/http.js';
 import { handleRoute } from '../../routes/routeHandler.js';
 import { PageAccess } from '../../access/pageAccess.js';
-import { LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_TAKE_MESSAGES, LINKS } from '@volant/shared/routes/linkRoutes';
+import { LINK_CHALLENGE, LINK_CODE, LINK_DEVICES, LINK_FORGET, LINK_FORGET_ENVIRONMENT, LINK_INSTALL_MS, LINK_PAIR, LINK_PAIR_AT, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_TAKE_MESSAGES, LINKS } from '@volant/shared/routes/linkRoutes';
 import type { LinkReleasePin, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
 import { PAGE_PAIR_CODE } from '@volant/shared/routes/pageRoutes';
 import type { RouteHandler } from '../../routes/routeHandler.js';
@@ -101,8 +101,9 @@ class Manager {
       },
       sessionMessage: (peer, machine, input) => {
         this.messages.push([peer, machine, input]);
-        return input.target === 's-50' ? { outcome: 'queued', title: 'Fix' } : { refused: `This environment has no session ${input.target}.` };
+        return input.target === 's-50' ? { outcome: 'queued', session: 's-50', harness: 'Codex', title: 'Fix' } : { refused: `This environment has no session ${input.target}.` };
       },
+      machineName: (peer) => machineNameIn(this.h.store.link.pairs(this.id), peer),
       log: (line) => this.logged.push(line),
     });
 
@@ -957,7 +958,7 @@ describe('session lists and messages from a paired environment', () => {
     expect(await post(LINK_SESSION_LIST.path, { project: 'acme' })).toEqual({ status: 200, body: { sessions: [{ id: 's-50', harness: 'Codex', state: 'idle', title: 'Fix' }] } });
     expect(await post(LINK_SESSION_LIST.path, { project: 'globex' })).toEqual({ status: 409, body: { error: 'This environment does not run project globex.' } });
     // The sender is the pairing's environment and machine, never the message's.
-    expect(await post(LINK_SESSION_MESSAGE.path, MESSAGE)).toEqual({ status: 200, body: { outcome: 'queued', title: 'Fix' } });
+    expect(await post(LINK_SESSION_MESSAGE.path, MESSAGE)).toEqual({ status: 200, body: { outcome: 'queued', session: 's-50', harness: 'Codex', title: 'Fix' } });
     expect(manager.messages).toEqual([[S_ID, 'laptop', MESSAGE]]);
     expect(await post(LINK_SESSION_MESSAGE.path, { ...MESSAGE, target: 's-99' })).toEqual({ status: 409, body: { error: 'This environment has no session s-99.' } });
 
@@ -990,5 +991,143 @@ describe('session lists and messages from a paired environment', () => {
     manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
     expect(await sender().forget(M_ID)).toBeNull();
     expect(deskRow()).toBeNull();
+  });
+});
+describe('listing and messaging sessions on a paired environment, from the sending side', () => {
+  const MESSAGE = { project: 'acme', from: { session: 's1', harness: 'Claude', title: 'Port the importer' }, target: 's-50', text: 'Run the Linux tests.' };
+  const later = () => manager.h.now + 9_000;
+
+  /** Posts through serve, recording each path and its deadline, with `on(path)` answering or failing a path in place of the desk. */
+  function recording(on: (path: string, body: Record<string, unknown>) => Promise<LinkResponse> | null = () => null) {
+    const sent: [string, number | undefined][] = [];
+    const post: LinkPost = (url, body, timeoutMs) => {
+      const path = new URL(url).pathname;
+
+      sent.push([path, timeoutMs]);
+      return on(path, body as Record<string, unknown>) ?? servePost(() => port)(url, body);
+    };
+
+    return { post, sent };
+  }
+
+  it('names a paired environment by its ID, its machine or its short name, and refuses a name no pairing has', async () => {
+    const one = await paired();
+
+    for (const name of [M_ID, 'desk.example.ts.net', 'desk']) expect(one.named(name)).toEqual({ environment: M_ID, machine: 'desk' });
+    expect(one.named('den')).toEqual({ error: 'This environment is not paired with den. Pair it in Settings › Devices.' });
+  });
+
+  it('refuses a short name two pairings share, naming both machines', async () => {
+    const one = await paired();
+    const row = laptopRow()!;
+
+    senderStore.link.savePair({ ...row, peer: 'c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'desk.other.ts.net', tokenHash: 'cd'.repeat(32) });
+    expect(one.named('desk')).toEqual({ error: 'desk names more than one paired environment: desk.example.ts.net and desk.other.ts.net. Name it by its full machine name.' });
+    // While the short name is shared, each is shown by its full name, which `named` takes back.
+    expect(one.named('desk.other.ts.net')).toEqual({ environment: 'c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'desk.other.ts.net' });
+    expect(one.named(M_ID)).toEqual({ environment: M_ID, machine: 'desk.example.ts.net' });
+    expect(one.machineName(M_ID)).toBe('desk.example.ts.net');
+    expect(one.named(one.machineName(M_ID))).toEqual({ environment: M_ID, machine: 'desk.example.ts.net' });
+  });
+
+  it("names the sender's machine on the receiving side as that side's sessions address it, by its full name while two pairings share the short one", async () => {
+    const { post } = recording();
+    const one = await paired(post);
+
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toMatchObject({ outcome: 'queued' });
+    manager.h.store.link.savePair({ ...manager.h.store.link.pair(M_ID, S_ID)!, peer: 'c3e47a90-3c5d-4f6e-8a7b-9c0d1e2f3a4b', machine: 'laptop.other.ts.net', tokenHash: 'cd'.repeat(32) });
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toMatchObject({ outcome: 'queued' });
+    expect(manager.messages.map(([, machine]) => machine)).toEqual(['laptop', 'laptop.example.ts.net']);
+  });
+
+  it('lists and sends once through the real routes, proving the pairing first, as the pairing named by the receiving side', async () => {
+    const { post, sent } = recording();
+    const one = await paired(post);
+
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    sent.length = 0;
+    expect(await one.sessionList(M_ID, 'acme', later())).toEqual({ sessions: [{ id: 's-50', harness: 'Codex', state: 'idle', title: 'Fix' }] });
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ outcome: 'queued', session: 's-50', harness: 'Codex', title: 'Fix' });
+    expect(sent.map(([path]) => path)).toEqual([LINK_CHALLENGE.path, LINK_SESSION_LIST.path, LINK_CHALLENGE.path, LINK_SESSION_MESSAGE.path]);
+    // Every call is bounded by what is left of the deadline.
+    expect(sent.every(([, timeoutMs]) => timeoutMs !== undefined && timeoutMs <= 9_000)).toBe(true);
+    // The desk's History names the laptop from the pairing: its session line carries the sender, its machine comes from the pairing.
+    expect(manager.messages).toEqual([[S_ID, 'laptop', MESSAGE]]);
+  });
+
+  it("answers the receiving side's refusals as not sent, and its switch turned off refuses list and message", async () => {
+    const one = await paired();
+
+    expect(await one.sessionList(M_ID, 'acme', later())).toEqual({ error: 'Sessions on laptop may not message sessions on desk. Turn it on for laptop in Settings › Devices on desk.' });
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ notSent: 'Sessions on laptop may not message sessions on desk. Turn it on for laptop in Settings › Devices on desk.' });
+
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    expect(await one.sessionMessage(M_ID, { ...MESSAGE, target: 's-99' }, later())).toEqual({ notSent: 'This environment has no session s-99.' });
+    expect(manager.messages).toHaveLength(1);
+  });
+
+  it('refuses a peer without session-message before the token-bearing call, from the protocol it proved with', async () => {
+    const old = { ...PROTOCOL, capabilities: PROTOCOL.capabilities.filter((one) => one !== 'session-message') };
+    const { post, sent } = recording((path, body) =>
+      path === LINK_CHALLENGE.path ? Promise.resolve({ status: 200, body: { protocol: old, proof: linkProof(laptopRow()!.secret, { manager: M_ID, sender: S_ID, origin: DESK, nonce: body['nonce'] as string, protocol: old }) } }) : null,
+    );
+    const one = await paired(post);
+
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    sent.length = 0;
+    expect(await one.sessionList(M_ID, 'acme', later())).toEqual({ error: 'desk does not take messages from sessions on other environments. Update Volant Code on desk.' });
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ notSent: 'desk does not take messages from sessions on other environments. Update Volant Code on desk.' });
+    expect(sent.map(([path]) => path)).toEqual([LINK_CHALLENGE.path, LINK_CHALLENGE.path]);
+  });
+
+  it('says a message surely did not arrive when it failed before it went out, and may have when it went out and got no answer', async () => {
+    let fail: { path: string; with: () => Promise<LinkResponse> } | null = null;
+    const { post } = recording((path) => (fail !== null && fail.path === path ? fail.with() : null));
+    const one = await paired(post);
+
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+
+    fail = { path: LINK_CHALLENGE.path, with: () => Promise.reject(new Error('connect ECONNREFUSED')) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ notSent: 'desk.example.ts.net could not be reached: connect ECONNREFUSED' });
+
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.reject(new Error('The operation was aborted due to timeout')) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk did not answer' });
+
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.reject(new Error('socket hang up')) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk did not answer' });
+
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.resolve({ status: 200, body: { delivered: true } }) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'The other environment answered in another form' });
+
+    // A server error after the request went out may come after the receiving side delivered it; only a refusal with its reason is not sent.
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.resolve({ status: 500, body: { error: 'Error: disk full' } }) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk answered with Error: disk full' });
+
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.resolve({ status: 502, body: null }) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk answered with HTTP 502' });
+
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.resolve({ status: 409, body: null }) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk answered with HTTP 409' });
+
+    // A blank reason is no reason.
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.resolve({ status: 409, body: { error: ' ' } }) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ unknown: 'desk answered with HTTP 409' });
+
+    fail = { path: LINK_SESSION_MESSAGE.path, with: () => Promise.resolve({ status: 409, body: { error: 'This environment has no session s-50.' } }) };
+    expect(await one.sessionMessage(M_ID, MESSAGE, later())).toEqual({ notSent: 'This environment has no session s-50.' });
+
+    // Nothing is sent again.
+    expect(manager.messages).toEqual([]);
+  });
+
+  it('sends nothing once the deadline is spent', async () => {
+    const { post, sent } = recording();
+    const one = await paired(post);
+
+    manager.h.store.link.setTakesMessages(M_ID, S_ID, true);
+    sent.length = 0;
+    expect(await one.sessionMessage(M_ID, MESSAGE, manager.h.now)).toEqual({ notSent: 'no time was left to reach desk.' });
+    expect(sent).toEqual([]);
   });
 });

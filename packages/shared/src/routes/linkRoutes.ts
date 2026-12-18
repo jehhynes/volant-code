@@ -274,9 +274,14 @@ export interface LinkSessionMessageInput {
   protocol: Protocol;
 }
 
-/** What became of the message: it started a turn (`sent`) or waits for the running one (`queued`); `title` names the target's work item. */
+/**
+ * What became of the message: it started a turn (`sent`) or waits for the running one (`queued`); `session` and `harness` name the session it went
+ * to, by its ID and harness as the page names it, and `title` its work item.
+ */
 export interface LinkSessionMessageAnswer {
   outcome: 'sent' | 'queued';
+  session: string;
+  harness: string;
   title: string;
 }
 
@@ -291,7 +296,7 @@ export const LINK_SESSION_MESSAGE = {
     text: textOf(MAX_MESSAGE_CHARS),
     protocol: protocolSchema,
   }),
-  response: objectOf<LinkSessionMessageAnswer>({ outcome: oneOf('sent', 'queued'), title: stringSchema }),
+  response: objectOf<LinkSessionMessageAnswer>({ outcome: oneOf('sent', 'queued'), session: stringSchema, harness: stringSchema, title: stringSchema }),
   // Served to another environment's server through tailscale serve; `linkCaller` checks the caller, not a page sign-in.
   access: { scope: 'none', localOnly: false },
   timeoutMs: LINK_TIMEOUT_MS,

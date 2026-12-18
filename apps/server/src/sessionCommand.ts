@@ -7,6 +7,10 @@ export interface SessionCommandDeps {
   post(path: string, body: unknown): Promise<{ status: number; error: string | null; body: unknown } | null>;
   /** Why no server took the command, as `report` says it. */
   noServer(): string;
+  /** Whether the recorded server's process runs, so a command it did not answer in time may still have been handled. */
+  serverRuns?(): boolean;
+  /** When `post` stops waiting for the answer (epoch milliseconds), which `list` and `send` pass on, so the server's work with a paired environment ends in time. */
+  answerBy?: number;
   /** The session credential the caller's shell holds. */
   credential: string | null;
   /** The variables the harnesses name that the caller's shell sets. */
@@ -36,9 +40,24 @@ const VERBS: Readonly<Record<string, Verb>> = {
     usage: 'start [--name <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path> | --worktree] --text <text or @file>    Start a child session with that message, under that name on the page, in a new worktree from your folder with --worktree; prints its ID',
     print: (body) => `${(body as { id: string }).id}\n`,
   },
-  send: { target: true, flags: [], text: true, usage: 'send <id> --text <text or @file>    Send a message to your child session, or to any session list shows; prints sent, or queued while it is in a turn', print: (body) => `${(body as { outcome: string }).outcome}\n` },
+  send: {
+    target: true,
+    flags: [],
+    text: true,
+    usage: "send <id or machine:id> --text <text or @file>    Send a message to your child session, or to any session list shows, on a paired environment as machine:id; prints sent, queued while it is in a turn, or waiting for the operator's Allow",
+    print: (body) => {
+      const outcome = (body as { outcome: string }).outcome;
+
+      return `${outcome === 'waiting' ? "waiting for the operator's Allow" : outcome}\n`;
+    },
+  },
   stop: { target: true, flags: [], text: false, usage: "stop <id>    Stop your child session, which a later send resumes; prints stopped, or not in a turn", print: (body) => `${(body as { outcome: string }).outcome}\n` },
-  list: { flags: [], text: false, usage: 'list    List the other live sessions on this environment, and your child sessions', print: (body) => `${(body as { lines: string[] }).lines.join('\n')}\n` },
+  list: {
+    flags: ['environment'],
+    text: false,
+    usage: 'list [--environment <machine>]    List the other live sessions on this environment, and your child sessions; with --environment, the sessions of your project on that paired environment',
+    print: (body) => `${(body as { lines: string[] }).lines.join('\n')}\n`,
+  },
 };
 
 export const SESSION_USAGE = `Usage: server.js session <command> <sessionId> <arguments>, where <command> <arguments> is one of:
@@ -144,7 +163,8 @@ function parse(argv: readonly string[], readText: (path: string) => string): { v
     const value = flags[flag];
 
     if (value !== undefined) {
-      fields[flag] = flag === 'folder' ? resolve(value) : value;
+      // `environment` in the body is the caller's shell variables, which the caller check reads, so the paired environment goes as `targetEnvironment`.
+      fields[flag === 'environment' ? 'targetEnvironment' : flag] = flag === 'folder' ? resolve(value) : value;
     }
   }
 
@@ -179,10 +199,21 @@ export async function runSession(argv: readonly string[], deps: SessionCommandDe
     return 1;
   }
 
-  const reply = await deps.post(`/session/${parsed.verb}`, { ...parsed.fields, environment: deps.environment, ...(deps.credential === null ? {} : { credential: deps.credential }) });
+  const timed = (parsed.verb === 'list' || parsed.verb === 'send') && deps.answerBy !== undefined ? { answerBy: deps.answerBy } : {};
+  const target = parsed.fields['target'];
+  const remote = parsed.verb === 'send' && typeof target === 'string' ? /^([^:]+):/.exec(target) : null;
+  // A server that ran when the message was posted may have sent it to the paired environment, though it stopped before it answered.
+  const ranBefore = remote !== null && deps.serverRuns?.() === true;
+  const reply = await deps.post(`/session/${parsed.verb}`, { ...parsed.fields, ...timed, environment: deps.environment, ...(deps.credential === null ? {} : { credential: deps.credential }) });
 
   if (reply === null) {
-    deps.err(`${deps.noServer()}, so the command was not run.\n`);
+    deps.err(
+      !ranBefore
+        ? `${deps.noServer()}, so the command was not run.\n`
+        : deps.serverRuns?.() === true
+          ? `${deps.noServer()} in time; it may still have sent the message to ${remote![1]}.\n`
+          : `The Volant Code server stopped before it answered; it may have sent the message to ${remote![1]}.\n`,
+    );
     return 2;
   }
 

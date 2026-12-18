@@ -8,8 +8,8 @@ import { manages } from '@volant/domain/settings/settings';
 import type { ManagedBy, ProjectSettings } from '@volant/domain/settings/settings';
 import { PROTOCOL } from '@volant/shared/routes/pageRoutes';
 import type { Protocol } from '@volant/shared/routes/pageRoutes';
-import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
-import type { LinkDevicesAnswer, LinkPairingView, LinkReleasePin, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
+import { environmentAddress, LINK_CHALLENGE, LINK_DEVICES, LINK_FORGET, LINK_INSTALL_MS, LINK_NOTICE, LINK_PAIR, LINK_PAIR_CODE, LINK_PLUGIN_INSTALL, LINK_SESSION_LIST, LINK_SESSION_MESSAGE, LINK_TIMEOUT_MS } from '@volant/shared/routes/linkRoutes';
+import type { LinkDevicesAnswer, LinkPairingView, LinkReleasePin, LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput, NoticeAnswer } from '@volant/shared/routes/linkRoutes';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { proofHolds, tokenHash } from '../access/linkAccess.js';
 import type { LinkPair, LinkQueries, NoticeFields } from '../db/link.js';
@@ -86,7 +86,9 @@ export interface LinkSenderDeps {
 export function errorOf(response: LinkResponse): string {
   const body = response.body;
 
-  return typeof body === 'object' && body !== null && typeof (body as { error?: unknown }).error === 'string' ? (body as { error: string }).error : `HTTP ${String(response.status)}`;
+  const error = typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
+
+  return typeof error === 'string' && error.trim() !== '' ? error : `HTTP ${String(response.status)}`;
 }
 
 /** The refusal code of a call's answer, or null. */
@@ -102,6 +104,24 @@ function noNotices(theirs: Protocol, machine: string): string | null {
 }
 
 const unreachable = (machine: string, error: unknown): string => `${machine} could not be reached: ${error instanceof Error ? error.message : String(error)}`;
+
+/** A paired machine's short name, or its full tailnet name while another pairing shares that short name. */
+const shownMachine = (pair: LinkPair, pairs: readonly LinkPair[]): string =>
+  pairs.some((one) => one.peer !== pair.peer && shortName(one.machine) === shortName(pair.machine)) ? pair.machine : shortName(pair.machine);
+
+/** How sessions name the paired environment `environment`'s machine among `pairs`, so that `LinkSender.named` takes the name back; its ID while it is not paired. */
+export function machineNameIn(pairs: readonly LinkPair[], environment: string): string {
+  const found = pairs.find((one) => one.peer === environment);
+
+  return found === undefined ? environment : shownMachine(found, pairs);
+}
+
+/** Whether an answer is a refusal the other side gave on purpose: a 4xx with its reason, not blank, as `error`. */
+const refusedOnPurpose = (response: LinkResponse): boolean => {
+  const error = typeof response.body === 'object' && response.body !== null ? (response.body as { error?: unknown }).error : undefined;
+
+  return response.status >= 400 && response.status < 500 && typeof error === 'string' && error.trim() !== '';
+};
 
 /** Whether an answer says the other side no longer holds the pairing. */
 const revokedBy = (response: LinkResponse): boolean => response.status === 401 && codeOf(response) === REFUSAL.linkRevoked;
@@ -282,13 +302,13 @@ export class LinkSender {
   }
 
   /** Asks the peer, at its machine, to prove it holds the pairing's secret: the pairing and the protocol it proved with, or why not. */
-  async #prove(pair: LinkPair): Promise<Proven | { error: string }> {
+  async #prove(pair: LinkPair, timeoutMs?: number): Promise<Proven | { error: string }> {
     const nonce = randomBytes(32).toString('hex');
     const origin = `https://${pair.machine}`;
     let response: LinkResponse;
 
     try {
-      response = await this.#post(`${origin}${LINK_CHALLENGE.path}`, { environment: pair.self, manager: pair.peer, nonce, protocol: PROTOCOL });
+      response = await this.#post(`${origin}${LINK_CHALLENGE.path}`, { environment: pair.self, manager: pair.peer, nonce, protocol: PROTOCOL }, timeoutMs);
     } catch (error) {
       return { error: unreachable(pair.machine, error) };
     }
@@ -416,6 +436,119 @@ export class LinkSender {
     return 'error' in answer ? { error: 'The other environment answered in another form.' } : answer.value;
   }
 
+  /**
+   * The paired environment `name` names, by its ID, its machine's tailnet name or that name's first label, with that short name; or why none. A
+   * short name two pairings share names neither.
+   */
+  named(name: string): { environment: string; machine: string } | { error: string } {
+    const pairs = this.deps.store.pairs(this.deps.environment());
+    const exact = pairs.find((one) => one.peer === name || one.machine === name);
+    const short = exact === undefined ? pairs.filter((one) => shortName(one.machine) === name) : [exact];
+
+    if (short.length > 1) {
+      return { error: `${name} names more than one paired environment: ${short.map((one) => one.machine).sort().join(' and ')}. Name it by its full machine name.` };
+    }
+
+    const found = short[0];
+
+    return found === undefined ? { error: `This environment is not paired with ${name}. Pair it in Settings › Devices.` } : { environment: found.peer, machine: shownMachine(found, pairs) };
+  }
+
+  /** How sessions here name the paired environment `environment`'s machine (`machineNameIn`). */
+  machineName(environment: string): string {
+    return machineNameIn(this.deps.store.pairs(this.deps.environment()), environment);
+  }
+
+  /**
+   * Proves the pairing with `environment` and posts `body` with its token to session route `path`, both before `deadline`: the 200 answer; `notSent`
+   * when it failed before the token-bearing request went out or the peer refused it; `unknown` when that request went out and got no answer.
+   */
+  async #session(environment: string, path: string, body: object, deadline: number): Promise<{ response: LinkResponse } | { notSent: string } | { unknown: string }> {
+    const pair = this.deps.store.pair(this.deps.environment(), environment);
+
+    if (pair === null) {
+      return { notSent: `This environment holds no pairing with environment ${environment}.` };
+    }
+
+    const machine = shortName(pair.machine);
+    const spent = { notSent: `no time was left to reach ${machine}.` };
+
+    if (deadline - this.deps.now() <= 0) {
+      return spent;
+    }
+
+    const ready = await this.#prove(pair, deadline - this.deps.now());
+
+    if ('error' in ready) {
+      return { notSent: ready.error };
+    }
+
+    if (!ready.protocol.capabilities.includes('session-message')) {
+      return { notSent: `${machine} does not take messages from sessions on other environments. Update Volant Code on ${machine}.` };
+    }
+
+    const left = deadline - this.deps.now();
+
+    if (left <= 0) {
+      return spent;
+    }
+
+    let response: LinkResponse;
+
+    try {
+      response = await this.#post(`https://${pair.machine}${path}`, { ...body, token: pair.token, protocol: PROTOCOL }, left);
+    } catch {
+      return { unknown: `${machine} did not answer` };
+    }
+
+    if (response.status !== 200) {
+      if (revokedBy(response)) {
+        this.#revoked(pair);
+      }
+
+      // The receiving side refuses on purpose with a 4xx and its reason; a 5xx or an answer without a reason may come after it delivered the message.
+      return refusedOnPurpose(response) ? { notSent: errorOf(response) } : { unknown: `${machine} answered with ${errorOf(response)}` };
+    }
+
+    if (!this.#stopped) {
+      this.deps.store.usePair(pair.self, pair.peer, this.deps.now());
+    }
+
+    return { response };
+  }
+
+  /** The sessions of project `project` on the paired environment `environment` that this environment's sessions may message, asked before `deadline`; or why not. */
+  async sessionList(environment: string, project: string, deadline: number): Promise<{ sessions: LinkSessionLine[] } | { error: string }> {
+    const sent = await this.#session(environment, LINK_SESSION_LIST.path, { project }, deadline);
+
+    if ('notSent' in sent) {
+      return { error: sent.notSent };
+    }
+
+    if ('unknown' in sent) {
+      return { error: `${sent.unknown}.` };
+    }
+
+    const answer = LINK_SESSION_LIST.response.parse(sent.response.body);
+
+    return 'error' in answer ? { error: 'The other environment answered in another form.' } : answer.value;
+  }
+
+  /**
+   * Sends a session's message to a session on the paired environment `environment`, once, before `deadline`: its answer; `notSent` with why, when it
+   * surely did not arrive; `unknown` when it may have.
+   */
+  async sessionMessage(environment: string, message: Omit<LinkSessionMessageInput, 'token' | 'protocol'>, deadline: number): Promise<LinkSessionMessageAnswer | { notSent: string } | { unknown: string }> {
+    const sent = await this.#session(environment, LINK_SESSION_MESSAGE.path, message, deadline);
+
+    if (!('response' in sent)) {
+      return sent;
+    }
+
+    const answer = LINK_SESSION_MESSAGE.response.parse(sent.response.body);
+
+    return 'error' in answer ? { unknown: 'The other environment answered in another form' } : answer.value;
+  }
   /**
    * Pairs this environment with the environment at `typed`, by a link code from that environment's Devices, for both directions; with
    * `manager`, only when the environment that answers is that one. Answers why not, or null.

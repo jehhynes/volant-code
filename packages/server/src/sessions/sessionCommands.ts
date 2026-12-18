@@ -6,10 +6,11 @@ import { redactCredentials } from '@volant/domain/reports/credential';
 import { otherLine, parentLine } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
-import type { ChildStart, SessionCaller, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
+import type { AnswerBy, ChildStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
 import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
+import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
 import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
@@ -18,9 +19,19 @@ import { handleRoute } from '../routes/routeHandler.js';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import { callerRefused, COMMAND_WORDS } from './callerCheck.js';
 import type { CallerCheckDeps } from './callerCheck.js';
+import type { LinkSender } from '../link/linkSender.js';
 
 /** How long the caller check may wait for a roster read, inside the session command's 10-second wait. */
 export const COMMAND_CHECK_MS = 5_000;
+
+/**
+ * How long a session command that reaches a paired environment may take from when the server receives it, caller check included, so it answers
+ * inside the CLI's 10-second wait.
+ */
+export const PEER_COMMAND_MS = 9_000;
+
+/** How long before the CLI stops waiting (`answerBy`) work with a paired environment ends, so the answer reaches the CLI. */
+export const ANSWER_MARGIN_MS = 500;
 
 /** What a restart onto a new build names while it waits for a session command. */
 const COMMANDING = 'a session command is being handled';
@@ -46,6 +57,10 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   opened(childId: string, parentId: string, messageId: string | null): void;
   /** The parent stopped its child: its open result ends with nothing pushed (`ChildResults.stoppedByParent`). */
   stoppedByParent(childId: string): void;
+  /** The paired environments, which list and take messages for their sessions (`LinkSender`). */
+  peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage'>;
+  /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment` (`ConversationQueries.mayReply`). */
+  mayReply(sessionId: string, environment: string, peerSession: string): boolean;
 }
 
 /** A note's first line of a message, cut to about 80 characters. */
@@ -63,7 +78,11 @@ export class SessionCommands {
    * The live sessions on this environment, one line each: every work item's current session that is not done and started, then the caller's own
    * child sessions. Child sessions of other sessions are left out, since only their parent can message them.
    */
-  async list(caller: SessionCaller): Promise<{ lines: string[] } | { refused: string }> {
+  async list(caller: SessionCaller & SessionList): Promise<{ lines: string[] } | { refused: string }> {
+    if (caller.targetEnvironment !== undefined) {
+      return this.#peerList(caller, caller.targetEnvironment);
+    }
+
     const refused = await this.#refused(caller, 'list');
 
     if (refused !== null) {
@@ -172,7 +191,13 @@ export class SessionCommands {
    * starts a turn of an idle session (`sent`), or joins or waits for its running one (`queued`). Only a message to a child opens a result; a
    * message between work items is recorded in both work items' History.
    */
-  async send(input: SessionCaller & SessionSend): Promise<{ outcome: 'sent' | 'queued' } | { refused: string }> {
+  async send(input: SessionCaller & SessionSend): Promise<{ outcome: SendOutcome } | { refused: string }> {
+    const remote = /^([^:]+):(.+)$/.exec(input.target);
+
+    if (remote !== null) {
+      return this.#peerSend(input, remote[1]!, remote[2]!);
+    }
+
     const refused = await this.#refused(input, 'send');
 
     if (refused !== null) {
@@ -319,7 +344,7 @@ export class SessionCommands {
     }
 
     this.deps.send({ type: 'session-messaged', sessionId: target.id, sent: false, other, title: input.from.title });
-    return { outcome: sent.queued ? 'queued' : 'sent', title: this.#title(target) };
+    return { outcome: sent.queued ? 'queued' : 'sent', session: target.id, harness: this.deps.harnessLabel(target.harness), title: this.#title(target) };
   }
 
   /** The title of the session's work item, as the page shows it. */
@@ -376,15 +401,105 @@ export class SessionCommands {
     return waitsOnCard(session) ? 'asking the operator' : session.state;
   }
 
-  /** Why `caller` may not run `verb`: an unknown session, its credential, or its place among its work item's sessions (`callerRefusal`). */
-  async #refused(caller: SessionCaller, verb: SessionVerb): Promise<string | null> {
+  /** The project of the session's work item. */
+  #project(session: Session): string {
+    return this.deps.work.ticket(this.deps.work.workItem(session.workItemId)!.ticketId)!.project;
+  }
+
+  /** The moment work with a paired environment must end: 9 s after the command arrived, and in time for the CLI that waits until `answerBy`. */
+  #deadline(input: AnswerBy): number {
+    return Math.min(this.deps.now() + PEER_COMMAND_MS, (input.answerBy ?? Infinity) - ANSWER_MARGIN_MS);
+  }
+
+  /** `list --environment <name>`: the caller's project's sessions on the paired environment `name` names, as `<machine>:<id>` lines. */
+  async #peerList(caller: SessionCaller & SessionList, name: string): Promise<{ lines: string[] } | { refused: string }> {
+    const deadline = this.#deadline(caller);
+    const refused = await this.#refused(caller, 'list', deadline);
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const peer = this.deps.peers.named(name);
+
+    if ('error' in peer) {
+      return { refused: peer.error };
+    }
+
+    const listed = await this.deps.peers.sessionList(peer.environment, this.#project(this.deps.sessions.session(caller.sessionId)!), deadline);
+
+    if ('error' in listed) {
+      return { refused: `${peer.machine}'s sessions could not be listed: ${listed.error}` };
+    }
+
+    return { lines: listed.sessions.map((one) => `${peer.machine}:${one.id} · ${one.harness} · ${one.state} · ${one.title}`) };
+  }
+
+  /**
+   * `send <name>:<id>`: the caller's message, redacted, to session `id` of the paired environment `name` names, sent once. It goes now only as a
+   * reply to that session's own message to the caller; History and a note record it on the caller's work item, naming the session with its machine.
+   */
+  async #peerSend(input: SessionCaller & SessionSend, name: string, id: string): Promise<{ outcome: SendOutcome } | { refused: string }> {
+    const deadline = this.#deadline(input);
+    const refused = await this.#refused(input, 'send', deadline);
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const caller = this.deps.sessions.session(input.sessionId)!;
+    const closed = itemRefusal(this.deps.work.workItem(caller.workItemId)!);
+
+    if (closed !== null) {
+      return { refused: closed };
+    }
+
+    const peer = this.deps.peers.named(name);
+
+    if ('error' in peer) {
+      return { refused: peer.error };
+    }
+
+    const text = redactCredentials(input.text);
+
+    if (text.length > MAX_MESSAGE_CHARS) {
+      return { refused: `The message has ${text.length} characters; a message to another environment holds at most ${MAX_MESSAGE_CHARS}.` };
+    }
+
+    if (!this.deps.mayReply(caller.id, peer.environment, id)) {
+      return { refused: `${peer.machine}:${id} has not messaged this session, and a first message to a session on another environment needs the operator's Allow, which this build cannot ask for yet.` };
+    }
+
+    const title = this.#title(caller);
+    const sent = await this.deps.peers.sessionMessage(peer.environment, { project: this.#project(caller), from: { session: caller.id, harness: this.deps.harnessLabel(caller.harness), title }, target: id, text }, deadline);
+
+    if ('notSent' in sent) {
+      return { refused: `The message was not sent: ${sent.notSent}` };
+    }
+
+    if ('unknown' in sent) {
+      return { refused: `${sent.unknown}; the message may have arrived.` };
+    }
+
+    const other = `${sent.harness} session ${sent.session} on ${peer.machine}`;
+
+    this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: sent.title });
+    this.deps.note(caller.id, `Sent a message to the ${other} · ${sent.title}: ${gist(text)}`);
+    return { outcome: sent.outcome };
+  }
+
+  /**
+   * Why `caller` may not run `verb`: an unknown session, its credential, or its place among its work item's sessions (`callerRefusal`). The
+   * harness's check waits at most `COMMAND_CHECK_MS`, and never past `deadline`.
+   */
+  async #refused(caller: SessionCaller, verb: SessionVerb, deadline = Infinity): Promise<string | null> {
     const session = this.deps.sessions.session(caller.sessionId);
 
     if (session === null) {
       return `Volant Code has no session ${caller.sessionId}. Use the session ID in your instructions.`;
     }
 
-    const refused = await callerRefused(this.deps, COMMAND_WORDS, caller.sessionId, caller.credential, caller.environment, this.deps.now() + COMMAND_CHECK_MS);
+    const refused = await callerRefused(this.deps, COMMAND_WORDS, caller.sessionId, caller.credential, caller.environment, Math.min(this.deps.now() + COMMAND_CHECK_MS, deadline));
 
     return refused ?? callerRefusal(session, this.deps.sessions.sessionsFor(session.workItemId), verb);
   }

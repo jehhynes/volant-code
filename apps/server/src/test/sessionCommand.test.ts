@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SESSION_LIST, SESSION_SEND } from '@volant/shared/routes/controlRoutes';
 import { runSession, SESSION_USAGE } from '../sessionCommand.js';
 import type { SessionCommandDeps } from '../sessionCommand.js';
 
@@ -39,6 +40,61 @@ describe('runSession', () => {
       err: '',
     });
     expect((await run(['list', 'a1b2c3d4'], listed, null)).posted[0]!.body).toEqual({ sessionId: 'a1b2c3d4', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' } });
+  });
+
+  it("asks for a paired environment's sessions as targetEnvironment, which the control route reads apart from the caller's variables", async () => {
+    const result = await run(['list', 'a1b2c3d4', '--environment', 'laptop'], { status: 200, error: null, body: { lines: ['laptop:s-50 · Codex · idle · Port the importer'] } });
+    const body = { sessionId: 'a1b2c3d4', targetEnvironment: 'laptop', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' };
+
+    expect(result).toEqual({ code: 0, posted: [{ path: '/session/list', body }], out: 'laptop:s-50 · Codex · idle · Port the importer\n', err: '' });
+    expect(SESSION_LIST.input.parse(body)).toEqual({ value: { sessionId: 'a1b2c3d4', targetEnvironment: 'laptop', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' } });
+    expect(SESSION_LIST.input.parse({ ...body, targetEnvironment: '' })).toEqual({ error: expect.any(String) });
+  });
+
+  it("sends to <machine>:<id> as the target, and prints a message waiting for the operator's Allow", async () => {
+    const result = await run(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], { status: 200, error: null, body: { outcome: 'waiting' } });
+
+    expect(result).toMatchObject({ code: 0, out: "waiting for the operator's Allow\n" });
+    expect(SESSION_SEND.input.parse(result.posted[0]!.body)).toMatchObject({ value: { target: 'laptop:s-50', text: 'Hi.' } });
+    expect(SESSION_SEND.response.parse({ outcome: 'waiting' })).toEqual({ value: { outcome: 'waiting' } });
+  });
+  it('tells the server when it stops waiting for list and send, and says a message to a paired environment may have gone when the running server did not answer in time', async () => {
+    const posted: unknown[] = [];
+    const err: string[] = [];
+    const go = (argv: string[], runs: boolean, stops = false) => {
+      let running = runs;
+
+      return runSession(argv, {
+        post: async (_path, body) => (posted.push(body), stops && (running = false), null),
+        noServer: () => (running ? 'The Volant Code server (pid 42) did not answer' : 'The Volant Code server is not running'),
+        serverRuns: () => running,
+        answerBy: 1_700_000_010_000,
+        credential: 'vsc_own',
+        environment: {},
+        out: () => {},
+        err: (text) => err.push(text),
+      });
+    };
+
+    expect(await go(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], true)).toBe(2);
+    expect(await go(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], false)).toBe(2);
+    expect(await go(['send', 'a1b2c3d4', 's2', '--text', 'Hi.'], true)).toBe(2);
+    expect(await go(['list', 'a1b2c3d4', '--environment', 'laptop'], true)).toBe(2);
+    expect(await go(['stop', 'a1b2c3d4', 'c1'], true)).toBe(2);
+    // A server that ran when the message was posted and then stopped may still have sent it.
+    expect(await go(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], true, true)).toBe(2);
+    expect(err).toEqual([
+      'The Volant Code server (pid 42) did not answer in time; it may still have sent the message to laptop.\n',
+      'The Volant Code server is not running, so the command was not run.\n',
+      'The Volant Code server (pid 42) did not answer, so the command was not run.\n',
+      'The Volant Code server (pid 42) did not answer, so the command was not run.\n',
+      'The Volant Code server (pid 42) did not answer, so the command was not run.\n',
+      'The Volant Code server stopped before it answered; it may have sent the message to laptop.\n',
+    ]);
+    // Only list and send carry the moment the CLI stops waiting, which the control routes read.
+    expect(posted.map((body) => (body as { answerBy?: number }).answerBy)).toEqual([1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, undefined, 1_700_000_010_000]);
+    expect(SESSION_SEND.input.parse(posted[0])).toMatchObject({ value: { answerBy: 1_700_000_010_000 } });
+    expect(SESSION_LIST.input.parse(posted[3])).toMatchObject({ value: { targetEnvironment: 'laptop', answerBy: 1_700_000_010_000 } });
   });
 
   it('exits 1 with the usage, posting nothing, for a missing or unknown command or a missing session ID', async () => {

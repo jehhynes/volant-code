@@ -141,11 +141,27 @@ function sessionCommand<I>(usage: string, fields: (body: Record<string, unknown>
   };
 }
 
-/** `server.js session list`: one line per live session on this environment the caller may message, then the caller's own child sessions; 409 with why not. */
-export const SESSION_LIST: ControlRoute<SessionCaller, { lines: string[] }, 'POST'> = {
+/** When the CLI stops waiting for a command's answer (epoch milliseconds), so work with a paired environment ends in time to answer. */
+export type AnswerBy = { answerBy?: number };
+
+/** `answerBy` of a command's body when it is a number; nothing otherwise. */
+const answerByOf = (body: Record<string, unknown>): AnswerBy => (typeof body['answerBy'] === 'number' && Number.isFinite(body['answerBy']) ? { answerBy: body['answerBy'] } : {});
+
+/** What `session list` asks for: with `targetEnvironment`, the sessions of the caller's project on that paired environment, by its machine or ID. */
+export type SessionList = { targetEnvironment?: string } & AnswerBy;
+
+/**
+ * `server.js session list`: one line per live session on this environment the caller may message, then the caller's own child sessions; with
+ * `targetEnvironment`, the paired environment's sessions of the caller's project; 409 with why not.
+ */
+export const SESSION_LIST: ControlRoute<SessionCaller & SessionList, { lines: string[] }, 'POST'> = {
   method: 'POST',
   path: '/session/list',
-  input: sessionCommand('Expected {sessionId}.', () => ({})),
+  input: sessionCommand('Expected {sessionId}, with any targetEnvironment as text.', (body) => {
+    const named = body['targetEnvironment'];
+
+    return named === undefined ? answerByOf(body) : typeof named === 'string' && named !== '' ? { targetEnvironment: named, ...answerByOf(body) } : null;
+  }),
   response: objectOf<{ lines: string[] }>({ lines: arrayOf(stringSchema) }),
   access: token,
 };
@@ -173,17 +189,20 @@ export const CHILD_START: ControlRoute<SessionCaller & ChildStart, { id: string 
   access: token,
 };
 
-/** What `session send` sends: the session it goes to, by its ID or short ID, and the message. */
-export type SessionSend = { target: string; text: string };
+/** What `session send` sends: the session it goes to, by its ID or short ID, or `<machine>:<id>` on a paired environment, and the message. */
+export type SessionSend = { target: string; text: string } & AnswerBy;
 
-/** `server.js session send`: sends a message to a session and answers whether it went now or waits for the session's turn; 409 with why not. */
-export const SESSION_SEND: ControlRoute<SessionCaller & SessionSend, { outcome: 'sent' | 'queued' }, 'POST'> = {
+/** What became of a sent message: it started a turn, waits for the running one, or waits for the operator's Allow. */
+export type SendOutcome = 'sent' | 'queued' | 'waiting';
+
+/** `server.js session send`: sends a message to a session and answers whether it went now or waits; 409 with why not. */
+export const SESSION_SEND: ControlRoute<SessionCaller & SessionSend, { outcome: SendOutcome }, 'POST'> = {
   method: 'POST',
   path: '/session/send',
   input: sessionCommand('Expected {sessionId, target, text}.', (body) =>
-    typeof body['target'] !== 'string' || body['target'] === '' || typeof body['text'] !== 'string' || body['text'].trim() === '' ? null : { target: body['target'], text: body['text'] },
+    typeof body['target'] !== 'string' || body['target'] === '' || typeof body['text'] !== 'string' || body['text'].trim() === '' ? null : { target: body['target'], text: body['text'], ...answerByOf(body) },
   ),
-  response: objectOf<{ outcome: 'sent' | 'queued' }>({ outcome: oneOf('sent', 'queued') }),
+  response: objectOf<{ outcome: SendOutcome }>({ outcome: oneOf('sent', 'queued', 'waiting') }),
   access: token,
 };
 

@@ -62,6 +62,8 @@ export interface LinkRoutesDeps {
   sessionList(project: string): { sessions: LinkSessionLine[] } | { refused: string };
   /** Delivers a message from session `input.from` of the paired environment `peer` on `machine` (`SessionCommands.peerMessage`), or why not. */
   sessionMessage(peer: string, machine: string, input: Omit<LinkSessionMessageInput, 'token' | 'protocol'>): LinkSessionMessageAnswer | { refused: string };
+  /** How sessions here name the paired environment `peer`'s machine, so a reply to `<machine>:<session>` finds it (`LinkSender.machineName`). */
+  machineName(peer: string): string;
   log(line: string): void;
 }
 
@@ -343,7 +345,7 @@ export function linkRoutes(deps: LinkRoutesDeps): { answer(request: IncomingMess
     }
 
     const { token: _token, protocol: _protocol, ...message } = input;
-    const answer = deps.sessionMessage(pairing.peer, shortName(pairing.machine), message);
+    const answer = deps.sessionMessage(pairing.peer, deps.machineName(pairing.peer), message);
 
     return 'refused' in answer ? refusal(409, answer.refused) : { status: 200, body: answer };
   };

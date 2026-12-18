@@ -138,10 +138,14 @@ async function report(home: string, argv: readonly string[], credential: string 
 
 /** A session command, sent with the session's credential. Exit codes as `report`'s. */
 function session(home: string, argv: readonly string[], credential: string | null): Promise<number> {
+  const answerBy = Date.now() + REPORT_TIMEOUT_MS;
+
   return runSession(argv, {
-    // A start with --worktree waits for git to check out the worktree.
-    post: (path, body) => postCommand(home, path, body, path === '/session/start' && (body as { worktree?: true }).worktree === true ? WORKTREE_START_TIMEOUT_MS : REPORT_TIMEOUT_MS),
+    // A start with --worktree waits for git to check out the worktree; any other command until `answerBy`, which the server is told.
+    post: (path, body) => postCommand(home, path, body, path === '/session/start' && (body as { worktree?: true }).worktree === true ? WORKTREE_START_TIMEOUT_MS : Math.max(0, answerBy - Date.now())),
     noServer: () => noServer(home),
+    serverRuns: () => recordedServerPid(home) !== null,
+    answerBy,
     credential,
     environment: callerEnvironment(),
     out: (text) => process.stdout.write(text),

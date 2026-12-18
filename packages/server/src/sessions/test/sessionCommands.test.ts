@@ -8,6 +8,8 @@ import { migrated } from '../../test/migrated.js';
 import { storeOwners } from '../../test/owners.js';
 import { SessionCommands } from '../sessionCommands.js';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
+import type { LinkSessionLine, LinkSessionMessageAnswer } from '@volant/shared/routes/linkRoutes';
+import { PEER_COMMAND_MS } from '../sessionCommands.js';
 
 const stores: Store[] = [];
 
@@ -55,13 +57,32 @@ function commanding() {
   const added: string[] = [];
   /** What happens while git adds a worktree. */
   const during = { git: async () => {} };
+  /** The paired environment laptop, which answers `peer.listed` and `peer.answer`; `twin` names two pairings. */
+  const peer: { listed: { sessions: LinkSessionLine[] } | { error: string }; answer: LinkSessionMessageAnswer | { notSent: string } | { unknown: string }; delay: number } = {
+    listed: { sessions: [{ id: 's-50', harness: 'Codex', state: 'idle', title: 'Port the importer' }] },
+    answer: { outcome: 'sent', session: 's-50', harness: 'Codex', title: 'Port the importer' },
+    delay: 0,
+  };
+  const peerCalls: unknown[][] = [];
+  let clock = 0;
+  const peers = {
+    named: (name: string) =>
+      name === 'laptop' || name === 'env-laptop'
+        ? { environment: 'env-laptop', machine: 'laptop' }
+        : name === 'twin'
+          ? { error: 'twin names more than one paired environment: twin.a.example.ts.net and twin.b.example.ts.net. Name it by its full machine name.' }
+          : { error: `This environment is not paired with ${name}. Pair it in Settings › Devices.` },
+    sessionList: async (environment: string, project: string, deadline: number) => (peerCalls.push(['list', environment, project, deadline, clock]), peer.listed),
+    sessionMessage: async (environment: string, message: unknown, deadline: number) => (peerCalls.push(['message', environment, message, deadline, clock]), peer.answer),
+  };
   const commands = new SessionCommands({
     sessions: store.sessions,
     work: store.work,
     harnesses,
     credentials: store.credentials,
-    now: () => 0,
-    sleep: async () => {},
+    now: () => clock,
+    // A harness check that waits advances the clock by what it waited.
+    sleep: async (ms) => void (clock += ms),
     harnessLabel: (harness) => ({ claude: 'Claude', codex: 'Codex' })[harness] ?? harness,
     // The flow starts child c3, or refuses with the event's harness named `refused`.
     send: (event) => (sent.push(event), event.type === 'child-start' && event.harness === 'refused' ? { actions: [], refused: 'Choose Claude or Codex.' } : { actions: [], refused: null, made: { workItemId: 1, sessionId: 'c3' } }),
@@ -77,10 +98,12 @@ function commanding() {
     },
     harnessRefusal: (harness) => unready.get(harness) ?? null,
     stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null,
+    peers,
+    mayReply: (sessionId, environment, peerSession) => store.conversations.mayReply(sessionId, environment, peerSession),
   });
   const caller = (sessionId: string, as = sessionId) => ({ sessionId, credential: credential[as] ?? null, environment: {} });
 
-  return { store, commands, caller, sent, notes, messages, unready, opened, stopped, added, during };
+  return { store, commands, caller, sent, notes, messages, unready, opened, stopped, added, during, peer, peerCalls, harnesses };
 }
 
 describe('SessionCommands.list', () => {
@@ -306,7 +329,7 @@ describe('SessionCommands.peerMessage', () => {
   it("delivers under a line naming the sender and its machine, as that peer session's message, redacted, and records it in the receiving work item's History", () => {
     const { commands, messages, sent } = commanding();
 
-    expect(commands.peerMessage('env-laptop', 'laptop', { project: 'p', from: FROM, target: 'short-s2', text: `Run it with vsc_${'A'.repeat(43)}.` })).toEqual({ outcome: 'queued', title: 'Review the plan' });
+    expect(commands.peerMessage('env-laptop', 'laptop', { project: 'p', from: FROM, target: 'short-s2', text: `Run it with vsc_${'A'.repeat(43)}.` })).toEqual({ outcome: 'queued', session: 's2', harness: 'Codex', title: 'Review the plan' });
 
     const label = 'Codex s-9 on laptop';
 
@@ -333,5 +356,89 @@ describe('SessionCommands.peerMessage', () => {
     unready.set('codex', 'Codex is signed out.');
     expect(send('s2')).toEqual({ refused: 'Codex is signed out.' });
     expect(messages).toEqual([]);
+  });
+});
+describe('SessionCommands on a paired environment', () => {
+  /** Session s2 on laptop messaged s1, which may now answer it. */
+  const replied = (store: Store) => store.conversations.addReplyGrant('s1', 'env-laptop', 's-50', 1);
+
+  it("lists the caller's project's sessions on the paired environment as <machine>:<id> lines, and refuses a name no pairing or two pairings have", async () => {
+    const { commands, caller, peerCalls, peer } = commanding();
+
+    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'laptop' })).toEqual({ lines: ['laptop:s-50 · Codex · idle · Port the importer'] });
+    expect(peerCalls).toEqual([['list', 'env-laptop', 'p', PEER_COMMAND_MS, 0]]);
+    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'twin' })).toEqual({ refused: expect.stringMatching(/^twin names more than one paired environment/) });
+    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'desk' })).toEqual({ refused: 'This environment is not paired with desk. Pair it in Settings › Devices.' });
+
+    peer.listed = { error: 'Sessions on desktop may not message sessions on laptop.' };
+    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'laptop' })).toEqual({ refused: "laptop's sessions could not be listed: Sessions on desktop may not message sessions on laptop." });
+    // The caller check still applies.
+    expect(await commands.list({ ...caller('s1'), credential: null, targetEnvironment: 'laptop' })).toEqual({ refused: expect.stringMatching(/^This shell has no Volant Code credential/) });
+  });
+
+  it('replies to the session that messaged the caller, redacted, and records it in History and a note naming the session with its machine', async () => {
+    const { store, commands, caller, peerCalls, sent, notes } = commanding();
+
+    replied(store);
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: `Done; token vsc_${'A'.repeat(43)}.` })).toEqual({ outcome: 'sent' });
+    expect(peerCalls).toEqual([['message', 'env-laptop', { project: 'p', from: { session: 's1', harness: 'Claude', title: 'Fix the login bug' }, target: 's-50', text: 'Done; token vsc_[redacted].' }, PEER_COMMAND_MS, 0]]);
+    expect(sent).toEqual([{ type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session s-50 on laptop', title: 'Port the importer' }]);
+    expect(notes).toEqual([['s1', 'Sent a message to the Codex session s-50 on laptop · Port the importer: Done; token vsc_[redacted].']]);
+  });
+
+  it('refuses a first message to a session that has not messaged the caller, and one from a session that replaced the one it messaged', async () => {
+    const { store, commands, caller, peerCalls } = commanding();
+
+    replied(store);
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-51', text: 'Hi.' })).toEqual({ refused: expect.stringMatching(/^laptop:s-51 has not messaged this session/) });
+    expect(await commands.send({ ...caller('s2'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ refused: expect.stringMatching(/^laptop:s-50 has not messaged this session/) });
+
+    // A session that replaces s1 does not inherit its grant.
+    store.sessions.insertSession({ ...store.sessions.session('s1')!, id: 's6', shortId: 'short-s6', launchId: 'L-s6', state: 'running', currentAt: undefined as never, currents: undefined as never });
+    const credential = store.credentials.issue('s6', 'L-s6', 'L-s6')!;
+
+    store.credentials.promote('s6', 'L-s6');
+    expect(await commands.send({ sessionId: 's6', credential, environment: {}, target: 'laptop:s-50', text: 'Hi.' })).toEqual({ refused: expect.stringMatching(/^laptop:s-50 has not messaged this session/) });
+    expect(peerCalls).toEqual([]);
+  });
+
+  it('refuses a message over the size limit, and says whether a failed message surely did not arrive or may have', async () => {
+    const { store, commands, caller, peer, sent } = commanding();
+
+    replied(store);
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'x'.repeat(10_001) })).toEqual({ refused: 'The message has 10001 characters; a message to another environment holds at most 10000.' });
+
+    peer.answer = { notSent: 'laptop could not be reached: connect ECONNREFUSED' };
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ refused: 'The message was not sent: laptop could not be reached: connect ECONNREFUSED' });
+
+    peer.answer = { unknown: 'laptop did not answer' };
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ refused: 'laptop did not answer; the message may have arrived.' });
+    expect(sent).toEqual([]);
+  });
+
+  it('ends its work with the paired environment before the CLI stops waiting, when the command reached the server late', async () => {
+    const { store, commands, caller, peerCalls, harnesses } = commanding();
+
+    harnesses.add('slow', { session: () => ({ authorizeReport: () => ({ reread: () => new Promise<void>(() => {}) }) }) } as unknown as HarnessKind);
+    store.sessions.updateSession('s1', { harness: 'slow' });
+    replied(store);
+    // The CLI waits until 4 s from now: the caller check stops 0.5 s before, at 3.5 s, and so does the message.
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.', answerBy: 4_000 })).toEqual({ outcome: 'sent' });
+    expect(peerCalls).toEqual([['message', 'env-laptop', expect.anything(), 3_500, 3_500]]);
+    expect(await commands.list({ ...caller('s1'), targetEnvironment: 'laptop', answerBy: 12_000 })).toMatchObject({ lines: [expect.stringMatching(/^laptop:s-50/)] });
+    // Arriving at 3.5 s, its own 9 s would end at 12.5 s; the CLI's wait ends first, at 11.5 s with the margin. The caller check took its 5 s.
+    expect(peerCalls[1]).toEqual(['list', 'env-laptop', 'p', 11_500, 8_500]);
+  });
+
+  it('gives the paired environment what is left of one deadline from when the command arrived, after a slow caller check', async () => {
+    const { store, commands, caller, peerCalls, harnesses } = commanding();
+
+    // A harness whose caller check asks for a read that never comes waits its whole budget.
+    harnesses.add('slow', { session: () => ({ authorizeReport: () => ({ reread: () => new Promise<void>(() => {}) }) }) } as unknown as HarnessKind);
+    store.sessions.updateSession('s1', { harness: 'slow' });
+    replied(store);
+    expect(await commands.send({ ...caller('s1'), target: 'laptop:s-50', text: 'Hi.' })).toEqual({ outcome: 'sent' });
+    // The check waited 5 s; the message had until 9 s after the command arrived.
+    expect(peerCalls).toEqual([['message', 'env-laptop', expect.anything(), PEER_COMMAND_MS, 5_000]]);
   });
 });

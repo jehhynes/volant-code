@@ -213,6 +213,8 @@ export interface ServiceParts {
   resultOpened(childId: string, parentId: string, messageId: string | null): void;
   /** The parent stopped its child (`ChildResults.stoppedByParent`). */
   stoppedByParent(childId: string): void;
+  /** The paired environments, which list and take messages for their sessions (`LinkSender`), built after the services. */
+  peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage'>;
   /** The name of the work item's artifact at `path`, with its session's folder `cwd`, or why it is none (`ConversationService.artifactNamed`). */
   artifactNamed(workItemId: number, cwd: string | null, path: string): { name: string } | { why: string };
 }
@@ -352,7 +354,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, addWorktree: (folder) => addChildWorktree(folder, parts.git, parts.isFolder ?? isFolder), message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, addWorktree: (folder) => addChildWorktree(folder, parts.git, parts.isFolder ?? isFolder), message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, peers: parts.peers, mayReply: (sessionId, peer, peerSession) => store.conversations.mayReply(sessionId, peer, peerSession), harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -562,6 +564,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       sessionMessage: (from, to, text) => conversation.sessionMessage(from, to, text),
       resultOpened: (childId, parentId, messageId) => results.opened(childId, parentId, messageId),
       stoppedByParent: (childId) => results.stoppedByParent(childId),
+      peers: { named: (name) => linkSender.named(name), sessionList: (id, project, deadline) => linkSender.sessionList(id, project, deadline), sessionMessage: (id, message, deadline) => linkSender.sessionMessage(id, message, deadline) },
       ...(options.idleReleaseMs === undefined ? {} : { idleReleaseMs: options.idleReleaseMs }),
       ...options.deps,
     });
@@ -658,6 +661,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     installPlugin: (id, release) => releases.installPin(id, release),
     sessionList: (project) => (settings().projects[project] === undefined ? { refused: `This environment does not run project ${project}.` } : services.sessionCommands.peerList(project)),
     sessionMessage: (peer, machine, input) => (settings().projects[input.project] === undefined ? { refused: `This environment does not run project ${input.project}.` } : services.sessionCommands.peerMessage(peer, machine, input)),
+    machineName: (peer) => linkSender.machineName(peer),
     log: (line) => log(line),
   });
   // The shown pull requests' and issues' states, which colour their links; read after each build and every minute while a page is open.
