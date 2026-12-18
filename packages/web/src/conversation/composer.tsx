@@ -1,6 +1,6 @@
-// The composer: its Sent line, its box with the `@` and `/` lists, the attached files, the text and the live words,
+// The composer: its Sent line, the line on what Send will do, its box with the `@` and `/` lists, the attached files, the text and the live words,
 // the footer's controls, a draft's row of chips above it, and the notes above that; each control with its handler.
-import type { ComponentProps, RefObject, VNode } from 'preact';
+import type { ComponentChildren, ComponentProps, RefObject, VNode } from 'preact';
 import type { IconTone } from '@volant/shared/list/marks';
 import type { PageRowIssue } from '@volant/shared/routes/listHeaderRoutes';
 import type { EarlierReply, SessionView } from '@volant/shared/routes/sessionRoutes';
@@ -62,6 +62,10 @@ export interface ComposerView {
   place: PlaceView | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
   model: ComponentProps<typeof ModelPicker> | null;
+  /** The line above the box while Send will do more than send, as a choice the model chip holds: its codicon, words and Undo; null for none. */
+  ahead: { readonly icon: string; readonly text: ComponentChildren; readonly disabled: boolean; undo(): void } | null;
+  /** Send's name while it does more than send, as "Send in a new Codex session"; null for Send's own. */
+  sendLabel: string | null;
   mic: ComponentProps<typeof MicButton> | null;
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
   kind: DraftKind;
@@ -211,6 +215,15 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
         <div class="glass composer-menu" id="composer-list" role="listbox" hidden={menu === null} aria-label={menu === null ? undefined : menu.list.kind === 'files' ? 'Files' : 'Slash commands'}>
           {menu === null ? null : <Menu list={menu.list} active={menu.active} />}
         </div>
+        {view.ahead === null ? null : (
+          <div class="composer-ahead" role="status">
+            <span class={`codicon codicon-${view.ahead.icon}`} aria-hidden="true"></span>
+            <span class="composer-ahead-text">{view.ahead.text}</span>
+            <button type="button" class="mp-link" data-action="held-undo" disabled={view.ahead.disabled} onClick={view.ahead.undo}>
+              Undo
+            </button>
+          </div>
+        )}
         <AttachedFiles files={view.files} onRemove={actions.remove} readOnly={view.filesReadOnly === true} />
         <Box view={view} />
         <div class="composer-footer">
@@ -244,8 +257,8 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             {view.button?.hidden === true ? null : <button
               class={view.button === null ? (view.stop ? 'send stop' : 'send') : 'send send-text'}
               type="button"
-              data-tip={view.stop ? 'Stop' : (view.button?.title ?? 'Send (Enter)')}
-              aria-label={view.stop ? 'Stop' : (view.button?.label ?? 'Send')}
+              data-tip={view.stop ? 'Stop' : (view.button?.title ?? view.sendLabel ?? 'Send (Enter)')}
+              aria-label={view.stop ? 'Stop' : (view.button?.label ?? view.sendLabel ?? 'Send')}
               disabled={!view.send}
               onMouseDown={(event) => document.activeElement === view.box.current && event.preventDefault()}
               onClick={view.stop ? actions.stop : actions.send}

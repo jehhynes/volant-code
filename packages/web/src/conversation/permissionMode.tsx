@@ -1,9 +1,9 @@
-// The permission mode's part of the Model and harness selector: its flyout's rows for a start's choice and for a running session's change.
+// The permission mode's part of the Model and harness selector: its flyout's rows for a start's choice, a running session's change and a
+// handoff's mode in another harness.
 import type { ModelPreference } from '@volant/shared/models';
 import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionChoice, PermissionSection } from '../models/modelPicker.js';
-import { showToast } from '../shell/toast.js';
 
 const labels: Record<string, string> = {
   auto: 'Auto',
@@ -67,39 +67,51 @@ export function startPermission(harness: HarnessDescriptor | undefined, choice: 
 }
 
 /**
- * A running session's permission rows; none where its harness reports no mode. A change that restarts the session asks first, in the list.
- * `busy` and `setBusy` keep the change on its way, which the host holds across draws.
+ * A running session's permission rows; none where its harness reports no mode. `held` is a mode held until Send restarts the session in it,
+ * which shows as chosen; `pick` takes each other mode, leaving to the host whether it applies at once or waits.
  */
 export function sessionPermission(
-  session: Pick<SessionView, 'state' | 'background' | 'permissionMode' | 'harness'>,
+  session: Pick<SessionView, 'permissionMode' | 'harness'>,
   busy: boolean,
-  setBusy: (on: boolean) => void,
-  change: (mode: string, consent: { restart?: true; endsBackgroundWork?: true; interruptsTurn?: true }) => Promise<string | null>,
+  held: string | null,
+  pick: (mode: string) => void,
 ): PermissionSection | undefined {
   const view = session.permissionMode;
   if (!view || session.harness === undefined) return undefined;
 
-  const background = session.background !== null;
-  const turn = session.state === 'running' && !background;
+  const chosen = held ?? view.current;
 
   return {
     harness: session.harness,
     choices: view.choices.map(choiceOf),
-    chosen: view.current,
-    bypass: bypasses(view.current),
+    chosen,
+    bypass: bypasses(chosen),
     busy,
     ...(view.refusal === null ? {} : { blocked: view.refusal }),
     ...(view.nextTurn ? { note: 'Changes apply from the next turn.' } : {}),
-    confirm: (mode) =>
-      view.restart ? { text: `This ${background ? 'ends background work, stops' : turn ? 'interrupts the turn, stops' : 'stops'} the session and resumes it with ${permissionLabel(mode)} permissions.`, go: 'Restart' } : null,
     pick: (mode) => {
-      if (mode === null || mode === view.current || busy || view.refusal !== null) return;
-      setBusy(true);
-      void change(mode, view.restart ? { restart: true, ...(background ? { endsBackgroundWork: true } : {}), ...(turn ? { interruptsTurn: true } : {}) } : {})
-        .then((error) => {
-          if (error !== null) showToast(error);
-        })
-        .finally(() => setBusy(false));
+      if (mode !== null && !busy && view.refusal === null) pick(mode);
+    },
+  };
+}
+
+/**
+ * Another harness's permission rows, for a handoff there: its declared modes, the first of `presets` it lists chosen; none where it declares no
+ * modes.
+ */
+export function targetPermission(harness: HarnessDescriptor, presets: ReadonlyArray<string | undefined>, pick: (mode: string) => void): PermissionSection | undefined {
+  const modes = harness.permissions?.modes ?? [];
+  if (modes.length === 0) return undefined;
+
+  const chosen = presets.find((one): one is string => one !== undefined && modes.includes(one)) ?? null;
+
+  return {
+    harness: harness.id,
+    choices: modes.map(choiceOf),
+    chosen,
+    bypass: bypasses(chosen),
+    pick: (mode) => {
+      if (mode !== null) pick(mode);
     },
   };
 }

@@ -277,25 +277,6 @@ describe('ModelPicker', () => {
     expect(host.querySelector('.mp-sheet')).toBeNull();
   });
 
-  it("hides the sheet's Done while a question waits, its Cancel and go button being the ways out", () => {
-    vi.stubGlobal('screen', { width: 390, height: 844 });
-    window.innerWidth = 390;
-    show({ confirm: () => ({ text: 'This stops this session. Continue?', go: 'Stop and resume' }) });
-    open();
-    const done = () => [...host.querySelectorAll('.mp-sheet .dialog-foot button')].map((one) => one.textContent);
-
-    expect(done()).toEqual(['Done']);
-    click('.mp-row[data-model="claude-sonnet-5"]');
-    expect(done()).toEqual([]);
-    click(button('Cancel'));
-    expect(done()).toEqual(['Done']);
-    // A sheet closed while its question waits opens again with its Done.
-    click('.mp-row[data-model="claude-sonnet-5"]');
-    act(() => void document.querySelector<HTMLElement>('.mp-sheet .dialog-close, .mp-sheet [aria-label="Close"]')!.click());
-    open();
-    expect(done()).toEqual(['Done']);
-  });
-
   it("shows a harness that cannot be chosen as a disabled rail button, and a model it refuses as a disabled row, each saying why", () => {
     show({ harnesses: [{ ...claude, refuses: { 'claude-sonnet-5': 'About 900k tokens; Sonnet 5 takes 200k.' } }, { ...codex, unavailable: 'Codex is signed out.' }] });
     open();
@@ -381,18 +362,6 @@ describe("ModelPicker as a running session's chip", () => {
     expect([changes, pick.mock.calls]).toEqual([[], []]);
   });
 
-  it('drops a question that waits once a pick is on its way, as a Retry, showing that pick', () => {
-    const asks = { confirm: (next: ModelPreference) => (JSON.stringify(next.model).includes('sonnet') ? { text: 'This stops this session. Continue?', go: 'Stop and resume' } : null) };
-
-    show({ ...chip, ...asks });
-    open();
-    click('.mp-row[data-model="claude-sonnet-5"]');
-    expect(host.querySelector('.mp-confirm')).not.toBeNull();
-    show({ ...chip, ...asks, switching: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'low' } });
-    expect(host.querySelector('.mp-confirm')).toBeNull();
-    expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
-  });
-
   it('is a plain label while nothing can be chosen, its reason the tooltip, opening nothing', () => {
     show({ ...chip, readOnly: 'A reply resumes this session on Opus 5.5.', warning: 'Refused.' });
     expect(host.querySelector('button[data-action="model-picker"]')).toBeNull();
@@ -402,62 +371,22 @@ describe("ModelPicker as a running session's chip", () => {
     expect(menu()).toBeNull();
   });
 
-  it('asks before a pick the host asks about, at the list foot, applying it only on the go button; Cancel drops it', () => {
-    const asked: unknown[] = [];
+  it("applies a pick in another harness at once, and shows a choice the host holds tinted, with the shield of its harness's held mode", () => {
+    const codexModes: PermissionSection = { harness: 'codex', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }], chosen: 'bypassPermissions', bypass: 'Bypass permissions', pick: () => {} };
+    const claudeModes: PermissionSection = { harness: 'claude', choices: [{ value: 'plan', label: 'Plan', icon: 'checklist' }], chosen: 'plan', bypass: null, pick: () => {} };
 
-    show({ ...chip, confirm: (next) => (asked.push(next), next.harness === 'codex' ? { text: 'This stops this Claude session. Continue?', go: 'Stop and continue in Codex' } : null) });
+    show({ ...chip, permission: [claudeModes, codexModes] });
     open();
     click('.mp-rail [data-harness="codex"]');
+    // The bar shows the modes of the harness the rail shows.
+    expect(host.querySelector('[data-action="permission-menu"]')?.textContent).toBe('Bypass permissions');
     click('.mp-row[data-model="cx-opus"]');
-
-    expect(changes).toEqual([]);
-    expect(host.querySelector('.mp-confirm p')?.textContent).toBe('This stops this Claude session. Continue?');
-    expect(host.querySelector('.mp-confirm [data-action="mp-go"]')?.className).toBe('dialog-button primary danger');
-    // The pick shows as chosen while it waits, with its levels.
-    expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', true]]);
-    expect(strip()).toEqual(['Effort (Low)']);
-    click(button('Cancel'));
-    expect(host.querySelector('.mp-confirm')).toBeNull();
-    click('.mp-row[data-model="cx-opus"]');
-    click(button('Stop and continue in Codex'));
     expect(changes).toEqual([{ harness: 'codex', model: { follow: 'opus' } }]);
     expect(menu()).toBeNull();
-    // A pick in the session's own harness applies at once.
-    open();
-    click('.mp-rail [data-harness="claude"]');
-    click('.mp-row[data-model="claude-sonnet-5"]');
-    expect(changes.at(-1)).toEqual({ harness: 'claude', model: { follow: 'sonnet' } });
-  });
-
-  it("drops a waiting question once another harness shows from the rail, either way, and keeps it on its own harness", () => {
-    show({ ...chip, confirm: (next) => ({ text: `Continue in ${next.harness}?`, go: 'Go' }) });
-    open();
-    click('.mp-rail [data-harness="codex"]');
-    click('.mp-row[data-model="cx-opus"]');
-    click('.mp-rail [data-harness="codex"]');
-    expect(host.querySelector('.mp-confirm p')?.textContent).toBe('Continue in codex?');
-    click('.mp-rail [data-harness="claude"]');
-    expect(host.querySelector('.mp-confirm')).toBeNull();
-    expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
-    click('.mp-row[data-model="claude-sonnet-5"]');
-    expect(host.querySelector('.mp-confirm p')?.textContent).toBe('Continue in claude?');
-    click('.mp-rail [data-harness="codex"]');
-    expect(host.querySelector('.mp-confirm')).toBeNull();
-    expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', false]]);
-    expect(changes).toEqual([]);
-  });
-
-  it("asks its question again on each draw, so its words follow what the go button sends now", () => {
-    let words = 'This stops this session and resumes it in the terminal. Continue?';
-    const confirm = () => ({ text: words, go: 'Stop and resume' });
-
-    show({ ...chip, confirm });
-    open();
-    click('.mp-row[data-model="claude-sonnet-5"]');
-    expect(host.querySelector('.mp-confirm p')?.textContent).toBe(words);
-    words = 'This interrupts the turn, stops this session and resumes it in the terminal. Continue?';
-    show({ ...chip, confirm });
-    expect(host.querySelector('.mp-confirm p')?.textContent).toBe(words);
+    expect(host.querySelector('.mp-chip-field.mp-held')).toBeNull();
+    show({ ...chip, permission: [claudeModes, codexModes], held: true, start: { harness: 'codex', model: { follow: 'opus' } } });
+    expect(host.querySelector('.mp-chip-field.mp-held')).not.toBeNull();
+    expect(host.querySelector('.mp-chip-field .mp-bypass')?.getAttribute('aria-label')).toBe('Permission mode: Bypass permissions');
   });
 
   it('keeps one 300 ms timer across label refinements under the same readingKey, and resets only for a new readingKey', () => {
@@ -492,21 +421,18 @@ describe("ModelPicker's permission modes", () => {
   const modeButton = () => host.querySelector<HTMLButtonElement>('[data-action="permission-menu"]')!;
   const key = (target: Element, name: string) => act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
   let picks: (string | null)[];
-  let question: ((mode: string) => { text: string; go: string } | null) | undefined;
   /** A host's modes, as a start's choice: Inherit Manual first, then each mode, Bypass permissions last. */
   const section = (chosen: string | null, patch: Partial<PermissionSection> = {}): PermissionSection => ({
     harness: 'claude',
     choices: [{ value: null, label: 'Inherit Manual', icon: 'settings-gear' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }, { value: 'plan', label: 'Plan', icon: 'checklist' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }],
     chosen,
     bypass: chosen === 'bypassPermissions' ? 'Bypass permissions' : null,
-    ...(question === undefined ? {} : { confirm: question }),
     pick: (mode) => void picks.push(mode),
     ...patch,
   });
 
   beforeEach(() => {
     picks = [];
-    question = undefined;
   });
 
   it('puts the mode at the bar\'s right, which opens a flyout above it of a row per mode, the chosen one checked and Bypass permissions in the warning colour', () => {
@@ -547,20 +473,6 @@ describe("ModelPicker's permission modes", () => {
     expect([flyout(), menu() !== null]).toEqual([null, true]);
     key(modeButton(), 'Escape');
     expect(menu()).toBeNull();
-  });
-
-  it('asks in the flyout before a mode that restarts the session, applying it only on the go button', () => {
-    question = (mode) => (mode === 'plan' ? { text: 'This stops the session and resumes it with Plan permissions.', go: 'Restart' } : null);
-    show({ ...chip, permission: section('acceptEdits') });
-    open();
-    click(modeButton());
-    click('[data-action="permission-mode"][data-mode="plan"]');
-    expect([picks, flyout()?.querySelector('.mp-confirm p')?.textContent]).toEqual([[], 'This stops the session and resumes it with Plan permissions.']);
-    click('[data-action="permission-restart-cancel"]');
-    expect([flyout() !== null, flyout()?.querySelector('.mp-confirm')]).toEqual([true, null]);
-    click('[data-action="permission-mode"][data-mode="plan"]');
-    click('[data-action="permission-restart"]');
-    expect([picks, flyout()]).toEqual([['plan'], null]);
   });
 
   it('shows a change on its way as a spinner on the button, and why no mode can be picked in the flyout, its rows taking no pick', () => {

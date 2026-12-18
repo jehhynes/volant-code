@@ -1,8 +1,7 @@
 // The Model and harness selector: a field, or a bar's chip, that opens a list with a rail of harness buttons at its left; beside the rail, the
 // shown harness's name, its shown models, the one the field runs checked, and Effort; under both, a bar with Speed at its left and the
-// permission mode's button at its right, which opens the modes in a flyout above it. A pick the host must ask about first shows its question at
-// the foot of the models, or for a mode in the flyout. On a phone it opens as a sheet. Each host passes the harnesses and lists it has; the
-// selector never fetches. It lists exactly the models Settings › Models and harnesses shows; every other model lives there, whose Models
+// permission mode's button at its right, which opens the modes in a flyout above it. On a phone it opens as a sheet. Each host passes the
+// harnesses and lists it has; the selector never fetches. It lists exactly the models Settings › Models and harnesses shows; every other model lives there, whose Models
 // switches add it to the list.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -13,12 +12,6 @@ import { MenuButton } from '../shell/menu.js';
 import { useReadDelay } from '../shell/readDelay.js';
 import { choiceText, effortLabel, modelOf, pickerGroups, picked, shownChoice, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
-
-/** What the list asks before a pick applies: one sentence, and its go button's label. */
-export interface Confirmation {
-  readonly text: string;
-  readonly go: string;
-}
 
 /** A permission mode the flyout offers: null is the inherited mode; `icon` is its codicon; `bypass` marks one that skips every prompt. */
 export interface PermissionChoice {
@@ -41,8 +34,6 @@ export interface PermissionSection {
   readonly note?: string;
   /** Whether a change is on its way: a spinner on the bar's button and the mode chosen, and no pick until it ends. */
   readonly busy?: boolean;
-  /** What to ask in the flyout before `mode` applies, as a change that restarts the session; null applies it at once. */
-  confirm?(mode: string): Confirmation | null;
   pick(mode: string | null): void;
 }
 
@@ -68,7 +59,7 @@ export interface ModelPickerProps {
   readonly disabled?: boolean;
   /** The field's id, for its label. */
   readonly id?: string;
-  /** The open list's first line, as a switch that waits or a refusal, with its actions. */
+  /** The open list's first line, as a refusal, with its actions. */
   readonly note?: ComponentChildren;
   /** The pick on its way, as a running session's switch: the list shows it, a spinner on what it changes, and takes no pick until it ends. */
   readonly switching?: ModelPreference | undefined;
@@ -78,17 +69,24 @@ export interface ModelPickerProps {
   readonly frozen?: string | undefined;
   /** A problem the closed field marks, with its text as the mark's title, such as a refused switch. */
   readonly warning?: string | undefined;
-  /** What to ask before `next` applies, as a choice that stops a session; null applies it at once. */
-  confirm?(next: ModelPreference): Confirmation | null;
-  /** The permission modes, in the bar while the list shows their harness. */
-  readonly permission?: PermissionSection | undefined;
+  /** Whether the value is a choice held until the next send, not applied yet: the closed chip shows it tinted. */
+  readonly held?: boolean;
+  /** The permission modes, in the bar while the list shows their harness: one harness's, or one section for each of several. */
+  readonly permission?: PermissionSection | readonly PermissionSection[] | undefined;
   /** Hears the harness whose models the list shows, once the operator presses its rail button. */
   onTab?(harness: string): void;
   onChange(next: ModelPreference): void;
 }
 
-/** The rail's buttons, rows, Effort's dots, links, questions' buttons and the bar's controls, which Up and Down move between. */
-const ROWS = '.mp-rail button, .mp-row[tabindex], .mp-level [tabindex="0"], .mp-link, .mp-confirm button, .mp-foot > .mp-speed button, .mp-mode-button';
+/** The rail's buttons, rows, Effort's dots, links and the bar's controls, which Up and Down move between. */
+const ROWS = '.mp-rail button, .mp-row[tabindex], .mp-level [tabindex="0"], .mp-link, .mp-foot > .mp-speed button, .mp-mode-button';
+
+/** The permission modes the host offers in `harness`; none where it offers none there. */
+function sectionOf(permission: ModelPickerProps['permission'], harness: string | undefined): PermissionSection | undefined {
+  const sections: readonly PermissionSection[] = permission === undefined ? [] : 'harness' in permission ? [permission] : permission;
+
+  return sections.find((one) => one.harness === harness);
+}
 
 /**
  * The choice the field runs with: the value's fields over the base's, which hold only within the base's harness; in another harness, over that
@@ -144,6 +142,7 @@ function Closed({ props }: { props: ModelPickerProps }) {
   const text = choiceText(shown, harnesses, props.speeds !== false);
   const unresolved = shown.model === undefined ? props.unresolved : undefined;
   const warning = props.warning ?? (unresolved === undefined && props.reading === undefined ? text.note : null);
+  const bypass = sectionOf(props.permission, shown.harness)?.bypass ?? null;
 
   if (props.reading !== undefined) {
     if (showReading) {
@@ -166,8 +165,8 @@ function Closed({ props }: { props: ModelPickerProps }) {
         {unresolved !== undefined || text.levels === '' ? null : <span class="mp-levels"> · {text.levels}</span>}
         {variant === 'field' && scope === undefined && text.harness !== undefined ? <span class="mp-in"> in {text.harness.mark.label}</span> : null}
       </span>
-      {props.permission?.bypass == null || props.permission.harness !== shown.harness ? null : (
-        <span class="mp-bypass" data-tip={`Permission mode: ${props.permission.bypass}`} role="img" aria-label={`Permission mode: ${props.permission.bypass}`}>
+      {bypass === null ? null : (
+        <span class="mp-bypass" data-tip={`Permission mode: ${bypass}`} role="img" aria-label={`Permission mode: ${bypass}`}>
           <BypassShield />
         </span>
       )}
@@ -179,10 +178,8 @@ function Closed({ props }: { props: ModelPickerProps }) {
 /** The selector: its field and, open, its list; a plain label while nothing can be chosen. */
 export function ModelPicker(props: ModelPickerProps) {
   const { variant = 'field', disabled = false } = props;
-  // While a pick's question waits, the sheet shows no Done beside it: the question's Cancel and go button are its two ways out.
-  const [asking, setAsking] = useState(false);
   const label = 'Model and harness';
-  const buttonClass = variant === 'chip' ? 'bar-dropdown mp-field mp-chip-field' : 'dialog-select mp-field';
+  const buttonClass = `${variant === 'chip' ? 'bar-dropdown mp-field mp-chip-field' : 'dialog-select mp-field'}${props.held === true ? ' mp-held' : ''}`;
 
   if (props.readOnly !== undefined) {
     return (
@@ -205,11 +202,11 @@ export function ModelPicker(props: ModelPickerProps) {
       face={<Closed props={props} />}
       // The composer's chip is plain text, as a chat app's model name is: no chevron.
       chevron={variant !== 'chip'}
-      sheet={{ title: label, class: 'mp-sheet', buttons: (close) => (asking ? undefined : <button type="button" class="dialog-button primary" onClick={close}>Done</button>) }}
+      sheet={{ title: label, class: 'mp-sheet', buttons: (close) => <button type="button" class="dialog-button primary" onClick={close}>Done</button> }}
     >
       {(close, inSheet) =>
         inSheet ? (
-          <PickerBody props={props} close={close} asking={setAsking} />
+          <PickerBody props={props} close={close} />
         ) : (
           // Its right edge lines up with the field's, so it stays put while a pick changes the field's width; the composer's chip opens its
           // list above it, so the list stays over the conversation (`opens-up`).
@@ -290,49 +287,35 @@ function ModeIcon({ choice }: { choice: PermissionChoice }) {
 }
 
 /** The permission flyout's rows, which Up and Down move between while the focus is in it. */
-const MODE_ROWS = '.mp-flyout .mp-row[tabindex], .mp-flyout .mp-confirm button';
+const MODE_ROWS = '.mp-flyout .mp-row[tabindex]';
 
 /**
  * The list: a rail with a button per harness, then the shown harness's name, its shown models and Effort, and a bar under both with Speed at
  * its left and the permission mode's button at its right, which opens the modes in a flyout above it. A model pick closes the list, as a chat
  * app's model menu does; an Effort, Speed or permission pick leaves it open (operator decision 2026-12-14).
  */
-function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: () => void; asking?: (on: boolean) => void }) {
-  const { harnesses, value, base: inherited, scope, bases = {}, permission } = props;
-  const [pending, setAsked] = useState<{ next: ModelPreference; asks: Confirmation; done: boolean } | null>(null);
-  // A permission mode waiting on its question, and whether the modes' flyout is open.
-  const [mode, setMode] = useState<string | null>(null);
+function PickerBody({ props, close }: { props: ModelPickerProps; close: () => void }) {
+  const { harnesses, value, base: inherited, scope, bases = {} } = props;
+  // Whether the modes' flyout is open.
   const [flyout, setFlyout] = useState(false);
   const modeButton = useRef<HTMLButtonElement>(null);
   const flyoutBox = useRef<HTMLDivElement>(null);
-  const setPending = (next: { next: ModelPreference; asks: Confirmation; done: boolean } | null): void => {
-    setAsked(next);
-    if (next !== null) setMode(null);
-  };
-  /** Closes the flyout and drops its question; `refocus` gives the focus back to its button. */
+  /** Closes the flyout; `refocus` gives the focus back to its button. */
   const shutFlyout = (refocus = false): void => {
     setFlyout(false);
-    setMode(null);
     if (refocus) modeButton.current?.focus();
   };
 
-  // While a question waits the sheet shows no Done; however the sheet closes, a question it held goes with it.
-  useEffect(() => asking?.(pending !== null || mode !== null), [pending !== null, mode !== null]);
-  useEffect(() => () => asking?.(false), []);
   // Why a harness that cannot be chosen cannot, once its button is pressed, at the head of the list: a phone shows no tooltip.
   const [why, setWhy] = useState<string | null>(null);
 
-  // The question is asked again on each draw, so its words always say what its go button sends now, as once a turn has started.
-  const asks = pending === null ? null : (props.confirm?.(pending.next) ?? pending.asks);
-  // The choice the list shows: one on its way, else a pick waiting on its question, else the field's.
-  const current = props.switching ?? pending?.next ?? value;
+  // The choice the list shows: one on its way, else the field's.
+  const current = props.switching ?? value;
   const blocked = props.switching !== undefined || props.frozen !== undefined;
 
-  // A pick on its way, as a Retry, drops a question that waits, as its go button could not apply, and closes the flyout.
+  // A pick on its way, as a Retry, closes the flyout.
   useEffect(() => {
-    if (!blocked) return;
-    setPending(null);
-    shutFlyout();
+    if (blocked) shutFlyout();
   }, [blocked]);
   // A press outside the flyout and its button closes the flyout; outside the list it closes the list too.
   useEffect(() => {
@@ -363,25 +346,17 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
   // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
   const unlisted = here && shown.model !== undefined && (checked === undefined || !checked.shown) ? choiceText(shown, harnesses) : null;
   // The permission modes, while the list shows their harness.
-  const modes = permission !== undefined && permission.harness === tab ? permission : undefined;
-  const modeAsks = mode === null ? null : (modes?.confirm?.(mode) ?? null);
+  const modes = sectionOf(props.permission, tab);
 
-  /** Applies a pick, or asks first where the host says so; `done` closes the list once it applies. */
+  /** Applies a pick; `done` closes the list. */
   const choose = (next: ModelPreference, done: boolean): void => {
     if (blocked) return;
-
-    const asks = props.confirm?.(next) ?? null;
-
-    setPending(asks === null ? null : { next, asks, done });
-    if (asks === null) {
-      props.onChange(next);
-      if (done) close();
-    }
+    props.onChange(next);
+    if (done) close();
   };
-  /** A model row's pick, stored even where it is the model inherited; one the value already sets drops a question waiting and changes nothing. */
+  /** A model row's pick, stored even where it is the model inherited; one the value already sets changes nothing. */
   const pickModel = (model: ShownModel, ref: ModelRef): void => {
     if (running.harness === tab && value.model !== undefined && modelOf(value.model, models)?.id === model.id) {
-      setPending(null);
       close();
       return;
     }
@@ -398,20 +373,11 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
     choose(next, false);
   };
-  /** A permission row's pick: applied at once, or asked about in the flyout first; the chosen one only closes the flyout. */
+  /** A permission row's pick; the chosen one only closes the flyout. */
   const pickMode = (one: PermissionChoice): void => {
     if (modes === undefined || blocked || modes.busy === true || modes.blocked !== undefined) return;
-    if (one.value === modes.chosen) return shutFlyout(true);
-
-    const question = one.value === null ? null : (modes.confirm?.(one.value) ?? null);
-
-    if (question === null) {
-      modes.pick(one.value);
-      shutFlyout(true);
-    } else {
-      setPending(null);
-      setMode(one.value);
-    }
+    if (one.value !== modes.chosen) modes.pick(one.value);
+    shutFlyout(true);
   };
   // Esc closes the flyout before the list; Up and Down stay in the flyout while the focus is in it.
   const keyDown = (event: KeyboardEvent): void => {
@@ -459,8 +425,6 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
                 onClick={() => {
                   setWhy(one.unavailable ?? null);
                   if (one.unavailable !== undefined) return;
-                  // A question about a pick in another harness than the one now shown goes, as Cancel does.
-                  if (pending !== null && shown.harness !== one.id) setPending(null);
                   if (one.id !== tab) shutFlyout();
                   setTab(one.id);
                   props.onTab?.(one.id);
@@ -530,23 +494,6 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
               {props.frozen}
             </p>
           )}
-          {pending === null || asks === null ? null : (
-            <div class="mp-confirm" role="alertdialog" aria-label={asks.text}>
-              <p>{asks.text}</p>
-              <div class="mp-confirm-buttons">
-                <button type="button" class="dialog-button" onClick={() => setPending(null)}>
-                  Cancel
-                </button>
-                <button type="button" class="dialog-button primary danger" data-action="mp-go" onClick={() => {
-                    props.onChange(pending.next);
-                    setPending(null);
-                    if (pending.done) close();
-                  }}>
-                  {asks.go}
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
       {speedLevel === null && modes === undefined ? null : (
@@ -602,22 +549,6 @@ function PickerBody({ props, close, asking }: { props: ModelPickerProps; close: 
                 );
               })}
               {modes.blocked === undefined && modes.note === undefined ? null : <p class="mp-note">{modes.blocked ?? modes.note}</p>}
-              {mode === null || modeAsks === null ? null : (
-                <div class="mp-confirm" role="alertdialog" aria-label={modeAsks.text}>
-                  <p>{modeAsks.text}</p>
-                  <div class="mp-confirm-buttons">
-                    <button type="button" class="dialog-button" data-action="permission-restart-cancel" onClick={() => setMode(null)}>
-                      Cancel
-                    </button>
-                    <button type="button" class="dialog-button primary danger" data-action="permission-restart" onClick={() => {
-                        modes.pick(mode);
-                        shutFlyout(true);
-                      }}>
-                      {modeAsks.go}
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>

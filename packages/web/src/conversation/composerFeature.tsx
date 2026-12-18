@@ -12,7 +12,7 @@ import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { MAX_SESSION_FILE_BYTES, MAX_SESSION_FILES } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, SessionFile } from '@volant/shared/routes/newSessionRoutes';
-import { INTERRUPT, SWITCH_PERMISSIONS } from '@volant/shared/routes/sessionInputRoutes';
+import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
 import { Confirm } from '../dialogs/confirm.js';
@@ -35,7 +35,6 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
-import { sessionPermission } from './permissionMode.js';
 import { modelChip } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
@@ -307,15 +306,7 @@ export function composerFeature(
   const replies = (): boolean => talks() && other() === null;
   const list = composerList(store, server, session, connection, selection, editing);
   const meter = contextMenu(store, server, session, connection, meterHost, signal);
-  // A handoff to another harness takes the reply's text as its note, and empties the box once it goes.
-  const models = modelChip(store, server, session, connection, selection, keyOf, {
-    text,
-    sent: () => {
-      set({ text: '' });
-      editing.changed('');
-      keep();
-    },
-  }, harnesses);
+  const models = modelChip(store, server, session, connection, selection, keyOf, harnesses);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
@@ -444,12 +435,14 @@ export function composerFeature(
     ? !kinds.frozen()
     : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
   // Dictated words that may still change go with the text, as they are when Send is pressed.
+  // A choice held in the model chip goes with an empty box too, from a session that takes no message, as an ended one handing off.
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
     (other() !== null
       ? (!takesDraftFiles() || draftFiles.every(({ encoded }) => encoded !== null)) && kinds.ready(joinWords(text(), slice.get().live), takesDraftFiles() ? draftFiles.length : 0)
-      : session.session()?.conversation === 'full' && !shownFiles().some((one) => one.path === null) && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0));
+      : !shownFiles().some((one) => one.path === null) &&
+        (models.ahead()?.performs === true || (session.session()?.conversation === 'full' && (text().trim() !== '' || slice.get().live.trim() !== '' || shownFiles().length > 0))));
   /** An interrupt is on its way: Stop takes no press until it settles. */
   let interrupting = false;
   /**
@@ -515,31 +508,6 @@ export function composerFeature(
    * on while the page is offline, its words going into the box; the draft's composer types the new conversation's first message.
    */
   const micShown = (): boolean => (talks() || (dictationGoing() && takesWords())) && dictation.supported;
-  /** The session whose permission change is on its way. */
-  let permissionBusy: string | null = null;
-  /** The session chip with the session's permission modes under its levels. */
-  const withPermission = (chip: ReturnType<typeof models.chip>): ReturnType<typeof models.chip> => {
-    const shown = session.session();
-    const scope = session.scope();
-
-    if (chip === null || shown == null || shown.permissionMode === undefined || scope === null) return chip;
-
-    const permission = sessionPermission(
-      shown,
-      permissionBusy === shown.id,
-      (on) => {
-        permissionBusy = on ? shown.id : null;
-        draw();
-      },
-      async (mode, consent) => {
-        if (!connection.connected()) return 'Not connected.';
-        const answer = await server.callRoute(SWITCH_PERMISSIONS, { scopeGen: scope.scopeGen, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, mode, ...consent });
-        return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The session did not confirm the permission change.');
-      },
-    );
-
-    return permission === undefined ? chip : { ...chip, permission };
-  };
   /** Draws the composer from the shown work item's state. */
   const draw = (): void => {
     const { workItemId, text: typed, live, sending, sent } = slice.get();
@@ -547,6 +515,8 @@ export function composerFeature(
     const full = talks() || (connection.connected() && other() !== null) || (dictationGoing() && takesWords());
     const spec = other();
     const draft = kinds.get();
+    const ahead = spec === null ? models.ahead() : null;
+    const empty = joinWords(typed, live).trim() === '' && shownFiles().length === 0;
     // A draft whose box takes no text now shows why in its place, its text kept, and dictation into it ends.
     const off = boxOff();
 
@@ -583,7 +553,9 @@ export function composerFeature(
           stop: stops(),
           meter: spec === null ? meter.meter(replies(), (error) => refuse(workItemId, error)) : null,
           place: spec === null ? place() : null,
-          model: spec === null ? withPermission(models.chip()) : (spec.model?.(draft!) ?? null),
+          model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
+          ahead: ahead === null ? null : { icon: ahead.icon, text: ahead.text, undo: ahead.undo, disabled: sending },
+          sendLabel: ahead === null ? null : empty ? ahead.empty : ahead.label,
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec?.label ?? 'Message',
@@ -737,8 +709,13 @@ export function composerFeature(
       hold.ended('send');
     }
   };
-  /** Whether the draft of another kind shown holds an empty box that goes only from its button, as the list header's New session's. */
-  const buttonOnly = (): boolean => other()?.emptyByButton === true && !(takesDraftFiles() && draftFiles.length > 0) && joinWords(text(), slice.get().live).trim() === '';
+  /**
+   * Whether the box is empty and goes only from its button: a draft of another kind's that says so, as the list header's New session's, or
+   * the reply's while the model chip holds a choice Send does.
+   */
+  const buttonOnly = (): boolean =>
+    joinWords(text(), slice.get().live).trim() === '' &&
+    (other() !== null ? other()!.emptyByButton === true && !(takesDraftFiles() && draftFiles.length > 0) : models.ahead()?.performs === true && shownFiles().length === 0);
   /**
    * Sends the box, by Enter, the button or a hold's release alike: as a reply, or through the draft of another kind shown, whose empty box goes
    * only from the button (`button`) where its kind says so.
@@ -767,7 +744,7 @@ export function composerFeature(
 
     const current = session.session();
 
-    if (!canSend() || session.scope() === null || current === null) {
+    if (!canSend() || session.scope() === null || current === null || (!button && buttonOnly())) {
       return;
     }
 
@@ -783,18 +760,11 @@ export function composerFeature(
 
     // A list open or asked for belongs to the text being sent.
     list.close();
-    // The conversation follows the composer's sends to its end.
-    sendingFrom = from;
-    set({ sending: true });
 
     // A draft with dictated words goes as dictated.
     const dictated = dictatedNow();
-    const answer = await sendShown(from, current, message, command, dictated);
-
-    sendingFrom = null;
-    set({ sending: false });
-
-    if ('taken' in answer) {
+    /** The box went: it empties while it still shows its work item, and that work item's draft and files sent go. */
+    const went = (): void => {
       if (from !== null) {
         keepDictated(from, false);
       }
@@ -803,7 +773,6 @@ export function composerFeature(
         set({ text: '' });
         editing.changed('');
         showError(null);
-        confirmSent();
       }
 
       if (from !== null) {
@@ -813,6 +782,48 @@ export function composerFeature(
       }
 
       keep();
+    };
+    let target = current;
+
+    // A choice held in the model chip goes first: a handoff takes the message as its note; a restart then sends it to the session resumed.
+    if (models.ahead()?.performs === true) {
+      set({ sending: true });
+
+      const held = await models.sendHeld(message.trim());
+
+      if (held === null || 'error' in held || 'handedOff' in held || message.trim() === '') {
+        set({ sending: false });
+
+        if (held !== null && 'error' in held) {
+          if (from === shown()) showError(held.error);
+          else giveBack(from, '', held.error);
+        } else if (message.trim() !== '') {
+          went();
+        }
+
+        editing.changed(text());
+        draw();
+        return;
+      }
+
+      target = held.restarted;
+    }
+
+    // The conversation follows the composer's sends to its end.
+    sendingFrom = from;
+    set({ sending: true });
+
+    const answer = await sendShown(from, target, message, command, dictated);
+
+    sendingFrom = null;
+    set({ sending: false });
+
+    if ('taken' in answer) {
+      went();
+
+      if (from === shown()) {
+        confirmSent();
+      }
     } else if ('refused' in answer) {
       // Refused before its send answered: the text stays where it was typed, with why; its files stay attached, so only the typed text goes back.
       if (from === shown()) {
@@ -1403,6 +1414,8 @@ export function composerFeature(
     giveBack,
     /** The key of a work item of the shown environment, which `giveBack`, `sendWords` and the New session draft name it by. */
     keyOf,
+    /** A model's name in a harness, as the model chip's lists name it. */
+    modelLabel: (harness: string, id: string): string => models.label(harness, id),
     /**
      * Sends dictated words alone to a work item's current session, through Send's path, while the composer still shows that work item and
      * session and it takes a message; the box and its draft stay as they are. Words not sent go back below the draft, with why.

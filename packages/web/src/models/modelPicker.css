@@ -1,6 +1,6 @@
 /* The Model and harness selector (modelPicker.tsx): a form field or a bar's chip, and the list it opens, a menu on a desktop and a sheet on a
-   phone: a rail of harness buttons on a deeper band, beside it the harness's name, its models in 32 px rows (a 44 px target on touch), Effort
-   and a pick's question, and under both a bar on its own band with Speed and the permission mode's button, whose flyout opens above it. */
+   phone: a rail of harness buttons on a deeper band, beside it the harness's name, its models in 32 px rows (a 44 px target on touch) and
+   Effort, and under both a bar on its own band with Speed and the permission mode's button, whose flyout opens above it. */
 .mp-anchor { display: inline-flex; min-width: 0; max-width: 100%; }
 .mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
   & > .codicon-chevron-down { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
@@ -15,6 +15,9 @@
   &:empty { visibility: hidden; }
   &[aria-expanded="true"] :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); }
   @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } } }
+  /* A choice held until the next send, not applied yet, in the selected tint, which hover keeps. */
+  &.mp-held { background: var(--vc-selected-background); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } }
+  @media (hover: hover) { &.mp-held:hover:not(:disabled) { background: var(--vc-selected-background); } }
 }
 .mp-reading { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; color: var(--vc-muted); animation: mp-fade-in 0.16s ease-out;
   @media (prefers-reduced-motion: reduce) { animation: none; }
@@ -148,24 +151,18 @@
     &.on::after { background: Highlight; }
   }
 }
-/* A pick that stops a session asks here, at the list's foot, on the raised card of the app's other confirms, with Cancel and its red go button. */
-.mp-confirm { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 2); margin: var(--vc-space) 0 0; padding: calc(var(--vc-space) * 2) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-raised-border); border-radius: var(--vc-radius-control); background: var(--vc-raised, transparent); white-space: normal;
-  & p { margin: 0; }
-}
-.mp-confirm-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vc-gap-inline); }
 .mp-link { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; font-size: var(--vc-text-secondary); cursor: pointer;
   &:disabled { color: var(--vc-muted); cursor: default; }
   &:focus-visible { outline: 1px solid var(--vc-focus); }
 }
 .mp-note { margin: 0 var(--vc-space) var(--vc-space) calc(var(--vc-space) * 6); font-size: var(--vc-text-secondary); color: var(--vc-muted); white-space: normal; }
-/* A running session's switch that waits, a refusal, or a start's default, above the list in muted text, with its Undo, Retry or Reset. */
+/* A refusal, why a session takes no pick, or a start's default, above the list in muted text, with its Retry or Reset. */
 .mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) 0; color: var(--vc-muted);
   & .mp-link { margin-left: auto; }
 }
-/* On a phone the question's buttons share the sheet's width, and every row is a touch target. The sheet scrolls as a whole, so the bands take
+/* On a phone every row is a touch target. The sheet scrolls as a whole, so the bands take
    no corners and the flyout opens in the bar, on its own line above Speed and the button. */
 .mp-sheet {
-  & .mp-confirm-buttons > * { flex: 1 1 auto; }
   & .mp-row { min-height: var(--vc-target, 44px); }
   & .mp-top { height: auto; }
   & .mp-main > .mp-models { flex: none; overflow: visible; }

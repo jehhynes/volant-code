@@ -18,6 +18,14 @@
     &:active:not(:disabled) { background: var(--vc-selection); }
   }
 }
+/* What Send will do besides send, as a choice the model chip holds: a quiet band at the top of the composer, its key word in the text colour,
+   Undo at its right. */
+.composer-ahead { display: flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space) var(--vc-card-padding-x); border-bottom: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); font-size: var(--vc-text-secondary);
+  & > .codicon { flex: none; }
+  & b { color: var(--vc-foreground); font-weight: var(--vc-weight-medium); }
+  & > .mp-link { flex: none; margin-left: auto; }
+}
+.composer-ahead-text { min-width: 0; }
 .composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); min-width: 0; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); color: var(--vc-muted); }
 /* The footer's two clusters: the message tools and the context meter on the left, which never shrink under their buttons, and the mic and Send
    together on the right. Where both do not fit, the right cluster wraps whole onto its own line, still on the right, so the mic is never drawn

@@ -265,26 +265,81 @@ describe('the composer', () => {
     close();
   });
 
-  it('asks before a permission restart and sends consent only on confirmation', async () => {
-    const { host, pending } = start({ session: session({ state: 'idle', harness: 'claude', model: { model: 'claude-opus-5-5', effort: null, speed: null, requested: null, switches: null, readOnly: null, pending: null }, permissionMode: { current: 'plan', choices: ['plan', 'manual'], restart: true, refusal: null } }) }, { hold: /^switch-permissions$/ });
+  it('holds a permission mode that restarts the session in the tinted chip, says so above the box, and on Send restarts it, then sends the message to it', async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null, pending: null };
+    const { host, pending, page, send, type, box, sends } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'plan', choices: ['plan', 'manual'], restart: true, refusal: null } }) },
+      { hold: /^(switch-permissions|send)$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
     const click = async (selector: string) => {
       act(() => document.querySelector<HTMLElement>(selector)!.click());
       await flush();
     };
-    const choose = () => click('[data-action="permission-mode"][data-mode="manual"]');
+    const look = () => ({ line: host.querySelector('.composer-ahead')?.textContent ?? null, held: host.querySelector('.mp-chip-field.mp-held') !== null, tip: send().dataset['tip'], disabled: send().disabled });
+
     await click('[data-action="model-picker"]');
     await click('[data-action="permission-menu"]');
-    await choose();
-    expect(document.querySelector('.mp-confirm p')?.textContent).toBe('This stops the session and resumes it with Manual permissions.');
-    await click('[data-action="permission-restart-cancel"]');
+    await click('[data-action="permission-mode"][data-mode="manual"]');
     expect(pending).toHaveLength(0);
-    await choose();
-    await click('[data-action="permission-restart"]');
-    expect(pending[0]?.body).toMatchObject({ sessionId: 's', mode: 'manual', restart: true });
-    // The flyout closes, and the bar's button spins while the change is on its way.
-    expect(host.querySelector('[data-action="permission-menu"] .codicon-loading')).not.toBeNull();
-    pending[0]!.answer({});
+    // An empty box restarts alone, from the button only.
+    expect(look()).toEqual({ line: 'Sending restarts this session with Manual permissions.Undo', held: true, tip: 'Restart this session', disabled: false });
+    type('Push it.');
+    expect(look().tip).toBe('Send and restart this session');
+    act(() => send().click());
     await flush();
+    expect(pending.map((one) => [one.route, one.body])).toEqual([['switch-permissions', { scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', mode: 'manual', restart: true }]]);
+    expect(box.readOnly).toBe(true);
+    pending[0]!.answer({ switched: true });
+    await flush();
+    expect(sends()).toEqual([]);
+    // The message goes once the session runs again, to its new launch.
+    act(() => page.show({ session: session({ state: 'idle', harness: 'claude', launch: 'L2', model: view, permissionMode: { current: 'manual', choices: ['plan', 'manual'], restart: true, refusal: null } }) }));
+    await flush();
+    expect(sends()).toEqual([expect.objectContaining({ sessionId: 's', launch: 'L2', text: 'Push it.' })]);
+    pending[1]!.answer({ message: message('m1', 1, { text: 'Push it.' }) });
+    await flush();
+    expect([box.value, look().line, look().held]).toEqual(['', null, false]);
+  });
+
+  it('holds a pick in another harness until Send, which hands off with the message as its note in the mode shown, an empty box continuing from the summary alone; Undo drops it', async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null };
+    const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
+    const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['manual', 'plan', 'bypassPermissions'], default: 'manual' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['auto', 'bypassPermissions'], default: 'auto' } }];
+    const { host, pending, send, type, box, key } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'bypassPermissions', choices: ['manual', 'plan', 'bypassPermissions'], restart: false, refusal: null } }) },
+      { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } }, 'handoff-preview': { value: { messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+    const line = () => host.querySelector('.composer-ahead')?.textContent ?? null;
+    const holdCodex = async () => {
+      await click('[data-action="model-picker"]');
+      await click('.mp-rail [data-harness="codex"]');
+      await click('.mp-row[data-model="gpt-a"]');
+    };
+
+    await flush();
+    await holdCodex();
+    expect([line(), host.querySelector('.mp-chip-field.mp-held .mp-closed-text')?.textContent, host.querySelector('.mp-chip-field .mp-bypass') !== null]).toEqual(['Sending continues in a new Codex session, with a summary of this one.Undo', 'GPT A', true]);
+    expect([send().dataset['tip'], send().getAttribute('aria-label'), send().disabled]).toEqual(['Continue in a new Codex session', 'Continue in a new Codex session', false]);
+    await click('[data-action="held-undo"]');
+    expect([line(), host.querySelector('.mp-held')]).toEqual([null, null]);
+
+    // Enter in an empty box sends nothing; the button continues from the summary alone.
+    await holdCodex();
+    key('Enter');
+    expect(pending).toHaveLength(0);
+    type('Run the migration tests.');
+    expect(send().dataset['tip']).toBe('Send in a new Codex session');
+    key('Enter');
+    await flush();
+    // The session's Bypass permissions, which Codex lists too, goes with it.
+    expect(pending.map((one) => [one.route, one.body])).toEqual([['handoff', { scopeGen: 3, opId: 'op-1', harness: 'codex', model: 'gpt-a', note: 'Run the migration tests.', permissionMode: 'bypassPermissions' }]]);
+    pending[0]!.answer({ workItemId: 1, sessionId: 's9' });
+    await flush();
+    expect([box.value, line()]).toEqual(['', null]);
   });
 
   it("shows Send as Stop while the session's turn runs and the box is empty, which interrupts the turn, and as Send again once the box holds text", async () => {
