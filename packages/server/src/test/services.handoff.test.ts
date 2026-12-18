@@ -74,6 +74,7 @@ async function handoffWorld() {
       ],
       // Started as the server starts it, the handoff's model ID pinned.
       start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
+      permissionMode: (_workItemId, harness) => (harness === 'codex' ? 'auto' : null),
       artifactsDir: () => null,
       now: () => T0,
     }),
@@ -134,7 +135,8 @@ describe('a handoff to another harness', () => {
     const path = join(artifacts, file!);
     const text = readFileSync(path, 'utf8');
 
-    expect(starts).toEqual([expect.objectContaining({ sessionId: started!.id, model: 'gpt-6-luna', effort: 'high', cwd: folder })]);
+    // With no permission mode named, the one Settings gives Codex.
+    expect(starts).toEqual([expect.objectContaining({ sessionId: started!.id, model: 'gpt-6-luna', effort: 'high', cwd: folder, permissionMode: 'auto' })]);
     expect(starts[0]!.prompt).toContain(`First read ${path}:`);
     expect(starts[0]!.prompt.endsWith('\n\nFinish the tests.')).toBe(true);
     expect(text).toContain('## Claude session, started 2026-10-03 12:00 UTC\n\n### User\n\nAdd a retry to the upload.\n\n### Assistant\n\nI will look at the upload code first.');
@@ -149,6 +151,20 @@ describe('a handoff to another harness', () => {
     // A repeat of the same continue answers the first session and starts none.
     expect(await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high' })).toEqual(reply);
     expect(starts).toHaveLength(1);
+    await h.activity.settled();
+  });
+
+  it('starts the new session in the permission mode the handoff names, and refuses one the harness does not list before it stops anything', async () => {
+    const { h, first, starts, claudeRunner, answer } = await handoffWorld();
+
+    // The preview says which mode a handoff that names none starts in, by harness.
+    expect((await answer(HANDOFF_PREVIEW, {})).body).toMatchObject({ permissionModes: { codex: 'auto' } });
+    expect(await answer(HANDOFF, { opId: 'p0', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'acceptEdits' })).toEqual({ status: 409, body: { error: 'This harness does not offer permission mode acceptEdits here.' } });
+    expect(claudeRunner.stops).toEqual([]);
+    expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);
+
+    expect(await answer(HANDOFF, { opId: 'p1', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'bypassPermissions' })).toMatchObject({ status: 200 });
+    expect(starts).toEqual([expect.objectContaining({ model: 'gpt-6-luna', permissionMode: 'bypassPermissions' })]);
     await h.activity.settled();
   });
 

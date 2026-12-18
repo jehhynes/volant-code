@@ -2,7 +2,7 @@
 // model it may continue on, and the handoff itself, which stops its session and starts one on the chosen harness that reads the conversation first.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, opIdSchema, recordOf, stringSchema, textUpTo } from './schema.js';
 import { levelSchema } from './newSessionRoutes.js';
 import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
@@ -29,6 +29,8 @@ export interface HandoffPreview {
   readonly tokens: number;
   readonly targets: readonly HandoffTarget[];
   readonly chosen: string | null;
+  /** By harness, the permission mode a handoff that names none starts the new session in; absent from an earlier build. */
+  readonly permissionModes?: Readonly<Record<string, string>>;
 }
 
 const target = objectOf<HandoffTarget>({ id: stringSchema, harness: stringSchema, harnessLabel: stringSchema, model: stringSchema, modelLabel: stringSchema, readTokens: absentOr(integerSchema), fits: booleanSchema, text: stringSchema });
@@ -42,7 +44,7 @@ export const HANDOFF_PREVIEW: Route<{ scopeGen: number; note?: string | null }, 
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff-preview`,
   input: expecting('Expected {pageKey, scopeGen, note?}.', objectOf<{ scopeGen: number; note?: string | null }>({ scopeGen: numberSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))) })),
-  response: objectOf<HandoffPreview>({ messages: integerSchema, tokens: integerSchema, targets: arrayOf(target), chosen: nullOr(stringSchema) }),
+  response: objectOf<HandoffPreview>({ messages: integerSchema, tokens: integerSchema, targets: arrayOf(target), chosen: nullOr(stringSchema), permissionModes: absentOr(recordOf(stringSchema)) }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
@@ -59,6 +61,8 @@ export type Handoff = {
   effort?: string;
   speed?: string;
   mode?: SessionMode;
+  /** The permission mode the new session starts in, one its harness lists; left out for the one the server gives it. */
+  permissionMode?: string;
 };
 
 /**
@@ -71,8 +75,8 @@ export const HANDOFF: Route<Handoff, { workItemId: number; sessionId: string }> 
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, harness, model, note?, effort?, speed?, mode?}.',
-    objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))), effort: levelSchema, speed: levelSchema, mode: absentOr(sessionModeSchema) }),
+    'Expected {pageKey, scopeGen, opId, harness, model, note?, effort?, speed?, mode?, permissionMode?}.',
+    objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))), effort: levelSchema, speed: levelSchema, mode: absentOr(sessionModeSchema), permissionMode: absentOr(stringSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

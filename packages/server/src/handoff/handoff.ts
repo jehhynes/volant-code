@@ -24,13 +24,15 @@ export interface HandoffDeps {
    * session, or why not. `made` runs with the session in the transaction that makes it.
    */
   start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried, levels: HandoffLevels): Promise<{ sessionId: string } | { refused: string }>;
+  /** The permission mode a session of the work item started in `harness` with no mode named takes; null where none is known. */
+  permissionMode(workItemId: number, harness: string): string | null;
   /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); null while the setting is empty. */
   artifactsDir(cwd: string, workItemId: number): string | null;
   now(): number;
 }
 
-/** The effort, speed and mode the new session starts with; each absent for the one it inherits. */
-export type HandoffLevels = { effort?: string; speed?: string; mode?: SessionMode };
+/** The effort, speed, mode and permission mode the new session starts with; each absent for the one it inherits. */
+export type HandoffLevels = { effort?: string; speed?: string; mode?: SessionMode; permissionMode?: string };
 
 /** What the work item carries: its sessions' entries, the size of all of them, how many messages they hold, and the session it continues from. */
 interface Conversation {
@@ -130,7 +132,7 @@ export class Handoffs {
 
   /**
    * What a handoff would carry from the work item and where it fits, with `note` counted in the part the new session reads
-   * first; the first target that fits is chosen.
+   * first; the first target that fits is chosen. Each target harness's permission mode is the one a handoff that names none starts in.
    */
   async preview(workItemId: number, note: string | null = null): Promise<HandoffPreview | { refused: string }> {
     const conversation = await this.#conversation(workItemId);
@@ -153,7 +155,13 @@ export class Handoffs {
       return { ...one, readTokens, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.harnessLabel, one.modelLabel, window, extra) };
     });
 
-    return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null };
+    const permissionModes = Object.fromEntries([...new Set(targets.map((one) => one.harness))].flatMap((harness) => {
+      const mode = this.deps.permissionMode(workItemId, harness);
+
+      return mode === null ? [] : [[harness, mode]];
+    }));
+
+    return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null, permissionModes };
   }
 
   /**

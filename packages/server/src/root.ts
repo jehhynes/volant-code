@@ -48,6 +48,8 @@ import { IntentGroups } from './changes/intentGroups.js';
 import { triageCall } from './triage/triageCall.js';
 import { groupOf } from '@volant/domain/list/group';
 import { taskPlaybook } from '@volant/domain/settings/playbook';
+import { launchOptions } from '@volant/domain/transitions/sessionStart';
+import { playbookHarness } from '@volant/domain/transitions/starts';
 import { PageChanges } from './changes/changes.js';
 import { explorerFolders, learnExplorerFolder } from './changes/explorer.js';
 import type { ExplorerDeps } from './changes/explorer.js';
@@ -1039,6 +1041,18 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         harnesses: registered,
         installed: () => installedHarnesses(registered, () => config.current(), (id) => startAllowed(services.detection.status(id), 'continue'), (id) => services.detection.modelList(id)),
         start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
+        // As a task session's start resolves it with no fresh choice (startsStore.ts): the playbook's in its own harness, else Settings'.
+        permissionMode: (workItemId, harness) => {
+          const { settings: current, playbooks } = config.current();
+          const item = store.work.workItem(workItemId);
+          const kind = registered.get(harness);
+
+          if (item === null || kind === undefined) return null;
+
+          const playbook = playbookHarness(current, playbooks, item) === harness ? taskPlaybook(playbooks, item.playbook) : null;
+
+          return launchOptions(current, playbook, 'task', harness, kind.settings).permissionMode || null;
+        },
         artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder),
         now,
       }),
