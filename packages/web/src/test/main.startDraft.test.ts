@@ -24,8 +24,11 @@ describe("a not-started work item's start draft", () => {
   let pending: Record<string, unknown>;
   /** The scope generation whose start draft reads are refused as stale, as after a reconnect's new select; null for none. */
   let staleGen: number | null;
+  /** Holds each `start-draft` answer until it settles, when set. */
+  let draftWait: Promise<void> | null;
 
   beforeEach(() => {
+    draftWait = null;
     posts = [];
     rowAnswers = null;
     modes = {};
@@ -56,7 +59,7 @@ describe("a not-started work item's start draft", () => {
         : url.endsWith('/handoff-preview')
           ? { status: 200, body: { messages: 2, tokens: 40, targets: [{ id: 'codex gpt-9', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-9', modelLabel: 'GPT-9', readTokens: 40, fits: true, text: 'About 40 tokens of messages; fits Codex.' }], chosen: 'codex gpt-9' } }
         : url.endsWith('/start-draft')
-          ? body['scopeGen'] === staleGen
+          ? (await draftWait, body['scopeGen'] === staleGen)
             ? { status: 409, body: { error: 'The page changed; try again.' } }
             : { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
           : url.endsWith('/harnesses')
@@ -362,6 +365,34 @@ describe("a not-started work item's start draft", () => {
     await click('#composer .send');
     expect(starts()).toEqual([expect.objectContaining({ id: 'start', prompt: 'Write bye.txt' })]);
     page.close();
+  });
+
+  it("keeps the Prompt strip's line in place and an ad-hoc draft's model chip quiet while the start draft is read", async () => {
+    let release!: () => void;
+
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const { page, source } = start();
+    const model = () => root.querySelector('#composer [data-action="model-picker"]')?.textContent ?? null;
+
+    await open(source);
+    // The line's span stays mounted, empty, so Edit prompt does not move when the prompt arrives.
+    expect(root.querySelector('#note .start-strip-text')?.textContent).toBe('');
+    release();
+    await flush();
+    expect(root.querySelector('#note .start-strip')?.textContent).toBe('dev:buildBuild #1.');
+    page.close();
+
+    draftWait = new Promise<void>((resolve) => (release = resolve));
+    const second = start();
+
+    await open(second.source, { playbook: 'ad-hoc', standIn: true, adhocPrompt: 'Write hello.txt' });
+    // The harness list is in, but the ad-hoc draft's model is not known until its start draft answers.
+    expect(posts.some((one) => one.url.endsWith('/harnesses'))).toBe(true);
+    expect(model()).not.toBe('Choose a model');
+    release();
+    await flush();
+    expect(model()).not.toBe('Choose a model');
+    second.page.close();
   });
 
   it("shows a changed draft that is out of view instead of starting it from the header, and offers Start with options… in the row's menu", async () => {

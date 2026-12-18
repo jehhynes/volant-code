@@ -231,11 +231,14 @@ export function newSessionDraft(
       Object.entries(inherited?.bases ?? listed?.defaults ?? {}).map(([id, one]) => [id, pending === null || (pending.harness ?? id) !== id ? one : { ...one, ...pending, harness: id }]),
     );
 
+    const reading = listed === null ? 'Reading harnesses…' : draft.inherits === null ? 'Reading how it starts…' : undefined;
+
     return {
       harnesses,
       value: draft.choice,
       base: base === '' ? null : { ...(bases[base] ?? {}), harness: base },
       bases,
+      ...(reading === undefined ? {} : { reading, readingKey: draft.workItemId }),
       note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: keepPermissionMode(draft.choice, {}, base) })),
       variant: 'chip',
       speeds: true,

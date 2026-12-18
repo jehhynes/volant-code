@@ -48,7 +48,8 @@ import type { TabChoice } from '../tabs/tabChoice.js';
 import type { TabCommands } from '../tabs/tabCommands.js';
 import type { FittingSlice, TabKind } from '../tabs/tabs.js';
 import type { BrowserHistory } from './browserHistory.js';
-import { renderNewSessionPane, renderNoWorkItem, renderPoolStartPane } from './emptyState.js';
+import { renderNoWorkItem, renderPoolStartPane } from './emptyState.js';
+import { NewSessionStage } from '../list/newSessionChips.js';
 import type { FocusSlot } from './focusSlot.js';
 import { nextFrame, perFrame } from './frame.js';
 import { mount, unmount } from './island.js';
@@ -100,7 +101,7 @@ export type HeaderParts = Pick<ListHeaderProps, 'search' | 'newSession' | 'held'
 export interface PageTreeOwners {
   readonly store: Pick<Store, 'changes'>;
   readonly link: Pick<ConnectionSlice, 'dot' | 'connected' | 'local' | 'reload' | 'id'>;
-  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf'>;
+  readonly listed: Pick<ListSlice, 'get' | 'row' | 'rowByKey' | 'firstBlocked' | 'headerOf' | 'shownHeader' | 'notices' | 'projects' | 'checked' | 'shownEnvironments' | 'projectNotices' | 'autoStart' | 'nameOf' | 'lookOf'>;
   readonly list: Pick<List, 'drawer' | 'views' | 'rowControls' | 'focusRow' | 'Rows' | 'IconStrip' | 'Form' | 'Fit' | 'showItemNumbers' | 'toggleItemNumbers' | 'showProjectBadges' | 'toggleProjectBadges'>;
   readonly header: HeaderParts;
   readonly session: Pick<SessionSlice, 'scope' | 'session'>;
@@ -401,7 +402,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       const ticket = owners.cover.pool() === null ? null : listed.rowByKey(owners.cover.pool()!);
 
       return ticket === null
-        ? tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: renderNewSessionPane() }, null)
+        ? tree(headControls(barFrame(renderNewSessionHead(dot))), null, { id: 'new session', classes: [], content: h(NewSessionStage, { session: header.newSession, lookOf: (project) => listed.lookOf(project) }) }, null)
         : tree(headControls(barFrame(renderNewSessionHead(dot, ticket.title, 'play'))), null, { id: `pool start ${rowKey(ticket)}`, classes: [], content: renderPoolStartPane() }, null);
     }
 
@@ -471,6 +472,7 @@ export function pageTree(root: HTMLElement, hosts: PageTreeHosts, owners: PageTr
       ['hold-talk-on', owners.holdTalk.present()],
       ['hold-talk-box', owners.holdTalk.boxed()],
       ['work-item-open', view === null && layout.workItemOpen()],
+      ['new-session-open', view === null && owners.cover.shown() && owners.cover.pool() === null],
     ];
 
     useLayoutEffect(() => {

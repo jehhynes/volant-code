@@ -29,14 +29,3 @@ export function renderPoolStartPane(): VNode {
     </div>
   );
 }
-
-/** The list header's New session draft's pane, above its composer: what it is for. */
-export function renderNewSessionPane(): VNode {
-  return (
-    <div class="empty-pane new-session-pane">
-      <p class="empty">
-        <b>New session.</b>
-      </p>
-    </div>
-  );
-}

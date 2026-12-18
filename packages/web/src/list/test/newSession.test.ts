@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import type { PageHeader } from '@volant/shared/routes/listHeaderRoutes';
 import { HARNESS_LIST } from '@volant/shared/routes/newSessionRoutes';
-import { FOLDER_CHECK_MS, harnessChoice } from '../newSession.js';
+import { FOLDER_CHECK_MS, harnessChoice, type NewSessionApi, type NewSessionForm } from '../newSession.js';
+import { newSessionModel } from '../newSessionChips.js';
+import { READ_DELAY_MS } from '../../shell/readDelay.js';
 import { rendered } from '../../test/rendered.js';
 import { HARNESSES } from '../../test/pageFixtures.js';
 import { answers, FakeSource, header, listGroup, listRow, posts, root, start } from './listHeaderFixtures.js';
@@ -344,6 +346,70 @@ describe("the list header's New session draft", () => {
     await click('#composer .send');
     expect(sent('page-new-session')[0]).not.toHaveProperty('mode');
     page.close();
+  });
+
+  it('opens on the centered stage with the first repository pre-seeded, stays quiet under 300 ms, and shows slow reads inline on the model chip', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { page } = await open({ repos: PLACES.repos });
+    let releaseHarnesses!: () => void;
+    let releaseFolders!: () => void;
+
+    answers[HARNESS_LIST.path] = { status: 200, body: HARNESSES_ANSWER, wait: new Promise<void>((resolve) => (releaseHarnesses = resolve)) };
+    answers['/page-folders'] = { status: 200, body: PLACES, wait: new Promise<void>((resolve) => (releaseFolders = resolve)) };
+
+    await click('[data-action="list-new-session"]');
+    // Centered stage class and single heading with the header's repository path; Folder is pre-seeded, Model chip is quiet, and no note banner flashes.
+    expect([
+      root.classList.contains('new-session-open'),
+      root.querySelector('#panel .new-session-title')?.textContent,
+      root.querySelector('#panel .new-session-sub')?.textContent,
+      chips(),
+      model(),
+      note(),
+      button()?.disabled,
+    ]).toEqual([true, 'New session', 'D:/git/widgets', ['widgets'], '', [], true]);
+
+    act(() => void vi.advanceTimersByTime(READ_DELAY_MS - 1));
+    await flush();
+    expect([model(), note()]).toEqual(['', []]);
+
+    // At 300 ms, the inline spinner fades into the model chip slot while #note stays empty.
+    act(() => void vi.advanceTimersByTime(1));
+    await flush();
+    expect([
+      model(),
+      root.querySelector('#composer [data-action="model-picker"] .mp-reading .codicon-modifier-spin') !== null,
+      note(),
+    ]).toEqual(['Reading harnesses and folders…', true, []]);
+
+    releaseHarnesses();
+    releaseFolders();
+    await flush();
+    expect([model(), root.querySelector('.mp-reading'), note(), button()?.disabled]).toEqual(['Sonnet 5', null, [], false]);
+    page.close();
+    vi.useRealTimers();
+  });
+
+  it('leaves the Folder chip out while the folders load when the header names no repository, rather than flash "Choose a folder"', async () => {
+    const { page } = await open({ repos: [] });
+    let releaseFolders!: () => void;
+
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, repos: [] }, wait: new Promise<void>((resolve) => (releaseFolders = resolve)) };
+    await click('[data-action="list-new-session"]');
+    expect(chips()).toEqual([]);
+
+    releaseFolders();
+    await flush();
+    expect(chips()).toEqual(['gizmos']);
+    page.close();
+  });
+
+  it("keys the model chip's read by project and environment, so a new project's read waits its own 300 ms", () => {
+    const session = { projectOf: (form: NewSessionForm) => form.project, addressOf: () => 'http://env-a', places: () => [{}], nameOf: () => 'This computer', setChoice: () => {} } as unknown as NewSessionApi;
+    const form = (project: string) => ({ project, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null }) as NewSessionForm;
+    const key = (project: string) => newSessionModel(session, form(project), false)?.readingKey;
+
+    expect(key('acme')).not.toBe(key('contoso'));
   });
 
   it('keeps its choices when a list is not read, with Retry', async () => {

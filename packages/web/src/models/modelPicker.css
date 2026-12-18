@@ -10,9 +10,15 @@
 /* The composer's chip: the harness's mark and plain text, with no border, fill or chevron; it keeps a bar dropdown's size and touch target. Hover takes the toolbar's hover fill, and the shared open fill (menu.css) a press and
    its open menu or sheet; each brightens all its text, as the paper clip's hover does. */
 .bar-dropdown.mp-chip-field { border-color: transparent; background: transparent;
+  &:disabled { cursor: default; }
+  &:empty { visibility: hidden; }
   &[aria-expanded="true"] :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); }
-  @media (hover: hover) { &:hover { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } } }
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-toolbar-hover); & :is(.mp-closed-text, .mp-closed-text *) { color: var(--vc-foreground); } } }
 }
+.mp-reading { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-width: 0; color: var(--vc-muted); animation: mp-fade-in 0.16s ease-out;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@keyframes mp-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .mp-warn { flex: none; color: var(--vc-warning); }
 .mp-before { color: var(--vc-muted); }
 /* A field that opens nothing, as an earlier session's model: its text alone. */

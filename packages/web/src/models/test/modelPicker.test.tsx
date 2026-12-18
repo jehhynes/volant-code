@@ -5,6 +5,7 @@ import { act } from 'preact/test-utils';
 import type { ModelPreference, ModelProvider, ShownModel } from '@volant/shared/models';
 import { ModelPicker, sourceNote } from '../modelPicker.js';
 import type { ModelPickerProps } from '../modelPicker.js';
+import { READ_DELAY_MS } from '../../shell/readDelay.js';
 import type { PickerHarness } from '../pickerRows.js';
 
 const model = (harness: string, id: string, patch: Partial<ShownModel> = {}): ShownModel => ({
@@ -417,5 +418,29 @@ describe("ModelPicker as a running session's chip", () => {
     words = 'This interrupts the turn, stops this session and resumes it in the terminal. Continue?';
     show({ ...chip, confirm });
     expect(host.querySelector('.mp-confirm p')?.textContent).toBe(words);
+  });
+
+  it('keeps one 300 ms timer across label refinements under the same readingKey, and resets only for a new readingKey', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading harnesses…', readingKey: 'w1' });
+    expect(field()).toBe('');
+
+    act(() => void vi.advanceTimersByTime(200));
+    // Refining the label under the same readingKey at 200 ms does not restart the 300 ms wait.
+    show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading how it starts…', readingKey: 'w1' });
+    expect(field()).toBe('');
+
+    act(() => void vi.advanceTimersByTime(READ_DELAY_MS - 200));
+    expect(field()).toBe('Reading how it starts…');
+    // A shown spinner stays when the label changes under the same readingKey.
+    show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading harnesses…', readingKey: 'w1' });
+    expect(field()).toBe('Reading harnesses…');
+
+    // Switching to another target resets the timer without flashing the new label early.
+    show({ variant: 'chip', harnesses: [], base: null, start: {}, disabled: true, reading: 'Reading laptop…', readingKey: 'env-b' });
+    expect(field()).toBe('');
+    act(() => void vi.advanceTimersByTime(READ_DELAY_MS));
+    expect(field()).toBe('Reading laptop…');
+    vi.useRealTimers();
   });
 });

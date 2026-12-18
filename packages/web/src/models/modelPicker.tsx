@@ -8,6 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton } from '../shell/menu.js';
+import { useReadDelay } from '../shell/readDelay.js';
 import { choiceText, effortLabel, modelOf, pickerGroups, picked, shownChoice, speedLabel } from './pickerRows.js';
 import type { PickerHarness } from './pickerRows.js';
 
@@ -27,6 +28,10 @@ export interface ModelPickerProps {
   readonly bases?: Readonly<Record<string, ModelPreference>>;
   /** The closed field's text while no model is known here, as a start that another environment's settings decide ("Set by fix-bug in laptop"). */
   readonly unresolved?: string;
+  /** What the closed chip shows after {@link READ_DELAY_MS} while its lists load; quiet before that instead of "Choose a model". */
+  readonly reading?: string | undefined;
+  /** The target identity `reading` belongs to, so a label refinement within one read keeps the same 300 ms timer while another target resets it. */
+  readonly readingKey?: unknown;
   /** One harness only, as a harness's card: no harness segments. */
   readonly scope?: string;
   readonly variant?: 'field' | 'chip';
@@ -94,10 +99,24 @@ export function sourceNote(source: string, value: ModelPreference, reset: () => 
 /** The closed field: the harness's mark, the model, the effort and speed it runs at, and in a form the harness's name. */
 function Closed({ props }: { props: ModelPickerProps }) {
   const { value, base, harnesses, scope, variant = 'field' } = props;
+  const showReading = useReadDelay(props.reading !== undefined, props.readingKey ?? null);
   const shown = effective(value, base, scope, props.bases);
   const text = choiceText(shown, harnesses, props.speeds !== false);
   const unresolved = shown.model === undefined ? props.unresolved : undefined;
-  const warning = props.warning ?? (unresolved === undefined ? text.note : null);
+  const warning = props.warning ?? (unresolved === undefined && props.reading === undefined ? text.note : null);
+
+  if (props.reading !== undefined) {
+    if (showReading) {
+      return (
+        <span class="mp-reading" role="status">
+          <span class="codicon codicon-loading codicon-modifier-spin mp-spin" aria-hidden="true"></span>
+          <span class="mp-closed-text">{props.reading}</span>
+        </span>
+      );
+    }
+
+    if (shown.model === undefined && unresolved === undefined) return null;
+  }
 
   return (
     <>

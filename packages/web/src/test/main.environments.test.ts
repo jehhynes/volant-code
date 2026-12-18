@@ -572,7 +572,7 @@ describe('a page that reaches two environments', () => {
       page.close();
     });
 
-    it("starts New session with its Project chip empty and Start held until chosen, then offers only that project's machines, folders and schedules", async () => {
+    it("starts New session with one-tap project tiles and Start held until chosen, then shows the Project chip and offers only that project's machines, folders and schedules", async () => {
       const { page, own, laptop } = await start();
       const harnesses = { status: 200, body: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude' }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {} } };
       const places = (folder: string) => ({ status: 200, body: { recent: [], repos: [{ name: folder.split('/').at(-1), folder }], worktrees: [], computer: [] } });
@@ -586,21 +586,25 @@ describe('a page that reaches two environments', () => {
       await twoProjects(own, laptop);
       await click('[data-action="list-new-session"]');
 
-      const chip = () => root.querySelector<HTMLButtonElement>('#composer [data-action="new-project"]');
+      const tiles = () => [...root.querySelectorAll<HTMLButtonElement>('#panel [data-action="new-project-pick"]')].map((one) => one.textContent);
 
-      await vi.waitFor(() => expect(chip()?.textContent).toBe('Choose a project'));
+      await vi.waitFor(() => expect(tiles()).toEqual(['ACACME', 'COContoso']));
+      expect(root.querySelector('#panel .new-session-sub')?.textContent).toBe('Choose a project');
       // Nothing else is offered, nothing is read, and Start waits, until a project is chosen.
+      expect(root.querySelector('#composer [data-action="new-project"]')).toBeNull();
       expect(root.querySelector('#composer [data-action="new-folder"]')).toBeNull();
       expect(posted('/page-folders')).toEqual([]);
       expect(root.querySelector<HTMLButtonElement>('#composer .send')!.disabled).toBe(true);
-      // The chip asks for the project, so no note repeats it.
+      // The project tiles ask for the project, so no note repeats it.
       expect(root.querySelector('#note .new-session-note:last-child .session-note-text')).toBeNull();
 
-      await click('#composer [data-action="new-project"]');
-      expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['ACACME', 'COContoso']);
-      await click('.start-choice-menu [data-value="contoso"]');
-      // Contoso runs only on the laptop: no environment chip, its folders and its schedule.
+      await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
+      // Contoso runs only on the laptop: the Project chip now shows Contoso, focus moves out of the removed tile, no environment chip, its folders and its schedule.
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
+      expect(root.querySelector('#panel [data-action="new-project-pick"]')).toBeNull();
+      expect([document.activeElement === root.querySelector('#composer textarea') || document.activeElement === root.querySelector('#composer [data-action="new-project"]')]).toEqual([true]);
+      expect(root.querySelector('#composer [data-action="new-project"]')?.textContent).toBe('COContoso');
+      expect(root.querySelector('#panel .new-session-sub')?.textContent).toBe('Contoso · /home/me/contoso-app');
       expect(root.querySelector('#composer [data-action="new-environment"]')).toBeNull();
       expect(posts.filter((one) => one.url.endsWith('/page-folders')).map((one) => [one.url, one.body['project']])).toEqual([[`${LAPTOP}/v1/conversation/page-folders`, 'contoso']]);
       await click('#composer [data-action="new-run-as"]');
@@ -624,8 +628,7 @@ describe('a page that reaches two environments', () => {
         : undefined;
       await twoProjects(own, laptop);
       await click('[data-action="list-new-session"]');
-      await click('#composer [data-action="new-project"]');
-      await click('.start-choice-menu [data-value="contoso"]');
+      await click('#panel [data-action="new-project-pick"][data-value="contoso"]');
       await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('contoso-app'));
 
       // Leave the draft for a row, show ACME alone, and come back.

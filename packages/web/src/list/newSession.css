@@ -1,4 +1,5 @@
-/* New session's draft (newSession.ts): the Folder chip's menu with its path box, the draft's row and pane, and the folder browser. */
+/* New session's draft (newSession.ts): the centered 680 px launch stage across device sizes, one-tap project tiles when several projects are
+   checked, the Folder chip's menu with its path box, and the folder browser. */
 .folder-menu { min-width: 320px; max-width: min(480px, 90vw);
   & .folder-path { display: block; box-sizing: border-box; width: calc(100% - var(--vc-space) * 3); margin: var(--vc-space) calc(var(--vc-space) * 1.5); padding: var(--vc-field-padding-y) var(--vc-field-padding-x-compact); }
   & .menu-row .title { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6,6 +7,63 @@
   & .menu-row .menu-note { flex: 1 1 auto; margin-left: calc(var(--vc-space) * 4); direction: rtl; text-align: right; }
 }
 .new-session-pane .empty { max-width: 36em; }
+
+/* The centered launch stage (#root.new-session-open): #panel, #note and #composer share a 680 px column positioned in the upper-middle of .main,
+   with a flexible spacer below that collapses when the screen or on-screen keyboard is short. */
+#root.new-session-open > .main { --chat-width: 680px; --vc-composer-pad: var(--vc-pane-padding);
+  &::after { content: ''; flex: 3 1 0; min-height: env(safe-area-inset-bottom); pointer-events: none; }
+  @media (max-width: 600px) { --vc-composer-pad: var(--vc-pane-padding-narrow); }
+}
+#root.new-session-open #panel { flex: 2 1 auto; display: flex; flex-direction: column; padding: var(--vc-pane-padding) 0 0; }
+:where(html.phone) #root.new-session-open #panel { padding: var(--vc-pane-padding-narrow) 0 0; }
+/* Outside a phone the stage heading names New session once, so the top bar stays quiet while keeping the connection dot and any drawer button. */
+:where(html:not(.phone)) #root.new-session-open .new-session-head { border-bottom-color: transparent;
+  & > .opening-title { visibility: hidden; }
+}
+.new-session-stage { box-sizing: border-box; width: 100%; max-width: var(--chat-width, 680px); margin: auto auto 0; padding: 0 var(--vc-composer-pad); }
+.new-session-hero { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); margin: 0 0 calc(var(--vc-space) * 3.5);
+  & > .project-tile { width: 28px; height: 28px; border-radius: var(--vc-radius-container); font-size: var(--vc-text-caption); }
+}
+:where(html.phone) .new-session-hero { display: none; }
+.new-session-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--vc-radius-container); background: var(--vc-button); color: var(--vc-button-foreground);
+  & > .codicon { font-size: var(--vc-icon); }
+}
+.new-session-titles { display: flex; flex-direction: column; min-width: 0; }
+.new-session-title { margin: 0; font-size: var(--vc-text-title); font-weight: var(--vc-weight-strong); line-height: 1.25; }
+.new-session-sub { margin: 0; font-size: var(--vc-text-secondary); color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Keep the New session card rounded, padded and multi-line on narrow screens and phone landscape too, since no timeline sits above it. */
+#root.new-session-open #composer .composer textarea { min-height: calc(4.5em + 2 * var(--vc-card-padding-y)); }
+#root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
+#root.new-session-open #composer { padding-bottom: calc(var(--vc-space) * 4);
+  & .composer { border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: 0 1px 2px var(--vc-composer-shadow); }
+  & .composer-footer { padding: var(--vc-space); }
+}
+#root.new-session-open .session-note { border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-popover); }
+:where(html.phone) #root.new-session-open .draft-choices { padding: 0; }
+@media (orientation: landscape) and (max-height: 500px) {
+  :where(html.phone) #root.new-session-open > .main { --vc-composer-pad: var(--vc-pane-padding-narrow); }
+  :where(html.phone) #root.new-session-open :is(#composer, #note) { padding-inline: var(--vc-composer-pad); }
+  :where(html.phone) #root.new-session-open #composer { padding-bottom: calc(var(--vc-space) * 2.5);
+    & .composer { flex-direction: column; align-items: stretch; padding: 0; border-width: 1px; border-radius: var(--vc-radius-popover); box-shadow: 0 1px 2px var(--vc-composer-shadow); }
+    & .composer textarea { min-height: calc(3em + 2 * var(--vc-card-padding-y)); }
+    & .composer-footer { display: flex; flex-wrap: nowrap; padding: var(--vc-space); border-top: 0.5px solid var(--vc-composer-border); }
+    & .composer-controls { order: 0; flex: 1 1 auto; }
+    & .composer-input { order: 0; flex: none; }
+    & .composer-end { order: 0; margin-left: auto; }
+  }
+}
+
+/* One-tap project cards inside #panel.scroll before a project is chosen while several projects are checked. */
+.new-session-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--vc-gap-inline); width: 100%; margin: 0 0 calc(var(--vc-space) * 2.5); }
+.new-project-card { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); min-width: 0; min-height: var(--vc-target, var(--vc-choice-height)); padding: calc(var(--vc-space) * 1.5) calc(var(--vc-space) * 2.5); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-container); background: var(--vc-composer-background); color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+  @media (hover: hover) { &:hover:not(:disabled) { border-color: var(--vc-selected); background: var(--vc-selected-background); } }
+  &:active:not(:disabled) { border-color: var(--vc-selected); background: var(--vc-selected-background); }
+  &:disabled { opacity: 0.5; cursor: default; }
+}
+.new-project-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--vc-weight-medium); }
+
 .folder-browser { list-style: none; }
 .folder-group { padding: calc(var(--vc-space) * 1.5) var(--vc-row-padding-x) calc(var(--vc-space) * 0.5); font-size: var(--vc-text-caption); color: var(--vc-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .folder-row { display: flex; align-items: center; gap: var(--vc-gap-inline); width: 100%; min-height: var(--vc-target, var(--vc-control-height)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;

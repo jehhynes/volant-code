@@ -34,6 +34,7 @@ import type { PickerHarness } from '../models/pickerRows.js';
 import type { Store } from '../shell/store.js';
 import { keepPermissionMode, StartPermissionMode } from './permissionMode.js';
 import { ChoiceChip } from './choiceChip.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import type { ChipValue } from './choiceChip.js';
 import type { ComposerServer } from './composerServer.js';
 import { keptDraft, poolRowOf } from './drafts.js';
@@ -338,20 +339,26 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     return warning === undefined ? null : { text: `${elsewhere(item, row) === null ? '' : `On ${elsewhere(item, row)}: `}${warning}`, refuses: false };
   };
-  /** Why the draft cannot start now with `text`; null when it can. */
-  const problem = (item: string, text: string | null): string | null => {
+  /** Why the draft cannot start now with `text`; null when it can. `quietReads` omits in-flight reads, which the model chip shows after 300 ms. */
+  const problem = (item: string, text: string | null, quietReads = false): string | null => {
     const row = rowOf(item);
     const machine = elsewhere(item, row);
 
     if (row === null) return poolOf(item) === null ? 'This work item is not in the list.' : 'This ticket is no longer in the list.';
     // Change start… sends every choice whole, so it waits for the work item's pending ones.
-    if (changing(item) && !seeded.has(item)) return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? 'Reading how it starts…';
+    if (changing(item) && !seeded.has(item)) {
+      const readErr = slice.get().read?.item === item ? (slice.get().read?.error ?? null) : null;
+
+      return readErr ?? (quietReads ? null : 'Reading how it starts…');
+    }
     if ((adhoc(row) || slice.get().edited !== null) && (text ?? (slice.get().blank ? '' : '-')).trim() === '') return 'The prompt is empty.';
     if (slice.get().edited !== null && machine !== null) return `${machine} takes no edited prompt. Use the generated prompt.`;
     if (gone(item, row) !== null) return gone(item, row);
     if (!empty(choicesOf(item).model) && !takesModel(item, row)) return MODEL_REFUSED(machine!);
     // A chosen model waits for the list of the environment it is for, which shows whether that environment can run it.
-    if (!empty(choicesOf(item).model) && takesModel(item, row) && listedFor(item, row) === null) return listError(item, row) ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`;
+    if (!empty(choicesOf(item).model) && takesModel(item, row) && listedFor(item, row) === null) {
+      return listError(item, row) ?? (quietReads ? null : `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`);
+    }
 
     const harness = harnessNote(item, row);
 
@@ -656,6 +663,11 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     const base = baseOf(item, row, lists);
     const value = choicesOf(item).model;
+    const readPending = machine === null && poolOf(item) === null && readFor(item) === null && (slice.get().read?.item !== item || slice.get().read?.error == null);
+    const unseeded = (changing(item) && !seeded.has(item) && (slice.get().read?.item !== item || slice.get().read?.error == null)) || (adhoc(row) && readPending);
+    const listing = takesModel(item, row) && lists === null && listError(item, row) === null;
+    const reading = unseeded ? 'Reading how it starts…' : listing ? (machine === null ? 'Reading harnesses…' : `Reading ${machine}…`) : undefined;
+    const readingKey = `${item}:${placeOf(item, row)?.id ?? ''}`;
 
     return {
       harnesses,
@@ -663,6 +675,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       base: base?.choice ?? null,
       bases: base?.bases ?? lists?.defaults ?? {},
       ...(unresolved === undefined ? {} : { unresolved }),
+      ...(reading === undefined ? {} : { reading, readingKey }),
       variant: 'chip',
       speeds: true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
@@ -701,14 +714,13 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
           : 'Starting…'
         : shown.phase === 'unknown'
           ? (shown.error ?? (changes ? 'No answer: it may have been made.' : 'No answer: it may have started.'))
-          : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null)) : (problem(item, null) ?? harnessNote(item, row)?.text ?? null)));
+          : (shown.error ?? (row === null ? (poolOf(item) === null ? null : problem(item, null, true)) : (problem(item, null, true) ?? harnessNote(item, row)?.text ?? null)));
     const listing = row !== null && takesModel(item, row) && listedFor(item, row) === null;
     const failed = listing ? listError(item, row) : null;
     const machine = elsewhere(item, row);
-    // While the harness list is read, the note says so with a spinner; a failed read offers Retry.
-    const reading = shown.phase === 'editing' && listing && failed === null;
-    const problemNote = shown.phase === 'editing' && listing ? (failed ?? `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`) : pending;
-    const spins = shown.phase === 'sending' || reading;
+    // Slow reads show inline on the model chip; a failed read shows here with Retry.
+    const problemNote = shown.phase === 'editing' ? (failed ?? pending) : pending;
+    const spins = shown.phase === 'sending';
     // Change start… says why the work item waits, such as a signed-out harness.
     const note = (changes ? [row?.issue?.text ?? null, problemNote].filter((one) => one !== null).join(' ') : problemNote) || null;
 
@@ -844,9 +856,15 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const whole = lines.length < 2 && !fit.cut;
     const open = state.open && prompt !== null && !whole;
     const text = <span class="start-strip-first">{lines[0] ?? ''}</span>;
-    // While the prompt is read, or could not be, the line says so in full.
+    // While the prompt is read, or could not be, the line keeps its span mounted and shows the text after READ_DELAY_MS (or at once on an error).
     const head = prompt === null ? (
-      <span class="start-strip-text">{read?.error ?? 'Reading the prompt…'}</span>
+      <span class="start-strip-text">
+        {read?.error ?? (
+          <DelayedRead tag={null} key={`${item}:${choicesOf(item).playbook ?? ''}`}>
+            Reading the prompt…
+          </DelayedRead>
+        )}
+      </span>
     ) : whole ? (
       <div class="start-strip-head static" data-tip="What Start sends, your guidance after it.">
         {text}
