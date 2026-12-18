@@ -27,6 +27,11 @@ export interface ConversationPaneOwners {
   fades: ReplyFades;
 }
 
+/** How long a send holds the conversation at its end against scrolls the operator did not make. */
+const SEND_HOLD_MS = 1500;
+/** The operator's own input in the pane, which ends a send's hold. */
+const HOLD_ENDS = ['touchstart', 'wheel', 'pointerdown', 'keydown'] as const;
+
 /** The conversation's pane and the commands that scroll it. */
 export interface ConversationPane {
   /** The conversation's pane for a work item: the timeline. */
@@ -46,6 +51,11 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
   /** Whether the conversation follows its end, set by the operator's own scrolling, and where the page itself last scrolled it. */
   let pinned = true;
   let ownTop = 0;
+  /**
+   * Until when a send holds the conversation at its end against scrolls the operator did not make, as iOS makes when the keyboard, the
+   * composer's height or a momentum scroll moves the pane as the sent message draws; the operator's own touch, wheel, pointer or key ends it.
+   */
+  let holdUntil = 0;
   /** Whether a conversation shows in the pane host now, put there and not yet ended. */
   let showing = false;
   /** Where the conversation was when another tab or a pool ticket took its place. */
@@ -128,6 +138,9 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
 
         if (atEnd()) {
           pinned = true;
+        } else if (Date.now() < holdUntil) {
+          pinned = true;
+          followEnd();
         } else if (Math.abs(panel.scrollTop - ownTop) > 1) {
           pinned = false;
         }
@@ -143,8 +156,11 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
         place(workItemId, sessionId);
       }
 
+      const operator = (): void => void (holdUntil = 0);
+
       resized?.observe(host);
       host.addEventListener('scroll', onScroll);
+      for (const type of HOLD_ENDS) host.addEventListener(type, operator, { passive: true });
       window.addEventListener('pagehide', hide);
       document.addEventListener('visibilitychange', hidden);
 
@@ -159,6 +175,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
         stop();
         resized?.disconnect();
         host.removeEventListener('scroll', onScroll);
+        for (const type of HOLD_ENDS) host.removeEventListener(type, operator);
         window.removeEventListener('pagehide', hide);
         document.removeEventListener('visibilitychange', hidden);
         // Once its replies are out of the page, the fades no longer observe them.
@@ -190,6 +207,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
     followEnd,
     toEnd: () => {
       pinned = true;
+      holdUntil = Date.now() + SEND_HOLD_MS;
       followEnd();
     },
   };

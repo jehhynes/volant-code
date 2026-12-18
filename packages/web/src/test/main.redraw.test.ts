@@ -148,7 +148,12 @@ describe('the page', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await rendered();
     expect(panel.scrollTop).toBe(500);
-    // Scrolled away while the send is on its way, the conversation stays where the operator put it until the next send.
+    // A scroll the operator did not make, as iOS makes while the keyboard or composer moves, keeps the end after a send.
+    panel.scrollTop = 300;
+    panel.dispatchEvent(new Event('scroll'));
+    expect(panel.scrollTop).toBe(500);
+    // Scrolled away by the operator while the send is on its way, the conversation stays where the operator put it until the next send.
+    panel.dispatchEvent(new Event('touchstart'));
     panel.scrollTop = 200;
     panel.dispatchEvent(new Event('scroll'));
     await rendered();
