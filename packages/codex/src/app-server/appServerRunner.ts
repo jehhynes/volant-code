@@ -325,7 +325,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       const actual = answeredSettings(result);
       const expected = startSettings(session.permissionMode, null);
       if (actual?.approvalPolicy !== expected.approvalPolicy || actual.approvalsReviewer !== expected.approvalsReviewer
-        || actual.sandbox !== expected.sandbox || (expected.sandbox === 'workspace-write' && actual.network !== true)) {
+        || actual.sandbox !== expected.sandbox || (expected.sandbox === 'workspace-write' && actual.network !== networkAccess(session.permissionMode))) {
         await this.setPermissionMode(session, session.permissionMode, check);
       }
     }
@@ -337,7 +337,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     if (session.nativeSessionId === null || !isCodexPermissionMode(mode)) throw new Error('Codex cannot use this permission mode.');
     const { approvalPolicy, approvalsReviewer } = permissionOptions(mode);
     const artifacts = this.deps.artifactsDir?.(session.cwd, session.workItemId) ?? null;
-    const sandboxPolicy = mode === 'bypassPermissions' ? { type: 'dangerFullAccess' } : { type: 'workspaceWrite', networkAccess: true, writableRoots: artifacts === null ? [] : [artifacts] };
+    const sandboxPolicy = mode === 'bypassPermissions' ? { type: 'dangerFullAccess' } : { type: 'workspaceWrite', networkAccess: networkAccess(mode), writableRoots: artifacts === null ? [] : [artifacts] };
     const id = session.nativeSessionId;
     this.#permissionUpdates.set(id, mode);
     try {
@@ -471,7 +471,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       const mode = this.#permissionUpdates.get(session.nativeSessionId!) ?? session.permissionMode;
       if (mode == null || !isCodexPermissionMode(mode)) return answered;
       const { approvalPolicy, approvalsReviewer, sandbox } = startSettings(mode, null);
-      return { ...answered, approvalPolicy, approvalsReviewer, sandbox, network: sandbox === 'workspace-write' ? true : null };
+      return { ...answered, approvalPolicy, approvalsReviewer, sandbox, network: networkAccess(mode) };
     }
     const options = this.deps.resumeOptions?.(session);
     return options === undefined || !isCodexPermissionMode(options.permissionMode) ? null : startSettings(options.permissionMode, null);
@@ -719,14 +719,20 @@ export function threadState(status: Json): { state: LiveState; detail: string | 
 }
 
 /**
- * A mode's thread settings. Accept edits is Codex's own ask-for-approval setting: edits in the workspace and commands inside the sandbox run, and
- * anything that leaves the sandbox asks the operator; Auto sends those asks to Codex's automatic review; Bypass permissions is full access. The
- * workspace-write sandbox has network access, which skills need for gh and the like, as a model does not always ask to escalate a refused call.
+ * A mode's thread settings. Accept edits is Codex's own ask-for-approval setting without network access: edits in the workspace and commands
+ * inside the sandbox run, and anything that leaves the sandbox or uses the network asks the operator (operator decision 2026-12-18); Auto sends
+ * those asks to Codex's automatic review and has network access, which skills need for gh and the like, as a model does not always ask to
+ * escalate a refused call; Bypass permissions is full access.
  */
 export function permissionOptions(mode: PermissionModeId): Json {
   if (mode === 'bypassPermissions') return { approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access' };
 
-  return { approvalPolicy: 'on-request', approvalsReviewer: mode === 'auto' ? 'auto_review' : 'user', sandbox: 'workspace-write', config: { 'sandbox_workspace_write.network_access': true } };
+  return { approvalPolicy: 'on-request', approvalsReviewer: mode === 'auto' ? 'auto_review' : 'user', sandbox: 'workspace-write', config: { 'sandbox_workspace_write.network_access': networkAccess(mode) } };
+}
+
+/** A mode's sandbox network access: on for Auto, off for Accept edits; null for Bypass permissions, which has no sandbox. */
+export function networkAccess(mode: PermissionModeId): boolean | null {
+  return mode === 'bypassPermissions' ? null : mode === 'auto';
 }
 
 /** Text file mentions remain readable paths; local image mentions are explicit app-server image inputs. */

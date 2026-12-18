@@ -15,7 +15,7 @@ import type { PermissionDecision } from '@volant/shared/conversation/permission'
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
-import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
+import { ROLLOUT_WAIT_MS, items, networkAccess, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
 import type { AppServerRunner, TurnOverrides } from '../app-server/appServerRunner.js';
 import { settingsDifferences, startSettings, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
@@ -238,7 +238,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const mode = PERMISSION_MODES.find((one) => {
         const expected = startSettings(one, null);
         return settings.approvalPolicy === expected.approvalPolicy && settings.approvalsReviewer === expected.approvalsReviewer
-          && settings.sandbox === expected.sandbox && (expected.sandbox !== 'workspace-write' || settings.network !== false);
+          && settings.sandbox === expected.sandbox && (settings.network === null || networkAccess(one) === null || settings.network === networkAccess(one));
       });
       // A session started in a retired mode keeps it until it ends, and shows it.
       return mode ?? (session.permissionMode != null && !isCodexPermissionMode(session.permissionMode) ? session.permissionMode : 'Custom');

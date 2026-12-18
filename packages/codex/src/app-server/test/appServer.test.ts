@@ -175,11 +175,13 @@ describe('Codex app-server runner', () => {
     const p = setup();
     await p.runner.start({ ...p.action, prompt: '' });
     await p.runner.setPermissionMode(p.session, 'auto');
+    await p.runner.setPermissionMode(p.session, 'acceptEdits');
     await p.runner.resumeThread({ ...p.session, permissionMode: 'bypassPermissions' }, undefined, 'next-launch');
     await expect(p.runner.setPermissionMode(p.session, 'dontAsk')).rejects.toThrow('Codex cannot use this permission mode.');
     const changes = p.sent.filter((m) => m['method'] === 'thread/settings/update').map((m) => m['params']);
     expect(changes).toEqual([
       { threadId: 'thread-1', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandboxPolicy: { type: 'workspaceWrite', networkAccess: true, writableRoots: [join(p.session.cwd, '.wip', 'artifacts', 'w1')] } },
+      { threadId: 'thread-1', approvalPolicy: 'on-request', approvalsReviewer: 'user', sandboxPolicy: { type: 'workspaceWrite', networkAccess: false, writableRoots: [join(p.session.cwd, '.wip', 'artifacts', 'w1')] } },
       { threadId: 'thread-1', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'dangerFullAccess' } },
     ]);
     expect(p.sent.filter((m) => m['method'] === 'turn/start')).toHaveLength(0);
@@ -324,9 +326,9 @@ describe('Codex app-server runner', () => {
   });
 
   it('maps permission modes and thread waits without guessing liveness from elapsed time', () => {
-    const network = { 'sandbox_workspace_write.network_access': true };
-    expect(permissionOptions('acceptEdits')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write', config: network });
-    expect(permissionOptions('auto')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', config: network });
+    const network = (on: boolean) => ({ 'sandbox_workspace_write.network_access': on });
+    expect(permissionOptions('acceptEdits')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write', config: network(false) });
+    expect(permissionOptions('auto')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', config: network(true) });
     expect(permissionOptions('bypassPermissions')).toEqual({ approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access' });
     expect(threadState({type:'systemError'})).toEqual({state:'failed',detail:'Codex reported a system error.'});
     expect(threadState({type:'active',activeFlags:['waitingOnApproval']})).toEqual({state:'waiting',detail:PERMISSION_PROMPT});

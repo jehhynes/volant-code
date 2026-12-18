@@ -543,10 +543,13 @@ describe("Codex's conversation adapter", () => {
   it('ignores a previous launch and settings that predate a confirmed permission change', async () => {
     const c = setup();
     await c.adapter.catchUp(thread());
-    const report = (type: string, approvalPolicy = 'never', approvalsReviewer = 'user') => c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { approvalPolicy, approvalsReviewer, sandboxPolicy: { type, networkAccess: true } } } });
+    const report = (type: string, approvalPolicy = 'never', approvalsReviewer = 'user', networkAccess = approvalsReviewer === 'auto_review') => c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { approvalPolicy, approvalsReviewer, sandboxPolicy: { type, networkAccess } } } });
     const permissions = c.adapter.permissionsConfig;
     report('workspaceWrite', 'on-request');
     expect(permissions.current!(thread())).toBe('acceptEdits');
+    // Accept edits has no network access, so the same approvals with it on are no mode.
+    report('workspaceWrite', 'on-request', 'user', true);
+    expect(permissions.current!(thread())).toBe('Custom');
     expect(permissions.current!({ ...thread(), launchId: 'other' })).toBeNull();
     await permissions.switch(thread(), 'bypassPermissions', () => null);
     expect(permissions.current!(thread())).toBeNull();
