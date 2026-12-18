@@ -396,14 +396,6 @@ function ShownSwitch({ checked, label, onChange }: { checked: boolean; label: st
   );
 }
 
-function Reset({ title, onClick }: { title: string; onClick: () => void }) {
-  return (
-    <button type="button" class="settings-link" data-tip={title} onClick={onClick}>
-      Reset
-    </button>
-  );
-}
-
 /** This device's choice to list a harness's older generations in its card, kept per harness only while off; a view choice, not a setting. */
 const SHOW_OLDER_KEY = 'volant.showOlderModels.';
 
@@ -424,7 +416,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
   const rows = listed.filter((model) => !(hideOlder && older(model) && switches.models[model.id] !== 'shown'));
   // What each model shows without its own switch; a model's switch stores only a value that differs, so switching it back removes it.
   const inherited = new Map(modelsShown(list.models, { models: {}, providers: switches.providers }, found.ownProvider).map((model) => [model.id, model.shown]));
-  const providerLabel = (provider: string | undefined): string => list.providers.find((one) => one.id === provider)?.label ?? provider ?? 'Other';
   const grouped = list.providers.length > 1;
   const known = new Set(list.providers.map((one) => one.id));
   const groups = grouped
@@ -439,7 +430,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
       ...(model.rule === 'older' || (hideOlder && older(model)) ? ['older generation'] : []),
       ...(model.rule === 'endpoint' ? ['through your endpoint'] : []),
       ...(model.rule === 'other-company' ? [`with ${harnessName(state, id)}`] : []),
-      ...(model.rule === 'provider' ? [`${model.shown ? 'shown' : 'hidden'} with ${providerLabel(model.provider)}`] : []),
     ];
 
     return (
@@ -488,7 +478,6 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
       )}
       {groups.map((group) => {
         const provider = group.provider;
-        const set = provider === undefined ? undefined : switches.providers[provider];
 
         return (
           <div key={provider ?? ''} class="settings-models-group" data-provider={provider ?? ''}>
@@ -496,20 +485,7 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
               <div class="settings-model settings-model-provider">
                 <span class="settings-model-text">
                   <span class="settings-model-name">{group.label}</span>
-                  {set === undefined ? null : (
-                    <span class="settings-help settings-model-note">
-                      {set === 'shown' ? 'shown' : 'hidden'} by you ·{' '}
-                      <Reset title={`Let each ${group.label} model's rule decide whether it shows`} onClick={() => on.setShown(id, 'providers', provider!, null)} />
-                    </span>
-                  )}
                 </span>
-                {provider === undefined ? null : (
-                  <ShownSwitch
-                    checked={set === undefined ? listed.some((model) => model.provider === provider && model.shown) : set === 'shown'}
-                    label={`Show ${group.label} models`}
-                    onChange={(checked) => on.setShown(id, 'providers', provider, checked ? 'shown' : 'hidden')}
-                  />
-                )}
               </div>
             )}
             {group.models.map(row)}

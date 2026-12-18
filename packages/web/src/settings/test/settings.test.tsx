@@ -1420,23 +1420,14 @@ describe('Settings on the web page', () => {
         ]);
         expect(texts('[data-key="harness-codex"] .settings-model-provider .settings-model-name')).toEqual(['OpenAI', 'Google', 'Other']);
 
-        // A provider's switch writes the providers map; its models follow before Save.
-        card('codex').querySelector<HTMLElement>('[data-provider="google"] .settings-model-provider .settings-switch-track')!.click();
-        await settle(CHECK_DELAY_MS);
-        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex.providers')).toEqual({ google: 'shown' });
-        expect(models('codex')[1]).toEqual(['google', [['Gemini 4', 'shown with Google', true]]]);
-        expect(card('codex').querySelector('[data-provider="google"] .settings-model-provider .settings-model-note')!.textContent).toBe('shown by you · Reset');
-        expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
-        // A model switch stores only a value that differs from its provider's; switching it back removes it and keeps the provider's.
+        // A provider's heading has no switch; each model's switch is its own.
+        expect(card('codex').querySelector('.settings-model-provider .settings-switch')).toBeNull();
         card('codex').querySelector<HTMLElement>('[data-model="gemini-4"] .settings-switch-track')!.click();
         await settle(CHECK_DELAY_MS);
-        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ providers: { google: 'shown' }, models: { 'gemini-4': 'hidden' } });
+        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ models: { 'gemini-4': 'shown' } });
+        expect(models('codex')[1]).toEqual(['google', [['Gemini 4', '', true]]]);
         card('codex').querySelector<HTMLElement>('[data-model="gemini-4"] .settings-switch-track')!.click();
         await settle(CHECK_DELAY_MS);
-        expect(getAt(named('page-settings-check').at(-1)!.body['settings'] as never, 'harnesses.codex')).toEqual({ providers: { google: 'shown' } });
-        buttonIn('[data-provider="google"] .settings-model-provider', 'Reset').click();
-        await settle();
-        expect(models('codex')[1]).toEqual(['google', [['Gemini 4', 'through your endpoint', false]]]);
         expect(host.querySelector('.settings-status')?.textContent ?? '').toBe('');
       });
 
