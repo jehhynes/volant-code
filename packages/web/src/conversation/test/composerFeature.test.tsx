@@ -305,10 +305,10 @@ describe('the composer', () => {
     expect(sends()).toHaveLength(1);
   });
 
-  it("sends a message with the chip's change and the consent its line showed as one operation; one with no answer goes again as it went; one given back returns to the box, the change still waiting", async () => {
+  it("sends a message with the chip's change and the consent its line showed as one operation; one with no answer goes again as it went; one given back returns to the box with why, the change still waiting for an ordinary Send", async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
     const modes = { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null };
-    const { host, pending, send, type, box, sends, composer } = start(
+    const { host, pending, send, type, box, sends, composer, error } = start(
       { session: session({ state: 'running', background: { agents: 0, shells: 1, other: 0 }, harness: 'claude', model: view, permissionMode: modes }) },
       { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
     );
@@ -340,15 +340,86 @@ describe('the composer', () => {
     await flush();
     // The box changed since, so it keeps what it holds.
     expect(box.value).toBe('Something else.');
-    // The server gives the message back: its text returns below the box, and the line offers Send again with the change and the message.
+    // The server gives the message back: its text returns below the box with why, and Send sends the box as it stands with the change.
     composer.notSent(message('m1', 9, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'Push it.' }), 'The session ended.', false);
     await flush();
     expect(box.value).toBe('Something else.\n\nPush it.');
-    expect([line(), send().dataset['tip']]).toEqual(['The session ended. Send tries the change again with the message it carried.Undo', 'Send again']);
+    expect(error()).toBe('The session ended.');
+    expect([line(), send().dataset['tip']]).toEqual(['Your next message restarts this session with Accept edits permissions. This ends its background work (1 shell).Undo', 'Send and restart this session']);
     act(() => send().click());
     await flush();
-    expect(sends()[2]).toMatchObject({ text: 'Push it.', choice: { permissionMode: 'acceptEdits' }, endsBackgroundWork: true });
+    expect(sends()[2]).toMatchObject({ text: 'Something else.\n\nPush it.', choice: { permissionMode: 'acceptEdits' }, endsBackgroundWork: true });
     expect(sends()[2]!.opId).not.toBe(sends()[0]!.opId);
+  });
+
+  it("gives a recovered Send's message back below the edited box on a definite refusal, by its answer or by a not-sent event before it", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const modes = { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null };
+    const { pending, send, type, box, sends, composer, error } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: modes }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+    /** Sends `text` with Accept edits waiting, loses the answer, edits the box to `edited` and sends again, which recovers the first Send. */
+    const recover = async (text: string, edited: string) => {
+      await click('[data-action="model-picker"]');
+      await click('[data-action="permission-menu"]');
+      await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+      await click('[data-action="model-picker"]');
+      type(text);
+      act(() => send().click());
+      await flush();
+      pending.at(-1)!.fail(503, 'The server did not answer.');
+      await flush();
+      type(edited);
+      act(() => send().click());
+      await flush();
+      expect(sends().at(-1)).toMatchObject({ text, choice: { permissionMode: 'acceptEdits' } });
+    };
+
+    // Refused by its answer.
+    await recover('Push it.', 'Something else.');
+    pending.at(-1)!.fail(409, 'Claude refused the mode.');
+    await flush();
+    expect([box.value, error()]).toEqual(['Something else.\n\nPush it.', 'Claude refused the mode.']);
+
+    // Refused by a not-sent event that came before its answer.
+    type('');
+    await recover('Ship it.', 'Other words.');
+    composer.notSent(message('m5', 5, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'Ship it.' }), 'The session ended.', false);
+    pending.at(-1)!.answer({ message: message('m5', 5, { text: 'Ship it.' }) });
+    await flush();
+    expect([box.value, error()]).toEqual(['Other words.\n\nShip it.', 'The session ended.']);
+  });
+
+  it("keeps a refused message once in the draft of a work item left before the refusal came", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const modes = { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null };
+    const { pending, send, type, box, page } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: modes }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+
+    await click('[data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    await click('[data-action="model-picker"]');
+    type('Push it.');
+    act(() => send().click());
+    await flush();
+    page.show({ scope: { ...scope, workItemId: 2, scopeGen: 4 }, session: session({ id: 's2' }) });
+    pending.at(-1)!.fail(409, 'Claude refused the mode.');
+    await flush();
+    expect(JSON.parse(localStorage.getItem('volant.drafts')!)[1]).toBe('Push it.');
+    page.show({ scope: { ...scope, scopeGen: 5 }, session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: modes }) });
+    expect(box.value).toBe('Push it.');
   });
 
   it("sends dictated words alone with the chip's change, as Send does", async () => {
@@ -369,9 +440,9 @@ describe('the composer', () => {
     expect(sends()).toEqual([expect.objectContaining({ text: 'Ship it.', dictated: true, choice: { permissionMode: 'acceptEdits' } })]);
   });
 
-  it("gives dictated words refused with the chip's change back to the box, sends them again with Retry and then empties it, and never empties an identical draft they were not in", async () => {
+  it("gives dictated words refused with the chip's change back to the box with why, the change still waiting, and never empties an identical draft they were not in", async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
-    const { sends, composer, box, type, pending, send, host, page } = start(
+    const { sends, composer, box, type, pending, send, host, page, error } = start(
       { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
       { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
     );
@@ -393,9 +464,9 @@ describe('the composer', () => {
     await flush();
     pending[0]!.fail(409, 'Claude refused the mode.');
     await words;
-    // The words were never in the box: they come back to it, and Send again sends them with the change, then empties the box.
-    expect(box.value).toBe('Ship it.');
-    expect(host.querySelector('.composer-ahead')?.textContent).toBe('Claude refused the mode. Send tries the change again with the message it carried.Undo');
+    // The words were never in the box: they come back to it with why, and Send sends the box with the change, then empties it.
+    expect([box.value, error()]).toEqual(['Ship it.', 'Claude refused the mode.']);
+    expect(host.querySelector('.composer-ahead')?.textContent).toBe('Your next message switches this session to Accept edits permissions.Undo');
     act(() => send().click());
     await flush();
     expect(sends()[1]).toMatchObject({ text: 'Ship it.', dictated: true, choice: { permissionMode: 'acceptEdits' } });
@@ -481,12 +552,12 @@ describe('the composer', () => {
     expect([box.value, line()]).toEqual(['', null]);
   });
 
-  it('reads the preview again at once after a refused handoff, Send disabled until it comes, and Send again hands off with its revision', async () => {
+  it('reads the preview again at once after a refused handoff, Send disabled until it comes, and Send then hands off the box with its revision', async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
     const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
     const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto'], default: 'auto' } }];
     const previewOf = (revision: string) => ({ revision, messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' });
-    const { host, pending, send, type } = start(
+    const { host, pending, send, type, error } = start(
       { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
       { hold: /^handoff(-preview)?$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } } } },
     );
@@ -513,10 +584,11 @@ describe('the composer', () => {
     expect(send().disabled).toBe(true);
     asked('handoff-preview')[1]!.answer(previewOf('r2'));
     await flush();
-    expect([line(), send().disabled]).toEqual(['The conversation changed since its preview. Send tries the change again with the message it carried.Undo', false]);
+    expect([line(), send().disabled, error()]).toEqual(['Sending continues in a new Codex session, with a summary of this one.Undo', false, 'The conversation changed since its preview.']);
+    type('Carry on, edited.');
     act(() => send().click());
     await flush();
-    expect(asked('handoff')[1]!.body).toMatchObject({ note: 'Carry on.', revision: 'r2', harness: 'codex' });
+    expect(asked('handoff')[1]!.body).toMatchObject({ note: 'Carry on, edited.', revision: 'r2', harness: 'codex' });
     expect(asked('handoff')[1]!.body['opId']).not.toBe(asked('handoff')[0]!.body['opId']);
   });
 

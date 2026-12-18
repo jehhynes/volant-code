@@ -172,7 +172,7 @@ describe("a running session's model chip", () => {
     expect(t.chip.chip()!.held).toBe(true);
   });
 
-  it("freezes the chip while a Send with its choice is open, through a turn and a relaunch, and when the server gives its message back shows why with Retry", async () => {
+  it("freezes the chip while a Send with its choice is open, through a turn and a relaunch, and drops it once the server gives its message back", async () => {
     const t = start(running);
 
     t.chip.follow();
@@ -198,19 +198,14 @@ describe("a running session's model chip", () => {
     t.show({ state: 'running', background: null, launch: 'L2' });
     t.show({ state: 'idle' });
     expect(t.chip.busy()).toBe(true);
-    // The message came back: the chip says why, once; Retry and Send send it again as a new operation with the choice and the message it carried.
-    expect(t.chip.unsent('m2', 'Other.')).toBeNull();
-    expect(t.chip.unsent('m1', 'Codex refused it.')).toBe(plan);
-    expect(t.chip.unsent('m1', 'Codex refused it.')).toBeNull();
-    expect(t.chip.chip()).toMatchObject({ warning: 'Codex refused it.' });
-    expect([t.chip.chip()!.frozen, t.chip.busy(), noteOf(t.chip).retry]).toEqual([undefined, false, true]);
-    expect(t.chip.ahead()).toMatchObject({ performs: true, label: 'Send again' });
-    expect(t.chip.again()).toMatchObject({ text: 'Go on', launch: 'L2', choice: { model: { id: 'gpt-b' } } });
-    expect(t.chip.again()).not.toMatchObject({ opId: plan.opId });
-    // A pick replaces it: Send plans anew from the box.
+    // The message came back: the composer gives it back once, and nothing is kept to send again.
+    expect(t.chip.unsent('m2')).toBeNull();
+    expect(t.chip.unsent('m1')).toBe(plan);
+    expect(t.chip.unsent('m1')).toBeNull();
+    expect([t.chip.chip()!.frozen, t.chip.chip()!.warning, t.chip.busy(), t.chip.again()]).toEqual([undefined, undefined, false, null]);
+    // The relaunch dropped the waiting choice: picked again, it goes with whatever the box holds.
     t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
-    expect(t.chip.again()).toBeNull();
-    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ choice: { model: { id: 'gpt-b' }, effort: null } });
+    expect(t.chip.plan(t.box('Go on, edited'))).toMatchObject({ text: 'Go on, edited', launch: 'L2', choice: { model: { id: 'gpt-b' }, effort: null } });
 
     t.show({ state: 'running', background: null });
     expect(t.chip.chip()).toMatchObject({ frozen: TURN_LOCK, held: false });
@@ -417,12 +412,12 @@ describe("a running session's model chip", () => {
     refused.chip.chip()!.onTab!('claude');
     await flush();
     refused.pick({ harness: 'claude', model: { id: 'opus' } });
-    await refused.send('Note');
-    expect(refused.chip.chip()!.warning).toBe('The conversation changed since its preview.');
-    // The preview is read again at once, with nothing else following the page; Retry hands off with its revision as a new operation.
+    expect((await refused.send('Note')).outcome).toEqual({ refused: 'The conversation changed since its preview.' });
+    // The preview is read again at once, with nothing else following the page; the handoff still waits, and Send plans it anew from the box.
     await flush();
     expect(refused.sentTo('/handoff-preview')).toHaveLength(2);
-    expect(refused.chip.again()).toMatchObject({ kind: 'handoff', text: 'Note', handoff: { revision: 'r1', note: 'Note' } });
+    expect(refused.chip.again()).toBeNull();
+    expect(refused.chip.plan(refused.box('Edited note'))).toMatchObject({ kind: 'handoff', opId: 'op2', handoff: { revision: 'r1', note: 'Edited note' } });
   });
 
   it('settles a message whose delivery the page showed before its answer came, and keeps each session\'s operation with its own operation ID', async () => {

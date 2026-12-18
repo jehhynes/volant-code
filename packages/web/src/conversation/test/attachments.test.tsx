@@ -67,6 +67,18 @@ describe('attachment chips', () => {
 });
 
 describe('attachment uploads', () => {
+  it("gives back a refused message's files up to the limit before those attached since, keeping all of those, and names the ones left out", () => {
+    localStorage.clear();
+    const files = attachments(new Store(), { ...timers, fetch: vi.fn(() => new Promise<Response>(() => {})) }, { check: vi.fn() }, vi.fn());
+    const since = Array.from({ length: 9 }, (_, at) => new File(['x'], `new-${at}.txt`, { type: 'text/plain' }));
+
+    files.load('1');
+    files.add('1', pageKey('page-1'), 3, since);
+    expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt'), file(902, 'b.txt', '/tmp/b.txt'), file(903, 'c.txt', '/tmp/c.txt')])).toBe('A message takes at most 10 files; not put back: b.txt, c.txt.');
+    expect(files.of('1').map((one) => one.name)).toEqual(['a.txt', ...since.map((one) => one.name)]);
+    expect(files.restore('1', [file(901, 'a.txt', '/tmp/a.txt')])).toBeNull();
+  });
+
   it("sends a file attached to another environment's work item to that environment, with its cookie", async () => {
     localStorage.clear();
     const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ path: '/tmp/shot.png', image: true }), { status: 200 }));

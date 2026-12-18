@@ -214,13 +214,22 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
       for (const one of of(workItemId).filter((kept) => files.some((sent) => sent.id === kept.id))) release(one);
       put(workItemId, of(workItemId).filter((one) => !files.some((sent) => sent.id === one.id)));
     },
-    /** Gives back the files of a message the server did not send, before those attached since; their previews were released when it went. */
-    restore(workItemId: string, files: readonly Attached[]): void {
+    /**
+     * Gives back the files of a message the server did not send, before those attached since, as many as the limit leaves room for; their
+     * previews were released when it went. Answers why any were not given back.
+     */
+    restore(workItemId: string, files: readonly Attached[]): string | null {
       load(workItemId);
 
-      const back = files.filter((one) => !of(workItemId).some((kept) => kept.id === one.id)).map((one) => ({ ...one, abort: null, preview: null }));
+      const missing = files.filter((one) => !of(workItemId).some((kept) => kept.id === one.id));
+      const room = Math.max(0, MAX_ATTACHMENTS - of(workItemId).length);
+      const back = missing.slice(0, room).map((one) => ({ ...one, abort: null, preview: null }));
 
-      if (back.length > 0) put(workItemId, [...back, ...of(workItemId)].slice(0, MAX_ATTACHMENTS));
+      if (back.length > 0) put(workItemId, [...back, ...of(workItemId)]);
+
+      const left = missing.slice(room).map((one) => one.name);
+
+      return left.length === 0 ? null : `A message takes at most ${MAX_ATTACHMENTS} files; not put back: ${left.join(', ')}.`;
     },
   };
 }

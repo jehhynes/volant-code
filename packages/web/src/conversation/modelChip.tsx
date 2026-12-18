@@ -4,8 +4,8 @@
 // next message, as one Send operation (`SEND`'s `choice`), restarting the session first where it takes a field only so; one in another harness
 // is a handoff, the message its note. Its lists come from `HARNESS_LIST`, read once for each connection that shows a
 // session with a model and again each time the list opens, and another harness's fit, starting permission mode and the sessions a handoff stops
-// from `handoff-preview`. The `modelChip` slice holds the lists read, the Send operation until it settles, the last refusal, the preview and the
-// waiting choice; only this module writes it.
+// from `handoff-preview`. The `modelChip` slice holds the lists read, the Send operation until it settles, the preview and the waiting choice;
+// only this module writes it.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import type { BackgroundCounts, SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { ModelPreference, ModelRef, SessionChoice, ShownModel, SwitchFields, SwitchRequest } from '@volant/shared/models';
@@ -81,13 +81,10 @@ export interface ChoiceSend {
 /** What a Send with a choice came to: done, refused for good, or no answer, when it goes again as itself. */
 export type ChoiceOutcome = { readonly done: true } | { readonly refused: string } | { readonly lost: string };
 
-/**
- * A Send with a choice until it settles: on its way, its message open in the session's queue, with no answer (`lost`), or refused, which Retry
- * sends again.
- */
+/** A Send with a choice until it settles: on its way, its message open in the session's queue, or with no answer (`lost`), which goes again. */
 interface Operation {
   readonly send: ChoiceSend;
-  readonly state: 'sending' | 'open' | 'lost' | 'refused';
+  readonly state: 'sending' | 'open' | 'lost';
   readonly messageId: string | null;
   readonly error: string | null;
 }
@@ -162,8 +159,6 @@ export const COMMAND_WAITS = 'A slash command cannot carry the change waiting in
 /** Why picks wait while a Send with a choice is on its way, or got no answer. */
 const ON_ITS_WAY = 'Your change is on its way with Send.';
 const NO_ANSWER = 'Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.';
-/** The line while a refused handoff waits for its preview to be read again. */
-const REREADING = 'Reading the conversation again for the handoff…';
 
 const EMPTY: ModelChipState = { lists: null, ops: {}, preview: null, waiting: null };
 
@@ -251,7 +246,7 @@ export function modelChip(
   /** Each preview and list read asked, so an answer to one asked before another, or before a reset, is dropped. */
   let previews = 0;
   let reads = 0;
-  /** What Retry on the chip does: the composer's Send of the operation that did not settle. */
+  /** What Retry on the chip does: the composer's Send of the operation that got no answer. */
   let retry: () => void = () => {};
   /** The choice waiting for the session shown; null for none, or one for another session or launch. */
   const waitingFor = (shown: Shown | null): Waiting | null => {
@@ -268,15 +263,15 @@ export function modelChip(
     set({ ops: op === null ? rest : { ...rest, [sessionId]: op } });
   };
   /**
-   * The operation of the session shown that Send, Retry and the composer's line send again, one rule for each: one with no answer or refused,
-   * while no turn runs and the page is connected; null otherwise.
+   * The operation of the session shown that Send, Retry and the composer's line send again, one rule for each: one with no answer, while no
+   * turn runs and the page is connected; null otherwise.
    */
   const recovery = (shown: Shown): Operation | null => {
     const op = opFor(shown);
 
-    return op !== null && (op.state === 'lost' || op.state === 'refused') && !turnRuns(shown) && connection.connected() ? op : null;
+    return op?.state === 'lost' && !turnRuns(shown) && connection.connected() ? op : null;
   };
-  /** Settles an open operation by what the session shows of its message: delivered or uncertain, it is done; given back, refused. */
+  /** Settles an open operation once the session shows its message out of the queue; one given back settles by `unsent`. */
   const reconcile = (shown: Shown | null): void => {
     const op = shown === null ? null : opFor(shown);
 
@@ -284,24 +279,7 @@ export function modelChip(
 
     const message = session.items().find((one) => one.type === 'message' && one.id === op.messageId);
 
-    if (message?.type !== 'message' || message.delivery === 'open') return;
-    if (message.delivery === 'not-sent' || message.delivery === 'refused') putOp(shown.id, { ...op, state: 'refused', error: message.error ?? 'Your message was not sent.' });
-    else putOp(shown.id, null);
-  };
-  /**
-   * The fields of `choice` the session still does not run, as a Retry after a refusal sends them: what a step applied before a later one failed
-   * stays applied.
-   */
-  const remaining = (shown: Shown, choice: Readonly<SessionChoice>): SessionChoice => {
-    const runs = runsOf(shown);
-    const models = ownModels(shown);
-
-    return {
-      ...(choice.model === undefined || (runs !== null && idOf(choice.model, models) === idOf(runs.model, models)) ? {} : { model: choice.model }),
-      ...(choice.effort === undefined || (choice.effort ?? undefined) === runs?.effort ? {} : { effort: choice.effort }),
-      ...(choice.speed === undefined || (choice.speed ?? undefined) === runs?.speed ? {} : { speed: choice.speed }),
-      ...(choice.permissionMode === undefined || choice.permissionMode === (shown.permissionMode?.current ?? null) ? {} : { permissionMode: choice.permissionMode }),
-    };
+    if (message?.type === 'message' && message.delivery !== 'open') putOp(shown.id, null);
   };
   /** The harness lists read for the page key shown; null before they are. */
   const listed = (): Listed | null => {
@@ -384,8 +362,6 @@ export function modelChip(
 
     const same = harness === shown.harness && changeOf(shown, waiting) === null;
 
-    // A pick replaces a refused Send's choice: Send then plans it anew.
-    if (opFor(shown)?.state === 'refused') putOp(shown.id, null);
     set({ waiting: same ? null : waiting });
   };
   /** Another harness's choice before any pick there: its Settings choice, as a handoff would start it. */
@@ -563,14 +539,14 @@ export function modelChip(
       const runs = chipValue(view, own);
       const running = runs.model === undefined ? null : choiceText(runs, harnesses).model;
       const again = recovery(shown);
-      const refused = op?.state === 'lost' || op?.state === 'refused' ? op.error : null;
+      const lost = op?.state === 'lost' ? op.error : null;
       const note =
-        stuck !== null && refused === null ? (
+        stuck !== null && lost === null ? (
           <span>{stuck} Pick another harness to continue there.</span>
-        ) : refused !== null ? (
+        ) : lost !== null ? (
           <>
             <span class="codicon codicon-warning mp-warn" aria-hidden="true"></span>
-            <span>{refused}</span>
+            <span>{lost}</span>
             {/* Retry sends the operation again, never the box as it is now; not during a turn. */}
             {again === null ? null : (
               <button type="button" class="mp-link" onClick={() => retry()}>
@@ -595,9 +571,9 @@ export function modelChip(
         extremeEffort: answer?.extremeEffort === true,
         disabled: !connection.connected(),
         ...(earlier ? { readOnly: label } : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
-        ...(earlier ? {} : turn ? { frozen: TURN_LOCK } : op?.state === 'lost' ? { frozen: NO_ANSWER } : op !== null && op.state !== 'refused' ? { frozen: ON_ITS_WAY } : {}),
+        ...(earlier ? {} : turn ? { frozen: TURN_LOCK } : op?.state === 'lost' ? { frozen: NO_ANSWER } : op !== null ? { frozen: ON_ITS_WAY } : {}),
         ...(running === null ? { unresolved: NOT_REPORTED } : {}),
-        ...(refused === null ? {} : { warning: refused }),
+        ...(lost === null ? {} : { warning: lost }),
         held: differs(shown) !== null && !turn,
         note,
         ...(permission.length === 0 ? {} : { permission }),
@@ -611,7 +587,7 @@ export function modelChip(
         },
         onTab: (harness) => harness !== own && preview(shown),
         onChange: (next) => {
-          if ((op !== null && op.state !== 'refused') || turn) return;
+          if (op !== null || turn) return;
 
           const harness = next.harness ?? own;
 
@@ -653,13 +629,7 @@ export function modelChip(
         }
       };
 
-      if (again !== null) {
-        // A refused handoff goes again with the preview read since, which Send waits for.
-        const reading = again.state === 'refused' && again.send.kind === 'handoff' && currentPreview(shown)?.revision === undefined;
-        const text = again.state === 'lost' ? NO_ANSWER : reading ? REREADING : <>{again.error} Send tries the change again with the message it carried.</>;
-
-        return { icon: 'warning', text, performs: true, blocked: reading, label: 'Send again', empty: 'Send again', undo };
-      }
+      if (again !== null) return { icon: 'warning', text: NO_ANSWER, performs: true, blocked: false, label: 'Send again', empty: 'Send again', undo };
 
       const waiting = differs(shown);
 
@@ -723,7 +693,7 @@ export function modelChip(
       const waiting = shown === null ? null : differs(shown);
 
       if (shown === null || waiting === null || turnRuns(shown) || (session.scope()?.earlier === true && shown.earlier !== 'child')) return null;
-      if (!connection.connected() || (opFor(shown) !== null && opFor(shown)!.state !== 'refused')) return { error: 'A change is still on its way.' };
+      if (!connection.connected() || opFor(shown) !== null) return { error: 'A change is still on its way.' };
 
       const base = { sessionId: shown.id, launch: shown.launch, ...box };
       const note = box.text.trim();
@@ -768,34 +738,11 @@ export function modelChip(
 
       return { ...base, kind: 'message', choice, consent, opId, handoff: null };
     },
-    /**
-     * The operation Send sends instead of the box (`recovery`): one with no answer as it went; a refused one as a new operation with the part of
-     * its choice that still does not run and the message it carried, or for a handoff the preview read since; null with none, or with nothing left
-     * to change.
-     */
-    again(): ChoiceSend | { error: string } | null {
+    /** The operation with no answer that Send sends again as it went, instead of the box (`recovery`); null with none. */
+    again(): ChoiceSend | null {
       const shown = session.session();
-      const op = shown === null ? null : recovery(shown);
 
-      if (shown === null || op === null) return null;
-      if (op.state === 'lost') return op.send;
-
-      const { send } = op;
-      const consent = consentOf(shown);
-      const target = { sessionId: shown.id, launch: shown.launch };
-
-      if (send.kind === 'handoff') {
-        const revision = currentPreview(shown)?.revision;
-
-        const opId = server.newOp();
-
-        return revision === undefined ? { error: REREADING } : { ...send, ...target, consent, opId, handoff: { ...send.handoff!, opId, revision } };
-      }
-
-      const choice = remaining(shown, send.choice!);
-      const opId = messageOp(send.from, target, send.text, send.command, choice, consent);
-
-      return { ...send, ...target, choice, consent, opId };
+      return shown === null ? null : (recovery(shown)?.send ?? null);
     },
     /** Whether a Send with a choice for the session shown is on its way or open, so Send waits for it to settle. */
     busy(): boolean {
@@ -813,8 +760,8 @@ export function modelChip(
       return handoff(send as ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> });
     },
     /**
-     * What the Send with a choice came to: a message taken stays open until it leaves the queue; a handoff done drops the choice; a
-     * refusal shows on the chip, the choice waiting still; no answer keeps the operation, which Send or Retry sends again as itself.
+     * What the Send with a choice came to: a message taken stays open until it leaves the queue; a handoff done drops the choice; a refusal
+     * drops the operation, the choice waiting still; no answer keeps the operation, which Send or Retry sends again as itself.
      */
     settle(send: ChoiceSend, outcome: ChoiceOutcome | { readonly taken: string }): void {
       if (slice.get().ops[send.sessionId]?.send !== send) return;
@@ -827,27 +774,21 @@ export function modelChip(
         putOp(send.sessionId, null);
         set({ waiting: null });
       } else {
-        putOp(send.sessionId, { send, state: 'refused' in outcome ? 'refused' : 'lost', messageId: null, error: 'refused' in outcome ? outcome.refused : outcome.lost });
+        putOp(send.sessionId, 'refused' in outcome ? null : { send, state: 'lost', messageId: null, error: outcome.lost });
       }
     },
-    /** The composer gave a refused Send's dictated words back to an empty box: a Send of them again empties it. */
-    returned(send: ChoiceSend): void {
-      const op = slice.get().ops[send.sessionId];
-
-      if (op?.send === send && send.owns === 'words') putOp(send.sessionId, { ...op, send: { ...send, owns: 'box' } });
-    },
     /**
-     * The server gave back the message a Send with a choice went as: the operation, refused, whose message and files the composer gives back
-     * once; null for another message.
+     * The server gave back the message a Send with a choice went as: the operation, dropped, whose message and files the composer gives back;
+     * null for another message.
      */
-    unsent(messageId: string, error: string): ChoiceSend | null {
+    unsent(messageId: string): ChoiceSend | null {
       const op = Object.values(slice.get().ops).find((one) => one.messageId === messageId);
 
       if (op === undefined) return null;
-      putOp(op.send.sessionId, { ...op, state: 'refused', messageId: null, error });
+      putOp(op.send.sessionId, null);
       return op.send;
     },
-    /** What Retry on the chip runs: the composer's Send of the operation that did not settle. */
+    /** What Retry on the chip runs: the composer's Send of the operation that got no answer. */
     retrying(again: () => void): void {
       retry = again;
     },

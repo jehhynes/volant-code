@@ -722,20 +722,37 @@ export function composerFeature(
       hold.ended('send');
     }
   };
-  /**
-   * Gives a refused Send with a choice's message back to its box, with why; dictated words sent alone, given back to an empty box, are then the
-   * box's, which a Send of them again empties.
-   */
-  const giveOpBack = (op: ChoiceSend, error: string): void => {
-    const empty = op.from !== null && (op.from === shown() && other() === null ? text() : draftOf(op.from)).trim() === '';
+  /** A send settled: the messages given back while it went return to their boxes, and the composer draws again. */
+  const afterSend = (): void => {
+    const held = slice.get().held;
 
-    giveBack(op.from, op.typed, error, op.dictated);
-    if (empty) models.returned(op);
+    set({ held: [] });
+
+    for (const one of held) {
+      giveBack(one.workItemId, one.text, one.error, one.dictated);
+    }
+
+    editing.changed(text());
+    draw();
   };
   /**
-   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Taken,
-   * its box empties if it still holds what went; refused, the chip says why and Retry sends it again; with no answer, the chip keeps it for
-   * Send or Retry to send again as itself.
+   * A refused send's text and files go back to its work item where its box lacks them, with why and which files the attachment limit kept out: a box or draft that still holds the text as it
+   * went keeps it as it is, by the same check as a send taken (`sentAs`); any other gets the text below what it holds, as after an edit since or
+   * once the box emptied. `words`: dictated words sent alone, which never were in the box.
+   */
+  const refusedBack = (from: string | null, typed: string, error: string, dictated: boolean, attached: readonly Attached[], words = false): void => {
+    const left = from === null ? null : files.restore(from, attached);
+    const why = left === null ? error : `${error} ${left}`;
+    const holds = !words && from !== null && (from === shown() && other() === null ? text() : draftOf(from)) === typed;
+
+    if (!holds) giveBack(from, typed, why, dictated);
+    else if (from === shown()) showError(why);
+    else set({ errors: withError(from!, why) });
+  };
+  /**
+   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Taken, its box
+   * empties if it still holds what went; refused, the box keeps it, with why, and the next Send sends the box as it stands; with no answer, the
+   * chip keeps it for Send or Retry to send again as itself.
    */
   const sendChoice = async (op: ChoiceSend): Promise<void> => {
     models.begin(op);
@@ -762,22 +779,11 @@ export function composerFeature(
       if ('taken' in outcome && op.from === shown()) {
         confirmSent();
       }
-    } else if ('refused' in outcome && (op.owns === 'words' || op.from !== shown())) {
-      // The chip shows why for the session shown, whose box still holds what went; dictated words sent alone, or a box left meanwhile, get their
-      // text back with why.
-      giveOpBack(op, outcome.refused);
+    } else if ('refused' in outcome) {
+      refusedBack(op.from, op.typed, outcome.refused, op.dictated, op.attached, op.owns === 'words');
     }
 
-    const held = slice.get().held;
-
-    set({ held: [] });
-
-    for (const one of held) {
-      giveBack(one.workItemId, one.text, one.error, one.dictated);
-    }
-
-    editing.changed(text());
-    draw();
+    afterSend();
   };
   /** A Send with a choice went: its box empties where it still holds what went, and the files it carried go; dictated words sent alone leave the box as it is. */
   const sentAs = (op: ChoiceSend): void => {
@@ -841,17 +847,11 @@ export function composerFeature(
       return;
     }
 
-    // A Send with a choice that did not settle goes again, never as the box stands now.
+    // A Send with a choice that got no answer goes again as it went, never as the box stands now.
     const again = models.again();
 
     if (again !== null) {
-      if ('error' in again) {
-        showError(again.error);
-        draw();
-      } else {
-        await sendChoice(again);
-      }
-
+      await sendChoice(again);
       return;
     }
 
@@ -921,28 +921,14 @@ export function composerFeature(
         confirmSent();
       }
     } else if ('refused' in answer) {
-      // Refused before its send answered: the text stays where it was typed, with why; its files stay attached, so only the typed text goes back.
-      if (from === shown()) {
-        showError(answer.refused);
-      } else {
-        giveBack(from, typed, answer.refused, dictated);
-      }
+      refusedBack(from, typed, answer.refused, dictated, attached);
     } else if (from === shown()) {
       showError(answer.failed);
     } else {
       giveBack(from, '', answer.failed);
     }
 
-    const held = slice.get().held;
-
-    set({ held: [] });
-
-    for (const one of held) {
-      giveBack(one.workItemId, one.text, one.error, one.dictated);
-    }
-
-    editing.changed(text());
-    draw();
+    afterSend();
   };
   /** A hold was released: the whole box is sent as Send sends it, the live words as they are; with nothing to send, dictation stops. */
   const holdSend = async (): Promise<void> => {
@@ -1552,13 +1538,12 @@ export function composerFeature(
     notSent(message: MessageView, error: string, back: boolean, item?: string): void {
       settlePending((one) => one.messageId === message.id);
 
-      // A message that carried the model chip's change gives back what its box held, files too; the chip says why, the change still waiting.
-      const op = models.unsent(message.id, error);
+      // A message that carried the model chip's change gives back what its box held, files too, with why, the change still waiting.
+      const op = models.unsent(message.id);
 
       if (op !== null) {
         sends.notSent(message, error, true);
-        if (op.from !== null) files.restore(op.from, op.attached);
-        giveOpBack(op, error);
+        refusedBack(op.from, op.typed, error, op.dictated, op.attached, op.owns === 'words');
         return;
       }
 
