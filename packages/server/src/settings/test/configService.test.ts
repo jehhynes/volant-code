@@ -1,6 +1,6 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, stat, statSync, type Stats, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '../configService.js';
 import { PluginRegistry } from '../../sources/plugins.js';
 import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
@@ -32,6 +32,59 @@ async function open(plugins = new PluginRegistry(temp.home, undefined, BUILT_IN_
   services.push(service);
   return service;
 }
+
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+
+  return {
+    ...fs,
+    stat: vi.fn(fs.stat),
+    watch() {
+      throw Object.assign(new Error('too many open files'), { code: 'EMFILE' });
+    },
+  };
+});
+
+it('catches an edit before a delayed first stat and cancels polling on stop', async () => {
+  const file = join(dir, 'settings.json');
+  writeFileSync(file, '{}');
+  const service = await open();
+  const check: (path: string, done: (error: NodeJS.ErrnoException | null, stats: Stats) => void) => void = stat;
+  let finish!: () => void;
+
+  vi.useFakeTimers();
+  try {
+    vi.mocked(check).mockImplementationOnce((_path, done) => {
+      finish = () => done(null, statSync(file));
+    }).mockImplementationOnce((_path, done) => done(null, statSync(file)));
+    service.start();
+    vi.advanceTimersByTime(1000);
+    writeFileSync(file, JSON.stringify({ sessions: { concurrency: 7 } }));
+    finish();
+    await vi.advanceTimersByTimeAsync(350);
+    expect(service.current().settings.sessions.concurrency).toBe(7);
+    expect(vi.getTimerCount()).toBe(1);
+    service.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('reloads edits made before startup and atomic replacements without native watchers', async () => {
+  const file = join(dir, 'settings.json');
+  writeFileSync(file, '{}');
+  const service = await open();
+
+  writeFileSync(file, JSON.stringify({ sessions: { concurrency: 7 } }));
+  service.start();
+  await vi.waitFor(() => expect(service.current().settings.sessions.concurrency).toBe(7));
+
+  const replacement = join(dir, 'new.json');
+  writeFileSync(replacement, JSON.stringify({ sessions: { concurrency: 10 } }));
+  renameSync(replacement, file);
+  await vi.waitFor(() => expect(service.current().settings.sessions.concurrency).toBe(10));
+});
 
 describe('ConfigService.open', () => {
   it('imports the plugins the file names, then loads its settings with them, warning of a listed folder without a checkout', async () => {

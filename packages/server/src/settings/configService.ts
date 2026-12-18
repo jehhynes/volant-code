@@ -1,12 +1,11 @@
-import { watch } from 'node:fs';
-import type { FSWatcher } from 'node:fs';
+import { stat } from 'node:fs';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import type { PluginRegistry, PluginSet } from '../sources/plugins.js';
-import { configOf, filePluginEntries, readSettingsText, repoFolderIssues } from './config.js';
+import { configOf, filePluginEntries, readSettingsText, repoFolderIssues, settingsPath } from './config.js';
 import type { Config, SettingsText } from './config.js';
-import { LATE_WATCH_MS, watchStartsLate } from '@volant/core/watchRules';
 
+const POLL_MS = 250;
 const RELOAD_DEBOUNCE_MS = 300;
 
 export interface ConfigServiceDeps {
@@ -27,7 +26,7 @@ export interface ConfigServiceDeps {
 export class ConfigService {
   private config: Config;
   private readonly listeners: ((config: Config, before: Config) => void)[] = [];
-  private watcher: FSWatcher | null = null;
+  private poll: NodeJS.Timeout | undefined;
   private pending: NodeJS.Timeout | undefined;
   /** Counts changes, so a reload whose plugins import while a later change waits for its own applies nothing. */
   private reloads = 0;
@@ -102,24 +101,32 @@ export class ConfigService {
 
   /** Watches settings.json, reloading it a moment after each change. */
   start(): void {
-    this.watcher = watch(this.deps.configDir, (_event, file) => file === 'settings.json' && this.reload());
+    // Poll this one file so an exhausted OS watcher limit cannot prevent startup.
+    const path = settingsPath(this.deps.configDir);
+    const poll = (before?: string) => {
+      stat(path, (error, file) => {
+        if (this.stopped) return;
+        const stamp = error ? error.message : `${file.ino}:${file.mtimeMs}:${file.ctimeMs}:${file.size}`;
 
-    // A late-starting watch misses a write as it starts, so the file is read once more when it surely runs, and reloaded if it changed.
-    if (watchStartsLate()) {
-      setTimeout(() => {
-        const now = readSettingsText(this.deps.configDir);
+        if (before === undefined) {
+          // An edit before the first stat is part of its baseline.
+          const now = readSettingsText(this.deps.configDir);
 
-        if (!this.stopped && this.reloads === 0 && 'text' in now && now.text !== this.loadedText) {
+          if ('text' in now && now.text !== this.loadedText) this.reload();
+        } else if (stamp !== before) {
           this.reload();
         }
-      }, LATE_WATCH_MS).unref();
-    }
+        this.poll = setTimeout(() => poll(stamp), POLL_MS).unref();
+      });
+    };
+
+    poll();
   }
 
   stop(): void {
     this.stopped = true;
     clearTimeout(this.pending);
-    this.watcher?.close();
+    clearTimeout(this.poll);
   }
 
   /** Each explicit reload waits for the one before, so two never supersede each other. */
