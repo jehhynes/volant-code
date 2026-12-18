@@ -13,6 +13,7 @@ import type { PanePorts, Shown } from '../files/repositoryPane.js';
 import type { ChangeRow } from '@volant/shared/routes/changeRoutes';
 import type { ChangesMount, DiffModule } from '../diff/types.js';
 import { mount as island } from '../shell/island.js';
+import { useReadDelay } from '../shell/readDelay.js';
 import { useSlice } from '../shell/store.js';
 
 /** The viewer as this component mounted it, with what it gave the viewer, so a change gives it only what differs. */
@@ -449,5 +450,8 @@ export function ChangesDiffs({ changes, ticks, shown, ports, keys }: ChangesDiff
               ? 'The diff viewer could not be loaded. Reload the page to try again.'
               : 'Loading the diff viewer…';
 
-  return <div class="diff-host" ref={host}>{note === null ? null : <p class="empty">{note}</p>}</div>;
+  const reading = note === 'Reading the changes…';
+  const showReading = useReadDelay(reading);
+
+  return <div class="diff-host" ref={host}>{note === null || (reading && !showReading) ? null : <p class="empty">{note}</p>}</div>;
 }

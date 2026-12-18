@@ -309,7 +309,8 @@ describe('the Changes list', () => {
     await rendered();
     act(() => goToButton().click());
     await rendered();
-    expect(root.querySelector('.changes-menu')!.textContent).toContain('Reading the changes');
+    expect(root.querySelector('.changes-menu')!.textContent).not.toContain('Reading the changes');
+    await vi.waitFor(() => expect(root.querySelector('.changes-menu')!.textContent).toContain('Reading the changes'));
     answer();
     await flush();
 

@@ -6,6 +6,7 @@
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
+import { DelayedRead } from '../shell/readDelay.js';
 
 /** What a permission card does: answer it, keep its reason as typed, and open the Console. */
 export interface PermissionCardActions {
@@ -187,7 +188,7 @@ export function PermissionCardView({ card, who, values, actions, now }: { card: 
         </>
       ) : (
         <>
-          <p class="permission-not-now">{card.notNow}</p>
+          {card.notNow.startsWith('Reading ') ? <DelayedRead class="permission-not-now">{card.notNow}</DelayedRead> : <p class="permission-not-now">{card.notNow}</p>}
           {card.detail === null ? <code class="permission-summary">{card.summary}</code> : <pre class="permission-summary permission-screen">{card.detail}</pre>}
         </>
       )}

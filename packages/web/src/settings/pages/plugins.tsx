@@ -3,6 +3,7 @@ import type { EnvironmentInstall, IndexPlugin, PluginInfo, PluginRelease, Plugin
 import { ModalFrame } from '../../dialogs/modalFrame.js';
 import { AppIcon } from '../../plugins/pluginApps.js';
 import { MenuButton, MenuRow } from '../../shell/menu.js';
+import { DelayedRead } from '../../shell/readDelay.js';
 import { tabKeys } from '../../tabs/strip.js';
 import { type Section, declaredField, getAt, isObject } from '../fields.js';
 import type { EditorState } from '../settingsModel.js';
@@ -238,7 +239,7 @@ function listingView(state: EditorState, key: string): PageView {
   const unavailable = typeof listing.available === 'string';
   const buttons = !state.local || installed !== undefined
     ? []
-    : [{ command: 'install-listing', label: 'Install…', argument: key, primary: true, disabled: unavailable || inspecting?.inspection == null, ...(unavailable ? { tip: `Unavailable: ${listing.available}` } : inspecting?.inspection == null ? { tip: 'Reading the release…' } : {}) }];
+    : [{ command: 'install-listing', label: 'Install…', argument: key, primary: true, disabled: unavailable || inspecting?.inspection == null, ...(unavailable ? { tip: `Unavailable: ${listing.available}` } : inspecting?.inspection == null && inspecting?.error == null ? { tip: 'Reading the release…' } : {}) }];
   const remove = state.local && listing.added ? [{ command: 'remove-repository', label: 'Remove from Browse', argument: listing.repo, tip: 'Takes it out of Browse; an installed copy stays' }] : [];
   const notes = unavailable && installed === undefined ? [`Unavailable: ${String(listing.available).replace(/\.$/, '')}.`] : [];
 
@@ -437,7 +438,7 @@ export function PluginsBlock({ state, on }: { state: EditorState; on: Handlers }
             </button>
           </div>
         )}
-        {state.pluginIndex === null && state.pluginIndexError === null ? <p class="settings-help">Reading the plugin index…</p> : null}
+        {state.pluginIndex === null && state.pluginIndexError === null ? <DelayedRead class="settings-help">Reading the plugin index…</DelayedRead> : null}
         {state.pluginIndex !== null && state.pluginIndex.length === 0 && !searched ? <p class="settings-help">The plugin index lists no plugins yet.</p> : null}
         {searched && listed.length === 0 && all.length > 0 ? <p class="settings-help">{`No listed plugin matches “${browse.search.trim()}”.`}</p> : null}
         {listed.length === 0 ? null : <ul class="plugin-cards">{listed.map((one) => <BrowseCard state={state} listing={one} on={on} />)}</ul>}
@@ -509,7 +510,7 @@ export function PluginListingBlock({ state, on }: { state: EditorState; on: Hand
     ) : typeof listing.available === 'string' ? (
       'Not read: it is unavailable.'
     ) : inspecting === null || inspecting.busy ? (
-      'Reading the release…'
+      <DelayedRead tag={null}>Reading the release…</DelayedRead>
     ) : inspecting.error !== null ? (
       <>
         <span class="settings-note">{inspecting.error}</span>{' '}

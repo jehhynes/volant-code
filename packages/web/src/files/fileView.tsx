@@ -9,6 +9,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Markup } from '../markdown/markdown.js';
 import { fullTime } from '../shell/formatTime.js';
 import { usePanePlace } from '../shell/panes.js';
+import { useReadDelay } from '../shell/readDelay.js';
 import { timeAgo as ago } from '@volant/shared/time';
 import { copyText } from '../shell/clipboard.js';
 import { CopyButton } from '../shell/copyButton.js';
@@ -375,6 +376,8 @@ export function FileViewer({ views, spec }: { views: FileViews; spec: FileSpec }
   const renderer = rendererOf(spec.kind);
   const source = renderer.source === true && spec.contents !== null && choices.source.includes(spec.id);
   const mode = spec.note != null ? 'note' : renderer.code === true || source ? 'code' : spec.kind;
+  const readingNote = mode === 'note' && (spec.version === 'loading' || spec.note === 'Reading the file…' || spec.note === 'Loading…');
+  const showReadingNote = useReadDelay(readingNote, spec.id);
   const wrap = wrapped(host);
   const selected = choices.selection?.id === spec.id && mode === 'code';
   const contents = spec.contents ?? '';
@@ -425,7 +428,7 @@ export function FileViewer({ views, spec }: { views: FileViews; spec: FileSpec }
       </div>
       <div class="file-body" data-mode={mode} data-version={spec.version}>
         {mode === 'note' ? (
-          <p class="empty">{spec.note}</p>
+          readingNote && !showReadingNote ? null : <p class="empty">{spec.note}</p>
         ) : mode === 'code' ? (
           <CodeView
             key={`${spec.id}\x00${spec.line ?? ''}\x00${source ? 'source' : ''}`}

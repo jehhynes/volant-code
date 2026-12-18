@@ -2,6 +2,7 @@
 // tab the worktree's files as an explorer and the text search's results; the Changes tab gives its own sections (changesTree.tsx).
 import type { ComponentChildren, VNode } from 'preact';
 import { FileIcon } from './fileIcons.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { menuPlace } from '../shell/menuPlace.js';
@@ -291,7 +292,7 @@ function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: Tr
   const handlers = ExplorerHandlersContext.use();
 
   if (tree === null) {
-    return <p class="tree-note">Reading the files…</p>;
+    return <DelayedRead class="tree-note">Reading the files…</DelayedRead>;
   }
 
   const status = new Map((state.uncommitted?.rows ?? []).map((row) => [row.path, row.status]));
@@ -321,9 +322,9 @@ function AllFiles({ state, dir, depth, all, ignored, selectedPath }: { state: Tr
   return (
     <div class="tree-section" role="group" aria-label={dir === '' ? 'Files' : `Files in ${dir}`}>
       {read === 'loading' ? (
-        <p class="tree-note" style={`--depth: ${depth}`}>
+        <DelayedRead class="tree-note" style={`--depth: ${depth}`}>
           Reading the folder…
-        </p>
+        </DelayedRead>
       ) : read !== undefined && 'error' in read ? (
         <p class="tree-note error" style={`--depth: ${depth}`}>
           {read.error}

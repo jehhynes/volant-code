@@ -6,6 +6,7 @@ import { mount } from '../../shell/island.js';
 import { askerText, codeSpans, PermissionCardView, timeLeft } from '../permissionCard.js';
 import type { PermissionCardActions } from '../permissionCard.js';
 import { html } from '../../test/html.js';
+import { READ_DELAY_MS } from '../../shell/readDelay.js';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -147,6 +148,16 @@ describe('the permission card', () => {
     actions.answerPermission.mockResolvedValueOnce('Already answered');
     await act(async () => button('once').click());
     expect(host.querySelector('.permission-refused')?.textContent).toBe('Already answered');
+  });
+
+  it('holds "Reading the terminal…" for 300 ms, with no answers meanwhile', async () => {
+    vi.useFakeTimers();
+    let host!: HTMLElement;
+
+    await act(async () => void ({ host } = drawn({ ...card, notNow: 'Reading the terminal…' })));
+    expect([host.querySelector('.permission-not-now'), host.querySelectorAll('button[data-decision]').length]).toEqual([null, 0]);
+    await act(async () => void vi.advanceTimersByTime(READ_DELAY_MS));
+    expect(host.querySelector('.permission-not-now')?.textContent).toBe('Reading the terminal…');
   });
 
   it('shows why the page cannot answer now, with the screen and no answers, and no Console link where the session has none', () => {

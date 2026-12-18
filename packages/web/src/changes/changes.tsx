@@ -8,6 +8,7 @@ import { validBaseName } from '@volant/domain/git/baseName';
 import { FileIcon } from '../files/fileIcons.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { MenuButton, MenuRow, iconOf } from '../shell/menu.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import { ALL_CHANGES, OUTGOING, UNCOMMITTED, rangeOf } from '../files/repositoryModel.js';
 import { branchName, commitCount, mergeAlone, rangeKind, rangeLabel, rangeTitle } from './rangeModel.js';
 import type { ComparePoint, RangeKind } from './rangeModel.js';
@@ -208,7 +209,7 @@ function GoToMenu({ changes, close }: { changes: ChangesView; close: () => void 
   if (changes.error !== null) {
     body = <p class="changes-empty error">{changes.error}</p>;
   } else if (list === null) {
-    body = <p class="changes-empty">Reading the changes…</p>;
+    body = <DelayedRead class="changes-empty">Reading the changes…</DelayedRead>;
   } else if (list.rows.length === 0) {
     body = <p class="changes-empty">{emptyNote(list)}</p>;
   } else {

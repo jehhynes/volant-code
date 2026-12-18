@@ -11,6 +11,7 @@ import { CodeView, diffLoader, FileBody, FileHead } from './fileView.js';
 import { openMarkdownWindow } from './markdownWindow.js';
 import { copyText } from '../shell/clipboard.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
+import { useReadDelay } from '../shell/readDelay.js';
 import { worktreeMarkdown } from '../changes/changesMarkdown.js';
 import type { LineRange, DiffModule } from '../diff/types.js';
 import { fileKind, fileAt, fileNote, rangeQuery } from './repositoryModel.js';
@@ -169,12 +170,14 @@ export function FileOverlay(props: FileOverlayProps): VNode {
   const place = `${file.side} ${file.path} ${file.range.from} ${file.range.to} ${file.line ?? ''}`;
   const note = fileNote(file.entry);
   const entry = file.entry;
+  const loading = entry.state === 'loading';
+  const showLoading = useReadDelay(loading, place);
   let view: VNode;
 
   if (note !== null || entry.state !== 'ok') {
     view = (
       <div class="diff-host file-view">
-        <p class="empty">{note ?? 'Reading the file…'}</p>
+        {loading && !showLoading ? null : <p class="empty">{note ?? 'Reading the file…'}</p>}
       </div>
     );
   } else {

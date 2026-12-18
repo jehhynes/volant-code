@@ -2619,6 +2619,8 @@ describe('Settings on the web page', () => {
         await settle();
         expect(host.querySelector('.settings-page')?.textContent).toContain('checksums.txt does not list week-log-1.0.0.zip.');
         expect(host.querySelector<HTMLButtonElement>('[data-command="install-listing"]')!.disabled).toBe(true);
+        // A failed read leaves the error and Retry to say why, so Install…'s tooltip no longer says the release is being read.
+        expect(host.querySelector('[data-command="install-listing"]')?.getAttribute('data-tip')).toBeNull();
         answers['plugin-release-inspect'] = { status: 200, body: inspection };
         host.querySelector<HTMLButtonElement>('[data-command="inspect-listing"]')!.click();
         await settle();

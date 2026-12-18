@@ -13,6 +13,7 @@ import { BackgroundBlock, type BackgroundView } from './pages/background.js';
 import { BrowserBlock } from './pages/browser.js';
 import { HARNESSES_PAGE, HarnessCard, HarnessHead } from './pages/harnesses.js';
 import { isPhone } from '../shell/layout.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import { DevicesBlock, PairDialog, type RemoteView } from './pages/devices.js';
 import { CodeEntry, codeFrom, ErrorLine, LinksBlock, type LinkState } from './pages/links.js';
 import { ProjectIdentityBlock } from './pages/projectIdentity.js';
@@ -271,7 +272,11 @@ export function renderSettingsSideHead(state: EditorState | null, view: View, on
 export function renderSettingsSideNav(state: EditorState | null, view: View, on: Handlers, showBar: boolean): VNode {
   return (
     <SideNav label="Settings pages" foot={showBar ? <SettingsBar state={state} on={on} /> : null}>
-      {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
+      {state === null ? (
+        view.error !== null ? <p class="settings-message settings-nav-message">{view.error}</p> : <DelayedRead class="settings-message settings-nav-message">Reading the settings…</DelayedRead>
+      ) : (
+        <Nav state={state} view={view} on={on} />
+      )}
     </SideNav>
   );
 }
@@ -333,7 +338,11 @@ export function renderSettingsMainBody(state: EditorState | null, view: View, on
     <div class="settings-main" data-drill={view.drill} data-depth={view.navPath.length}>
       <div class="settings-page">
         <div class="settings-page-inner">
-          {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+          {page === null ? (
+            view.error !== null ? <p class="settings-message">{view.error}</p> : <DelayedRead class="settings-message">Reading the settings…</DelayedRead>
+          ) : (
+            <Page key={state!.page} state={state!} page={page} view={view} on={on} />
+          )}
           {showBar ? <SettingsBar state={state} on={on} /> : null}
         </div>
       </div>
@@ -369,14 +378,22 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
         </div>
         <div class="settings-body">
           <nav class="settings-nav" aria-label="Settings pages">
-            {state === null ? <p class="settings-message settings-nav-message">{view.error ?? 'Reading the settings…'}</p> : <Nav state={state} view={view} on={on} />}
+            {state === null ? (
+              view.error !== null ? <p class="settings-message settings-nav-message">{view.error}</p> : <DelayedRead class="settings-message settings-nav-message">Reading the settings…</DelayedRead>
+            ) : (
+              <Nav state={state} view={view} on={on} />
+            )}
           </nav>
           <div class="settings-page">
             <div class="settings-head settings-main-head">
               <PageTitle state={state} view={view} />
             </div>
             <div class="settings-page-inner">
-              {page === null ? <p class="settings-message">{view.error ?? 'Reading the settings…'}</p> : <Page key={state!.page} state={state!} page={page} view={view} on={on} />}
+              {page === null ? (
+                view.error !== null ? <p class="settings-message">{view.error}</p> : <DelayedRead class="settings-message">Reading the settings…</DelayedRead>
+              ) : (
+                <Page key={state!.page} state={state!} page={page} view={view} on={on} />
+              )}
             </div>
           </div>
         </div>
@@ -593,7 +610,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
           {error}
         </p>
       ))}
-      {page.message === null ? null : <p class="settings-message">{page.message}</p>}
+      {page.message === null ? null : page.message.startsWith('Reading ') ? <DelayedRead class="settings-message">{page.message}</DelayedRead> : <p class="settings-message">{page.message}</p>}
       {page.newName === undefined ? null : <NameFields names={page.newName} on={on} />}
       {page.table === undefined ? null : <Table table={page.table} on={on} />}
       {page.sections.map((section) => (

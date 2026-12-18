@@ -15,6 +15,7 @@ import type { RepositorySlice } from '../files/repository.js';
 import { TreeHandlersContext, TreeRow } from '../files/repositoryTree.js';
 import type { Shown } from '../files/repositoryPane.js';
 import { device } from '../shell/deviceStorage.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import type { Store } from '../shell/store.js';
 import { useSlice } from '../shell/store.js';
 import type { DiffModule, IntentsMount } from '../diff/types.js';
@@ -149,7 +150,7 @@ function OutlineHead({ intents }: { intents: IntentsSlice }): VNode {
           {button('Cancel', 'intents-cancel', intents.cancel)}
         </>
       ) : view === null ? (
-        <span>{state.error ?? 'Reading the grouping…'}</span>
+        state.error !== null ? <span>{state.error}</span> : <DelayedRead tag="span">Reading the grouping…</DelayedRead>
       ) : (
         <>
           {state.error === null ? null : <span class="error">{state.error}</span>}

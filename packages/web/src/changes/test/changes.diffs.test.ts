@@ -1272,8 +1272,9 @@ describe('the Changes list', () => {
     fileGate = new Promise<void>(() => {});
     changesMounts[0]!.onLine!('src/new.ts', 'old', 12);
     await rendered();
-    expect(root.querySelector('.file-overlay .empty')!.textContent).toBe('Reading the file…');
+    expect(root.querySelector('.file-overlay .empty')).toBeNull();
     expect(root.querySelector('.changes-bar [data-action="changes-back"]')).not.toBeNull();
+    await vi.waitFor(() => expect(root.querySelector('.file-overlay .empty')?.textContent).toBe('Reading the file…'));
   });
 
   it("leaves Open in VS Code out of the Changes menu while the row offers it", async () => {

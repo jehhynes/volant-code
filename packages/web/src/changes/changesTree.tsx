@@ -1,6 +1,7 @@
 import { RepositoryTree, ToggleRow, TreeHandlersContext, TreeRow } from '../files/repositoryTree.js';
 import { handlersContext } from '../shell/handlersContext.js';
 import { MenuButton } from '../shell/menu.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import { baseName, dirName, matches, isOpen, sameRange, UNCOMMITTED } from '../files/repositoryModel.js';
 import type { TreeState, TreeRange, TreeMode } from '../files/repositoryModel.js';
 // The trees of the Changes and Files tabs: the repository and worktree and a
@@ -129,9 +130,9 @@ function CommitRow({ sha, info, depth, state, now, shown, selectedPath, useCommi
         <PointMore point={sha} label={short(sha)} />
       </TreeRow>
       {!open ? null : peek === undefined || peek === 'loading' ? (
-        <p class="tree-note" style={`--depth: ${depth + 1}`}>
+        <DelayedRead class="tree-note" style={`--depth: ${depth + 1}`}>
           Reading the commit…
-        </p>
+        </DelayedRead>
       ) : 'error' in peek ? (
         <p class="tree-note error" style={`--depth: ${depth + 1}`}>
           {peek.error}
@@ -371,7 +372,7 @@ function ChangedFiles({ state, shown, selectedPath }: { state: TreeState; shown:
   const inUncommitted = sameRange(shown, UNCOMMITTED);
 
   if (state.uncommitted === null) {
-    return <p class="tree-note">Reading the changes…</p>;
+    return <DelayedRead class="tree-note">Reading the changes…</DelayedRead>;
   }
 
   if (state.uncommitted.rows.length === 0) {

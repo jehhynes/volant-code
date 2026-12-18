@@ -11,6 +11,7 @@ import type { DiffModule } from '../diff/types.js';
 import { errorOf } from '../files/repositoryModel.js';
 import { aheadBehind } from '../files/worktreeRow.js';
 import { GroupHead } from '../list/groupHead.js';
+import { DelayedRead } from '../shell/readDelay.js';
 import { device } from '../shell/deviceStorage.js';
 import { MenuButton, MenuRow } from '../shell/menu.js';
 import { useSlice } from '../shell/store.js';
@@ -407,7 +408,7 @@ export function worktreeBrowser(store: Store, tabsStore: Store, ports: WorktreeB
         </label>
         <div class="wt-scroll">
           {view.error !== null ? <p class="wt-note error">{view.error}</p> : null}
-          {view.repos === null && view.error === null ? <p class="wt-note">Reading the repositories…</p> : null}
+          {view.repos === null && view.error === null ? <DelayedRead class="wt-note">Reading the repositories…</DelayedRead> : null}
           {view.repos !== null && view.repos.length === 0 && view.errors.length === 0 ? <p class="wt-note">No repositories. {ports.environment() === null && ports.local() ? <button type="button" class="dialog-button primary" data-action="worktrees-add-repository" onClick={ports.addRepository}>Add repository…</button> : null}</p> : null}
           {(view.repos ?? []).map((repo) => {
             const shown = repo.worktrees.filter((one) => shownBy(view.filter, one));

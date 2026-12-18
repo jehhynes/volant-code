@@ -187,7 +187,8 @@ describe('repository reads', () => {
     await fixture.openFilesTab();
     expect(fixture.gets.filter(treeRead)).toHaveLength(2);
     expect(fixture.row('left.ts')).toBeUndefined();
-    expect(fixture.root.querySelector('.files-view .changes-tree')!.textContent).toContain('Reading the files…');
+    expect(fixture.root.querySelector('.files-view .changes-tree')!.textContent).not.toContain('Reading the files…');
+    await vi.waitFor(() => expect(fixture.root.querySelector('.files-view .changes-tree')!.textContent).toContain('Reading the files…'));
   });
 
   it("keeps the files of the commits opened last, up to its limit, reading an older one's again when it opens", async () => {

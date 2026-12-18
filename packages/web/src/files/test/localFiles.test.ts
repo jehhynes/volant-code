@@ -812,7 +812,8 @@ describe('local file tabs', () => {
       link('Review').click();
       await rendered();
       await flush();
-      expect(root.querySelector('.file-viewer .empty')!.textContent).toBe('Reading the file…');
+      expect(root.querySelector('.file-viewer .empty')).toBeNull();
+      await vi.waitFor(() => expect(root.querySelector('.file-viewer .empty')?.textContent).toBe('Reading the file…'));
       source.emit('scope', { scope: { ...scope(4), sessionId: 's2' } });
       await rendered();
       await flush();
