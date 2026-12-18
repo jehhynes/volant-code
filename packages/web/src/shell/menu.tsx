@@ -78,6 +78,9 @@ export interface MenuProps {
   rows?: string | undefined;
 }
 
+/** What takes the focus on a press. */
+const FOCUSABLE = 'button, input, textarea, select, a[href], [tabindex], [contenteditable="true"]';
+
 export function Menu({ as: Tag = 'div', class: classes, attrs, button, children, place = placeInView, closeOn = '', rows: rowSelector = ROWS }: MenuProps) {
   // The `closeOn` it opened at, null while closed: once `closeOn` changes, it is closed in the same draw.
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -168,6 +171,11 @@ export function Menu({ as: Tag = 'div', class: classes, attrs, button, children,
       data-open={open ? '' : undefined}
       ref={anchor as never}
       onKeyDown={keyDown}
+      // A press on what takes no focus, as a label or a heading, leaves the focus where it was, in the menu or on its button, rather than
+      // letting it fall to the page's body: the focus, and the ring of a field that holds the menu, as the composer's, stay as they were.
+      onMouseDown={(event) => {
+        if (open && event.target instanceof Element && event.target.closest(FOCUSABLE) === null) event.preventDefault();
+      }}
       onFocusOut={(event) => {
         if (open && event.relatedTarget instanceof Node && anchor.current?.contains(event.relatedTarget) !== true) setOpen(false);
       }}

@@ -29,6 +29,31 @@ describe('Menu', () => {
     render(null, host);
     host.remove();
   });
+
+  it('keeps the focus where it was on a press on what takes no focus, as a label, and lets a button take it', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+
+    act(() =>
+      render(
+        <Menu class="m" button={(_, toggle) => <button type="button" class="opener" onClick={toggle}>Open</button>}>
+          {() => (
+            <div class="menu" role="menu">
+              <span class="label">Effort</span>
+              <button type="button" class="level">High</button>
+            </div>
+          )}
+        </Menu>,
+        host,
+      ),
+    );
+    act(() => host.querySelector<HTMLButtonElement>('.opener')!.click());
+
+    const press = (selector: string) => host.querySelector(selector)!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+
+    expect([press('.label'), press('.level')]).toEqual([false, true]);
+    render(null, host);
+    host.remove();
+  });
 });
 
 describe('MenuButton', () => {
