@@ -347,6 +347,18 @@ describe("a running session's model chip", () => {
     await flush();
     expect(live.sentTo('/switch-permissions')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', mode: 'acceptEdits' }]);
     expect([live.chip.chip()!.held, live.line()]).toEqual([false, null]);
+
+    // A structured session that takes only Bypass permissions by restarting holds that one for Send.
+    const some = start(terminal, [{ value: { switched: true } }], { harness: 'claude', modes: { active: ['structured'] }, permissionMode: { ...view(false).permissionMode, restarts: ['bypassPermissions'] } });
+
+    some.chip.follow();
+    await flush();
+    some.modes('claude')!.pick('bypassPermissions');
+    expect(some.sentTo('/switch-permissions')).toEqual([]);
+    expect(some.line()).toBe('Sending restarts this session with Bypass permissions.');
+    // The mode that runs, picked back, drops the held one and sends nothing.
+    some.modes('claude')!.pick(view(false).permissionMode!.current!);
+    expect([some.chip.chip()!.held, some.line(), some.sentTo('/switch-permissions')]).toEqual([false, null, []]);
   });
 
   it("works on an ended session without Resume: a pick in its harness is sent at once, and another harness's waits for Send, stopping nothing", async () => {

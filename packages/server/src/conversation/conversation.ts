@@ -601,12 +601,13 @@ export class ConversationService {
     const restart = !runsIn(view, 'structured');
     const choices = settings?.modes?.(session) ?? this.deps.permissionModes?.(session);
     if (settings === undefined || choices === undefined) return undefined;
+    const restarts = restart ? [] : choices.filter((mode) => settings.restarts?.(session, mode) === true);
     const refusal = session.state === 'ended' || session.state === 'starting'
       ? 'Switch permissions once the session runs.'
       : view.waitsOn === 'permission' || (adapter?.permissions?.open(session).length ?? 0) > 0
         ? 'Answer the permission prompt first.'
-        : view.noMessages ?? (restart && view.modes.run === 'switch' ? view.modes.switchRefusal : null);
-    return { current: settings.current?.(session) ?? session.permissionMode ?? null, choices, restart, refusal, ...(settings.nextTurn ? { nextTurn: true as const } : {}) };
+        : view.noMessages ?? ((restart || restarts.length > 0) && view.modes.run === 'switch' ? view.modes.switchRefusal : null);
+    return { current: settings.current?.(session) ?? session.permissionMode ?? null, choices, restart, ...(restarts.length === 0 ? {} : { restarts }), refusal, ...(settings.nextTurn ? { nextTurn: true as const } : {}) };
   }
 
   async switchPermissions(scope: SessionScope, input: SwitchPermissions): Promise<string | null> {
@@ -625,7 +626,7 @@ export class ConversationService {
     const session = this.deps.sessions.session(sessionId)!;
     const view = this.#permissionView(session)!;
     if (view.current === mode && session.permissionMode === mode) return null;
-    if (view.restart) {
+    if (view.restart || view.restarts?.includes(mode) === true) {
       if (input.restart !== true) return 'Changing permissions requires a restart. Confirm it in the conversation.';
       const result = await this.deps.restartPermissions?.(sessionId, mode, input, check);
       return result === undefined ? 'This session cannot restart here.' : result?.error ?? null;

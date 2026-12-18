@@ -105,6 +105,33 @@ describe('AgyRestart', () => {
     expect(await first).toBeNull();
   });
 
+  it('restarts a structured session on the same conversation in its permission mode, reading its state from ACP, never its screen', async () => {
+    const structured = (options: Parameters<typeof restart>[0]) => {
+      const t = restart({ screen: null, ...options });
+
+      t.set({ harnessRecord: agyRecord(undefined, true) });
+      return t;
+    };
+    const busy = structured({ observed: { state: 'running', detail: null } });
+
+    expect(await busy.subject.switchMode(action({ to: 'structured', permissionMode: 'bypassPermissions' }), busy.settle, busy.current)).toEqual({ error: 'A turn runs.' });
+    expect(await busy.subject.switchMode(action({ permissionMode: 'bypassPermissions' }), busy.settle, busy.current)).toEqual({ error: expect.stringContaining('Start a new session') });
+
+    const t = structured({});
+
+    expect(await t.subject.switchMode(action({ to: 'structured', permissionMode: 'bypassPermissions' }), t.settle, t.current)).toBeNull();
+    expect(t.steps.map((one) => [one.step, one.to])).toEqual([['begun', 'structured'], ['done', 'structured']]);
+    expect(t.steps[0]!.harnessRecord).toEqual(agyRecord({ from: 'L1', next: 'L2', permissionMode: 'bypassPermissions' }, true));
+    expect(t.steps[1]).toEqual(expect.objectContaining({ launchId: 'L2', permissionMode: 'bypassPermissions', restart: true, harnessRecord: agyRecord(undefined, true) }));
+    expect(t.resumeHeld).toHaveBeenCalledWith(expect.anything(), 'bypassPermissions', 'label', 'L2', 'contract');
+
+    // A stopped server's next read settles it, the record staying structured.
+    const left = restart({ entries: [entry('L2')] });
+
+    await left.subject.recover([session({ harnessRecord: agyRecord({ from: 'L1', next: 'L2', permissionMode: 'acceptEdits' }, true) })]);
+    expect(left.sent.map((event) => (event as { step: SwitchStep }).step)).toEqual([expect.objectContaining({ step: 'done', to: 'structured', permissionMode: 'acceptEdits', harnessRecord: agyRecord(undefined, true) })]);
+  });
+
   it('keeps the session on its model when the old process does not end, and ends it when the resume fails or is cancelled', async () => {
     const kept = restart({ killKeeps: true });
 

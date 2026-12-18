@@ -57,25 +57,27 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: U
 }
 
 describe('AgyConversationAdapter', () => {
-  it('offers a structured session the shared modes agy acp lists, switches them as agy names them, and keeps Bypass permissions to the start', async () => {
+  it('offers a structured session the shared modes agy acp lists, switches them as agy names them, and restarts to enter or leave Bypass permissions', async () => {
     const live = session({ harnessRecord: agyRecord(undefined, true), permissionMode: 'acceptEdits' });
     const t = adapter(live);
     const pipe = { conversation: CONVERSATION, modes: ['default', 'accept-edits', 'auto', 'plan'], permissionMode: 'accept-edits', setPermissionMode: vi.fn(async () => {}) };
     t.observer.acp = vi.fn(() => pipe) as unknown as AgyObserver['acp'];
     const config = t.subject.permissionsConfig;
 
-    expect(config.modes?.(live)).toEqual(['acceptEdits', 'auto']);
+    expect(config.modes?.(live)).toEqual(['acceptEdits', 'auto', 'bypassPermissions']);
     expect(config.current?.(live)).toBe('acceptEdits');
+    expect(['acceptEdits', 'auto', 'bypassPermissions'].map((mode) => config.restarts?.(live, mode))).toEqual([false, false, true]);
     await config.switch(live, 'auto', () => null);
     expect(pipe.setPermissionMode).toHaveBeenCalledWith('auto');
-    await expect(config.switch(live, 'bypassPermissions', () => null)).rejects.toThrow('only when a session starts');
+    await expect(config.switch(live, 'bypassPermissions', () => null)).rejects.toThrow('only by restarting');
     pipe.permissionMode = 'plan';
     expect(config.current?.(live)).toBe('plan');
 
     const bypass = { ...live, permissionMode: 'bypassPermissions' };
-    expect(config.modes?.(bypass)).toEqual(['bypassPermissions']);
+    expect(config.modes?.(bypass)).toEqual(['acceptEdits', 'auto', 'bypassPermissions']);
     expect(config.current?.(bypass)).toBe('bypassPermissions');
-    await expect(config.switch(bypass, 'acceptEdits', () => null)).rejects.toThrow('only when a session starts');
+    expect(['acceptEdits', 'auto', 'bypassPermissions'].map((mode) => config.restarts?.(bypass, mode))).toEqual([true, true, false]);
+    await expect(config.switch(bypass, 'acceptEdits', () => null)).rejects.toThrow('only by restarting');
     expect(pipe.setPermissionMode).toHaveBeenCalledOnce();
   });
 

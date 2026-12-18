@@ -8,7 +8,7 @@ import { SESSION_MODES } from '@volant/shared/sessionMode';
 /** Initial permission mode for new sessions. */
 export const AGY_MODE: PermissionModeId = 'acceptEdits';
 
-/** `agy`'s flag that approves every permission request; it applies to the whole process, so only a new process enters or leaves it. */
+/** `agy`'s flag that approves every permission request; it applies to the whole process, so a session restarts to enter or leave it. */
 export const SKIP_PERMISSIONS = '--dangerously-skip-permissions';
 
 /** Each shared permission mode's `agy` mode: Bypass permissions runs accept-edits, with {@link SKIP_PERMISSIONS}. */
@@ -41,7 +41,7 @@ export function agySettings(platform: string | undefined = hostPlatform()): Harn
         type: 'select',
         default: AGY_MODE,
         options: PERMISSION_MODES,
-        help: 'Auto requires support from Antigravity on this computer. A structured session enters or leaves Bypass permissions only at its start.',
+        help: 'Auto requires support from Antigravity on this computer. A structured session restarts to enter or leave Bypass permissions.',
       },
       ...program,
     ],

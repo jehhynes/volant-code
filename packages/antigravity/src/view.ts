@@ -47,8 +47,10 @@ export function agyOf(session: Pick<Session, 'harness' | 'harnessRecord'>, harne
 
   if (data?.held !== true) return null;
 
-  if (data.structured === true) return { held: true, structured: true };
-  return typeof restarting?.from === 'string' && typeof restarting.next === 'string' ? { held: true, restarting: { from: restarting.from, next: restarting.next, ...(typeof restarting.permissionMode === 'string' ? { permissionMode: restarting.permissionMode } : {}) } } : { held: true };
+  const structured = data.structured === true ? { structured: true as const } : {};
+  return typeof restarting?.from === 'string' && typeof restarting.next === 'string'
+    ? { held: true, ...structured, restarting: { from: restarting.from, next: restarting.next, ...(typeof restarting.permissionMode === 'string' ? { permissionMode: restarting.permissionMode } : {}) } }
+    : { held: true, ...structured };
 }
 
 function waitOf(session: Pick<Session, 'state' | 'stateDetail'>): WaitKind | null {

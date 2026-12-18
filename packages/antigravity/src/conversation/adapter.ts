@@ -77,8 +77,8 @@ interface Read {
   noted: Set<keyof TranscriptSigns>;
 }
 
-/** Why a structured session does not switch into or out of Bypass permissions. */
-const BYPASS_AT_START = 'Antigravity enters or leaves Bypass permissions only when a session starts. Start a new session in the mode you want.';
+/** Why a structured session does not switch into or out of Bypass permissions in place. */
+const BYPASS_RESTARTS = 'Antigravity enters or leaves Bypass permissions only by restarting the session.';
 
 /** The note after a reply an interrupt cancelled partway. */
 const CUT = 'Interrupted: the reply above was cut off.';
@@ -139,21 +139,23 @@ export class AgyConversationAdapter implements ConversationAdapter {
   };
 
   /**
-   * A structured session's modes, which `agy acp` switches in place, apart from Bypass permissions: its flag holds for the whole process, so a
-   * session enters or leaves it only at its start.
+   * A structured session's modes, which `agy acp` switches in place, apart from Bypass permissions: its flag holds for the whole process, and ACP
+   * offers no mode or config option for it (only `default`, `accept-edits`, `auto` and `plan`, agy 1.6.0), so a session enters or leaves it by
+   * restarting on the same conversation.
    */
   readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
     modes: (session) => {
       const offered = this.deps.observer.acp(session.launchId)?.modes;
       if (!offered) return null;
-      return session.permissionMode === 'bypassPermissions' ? ['bypassPermissions'] : PERMISSION_MODES.filter((mode) => mode !== 'bypassPermissions' && offered.includes(agyMode(mode)));
+      return PERMISSION_MODES.filter((mode) => offered.includes(agyMode(mode)));
     },
     current: (session) => {
       const native = this.deps.observer.acp(session.launchId)?.permissionMode;
       return native == null ? null : session.permissionMode === 'bypassPermissions' ? 'bypassPermissions' : sharedMode(native);
     },
+    restarts: (session, mode) => (mode === 'bypassPermissions') !== (session.permissionMode === 'bypassPermissions'),
     switch: async (session, mode) => {
-      if (mode === 'bypassPermissions' || session.permissionMode === 'bypassPermissions') throw new Error(BYPASS_AT_START);
+      if (this.permissionsConfig.restarts!(session, mode)) throw new Error(BYPASS_RESTARTS);
       await this.#pipe(session).setPermissionMode(agyMode(mode));
     },
   };

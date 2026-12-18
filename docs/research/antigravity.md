@@ -38,6 +38,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - [AG29. Answering prompts with keys, 2026-12-15](#ag29-answering-prompts-with-keys-2026-12-15)
 - [AG31. `/model`, `/compact`, `agy usage` and context sizes, 2026-12-15](#ag31-model-compact-agy-usage-and-context-sizes-2026-12-15)
 - [AG33. ACP settings and resume, 2026-12-17](#ag33-acp-settings-and-resume-2026-12-17)
+- [AG34. Bypass permissions and the IDE extension's Turbo, 2026-12-18](#ag34-bypass-permissions-and-the-ide-extensions-turbo-2026-12-18)
 - [Proposal: one structured interface for every provider, 2026-12-02](#proposal-one-structured-interface-for-every-provider-2026-12-02)
 
 ## AG1. Programmatic interfaces and terms, 2026-12-02
@@ -304,6 +305,14 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 - **Config options.** In a fresh session with form elicitation advertised, sent `session/set_config_option` with `sessionId`, `configId` and `value` for each change. The responses carried the updated options. Set `mode` to `accept-edits`, then `model` to `gemini-4-carbon`. The `thought_level` list lost `xhigh` and kept low, medium and high. Low succeeded, then xhigh failed with -32602. The next reply ran on Carbon Low.
 - **Resume.** With that conversation ID, `session/resume` reported Neon High and `default`, the same settings as a fresh session. Another resume followed by a prompt without setting options produced a Neon High reply in the same transcript after Carbon Low. A client that wants to keep its choices needs to check them again on resume.
 - **Limits.** One installation. No live switch during a running turn, permission grant, form answer, plan execution, report injection or recovery of a pending request tested. The resumed permission mode is the reported value. No tool was requested to test enforcement on resume.
+
+## AG34. Bypass permissions and the IDE extension's Turbo, 2026-12-18
+
+- **Question.** Can a running `agy acp` session enter or leave a mode that approves every request, as the Antigravity extension for VS Code switches a conversation to Turbo?
+- **Extension.** `google.google-antigravity` 1.14.0 starts `agy --hub --hub-port=<port> --app_data_dir=antigravity` and shows the hub's web UI in a webview; its bundle holds no Turbo switch of its own. Its protobuf definitions name the setting: `AgentPermissionPreset` (`DEFAULT`, `REQUEST_REVIEW`, `VETTED`, `TURBO`, `AUTO`, `NONE`) and `CascadeCommandsAutoExecution` (`OFF`, `AUTO`, `EAGER`, `PROCEED_IN_SANDBOX`) in the language server's settings and cascade config. The extension calls the hub's Connect RPCs at `/exa.language_server_pb.LanguageServerService/<method>` with an `x-codeium-csrf-token` header; the `agy` 1.6.0 binary lists `SendUserCascadeMessage`, `UpdatePermissionSettings`, `SetUserSettings` and `GetPermissionSettings` among them. So Turbo is a language-server setting the hub's UI changes, not an ACP call.
+- **ACP.** `agy acp` 1.6.0 on Linux, a scratch folder, `initialize` (protocol 1) then `session/new`, with and without `--dangerously-skip-permissions`: `modes.availableModes` and the `mode` config option both list only `default`, `accept-edits`, `auto` and `plan`; the other options are `model` and `thought_level`; `initialize` advertises no extension method. `session/set_config_option` with `configId: "mode"` set `auto`, `accept-edits`, `default` and `plan`, each confirmed by `current_mode_update` and `config_option_update`, and refused `turbo`, `yolo` and `bypassPermissions` with -32602 "Unknown mode". `agy acp --help` takes `--dangerously-skip-permissions` ("Auto-approve all tool permission requests") but no `--settings`.
+- **Consequence.** A structured session enters or leaves Bypass permissions only by a new `agy acp` process with or without the flag, resuming the conversation with `session/resume`. Reaching the hub's language server would need a process Volant Code does not run and an undocumented RPC.
+- **Limits.** No prompt was sent; whether the flag still prompts for the system command denylist or `toolPermission: strict` was not tested. The hub's web UI was not driven, so which RPC its Turbo control sends is inferred from the RPC names.
 
 ## Proposal: one structured interface for every provider, 2026-12-02
 

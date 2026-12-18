@@ -179,6 +179,32 @@ describe('session permission modes', () => {
     expect(switched).toHaveBeenCalledTimes(2);
     expect(answer).not.toHaveBeenCalled();
   });
+
+  it('restarts a structured session only for a mode its harness takes by restarting, and switches the others in place', async () => {
+    const restart = vi.fn(async () => null);
+    const switched = vi.fn(async () => {});
+    const t = setupSend(undefined, {
+      permissionModes: () => ['acceptEdits', 'auto', 'bypassPermissions'],
+      recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
+      restartPermissions: restart,
+      harnessView: (): HarnessSessionView => ({ displayId: null, messageResumes: false, held: true, noConsole: null, noMessages: null, limitContinues: null, modes: { run: 'switch', mode: 'structured', switchRefusal: null }, pending: [], waitsOn: null }),
+    });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    adapter.permissionsConfig = { switch: switched, restarts: (_session, mode) => mode === 'bypassPermissions' };
+    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits' });
+    const { key, frames } = t.open(2);
+    const page = { ...scope, key, sessionId: 's2', workItemId: 2 };
+    const request: SwitchPermissions = { scopeGen: 1, opId: 'permission-mode', sessionId: 's2', launch: 'launch-1', mode: 'bypassPermissions' };
+
+    t.service.sessionsChanged();
+    expect(JSON.stringify(frames)).toContain('"restart":false,"restarts":["bypassPermissions"]');
+    expect(await t.service.switchPermissions(page, request)).toMatch(/requires a restart/);
+    expect(await t.service.switchPermissions(page, { ...request, opId: 'restart', restart: true })).toBeNull();
+    expect(restart).toHaveBeenCalledWith('s2', 'bypassPermissions', expect.anything(), expect.any(Function));
+    expect(await t.service.switchPermissions(page, { ...request, opId: 'live', mode: 'auto' })).toBeNull();
+    expect(switched).toHaveBeenCalledTimes(1);
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('auto');
+  });
 });
 
 describe("the conversation service's permission notes", () => {

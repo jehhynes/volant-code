@@ -415,9 +415,14 @@ export function modelChip(
       const ownModes = sessionPermission(shown, modeBusy === shown.id, held?.mode ?? null, (mode) => {
         const current = shown.permissionMode?.current ?? null;
 
-        // A mode the session takes only by restarting waits for Send, replacing a held handoff; one it takes live applies at once.
-        if (shown.permissionMode?.restart === true && !ended) hold(shown, { mode: mode === current ? null : mode, ...(heldFor(shown)?.next?.harness !== own ? { next: null, model: null } : {}) });
-        else if (mode !== current) void changeMode(shown, mode);
+        // The mode that runs drops a held one; a mode the session takes only by restarting waits for Send, replacing a held handoff; one it
+        // takes live drops a held mode and applies at once.
+        if (mode === current) hold(shown, { mode: null });
+        else if ((shown.permissionMode?.restart === true || shown.permissionMode?.restarts?.includes(mode) === true) && !ended) hold(shown, { mode, ...(heldFor(shown)?.next?.harness !== own ? { next: null, model: null } : {}) });
+        else {
+          hold(shown, { mode: null });
+          void changeMode(shown, mode);
+        }
       });
       const permission = [...(ownModes === undefined ? [] : [ownModes]), ...others.flatMap((one) => targetSection(shown, one.id) ?? [])];
 

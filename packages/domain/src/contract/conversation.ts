@@ -255,6 +255,8 @@ export interface ConversationAdapter {
     /** Modes advertised by this launch, when available. */
     modes?(session: Session): readonly string[] | null;
     current?(session: Session): string | null;
+    /** Whether the session takes `mode` only by restarting, for a session that switches its other modes in place. */
+    restarts?(session: Session, mode: string): boolean;
     switch(session: Session, mode: string, check: () => string | null): Promise<void>;
   };
   /** Switches a running session's model, effort or speed, for a harness whose sessions switch in some mode. */
