@@ -49,6 +49,44 @@ describe('standalone interactive sessions', () => {
     expect(h.store.work.ticket(item.ticketId)?.title).toBe('Inbox badge fix');
   });
 
+  it("keeps the work item's title through a handoff: the new session's automatic title and an earlier session's titles do not replace it", () => {
+    const h = new Rig();
+    const first = h.started(start(h, 'claude', null, 'Please find why the inbox badge counts archived threads.'));
+    const item = h.item(1);
+    const title = () => h.store.work.ticket(item.ticketId)?.title;
+
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge fix', origin: 'harness-auto' });
+    expect(title()).toBe('Inbox badge fix');
+    // The flow stops the session before the handoff's new one starts.
+    h.store.sessions.updateSession(first, { state: 'ended', outcome: 'stopped' });
+    h.now += 60_000;
+
+    const next = h.act({ type: 'item-session', workItemId: 1, prompt: 'Read the handoff file', harness: 'codex', carried: { label: 'Claude Code', messages: 2, tokens: 10 } }).find((action) => action.type === 'start-session');
+    const second = h.started(next);
+
+    // The handed-off session's harness titles it from the handoff prompt.
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Continue from handoff file', origin: 'harness-auto' });
+    expect(title()).toBe('Inbox badge fix');
+    // A name the operator gives in the new session's harness still applies.
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Badge counts', origin: 'harness-manual' });
+    expect(title()).toBe('Badge counts');
+    // Reading the ended session again reports its own titles, which no longer name the work item.
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: first, text: 'Inbox badge rename', origin: 'harness-manual' });
+    expect(title()).toBe('Badge counts');
+  });
+
+  it("lets the harness title a session retried after a failed start, which continues no conversation", () => {
+    const h = new Rig();
+    const first = start(h, 'claude', null, 'Look around');
+
+    h.act({ type: 'session-start-failed', sessionId: first.sessionId, message: 'Daemon unavailable' });
+    h.now += 60_000;
+    const second = h.started(only(h.act({ type: 'retry', workItemId: 1 })));
+
+    h.act({ type: 'conversation-title', workItemId: 1, sessionId: second, text: 'Repository tour', origin: 'harness-auto' });
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Repository tour');
+  });
+
   it('sends the first message again after a failed start, even one refused after its thread started, and not after a session ran', () => {
     const h = new Rig();
     const first = start(h, 'codex', null, 'Look around');

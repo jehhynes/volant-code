@@ -1,10 +1,11 @@
 import { conversationTitle, newSession, nextAdhocKey, prompt } from '@volant/domain/transitions/adhoc';
-import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, NewSessionEvent, PromptEvent } from '@volant/domain/transitions/adhoc';
+import type { AdhocChanges, AdhocInsert, ConversationTitleEvent, NewSessionEvent, PromptEvent, TitleRecords } from '@volant/domain/transitions/adhoc';
 import { sessionName } from '@volant/domain/transitions/sessionStart';
 import type { CommandFact } from '@volant/domain/transitions/commandHistory';
 import type { Applied, SourceCommands } from '@volant/domain/transitions/domain';
 import type { WorkQueries } from '../db/work.js';
-import type { Ticket, WorkItem, Harness } from '@volant/domain/model';
+import type { SessionQueries } from '../db/sessions.js';
+import type { Ticket, WorkItem, Harness, Session } from '@volant/domain/model';
 
 /** What the ad-hoc source's transitions read and write. */
 export interface AdhocStore {
@@ -59,11 +60,24 @@ export function applyNewSession(store: AdhocStore, event: NewSessionEvent, proje
   return 'refused' in outcome ? outcome : { made: { workItemId: writeAdhoc(store, outcome.changes) }, fact: null };
 }
 
+/**
+ * Where the event's session stands among the work item's sessions other than children, ordered current last: it continues one that started
+ * before it and had a conversation, which a session that failed to start, and was retried, did not. Null when the event names none.
+ */
+function titleSession(sessions: readonly Session[], sessionId: string | undefined): TitleRecords['session'] {
+  const own = sessions.filter((one) => one.kind !== 'child');
+  const self = own.find((one) => one.id === sessionId);
+
+  if (sessionId === undefined) return null;
+  return { current: self !== undefined && own.at(-1) === self, continues: self !== undefined && own.some((one) => one.startedAt < self.startedAt && one.nativeSessionId !== null) };
+}
+
 /** Loads a standalone session's work item and ticket, and writes the title the event gives them, if any. */
-export function applyConversationTitle(work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateTicket' | 'updateWorkItem'>, event: ConversationTitleEvent): void {
+export function applyConversationTitle(work: Pick<WorkQueries, 'workItem' | 'ticket' | 'updateTicket' | 'updateWorkItem'>, sessions: Pick<SessionQueries, 'sessionsFor'>, event: ConversationTitleEvent): void {
   const item = work.workItem(event.workItemId);
   const ticket = item === null ? null : work.ticket(item.ticketId);
-  const changes = conversationTitle({ item, ticket, sessionName: item === null || ticket === null ? '' : sessionName('task', item, ticket) }, event);
+  const session = titleSession(event.sessionId === undefined ? [] : sessions.sessionsFor(event.workItemId), event.sessionId);
+  const changes = conversationTitle({ item, ticket, sessionName: item === null || ticket === null ? '' : sessionName('task', item, ticket), session }, event);
 
   if (changes !== null) {
     work.updateTicket(changes.ticket.id, { title: changes.ticket.title });

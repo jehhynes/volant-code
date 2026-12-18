@@ -9,8 +9,8 @@ import type { WorkQueries } from '../db/work.js';
  */
 export function conversationTitles(work: Pick<WorkQueries, 'workItem' | 'ticket'>, send: (event: FlowEvent) => FlowResult) {
   return {
-    harnessTitle(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void {
-      send({ type: 'conversation-title', workItemId, text: title, origin });
+    harnessTitle(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void {
+      send({ type: 'conversation-title', workItemId, text: title, origin, sessionId });
     },
     messageAdded(workItemId: number, text: string): void {
       const item = work.workItem(workItemId);

@@ -17,8 +17,8 @@ export const NEW_SESSION_TITLE = 'New session';
 export type PromptEvent = { type: 'adhoc'; project?: string; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
 export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string };
-/** A title for a standalone session's conversation: its harness's, as `origin` says, or its first message's when absent. */
-export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' };
+/** A title for a standalone session's conversation: its harness's, as `origin` says, from session `sessionId`, or its first message's when absent. */
+export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto'; sessionId?: string };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
 
 /** The prompt's first non-empty line, which titles an ad-hoc ticket. */
@@ -160,6 +160,11 @@ export interface TitleRecords {
   ticket: Pick<Ticket, 'id' | 'source' | 'title'> | null;
   /** The name a task session of the work item starts with, which a harness's own title of it repeats. */
   sessionName: string;
+  /**
+   * The event's session: whether it is the work item's current session, and whether it continues an earlier one, as a handoff or a new
+   * session in the work item does. Null for an event that names no session.
+   */
+  session: { current: boolean; continues: boolean } | null;
 }
 
 export interface TitleChanges {
@@ -169,10 +174,12 @@ export interface TitleChanges {
 
 /**
  * Keeps a standalone session's label current with its harness, preferring a manually chosen harness name; its first message titles it only
- * while it has the new session's title. Null when the title stays.
+ * while it has the new session's title. Only the current session's harness titles it, and a session that continues an earlier one, whose
+ * harness titles it from the handoff or its first message, replaces a title only with a name given in its harness. Null when the title stays.
  */
-export function conversationTitle({ item, ticket, sessionName }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
+export function conversationTitle({ item, ticket, sessionName, session }: TitleRecords, event: ConversationTitleEvent): TitleChanges | null {
   if (item === null || ticket === null || builtInSource(ticket.source)?.conversationTitles !== true || item.interactive !== true) return null;
+  if (session !== null && (!session.current || (session.continues && event.origin === 'harness-auto' && ticket.title !== NEW_SESSION_TITLE))) return null;
   const { origin } = event;
   const title = origin === undefined ? summarizeMessage(event.text) : event.text.trim();
   if (title === '' || (title === item.lastHarnessName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return null;

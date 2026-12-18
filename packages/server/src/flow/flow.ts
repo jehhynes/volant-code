@@ -346,7 +346,7 @@ class Flow {
       case 'pick-session':
         return this.applied(applyPickSession(store, { ...writes, refusesMessages: (session) => context.refusesMessages?.(session) ?? null }, event));
       case 'conversation-title':
-        return applyConversationTitle(store.work, event);
+        return applyConversationTitle(store.work, store.sessions, event);
       case 'start':
         return refuseWith(event.choice?.harness === undefined ? applyStartCommand(store, writes, event) : (context.harnessRefusal(event.choice.harness) ?? applyStartCommand(store, writes, event)));
       case 'change-start': {

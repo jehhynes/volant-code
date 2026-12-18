@@ -329,8 +329,8 @@ export interface ConversationPorts {
   input: HeldInput;
   now(): number;
   newId(): string;
-  /** Hears a title the harness's CLI gave the session. */
-  harnessTitle(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
+  /** Hears a title the harness's CLI gave session `sessionId`. */
+  harnessTitle(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void;
   /** What the page shows of a session from its adapter changed: its native requests or its activity. */
   viewChanged(): void;
   /** A permission request of the session ended (design §3.3): the server releases the messages it held and notes the end in the conversation. */

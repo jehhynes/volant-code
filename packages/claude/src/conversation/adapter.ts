@@ -87,7 +87,7 @@ export interface ClaudeConversationDeps {
   /** Asks Claude Code once for the plan usage windows; without it no plan usage is read, as in tests. */
   claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /** Hears a title Claude Code gave the session. */
-  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
+  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void;
   /** A message counted as sent that its structured leg dropped before Claude took it. */
   undelivered?(messageId: string, error: string): void;
   /** What a session's readers saw of a message the server sent, from which the server settles its delivery. */
@@ -604,7 +604,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     title.auto = null;
     if (latest !== null && (latest.title !== title.last?.title || latest.origin !== title.last.origin)) {
       title.last = latest;
-      this.deps.harnessTitle(session.workItemId, latest.title, latest.origin);
+      this.deps.harnessTitle(session.workItemId, latest.title, latest.origin, session.id);
     }
   }
 

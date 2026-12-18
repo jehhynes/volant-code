@@ -193,7 +193,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
     return item === null ? none : { ticketId: item.ticketId, workItemId: item.id, sessionId };
   };
 
-  if ('sessionId' in event) {
+  if ('sessionId' in event && event.sessionId !== undefined) {
     const session = store.sessions.session(event.sessionId);
     return session === null ? none : ofItem(session.workItemId, session.id);
   }

@@ -122,7 +122,7 @@ export interface CodexConversationDeps {
   viewChanged(): void;
   /** An approval ended (design §3.3): the server notes it and releases the messages it held. */
   permissionEnded?(sessionId: string, request: PermissionRequest, end: PermissionEnd): void;
-  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto'): void;
+  harnessTitle?(workItemId: number, title: string, origin: 'harness-manual' | 'harness-auto', sessionId: string): void;
   /** A switch of the session's model, effort or speed went with its message's `turn/start`: the server records it. */
   modelSwitched?(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
 }
@@ -366,7 +366,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /** Follows the session's thread and imports its history and the live items held for it now, as a poll does, so its last reply is stored. */
   /** Hears the thread's name, which names the work item unless it is a child session's. */
   #title(session: Session, name: string): void {
-    if (session.kind !== 'child') this.deps.harnessTitle?.(session.workItemId, name, 'harness-manual');
+    if (session.kind !== 'child') this.deps.harnessTitle?.(session.workItemId, name, 'harness-manual', session.id);
   }
   async catchUp(session: Session): Promise<void> {
     if (!this.pending(session)) return;
