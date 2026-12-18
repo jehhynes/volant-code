@@ -1,11 +1,8 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
-import { MODEL_COMPANIONS, modelFields, programFields } from '@volant/domain/harnesses/harness';
+import { MODEL_COMPANIONS, modelFields, PERMISSION_MODES, programFields } from '@volant/domain/harnesses/harness';
 import { SESSION_MODES } from '@volant/shared/sessionMode';
 import type { SessionMode } from '@volant/shared/sessionMode';
-
-/** Claude Code's `--permission-mode` choices. */
-export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;
 
 /** Claude's settings in settings.json's `harnesses.claude` object. */
 export const CLAUDE_SETTINGS: HarnessSettings = {

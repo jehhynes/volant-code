@@ -9,7 +9,7 @@ import type { Session } from '@volant/domain/model';
 import { HolderError } from '@volant/holder';
 import type { HolderAccess, HolderLookup, SessionEntry } from '@volant/holder';
 import { ANTIGRAVITY_ID, variantOf } from '../models.js';
-import { AGY_MODE } from '../settings.js';
+import { AGY_MODE, agyMode, SKIP_PERMISSIONS } from '../settings.js';
 import { agyOf, NO_HOOK } from '../view.js';
 import type { AgyObserver } from './observer.js';
 import { agyEnvironment, COLS, launchSettings, resumeArgs, ROWS, startArgs, writeLaunch } from './launch.js';
@@ -82,7 +82,6 @@ export class AgyRunner {
     if ('error' in chosen) return chosen;
 
     const structured = action.mode === 'structured';
-    if (!structured && action.permissionMode === 'default') return { error: 'Antigravity requires structured mode for Default permissions.' };
     // ACP uses the same global hook and VOLANT_LAUNCH to read instructions. Only the terminal consumes --settings.
     const settings = writeLaunch(
       this.deps.volantFolder,
@@ -97,7 +96,7 @@ export class AgyRunner {
       `${action.name} ${launchId.slice(0, 8)}`.trim(),
       startArgs(action.prompt, chosen.variant, settings, action.permissionMode),
       action.cwd,
-      { launchId, expected: launchId, structured },
+      { launchId, expected: launchId, structured, bypass: action.permissionMode === 'bypassPermissions' },
     );
 
     if ('error' in spawned) {
@@ -117,7 +116,7 @@ export class AgyRunner {
   async #open(holder: HolderAccess, session: string, launch: string, cwd: string, conversation: string, mode: string, variant: string, prompt: string) {
     try {
       const pipe = await this.deps.observer.attach(holder, session, launch, conversation);
-      await pipe.start(cwd, mode || AGY_MODE, variant);
+      await pipe.start(cwd, agyMode(mode || AGY_MODE), variant);
       if (prompt) await pipe.prompt(prompt);
       return { id: pipe.conversation };
     } catch (error) {
@@ -173,7 +172,6 @@ export class AgyRunner {
     if ('error' in chosen) return chosen;
 
     const structured = agyOf(session, ANTIGRAVITY_ID)?.structured === true;
-    if (!structured && permissionMode === 'default') return { error: 'Antigravity requires structured mode for Default permissions.' };
     const settings = writeLaunch(
       this.deps.volantFolder,
       launchId,
@@ -184,6 +182,7 @@ export class AgyRunner {
       launchId,
       expected: session.launchId ?? null,
       structured,
+      bypass: permissionMode === 'bypassPermissions',
     });
 
     if ('error' in spawned) return spawned.mayRun === true ? { launchId, unconfirmed: spawned.error } : { error: spawned.error };
@@ -197,7 +196,7 @@ export class AgyRunner {
 
   /**
    * Spawns `agy` in a pseudo-terminal under `launchId`, with a report credential issued for it while the session runs under `expected`. `mayRun`:
-   * the spawn failed without the holder refusing it, so the process may run.
+   * the spawn failed without the holder refusing it, so the process may run. `bypass` gives `agy acp` the flag a terminal launch's `args` carry.
    */
   async #spawn(
     sessionId: string,
@@ -206,7 +205,7 @@ export class AgyRunner {
     label: string,
     args: string[],
     cwd: string,
-    { launchId, expected, structured }: { launchId: string; expected: string | null; structured: boolean },
+    { launchId, expected, structured, bypass }: { launchId: string; expected: string | null; structured: boolean; bypass: boolean },
   ): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true; missing?: true }> {
     const found = await this.deps.holder(true);
 
@@ -239,7 +238,7 @@ export class AgyRunner {
         file,
         cwd,
         env,
-        ...(structured ? { io: 'pipe' as const, args: [...launch.args, 'acp'] } : { args: [...launch.args, ...args], cols: COLS, rows: ROWS }),
+        ...(structured ? { io: 'pipe' as const, args: [...launch.args, 'acp', ...(bypass ? [SKIP_PERMISSIONS] : [])] } : { args: [...launch.args, ...args], cols: COLS, rows: ROWS }),
       });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };

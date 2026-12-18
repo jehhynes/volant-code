@@ -40,9 +40,9 @@ function seed(settings: unknown, list: { models: HarnessModel[] } = LIST): { log
 
 describe('seedModel', () => {
   it("writes the marked model once, following its family as its newest, with its listed effort, keeping the file's other keys", () => {
-    const first = seed({ sessions: { concurrency: 3 }, harnesses: { claude: { permissionMode: 'plan' } } });
+    const first = seed({ sessions: { concurrency: 3 }, harnesses: { claude: { permissionMode: 'acceptEdits' } } });
 
-    expect(file()).toEqual({ sessions: { concurrency: 3 }, harnesses: { claude: { permissionMode: 'plan', model: { follow: 'opus' }, effort: 'medium' } } });
+    expect(file()).toEqual({ sessions: { concurrency: 3 }, harnesses: { claude: { permissionMode: 'acceptEdits', model: { follow: 'opus' }, effort: 'medium' } } });
     expect(first).toEqual({ logged: ["info harnesses: set Claude's model to opus-9 · medium; change it in Settings › Models and harnesses."], loads: 1 });
 
     // Set now, so the next list read leaves it alone, though another model is marked.

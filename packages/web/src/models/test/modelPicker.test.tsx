@@ -346,7 +346,7 @@ describe("ModelPicker as a running session's chip", () => {
 
   it('during a turn still switches harness from the rail, but takes no pick in the bar, its warning box ending the models above the bar', () => {
     const pick = vi.fn();
-    const modes: PermissionSection = { harness: 'claude', choices: [{ value: 'plan', label: 'Plan', icon: 'checklist' }, { value: 'manual', label: 'Manual', icon: 'lock' }], chosen: 'plan', bypass: null, pick };
+    const modes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }], chosen: 'auto', bypass: null, pick };
 
     show({ ...chip, permission: modes, frozen: 'These settings can change once this turn ends.' });
     open();
@@ -373,7 +373,7 @@ describe("ModelPicker as a running session's chip", () => {
 
   it("applies a pick in another harness at once, and shows a choice the host holds tinted, with the shield of its harness's held mode", () => {
     const codexModes: PermissionSection = { harness: 'codex', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }], chosen: 'bypassPermissions', bypass: 'Bypass permissions', pick: () => {} };
-    const claudeModes: PermissionSection = { harness: 'claude', choices: [{ value: 'plan', label: 'Plan', icon: 'checklist' }], chosen: 'plan', bypass: null, pick: () => {} };
+    const claudeModes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }], chosen: 'auto', bypass: null, pick: () => {} };
 
     show({ ...chip, permission: [claudeModes, codexModes] });
     open();
@@ -421,10 +421,10 @@ describe("ModelPicker's permission modes", () => {
   const modeButton = () => host.querySelector<HTMLButtonElement>('[data-action="permission-menu"]')!;
   const key = (target: Element, name: string) => act(() => void target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true })));
   let picks: (string | null)[];
-  /** A host's modes, as a start's choice: Inherit Manual first, then each mode, Bypass permissions last. */
+  /** A host's modes, as a start's choice: Inherit Auto first, then each mode, Bypass permissions last. */
   const section = (chosen: string | null, patch: Partial<PermissionSection> = {}): PermissionSection => ({
     harness: 'claude',
-    choices: [{ value: null, label: 'Inherit Manual', icon: 'settings-gear' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }, { value: 'plan', label: 'Plan', icon: 'checklist' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }],
+    choices: [{ value: null, label: 'Inherit Auto', icon: 'settings-gear' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }, { value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }],
     chosen,
     bypass: chosen === 'bypassPermissions' ? 'Bypass permissions' : null,
     pick: (mode) => void picks.push(mode),
@@ -443,10 +443,10 @@ describe("ModelPicker's permission modes", () => {
     expect([modeButton().textContent, modeButton().querySelector('.codicon-edit') !== null, modeButton().getAttribute('aria-expanded')]).toEqual(['Accept edits', true, 'false']);
     click(modeButton());
     expect(host.querySelector('.mp-flyout-title')?.textContent).toBe('Permissions');
-    expect(modeRows()).toEqual([['', 'Inherit Manual', 'false', false], ['acceptEdits', 'Accept edits', 'true', false], ['plan', 'Plan', 'false', false], ['bypassPermissions', 'Bypass permissions', 'false', true]]);
+    expect(modeRows()).toEqual([['', 'Inherit Auto', 'false', false], ['acceptEdits', 'Accept edits', 'true', false], ['auto', 'Auto', 'false', false], ['bypassPermissions', 'Bypass permissions', 'false', true]]);
     // Picking applies it and closes the flyout, the list staying open.
-    click('[data-action="permission-mode"][data-mode="plan"]');
-    expect([picks, flyout(), menu() !== null]).toEqual([['plan'], null, true]);
+    click('[data-action="permission-mode"][data-mode="auto"]');
+    expect([picks, flyout(), menu() !== null]).toEqual([['auto'], null, true]);
   });
 
   it('marks Bypass permissions on the button with the warning colour and its shield, as the closed chip does', () => {
@@ -457,11 +457,11 @@ describe("ModelPicker's permission modes", () => {
   });
 
   it('closes the flyout before the list on Esc, and on a press elsewhere in the list', () => {
-    show({ ...chip, permission: section('plan') });
+    show({ ...chip, permission: section('auto') });
     open();
     click(modeButton());
     // The flyout opens on the chosen mode, and Up and Down stay in it.
-    expect(document.activeElement?.getAttribute('data-mode')).toBe('plan');
+    expect(document.activeElement?.getAttribute('data-mode')).toBe('auto');
     key(document.activeElement!, 'ArrowDown');
     expect(document.activeElement?.getAttribute('data-mode')).toBe('bypassPermissions');
     key(document.activeElement!, 'ArrowDown');
@@ -476,10 +476,10 @@ describe("ModelPicker's permission modes", () => {
   });
 
   it('shows a change on its way as a spinner on the button, and why no mode can be picked in the flyout, its rows taking no pick', () => {
-    show({ ...chip, permission: section('plan', { busy: true }) });
+    show({ ...chip, permission: section('auto', { busy: true }) });
     open();
     expect(modeButton().querySelector('.codicon-loading')).not.toBeNull();
-    show({ ...chip, permission: section('plan', { blocked: 'Codex changes its mode only between turns.' }) });
+    show({ ...chip, permission: section('auto', { blocked: 'Codex changes its mode only between turns.' }) });
     click(modeButton());
     expect(flyout()?.querySelector('.mp-note')?.textContent).toBe('Codex changes its mode only between turns.');
     click('[data-action="permission-mode"][data-mode="acceptEdits"]');

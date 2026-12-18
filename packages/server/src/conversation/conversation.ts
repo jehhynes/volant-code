@@ -314,7 +314,7 @@ export interface ConversationServiceDeps {
   artifactTagged?(cwd: string, real: string): void;
   /** Child sessions' results, which follow their conversations and states (`ChildResults`). */
   results?: Pick<ChildResults, 'check' | 'announced' | 'lost'>;
-  permissionModes?(session: Session, terminal: boolean): readonly string[] | undefined;
+  permissionModes?(session: Session): readonly string[] | undefined;
   recordPermissionMode?(sessionId: string, mode: string): void;
   restartPermissions?(sessionId: string, mode: string, consent: Restart, check: () => string | null): Promise<{ error: string } | null>;
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
@@ -599,7 +599,7 @@ export class ConversationService {
     const settings = adapter?.permissionsConfig;
     const view = this.deps.harnessView(session);
     const restart = !runsIn(view, 'structured');
-    const choices = settings?.modes?.(session) ?? this.deps.permissionModes?.(session, restart);
+    const choices = settings?.modes?.(session) ?? this.deps.permissionModes?.(session);
     if (settings === undefined || choices === undefined) return undefined;
     const refusal = session.state === 'ended' || session.state === 'starting'
       ? 'Switch permissions once the session runs.'

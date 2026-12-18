@@ -1,14 +1,10 @@
 import type { HarnessSettings } from '@volant/shared/routes/settingsRoutes';
 import type { HarnessValues } from '@volant/domain/contract/harness';
-import { modelFields, MODEL_COMPANIONS, programFields } from '@volant/domain/harnesses/harness';
+import { modelFields, MODEL_COMPANIONS, PERMISSION_MODES, programFields } from '@volant/domain/harnesses/harness';
+import type { PermissionModeId } from '@volant/domain/harnesses/harness';
 
-/** The modes a background Codex session can finish in; the others need a person to approve each action. */
-export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const;
-
-export type CodexPermissionMode = (typeof CODEX_PERMISSION_MODES)[number];
-
-export function isCodexPermissionMode(mode: string): mode is CodexPermissionMode {
-  return (CODEX_PERMISSION_MODES as readonly string[]).includes(mode);
+export function isCodexPermissionMode(mode: string): mode is PermissionModeId {
+  return (PERMISSION_MODES as readonly string[]).includes(mode);
 }
 
 /** Codex's sessions default to its sandbox; gh and git work there only with the operator's own Codex and git settings. */
@@ -20,9 +16,9 @@ export const CODEX_SETTINGS: HarnessSettings = {
     ...programFields('Codex'),
     { key: 'model', label: 'Default model', type: 'model', default: '', companions: MODEL_COMPANIONS },
     ...modelFields(),
-    { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
+    { key: 'permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: PERMISSION_MODES },
   ],
-  permissionModes: CODEX_PERMISSION_MODES,
+  permissionModes: PERMISSION_MODES,
   launch: { permissionMode: 'permissionMode', model: 'model' },
 };
 

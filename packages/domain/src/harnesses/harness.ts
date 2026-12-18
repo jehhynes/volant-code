@@ -8,6 +8,14 @@ import { SHOWN_VALUES } from '@volant/shared/models';
 import type { Session, SessionMode } from '../model.js';
 import type { Settings } from '../settings/settings.js';
 
+/**
+ * The permission modes every harness offers, under one ID each, which each harness maps to its own setting (operator decision 2026-12-18):
+ * edits in the workspace without asking and other actions asked first; actions judged safe run and risky ones are asked or reviewed; no prompts.
+ */
+export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions'] as const;
+
+export type PermissionModeId = (typeof PERMISSION_MODES)[number];
+
 /** The key of every harness's path override, `harnesses.<id>.path`, which detection reads; empty, or its bare command, for detection's own lookup. */
 export const PATH_KEY = 'path';
 /** The key of every harness's on switch, `harnesses.<id>.enabled`; only an explicit `false` turns it off. */

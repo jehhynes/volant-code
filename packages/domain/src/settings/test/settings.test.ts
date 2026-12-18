@@ -155,7 +155,7 @@ describe('parseSettings', () => {
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
         // The retired models.generations loads without a warning.
         models: { default: { harness: 'codex' }, generations: 'every' },
-        harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'plan', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
+        harnesses: { claude: { permissionMode: 'acceptEdits', model: 'opus', effort: 'high', mode: 'terminal', path: '/opt/claude/bin/claude', codeMode: true, models: { 'claude-opus-5': 'shown' } }, codex: { path: '/opt/codex/bin/codex', permissionMode: 'acceptEdits', model: 'gpt-6', speed: 'priority', providers: { google: 'hidden' } } },
         triage: { model: 'claude-sonnet-5', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets', projectKey: 'p' }],
         ...PROJECTS,
@@ -171,7 +171,7 @@ describe('parseSettings', () => {
         plugins: [{ id: 'forum', path: '~/plugins/forum', options: {} }, { id: 'desk', path: '~\\plugins\\desk', options: { board: 7 } }],
         sessions: { concurrency: 10, nodePath: 'C:/nodejs/node.exe', artifactsFolder: '.wip/artifacts', autoStart: false },
         models: { default: { harness: 'codex' } },
-        harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'plan' } },
+        harnesses: { claude: { model: 'opus', effort: 'high', speed: '', providers: {}, models: { 'claude-opus-5': 'shown' }, permissionMode: 'acceptEdits', mode: 'terminal', enabled: true, path: '/opt/claude/bin/claude', codeMode: true }, codex: { enabled: true, path: '/opt/codex/bin/codex', model: 'gpt-6', effort: '', speed: 'priority', providers: { google: 'hidden' }, models: {}, permissionMode: 'acceptEdits' } },
         triage: { harness: '', model: 'claude-sonnet-5', effort: '', concurrency: 1, timeoutSeconds: 60 },
         repos: [{ name: 'acme/widgets', folder: 'D:/git/widgets', project: 'p' }],
         sources: {
@@ -419,7 +419,7 @@ describe('parseSettings', () => {
       JSON.stringify({
         extra: 1,
         sessions: { concurrency: 11, dailyLimit: 20, nodePath: '', installHooks: 'yes', autoStart: 'off', other: true },
-        harnesses: { claude: { permissionMode: 'yolo', model: 3, path: 7, codeMode: 'on' }, codex: { permissionMode: 'manual', model: 1, sandbox: 'x' } },
+        harnesses: { claude: { permissionMode: 'yolo', model: 3, path: 7, codeMode: 'on' }, codex: { permissionMode: 'plan', model: 1, sandbox: 'x' } },
         triage: { concurrency: 0, timeoutSeconds: 1.5 },
         ...PROJECTS,
         sources: { github: { projectKey: 'p', enabled: 'true', pollIntervalSeconds: 5 }, zoho: 'on' },
@@ -436,12 +436,12 @@ describe('parseSettings', () => {
         'sessions.autoStart must be true or false.',
         // Each harness's settings, in the order it declares them, follow the shared ones.
         'harnesses.claude.model must be a model ID or {"follow": family}.',
-        'harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
+        'harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions.',
         'harnesses.claude.path must be a string.',
         'harnesses.claude.codeMode must be true or false.',
         'harnesses.codex.sandbox is not a setting.',
         'harnesses.codex.model must be a model ID or {"follow": family}.',
-        'harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
+        'harnesses.codex.permissionMode must be one of acceptEdits, auto, bypassPermissions.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',
         "sources.github.enabled is not a setting; turn a source on and off in the list's header.",

@@ -32,8 +32,8 @@ describe('resumeLaunch', () => {
 
     const own = startOf(h.act({ type: 'start', workItemId: 1 }));
 
-    expect(own).toMatchObject({ model: 'opus', permissionMode: 'plan' });
-    expect(resumed(h, own.sessionId)).toMatchObject({ permissionMode: 'plan' });
+    expect(own).toMatchObject({ model: 'opus', permissionMode: 'acceptEdits' });
+    expect(resumed(h, own.sessionId)).toMatchObject({ permissionMode: 'acceptEdits' });
     expect(h.store.sessions.session(own.sessionId)).toMatchObject({ launched: 'opus' });
     h.store.sessions.updateSession(own.sessionId, { state: 'idle' });
 

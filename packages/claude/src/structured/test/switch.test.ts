@@ -272,10 +272,10 @@ describe("a switch of a Claude session's mode (§10)", () => {
   });
 
   it('passes the operator’s permission mode to the replacement terminal process', async () => {
-    const terminal = await setup({ harnessRecord: heldRecord(false, 'terminal'), permissionMode: 'manual' });
+    const terminal = await setup({ harnessRecord: heldRecord(false, 'terminal'), permissionMode: 'auto' });
 
-    expect(await terminal.run({ to: 'terminal', permissionMode: 'plan' })).toBeNull();
-    expect(terminal.runner.resumeHeld).toHaveBeenCalledWith(expect.anything(), 'plan', expect.any(String), 'L2', expect.any(String), undefined);
+    expect(await terminal.run({ to: 'terminal', permissionMode: 'bypassPermissions' })).toBeNull();
+    expect(terminal.runner.resumeHeld).toHaveBeenCalledWith(expect.anything(), 'bypassPermissions', expect.any(String), 'L2', expect.any(String), undefined);
     expect(terminal.stored()?.launchId).toBe('L2');
   });
 
@@ -404,10 +404,10 @@ describe("a switch a stopped server left in the session's record (§10.2, G-S)",
   it('records a recovered permission change only when the new terminal runs', async () => {
     for (const launch of ['L1', 'L2']) {
       const record = heldRecord(false, 'terminal', { to: 'terminal', from: 'L1', next: 'L2', phase: 'starting', tree: [], permissionMode: 'acceptEdits' });
-      const one = await setup({ harnessRecord: record, permissionMode: 'plan' });
+      const one = await setup({ harnessRecord: record, permissionMode: 'auto' });
       one.host.launch = launch;
       await one.switches.recover([one.stored()!]);
-      expect(one.stored()?.permissionMode).toBe(launch === 'L2' ? 'acceptEdits' : 'plan');
+      expect(one.stored()?.permissionMode).toBe(launch === 'L2' ? 'acceptEdits' : 'auto');
     }
   });
 

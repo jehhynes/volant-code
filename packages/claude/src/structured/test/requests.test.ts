@@ -214,13 +214,13 @@ describe("Deny with the operator's reason (§16 q7)", () => {
 });
 
 describe('structured arguments (§4)', () => {
-  const action = { permissionMode: 'manual', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
+  const action = { permissionMode: 'acceptEdits', name: 'Task 7', model: 'haiku', contract: 'Report to Volant Code.', cwd: 'C:/work/repo', workItemId: 7 };
 
   it('starts with stream-json on both pipes and the stdio permission prompt tool, Code Mode in the settings env block, and no terminal-only prompt', () => {
     const args = structuredStartArgs(action, 'native-1', true);
 
     expect(args.slice(0, 11)).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages', '--permission-prompt-tool', 'stdio', '--session-id']);
-    expect(args).toEqual(expect.arrayContaining(['--permission-mode', 'manual', '-n', 'Task 7', '--model', 'haiku']));
+    expect(args).toEqual(expect.arrayContaining(['--permission-mode', 'acceptEdits', '-n', 'Task 7', '--model', 'haiku']));
     expect(args.at(-1)).toBe(codeModeSettings(true));
     expect(JSON.parse(args.at(-1)!).env.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE).toBe('1');
 

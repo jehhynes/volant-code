@@ -223,10 +223,10 @@ describe('a switch of a structured leg’s model and effort (M192)', () => {
   it('switches permissions without settling a question but keeps a tool approval pending', async () => {
     const one = await switching({ set_permission_mode: () => ({ subtype: 'success' }) });
     const open = vi.spyOn(one.live.reader, 'open').mockReturnValue([{ toolName: 'AskUserQuestion' } as ToolRequest]);
-    await one.input.setPermissionMode(one.stored(), 'manual');
-    expect(one.input.permissionMode(one.stored())).toBe('manual');
+    await one.input.setPermissionMode(one.stored(), 'acceptEdits');
+    expect(one.input.permissionMode(one.stored())).toBe('acceptEdits');
     open.mockReturnValue([{ toolName: 'Bash' } as ToolRequest]);
-    await expect(one.input.setPermissionMode(one.stored(), 'plan')).rejects.toThrow('permission');
+    await expect(one.input.setPermissionMode(one.stored(), 'auto')).rejects.toThrow('permission');
     open.mockRestore();
   });
 

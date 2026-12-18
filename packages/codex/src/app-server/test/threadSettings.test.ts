@@ -10,7 +10,7 @@ describe('thread settings', () => {
     // A thread/start answer as Codex 0.171 gave it; one without settings gives none.
     expect(answeredSettings({ model: 'gpt-6.2-astra', approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: { type: 'readOnly', networkAccess: false }, serviceTier: null, reasoningEffort: 'xhigh' })).toEqual({ model: 'gpt-6.2-astra', effort: 'xhigh', serviceTier: null, approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'read-only', network: false, mode: 'default' });
     expect(answeredSettings({ thread: { id: 't' } })).toBeNull();
-    expect(startSettings('plan', null)).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only' });
+    expect(startSettings('acceptEdits', null)).toMatchObject({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write' });
   });
 
   it('names what differs from the start, and the model against the first one seen when the start set none', () => {

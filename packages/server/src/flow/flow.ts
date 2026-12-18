@@ -318,7 +318,7 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? permissionStartRefusal(writes, harness, event.mode ?? null, event.permissionMode), now));
+        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? permissionStartRefusal(writes, harness, event.permissionMode), now));
         const item = this.made!.workItemId;
 
         if (event.attachPrompt !== undefined) store.work.updateWorkItem(item, { taskPrompt: event.attachPrompt(item) });

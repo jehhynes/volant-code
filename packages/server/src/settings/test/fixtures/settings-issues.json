@@ -1001,25 +1001,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -1063,7 +1063,7 @@
           }
         }
       },
-      "settingsError": "sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. models.default.harness must be one of claude, codex. harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.codeMode must be true or false. harnesses.codex must be an object.",
+      "settingsError": "sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path to node or node.exe with no spaces or shell characters. models.default.harness must be one of claude, codex. harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions. harnesses.claude.codeMode must be true or false. harnesses.codex must be an object.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1091,7 +1091,7 @@
       },
       {
         "path": "harnesses.claude.permissionMode",
-        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "file"
       },
       {
@@ -1114,7 +1114,7 @@
       "harnesses": {
         "codex": {
           "path": "",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "model": 1,
           "sandbox": "x"
         }
@@ -1137,25 +1137,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -1199,7 +1199,7 @@
           }
         }
       },
-      "settingsError": "harnesses.codex.sandbox is not a setting. harnesses.codex.model must be a model ID or {\"follow\": family}. harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "settingsError": "harnesses.codex.sandbox is not a setting. harnesses.codex.model must be a model ID or {\"follow\": family}.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -1213,11 +1213,6 @@
       {
         "path": "harnesses.codex.model",
         "message": "harnesses.codex.model must be a model ID or {\"follow\": family}.",
-        "scope": "file"
-      },
-      {
-        "path": "harnesses.codex.permissionMode",
-        "message": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
         "scope": "file"
       }
     ],
@@ -4716,7 +4711,7 @@
       "harnesses": {
         "claude": {
           "model": "opus",
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "codeMode": true,
           "path": "C:/bin/claude.exe"
         },
@@ -4750,7 +4745,7 @@
         "harnesses": {
           "claude": {
             "model": "opus",
-            "permissionMode": "plan",
+            "permissionMode": "acceptEdits",
             "mode": "terminal",
             "enabled": true,
             "path": "C:/bin/claude.exe",
@@ -5063,7 +5058,7 @@
         "dev:k": {
           "description": "K",
           "template": "Do",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "harness": "codex",
           "projectKey": "p"
         },
@@ -5158,25 +5153,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -5228,6 +5223,24 @@
       "settingsError": null,
       "settingsWarnings": [],
       "playbooks": [
+        {
+          "name": "dev:k",
+          "description": "K",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "harness": "codex",
+          "permissionMode": "acceptEdits",
+          "model": null,
+          "effort": null,
+          "speed": null,
+          "reports": [],
+          "approvalSends": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Do",
+          "project": "p"
+        },
         {
           "name": "dev:r",
           "description": "R",
@@ -5285,12 +5298,8 @@
           "error": "model must be a model ID or {\"follow\": family}."
         },
         {
-          "name": "dev:k",
-          "error": "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
-        },
-        {
           "name": "dev:l",
-          "error": "permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."
+          "error": "permissionMode must be one of acceptEdits, auto, bypassPermissions."
         },
         {
           "name": "dev:m",
@@ -5377,13 +5386,8 @@
         "scope": "playbook"
       },
       {
-        "path": "playbooks.dev:k",
-        "message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-        "scope": "playbook"
-      },
-      {
         "path": "playbooks.dev:l.permissionMode",
-        "message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "playbook"
       },
       {
@@ -5457,7 +5461,7 @@
         "dev:s": {
           "description": "S",
           "template": "Do",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "projectKey": "p"
         }
       },
@@ -5484,25 +5488,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -5553,21 +5557,29 @@
       },
       "settingsError": null,
       "settingsWarnings": [],
-      "playbooks": [],
-      "playbookErrors": [
+      "playbooks": [
         {
           "name": "dev:s",
-          "error": "models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+          "description": "S",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "harness": null,
+          "permissionMode": "acceptEdits",
+          "model": null,
+          "effort": null,
+          "speed": null,
+          "reports": [],
+          "approvalSends": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Do",
+          "project": "p"
         }
-      ]
+      ],
+      "playbookErrors": []
     },
-    "check": [
-      {
-        "path": "playbooks.dev:s",
-        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-        "scope": "playbook"
-      }
-    ],
+    "check": [],
     "disabled": []
   }
 ]

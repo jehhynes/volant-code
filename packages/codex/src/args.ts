@@ -1,24 +1,5 @@
-import type { CodexPermissionMode } from './settings.js';
-
-/**
- * Each mode as config overrides, which both `exec` and `exec resume` take; resume keeps the sandbox but takes the approval
- * policy from the config, so every run passes them. `auto` is `--approve-for-me`, the workspace-write sandbox
- * with escalations reviewed automatically, plus network access.
- */
-export function modeArgs(mode: CodexPermissionMode): string[] {
-  switch (mode) {
-    // A workspace-write sandbox blocks network access, which skills need for gh and the like, and a model does not always ask
-    // to escalate a refused call.
-    case 'auto':
-      return ['-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"', '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true'];
-    case 'plan':
-      return ['-c', 'approval_policy="never"', '-c', 'sandbox_mode="read-only"'];
-    case 'dontAsk':
-      return ['-c', 'approval_policy="never"', '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true'];
-    case 'bypassPermissions':
-      return ['--dangerously-bypass-approvals-and-sandbox'];
-  }
-}
+/** A one-shot `exec` that reads and writes nothing: the read-only sandbox, never asking. */
+export const READ_ONLY_ARGS = ['-c', 'approval_policy="never"', '-c', 'sandbox_mode="read-only"'];
 
 /** A TOML basic string. JSON's escapes are valid TOML, except that TOML also forbids a raw DEL. */
 export function tomlString(text: string): string {

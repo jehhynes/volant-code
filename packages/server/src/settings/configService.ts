@@ -37,14 +37,14 @@ export class ConfigService {
 
   /** Reads settings.json and puts the plugins it names in force. */
   static async open(deps: ConfigServiceDeps & { plugins: PluginRegistry }): Promise<ConfigService> {
-    let read = readSettingsText(deps.configDir);
+    let read = readSettingsText(deps.configDir, deps.harnesses);
 
     // Read until the file is the same after its plugins import, so the plugins and settings agree; the watcher starts later, so it would not
     // tell of a change made meanwhile.
     for (;;) {
       await deps.plugins.use(filePluginEntries(read, deps.harnesses) ?? []);
 
-      const again = readSettingsText(deps.configDir);
+      const again = readSettingsText(deps.configDir, deps.harnesses);
 
       if (!('text' in read && 'text' in again && again.text !== read.text)) {
         break;
@@ -93,7 +93,7 @@ export class ConfigService {
    * as Rename key; the watcher's reload of the same write then changes nothing.
    */
   loadNow(): void {
-    const read = readSettingsText(this.deps.configDir);
+    const read = readSettingsText(this.deps.configDir, this.deps.harnesses);
 
     this.loadedText = 'text' in read ? read.text : this.loadedText;
     this.apply(load(this.deps, read, this.config, this.deps.plugins.current));
@@ -110,7 +110,7 @@ export class ConfigService {
 
         if (before === undefined) {
           // An edit before the first stat is part of its baseline.
-          const now = readSettingsText(this.deps.configDir);
+          const now = readSettingsText(this.deps.configDir, this.deps.harnesses);
 
           if ('text' in now && now.text !== this.loadedText) this.reload();
         } else if (stamp !== before) {
@@ -161,7 +161,7 @@ export class ConfigService {
 
   private async reloadFile(generation: number, rebuilt: boolean): Promise<void> {
     // One read, so the plugins resolved and the settings and playbooks loaded are of the same file, and apply together.
-    const read = readSettingsText(this.deps.configDir);
+    const read = readSettingsText(this.deps.configDir, this.deps.harnesses);
     const paths = filePluginEntries(read, this.deps.harnesses);
     const resolved = paths === null ? this.deps.plugins.current : await this.deps.plugins.resolve(paths, rebuilt);
 
@@ -172,7 +172,7 @@ export class ConfigService {
 
     // The watcher can tell of a change only after the import ends, or not at all, so the file is read again, and a newer text is reloaded
     // here; a read that fails is no evidence of a change.
-    const again = readSettingsText(this.deps.configDir);
+    const again = readSettingsText(this.deps.configDir, this.deps.harnesses);
 
     if ('text' in read && 'text' in again && again.text !== read.text) {
       this.reload();

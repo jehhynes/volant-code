@@ -6,6 +6,7 @@ import type { CredentialPort, LiveState, Reconciled, SessionRunner, SessionTarge
 import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 import { isCodexPermissionMode } from '../settings.js';
+import type { PermissionModeId } from '@volant/domain/harnesses/harness';
 import { AppServer, AppServerError, object } from './appServer.js';
 import type { Json } from './appServer.js';
 import { codexPrompt } from '../args.js';
@@ -319,7 +320,8 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     const instructions = this.deps.currentInstructions?.(session);
     const result = await this.#resume(session, check, launchId);
     this.#answered(session.nativeSessionId, result);
-    if (launchId !== undefined && session.permissionMode != null) {
+    // A session still in a retired mode keeps the settings its thread runs with.
+    if (launchId !== undefined && session.permissionMode != null && isCodexPermissionMode(session.permissionMode)) {
       const actual = answeredSettings(result);
       const expected = startSettings(session.permissionMode, null);
       if (actual?.approvalPolicy !== expected.approvalPolicy || actual.approvalsReviewer !== expected.approvalsReviewer
@@ -335,9 +337,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     if (session.nativeSessionId === null || !isCodexPermissionMode(mode)) throw new Error('Codex cannot use this permission mode.');
     const { approvalPolicy, approvalsReviewer } = permissionOptions(mode);
     const artifacts = this.deps.artifactsDir?.(session.cwd, session.workItemId) ?? null;
-    const sandboxPolicy = mode === 'plan' ? { type: 'readOnly' }
-      : mode === 'bypassPermissions' ? { type: 'dangerFullAccess' }
-      : { type: 'workspaceWrite', networkAccess: true, writableRoots: artifacts === null ? [] : [artifacts] };
+    const sandboxPolicy = mode === 'bypassPermissions' ? { type: 'dangerFullAccess' } : { type: 'workspaceWrite', networkAccess: true, writableRoots: artifacts === null ? [] : [artifacts] };
     const id = session.nativeSessionId;
     this.#permissionUpdates.set(id, mode);
     try {
@@ -469,12 +469,12 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     const answered = session.nativeSessionId === null ? undefined : this.#started.get(session.nativeSessionId);
     if (answered !== undefined) {
       const mode = this.#permissionUpdates.get(session.nativeSessionId!) ?? session.permissionMode;
-      if (mode == null) return answered;
+      if (mode == null || !isCodexPermissionMode(mode)) return answered;
       const { approvalPolicy, approvalsReviewer, sandbox } = startSettings(mode, null);
       return { ...answered, approvalPolicy, approvalsReviewer, sandbox, network: sandbox === 'workspace-write' ? true : null };
     }
     const options = this.deps.resumeOptions?.(session);
-    return options === undefined ? null : startSettings(options.permissionMode, null);
+    return options === undefined || !isCodexPermissionMode(options.permissionMode) ? null : startSettings(options.permissionMode, null);
   }
 
   /** Keeps the first settings the daemon answered for a thread; a later answer can already hold a change made outside Volant Code. */
@@ -718,13 +718,15 @@ export function threadState(status: Json): { state: LiveState; detail: string | 
   return { state: 'running', detail: null };
 }
 
-export function permissionOptions(mode: string): Json {
-  return {
-    approvalPolicy: mode === 'auto' ? 'on-request' : 'never',
-    approvalsReviewer: mode === 'auto' ? 'auto_review' : 'user',
-    sandbox: mode === 'plan' ? 'read-only' : mode === 'bypassPermissions' ? 'danger-full-access' : 'workspace-write',
-    ...(mode === 'auto' || mode === 'dontAsk' ? { config: { 'sandbox_workspace_write.network_access': true } } : {}),
-  };
+/**
+ * A mode's thread settings. Accept edits is Codex's own ask-for-approval setting: edits in the workspace and commands inside the sandbox run, and
+ * anything that leaves the sandbox asks the operator; Auto sends those asks to Codex's automatic review; Bypass permissions is full access. The
+ * workspace-write sandbox has network access, which skills need for gh and the like, as a model does not always ask to escalate a refused call.
+ */
+export function permissionOptions(mode: PermissionModeId): Json {
+  if (mode === 'bypassPermissions') return { approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access' };
+
+  return { approvalPolicy: 'on-request', approvalsReviewer: mode === 'auto' ? 'auto_review' : 'user', sandbox: 'workspace-write', config: { 'sandbox_workspace_write.network_access': true } };
 }
 
 /** Text file mentions remain readable paths; local image mentions are explicit app-server image inputs. */

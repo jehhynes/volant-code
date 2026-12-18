@@ -158,7 +158,7 @@ describe('Codex app-server runner', () => {
     const log = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
     const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', artifactsDir: (cwd, workItemId) => join(cwd, '.wip', 'artifacts', `w${workItemId}`), saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1, log });
-    const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'plan', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
+    const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'acceptEdits', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
     return { ...p, runner, session, state, limitFound, action, log };
   }
 
@@ -166,7 +166,7 @@ describe('Codex app-server runner', () => {
     const p = setup();
     expect(await p.runner.start({ ...p.action, model: 'test-model', prompt: '/skill 12' })).toEqual({ nativeSessionId: 'thread-1', shortId: 'thread-1' });
     expect(p.session.nativeSessionId).toBe('thread-1');
-    expect(p.sent.find(m => m['method'] === 'thread/start')?.['params']).toMatchObject({ cwd: p.action.cwd, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only', model: 'test-model', developerInstructions: 'contract and rules' });
+    expect(p.sent.find(m => m['method'] === 'thread/start')?.['params']).toMatchObject({ cwd: p.action.cwd, approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write', model: 'test-model', developerInstructions: 'contract and rules' });
     expect(p.sent.find(m => m['method'] === 'turn/start')?.['params']).toEqual({ threadId: 'thread-1', clientUserMessageId: 'vc-start-s1', input: [{ type: 'text', text: '$skill 12' }] });
    
   });
@@ -174,12 +174,13 @@ describe('Codex app-server runner', () => {
   it('changes only the chosen thread permissions and restores them on explicit resume', async () => {
     const p = setup();
     await p.runner.start({ ...p.action, prompt: '' });
-    await p.runner.setPermissionMode(p.session, 'dontAsk');
-    await p.runner.resumeThread({ ...p.session, permissionMode: 'plan' }, undefined, 'next-launch');
+    await p.runner.setPermissionMode(p.session, 'auto');
+    await p.runner.resumeThread({ ...p.session, permissionMode: 'bypassPermissions' }, undefined, 'next-launch');
+    await expect(p.runner.setPermissionMode(p.session, 'dontAsk')).rejects.toThrow('Codex cannot use this permission mode.');
     const changes = p.sent.filter((m) => m['method'] === 'thread/settings/update').map((m) => m['params']);
     expect(changes).toEqual([
-      { threadId: 'thread-1', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'workspaceWrite', networkAccess: true, writableRoots: [join(p.session.cwd, '.wip', 'artifacts', 'w1')] } },
-      { threadId: 'thread-1', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'readOnly' } },
+      { threadId: 'thread-1', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandboxPolicy: { type: 'workspaceWrite', networkAccess: true, writableRoots: [join(p.session.cwd, '.wip', 'artifacts', 'w1')] } },
+      { threadId: 'thread-1', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'dangerFullAccess' } },
     ]);
     expect(p.sent.filter((m) => m['method'] === 'turn/start')).toHaveLength(0);
   });
@@ -198,9 +199,9 @@ describe('Codex app-server runner', () => {
     expect(plain['config']).not.toHaveProperty('model_reasoning_effort');
   });
 
-  it('leaves a promptless thread idle and refuses unsupported modes', async () => {
+  it('leaves a promptless thread idle and refuses retired modes', async () => {
     const p = setup();
-    expect(await p.runner.start({ ...p.action, permissionMode: 'manual' })).toEqual({ error: 'Codex cannot use permission mode manual.' });
+    expect(await p.runner.start({ ...p.action, permissionMode: 'dontAsk' })).toEqual({ error: 'Codex cannot use permission mode dontAsk.' });
     expect(await p.runner.start({ ...p.action, prompt: '' })).toEqual({ nativeSessionId: 'thread-1', shortId: 'thread-1' });
     expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
   });
@@ -323,9 +324,10 @@ describe('Codex app-server runner', () => {
   });
 
   it('maps permission modes and thread waits without guessing liveness from elapsed time', () => {
-    expect(permissionOptions('auto')).toMatchObject({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write' });
-    expect(permissionOptions('bypassPermissions')).toMatchObject({ sandbox: 'danger-full-access', approvalPolicy: 'never' });
-    expect(permissionOptions('dontAsk')).toMatchObject({ sandbox: 'workspace-write', approvalPolicy: 'never' });
+    const network = { 'sandbox_workspace_write.network_access': true };
+    expect(permissionOptions('acceptEdits')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write', config: network });
+    expect(permissionOptions('auto')).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', config: network });
+    expect(permissionOptions('bypassPermissions')).toEqual({ approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'danger-full-access' });
     expect(threadState({type:'systemError'})).toEqual({state:'failed',detail:'Codex reported a system error.'});
     expect(threadState({type:'active',activeFlags:['waitingOnApproval']})).toEqual({state:'waiting',detail:PERMISSION_PROMPT});
     expect(threadState({type:'active',activeFlags:['waitingOnUserInput']})).toEqual({state:'waiting',detail:null});
@@ -501,8 +503,8 @@ describe('Codex app-server runner', () => {
     // Joined, so the next follow reads the thread instead of resuming it again.
     await p.runner.follow(p.session);
     expect(p.sent.filter(m=>m['method']==='thread/resume')).toHaveLength(1);
-    // Unchanged instructions are not given again, and an unknown mode leaves the daemon's options alone.
-    p.runner.deps.resumeOptions=()=>({permissionMode:'manual'});
+    // Unchanged instructions are not given again, and a retired mode leaves the daemon's options alone.
+    p.runner.deps.resumeOptions=()=>({permissionMode:'dontAsk'});
     await p.runner.configure(p.session);
     expect(p.sent.filter(m=>m['method']==='thread/resume').at(-1)!['params']).toEqual({threadId:'thread-1',excludeTurns:true});
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(1);
@@ -519,13 +521,13 @@ describe('Codex app-server runner', () => {
   it('lets a writable thread write its artifact folder, even outside its working folder, and makes the folder on a resume too', async () => {
     const p=setup();const outside=mkdtempSync(join(tmpdir(), 'vc-artifacts-'));cleanup.push(() => rmSync(outside, { force: true, recursive: true }));
     p.runner.deps.artifactsDir=(_cwd, id)=>join(outside, `w${id}`);
-    await p.runner.start({ ...p.action, permissionMode: 'dontAsk' });
+    await p.runner.start({ ...p.action, permissionMode: 'auto' });
     const start=object(object(p.sent.find(m=>m['method']==='thread/start')!['params'])['config']);
     expect(start).toMatchObject({'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR':join(outside,'w1'),'sandbox_workspace_write.writable_roots':[join(outside,'w1')]});
     expect(readFileSync(join(outside,'w1','.gitignore'),'utf8')).toBe('*\n');
-    // A read-only thread gets no writable root; a resume after the folder was set elsewhere makes that one.
+    // A full-access thread gets no writable root; a resume after the folder was set elsewhere makes that one.
     rmSync(join(outside,'w1'),{recursive:true});p.session.state='ended';
-    p.runner.deps.resumeOptions=()=>({permissionMode:'plan'});p.runner.deps.currentInstructions=()=>'contract and rules';
+    p.runner.deps.resumeOptions=()=>({permissionMode:'bypassPermissions'});p.runner.deps.currentInstructions=()=>'contract and rules';
     await p.runner.configure(p.session);
     const resume=object(object(p.sent.filter(m=>m['method']==='thread/resume').at(-1)!['params'])['config']);
     expect(resume).not.toHaveProperty(['sandbox_workspace_write.writable_roots']);

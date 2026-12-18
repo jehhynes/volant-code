@@ -193,7 +193,7 @@ describe('Code Mode command', () => {
 
   it('resumes with no prompt and no model, keeping the permission mode and settings, and appends the contract and the rules as a start does, so a resumed process has them once', () => {
     // Without --model, `claude -p --resume` ran on the session's own model (live check, Claude Code 2.1.345, 2026-12-10); the interactive resume is assumed to match.
-    expect(codeModeResumeArgs(NATIVE, 'manual', 'C', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'manual', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', SETTINGS]);
+    expect(codeModeResumeArgs(NATIVE, 'auto', 'C', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--disallowedTools', 'AskUserQuestion', '--settings', SETTINGS]);
   });
 
   it("resumes a session that ran without Code Mode without Code Mode's settings, still without AskUserQuestion", () => {

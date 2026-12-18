@@ -533,13 +533,13 @@ describe('in-queue times', () => {
 
 describe('agents', () => {
   it("runs a Codex playbook's sessions in Codex, with Codex's defaults and contract, and its stops name Codex", () => {
-    const h = new Rig({ settings: settings({ harnesses: { codex: { permissionMode: 'dontAsk', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', harness: 'codex', template: '/plan-feature {{ticket.sourceKey}}' } }) });
+    const h = new Rig({ settings: settings({ harnesses: { codex: { permissionMode: 'auto', model: 'gpt-6' } } }), playbooks: playbooks(['triage:github'], { 'dev:codex': { description: 'Build it in Codex', harness: 'codex', template: '/plan-feature {{ticket.sourceKey}}' } }) });
     const [triage] = h.poll(issue('1'));
 
     h.triaged(triage, 'dev:codex');
     const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-    expect(start).toMatchObject({ harness: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/plan-feature 1' });
+    expect(start).toMatchObject({ harness: 'codex', permissionMode: 'auto', model: 'gpt-6', prompt: '/plan-feature 1' });
     // As a Claude session's: Codex asks in a card too, so it has no question report.
     expect(start.contract).toBe(CONTRACT('s1', ['stage', 'link']));
     expect(h.store.sessions.session('s1')).toMatchObject({ harness: 'codex' });
@@ -558,7 +558,7 @@ describe('agents', () => {
     const [triage] = h.poll(issue('2'));
 
     h.triaged(triage, 'dev:question');
-    expect(only(h.act({ type: 'start', workItemId: 2 }), 'start-session')).toMatchObject({ harness: 'codex', permissionMode: 'plan', model: 'opus' });
+    expect(only(h.act({ type: 'start', workItemId: 2 }), 'start-session')).toMatchObject({ harness: 'codex', permissionMode: 'acceptEdits', model: 'opus' });
   });
 
   it("runs a Codex playbook's setup session in Codex too, and a Claude playbook stays in Claude when the default is Codex", () => {

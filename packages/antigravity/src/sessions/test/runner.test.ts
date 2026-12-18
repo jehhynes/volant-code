@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const entry = (patch: Partial<SessionEntry> = {}): SessionEntry => ({ session: 's1', label: '', owner: null, pid: 9, cwd: 'C:/work', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, starting: false, ...patch });
-const action = (patch: Partial<StartAction> = {}): StartAction => ({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/work', prompt: 'Fix it', contract: 'Report.', name: 'Task', permissionMode: 'accept-edits', model: 'gemini-4-hydrogen', effort: 'low', speed: null, mode: 'terminal', launchId: 'L1', ...patch });
+const action = (patch: Partial<StartAction> = {}): StartAction => ({ sessionId: 's1', workItemId: 1, harness: 'antigravity', cwd: 'C:/work', prompt: 'Fix it', contract: 'Report.', name: 'Task', permissionMode: 'acceptEdits', model: 'gemini-4-hydrogen', effort: 'low', speed: null, mode: 'terminal', launchId: 'L1', ...patch });
 
 /** A runner over a temp Volant Code folder and a fake holder; `hooked` appends the launch's first hook when the spawn happens. */
 function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: HolderAccess['spawn']; variants?: Set<string> | null; screen?: string; refuseIssue?: boolean } = {}) {
@@ -71,13 +71,13 @@ function runner(options: { entries?: SessionEntry[]; hooked?: boolean; spawn?: H
 }
 
 describe('AgyRunner.start', () => {
-  it('refuses terminal Default and cleans up a pipe that cannot connect', async () => {
-    const t = runner();
-    expect(await t.subject.start(action({ permissionMode: 'default' }))).toMatchObject({ error: expect.stringContaining('structured') });
-    expect(t.spawned).toHaveLength(0);
+  it('starts Bypass permissions with agy’s skip flag, in a terminal and in agy acp, and cleans up a pipe that cannot connect', async () => {
+    const t = runner({ hooked: true });
+    await t.subject.start(action({ permissionMode: 'bypassPermissions' }));
+    expect(t.spawned[0]!.args).toEqual(['-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--dangerously-skip-permissions', '--settings', launchFiles(t.folder, 'L1').settings]);
     vi.spyOn(t.observer, 'attach').mockRejectedValue(new Error('Disconnected'));
-    expect(await t.subject.start(action({ mode: 'structured' }))).toMatchObject({ error: expect.stringContaining('Disconnected') });
-    expect(t.spawned[0]).toMatchObject({ args: ['acp'], io: 'pipe', env: { VOLANT_LAUNCH: 'L1' } });
+    expect(await t.subject.start(action({ mode: 'structured', permissionMode: 'bypassPermissions' }))).toMatchObject({ error: expect.stringContaining('Disconnected') });
+    expect(t.spawned[1]).toMatchObject({ args: ['acp', '--dangerously-skip-permissions'], io: 'pipe', env: { VOLANT_LAUNCH: 'L1' } });
     expect(readFileSync(launchFiles(t.folder, 'L1').instructions, 'utf8')).toBe('Report. Rules.');
     expect(t.killed).toEqual([['s1', 'L1']]);
   });

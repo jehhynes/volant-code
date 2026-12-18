@@ -66,6 +66,10 @@ describe('claudeHarness', () => {
 });
 
 describe('a new Claude session', () => {
+  it('offers the three shared permission modes, which Claude Code takes under the same names, Auto by default', () => {
+    expect([CLAUDE_SETTINGS.permissionModes, CLAUDE_SETTINGS.fields.find((field) => field.key === 'permissionMode')?.default]).toEqual([['acceptEdits', 'auto', 'bypassPermissions'], 'auto']);
+  });
+
   it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
     const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
     const harness = claudeHarness({ conversation: { projectsDir: '', claudeConfig: '' }, exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'volant-no-such-dir', 'settings.json'), held, stops, signals, markers, reports, runners: runners() });

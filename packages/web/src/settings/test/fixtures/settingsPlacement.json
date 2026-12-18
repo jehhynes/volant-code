@@ -115,7 +115,7 @@
       {"path": "harnesses.claude.model", "message": "harnesses.claude.model must be a string.", "scope": "file"},
       {
         "path": "harnesses.claude.permissionMode",
-        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "file"
       },
       {"path": "harnesses.claude.path", "message": "harnesses.claude.path must be a path.", "scope": "file"},
@@ -132,7 +132,7 @@
       {"message": "models.default.harness must be one of claude, codex.", "field": "models.default.harness", "page": "harnesses"},
       {"message": "harnesses.claude.model must be a string.", "field": "harnesses.claude.model", "page": "harnesses"},
       {
-        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "message": "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "field": "harnesses.claude.permissionMode",
         "page": "harnesses"
       },
@@ -150,7 +150,7 @@
       {"path": "harnesses.codex.model", "message": "harnesses.codex.model must be a string.", "scope": "file"},
       {
         "path": "harnesses.codex.permissionMode",
-        "message": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "harnesses.codex.permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "file"
       }
     ],
@@ -159,7 +159,7 @@
       {"message": "harnesses.codex.path must be a path.", "field": "harnesses.codex.path", "page": "harnesses"},
       {"message": "harnesses.codex.model must be a string.", "field": "harnesses.codex.model", "page": "harnesses"},
       {
-        "message": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "harnesses.codex.permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "field": "harnesses.codex.permissionMode",
         "page": "harnesses"
       }
@@ -643,7 +643,7 @@
       "sessions": {"concurrency": 3},
       "models": {"default": {"harness": "codex"}},
       "harnesses": {
-                     "claude": {"model": "opus", "permissionMode": "plan", "path": "C:/bin/claude.exe", "codeMode": true},
+                     "claude": {"model": "opus", "permissionMode": "acceptEdits", "path": "C:/bin/claude.exe", "codeMode": true},
                      "codex": {"model": "gpt-5", "permissionMode": "bypassPermissions", "path": "codex"}
                    },
       "triage": {"model": "haiku", "concurrency": 1, "timeoutSeconds": 60},
@@ -742,12 +742,12 @@
       {"path": "playbooks.dev:j.model", "message": "playbooks.dev:j: model must be a string.", "scope": "playbook"},
       {
         "path": "playbooks.dev:k",
-        "message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "playbook"
       },
       {
         "path": "playbooks.dev:l.permissionMode",
-        "message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+        "message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "playbook"
       },
       {"path": "playbooks.dev:m.rates", "message": "playbooks.dev:m: rates must be true or false.", "scope": "playbook"},
@@ -772,8 +772,8 @@
       {"message": "playbooks.dev:h: returnOf must list other playbook names, not dev:h.", "playbook": "dev:h"},
       {"message": "playbooks.dev:i: focus must be one of ticket, pr.", "playbook": "dev:i"},
       {"message": "playbooks.dev:j: model must be a string.", "playbook": "dev:j"},
-      {"message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.", "playbook": "dev:k"},
-      {"message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.", "playbook": "dev:l"},
+      {"message": "playbooks.dev:k: A Codex playbook's permissionMode must be one of acceptEdits, auto, bypassPermissions.", "playbook": "dev:k"},
+      {"message": "playbooks.dev:l: permissionMode must be one of acceptEdits, auto, bypassPermissions.", "playbook": "dev:l"},
       {"message": "playbooks.dev:m: rates must be true or false.", "playbook": "dev:m"},
       {"message": "playbooks.dev:m: Unknown template variable: ticket.title.", "playbook": "dev:m"},
       {"message": "playbooks.dev:n: autoStart must be true or false.", "playbook": "dev:n"},
@@ -796,11 +796,11 @@
       "dev:h": {"loose": [], "message": null, "fields": [["returnOf", ["List other playbook names, not dev:h."]]]},
       "dev:i": {"loose": [], "message": null, "fields": [["focus", ["Use one of ticket, pr."]]]},
       "dev:j": {"loose": ["model must be a string."], "message": "Fix this entry in settings.json in an editor, or delete it.", "fields": []},
-      "dev:k": {"loose": ["A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."], "message": null, "fields": []},
+      "dev:k": {"loose": ["A Codex playbook's permissionMode must be one of acceptEdits, auto, bypassPermissions."], "message": null, "fields": []},
       "dev:l": {
         "loose": [],
         "message": null,
-        "fields": [["permissionMode", ["Use one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."]]]
+        "fields": [["permissionMode", ["Use one of acceptEdits, auto, bypassPermissions."]]]
       },
       "dev:m": {
         "loose": ["rates must be true or false.", "Unknown template variable: ticket.title."],
@@ -826,8 +826,8 @@
         ["dev:h", ["returnOf must list other playbook names, not dev:h."]],
         ["dev:i", ["focus must be one of ticket, pr."]],
         ["dev:j", ["model must be a string."]],
-        ["dev:k", ["A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."]],
-        ["dev:l", ["permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."]],
+        ["dev:k", ["A Codex playbook's permissionMode must be one of acceptEdits, auto, bypassPermissions."]],
+        ["dev:l", ["permissionMode must be one of acceptEdits, auto, bypassPermissions."]],
         ["dev:m", ["rates must be true or false.", "Unknown template variable: ticket.title."]],
         ["dev:n", ["autoStart must be true or false."]],
         ["dev:o", ["reports applies only to a task playbook."]],
@@ -847,23 +847,23 @@
     "issues": [
       {
         "path": "playbooks.dev:s",
-        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "scope": "playbook"
       }
     ],
     "placed": [
       {
-        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+        "message": "playbooks.dev:s: models.default.harness runs this playbook in Codex, whose permissionMode must be one of acceptEdits, auto, bypassPermissions.",
         "playbook": "dev:s"
       }
     ],
     "playbooks": {
       "dev:s": {
-        "loose": ["models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."],
+        "loose": ["models.default.harness runs this playbook in Codex, whose permissionMode must be one of acceptEdits, auto, bypassPermissions."],
         "message": null,
         "fields": []
       },
-      "namespace:dev": [["dev:s", ["models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."]]]
+      "namespace:dev": [["dev:s", ["models.default.harness runs this playbook in Codex, whose permissionMode must be one of acceptEdits, auto, bypassPermissions."]]]
     }
   }
 ]

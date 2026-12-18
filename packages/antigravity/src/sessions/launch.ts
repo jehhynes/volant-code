@@ -4,7 +4,7 @@ import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import { executableDirOnPath } from '@volant/core/exec';
 import { hostPlatform } from '@volant/domain/git/pathCase';
-import { AGY_MODE } from '../settings.js';
+import { AGY_MODE, agyMode, SKIP_PERMISSIONS } from '../settings.js';
 import { FOLDER_VARIABLE, LAUNCH_VARIABLE, launchFiles } from '../hooks/script.js';
 import { reportRule } from './reportRule.js';
 
@@ -54,14 +54,19 @@ export function launchSettings(cwd: string, nodePath: string, volantFolder: stri
   };
 }
 
+/** A permission mode as `agy`'s flags: its `--mode`, and for Bypass permissions the flag that approves every request. */
+export function modeArgs(mode: string): string[] {
+  return ['--mode', agyMode(mode || AGY_MODE), ...(mode === 'bypassPermissions' ? [SKIP_PERMISSIONS] : [])];
+}
+
 /** A fresh start: the first prompt run interactively, the variant alone (never `--effort`, AG21), the permission mode, and the launch's settings file. */
 export function startArgs(prompt: string, variant: string, settingsPath: string, mode: string = AGY_MODE): string[] {
-  return [...(prompt === '' ? [] : ['-i', prompt]), '--model', variant, '--mode', mode || AGY_MODE, '--settings', settingsPath];
+  return [...(prompt === '' ? [] : ['-i', prompt]), '--model', variant, ...modeArgs(mode), '--settings', settingsPath];
 }
 
 /** A resume of the conversation on the session's variant, which `agy` applies (AG25), with its permission mode, which a resume does not keep (AG12). */
 export function resumeArgs(conversation: string, variant: string, settingsPath: string, mode: string = AGY_MODE): string[] {
-  return ['--conversation', conversation, '--model', variant, '--mode', mode || AGY_MODE, '--settings', settingsPath];
+  return ['--conversation', conversation, '--model', variant, ...modeArgs(mode), '--settings', settingsPath];
 }
 
 /**

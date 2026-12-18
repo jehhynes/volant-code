@@ -287,18 +287,23 @@ describe('loadConfig', () => {
     expect(config.settingsError).toBeNull();
   });
 
-  it("leaves out a playbook that models.default.harness runs in Codex in a mode Codex cannot finish in, and reports it on a check", () => {
-    const settings = inProject({ models: { default: { harness: 'codex' } }, playbooks: { 'dev:develop': TASK, 'dev:edits': { ...TASK, permissionMode: 'acceptEdits' }, 'dev:claude': { ...TASK, harness: 'claude', permissionMode: 'acceptEdits' } } });
+  it('loads retired permission modes as their replacements, writes them back, and warns once', () => {
+    const settings = inProject({ harnesses: { codex: { permissionMode: 'dontAsk' } }, playbooks: { 'dev:develop': TASK, 'dev:plan': { ...TASK, harness: 'claude', permissionMode: 'plan' } } });
 
     write(settingsFile(), JSON.stringify(settings));
 
     const config = loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS);
-    const error = 'models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.';
 
-    expect([...config.playbooks.keys()]).toEqual(['dev:claude', 'dev:develop']);
-    expect(config.playbookErrors).toEqual([{ name: 'dev:edits', error }]);
-    expect(checkSettings(settings, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS)).toEqual([`playbooks.dev:edits: ${error}`]);
-    expect(checkSettings({ ...settings, models: { default: { harness: 'claude' } } }, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS)).toEqual([]);
+    expect(config.settingsError).toBeNull();
+    expect(config.settings.harnesses['codex']).toMatchObject({ permissionMode: 'auto' });
+    expect(config.playbooks.get('dev:plan')).toMatchObject({ permissionMode: 'acceptEdits' });
+    expect(config.settingsWarnings).toEqual([
+      'Plan, Manual, Default and Do not ask are no longer permission modes, so settings.json now names Accept edits or Auto in their place: harnesses.codex.permissionMode dontAsk → auto; playbooks.dev:plan.permissionMode plan → acceptEdits.',
+    ]);
+    expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ ...settings, harnesses: { codex: { permissionMode: 'auto' } }, playbooks: { ...settings.playbooks, 'dev:plan': { ...settings.playbooks['dev:plan'], permissionMode: 'acceptEdits' } } });
+    expect(loadConfig(configDir(), BUILT_IN_HARNESSES, undefined, undefined, TEST_PLUGINS).settingsWarnings).toEqual([]);
+    // A draft that names a retired mode is refused, so Settings never saves one.
+    expect(checkSettings(settings, BUILT_IN_HARNESSES, new Set(), undefined, TEST_PLUGINS)).toEqual(['harnesses.codex.permissionMode must be one of acceptEdits, auto, bypassPermissions.']);
   });
 
   it('keeps the previous settings and playbooks when the file is invalid, and has none without a file', () => {

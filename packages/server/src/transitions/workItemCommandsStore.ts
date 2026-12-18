@@ -223,7 +223,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
   const permissionMode = event.permissionMode;
   // A handoff to another harness stops a working session first, so it takes only a Ready harness.
   const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue')
-    ?? permissionStartRefusal(context, harness, mode ?? item?.mode ?? null, permissionMode)
+    ?? permissionStartRefusal(context, harness, permissionMode)
     ?? freshRefusal(store, context, item!, harness, preference(model, effort, speed));
 
   if (refused !== null) {

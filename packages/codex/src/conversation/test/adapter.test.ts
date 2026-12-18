@@ -543,18 +543,22 @@ describe("Codex's conversation adapter", () => {
   it('ignores a previous launch and settings that predate a confirmed permission change', async () => {
     const c = setup();
     await c.adapter.catchUp(thread());
-    const report = (type: string) => c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type } } } });
+    const report = (type: string, approvalPolicy = 'never', approvalsReviewer = 'user') => c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { approvalPolicy, approvalsReviewer, sandboxPolicy: { type, networkAccess: true } } } });
     const permissions = c.adapter.permissionsConfig;
-    report('readOnly');
-    expect(permissions.current!(thread())).toBe('plan');
+    report('workspaceWrite', 'on-request');
+    expect(permissions.current!(thread())).toBe('acceptEdits');
     expect(permissions.current!({ ...thread(), launchId: 'other' })).toBeNull();
     await permissions.switch(thread(), 'bypassPermissions', () => null);
     expect(permissions.current!(thread())).toBeNull();
     report('dangerFullAccess');
     expect(permissions.current!(thread())).toBe('bypassPermissions');
-    c.runner.setPermissionMode.mockImplementationOnce(async () => { report('readOnly'); });
-    await permissions.switch(thread(), 'plan', () => null);
-    expect(permissions.current!(thread())).toBe('plan');
+    c.runner.setPermissionMode.mockImplementationOnce(async () => { report('workspaceWrite', 'on-request', 'auto_review'); });
+    await permissions.switch(thread(), 'auto', () => null);
+    expect(permissions.current!(thread())).toBe('auto');
+    // A thread a retired mode started shows that mode; settings no mode gives, as /permissions makes, are Custom.
+    report('workspaceWrite');
+    expect(permissions.current!({ ...thread(), permissionMode: 'dontAsk' })).toBe('dontAsk');
+    expect(permissions.current!(thread())).toBe('Custom');
   });
 
   it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Volant Code and its return", async () => {

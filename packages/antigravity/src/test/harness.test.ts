@@ -165,7 +165,7 @@ describe('Antigravity as a harness', () => {
         prompt: 'p',
         contract: 'c',
         name: 'n',
-        permissionMode: 'accept-edits',
+        permissionMode: 'acceptEdits',
         model: 'gemini-4-hydrogen',
         effort: 'high',
         speed: null,

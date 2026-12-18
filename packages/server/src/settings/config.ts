@@ -5,6 +5,7 @@ import { samePath } from '@volant/domain/git/repo';
 import { BUILT_IN_SOURCES } from '@volant/domain/sources/builtInSources';
 import { parsePlaybook, parsePlaybooks } from '@volant/domain/settings/playbook';
 import { parseSettings } from '@volant/domain/settings/settings';
+import { retiredModesWarning, retirePermissionModes } from '@volant/domain/settings/retiredModes';
 import { TEMPLATE_VARIABLES, templateError, TRIAGE_VARIABLES } from '@volant/domain/settings/template';
 import type { Issue } from '@volant/shared/settings/issue';
 import type { Json } from '@volant/shared/routes/settingsRoutes';
@@ -336,15 +337,52 @@ export function pluginEntries(value: unknown, harnesses: HarnessDeclarations): P
   return 'errors' in parsed ? null : parsed.settings.plugins;
 }
 
-/** settings.json's text from one read, so the plugins resolved for it and the settings loaded from it agree: null for a missing file, or why it could not be read. */
-export type SettingsText = { text: string | null } | { error: string };
+/**
+ * settings.json's text from one read, so the plugins resolved for it and the settings loaded from it agree: null for a missing file, or why it
+ * could not be read. `retired` says which retired permission modes the read replaced.
+ */
+export type SettingsText = { text: string | null; retired?: string } | { error: string };
 
-export function readSettingsText(configDir: string): SettingsText {
+/**
+ * Reads settings.json. A file that names a retired permission mode is written back with its replacement first, so the warning that says so is
+ * given once; a file that cannot be written loads converted and warns again at its next read.
+ */
+export function readSettingsText(configDir: string, harnesses: HarnessDeclarations): SettingsText {
+  const path = settingsPath(configDir);
+  let text: string | null;
+
   try {
-    return { text: readText(settingsPath(configDir)) };
+    text = readText(path);
   } catch (error) {
     return { error: (error as Error).message };
   }
+
+  const retired = text === null ? null : retiredIn(text, harnesses);
+
+  if (retired === null) return { text };
+
+  try {
+    writeAtomic(path, retired.text);
+  } catch (error) {
+    return { ...retired, retired: `${retired.retired} settings.json could not be written: ${(error as Error).message}` };
+  }
+
+  return retired;
+}
+
+/** The text with its retired permission modes replaced, and the warning that names them; null for text that names none or is not JSON. */
+function retiredIn(text: string, harnesses: HarnessDeclarations): { text: string; retired: string } | null {
+  let value: unknown;
+
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+
+  const converted = retirePermissionModes(value, harnesses);
+
+  return converted.changed.length === 0 ? null : { text: `${JSON.stringify(converted.value, null, 2)}\n`, retired: retiredModesWarning(converted.changed) };
 }
 
 /** The plugins settings.json names, or null when it is unreadable or invalid, so the plugins in force stay. */
@@ -413,7 +451,7 @@ export function loadConfig(
   recorded: Readonly<Record<string, string>> = {},
   plugins: PluginSet = pluginSet(),
 ): Config {
-  return configOf(readSettingsText(configDir), harnesses, previous, recorded, plugins);
+  return configOf(readSettingsText(configDir, harnesses), harnesses, previous, recorded, plugins);
 }
 
 /**
@@ -453,5 +491,7 @@ export function configOf(
 
   const { playbooks, errors: playbookErrors, warnings } = parsePlaybooks((JSON.parse(read.text) as { playbooks?: unknown }).playbooks, harnesses, parsed.settings.models.default.harness);
 
-  return { settings: sources.settings, settingsError: null, settingsWarnings: [...pluginIssues(plugins), ...parsed.warnings, ...warnings].map((issue) => issue.message), playbooks, playbookErrors };
+  const retired = read.retired === undefined ? [] : [read.retired];
+
+  return { settings: sources.settings, settingsError: null, settingsWarnings: [...retired, ...[...pluginIssues(plugins), ...parsed.warnings, ...warnings].map((issue) => issue.message)], playbooks, playbookErrors };
 }

@@ -44,7 +44,7 @@ describe('Codex questions', () => {
     return { item, session: start.sessionId };
   }
 
-  const codexRig = () => new Rig({ settings: settings({ harness: 'codex', harnesses: { codex: { permissionMode: 'plan', model: '' } } }) });
+  const codexRig = () => new Rig({ settings: settings({ harness: 'codex', harnesses: { codex: { permissionMode: 'acceptEdits', model: '' } } }) });
 
   it('offers a Codex session no question report and refuses one, as from a Claude session, since every session asks in a card', () => {
     const h = codexRig();

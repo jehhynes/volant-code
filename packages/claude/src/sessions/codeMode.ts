@@ -3,7 +3,6 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, re
 import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV } from '@volant/domain/conversation/conversationRules';
 import { executableDirOnPath, executableFile } from '@volant/core/exec';
-import { PERMISSION_MODES } from '../settings.js';
 import type { CredentialPort, LiveState, StopReason, MarkerReading, IdentityChange, ObservedSession, Reconciled, SessionRunner, SessionTarget, StartAction, StartResult, Launch } from '@volant/domain/contract/harness';
 import { CREDENTIAL_VARIABLE } from '@volant/domain/reports/credential';
 import type { LogLevel } from '@volant/domain/contract/log';

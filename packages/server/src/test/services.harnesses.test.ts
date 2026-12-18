@@ -226,15 +226,15 @@ describe('Codex app-server resume', () => {
   });
 
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
-    const h = await stopped(config({ harness: 'codex', harnesses: { codex: { permissionMode: 'plan', model: 'gpt-test' } } }));
+    const h = await stopped(config({ harness: 'codex', harnesses: { codex: { permissionMode: 'acceptEdits', model: 'gpt-test' } } }));
     const resumes: Json[] = [];
     vi.spyOn(h.appServer, 'request').mockImplementation(async (method, params = {}) => {
       if (method === 'thread/resume') resumes.push(params);
       return {};
     });
     expect(await Promise.all([resume(h, 's1'), resume(h, 's1')])).toEqual([null, null]);
-    // The thread resumes in its folder with the plan mode's read-only sandbox, and with no model, so it keeps the one it ran with, not the configured one.
-    expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId, excludeTurns: true, cwd: 'D:/repo', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only' })]);
+    // The thread resumes in its folder with Accept edits' sandbox and approvals, and with no model, so it keeps the one it ran with, not the configured one.
+    expect(resumes).toEqual([expect.objectContaining({ threadId: h.started.nativeSessionId, excludeTurns: true, cwd: 'D:/repo', approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write' })]);
     expect(resumes[0]).not.toHaveProperty('model');
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
     expect(h.store.sessions.session('s1')!.launchId).not.toBe(h.started.launchId);

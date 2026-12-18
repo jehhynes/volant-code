@@ -830,10 +830,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ending: (sessionId) => (services.lanes.pending(sessionId, ENDS) ? services.lanes.enter(sessionId, 'send').then((hold) => hold.release()) : null),
     harnessView,
     models: (harness) => ({ label: registered.get(harness)?.label ?? harness, list: services.detection.modelList(harness) }),
-    permissionModes: (session, terminal) => {
-      const settings = registered.get(session.harness)?.settings;
-      return (terminal ? settings?.terminalPermissionModes : undefined) ?? settings?.permissionModes;
-    },
+    permissionModes: (session) => registered.get(session.harness)?.settings.permissionModes,
     recordPermissionMode: (sessionId, permissionMode) => store.sessions.updateSession(sessionId, { permissionMode }),
     restartPermissions: (sessionId, mode, consent, recheck) => modes.restart(sessionId, consent, recheck, () => {}, mode),
     restart: (sessionId, launchId, to, consent, recheck) => modes.restart(sessionId, consent, recheck, () => flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null })),

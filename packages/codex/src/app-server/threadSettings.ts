@@ -2,6 +2,7 @@ import { modelName } from '@volant/shared/models';
 import { object } from './appServer.js';
 import type { Json } from './appServer.js';
 import { permissionOptions } from './appServerRunner.js';
+import type { PermissionModeId } from '@volant/domain/harnesses/harness';
 
 /** The parts of a thread's settings that change how its turns run, as `thread/settings/updated` reports them. */
 export interface ThreadSettings {
@@ -42,7 +43,7 @@ export function threadSettings(settings: Json): ThreadSettings {
  * The settings Volant Code starts and resumes a thread with when its start's answer is not known: its permission mode's, the model when one is
  * set, and Codex's default mode; network access is left out, since the daemon's config can set it.
  */
-export function startSettings(permissionMode: string, model: string | null): ThreadSettings {
+export function startSettings(permissionMode: PermissionModeId, model: string | null): ThreadSettings {
   const options = permissionOptions(permissionMode);
 
   return { model: model === '' ? null : model, effort: null, serviceTier: null, approvalPolicy: String(options['approvalPolicy']), approvalsReviewer: String(options['approvalsReviewer']), sandbox: String(options['sandbox']), network: null, mode: 'default' };

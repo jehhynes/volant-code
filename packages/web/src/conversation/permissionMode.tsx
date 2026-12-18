@@ -5,18 +5,19 @@ import type { HarnessDescriptor } from '@volant/shared/routes/newSessionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionChoice, PermissionSection } from '../models/modelPicker.js';
 
+/** Each mode's name: the three every harness offers, then the retired ones a session started before keeps until it ends. */
 const labels: Record<string, string> = {
+  acceptEdits: 'Accept edits',
   auto: 'Auto',
+  bypassPermissions: 'Bypass permissions',
   default: 'Default',
   manual: 'Manual',
   plan: 'Plan',
-  acceptEdits: 'Accept edits',
   'accept-edits': 'Accept edits',
   dontAsk: 'Do not ask',
-  bypassPermissions: 'Bypass permissions',
 };
 
-/** Each mode's codicon in the permission flyout and on its button; an unknown mode takes the lock, as Manual does. */
+/** Each mode's codicon in the permission flyout and on its button; any other mode takes the lock. */
 const icons: Record<string, string> = {
   auto: 'sparkle',
   plan: 'checklist',
@@ -67,8 +68,9 @@ export function startPermission(harness: HarnessDescriptor | undefined, choice: 
 }
 
 /**
- * A running session's permission rows; none where its harness reports no mode. `held` is a mode held until Send restarts the session in it,
- * which shows as chosen; `pick` takes each other mode, leaving to the host whether it applies at once or waits.
+ * A running session's permission rows; none where its harness reports no mode. A mode it runs in that is not offered, as a retired one, is listed
+ * first, so it shows as current. `held` is a mode held until Send restarts the session in it, which shows as chosen; `pick` takes each other
+ * mode, leaving to the host whether it applies at once or waits.
  */
 export function sessionPermission(
   session: Pick<SessionView, 'permissionMode' | 'harness'>,
@@ -80,10 +82,11 @@ export function sessionPermission(
   if (!view || session.harness === undefined) return undefined;
 
   const chosen = held ?? view.current;
+  const modes = view.current === null || view.choices.includes(view.current) ? view.choices : [view.current, ...view.choices];
 
   return {
     harness: session.harness,
-    choices: view.choices.map(choiceOf),
+    choices: modes.map(choiceOf),
     chosen,
     bypass: bypasses(chosen),
     busy,

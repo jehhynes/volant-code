@@ -268,7 +268,7 @@ describe('the composer', () => {
   it('holds a permission mode that restarts the session in the tinted chip, says so above the box, and on Send restarts it, then sends the message to it', async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null, pending: null };
     const { host, pending, page, send, type, box, sends } = start(
-      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'plan', choices: ['plan', 'manual'], restart: true, refusal: null } }) },
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null } }) },
       { hold: /^(switch-permissions|send)$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
     );
     const click = async (selector: string) => {
@@ -279,21 +279,21 @@ describe('the composer', () => {
 
     await click('[data-action="model-picker"]');
     await click('[data-action="permission-menu"]');
-    await click('[data-action="permission-mode"][data-mode="manual"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
     expect(pending).toHaveLength(0);
     // An empty box restarts alone, from the button only.
-    expect(look()).toEqual({ line: 'Sending restarts this session with Manual permissions.Undo', held: true, tip: 'Restart this session', disabled: false });
+    expect(look()).toEqual({ line: 'Sending restarts this session with Accept edits permissions.Undo', held: true, tip: 'Restart this session', disabled: false });
     type('Push it.');
     expect(look().tip).toBe('Send and restart this session');
     act(() => send().click());
     await flush();
-    expect(pending.map((one) => [one.route, one.body])).toEqual([['switch-permissions', { scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', mode: 'manual', restart: true }]]);
+    expect(pending.map((one) => [one.route, one.body])).toEqual([['switch-permissions', { scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', mode: 'acceptEdits', restart: true }]]);
     expect(box.readOnly).toBe(true);
     pending[0]!.answer({ switched: true });
     await flush();
     expect(sends()).toEqual([]);
     // The message goes once the session runs again, to its new launch.
-    act(() => page.show({ session: session({ state: 'idle', harness: 'claude', launch: 'L2', model: view, permissionMode: { current: 'manual', choices: ['plan', 'manual'], restart: true, refusal: null } }) }));
+    act(() => page.show({ session: session({ state: 'idle', harness: 'claude', launch: 'L2', model: view, permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null } }) }));
     await flush();
     expect(sends()).toEqual([expect.objectContaining({ sessionId: 's', launch: 'L2', text: 'Push it.' })]);
     pending[1]!.answer({ message: message('m1', 1, { text: 'Push it.' }) });
@@ -304,9 +304,9 @@ describe('the composer', () => {
   it('holds a pick in another harness until Send, which hands off with the message as its note in the mode shown, an empty box continuing from the summary alone; Undo drops it', async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null };
     const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
-    const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['manual', 'plan', 'bypassPermissions'], default: 'manual' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['auto', 'bypassPermissions'], default: 'auto' } }];
+    const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }];
     const { host, pending, send, type, box, key } = start(
-      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'bypassPermissions', choices: ['manual', 'plan', 'bypassPermissions'], restart: false, refusal: null } }) },
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'bypassPermissions', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } }) },
       { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } }, 'handoff-preview': { value: { messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
     );
     const click = async (selector: string) => {

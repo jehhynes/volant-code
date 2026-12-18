@@ -127,15 +127,12 @@ export function liveWorktree(work: Pick<WorkQueries, 'worktreesFor'>, isFolder: 
   return work.worktreesFor(ticketId).find((worktree) => isFolder(worktree.path)) ?? null;
 }
 
-/** Checks an explicit permission override against the launch mode the harness will use. */
-export function permissionStartRefusal(context: StartConfig, harness: Harness, chosen: SessionMode | null, permissionMode: string | undefined): string | null {
+/** Checks an explicit permission override against the modes the harness offers. */
+export function permissionStartRefusal(context: StartConfig, harness: Harness, permissionMode: string | undefined): string | null {
   if (permissionMode === undefined) return null;
   const settings = context.harnessSettings(harness);
-  const support = context.modes(harness);
-  if (settings === undefined || support === undefined) return 'This harness does not offer permission modes.';
-  const mode = startMode(support, harnessValues(context.settings.harnesses, harness), settings, chosen);
-  const choices = (mode === 'terminal' ? settings.terminalPermissionModes : undefined) ?? settings.permissionModes;
-  return choices.includes(permissionMode) ? null : `This harness does not offer permission mode ${permissionMode} here.`;
+  if (settings === undefined) return 'This harness does not offer permission modes.';
+  return settings.permissionModes.includes(permissionMode) ? null : `This harness does not offer permission mode ${permissionMode}.`;
 }
 
 /**
@@ -295,7 +292,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     return null;
   }
   const override = fresh === null ? permission?.mode : fresh.permissionMode;
-  const permissionRefusal = permissionStartRefusal(context, harness, chosen, override);
+  const permissionRefusal = permissionStartRefusal(context, harness, override);
   if (permissionRefusal !== null) {
     fail(store, now, item.id, permission ? permissionRefusal + ' Use Change start to choose another mode.' : permissionRefusal);
     return null;

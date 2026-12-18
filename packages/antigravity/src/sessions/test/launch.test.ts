@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { agyEnvironment, launchSettings, resumeArgs, startArgs, writeLaunch } from '../launch.js';
+import { agyEnvironment, launchSettings, modeArgs, resumeArgs, startArgs, writeLaunch } from '../launch.js';
+import { agySettings } from '../../settings.js';
 import { launchFiles } from '../../hooks/script.js';
 
 const dirs: string[] = [];
@@ -12,6 +13,17 @@ afterEach(() => {
 });
 
 describe('the launch recipe', () => {
+  it('maps each shared permission mode to agy’s, Bypass permissions as accept-edits with the skip flag, and defaults to Accept edits', () => {
+    expect(modeArgs('acceptEdits')).toEqual(['--mode', 'accept-edits']);
+    expect(modeArgs('auto')).toEqual(['--mode', 'auto']);
+    expect(modeArgs('bypassPermissions')).toEqual(['--mode', 'accept-edits', '--dangerously-skip-permissions']);
+    // A session an earlier build started keeps agy's own mode on a resume.
+    expect(modeArgs('plan')).toEqual(['--mode', 'plan']);
+    expect(resumeArgs('conv-1', 'gemini-4-neon-low', 'S.json', 'bypassPermissions')).toEqual(['--conversation', 'conv-1', '--model', 'gemini-4-neon-low', '--mode', 'accept-edits', '--dangerously-skip-permissions', '--settings', 'S.json']);
+    const settings = agySettings('linux');
+    expect([settings.permissionModes, settings.fields.find((field) => field.key === 'permissionMode')?.default]).toEqual([['acceptEdits', 'auto', 'bypassPermissions'], 'acceptEdits']);
+  });
+
   it('starts with the prompt, the effort-named variant alone, accept-edits and the launch’s settings file, never --effort', () => {
     expect(startArgs('Fix it', 'gemini-4-hydrogen-low', 'S.json')).toEqual(['-i', 'Fix it', '--model', 'gemini-4-hydrogen-low', '--mode', 'accept-edits', '--settings', 'S.json']);
     expect(startArgs('', 'gemini-4-neon-high', 'S.json')).toEqual(['--model', 'gemini-4-neon-high', '--mode', 'accept-edits', '--settings', 'S.json']);

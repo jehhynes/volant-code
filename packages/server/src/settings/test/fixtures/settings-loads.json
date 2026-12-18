@@ -115,7 +115,7 @@
         },
         "codex": {
           "path": "/opt/codex/bin/codex",
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "model": "gpt-6"
         }
       }
@@ -151,7 +151,7 @@
             "enabled": true,
             "path": "/opt/codex/bin/codex",
             "model": "gpt-6",
-            "permissionMode": "plan",
+            "permissionMode": "acceptEdits",
             "effort": "",
             "speed": "",
             "models": {},
@@ -212,7 +212,7 @@
       "sessions": {},
       "harnesses": {
         "claude": {
-          "permissionMode": "manual"
+          "permissionMode": "acceptEdits"
         }
       }
     },
@@ -233,7 +233,7 @@
         "harnesses": {
           "claude": {
             "model": "",
-            "permissionMode": "manual",
+            "permissionMode": "acceptEdits",
             "mode": "terminal",
             "enabled": true,
             "path": "",
@@ -427,7 +427,7 @@
         },
         "codex": {
           "path": "",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "model": 1,
           "sandbox": "x"
         }
@@ -450,25 +450,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -512,7 +512,7 @@
           }
         }
       },
-      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. harnesses.codex.sandbox is not a setting. models.default.harness must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.claude.path must be a string. sessions.nodePath must be a path. harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. harnesses.codex.model must be a model ID or {\"follow\": family}. harnesses.claude.codeMode must be true or false.",
+      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path. models.default.harness must be one of claude, codex. harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions. harnesses.claude.path must be a string. harnesses.claude.codeMode must be true or false. harnesses.codex.sandbox is not a setting. harnesses.codex.model must be a model ID or {\"follow\": family}.",
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
@@ -520,16 +520,15 @@
     "check": [
       "sessions.dailyLimit is not a setting.",
       "sessions.other is not a setting.",
-      "harnesses.codex.sandbox is not a setting.",
-      "models.default.harness must be one of claude, codex.",
       "sessions.concurrency must be a whole number from 1 to 10.",
-      "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
-      "harnesses.claude.model must be a model ID or {\"follow\": family}.",
-      "harnesses.claude.path must be a string.",
       "sessions.nodePath must be a path.",
-      "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-      "harnesses.codex.model must be a model ID or {\"follow\": family}.",
-      "harnesses.claude.codeMode must be true or false."
+      "models.default.harness must be one of claude, codex.",
+      "harnesses.claude.model must be a model ID or {\"follow\": family}.",
+      "harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions.",
+      "harnesses.claude.path must be a string.",
+      "harnesses.claude.codeMode must be true or false.",
+      "harnesses.codex.sandbox is not a setting.",
+      "harnesses.codex.model must be a model ID or {\"follow\": family}."
     ]
   },
   {
@@ -753,25 +752,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "acceptEdits"
           }
         },
         "triage": {
@@ -815,14 +814,12 @@
           }
         }
       },
-      "settingsError": "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "settingsError": null,
       "settingsWarnings": [],
       "playbooks": [],
       "playbookErrors": []
     },
-    "check": [
-      "harnesses.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
-    ]
+    "check": []
   },
   {
     "name": "empty program paths",
@@ -1233,7 +1230,7 @@
         "dev:claude-plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "model": "opus",
           "harness": "claude",
           "projectKey": "p"
@@ -1241,7 +1238,7 @@
         "dev:claude-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "projectKey": "p"
         },
         "dev:codex-auto": {
@@ -1255,7 +1252,7 @@
         "dev:codex-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "harness": "codex",
           "projectKey": "p"
         },
@@ -1287,7 +1284,7 @@
         "dev:triage-codex-manual": {
           "description": "Triage",
           "kind": "triage",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "template": "Choose",
           "harness": "codex",
           "projectKey": "p"
@@ -1316,25 +1313,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -1396,7 +1393,7 @@
           "autoStart": false,
           "requiresWorktree": false,
           "harness": null,
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "model": null,
           "effort": null,
           "speed": null,
@@ -1414,10 +1411,28 @@
           "autoStart": false,
           "requiresWorktree": false,
           "harness": "claude",
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "model": {
             "id": "opus"
           },
+          "effort": null,
+          "speed": null,
+          "reports": [],
+          "approvalSends": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
+        },
+        {
+          "name": "dev:codex-accept",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "harness": "codex",
+          "permissionMode": "acceptEdits",
+          "model": null,
           "effort": null,
           "speed": null,
           "reports": [],
@@ -1438,6 +1453,24 @@
           "model": {
             "id": "gpt-6"
           },
+          "effort": null,
+          "speed": null,
+          "reports": [],
+          "approvalSends": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
+        },
+        {
+          "name": "dev:codex-manual",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "harness": "codex",
+          "permissionMode": "acceptEdits",
+          "model": null,
           "effort": null,
           "speed": null,
           "reports": [],
@@ -1476,20 +1509,12 @@
       ],
       "playbookErrors": [
         {
-          "name": "dev:codex-accept",
-          "error": "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
-        },
-        {
-          "name": "dev:codex-manual",
-          "error": "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
-        },
-        {
           "name": "dev:provider-number",
           "error": "harness must be a string."
         },
         {
           "name": "dev:unknown-mode",
-          "error": "permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."
+          "error": "permissionMode must be one of acceptEdits, auto, bypassPermissions."
         },
         {
           "name": "dev:unknown-provider",
@@ -1498,10 +1523,8 @@
       ]
     },
     "check": [
-      "playbooks.dev:codex-manual: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
-      "playbooks.dev:codex-accept: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
       "playbooks.dev:unknown-provider: harness must be one of claude, codex.",
-      "playbooks.dev:unknown-mode: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+      "playbooks.dev:unknown-mode: permissionMode must be one of acceptEdits, auto, bypassPermissions.",
       "playbooks.dev:provider-number: harness must be a string."
     ]
   },
@@ -1518,26 +1541,26 @@
         "dev:manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "projectKey": "p"
         },
         "dev:plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "projectKey": "p"
         },
         "dev:claude-manual": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "harness": "claude",
           "projectKey": "p"
         },
         "dev:triage-manual": {
           "description": "Triage",
           "kind": "triage",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
           "template": "Choose",
           "projectKey": "p"
         }
@@ -1565,25 +1588,25 @@
         "harnesses": {
           "claude": {
             "model": "",
+            "effort": "",
+            "speed": "",
+            "providers": {},
+            "models": {},
             "permissionMode": "auto",
             "mode": "terminal",
             "enabled": true,
             "path": "",
-            "codeMode": false,
-            "effort": "",
-            "speed": "",
-            "models": {},
-            "providers": {}
+            "codeMode": false
           },
           "codex": {
             "enabled": true,
             "path": "",
             "model": "",
-            "permissionMode": "auto",
             "effort": "",
             "speed": "",
+            "providers": {},
             "models": {},
-            "providers": {}
+            "permissionMode": "auto"
           }
         },
         "triage": {
@@ -1644,7 +1667,25 @@
           "autoStart": false,
           "requiresWorktree": false,
           "harness": "claude",
-          "permissionMode": "manual",
+          "permissionMode": "acceptEdits",
+          "model": null,
+          "effort": null,
+          "speed": null,
+          "reports": [],
+          "approvalSends": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}",
+          "project": "p"
+        },
+        {
+          "name": "dev:manual",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "harness": null,
+          "permissionMode": "acceptEdits",
           "model": null,
           "effort": null,
           "speed": null,
@@ -1662,7 +1703,7 @@
           "autoStart": false,
           "requiresWorktree": false,
           "harness": null,
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "model": null,
           "effort": null,
           "speed": null,
@@ -1682,16 +1723,9 @@
           "project": "p"
         }
       ],
-      "playbookErrors": [
-        {
-          "name": "dev:manual",
-          "error": "models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
-        }
-      ]
+      "playbookErrors": []
     },
-    "check": [
-      "playbooks.dev:manual: models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
-    ]
+    "check": []
   },
   {
     "name": "invalid sessions with playbooks",
@@ -1706,7 +1740,7 @@
         "dev:plan": {
           "description": "Develop it",
           "template": "Work on {{ticket.title}}",
-          "permissionMode": "plan",
+          "permissionMode": "acceptEdits",
           "projectKey": "p"
         }
       },

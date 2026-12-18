@@ -10,7 +10,7 @@ describe('parsePlaybook', () => {
       autoStart: true,
       requiresWorktree: true,
       harness: 'codex',
-      permissionMode: 'plan',
+      permissionMode: 'acceptEdits',
       model: { follow: 'opus' },
       effort: 'high',
       speed: 'fast',
@@ -29,7 +29,7 @@ describe('parsePlaybook', () => {
         autoStart: true,
         requiresWorktree: true,
         harness: 'codex',
-        permissionMode: 'plan',
+        permissionMode: 'acceptEdits',
         model: { follow: 'opus' },
         effort: 'high',
         speed: 'fast',
@@ -86,7 +86,7 @@ describe('parsePlaybook', () => {
   });
 
   it('loads a triage playbook that sets keys only a task playbook uses, without them', () => {
-    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, harness: 'codex', permissionMode: 'plan', model: 'opus', template: 'Classify.' };
+    const entry = { description: 'Triage', kind: 'triage', autoStart: true, requiresWorktree: true, harness: 'codex', permissionMode: 'acceptEdits', model: 'opus', template: 'Classify.' };
 
     expect(parsePlaybook('triage:github', entry, HARNESSES)).toEqual({ playbook: { name: 'triage:github', description: 'Triage', kind: 'triage', rates: false, template: 'Classify.' }, warnings: expect.any(Array) });
   });
@@ -155,9 +155,9 @@ describe('parsePlaybook', () => {
     ['a numeric requiresWorktree', 'dev:x', { description: 'x', requiresWorktree: 1, template: 'body' }, 'requiresWorktree must be true or false.', 'requiresWorktree'],
     ['a bad approvalSends', 'dev:x', { description: 'x', reports: ['approval'], approvalSends: 'yes', template: 'body' }, 'approvalSends must be true or false.', 'approvalSends'],
     ['approvalSends without the approval report', 'dev:x', { description: 'x', reports: ['done'], approvalSends: true, template: 'body' }, 'approvalSends applies only to a playbook whose reports include approval.', 'approvalSends'],
-    ['a bad permissionMode', 'dev:x', { description: 'x', permissionMode: 'yolo', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.', 'permissionMode'],
+    ['a bad permissionMode', 'dev:x', { description: 'x', permissionMode: 'yolo', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions.', 'permissionMode'],
     ['a bad harness', 'dev:x', { description: 'x', harness: 'gemini', template: 'body' }, 'harness must be one of claude, codex.', 'harness'],
-    ['a Codex playbook in a mode that needs a person', 'dev:x', { description: 'x', harness: 'codex', permissionMode: 'acceptEdits', template: 'body' }, "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.", null],
+    ['a retired permissionMode', 'dev:x', { description: 'x', harness: 'codex', permissionMode: 'plan', template: 'body' }, 'permissionMode must be one of acceptEdits, auto, bypassPermissions.', 'permissionMode'],
     ['reports as a comma-separated string', 'dev:x', { description: 'x', reports: 'done, approval', template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['a report that is not a string', 'dev:x', { description: 'x', reports: ['done', 1], template: 'body' }, 'reports must be a list of strings.', 'reports'],
     ['an unknown report', 'dev:x', { description: 'x', reports: ['done', 'stage', 'blocked'], template: 'body' }, 'reports can list done, approval, worktree, playbook, not stage, blocked.', 'reports'],
@@ -184,13 +184,12 @@ describe('parsePlaybook', () => {
 });
 
 describe('parsePlaybook with models.default.harness', () => {
-  it("checks the mode of a playbook that names no harness against the default harness, and leaves a triage playbook alone", () => {
-    expect(parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, HARNESSES, 'codex')).toEqual({
-      error: 'models.default.harness runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
-    });
-    expect('playbook' in parsePlaybook('dev:x', { description: 'x', harness: 'claude', permissionMode: 'acceptEdits', template: 'body' }, HARNESSES, 'codex')).toBe(true);
-    expect('playbook' in parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, HARNESSES, 'claude')).toBe(true);
-    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'manual', template: 'body' } }, HARNESSES, 'codex').errors).toHaveLength(1);
+  it('loads each shared permission mode in a playbook that names no harness, whichever built-in harness runs it', () => {
+    for (const mode of ['acceptEdits', 'auto', 'bypassPermissions']) {
+      for (const harness of ['claude', 'codex']) {
+        expect(parsePlaybook('dev:x', { description: 'x', permissionMode: mode, template: 'body' }, HARNESSES, harness)).toMatchObject({ playbook: { harness: null, permissionMode: mode } });
+      }
+    }
   });
 });
 
@@ -199,7 +198,7 @@ describe('parsePlaybook with registered harnesses', () => {
     const parse = (entry: Record<string, unknown>, defaultHarness?: string) => parsePlaybook('dev:x', { description: 'x', template: 'body', ...entry }, STUB_HARNESSES, defaultHarness);
 
     expect(parse({ harness: 'claude' })).toEqual({ error: 'harness must be one of acme, beta.', key: 'harness' });
-    expect(parse({ permissionMode: 'plan' })).toEqual({ error: 'permissionMode must be one of careful, bold.', key: 'permissionMode' });
+    expect(parse({ permissionMode: 'acceptEdits' })).toEqual({ error: 'permissionMode must be one of careful, bold.', key: 'permissionMode' });
     expect(parse({ harness: 'beta', permissionMode: 'bold' })).toEqual({ error: "A Beta playbook's permissionMode must be one of careful." });
     expect(parse({ permissionMode: 'bold' }, 'beta')).toEqual({ error: 'models.default.harness runs this playbook in Beta, whose permissionMode must be one of careful.' });
     expect(parse({ permissionMode: 'bold' })).toMatchObject({ playbook: { harness: null, permissionMode: 'bold' } });

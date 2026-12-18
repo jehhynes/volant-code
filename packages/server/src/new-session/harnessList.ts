@@ -150,11 +150,10 @@ export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>,
         defaultHarness: config().settings.models.default.harness,
         harnesses: installed.map(({ id, kind }) => {
           const values = harnessValues(config().settings.harnesses, id);
-          const mode = startMode(kind.modes, values, kind.settings, null);
           return {
             ...harnessDescriptor([id, kind]),
             permissions: {
-              modes: mode === 'terminal' ? kind.settings.terminalPermissionModes ?? kind.settings.permissionModes : kind.settings.permissionModes,
+              modes: kind.settings.permissionModes,
               default: String(values[kind.settings.launch.permissionMode] ?? ''),
             },
           };

@@ -8,7 +8,7 @@ type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
-  harnessSettings: harnessSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
+  harnessSettings: harnessSettings({ claude: ['acceptEdits', 'auto', 'bypassPermissions'], codex: ['auto', 'bypassPermissions'] }),
   harnesses: ['claude', 'codex'],
   harnessLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],
@@ -24,7 +24,7 @@ describe('Settings playbooks', () => {
   let posts: Array<{ name: string; body: Record<string, unknown> }>;
   let answers: Record<string, Answer | ((body: Record<string, unknown>) => Answer)>;
   const file = {
-    sessions: { nodePath: 'node' }, models: { default: { harness: 'claude' } }, harnesses: { codex: { permissionMode: 'default' } },
+    sessions: { nodePath: 'node' }, models: { default: { harness: 'claude' } }, harnesses: { codex: { permissionMode: 'bypassPermissions' } },
     playbooks: {
       'dev:build': { description: 'Build it', autoStart: true, requiresWorktree: false, reports: ['done', 'approval'], approvalSends: true, template: 'Build {{ticket.title}}.' },
       'dev:triage': { description: 'Sort', kind: 'triage', rates: true, template: 'Classify.' },
@@ -178,7 +178,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Kind, Rework of, Page to open');
     expect(host.querySelector('.settings-check')).toBeNull();
     expect([...host.querySelectorAll('input[role="switch"]')].map((one) => one.id)).toEqual(['settings-field-autoStart', 'settings-field-requiresWorktree', 'settings-field-groupChanges', 'settings-field-reports_done', 'settings-field-reports_approval', 'settings-field-reports_worktree', 'settings-field-reports_playbook', 'settings-field-approvalSends']);
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: auto', 'default', 'auto', 'plan', 'bypassPermissions']);
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: auto', 'acceptEdits', 'auto', 'bypassPermissions']);
     // One Model and harness selector, which inherits the harness in Models and harnesses and its model, which the server fills in; with none yet, it asks for one.
     expect(chooser().textContent).toBe('Choose a model in Claude');
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
@@ -187,7 +187,7 @@ describe('Settings playbooks', () => {
     await choose('.mp-rail [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-9"]')!.click();
     await settle();
-    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: default', 'default', 'bypassPermissions']);
+    expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: bypassPermissions', 'auto', 'bypassPermissions']);
 
     // Unchecking Approval drops Approve sends with it.
     host.querySelector<HTMLInputElement>('#settings-field-reports_approval')!.click();

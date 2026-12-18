@@ -49,10 +49,7 @@
         "options": [
           "acceptEdits",
           "auto",
-          "bypassPermissions",
-          "manual",
-          "dontAsk",
-          "plan"
+          "bypassPermissions"
         ]
       },
       {
@@ -94,10 +91,7 @@
     "permissionModes": [
       "acceptEdits",
       "auto",
-      "bypassPermissions",
-      "manual",
-      "dontAsk",
-      "plan"
+      "bypassPermissions"
     ],
     "launch": {
       "permissionMode": "permissionMode",
@@ -170,17 +164,15 @@
         "help": "On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.",
         "default": "auto",
         "options": [
+          "acceptEdits",
           "auto",
-          "plan",
-          "dontAsk",
           "bypassPermissions"
         ]
       }
     ],
     "permissionModes": [
+      "acceptEdits",
       "auto",
-      "plan",
-      "dontAsk",
       "bypassPermissions"
     ],
     "launch": {

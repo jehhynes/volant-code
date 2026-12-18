@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Exec, Launch, OneShotInput, OneShotResult } from '@volant/domain/contract/harness';
-import { modeArgs } from '../args.js';
+import { READ_ONLY_ARGS } from '../args.js';
 import { CODEX_NOT_FOUND } from '../sessions/cliErrors.js';
 import { lastErrorLine, parseRunLog } from './log.js';
 import { codexRouting } from './routing.js';
@@ -34,7 +34,7 @@ export async function oneShotCodex(input: CodexOneShotInput, exec: Exec): Promis
       'exec', '--json', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--skip-git-repo-check',
       // Before the call's own overrides, so those win.
       ...routing.args,
-      ...modeArgs('plan'),
+      ...READ_ONLY_ARGS,
       '-c', 'project_doc_max_bytes=0', '-c', 'web_search="disabled"',
       '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'hooks',
       '--output-schema', schemaPath, '--output-last-message', outputPath,

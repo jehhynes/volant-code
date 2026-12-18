@@ -208,7 +208,7 @@ describe('Settings on the web page', () => {
     ['harnesses', 'models.default.harness', harnessDefault('codex'), 'codex'],
     ['sessions', 'sessions.concurrency', '3', 3],
     ['harnesses', 'harnesses.claude.model', typed('opus'), 'opus'],
-    ['harnesses', 'harnesses.claude.permissionMode', 'plan', 'plan'],
+    ['harnesses', 'harnesses.claude.permissionMode', 'acceptEdits', 'acceptEdits'],
     ['harnesses', 'harnesses.codex.model', typed('gpt'), 'gpt'],
     ['harnesses', 'harnesses.codex.permissionMode', 'bypassPermissions', 'bypassPermissions'],
     ['triage', 'triage.model', typed('haiku'), 'haiku'],
@@ -1270,7 +1270,7 @@ describe('Settings on the web page', () => {
       await go('harnesses');
 
       const mode = field<HTMLSelectElement>('harnesses.claude.permissionMode');
-      mode.value = 'plan';
+      mode.value = 'acceptEdits';
       mode.dispatchEvent(new Event('change', { bubbles: true }));
       host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }));
       await settle();

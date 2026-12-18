@@ -1,20 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { codexPrompt, modeArgs, tomlString } from '../args.js';
-import { isCodexPermissionMode } from '../settings.js';
+import { codexPrompt, tomlString } from '../args.js';
+import { CODEX_SETTINGS, isCodexPermissionMode } from '../settings.js';
 
-
-describe('modeArgs', () => {
-  it('gives each mode as config overrides, which exec resume also takes', () => {
-    expect(modeArgs('auto')).toEqual(['-c', 'approval_policy="on-request"', '-c', 'approvals_reviewer="auto_review"', '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true']);
-    expect(modeArgs('plan')).toEqual(['-c', 'approval_policy="never"', '-c', 'sandbox_mode="read-only"']);
-    expect(modeArgs('dontAsk')).toEqual(['-c', 'approval_policy="never"', '-c', 'sandbox_mode="workspace-write"', '-c', 'sandbox_workspace_write.network_access=true']);
-    expect(modeArgs('bypassPermissions')).toEqual(['--dangerously-bypass-approvals-and-sandbox']);
-  });
-
-  it('accepts only the modes a background run can finish in', () => {
-    expect(['auto', 'plan', 'dontAsk', 'bypassPermissions'].every(isCodexPermissionMode)).toBe(true);
-    expect(isCodexPermissionMode('default')).toBe(false);
-    expect(isCodexPermissionMode('acceptEdits')).toBe(false);
+describe('isCodexPermissionMode', () => {
+  it('accepts only the three shared modes', () => {
+    expect(['acceptEdits', 'auto', 'bypassPermissions'].every(isCodexPermissionMode)).toBe(true);
+    expect(['plan', 'dontAsk', 'default'].some(isCodexPermissionMode)).toBe(false);
+    expect([CODEX_SETTINGS.permissionModes, CODEX_SETTINGS.fields.find((field) => field.key === 'permissionMode')?.default]).toEqual([['acceptEdits', 'auto', 'bypassPermissions'], 'auto']);
   });
 });
 

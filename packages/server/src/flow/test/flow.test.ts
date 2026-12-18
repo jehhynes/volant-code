@@ -167,7 +167,7 @@ describe('triage', () => {
       prompt: 'Answer Issue 1.\nContext 1',
       contract: CONTRACT('s1', QUESTION_REPORTS),
       name: 'volant · dev:question · github 1',
-      permissionMode: 'plan',
+      permissionMode: 'acceptEdits',
       model: 'opus',
       effort: null,
       speed: null,

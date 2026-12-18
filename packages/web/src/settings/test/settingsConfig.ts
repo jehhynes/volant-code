@@ -11,7 +11,7 @@ export const issue = (path: string, message: string): Issue => ({ path, message,
 
 export const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.volant/settings.json', version: 'v1', value, error: null },
-  harnessSettings: harnessSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
+  harnessSettings: harnessSettings({ claude: ['acceptEdits', 'auto', 'bypassPermissions'], codex: ['auto', 'bypassPermissions'] }),
   harnesses: ['claude', 'codex'],
   harnessLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],

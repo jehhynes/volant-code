@@ -42,7 +42,7 @@ const SESSION_ROW = {
   currentAt: 10,
   currents: '[10, 300]',
   parentId: null,
-  permissionMode: 'plan',
+  permissionMode: 'acceptEdits',
   name: null,
 };
 

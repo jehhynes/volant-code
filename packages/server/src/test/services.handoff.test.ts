@@ -159,12 +159,13 @@ describe('a handoff to another harness', () => {
 
     // The preview says which mode a handoff that names none starts in, by harness.
     expect((await answer(HANDOFF_PREVIEW, {})).body).toMatchObject({ permissionModes: { codex: 'auto' } });
-    expect(await answer(HANDOFF, { opId: 'p0', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'acceptEdits' })).toEqual({ status: 409, body: { error: 'This harness does not offer permission mode acceptEdits here.' } });
+    expect(await answer(HANDOFF, { opId: 'p0', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'dontAsk' })).toEqual({ status: 409, body: { error: 'This harness does not offer permission mode dontAsk.' } });
     expect(claudeRunner.stops).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);
 
-    expect(await answer(HANDOFF, { opId: 'p1', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'bypassPermissions' })).toMatchObject({ status: 200 });
-    expect(starts).toEqual([expect.objectContaining({ model: 'gpt-6-luna', permissionMode: 'bypassPermissions' })]);
+    // Claude's Accept edits carries to Codex under the same ID.
+    expect(await answer(HANDOFF, { opId: 'p1', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'acceptEdits' })).toMatchObject({ status: 200 });
+    expect(starts).toEqual([expect.objectContaining({ model: 'gpt-6-luna', permissionMode: 'acceptEdits' })]);
     await h.activity.settled();
   });
 

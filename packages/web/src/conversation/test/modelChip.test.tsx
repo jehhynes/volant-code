@@ -12,8 +12,8 @@ import { chipValue, modelChip, NOT_BACK, switchOf, TURN_LOCK } from '../modelChi
 const listed = (harness: string, id: string, label: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
 const lists = {
   harnesses: [
-    { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['auto', 'plan', 'bypassPermissions'], default: 'auto' } },
-    { id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['manual', 'plan', 'acceptEdits', 'bypassPermissions'], default: 'manual' } },
+    { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } },
+    { id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } },
   ],
   lists: {
     codex: { providers: [], models: [listed('codex', 'gpt-b', 'GPT B', { family: 'gpt' }), listed('codex', 'gpt-a', 'GPT A', { isDefault: true })] },
@@ -172,7 +172,7 @@ describe("a running session's model chip", () => {
   });
 
   it("holds a pick in another harness tinted until Send, which hands off with the message as its note in the mode the bar shows, then shows the new session", async () => {
-    const { chip, sentTo, followed, line, modes } = start(running, [{ value: { workItemId: 1, sessionId: 's9' } }], { permissionMode: { current: 'plan', choices: ['auto', 'plan'], restart: false, refusal: null } });
+    const { chip, sentTo, followed, line, modes } = start(running, [{ value: { workItemId: 1, sessionId: 's9' } }], { permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } });
 
     chip.follow();
     await flush();
@@ -180,8 +180,8 @@ describe("a running session's model chip", () => {
     await flush();
     expect(sentTo('/handoff-preview')).toEqual([{ scopeGen: 3 }]);
     expect(chip.chip()!.harnesses[1]!.refuses).toEqual({ sonnet: 'About 900 tokens; Sonnet 5.5 takes 200.' });
-    // The bar shows Claude's modes for Claude, carrying the session's Plan, which Claude lists too.
-    expect([modes('claude')?.choices.map((one) => one.value), modes('claude')?.chosen]).toEqual([['manual', 'plan', 'acceptEdits', 'bypassPermissions'], 'plan']);
+    // The bar shows Claude's modes for Claude, carrying the session's Accept edits, which every harness lists under one ID.
+    expect([modes('claude')?.choices.map((one) => one.value), modes('claude')?.chosen]).toEqual([['acceptEdits', 'auto', 'bypassPermissions'], 'acceptEdits']);
     chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
     expect(sentTo('/handoff')).toEqual([]);
     expect(chip.chip()).toMatchObject({ held: true, value: { harness: 'claude', model: { id: 'opus' }, effort: 'high' } });
@@ -198,12 +198,12 @@ describe("a running session's model chip", () => {
 
   it("presets another harness's mode to the one a handoff starts in there, else its Settings default, and hands off with an empty box", async () => {
     const claude = { providers: [], models: [listed('claude', 'opus', 'Opus 5.5', { defaultEffort: 'low' }), listed('claude', 'sonnet', 'Sonnet 5.5', { speeds: [] })] };
-    const { chip, sentTo, modes } = start({ ...running, effort: 'xhigh' }, [{ value: { workItemId: 1, sessionId: 's9' } }, { value: { workItemId: 1, sessionId: 's10' } }], { permissionMode: { current: 'auto', choices: ['auto', 'plan'], restart: false, refusal: null } }, { ...lists, lists: { ...lists.lists, claude } });
+    const { chip, sentTo, modes } = start({ ...running, effort: 'xhigh' }, [{ value: { workItemId: 1, sessionId: 's9' } }, { value: { workItemId: 1, sessionId: 's10' } }], { permissionMode: { current: 'dontAsk', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } }, { ...lists, lists: { ...lists.lists, claude } });
 
     chip.follow();
     await flush();
-    // Before the preview: Claude's Settings default, as Claude lists no Auto.
-    expect(modes('claude')?.chosen).toBe('manual');
+    // Before the preview: Claude's Settings default, as no harness lists the session's retired Do not ask.
+    expect(modes('claude')?.chosen).toBe('auto');
     chip.chip()!.onTab!('claude');
     await flush();
     expect(modes('claude')?.chosen).toBe('acceptEdits');
@@ -315,7 +315,7 @@ describe("a running session's model chip", () => {
   });
 
   it('holds a permission mode a terminal session takes only by restarting until Send, and changes one a structured session takes live at once', async () => {
-    const view = (restart: boolean) => ({ permissionMode: { current: 'plan', choices: ['plan', 'manual', 'bypassPermissions'], restart, refusal: null } });
+    const view = (restart: boolean) => ({ permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart, refusal: null } });
     const held = start(terminal, [{ value: { switched: true } }], { ...claudeTerminal, ...view(true) });
 
     held.chip.follow();
@@ -343,9 +343,9 @@ describe("a running session's model chip", () => {
 
     live.chip.follow();
     await flush();
-    live.modes('claude')!.pick('manual');
+    live.modes('claude')!.pick('acceptEdits');
     await flush();
-    expect(live.sentTo('/switch-permissions')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', mode: 'manual' }]);
+    expect(live.sentTo('/switch-permissions')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', mode: 'acceptEdits' }]);
     expect([live.chip.chip()!.held, live.line()]).toEqual([false, null]);
   });
 

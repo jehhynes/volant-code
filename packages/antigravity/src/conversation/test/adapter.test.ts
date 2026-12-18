@@ -57,6 +57,28 @@ function adapter(stored = session(), hooks: LaunchHooks = emptyHooks(), usage: U
 }
 
 describe('AgyConversationAdapter', () => {
+  it('offers a structured session the shared modes agy acp lists, switches them as agy names them, and keeps Bypass permissions to the start', async () => {
+    const live = session({ harnessRecord: agyRecord(undefined, true), permissionMode: 'acceptEdits' });
+    const t = adapter(live);
+    const pipe = { conversation: CONVERSATION, modes: ['default', 'accept-edits', 'auto', 'plan'], permissionMode: 'accept-edits', setPermissionMode: vi.fn(async () => {}) };
+    t.observer.acp = vi.fn(() => pipe) as unknown as AgyObserver['acp'];
+    const config = t.subject.permissionsConfig;
+
+    expect(config.modes?.(live)).toEqual(['acceptEdits', 'auto']);
+    expect(config.current?.(live)).toBe('acceptEdits');
+    await config.switch(live, 'auto', () => null);
+    expect(pipe.setPermissionMode).toHaveBeenCalledWith('auto');
+    await expect(config.switch(live, 'bypassPermissions', () => null)).rejects.toThrow('only when a session starts');
+    pipe.permissionMode = 'plan';
+    expect(config.current?.(live)).toBe('plan');
+
+    const bypass = { ...live, permissionMode: 'bypassPermissions' };
+    expect(config.modes?.(bypass)).toEqual(['bypassPermissions']);
+    expect(config.current?.(bypass)).toBe('bypassPermissions');
+    await expect(config.switch(bypass, 'acceptEdits', () => null)).rejects.toThrow('only when a session starts');
+    expect(pipe.setPermissionMode).toHaveBeenCalledOnce();
+  });
+
   it('sends structured text once, holds behind a question and switches effort in the same launch', async () => {
     const live = session({ harnessRecord: agyRecord(undefined, true) });
     const t = adapter(live);

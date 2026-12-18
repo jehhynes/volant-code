@@ -4,6 +4,7 @@ import { existsSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HarnessDeclarations } from '@volant/domain/contract/harness';
 import { parseSettings, PROJECT_ENTRY_KEY } from '@volant/domain/settings/settings';
+import { retirePermissionModes } from '@volant/domain/settings/retiredModes';
 import { FIRST_VERSION, TICKET_PROJECT_VERSION } from '../db/schema.js';
 import { readText, settingsPath, writeAtomic } from './config.js';
 
@@ -154,7 +155,8 @@ export function projectPreflight({ configDir, database, harnesses, log }: Prefli
   const key = keys[0] ?? DEFAULT_PROJECT.key;
   const next = several ? value : stamped(keys.length === 0 ? { ...value, projects: { [key]: { name: DEFAULT_PROJECT.name } } } : value, key);
   const nextText = `${JSON.stringify(next, null, 2)}\n`;
-  const parsed = parseSettings(nextText, harnesses);
+  // Retired permission modes are checked as their replacements, which the settings load writes and reports.
+  const parsed = parseSettings(JSON.stringify(retirePermissionModes(next, harnesses).value), harnesses);
 
   if ('errors' in parsed) {
     throw new PreflightStop(`${path} has errors, so the server did not give its entries and tickets a project:\n${parsed.errors.map((issue) => `- ${issue.message}`).join('\n')}\nFix them, then start the server again.`);

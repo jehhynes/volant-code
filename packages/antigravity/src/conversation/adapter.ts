@@ -20,6 +20,8 @@ import { agyWindow, variantOf, ANTIGRAVITY_ID, reverse, splitVariant } from '../
 import { usageWindows } from '../usage.js';
 import type { UsageBucket } from '../usage.js';
 import { agyOf } from '../view.js';
+import { agyMode, sharedMode } from '../settings.js';
+import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
 import { auditShape } from '@volant/core/shapes';
 import { screenLines } from '@volant/core/terminal/screenLines';
 import { AgyInput, interruptAgy, pasteText, UNCONFIRMED } from '../terminal/input.js';
@@ -74,6 +76,9 @@ interface Read {
   signs: TranscriptSigns;
   noted: Set<keyof TranscriptSigns>;
 }
+
+/** Why a structured session does not switch into or out of Bypass permissions. */
+const BYPASS_AT_START = 'Antigravity enters or leaves Bypass permissions only when a session starts. Start a new session in the mode you want.';
 
 /** The note after a reply an interrupt cancelled partway. */
 const CUT = 'Interrupted: the reply above was cut off.';
@@ -133,10 +138,24 @@ export class AgyConversationAdapter implements ConversationAdapter {
     },
   };
 
+  /**
+   * A structured session's modes, which `agy acp` switches in place, apart from Bypass permissions: its flag holds for the whole process, so a
+   * session enters or leaves it only at its start.
+   */
   readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
-    modes: (session) => this.deps.observer.acp(session.launchId)?.modes ?? null,
-    current: (session) => this.deps.observer.acp(session.launchId)?.permissionMode ?? null,
-    switch: (session, mode) => this.#pipe(session).setPermissionMode(mode),
+    modes: (session) => {
+      const offered = this.deps.observer.acp(session.launchId)?.modes;
+      if (!offered) return null;
+      return session.permissionMode === 'bypassPermissions' ? ['bypassPermissions'] : PERMISSION_MODES.filter((mode) => mode !== 'bypassPermissions' && offered.includes(agyMode(mode)));
+    },
+    current: (session) => {
+      const native = this.deps.observer.acp(session.launchId)?.permissionMode;
+      return native == null ? null : session.permissionMode === 'bypassPermissions' ? 'bypassPermissions' : sharedMode(native);
+    },
+    switch: async (session, mode) => {
+      if (mode === 'bypassPermissions' || session.permissionMode === 'bypassPermissions') throw new Error(BYPASS_AT_START);
+      await this.#pipe(session).setPermissionMode(agyMode(mode));
+    },
   };
 
   #pipe(session: Session) {

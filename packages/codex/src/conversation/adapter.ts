@@ -1,4 +1,5 @@
-import { CODEX_PERMISSION_MODES } from '../settings.js';
+import { PERMISSION_MODES } from '@volant/domain/harnesses/harness';
+import { isCodexPermissionMode } from '../settings.js';
 import { createHash } from 'node:crypto';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { detectedVersion } from '@volant/core/shapes';
@@ -234,11 +235,13 @@ export class CodexConversationAdapter implements ConversationAdapter {
     current: (session) => {
       const settings = this.#current.get(session.id);
       if (settings === undefined || settings.launch !== session.launchId) return null;
-      return CODEX_PERMISSION_MODES.find((mode) => {
-        const expected = startSettings(mode, null);
+      const mode = PERMISSION_MODES.find((one) => {
+        const expected = startSettings(one, null);
         return settings.approvalPolicy === expected.approvalPolicy && settings.approvalsReviewer === expected.approvalsReviewer
           && settings.sandbox === expected.sandbox && (expected.sandbox !== 'workspace-write' || settings.network !== false);
-      }) ?? 'Custom';
+      });
+      // A session started in a retired mode keeps it until it ends, and shows it.
+      return mode ?? (session.permissionMode != null && !isCodexPermissionMode(session.permissionMode) ? session.permissionMode : 'Custom');
     },
     nextTurn: true,
     switch: async (session, mode, check) => {
