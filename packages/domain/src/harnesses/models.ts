@@ -74,6 +74,13 @@ export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: 
     target[kind] = asked ?? listed;
   }
 
+  // A field that resolves to what runs changes nothing, so a pick of the running settings under another ref restarts nothing.
+  // A level stays where the model changes, as the new model's session starts at it.
+  if (target.model?.id === running.model) delete target.model;
+  for (const kind of ['effort', 'speed'] as const) {
+    if (target.model === undefined && target[kind] != null && target[kind] === running[kind]) delete target[kind];
+  }
+
   return Object.keys(target).length === 0 ? { error: 'Nothing to switch.' } : target;
 }
 

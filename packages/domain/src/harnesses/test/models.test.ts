@@ -164,6 +164,10 @@ describe('switchTarget', () => {
     expect(switchTarget({ effort: null }, running, all, switchList, 'Acme')).toEqual({ effort: null });
   });
 
+  it('changes nothing for a pick of what runs, under any ref', () => {
+    expect(switchTarget({ model: { id: running.model! }, ...(running.effort === null ? {} : { effort: running.effort }) }, running, all, switchList, 'Acme')).toEqual({ error: 'Nothing to switch.' });
+  });
+
   it("gives a model switched to from one with no effort its listed effort and speed, as from Haiku to Opus", () => {
     expect(switchTarget({ model: { id: 'mid-1' } }, { model: 'small-3', effort: null, speed: null }, all, switchList, 'Acme')).toEqual({ model: { requested: { id: 'mid-1' }, id: 'mid-1' }, effort: 'high', speed: 'fast' });
     // A model that lists none gets nothing for it.
