@@ -64,7 +64,7 @@ import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute, UPLOADS } from './conversation/uploads.js';
 import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
-import { interruptRoute, ModeSwitch, applyChoiceRoute } from './sessions/modeSwitch.js';
+import { interruptRoute, ModeSwitch } from './sessions/modeSwitch.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { PermissionAnswers, permissionAnswerRoutes } from './conversation/permissions.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
@@ -1054,7 +1054,6 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     pageSessionStopRoute((workItemId, sessionId) => flow.send({ type: 'stop', workItemId, sessionId }).refused),
     interruptRoute((scope) => conversation.interrupt(scope), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
-    applyChoiceRoute((scope, launch, choice, consent) => conversation.applyChoice(scope, launch, choice, consent), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
     ...permissionAnswerRoutes(
       new PermissionAnswers({
         session: (id) => store.sessions.session(id),

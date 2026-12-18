@@ -7,7 +7,7 @@ import type { Session } from '@volant/domain/model';
 import { CANNOT_RESUME, NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
-import { ANSWER, APPLY_CHOICE, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
 import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { operationKey } from '../routes/operations.js';
 import { OUTCOME_UNKNOWN } from '../routes/repeats.js';
@@ -334,9 +334,26 @@ describe('switching and interrupting from the page', () => {
     return routeOf(app, SEND.path)({ pageKey: one.page, scopeGen: one.scopeGen, opId, sessionId: one.sessionId, launch: app.store.sessions.session(one.sessionId)!.launchId ?? null, text: 'Go on', choice, ...more });
   }
 
-  /** Applies the chip's restart-only `choice` with an empty box, as Send does. */
-  function applyChoice(app: Awaited<ReturnType<typeof serverWith>>, one: { page: string; scopeGen: number; sessionId: string }, opId: string, choice: unknown, more: object = {}) {
-    return routeOf(app, APPLY_CHOICE.path)({ pageKey: one.page, scopeGen: one.scopeGen, opId, sessionId: one.sessionId, launch: app.store.sessions.session(one.sessionId)!.launchId ?? null, choice, ...more });
+  /** Sends a message with `choice` as Send does and waits for it to settle: why it was refused or given back, else its delivery. */
+  async function settled(app: Awaited<ReturnType<typeof serverWith>>, one: { page: string; scopeGen: number; sessionId: string }, opId: string, choice: unknown, more: object = {}) {
+    const frames: string[] = [];
+    const stream = app.conversation!(one.page, (frame) => frames.push(frame))!;
+
+    closers.push(() => stream.close());
+
+    const sent = await sendWith(app, one, opId, choice, more);
+
+    if (sent.status !== 200) return sent.body;
+
+    const id = (sent.body as { message: { id: string } }).message.id;
+    // A message given back is deleted, so its stream event says why.
+    const delivery = () => decoded(frames).flatMap((event) => (event.type === 'message' && event.message.id === id ? [event.message] : [])).at(-1);
+
+    await vi.waitFor(() => expect(delivery()?.delivery ?? 'open').not.toBe('open'));
+
+    const message = delivery()!;
+
+    return message.delivery === 'not-sent' ? { error: message.error } : { delivery: message.delivery };
   }
 
   /** A server with a harness `swap` whose model switch restarts its sessions in their own mode, its view refusing with `refusal`. */
@@ -360,7 +377,7 @@ describe('switching and interrupting from the page', () => {
     // Admitted while Ready; the program is gone by the time the restart would end the old process.
     calls.beforeBegin = () => void vi.spyOn(app.services.detection, 'status').mockReturnValue('not-found');
 
-    expect(await applyChoice(app, one, 'a', { model: { id: 'm-2' } })).toMatchObject({ status: 409, body: { error: 'Swap is not installed.' } });
+    expect(await settled(app, one, 'a', { model: { id: 'm-2' } })).toEqual({ error: 'Swap is not installed.' });
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
     expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord, state: before.state });
   });
@@ -373,7 +390,7 @@ describe('switching and interrupting from the page', () => {
 
     calls.beforeBegin = () => app.store.sessions.updateSession(one.sessionId, { state: 'running' });
 
-    expect(await applyChoice(app, one, 'a', { model: { id: 'm-2' } })).toMatchObject({ status: 409, body: { error: TURN_LOCK } });
+    expect(await settled(app, one, 'a', { model: { id: 'm-2' } })).toEqual({ error: TURN_LOCK });
     expect(app.store.sessions.session(one.sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord });
   });
 
@@ -383,7 +400,7 @@ describe('switching and interrupting from the page', () => {
     const one = await idle(checking, 'swap');
 
     vi.spyOn(checking.services.detection, 'status').mockReturnValue('checking');
-    expect(await applyChoice(checking, one, 'a', { model: { id: 'm-2' } })).toMatchObject({ status: 409, body: { error: 'Checking Swap.' } });
+    expect(await settled(checking, one, 'a', { model: { id: 'm-2' } })).toEqual({ error: 'Checking Swap.' });
     vi.restoreAllMocks();
 
     // The servers share a home, where the repeated New session finds the session it started.
@@ -392,7 +409,7 @@ describe('switching and interrupting from the page', () => {
     const busy = await restarting(calls, 'A turn runs.');
     const two = await idle(busy, 'swap');
 
-    expect((await applyChoice(busy, two, 'b', { model: { id: 'm-2' } })).body).toEqual({ error: 'A turn runs.' });
+    expect(await settled(busy, two, 'b', { model: { id: 'm-2' } })).toEqual({ error: 'A turn runs.' });
     expect(calls.asked).toEqual([]);
   });
 
@@ -500,7 +517,7 @@ describe('switching and interrupting from the page', () => {
     expect(switches).toEqual([{ type: 'model-switched', model: 'm-2-0001', effort: 'high' }]);
   });
 
-  it('restarts a session its harness restarts for a model, with an empty box: records the choice once the stop began, then resumes it in its own mode, with the consent passed', async () => {
+  it('restarts a session its harness restarts for a model before its message: records the choice once the stop began, then resumes it in its own mode, with the consent passed', async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
 
@@ -514,10 +531,7 @@ describe('switching and interrupting from the page', () => {
     const recorded: unknown[] = [];
 
     calls.beforeBegin = () => recorded.push(app.store.sessions.session(sessionId)!.launched ?? null);
-    // A choice it takes in place goes with a message, not alone.
-    expect((await applyChoice(app, one, 'x', { effort: 'low' })).body).toEqual({ error: 'This change goes with your next message.' });
-    expect((await applyChoice(app, one, 'y', { model: { id: 'swap-1' } })).body).toEqual({ error: 'The session runs these settings already.' });
-    expect(await applyChoice(app, one, 'm', { model: { id: 'm-2' }, effort: 'low' }, { endsBackgroundWork: true })).toMatchObject({ status: 200, body: { applied: true } });
+    expect(await settled(app, one, 'm', { model: { id: 'm-2' }, effort: 'low' }, { endsBackgroundWork: true })).toEqual({ delivery: 'sent' });
     expect(calls.asked).toEqual([`switch ${sessionId} terminal true`]);
     // Nothing is recorded before the stop begins, so a refused restart leaves the session's choice as it was.
     expect(recorded).toEqual(['swap-1']);
@@ -547,7 +561,6 @@ describe('switching and interrupting from the page', () => {
     const { sessionId } = one;
     const launch = app.store.sessions.session(sessionId)!.launchId ?? null;
 
-    expect((await applyChoice(app, one, 'x', { effort: 'high' })).body).toEqual({ error: 'This change goes with your next message.' });
     expect(await sendWith(app, one, 'e', { effort: 'high' })).toMatchObject({ status: 200 });
     await vi.waitFor(() => expect(calls.asked).toEqual(['in place {"effort":"high"}']));
     await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: launch, effort: 'high' }));
@@ -596,7 +609,6 @@ describe('switching and interrupting from the page', () => {
 
     closers.push(() => stream.close());
     app.store.sessions.updateSession(sessionId, { state: 'ended' });
-    expect((await applyChoice(app, one, 'x', { effort: 'high' })).body).toEqual({ error: 'Send a message to resume this session on these settings.' });
 
     const sent = await sendWith(app, one, 'm', { model: { id: 'm-2' }, effort: 'high' });
 
@@ -627,7 +639,7 @@ describe('switching and interrupting from the page', () => {
     const { sessionId } = one;
 
     app.store.sessions.updateSession(sessionId, { requested: null, launched: null, effort: null });
-    expect(await applyChoice(app, one, 'm', { model: { id: 'm-2' } })).toMatchObject({ status: 200, body: { applied: true } });
+    expect(await settled(app, one, 'm', { model: { id: 'm-2' } })).toEqual({ delivery: 'sent' });
     expect(app.store.sessions.session(sessionId)).toMatchObject({ launched: 'm-2', effort: 'high' });
   });
 

@@ -265,12 +265,12 @@ describe('the composer', () => {
     close();
   });
 
-  it('keeps a permission mode that restarts the session in the tinted chip, says so above the box, and on Send sends it with the message as one operation; an empty box restarts alone', async () => {
+  it('keeps a permission mode that restarts the session in the tinted chip, says so above the box, and on Send sends it with the message as one operation; an empty box sends nothing', async () => {
     const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
     const modes = { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null };
     const { host, pending, page, send, type, box, sends } = start(
       { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: modes }) },
-      { hold: /^(apply-choice|send)$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
     );
     const click = async (selector: string) => {
       act(() => document.querySelector<HTMLElement>(selector)!.click());
@@ -282,8 +282,8 @@ describe('the composer', () => {
     await click('[data-action="permission-menu"]');
     await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
     expect(pending).toHaveLength(0);
-    // An empty box restarts alone, from the button only.
-    expect(look()).toEqual({ line: 'Sending restarts this session with Accept edits permissions.Undo', held: true, tip: 'Restart this session', disabled: false });
+    // The restart waits for a message.
+    expect(look()).toEqual({ line: 'Your next message restarts this session with Accept edits permissions.Undo', held: true, tip: 'Send (Enter)', disabled: true });
     type('Push it.');
     expect(look().tip).toBe('Send and restart this session');
     act(() => send().click());
@@ -302,14 +302,6 @@ describe('the composer', () => {
     await click('[data-action="model-picker"]');
     act(() => page.show({ items: [message('m1', 1, { text: 'Push it.', delivery: 'sent' })] }));
     await flush();
-
-    // From an empty box, the restart goes alone.
-    await click('[data-action="model-picker"]');
-    await click('[data-action="permission-menu"]');
-    await click('[data-action="permission-mode"][data-mode="bypassPermissions"]');
-    act(() => send().click());
-    await flush();
-    expect(pending.at(-1)).toMatchObject({ route: 'apply-choice', body: { sessionId: 's', launch: 'L2', choice: { permissionMode: 'bypassPermissions' } } });
     expect(sends()).toHaveLength(1);
   });
 
@@ -330,7 +322,7 @@ describe('the composer', () => {
     await click('[data-action="permission-menu"]');
     await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
     await click('[data-action="model-picker"]');
-    expect(line()).toBe('Sending restarts this session with Accept edits permissions. This ends its background work (1 shell).Undo');
+    expect(line()).toBe('Your next message restarts this session with Accept edits permissions. This ends its background work (1 shell).Undo');
     type('Push it.');
     act(() => send().click());
     await flush();

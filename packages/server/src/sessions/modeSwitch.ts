@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { APPLY_CHOICE, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
-import type { ApplyChoice, Interrupt, Restart } from '@volant/shared/routes/sessionInputRoutes';
-import type { SessionChoice } from '@volant/shared/models';
+import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
+import type { Interrupt, Restart } from '@volant/shared/routes/sessionInputRoutes';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
@@ -129,21 +128,6 @@ export function interruptRoute(interrupt: (scope: SessionScope) => Promise<strin
       const why = await interrupt(scope);
 
       return why === null ? { status: 200, body: { interrupted: true } } : { status: 409, body: { error: why } };
-    }),
-  );
-}
-/** The page's `apply-choice` route: the conversation service's `applyChoice` for the page's session. */
-export function applyChoiceRoute(
-  applyChoice: (scope: SessionScope, launch: string | null, choice: SessionChoice, consent: Restart) => Promise<{ applied: true } | { error: string }>,
-  ports: RepeatPorts,
-): RouteHandler {
-  const repeats = new Repeats<{ applied: true }>('apply-choice', ports);
-
-  return handleSessionRoute(APPLY_CHOICE, (input: ApplyChoice, scope: SessionScope) =>
-    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, JSON.stringify(input.choice), input.endsBackgroundWork === true], async () => {
-      const result = await applyChoice(scope, input.launch, input.choice, { endsBackgroundWork: input.endsBackgroundWork === true });
-
-      return 'error' in result ? { status: 409, body: { error: result.error } } : { status: 200, body: result };
     }),
   );
 }

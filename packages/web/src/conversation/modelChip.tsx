@@ -1,8 +1,8 @@
 // The session's model chip in the composer's toolbar: the Model and harness selector over every harness the page lists, with the permission
 // modes of the harness its rail shows. A pick only chooses: the choice waits in the chip, tinted, until Send does it (operator decision
-// 2026-12-18), and the composer's line above the box says what Send will do, with Undo. A change the session takes in place goes with the next
-// message, as one Send operation (`SEND`'s `choice`); one it takes only by restarting goes with Send also from an empty box (`APPLY_CHOICE`);
-// one in another harness is a handoff, the message its note. Its lists come from `HARNESS_LIST`, read once for each connection that shows a
+// 2026-12-18), and the composer's line above the box says what Send will do, with Undo. A change in the session's own harness goes with the
+// next message, as one Send operation (`SEND`'s `choice`), restarting the session first where it takes a field only so; one in another harness
+// is a handoff, the message its note. Its lists come from `HARNESS_LIST`, read once for each connection that shows a
 // session with a model and again each time the list opens, and another harness's fit, starting permission mode and the sessions a handoff stops
 // from `handoff-preview`. The `modelChip` slice holds the lists read, the Send operation until it settles, the last refusal, the preview and the
 // waiting choice; only this module writes it.
@@ -14,7 +14,6 @@ import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { Handoff, HandoffPreview, HandoffStop } from '@volant/shared/routes/handoffRoutes';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
-import { APPLY_CHOICE } from '@volant/shared/routes/sessionInputRoutes';
 import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { transient } from '../connection/request.js';
@@ -57,15 +56,15 @@ interface Waiting {
 export interface ChoiceSend {
   readonly sessionId: string;
   readonly launch: string | null;
-  /** Types the message with the choice; restarts the session on it from an empty box; or hands off, the message its note. */
-  readonly kind: 'message' | 'restart' | 'handoff';
-  /** The choice in the session's own harness, as `SEND` or `APPLY_CHOICE` sends it; null for a handoff. */
+  /** Types the message with the choice, or hands off, the message its note. */
+  readonly kind: 'message' | 'handoff';
+  /** The choice in the session's own harness, as `SEND` sends it; null for a handoff. */
   readonly choice: Readonly<SessionChoice> | null;
   /** What the composer's line said the stop ends, which the server needs agreed. */
   readonly consent: Readonly<Restart>;
-  /** A handoff's request but its scope generation; null for a message or restart. */
+  /** A handoff's request but its scope generation; null for a message. */
   readonly handoff: Readonly<Omit<Handoff, 'scopeGen'>> | null;
-  /** The operation ID `SEND`, `APPLY_CHOICE` or `HANDOFF` takes, made as Send plans it and the same for each try of it. */
+  /** The operation ID `SEND` or `HANDOFF` takes, made as Send plans it and the same for each try of it. */
   readonly opId: string;
   /** The work item whose box it went from. */
   readonly from: string | null;
@@ -116,11 +115,17 @@ interface Listed {
 
 type Shown = NonNullable<ReturnType<SessionSlice['session']>>;
 
+/** What a waiting choice in the session's own harness changes: the switch it makes and the permission mode, each null where it changes none. */
+interface OwnChange {
+  readonly to: SwitchRequest | null;
+  readonly mode: string | null;
+}
+
 /** The composer's line above the box while a choice waits for Send: its codicon, its words, Send's name and Undo. */
 export interface Ahead {
   readonly icon: string;
   readonly text: ComponentChildren;
-  /** Whether Send does the choice from an empty box too: a handoff, a restart, or a Send that goes again; false for one that goes with the next message. */
+  /** Whether Send does the choice from an empty box too: a handoff, or a Send that goes again; false for one that goes with the next message. */
   readonly performs: boolean;
   /** Whether Send cannot go yet, as a handoff before its preview answered, which the line says. */
   readonly blocked: boolean;
@@ -346,32 +351,28 @@ export function modelChip(
   const runsOf = (shown: Shown): ModelPreference | null => (shown.model === undefined || shown.harness === undefined ? null : chipValue(shown.model, shown.harness));
   /** Why the session's own harness takes no pick: an ended session that cannot resume; null while it takes one. */
   const stuckOf = (shown: Shown): string | null => (shown.state === 'ended' && session.scope()?.earlier !== true ? (shown.model?.readOnly ?? null) : null);
-  /** A waiting choice in the session's own harness: the switch it makes and the permission mode it changes to, each null where it changes none. */
-  const ownChange = (shown: Shown, waiting: Waiting): { to: SwitchRequest | null; mode: string | null } => {
+  /**
+   * What a waiting choice in the session's own harness changes from what runs, read from the session as it stands, so a part applied counts as
+   * applied: the switch it makes and the permission mode it changes to, each null where it changes none; null where it changes nothing.
+   */
+  const changeOf = (shown: Shown, waiting: Waiting): OwnChange | null => {
     const runs = runsOf(shown);
     const to = runs === null ? null : switchOf(runs, waiting.next, ownModels(shown));
     const mode = waiting.mode !== null && waiting.mode !== (shown.permissionMode?.current ?? null) ? waiting.mode : null;
 
-    return { to, mode };
+    return to === null && mode === null ? null : { to, mode };
   };
   /** The waiting choice that differs from what runs; null where nothing waits. */
   const differs = (shown: Shown): Waiting | null => {
     const waiting = waitingFor(shown);
 
-    if (waiting === null || waiting.harness !== shown.harness) return waiting;
-
-    const { to, mode } = ownChange(shown, waiting);
-
-    return to === null && mode === null ? null : waiting;
+    return waiting === null || waiting.harness !== shown.harness || changeOf(shown, waiting) !== null ? waiting : null;
   };
-  /** Whether the session takes the waiting choice in its own harness only by restarting: any field it cannot change in place. */
-  const restarts = (shown: Shown, waiting: Waiting): boolean => {
-    if (shown.state === 'ended') return false;
-
-    const { to, mode } = ownChange(shown, waiting);
+  /** Whether the session takes `change` only by restarting: any field it cannot change in place. */
+  const restarts = (shown: Shown, { to, mode }: OwnChange): boolean => {
     const modes = shown.permissionMode;
 
-    return (to !== null && switchRestarts(shown.model?.switches, to)) || (mode !== null && (modes?.restart === true || modes?.restarts?.includes(mode) === true));
+    return shown.state !== 'ended' && ((to !== null && switchRestarts(shown.model?.switches, to)) || (mode !== null && (modes?.restart === true || modes?.restarts?.includes(mode) === true)));
   };
   /** Makes `harness` the waiting choice's, with `change` over it; a choice equal to what runs waits as nothing. */
   const choose = (shown: Shown, harness: string, change: Partial<Pick<Waiting, 'next' | 'model' | 'mode'>>): void => {
@@ -381,7 +382,7 @@ export function modelChip(
     const start = harness === shown.harness ? { next: runs ?? { harness }, model: null, mode: null } : { next: resolvedIn(harness), model: null, mode: null };
     const waiting: Waiting = { sessionId: shown.id, launch: shown.launch, harness, ...start, ...kept, ...change };
 
-    const same = harness === shown.harness && ((change) => change.to === null && change.mode === null)(ownChange(shown, waiting));
+    const same = harness === shown.harness && changeOf(shown, waiting) === null;
 
     // A pick replaces a refused Send's choice: Send then plans it anew.
     if (opFor(shown)?.state === 'refused') putOp(shown.id, null);
@@ -463,29 +464,15 @@ export function modelChip(
 
     return harnessPermission(mark(harness), picked ?? carriedMode(shown, harness), (mode) => choose(shown, harness, { mode }));
   };
-  /** What the waiting choice changes, as the composer's line names it, such as "Sonnet 5.5 at High effort and Auto permissions". */
-  const words = (shown: Shown, waiting: Waiting): string => {
+  /** What `change` changes, as the composer's line names it, such as "Sonnet 5.5 at High effort and Auto permissions". */
+  const words = (shown: Shown, { to, mode }: OwnChange): string => {
     const own = shown.harness!;
-    const { to, mode } = ownChange(shown, waiting);
     const harnesses = [{ id: own, mark: mark(own), list: listed()?.lists[own] ?? null }];
     const model = to?.model === undefined ? null : choiceText({ harness: own, model: to.model }, harnesses).model;
     const effort = to?.effort == null ? null : `${effortLabel(to.effort)} effort`;
     const speed = to?.speed == null ? null : `${to.speed} speed`;
 
     return [[model, effort, speed].filter((one) => one !== null).join(' at '), mode === null ? '' : modeWords(mode)].filter((one) => one !== '').join(' and ');
-  };
-  /**
-   * The waiting choice in the session's own harness as Send sends it: the fields that differ from what runs, a cleared effort or speed as null,
-   * since a session takes no field it cannot change even at its value; null where none waits.
-   */
-  const choiceOf = (shown: Shown): SessionChoice | null => {
-    const waiting = differs(shown);
-
-    if (waiting === null || waiting.harness !== shown.harness) return null;
-
-    const { to, mode } = ownChange(shown, waiting);
-
-    return { ...to, ...(mode === null ? {} : { permissionMode: mode }) };
   };
   /** Hands the conversation to a new session as `send` names it, with its operation ID; the page then shows that session. */
   const handoff = async (send: ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> }): Promise<ChoiceOutcome> => {
@@ -521,13 +508,6 @@ export function modelChip(
     // The server shows the new session, unless the operator chose another session or work item while it was sent.
     if (selection.wanted() !== null && keyOf(selection.wanted()!) === item && selection.latest(chosenBefore)) selection.followCurrent();
     return { done: true };
-  };
-  /** Restarts the session on the choice `send` names, model, levels and permission mode in one restart, with its operation ID. */
-  const restart = async (send: ChoiceSend): Promise<ChoiceOutcome> => {
-    const answer = await server.callRetrying(APPLY_CHOICE, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId: send.opId, sessionId: send.sessionId, launch: send.launch, choice: send.choice!, ...send.consent }), SEND_RETRY_MS);
-
-    if ('value' in answer) return { done: true };
-    return lostAnswer(answer.failed) ? { lost: failed(answer, 'The server did not answer.') } : { refused: failed(answer, 'The session did not restart.') };
   };
 
   return {
@@ -709,24 +689,25 @@ export function modelChip(
         };
       }
 
-      const what = words(shown, waiting);
+      const change = changeOf(shown, waiting)!;
+      const what = words(shown, change);
 
       if (shown.state === 'ended') {
         return { icon: 'history', text: <>Your reply resumes this session with <b>{what}</b>.</>, performs: false, blocked: false, label: null, empty: null, undo };
       }
 
-      if (restarts(shown, waiting)) {
+      if (restarts(shown, change)) {
         return {
           icon: 'debug-restart',
           text: (
             <>
-              Sending restarts this session with <b>{what}</b>.{endsWork(shown)}
+              Your next message restarts this session with <b>{what}</b>.{endsWork(shown)}
             </>
           ),
-          performs: true,
+          performs: false,
           blocked: false,
           label: 'Send and restart this session',
-          empty: 'Restart this session',
+          empty: null,
           undo,
         };
       }
@@ -734,7 +715,7 @@ export function modelChip(
       return { icon: 'history', text: <>Your next message switches this session to <b>{what}</b>.</>, performs: false, blocked: false, label: null, empty: null, undo };
     },
     /**
-     * What Send does with the waiting choice for `box`: a message that carries it, a restart from an empty box, or a handoff with the message as
+     * What Send does with the waiting choice for `box`: a message that carries it, or a handoff with the message as
      * its note, kept whole as it goes (`ChoiceSend`); why it cannot go, as a slash command; null where nothing waits, so Send sends the box alone.
      */
     plan(box: Boxed): ChoiceSend | { error: string } | null {
@@ -779,13 +760,13 @@ export function modelChip(
 
       if (box.command) return { error: COMMAND_WAITS };
 
-      const choice = choiceOf(shown)!;
-      const kind = note === '' && box.attached.length === 0 && restarts(shown, waiting) ? 'restart' : 'message';
-
+      // The fields that differ from what runs, a cleared effort or speed as null: a session takes no field it cannot change, even at its value.
+      const { to, mode } = changeOf(shown, waiting)!;
+      const choice: SessionChoice = { ...to, ...(mode === null ? {} : { permissionMode: mode }) };
       const consent = consentOf(shown);
-      const opId = kind === 'restart' ? server.newOp() : messageOp(box.from, { sessionId: shown.id, launch: shown.launch }, box.text, box.command, choice, consent);
+      const opId = messageOp(box.from, { sessionId: shown.id, launch: shown.launch }, box.text, box.command, choice, consent);
 
-      return { ...base, kind, choice, consent, opId, handoff: null };
+      return { ...base, kind: 'message', choice, consent, opId, handoff: null };
     },
     /**
      * The operation Send sends instead of the box (`recovery`): one with no answer as it went; a refused one as a new operation with the part of
@@ -812,10 +793,7 @@ export function modelChip(
       }
 
       const choice = remaining(shown, send.choice!);
-
-      if (Object.keys(choice).length === 0 && send.kind === 'restart') return null;
-
-      const opId = send.kind === 'restart' ? server.newOp() : messageOp(send.from, target, send.text, send.command, choice, consent);
+      const opId = messageOp(send.from, target, send.text, send.command, choice, consent);
 
       return { ...send, ...target, choice, consent, opId };
     },
@@ -830,12 +808,12 @@ export function modelChip(
     begin(send: ChoiceSend): void {
       putOp(send.sessionId, { send, state: 'sending', messageId: null, error: null });
     },
-    /** Restarts or hands off as `send` names it (`begin` first); a message goes through the composer's send instead. */
+    /** Hands off as `send` names it (`begin` first); a message goes through the composer's send instead. */
     perform(send: ChoiceSend): Promise<ChoiceOutcome> {
-      return send.kind === 'handoff' ? handoff(send as ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> }) : restart(send);
+      return handoff(send as ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> });
     },
     /**
-     * What the Send with a choice came to: a message taken stays open until it leaves the queue; a restart or handoff done drops the choice; a
+     * What the Send with a choice came to: a message taken stays open until it leaves the queue; a handoff done drops the choice; a
      * refusal shows on the chip, the choice waiting still; no answer keeps the operation, which Send or Retry sends again as itself.
      */
     settle(send: ChoiceSend, outcome: ChoiceOutcome | { readonly taken: string }): void {

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@volant/domain/conversation/conversation';
@@ -119,8 +118,6 @@ export function stateView(state: ConversationState, session: Session | null, lat
 const NEVER_STARTED = 'The session never started.';
 /** Why a model switch asked under an earlier launch of the session is refused. */
 export const SWITCH_RELAUNCHED = 'The session was relaunched meanwhile; check its model and switch again.';
-/** Why a restart for a choice waits: another change of the session is on its way. */
-export const ANOTHER_CHANGE = 'Another change of this session is on its way; send again once it settles.';
 
 /** A choice Send applies to a session (`#planChoice`): its model switch and permission mode, each null where it stays, and whether one restart carries it. */
 interface PlannedChoice {
@@ -733,7 +730,7 @@ export class ConversationService {
   }
 
   /**
-   * Applies a planned choice before a message or alone, checking `check` and the turn rule again at each step: one restart carrying it whole; or
+   * Applies a planned choice before its message, checking `check` and the turn rule again at each step: one restart carrying it whole; or
    * for an ended session, a record its resume starts on; or in place, the permission mode then the model under the session's input lane, a
    * harness without an in-place switch carrying the model with the message's turn (`carry`). What a step applied stays applied where a later
    * one fails. The launch the session runs under after it, or why not.
@@ -803,38 +800,6 @@ export class ConversationService {
       return null;
     } finally {
       lane.release();
-    }
-  }
-
-  /**
-   * `apply-choice` (`APPLY_CHOICE`): Send with an empty box, for a choice the session takes only by restarting: one restart carrying it whole.
-   * A choice it takes in place goes with the next message, and an ended session takes its choice with the message that resumes it.
-   */
-  async applyChoice(scope: SessionScope, launch: string | null, choice: SessionChoice, consent: Restart): Promise<{ applied: true } | { error: string }> {
-    const session = this.deps.sessions.session(scope.sessionId);
-
-    if (session === null) return { error: SESSION_ENDED };
-    if ((session.launchId ?? null) !== launch) return { error: SWITCH_RELAUNCHED };
-    if (session.state === 'ended') return { error: 'Send a message to resume this session on these settings.' };
-    // One choice at a time per session: a message with a choice in its queue, or another restart, holds it until it settles.
-    if (this.#operating.has(session.id) || [...this.#chooses.values()].includes(session.id)) return { error: ANOTHER_CHANGE };
-
-    const planned = this.#planChoice(session, choice, consent);
-
-    if (planned === null) return { error: 'The session runs these settings already.' };
-    if ('error' in planned) return planned;
-    if (!planned.restarts) return { error: 'This change goes with your next message.' };
-
-    const operation = `apply:${randomUUID()}`;
-
-    this.#operating.set(session.id, operation);
-    try {
-      const applied = await this.#applyChoice(session.id, launch, planned, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
-
-      return 'error' in applied ? applied : { applied: true };
-    } finally {
-      if (this.#operating.get(session.id) === operation) this.#operating.delete(session.id);
-      this.#pump(session.id);
     }
   }
 

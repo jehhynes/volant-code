@@ -447,7 +447,7 @@ export function composerFeature(
     ? !kinds.frozen()
     : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
   // Dictated words that may still change go with the text, as they are when Send is pressed.
-  // A handoff or restart waiting in the model chip goes with an empty box too, from a session that takes no message, as an ended one handing off.
+  // A handoff waiting in the model chip goes with an empty box too, from a session that takes no message, as an ended one handing off.
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
@@ -733,7 +733,7 @@ export function composerFeature(
     if (empty) models.returned(op);
   };
   /**
-   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a restart or handoff. Taken,
+   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a handoff. Taken,
    * its box empties if it still holds what went; refused, the chip says why and Retry sends it again; with no answer, the chip keeps it for
    * Send or Retry to send again as itself.
    */
@@ -804,7 +804,7 @@ export function composerFeature(
   };
   /**
    * Whether the box is empty and goes only from its button: a draft of another kind's that says so, as the list header's New session's, or
-   * the reply's while the model chip holds a handoff or restart Send does.
+   * the reply's while the model chip holds a handoff Send does.
    */
   const buttonOnly = (): boolean =>
     joinWords(text(), slice.get().live).trim() === '' &&

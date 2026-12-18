@@ -8,7 +8,6 @@ import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes'
 import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { SessionScope } from '../../access/pageScopes.js';
 import { PermissionAnswers } from '../permissions.js';
-import { ANOTHER_CHANGE } from '../conversation.js';
 import { settled, setupSend, useTempDir } from './conversationFixtures.js';
 import { permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
@@ -115,7 +114,7 @@ describe('session permission modes', () => {
   /** Sends `choice` with a message from the page on work item 2, as Send does, over an adapter that delivers every message. */
   const sendChoice = (t: ReturnType<typeof setupSend>, key: string, opId: string, choice: object, patch: Record<string, unknown> = {}) => sendVia(t.service, t.body(key, { opId, choice, ...patch }));
 
-  it('restarts a terminal session for a permission mode with an empty box, with the consent passed, and never switches it in place', async () => {
+  it('restarts a terminal session for a permission mode before its message, with the consent passed, and never switches it in place', async () => {
     const restart = vi.fn(async () => ({ error: 'The replacement process refused the mode.' }));
     const t = setupSend(undefined, { permissionModes: () => ['auto', 'bypassPermissions'], restart });
     const session = t.store.sessions.session('s2')!;
@@ -123,17 +122,19 @@ describe('session permission modes', () => {
     const liveSwitch = vi.fn(async () => {});
     adapter.permissionsConfig = { switch: liveSwitch };
     t.store.sessions.updateSession(session.id, { permissionMode: 'auto', state: 'idle' });
-    const page = { ...scope, key: t.open(2).key, sessionId: session.id, workItemId: session.workItemId };
+    const { key, frames } = t.open(2);
 
-    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'bypassPermissions' }, { endsBackgroundWork: true })).toEqual({ error: 'The replacement process refused the mode.' });
+    // A refused restart gives the message back with why.
+    expect((await sendChoice(t, key, 'a', { permissionMode: 'bypassPermissions' }, { endsBackgroundWork: true })).status).toBe(200);
+    await settled(() => expect(JSON.stringify(frames)).toContain('The replacement process refused the mode.'));
     expect(restart).toHaveBeenCalledWith(session.id, 'launch-1', null, 'bypassPermissions', { endsBackgroundWork: true }, expect.any(Function));
     expect(liveSwitch).not.toHaveBeenCalled();
     expect(t.store.sessions.session(session.id)?.permissionMode).toBe('auto');
     // Not while a turn runs, nor for a mode the session does not offer.
     t.store.sessions.updateSession(session.id, { state: 'running' });
-    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'bypassPermissions' }, {})).toEqual({ error: TURN_LOCK });
+    expect((await sendChoice(t, key, 'b', { permissionMode: 'bypassPermissions' })).body).toEqual({ error: TURN_LOCK });
     t.store.sessions.updateSession(session.id, { state: 'idle' });
-    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'plan' }, {})).toEqual({ error: 'This session does not offer that permission mode.' });
+    expect((await sendChoice(t, key, 'c', { permissionMode: 'plan' })).body).toEqual({ error: 'This session does not offer that permission mode.' });
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
@@ -209,13 +210,11 @@ describe('session permission modes', () => {
     adapter.send = (_session, _message, _text, done) => done({ delivery: 'sent' });
     t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits', state: 'idle' });
     const { key, frames } = t.open(2);
-    const page = { ...scope, key, sessionId: 's2', workItemId: 2 };
 
     t.service.sessionsChanged();
     expect(JSON.stringify(frames)).toContain('"restart":false,"restarts":["bypassPermissions"]');
-    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'auto' }, {})).toEqual({ error: 'This change goes with your next message.' });
-    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'bypassPermissions' }, {})).toEqual({ applied: true });
-    expect(restart).toHaveBeenCalledWith('s2', 'launch-1', null, 'bypassPermissions', {}, expect.any(Function));
+    expect((await sendChoice(t, key, 'restart', { permissionMode: 'bypassPermissions' })).status).toBe(200);
+    await settled(() => expect(restart).toHaveBeenCalledWith('s2', 'launch-1', null, 'bypassPermissions', { endsBackgroundWork: false }, expect.any(Function)));
     expect((await sendChoice(t, key, 'live', { permissionMode: 'auto' })).status).toBe(200);
     await settled(() => expect(t.store.sessions.session('s2')?.permissionMode).toBe('auto'));
     expect(switched).toHaveBeenCalledTimes(1);
@@ -305,10 +304,6 @@ describe('session permission modes', () => {
     expect((await sendVia(t.service, t.body(key, { opId: 'other', text: 'Also this' }))).status).toBe(200);
     await new Promise((done) => setTimeout(done, 20));
     expect(steps).toEqual(['mode bypassPermissions']);
-    // Another page's empty-box restart is refused while the operation runs, so nothing comes between its steps.
-    const session = t.store.sessions.session('s2')!;
-
-    expect(await t.service.applyChoice({ sessionId: 's2', recheck: () => null } as never, session.launchId ?? null, { permissionMode: 'acceptEdits' }, {})).toEqual({ error: ANOTHER_CHANGE });
     acknowledge();
     await settled(() => expect(steps).toEqual(['mode bypassPermissions', 'effort high', 'Fix the build in bypassPermissions at high', 'Also this in bypassPermissions at high']));
   });

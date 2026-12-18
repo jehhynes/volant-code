@@ -1,8 +1,6 @@
 // The page's input to the session it shows: an answer to a native request, a resume, a stop of an earlier session still running, a key on the prompt its
 // terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // Send is declared in conversationRoutes.ts, and the prompt, the context details and the commands in sessionRoutes.ts.
-import { sessionChoiceSchema } from '../models.js';
-import type { SessionChoice } from '../models.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
 import type { Route, StreamRoute, UploadRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
@@ -80,25 +78,6 @@ export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
 
 /** What the operator agreed to end in a change that stops the session's process and resumes it: the background work it runs. */
 export type Restart = { endsBackgroundWork?: boolean };
-
-export type ApplyChoice = { scopeGen: number; opId: string; sessionId: string; launch: string | null; choice: SessionChoice } & Restart;
-
-/**
- * Applies the model and harness chip's choice that the page's session takes only by restarting, with no message (Send with an empty box): one
- * restart carrying its model, effort, speed and permission mode. 409 with why not, such as a turn that runs, another launch, an ended session, or
- * a choice the session takes in place, which goes with the next message. A repeated `opId` answers the first result.
- */
-export const APPLY_CHOICE: Route<ApplyChoice, { applied: true }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}apply-choice`,
-  input: expecting(
-    'Expected {pageKey, scopeGen, opId, sessionId, launch, choice, endsBackgroundWork?}.',
-    objectOf<ApplyChoice>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), choice: sessionChoiceSchema, endsBackgroundWork: absentOr(booleanSchema) }),
-  ),
-  response: objectOf<{ applied: true }>({ applied: trueSchema }),
-  access: { localOnly: false, scope: 'session' },
-  timeoutMs: SWITCH_MS,
-};
 
 export type Resume = { scopeGen: number; opId: string; sessionId: string };
 
