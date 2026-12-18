@@ -126,8 +126,10 @@ describe("the list header's New session draft", () => {
     if (override) answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['manual', 'plan'], default: 'manual' } })) } };
     await click('[data-action="list-new-session"]');
     if (override) {
-      await click('#composer [data-action="start-permissions"]');
-      await click('.start-choice-menu [data-value="plan"]');
+      await click('#composer [data-action="model-picker"]');
+      await click('[data-action="permission-menu"]');
+      await click('[data-action="permission-mode"][data-mode="plan"]');
+      await click('#composer [data-action="model-picker"]');
     }
 
     const paste = new Event('paste', { bubbles: true, cancelable: true });
@@ -168,12 +170,18 @@ describe("the list header's New session draft", () => {
 
   it('keeps the permission override when switching models in the chosen harness', async () => {
     const { page } = await open();
-    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => harness.id === 'claude' ? { ...harness, permissions: { modes: ['manual', 'plan'], default: 'manual' } } : harness) } };
+    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => harness.id === 'claude' ? { ...harness, permissions: { modes: ['manual', 'plan', 'bypassPermissions'], default: 'manual' } } : harness) } };
 
     await click('[data-action="list-new-session"]');
-    await click('#composer [data-action="start-permissions"]');
-    await click('.start-choice-menu [data-value="plan"]');
     await click('#composer [data-action="model-picker"]');
+    // The closed chip names no mode; only Bypass permissions shows, as a warning shield.
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="bypassPermissions"]');
+    expect(root.querySelector('#composer [data-action="model-picker"] .mp-bypass')?.getAttribute('aria-label')).toBe('Permission mode: Bypass permissions');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="plan"]');
+    expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).not.toContain('Plan');
+    expect(root.querySelector('#composer .mp-bypass')).toBeNull();
     await click('.mp-row[data-model="claude-opus-5-5"]');
     await click('#composer .send');
 
@@ -186,12 +194,16 @@ describe("the list header's New session draft", () => {
     answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['auto', 'plan'], default: 'auto' } })) } };
 
     await click('[data-action="list-new-session"]');
-    await click('#composer [data-action="start-permissions"]');
-    await click('.start-choice-menu [data-value="plan"]');
     await click('#composer [data-action="model-picker"]');
-    await click('.mp-tabs [data-harness="codex"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="plan"]');
+    await click('.mp-rail [data-harness="codex"]');
     await click('.mp-row[data-model="gpt-6.2-sol"]');
-    expect(root.querySelector('[data-action="start-permissions"]')?.textContent).toContain('Inherit Auto');
+    expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).not.toContain('Plan');
+    await click('#composer [data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    expect(root.querySelector('[data-action="permission-mode"][aria-checked="true"]')?.textContent).toBe('Inherit Auto');
+    await click('#composer [data-action="model-picker"]');
     await click('#composer .send');
 
     expect(sent('page-new-session')[0]).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol' });

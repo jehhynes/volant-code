@@ -4,7 +4,7 @@
 import type { ComponentProps, VNode } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
-import { keepPermissionMode, StartPermissionMode } from '../conversation/permissionMode.js';
+import { keepPermissionMode, startPermission } from '../conversation/permissionMode.js';
 import { ChoiceChip } from '../conversation/choiceChip.js';
 import { Note } from '../conversation/note.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
@@ -205,7 +205,6 @@ export function NewSessionChips({ session, form, frozen }: { session: NewSession
         />
       )}
       <ProjectChips session={session} form={form} frozen={frozen} />
-      {form.schedule !== '' ? null : <StartPermissionMode harness={form.listed?.harnesses.find((mark) => mark.id === session.harnessOf(form))} choice={form.choice} disabled={frozen} onChange={session.setChoice} showDefault />}
     </>
   );
 }
@@ -270,6 +269,7 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     speeds: true,
     disabled: frozen || listed === null,
     onChange: (next) => session.setChoice(keepPermissionMode(form.choice, next, base)),
+    permission: startPermission(listed?.harnesses.find((mark) => mark.id === session.harnessOf(form)), form.choice, session.setChoice),
   };
 }
 

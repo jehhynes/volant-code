@@ -61,7 +61,6 @@ export interface ComposerView {
   /** Where a reply goes, after the context meter: the shown work item's environment and project; null for a draft and while it would name nothing. */
   place: PlaceView | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
-  permissionMode?: VNode | null;
   model: ComponentProps<typeof ModelPicker> | null;
   mic: ComponentProps<typeof MicButton> | null;
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
@@ -237,7 +236,6 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>
             {view.place === null ? null : <PlaceChip view={view.place} />}
-            {view.permissionMode}
             {view.model === null ? null : <ModelPicker {...view.model} />}
           </div>
           <div class="composer-end">

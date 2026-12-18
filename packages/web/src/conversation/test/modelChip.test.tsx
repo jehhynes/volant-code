@@ -5,7 +5,7 @@ import { Store } from '../../shell/store.js';
 import type { Shown } from '../../test/pageFixtures.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { keyOf } from '../../test/pageKeys.js';
-import { chipValue, modelChip, switchOf } from '../modelChip.js';
+import { chipValue, modelChip, switchOf, TURN_LOCK } from '../modelChip.js';
 
 const listed = (harness: string, id: string, label: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
 const lists = {
@@ -84,12 +84,22 @@ describe("a running session's model chip", () => {
     expect(sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { effort: 'low' } }]);
   });
 
-  it('shows a switch that waits with the running model before the arrow and Undo, and a refusal with Retry, which sends it again', async () => {
+  it('shows a switch that waits with Undo, takes no pick while a turn runs, and shows a refusal with Retry, which sends it again', async () => {
     const waiting = start({ ...running, pending: { model: { id: 'gpt-b' } } });
 
     waiting.chip.follow();
     await flush();
-    expect(waiting.chip.chip()).toMatchObject({ before: 'GPT A' });
+    expect(waiting.chip.chip()).not.toHaveProperty('before');
+    expect(waiting.chip.chip()).not.toHaveProperty('readOnly');
+
+    // A turn running, or waiting on the operator mid-turn, locks the chip; background work alone after a turn does not.
+    for (const [patch, locked] of [[{ state: 'running', background: null }, true], [{ state: 'waiting' }, true], [{ state: 'running', background: { agents: 1, shells: 0, other: 0 } }, false]] as const) {
+      const turn = start(running, [], patch as Partial<SessionView>);
+
+      turn.chip.follow();
+      await flush();
+      expect(turn.chip.chip()?.frozen === TURN_LOCK && turn.chip.chip()?.readOnly === undefined).toBe(locked);
+    }
     expect(waiting.chip.chip()!.note).not.toBeNull();
 
     const refused = start(running, [{ failed: { status: 409, body: { error: 'GPT A takes no effort max.' } } }]);

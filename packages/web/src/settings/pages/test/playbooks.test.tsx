@@ -184,7 +184,7 @@ describe('Settings playbooks', () => {
     expect(host.querySelector('[data-path="template"] .settings-help')?.textContent).toBe('Variables: {{ticket.title}}. Volant Code adds the commands for the checked reports, with stage and link.');
 
     // Codex offers its own modes and its sessions setting: a model on its segment chooses it.
-    await choose('.mp-tabs [data-harness="codex"]');
+    await choose('.mp-rail [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-9"]')!.click();
     await settle();
     expect([...control<HTMLSelectElement>('permissionMode').options].map((one) => one.textContent)).toEqual(['From Models and harnesses: default', 'default', 'bypassPermissions']);
@@ -286,7 +286,7 @@ describe('Settings playbooks', () => {
     expect(posts.filter((one) => one.name === 'harnesses/status').map((one) => one.body)).toEqual([{ refresh: 'stale' }]);
 
     // GPT 6.2 on Codex's segment, the model Codex marks, stores Codex and follows its family; Effort, under the models, sets the effort.
-    await choose('.mp-tabs [data-harness="codex"]');
+    await choose('.mp-rail [data-harness="codex"]');
     host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-row[data-model="gpt-6.2"]')!.click();
     await settle();
     await choose('.mp-dots[aria-label="Effort"] button[data-value="high"]');
@@ -302,8 +302,8 @@ describe('Settings playbooks', () => {
     // The list opens on the harness the playbook chose; Claude, which lists no models here, says how to name one.
     chooser().click();
     await settle();
-    expect(host.querySelector('[data-path="playbook.model"] .mp-tabs [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
-    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-tabs [data-harness="claude"]')!.click();
+    expect(host.querySelector('[data-path="playbook.model"] .mp-rail [aria-pressed="true"]')?.getAttribute('data-harness')).toBe('codex');
+    host.querySelector<HTMLElement>('[data-path="playbook.model"] .mp-rail [data-harness="claude"]')!.click();
     await settle();
     expect(host.querySelector('[data-path="playbook.model"] .mp-note:not(.mp-lead)')?.textContent).toBe('Claude shows no models yet. Settings › Models and harnesses lists them.');
   });

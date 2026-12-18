@@ -32,7 +32,7 @@ import type { ModelPicker } from '../models/modelPicker.js';
 import { inheritedChoice, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { Store } from '../shell/store.js';
-import { keepPermissionMode, StartPermissionMode } from './permissionMode.js';
+import { keepPermissionMode, startPermission } from './permissionMode.js';
 import { ChoiceChip } from './choiceChip.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import type { ChipValue } from './choiceChip.js';
@@ -682,6 +682,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
       note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: keepPermissionMode(value, {}, base?.choice.harness) }), 'start-model-reset'),
       onChange: (next) => choose(item, { model: keepPermissionMode(value, next, base?.choice.harness) }),
+      permission: startPermission(lists?.harnesses.find((one) => one.id === harnessOf(item, row)?.id), value, (model) => choose(item, { model })),
     };
   };
 
@@ -691,14 +692,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     if (row === null) return null;
     const item = shown.target.item;
-    const harness = listedFor(item, row)?.harnesses.find((one) => one.id === harnessOf(item, row)?.id);
-    if (shown.target.kind !== 'start' && harness?.permissions === undefined) return null;
-    return <>
-      {shown.target.kind === 'start' ? <EnvironmentChip item={item} row={row} frozen={frozen} /> : null}
-      <StartPermissionMode harness={harness}
-        choice={choicesOf(item).model} disabled={frozen || !connection.connected() || !takesModel(item, row) || (changing(item) && !seeded.has(item))}
-        onChange={(model) => choose(item, { model })} />
-    </>;
+    return shown.target.kind === 'start' ? <EnvironmentChip item={item} row={row} frozen={frozen} /> : null;
   }
 
   /** The note above the composer while the draft shows: a problem or a pending fact, then the playbook's prompt strip. */

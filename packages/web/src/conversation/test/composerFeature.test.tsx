@@ -266,22 +266,23 @@ describe('the composer', () => {
   });
 
   it('asks before a permission restart and sends consent only on confirmation', async () => {
-    const { host, pending } = start({ session: session({ state: 'running', permissionMode: { current: 'plan', choices: ['plan', 'manual'], restart: true, refusal: null } }) }, { hold: /^switch-permissions$/ });
+    const { host, pending } = start({ session: session({ state: 'idle', harness: 'claude', model: { model: 'claude-opus-5-5', effort: null, speed: null, requested: null, switches: null, readOnly: null, pending: null }, permissionMode: { current: 'plan', choices: ['plan', 'manual'], restart: true, refusal: null } }) }, { hold: /^switch-permissions$/ });
     const click = async (selector: string) => {
       act(() => document.querySelector<HTMLElement>(selector)!.click());
       await flush();
     };
-    const choose = async () => {
-      await click('[data-action="session-permissions"]');
-      await click('.start-choice-menu [data-value="manual"]');
-    };
+    const choose = () => click('[data-action="permission-mode"][data-mode="manual"]');
+    await click('[data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
     await choose();
+    expect(document.querySelector('.mp-confirm p')?.textContent).toBe('This stops the session and resumes it with Manual permissions.');
     await click('[data-action="permission-restart-cancel"]');
     expect(pending).toHaveLength(0);
     await choose();
     await click('[data-action="permission-restart"]');
-    expect(pending[0]?.body).toMatchObject({ sessionId: 's', mode: 'manual', restart: true, interruptsTurn: true });
-    expect(host.querySelector<HTMLButtonElement>('[data-action="session-permissions"]')?.disabled).toBe(true);
+    expect(pending[0]?.body).toMatchObject({ sessionId: 's', mode: 'manual', restart: true });
+    // The flyout closes, and the bar's button spins while the change is on its way.
+    expect(host.querySelector('[data-action="permission-menu"] .codicon-loading')).not.toBeNull();
     pending[0]!.answer({});
     await flush();
   });

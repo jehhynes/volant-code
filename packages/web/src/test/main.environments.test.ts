@@ -350,7 +350,7 @@ describe('a page that reaches two environments', () => {
 
       // A model that only this computer runs cannot start in the laptop, which does not offer its harness.
       await click('#composer [data-action="model-picker"]');
-      await click('.mp-tabs [data-harness="codex"]');
+      await click('.mp-rail [data-harness="codex"]');
       await click('.mp-row[data-model="gpt-9"]');
       await click('#composer [data-action="start-environment"]');
       await click('.start-choice-menu [data-value="env-b"]');
@@ -358,7 +358,7 @@ describe('a page that reaches two environments', () => {
       await rendered();
       expect([root.querySelector('#note .start-note')?.textContent, root.querySelector<HTMLButtonElement>('#composer .send')?.disabled]).toEqual(['Not on laptop: Codex was not found.', true]);
 
-      // One it runs goes with the start. The laptop offers Claude alone, so its list shows no harness segments.
+      // One it runs goes with the start. The laptop offers Claude alone, so its list shows no harness rail.
       await click('#composer [data-action="model-picker"]');
       await click('.mp-row[data-model="opus-9"]');
       expect(root.querySelector<HTMLButtonElement>('#composer .send')?.disabled).toBe(false);
@@ -530,7 +530,7 @@ describe('a page that reaches two environments', () => {
     await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('desk-app'));
     // Codex, which only this computer offers, then laptop.
     await click('#composer [data-action="model-picker"]');
-    await click('.mp-tabs [data-harness="codex"]');
+    await click('.mp-rail [data-harness="codex"]');
     await click('.mp-row[data-model="gpt-9"]');
     await click('#composer [data-action="new-environment"]');
     expect([...root.querySelectorAll('.start-choice-menu .menu-row')].map((one) => one.textContent)).toEqual(['This computer', 'laptop']);
@@ -709,7 +709,7 @@ describe('a page that reaches two environments', () => {
     // The model chip lists laptop's harness, which picks the ticket.
     await click('#composer [data-action="model-picker"]');
     await vi.waitFor(() => expect(root.querySelector('.mp-body')?.textContent).toContain('Codex'));
-    expect(root.querySelector('.mp-tabs')).toBeNull();
+    expect(root.querySelector('.mp-rail')).toBeNull();
     act(() => void root.querySelector<HTMLElement>('#composer [data-action="model-picker"]')!.click());
     await rendered();
     await click('#composer .send');

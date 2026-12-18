@@ -35,7 +35,7 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
-import { SessionPermissionMode } from './permissionMode.js';
+import { sessionPermission } from './permissionMode.js';
 import { modelChip } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
@@ -515,6 +515,31 @@ export function composerFeature(
    * on while the page is offline, its words going into the box; the draft's composer types the new conversation's first message.
    */
   const micShown = (): boolean => (talks() || (dictationGoing() && takesWords())) && dictation.supported;
+  /** The session whose permission change is on its way. */
+  let permissionBusy: string | null = null;
+  /** The session chip with the session's permission modes under its levels. */
+  const withPermission = (chip: ReturnType<typeof models.chip>): ReturnType<typeof models.chip> => {
+    const shown = session.session();
+    const scope = session.scope();
+
+    if (chip === null || shown == null || shown.permissionMode === undefined || scope === null) return chip;
+
+    const permission = sessionPermission(
+      shown,
+      permissionBusy === shown.id,
+      (on) => {
+        permissionBusy = on ? shown.id : null;
+        draw();
+      },
+      async (mode, consent) => {
+        if (!connection.connected()) return 'Not connected.';
+        const answer = await server.callRoute(SWITCH_PERMISSIONS, { scopeGen: scope.scopeGen, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, mode, ...consent });
+        return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The session did not confirm the permission change.');
+      },
+    );
+
+    return permission === undefined ? chip : { ...chip, permission };
+  };
   /** Draws the composer from the shown work item's state. */
   const draw = (): void => {
     const { workItemId, text: typed, live, sending, sent } = slice.get();
@@ -558,17 +583,7 @@ export function composerFeature(
           stop: stops(),
           meter: spec === null ? meter.meter(replies(), (error) => refuse(workItemId, error)) : null,
           place: spec === null ? place() : null,
-          permissionMode: spec !== null ? null : (() => {
-            const shown = session.session();
-            const scope = session.scope();
-            if (shown?.permissionMode === undefined || scope === null) return null;
-            return <SessionPermissionMode key={`${shown.id}:${shown.launch}`} session={shown} disabled={!connection.connected()}
-              change={async (mode, consent) => {
-                const answer = await server.callRoute(SWITCH_PERMISSIONS, { scopeGen: scope.scopeGen, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, mode, ...consent });
-                return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The session did not confirm the permission change.');
-              }} />;
-          })(),
-          model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
+          model: spec === null ? withPermission(models.chip()) : (spec.model?.(draft!) ?? null),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',
           label: spec?.label ?? 'Message',

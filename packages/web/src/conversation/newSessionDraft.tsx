@@ -16,7 +16,7 @@ import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
-import { keepPermissionMode, StartPermissionMode } from './permissionMode.js';
+import { keepPermissionMode, startPermission } from './permissionMode.js';
 import { DraftNote } from './composer.js';
 import type { ComposerServer } from './composerServer.js';
 import type { KeptDraft } from './drafts.js';
@@ -118,12 +118,7 @@ export function newSessionDraft(
 
       return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} />;
     },
-    chips: (shown) => {
-      const draft = slice.get();
-      const harness = draft?.listed?.harnesses.find((mark) => mark.id === harnessOf(draft));
-      return draft === null || harness?.permissions === undefined ? null : <StartPermissionMode harness={harness}
-        disabled={shown.phase !== 'editing'} choice={draft.choice} onChange={(choice) => choose({ choice })} />;
-    },
+    chips: () => null,
     model: (shown) => {
       const draft = slice.get();
 
@@ -244,6 +239,7 @@ export function newSessionDraft(
       speeds: true,
       disabled: frozen || listed === null,
       onChange: (choice) => choose({ choice: keepPermissionMode(draft.choice, choice, base) }),
+      permission: startPermission(listed?.harnesses.find((mark) => mark.id === harnessOf(draft)), draft.choice, (choice) => choose({ choice })),
     };
   }
 

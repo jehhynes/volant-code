@@ -1,5 +1,6 @@
 /* The Model and harness selector (modelPicker.tsx): a form field or a bar's chip, and the list it opens, a menu on a desktop and a sheet on a
-   phone: a segment per harness, then its models in 32 px rows (a 44 px target on touch), Effort and Speed, and a pick's question. */
+   phone: a rail of harness buttons on a deeper band, beside it the harness's name, its models in 32 px rows (a 44 px target on touch), Effort
+   and a pick's question, and under both a bar on its own band with Speed and the permission mode's button, whose flyout opens above it. */
 .mp-anchor { display: inline-flex; min-width: 0; max-width: 100%; }
 .mp-field { display: inline-flex; align-items: center; gap: var(--vc-gap-inline); min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
   & > .codicon-chevron-down { flex: none; margin-left: auto; font-size: var(--vc-icon-small); color: var(--vc-muted); }
@@ -20,11 +21,40 @@
 }
 @keyframes mp-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .mp-warn { flex: none; color: var(--vc-warning); }
-.mp-before { color: var(--vc-muted); }
+/* Why the list takes no pick during a turn: a warning box at the end of the models, just above the bar, so it is not missed. */
+.mp-frozen { display: flex; align-items: flex-start; gap: var(--vc-gap-icon); margin: var(--vc-space) 0 0; padding: var(--vc-space) calc(var(--vc-space) * 2); border-radius: var(--vc-radius-control); background: var(--vc-warning-background); color: var(--vc-warning); font-size: var(--vc-text-secondary); white-space: normal;
+  /* Centred on the first line of a wrapped warning. */
+  & > .codicon { flex: none; margin-top: calc((1lh - 1em) / 2); }
+}
+/* Bypass permissions, the one mode the closed chip shows: a shield with an exclamation mark, also on the bar's button and its flyout row. */
+.mp-bypass { flex: none; display: inline-flex; color: var(--vc-warning); }
+.mp-shield { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 /* A field that opens nothing, as an earlier session's model: its text alone. */
 .mp-label { cursor: default; }
-/* A fixed width, wider than the menu rule's 360 px, so the list keeps its place as harness segments and model rows change. */
-.mp-menu { width: 420px; max-width: min(420px, calc(100vw - 16px)); }
+/* A fixed width, wider than the menu rule's 360 px, so the list keeps its place as harnesses and model rows change. Its bands reach its edges,
+   and only the models scroll, so the permission flyout can open above the bar past the menu's top. */
+.mp-menu { display: flex; flex-direction: column; width: 420px; max-width: min(420px, calc(100vw - 16px)); padding: 0; overflow: visible; }
+.mp-body { --mp-row: var(--vc-target, var(--vc-choice-height)); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+/* The rail and content take one fixed height, ten rows, whichever harness shows and whatever notes it carries, so the menu never changes size
+   or place; the models take what the title, Effort and any note leave, and scroll inside it. */
+.mp-top { display: flex; flex: none; height: calc(var(--mp-row) * 10 + var(--vc-popover-padding) * 2); }
+.mp-main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--vc-popover-padding); }
+.mp-main > * { flex: none; }
+.mp-main > .mp-models { flex: 1 1 0; min-height: var(--mp-row); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
+/* The harness rail: a button per harness, its mark alone with its name as the tooltip, the shown one with an accent bar at its left. It
+   runs from the menu's top down to the bar, taking only the menu's top-left corner. */
+.mp-rail { display: flex; flex: none; flex-direction: column; align-items: center; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 2); border-right: 1px solid var(--vc-menu-border); border-top-left-radius: var(--vc-radius-popover); background: var(--vc-menu-rail);
+  & button { position: relative; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: var(--vc-target, calc(var(--vc-space) * 9)); height: var(--vc-target, calc(var(--vc-space) * 9)); padding: 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-icon-strip); cursor: pointer;
+    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+    @media (hover: hover) { &:hover:not([aria-disabled="true"]) { background: var(--vc-hover); } }
+    &.on { background: var(--vc-hover); }
+    &.on::before { content: ""; position: absolute; top: 25%; bottom: 25%; left: calc(var(--vc-space) * -2); width: 3px; border-radius: var(--vc-radius-capsule); background: var(--vc-selected); }
+    &[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+    & .harness { display: inline-flex; color: var(--harness-color, var(--vc-foreground)); }
+  }
+}
+/* The shown harness's name, over its models. */
+.mp-title { padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 6); font-weight: var(--vc-weight-strong); color: var(--vc-foreground); }
 .mp-head { text-transform: uppercase; }
 .mp-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-choice-height)); margin: 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
   &:focus { outline: none; background: var(--vc-menu-selection); }
@@ -40,22 +70,11 @@
 .mp-sub { flex: none; white-space: nowrap; font-size: var(--vc-text-secondary); color: var(--vc-muted);
   &.warn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vc-warning); }
 }
-/* The harness segments, as wide as the list, the shown one framed in the selected colour. */
-.mp-tabs { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; margin: 0 0 var(--vc-space); border: 1px solid var(--vc-dropdown-border); border-radius: var(--vc-radius-control); overflow: hidden;
-  & button { display: inline-flex; align-items: center; justify-content: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-control-height-large)); padding: 0 calc(var(--vc-space) * 2); border: none; border-left: 1px solid var(--vc-dropdown-border); background: transparent; color: var(--vc-muted); font: inherit; white-space: nowrap; cursor: pointer;
-    &:first-child { border-left: none; }
-    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
-    @media (hover: hover) { &:hover:not([aria-disabled="true"]) { color: var(--vc-foreground); } }
-    &.on { background: var(--vc-selected-background); color: var(--vc-foreground); box-shadow: inset 0 0 0 1px var(--vc-selected); }
-    &[aria-disabled="true"] { cursor: default; opacity: 0.5; }
-    & .harness { color: var(--harness-color, var(--vc-foreground)); }
-  }
-}
 .mp-row[aria-disabled="true"] { cursor: default; color: var(--vc-muted); }
-/* Why the pressed harness cannot be chosen, under the segments. */
+/* Why the pressed harness cannot be chosen, at the head of the list. */
 .mp-why { margin-left: 0; }
-/* Effort, Speed and Runs as under the models, after a separator: a line each, the label and its value in parentheses at the left, its control
-   at the right: a dot per choice, the chosen one filled and larger, or Speed's switch, drawn as Settings' switches are. */
+/* Effort under the models, after a separator: the label and its value in parentheses at the left, a dot per choice at the right, the chosen
+   one filled and larger. */
 .mp-level-rows { margin: var(--vc-space) 0 0; padding-top: var(--vc-space); border-top: 1px solid var(--vc-menu-separator); }
 .mp-level { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-choice-height)); padding: 0 calc(var(--vc-space) * 1.5) 0 calc(var(--vc-space) * 6 + var(--vc-gap-inline));
   /* One line: the label keeps its words together, and the dots give way first. */
@@ -79,15 +98,42 @@
   }
   &[aria-disabled="true"] button { cursor: default; }
 }
-.mp-switch { position: relative; flex: none; box-sizing: border-box; width: 34px; height: 18px; padding: 0; border: 1px solid color-mix(in srgb, var(--vc-foreground) 60%, transparent); border-radius: var(--vc-radius-pill); background: color-mix(in srgb, var(--vc-foreground) calc(var(--vc-tint) * 10 / 14), transparent); cursor: pointer; transition: background-color 0.12s;
-  &::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--vc-muted); transition: transform 0.12s; }
-  &[aria-checked="true"] { border-color: var(--vc-button); background: var(--vc-button); &::after { transform: translateX(16px); background: var(--vc-button-foreground); } }
-  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: 2px; }
-  &[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+/* The bar under the rail and the models, on its own band across the menu's width and taking its bottom corners: Speed at its left, the
+   permission mode's button at its right. */
+.mp-foot { position: relative; display: flex; flex: none; align-items: center; gap: var(--vc-gap-inline); min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-space) calc(var(--vc-space) * 1.5); border-top: 1px solid var(--vc-menu-border); border-radius: 0 0 var(--vc-radius-popover) var(--vc-radius-popover); background: var(--vc-menu-foot); }
+/* Speed's segments, as Standard | Fast, the chosen one raised. */
+.mp-speed { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); padding: var(--vc-gap-icon); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-control); background: var(--vc-menu-rail);
+  & > .mp-spin { padding: 0 var(--vc-space); }
+  & button { display: inline-flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, auto); padding: var(--vc-gap-icon) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-muted); font: inherit; font-size: var(--vc-text-secondary); cursor: pointer;
+    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+    @media (hover: hover) { &:hover:not(:disabled) { color: var(--vc-foreground); } }
+    &.on { background: var(--vc-hover); color: var(--vc-foreground); }
+    &:disabled { cursor: default; }
+  }
+  &[aria-disabled="true"] { opacity: 0.5; }
 }
-/* On a phone each level is a 44px touch target (the invisible ::before reaches the row's height), narrowing to 32px where a 320px screen leaves no more room. */
+/* The permission mode's button: its icon, its name and a chevron; Bypass permissions in the warning colour with its shield. */
+.mp-mode-button { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; min-height: var(--vc-target, auto); margin-left: auto; padding: var(--vc-gap-icon) calc(var(--vc-space) * 2); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; white-space: nowrap; cursor: pointer;
+  & > .codicon-chevron-up { font-size: var(--vc-icon-small); color: var(--vc-muted); }
+  &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+  @media (hover: hover) { &:hover:not(:disabled) { background: var(--vc-hover); } }
+  &.open { background: var(--vc-hover); }
+  &.warn { color: var(--vc-warning); }
+  &:disabled { cursor: default; opacity: 0.5; }
+}
+.mp-mode-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The modes' flyout, above the bar at its right: its title, then a row per mode with its icon and name, the chosen one checked. */
+.mp-flyout { position: absolute; z-index: 1; right: calc(var(--vc-space) * 1.5); bottom: calc(100% + var(--vc-space)); box-sizing: border-box; width: max-content; min-width: 200px; max-width: calc(100% - var(--vc-space) * 3); padding: var(--vc-popover-padding); border: 1px solid var(--vc-menu-border); border-radius: var(--vc-radius-popover); background: var(--vc-raised); box-shadow: var(--vc-shadow-popover);
+  & .mp-row.warn { color: var(--vc-warning); }
+  & .mp-row > .codicon, & .mp-row > .mp-shield { flex: none; }
+  & .mp-note { margin-left: calc(var(--vc-space) * 6); }
+}
+.mp-flyout-title { margin: 0; padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) calc(var(--vc-space) * 2.5); font-size: var(--vc-text-secondary); color: var(--vc-muted); }
+/* During a turn nothing takes a pick: the rows read muted, the chosen one as it is. */
+.mp-frozen-on .mp-main .mp-row:not(.chosen) { opacity: 0.55; }
+/* On a phone each level is a 44px touch target (the invisible ::before reaches the row's height), narrowing to 20px wide where the rail beside the models leaves a narrow screen no more room. */
 .mp-sheet .mp-dots { min-width: 0; border-radius: var(--vc-radius-capsule);
-  & button { flex: 0 1 44px; min-width: 32px; width: auto; height: 32px; &::before { content: ""; position: absolute; inset: -6px 0; }
+  & button { flex: 0 1 44px; min-width: 20px; width: auto; height: 32px; &::before { content: ""; position: absolute; inset: -6px 0; }
     &.in.first { border-radius: var(--vc-radius-capsule) 0 0 var(--vc-radius-capsule); }
     &.on { border-radius: 0 var(--vc-radius-capsule) var(--vc-radius-capsule) 0; &::after { width: 14px; height: 14px; } }
     &.first.on { border-radius: var(--vc-radius-capsule); }
@@ -116,8 +162,15 @@
 .mp-lead { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-gap-inline); margin: 0 0 var(--vc-space); padding: var(--vc-space) calc(var(--vc-space) * 1.5) var(--vc-space) 0; color: var(--vc-muted);
   & .mp-link { margin-left: auto; }
 }
-/* On a phone the question's buttons share the sheet's width, and every row is a touch target. */
+/* On a phone the question's buttons share the sheet's width, and every row is a touch target. The sheet scrolls as a whole, so the bands take
+   no corners and the flyout opens in the bar, on its own line above Speed and the button. */
 .mp-sheet {
   & .mp-confirm-buttons > * { flex: 1 1 auto; }
   & .mp-row { min-height: var(--vc-target, 44px); }
+  & .mp-top { height: auto; }
+  & .mp-main > .mp-models { flex: none; overflow: visible; }
+  & .mp-main { overflow: visible; }
+  & .mp-rail, & .mp-foot { border-radius: 0; }
+  & .mp-foot { flex-wrap: wrap; }
+  & .mp-flyout { position: static; order: -1; flex: 1 0 100%; max-width: none; }
 }

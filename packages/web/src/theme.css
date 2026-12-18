@@ -209,6 +209,13 @@
    source's off mark are darker in light, to keep a mark's 3:1 on the selected row. */
 :root { --vc-source-off: light-dark(#6f6f6f, #8C8C8C); --vc-priority: light-dark(#b35c00, #e8820c); --vc-row-selected: light-dark(#E4E6F1, var(--vc-selection)); --vc-row-muted: var(--vc-muted); }
 
+/* The page's own bands of the Model and harness selector's menu (models/modelPicker.css), shades over the menu's fill: its harness rail the
+   deepest, then its bar, so the models between them read lightest. */
+:root {
+  --vc-menu-rail: light-dark(color-mix(in srgb, var(--vc-shade) 5%, transparent), color-mix(in srgb, var(--vc-shade) 32%, transparent));
+  --vc-menu-foot: light-dark(color-mix(in srgb, var(--vc-shade) 3%, transparent), color-mix(in srgb, var(--vc-shade) 22%, transparent));
+}
+
 /* The page's own colours for Markdown's alerts: GitHub's. */
 :root { --vc-alert-note: light-dark(#0969da, #4493f8); --vc-alert-tip: light-dark(#1a7f37, #3fb950); --vc-alert-important: light-dark(#8250df, #ab7df8); --vc-alert-warning: light-dark(#9a6700, #d29922); --vc-alert-caution: light-dark(#d1242f, #f85149); }
 

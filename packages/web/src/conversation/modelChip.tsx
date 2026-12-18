@@ -2,7 +2,7 @@
 // session's harness switches its model, effort and speed within the session (`switch-model`), at once or with the next message, Undo then
 // taking it back; a terminal Claude session's switch stops the session and resumes it; an ended session's is recorded for its resume. A pick
 // in another harness hands the conversation to a new session there (`handoff`). A pick that stops a session or hands off is asked once in the list first. Its lists come from `HARNESS_LIST`,
-// read once for each connection that shows a session with a model, and another harness's fit from `handoff-preview` once its segment opens.
+// read once for each connection that shows a session with a model, and another harness's fit from `handoff-preview` once the list shows it.
 // The `modelChip` slice holds the lists read, the request on its way, the last refusal and the preview; only this module writes it.
 import type { ComponentProps } from 'preact';
 import type { BackgroundCounts, SessionView } from '@volant/shared/routes/sessionRoutes';
@@ -44,6 +44,12 @@ interface Listed {
 }
 
 type Shown = NonNullable<ReturnType<SessionSlice['session']>>;
+
+/** Why the chip takes no pick while a turn runs: model, effort and permission changes never reach a running turn (operator decision 2026-12-18). */
+export const TURN_LOCK = 'These settings can change once this turn ends. Stop the turn to change them now.';
+
+/** Whether the session is in a turn: starting, running other than with only background work left, or waiting on the operator mid-turn. */
+const turnRuns = (shown: Shown): boolean => shown.state === 'starting' || shown.state === 'waiting' || (shown.state === 'running' && shown.background === null);
 
 /** The chip's text for a session whose model its harness has not reported. */
 const NOT_REPORTED = 'Model not reported yet';
@@ -310,8 +316,10 @@ export function modelChip(
         variant: 'chip',
         disabled: !connection.connected(),
         // An earlier session takes no switch: the route switches the work item's current session only, and a reply resumes it on its model.
-        ...(earlier ? { readOnly: running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.` } : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
-        ...(view.pending === null || running === null ? {} : { before: running }),
+        ...(earlier
+          ? { readOnly: running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.` }
+          : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
+        ...(earlier || !turnRuns(shown) ? {} : { frozen: TURN_LOCK }),
         ...(running === null ? { unresolved: NOT_REPORTED } : {}),
         ...(refused === null ? {} : { warning: refused.error }),
         note,
