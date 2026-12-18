@@ -7,8 +7,9 @@ Use automated checks for behavior and integration, and visual inspection for lay
 | Change | Check |
 |---|---|
 | Executable code, while working | Pre-commit hook (`npm run verify:staged`) |
-| Executable code, before merging to `main` | `npm run verify`, integration tests included |
+| Executable code, before handover and again if integration changes verified inputs | `npm run verify`, integration tests included |
 | Every push (CI) | `npm run verify:full` on Linux, Windows and macOS, plus the packaged extension and plugin page module checks on Linux ([tests.yml](../.github/workflows/tests.yml)) |
+| Visible behavior, layout, styling or browser-specific functionality | [Browser preview](#browser-preview) and any applicable live checks |
 | Browser extension messaging, embedded tabs, GitHub boards/layout, or manifests | Build, then `npm run check:extension --workspace @volant/web` |
 | Plugin page modules, their serving, `exports.ts` or `plugin-call` | Build, then `npm run check:plugins --workspace @volant/web` (the built server runs the Week log fixture plugin in an isolated home; headless Chromium opens its app) |
 | Transcript batching (`packages/core/src/transcript/jsonlFile.ts`) | `npm run check:transcript-load --workspace @volant/server` (fails if any read blocks the event loop >= 500 ms) |
@@ -58,6 +59,12 @@ Test behavior that types cannot prove: parsing and malformed inputs, state trans
 - **Test doubles:** Prefer stubs/mocks; use fakes only for stateful peers (protocols, terminals, streams) and make fakes fail on unexpected calls.
 - **Packaged extension check:** `npm run check:extension --workspace @volant/web` drives headless Chromium (>= 145) and Firefox against loopback fixtures using disposable profiles (`VOLANT_CHROME` / `VOLANT_FIREFOX` override browser paths).
 - **Browser-only presentation:** Vitest/jsdom does not verify real layout, scrolling, fonts, xterm.js viewport geometry, or service-worker timing — inspect those in a real browser when touching layout or PWA boot code.
+
+## Browser preview
+
+Run `npm run preview` from the worktree after `npm ci`. It builds the current checkout and prints a temporary sign-in link. Open it in a new browser profile. On desktop, turn on **Sample tickets** in the list header to see two assigned tickets and one pool ticket. For phone checks, narrow the same browser after enabling the source. The tickets show missing triage because the preview has no triage playbook or active harness. The Week log fixture is available from the icon strip.
+
+Press Ctrl+C to stop the preview and remove its temporary home and configuration. Run the same command to rebuild and restart with fresh data. Each run uses a separate page port and has no extension listener. Use the packaged extension check for extension behavior and [live acceptance](#live-acceptance) for real harnesses.
 
 ## Live acceptance
 

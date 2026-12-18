@@ -4,15 +4,25 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 ## Workflow
 
-1. Read the relevant docs and implementation. Write a plan, including verification, before coding. Design the simplest code and architecture that meet the need, and state what they leave out: the fewest modules, layers, abstractions and moving parts, with no generality, indirection or mechanism a present caller does not use.
-2. Implement the change and test new behavior according to [testing.md](docs/testing.md).
-   A simplification or cleanup removes the old code, option or text instead of adding a layer over it, and nets out smaller: report its net production lines. Only new features add code.
-   A defect fix first searches the codebase for the same defect and its cause elsewhere, then fixes the cause once for every place it occurs, such as one shared component, rule or mechanism, so it does not recur; report where else it was found.
-3. Complete the required checks. For executable changes to the server or the packages it carries, run `npm run install-local` to rebuild and reinstall into `~/.volant`.
-4. Review a change to executable code with the `cross-check` skill, so the other provider reviews it, before you report the task as done or ask for acceptance. Documentation-only, CSS-only, or trivial changes need no review. Give the reviewer the check results from step 3 so it does not run them again. Review once: fix or answer each finding before reporting done, and ask for a second round only when disputing a finding or when a fix changed behavior the finding did not name. Give the reviewer the Non-goal on rare edge cases ([product.md](docs/product.md#non-goals)) and judge each finding against it: a rare case gets a clear failure the operator can act on, not new machinery, so decline such a finding and say why in your report.
-5. Commit each self-contained story or task after review, verification, and acceptance.
+Use the repository's [Volant skills](.claude/skills/) for this workflow. If the harness does not discover a named skill, read its `.claude/skills/<name>/SKILL.md` here. Work without a GitHub issue unless the operator supplies or requests one.
+
+1. Invoke `volant-init-worktree` before any change, including documentation and small fixes. Read-only investigation can run anywhere.
+2. Invoke `volant-plan` for new work. It continues into `volant-build` for implementation requests. Invoke `volant-build` directly to resume planned work.
+3. Invoke `volant-ship` only on an explicit instruction to ship, merge or integrate the branch. For a request to discard unmerged work, invoke `volant-discard-worktree`.
+
+- For a simplification or cleanup, remove the old code, option or text and report the net reduction in production lines. Only new features add code.
+- Before choosing a defect fix, search for the same defect and cause elsewhere, correct the cause once for all occurrences and report where else it occurred.
 
 Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Continue until the task is complete or blocked; ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from [product.md](docs/product.md), or verification is inadequate.
+
+## Independent review
+
+- Require independent plan review before implementation and independent branch review after local commits. Exempt a phase only when the whole change is documentation-only, CSS-only or trivial.
+- Start each review with a separate read-only subagent or CLI session in the worktree, with fresh context and no implementation conversation. Self-review cannot substitute.
+- Choose a reviewer whose model comes from a different [model provider](docs/product.md#terms) than the model that produced the work. Use an independent reviewer from the same model provider only when no other model provider is available.
+- Record the reviewer's model provider and the reason for any fallback in the task evidence. If no independent reviewer is available, report the blocker and request one.
+- Count rounds separately for the plan, committed branch and any shipping conflict that changes accepted behavior. Resume each review from its recorded rounds in the task evidence.
+- Record each round, findings and dispositions. Resolve disagreements with evidence and explain declined findings. After first-round corrections, have the reviewer check the revised work once more. Stop when clean or after two rounds. Correct supported second-round findings and disclose changes made after review.
 
 ## Wording
 
@@ -40,12 +50,15 @@ Use concise, direct wording everywhere in this repository (code, comments, promp
 
 [testing.md](docs/testing.md) is the full contract.
 
-- Commit without `--no-verify` (the pre-commit hook runs `npm run verify:staged`, without integration tests). Run `npm run verify` once before merging a branch into `main`; it also runs the integration tests of the workspaces changed since its last passed ancestor; CI runs every workspace's.
+- Commit without `--no-verify`. The hook runs `npm run verify:staged` without integration tests.
+- For executable changes, run `npm run verify` on the clean branch before handover. For corrections after review, including operator feedback, invoke `volant-review` if a required review round remains, then repeat verification. Disclose corrections made after the two-round limit. Record the verified tree (`git rev-parse HEAD^{tree}`), checks and results in the task evidence.
 - After each push, watch the pushed commit's CI run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). When it fails, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
 
 ## Commit messages
 
-Use `type(scope): summary` (imperative, lowercase, under ~70 characters, no final period; end with `#<issue>` for a GitHub issue).
+For corrections to the operator's unpushed commits, including review findings, failed checks and operator feedback, use `git commit --fixup=<commit>`. When a result recorded in the original message changes, use `git commit --fixup=amend:<commit>` and correct that message. Keep Git's generated subject until autosquash. Correct published commits and another author's commits in new standalone commits.
+
+For standalone commits use `type(scope): summary` (imperative, lowercase, under ~70 characters, no final period; end with `#<issue>` for a GitHub issue).
 
 - Name the changed identifier and behavior with exact settings, flags, message types, or measurements.
 - A trivial change needs only the summary; otherwise use two to five single-line bullets for non-obvious constraints, measurements, or defects (omit diff narration, review history, and routine check results).

@@ -1,0 +1,47 @@
+---
+name: volant-ship
+description: Integrate a Volant Code task into main only when the operator explicitly requests shipping, merging or integration.
+---
+
+# Ship a Volant Code branch
+
+## Check the accepted work
+
+1. Identify the main checkout and the task checkout with `git worktree list --porcelain`. Enter the task checkout before checking HEAD. Match the requested branch and commit to the task plan and handover. Require a clean linked worktree on the task branch with no operation in progress.
+2. Run `git fetch origin`. Stop before pushing if the main checkout is dirty, off `main` or has commits absent from `origin/main`. Report the files or commits involved.
+3. Check `git log --format="%H %ae %s" origin/main..HEAD` against `git config user.email` and check remote branches containing each commit with `git branch -r --contains <sha>`. If any commit to replay is published or belongs to another author, stop and ask how to integrate without rewriting it. If the branch already landed, confirm its CI result and resume the remaining steps.
+
+## Integrate and push
+
+1. From the task checkout, run `git -c sequence.editor=: rebase -i --autosquash origin/main` before any merge or push. Confirm that no fixup or amend subjects remain in the outgoing commits.
+2. If resolving conflicts changes accepted behavior, retest it, invoke `volant-review` on the changed behavior and obtain renewed operator acceptance before pushing. Repeat autosquash for any new fixups.
+3. Run `npm ci` when manifests or the lockfile changed. For executable work, run `npm run verify` on the integrated tree so its cache checks the tree, installed packages and runtime. Repeat affected [special checks](../../../docs/testing.md#required-checks) when inputs changed or evidence is missing. Correct failures with fixups and repeat integration.
+4. Record `git rev-parse HEAD` in the evidence and push with `git push origin HEAD:main`. If main advanced, fetch and repeat the checks and integration against its new tip. Never force-push main. Report other failures and keep the worktree.
+5. Watch the pushed commit's CI per [Verification](../../../AGENTS.md#verification). Keep the worktree through any repairs. Commit corrections to published work separately and check each new push.
+
+## Update the main checkout
+
+1. Fetch again and confirm the shipped commit is in `origin/main`. Recheck that the main checkout is clean on `main` with no local commits ahead of the remote.
+2. In the main checkout, record the old HEAD and run `git merge --ff-only origin/main`. If HEAD advanced beyond the shipment, confirm CI passed for that exact revision before installing.
+3. For executable changes to the server or packages it carries, read `git config --local --get volant.installAfterShip` in the main checkout. The preference applies to this clone and its linked worktrees.
+
+| Result | Action |
+|---|---|
+| `true` | Install automatically. |
+| `false` | Skip automatic installation. |
+| `ask` | Ask whether to install this build. |
+| Unset (exit 1) | Ask both questions below together and wait for both answers. |
+| Other value or read error | Report the setting or error before continuing. |
+
+- Install this build now?
+- For future shipments in this clone, install automatically, skip automatic installation or ask each time?
+
+Use the first answer for this build only. Save the second choice with `git config --local volant.installAfterShip <true|false|ask>`. If the operator declines to save a preference, leave it unset.
+
+When installing, confirm the main checkout is still clean at the verified revision. Run `npm ci` if dependencies are missing, changed or of unknown freshness. Run `npm run install-local` there and wait for success before cleanup.
+
+## Clean up merged work
+
+1. Stop the task's processes and confirm its worktree is clean and its tip is an ancestor of local `main`. Inspect ignored files for any work that would be lost.
+2. Copy the task's `.wip/<key>/` evidence to the main checkout's `.wip/shipped/<key>/` and verify the copy. Exclude credentials and disposable runtime data. Stop if the destination exists, unrelated work would be lost or any step fails.
+3. From the main checkout, run `git worktree remove <task-path>` and then `git branch -d <task-branch>`. Report the shipped commits, CI, installation result, archive path and cleanup status.
