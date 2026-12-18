@@ -16,7 +16,7 @@ import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
-import { keepPermissionMode, startPermission } from './permissionMode.js';
+import { draftMode, keepPermissionMode, startPermission } from './permissionMode.js';
 import { DraftNote } from './composer.js';
 import type { ComposerServer } from './composerServer.js';
 import type { KeptDraft } from './drafts.js';
@@ -25,10 +25,10 @@ import { SEND_RETRY_MS } from './messageSends.js';
 import type { NewDraft } from './newDraft.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** The model choice kept with a draft. */
 /** How long a failed read of what the new session inherits waits before it is asked again. */
 export const INHERITED_RETRY_MS = 2_000;
 
+/** The model choice kept with a draft. */
 const choiceOf = (kept: KeptDraft | undefined): ModelPreference => {
   const choice = kept?.fields['choice'];
 
@@ -143,8 +143,9 @@ export function newSessionDraft(
       }
       const item = shown.target.item;
       const harness = harnessOf(draft);
-      const { model, effort, speed, permission } = draft.choice;
-      if (permission !== undefined && permission.harness !== harness) return { refused: 'Choose permissions for the harness this session starts in.' };
+      const { model, effort, speed } = draft.choice;
+      // The mode the chip shows goes explicitly, so the server never falls back to another.
+      const permission = draftMode(draft.listed?.harnesses.find((one) => one.id === harness), draft.choice, draft.carried);
       // The operator's choices of a work item or session so far; one made while it is sent stands.
       const chosenBefore = selection.choice();
 
@@ -161,7 +162,7 @@ export function newSessionDraft(
             ...(model === undefined ? {} : { modelRef: model, model: 'id' in model ? model.id : null }),
             ...(effort === undefined ? {} : { effort }),
             ...(speed === undefined ? {} : { speed }),
-            ...(permission === undefined ? {} : { permissionMode: permission.mode }),
+            ...(permission === null ? {} : { permissionMode: permission }),
             text,
             ...(files.length === 0 ? {} : { files }),
           }),
@@ -192,7 +193,7 @@ export function newSessionDraft(
       const preset = session.session()?.harness ?? session.scope()?.workItem?.harness ?? '';
 
       made++;
-      slice.set({ workItemId: shown.target.item, preset, listed: null, inherits: null, choice: choiceOf(kept) });
+      slice.set({ workItemId: shown.target.item, preset, carried: session.session()?.permissionMode?.current ?? null, listed: null, inherits: null, choice: choiceOf(kept) });
       void askHarnesses();
       void askInherited();
     },
@@ -227,6 +228,9 @@ export function newSessionDraft(
     );
 
     const reading = listed === null ? 'Reading harnesses…' : draft.inherits === null ? 'Reading how it starts…' : undefined;
+    const harness = harnessOf(draft);
+    const mark = listed?.harnesses.find((one) => one.id === harness);
+    const mode = draftMode(mark, draft.choice, draft.carried);
 
     return {
       harnesses,
@@ -234,13 +238,13 @@ export function newSessionDraft(
       base: base === '' ? null : { ...(bases[base] ?? {}), harness: base },
       bases,
       ...(reading === undefined ? {} : { reading, readingKey: draft.workItemId }),
-      note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: keepPermissionMode(draft.choice, {}, base) })),
+      note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: keepPermissionMode({}, harness, mode) })),
       variant: 'chip',
       speeds: true,
       extremeEffort: listed?.extremeEffort === true,
       disabled: frozen || listed === null,
-      onChange: (choice) => choose({ choice: keepPermissionMode(draft.choice, choice, base) }),
-      permission: startPermission(listed?.harnesses.find((mark) => mark.id === harnessOf(draft)), draft.choice, (choice) => choose({ choice })),
+      onChange: (choice) => choose({ choice: keepPermissionMode(choice, harness, mode) }),
+      permission: startPermission(mark, draft.choice, mode, (choice) => choose({ choice })),
     };
   }
 

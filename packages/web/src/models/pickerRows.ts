@@ -18,6 +18,8 @@ export interface PickerHarness {
   readonly unavailable?: string;
   /** Why a model of it cannot be chosen here, by model ID, such as a conversation too large for its window. */
   readonly refuses?: Readonly<Record<string, string>>;
+  /** Why nothing in it can be picked, its models, levels and permission modes, as an ended session's own harness where it cannot resume. */
+  readonly blocked?: string;
   readonly list: { readonly ownProvider?: string; readonly providers: readonly ModelProvider[]; readonly models: readonly ShownModel[] } | null;
 }
 
@@ -92,7 +94,11 @@ export function shownChoice(choice: ModelPreference, list: PickerHarness['list']
  * playbook the work item's own choice, in its harness over that harness's choice in Settings (`choice`), and Settings' choice in every other
  * harness (`bases`); `source` says where it comes from. Null before the start draft is read, or for a playbook it does not list.
  */
-export function inheritedChoice(read: StartDraft | null, name: string | null, defaults: Readonly<Record<string, ModelPreference>>): { source: string; choice: ModelPreference; bases: Readonly<Record<string, ModelPreference>> } | null {
+export function inheritedChoice(
+  read: StartDraft | null,
+  name: string | null,
+  defaults: Readonly<Record<string, ModelPreference>>,
+): { source: string; choice: ModelPreference; bases: Readonly<Record<string, ModelPreference>> } | null {
   const own = read === null ? null : name === null ? read.own : (read.playbooks.find((one) => one.name === name)?.runAs ?? null);
 
   if (own == null) return null;

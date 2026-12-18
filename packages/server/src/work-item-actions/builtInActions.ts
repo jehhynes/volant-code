@@ -111,6 +111,8 @@ function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event
       return offered === null ? null : { ...offered, main: mainOf(row) === id };
     },
     input: (sent, offer) => {
+      if (starts && pickedWithoutMode(sent.model)) return { refused: CHOOSE_START_MODE };
+
       const read = offer.form == null && starts ? { value: draftInput(sent) } : formInput(sent, offer);
 
       return starts && 'value' in read ? { value: { ...read.value, ...(sent.model != null && Object.keys(sent.model).length > 0 ? { choice: sent.model } : {}), ...(sent.mode == null ? {} : { mode: sent.mode }) } } : read;
@@ -118,6 +120,12 @@ function flowAction(id: string, offer: (row: ActionRow) => Offered | null, event
     run: (fields, row, ports) => ports.send({ ...event(row), ...fields } as RowOperatorEvent),
   });
 }
+
+/** Why a start the page's picker chose is refused without a permission mode: the picker always shows one, so the start never falls back to the playbook's. */
+export const CHOOSE_START_MODE = 'Choose a permission mode for the start.';
+
+/** Whether the page's picker sent a choice that names no permission mode; a start with no choice, as the row's own Start, takes the playbook's. */
+const pickedWithoutMode = (model: ModelPreference | null | undefined): boolean => model != null && Object.keys(model).length > 0 && model.permission === undefined;
 
 /** The row's work item, or null on a pool ticket's row. */
 const itemOf = (row: ActionRow) => ('item' in row ? row.item : null);
@@ -209,7 +217,7 @@ export const BUILT_IN_ACTIONS: readonly WorkActionEntry[] = [
 
       return item?.status === 'queued' && item.sessions.length === 0 ? { label: 'Change start…', icon: 'edit', group: 'work', main: false } : null;
     },
-    input: (sent) => (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
+    input: (sent) => pickedWithoutMode(sent.model) ? { refused: CHOOSE_START_MODE } : (sent.choice === undefined || sent.text === undefined || sent.model === undefined || sent.mode === undefined ? { refused: 'Change start… runs from the composer. Reload the page to use it.' } : { value: { type: 'change-start', workItemId: -1, playbook: sent.choice, guidance: sent.text ?? null, choice: sent.model ?? null, mode: sent.mode ?? null } }),
     run: (event, row, ports) => ports.send({ ...event, workItemId: itemOf(row)!.id }),
   }),
   flowAction('approve', (row) => (itemOf(row)?.status === 'awaiting-approval' ? { label: 'Approve', icon: 'check', group: 'work' } : null), onItem('approve')),

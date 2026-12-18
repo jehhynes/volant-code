@@ -1,3 +1,4 @@
+import { CHOOSE_PERMISSION_MODE } from '../new-session/newSession.js';
 import { BUILT_IN_HARNESSES } from './harnesses.js';
 import { BUILT_IN_CODE_HOSTS, BUILT_IN_PLUGINS } from './sourcePlugins.js';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -79,7 +80,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' } });
     expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
     // The page's New session form makes a session with its first message.
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'p1', folder: temp.home, harness: 'claude', prompt: 'From the page' })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'p1', folder: temp.home, harness: 'claude', permissionMode: 'auto', prompt: 'From the page' })).toMatchObject({ status: 200 });
     await app.activity.settled();
     expect((app.services.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
@@ -131,16 +132,18 @@ describe('createServerApp', () => {
     const scopes = () => frames.filter((frame) => frame.includes('event: scope\n')).map((frame) => (JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as { scope: { workItemId: number } | null }).scope?.workItemId);
 
     app.conversation!(page, (frame) => frames.push(frame));
-    const first = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', model: 'gpt-6.2-sol' });
+    const first = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', permissionMode: 'auto', model: 'gpt-6.2-sol' });
     expect(first).toMatchObject({ status: 200, body: { workItemId: 1 } });
     // The page that asked shows the new work item.
     expect(scopes()).toEqual([1]);
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', model: 'gpt-6.2-sol' })).toEqual(first);
-    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'two', folder: temp.home, harness: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
-    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'three', folder: other, harness: 'codex', prompt: 'Sweep the logs', model: 'gpt-6.2-sol' })).status).toBe(200);
-    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'bad', folder: join(temp.home, 'gone'), harness: 'codex' })).status).toBe(400);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', permissionMode: 'auto', model: 'gpt-6.2-sol' })).toEqual(first);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'two', folder: temp.home, harness: 'codex', permissionMode: 'auto', model: null, prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'three', folder: other, harness: 'codex', permissionMode: 'auto', prompt: 'Sweep the logs', model: 'gpt-6.2-sol' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'bad', folder: join(temp.home, 'gone'), harness: 'codex', permissionMode: 'auto' })).status).toBe(400);
     // A harness the server has not registered is refused by name, never started as Claude.
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'unknown', folder: temp.home, harness: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
+    // The page's picker always names a permission mode, so a start without one never falls back to a playbook's or Settings' mode.
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'no-mode', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: CHOOSE_PERMISSION_MODE } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
       expect(app.routes.find((one) => one.route.path === path)).toBeUndefined();
     }
@@ -157,7 +160,7 @@ describe('createServerApp', () => {
     writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==', 'base64');
-    const session = { opId: 'one', folder: temp.home, harness: 'codex', files: [{ name: 'image.png', base64: png.toString('base64') }] };
+    const session = { opId: 'one', folder: temp.home, harness: 'codex', permissionMode: 'auto', files: [{ name: 'image.png', base64: png.toString('base64') }] };
     // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
     const [first, second] = await Promise.all([
       routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-a'), ...session }),
@@ -186,8 +189,8 @@ describe('createServerApp', () => {
   it('creates one work item for a New session request repeated after a lost answer, a reconnect and a server restart, and refuses its operation ID with other details', async () => {
     writeSettings({ models: { default: { harness: 'codex' } }, harnesses: { codex: { model: 'gpt-5.5' } }, repos: [{ name: 'home', folder: temp.home }] });
     const app = await reopened();
-    const session = { opId: 'one', folder: temp.home, harness: 'codex' };
-    const task = { opId: 'two', folder: temp.home, harness: 'codex', prompt: 'Sweep the logs' };
+    const session = { opId: 'one', folder: temp.home, harness: 'codex', permissionMode: 'auto' };
+    const task = { opId: 'two', folder: temp.home, harness: 'codex', permissionMode: 'auto', prompt: 'Sweep the logs' };
     const page = app.page!.opened(false, 'sign-in-a');
     const first = await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...session });
     const firstTask = await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...task });
@@ -202,7 +205,7 @@ describe('createServerApp', () => {
     // The operation ID with other details is refused, and another device's is its own.
     const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task, prompt: 'Sweep the other logs' })).toEqual(reused);
-    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session, harness: 'claude' })).toEqual(reused);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session, harness: 'claude', permissionMode: 'auto' })).toEqual(reused);
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
     await app.activity.settled();
     await app.close();
@@ -225,7 +228,7 @@ describe('createServerApp', () => {
     const app = await reopened();
     const page = app.page!.opened(false, 'sign-in-a');
 
-    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', permissionMode: 'auto', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
@@ -236,7 +239,7 @@ describe('createServerApp', () => {
     const send = async (server: ServerApp, key: string, text: string) => {
       const { scopeGen } = (await routeOf(server, SELECT.path)({ pageKey: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
-      return routeOf(server, PAGE_SESSION.path)({ pageKey: key, scopeGen, opId: 'n', text, harness: 'codex' });
+      return routeOf(server, PAGE_SESSION.path)({ pageKey: key, scopeGen, opId: 'n', text, harness: 'codex', permissionMode: 'auto' });
     };
     const made = await send(app, page, 'Start over');
 
@@ -260,7 +263,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
     const page = app.page!.opened(false, 'sign-in-a');
 
-    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, harness: 'codex', permissionMode: 'auto', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.volant', 'volant.db'));
@@ -270,7 +273,8 @@ describe('createServerApp', () => {
 
     const scopeGen = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
     expect(await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', harness: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
-    const made = await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', harness: 'codex' });
+    expect(await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'm', text: 'Start over', harness: 'codex' })).toEqual({ status: 400, body: { error: CHOOSE_PERMISSION_MODE } });
+    const made = await routeOf(app, PAGE_SESSION.path)({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', harness: 'codex', permissionMode: 'auto' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(writer.sessions.sessionsFor(1).map((one) => one.id)).toEqual([first.id, (made.body as { sessionId: string }).sessionId]);

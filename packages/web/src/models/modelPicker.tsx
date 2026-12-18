@@ -27,8 +27,6 @@ export interface PermissionSection {
   readonly harness: string;
   readonly choices: readonly PermissionChoice[];
   readonly chosen: string | null;
-  /** A mode that skips every prompt, which the closed field and the bar's button mark with a warning shield, naming it in the mark's tooltip; null marks nothing. */
-  readonly bypass: string | null;
   /** Why no mode can be picked, as a harness that cannot change it now. */
   readonly blocked?: string;
   pick(mode: string): void;
@@ -87,6 +85,13 @@ function sectionOf(permission: ModelPickerProps['permission'], harness: string |
   return sections.find((one) => one.harness === harness);
 }
 
+/** The chosen mode's name where it skips every prompt, which the closed field marks with a warning shield; null for any other mode. */
+function bypassOf(section: PermissionSection | undefined): string | null {
+  const chosen = section?.choices.find((one) => one.value === section.chosen);
+
+  return chosen?.bypass === true ? chosen.label : null;
+}
+
 /**
  * The choice the field runs with: the value's fields over the base's, which hold only within the base's harness; in another harness, over that
  * harness's `bases`.
@@ -141,7 +146,7 @@ function Closed({ props }: { props: ModelPickerProps }) {
   const text = choiceText(shown, harnesses, props.speeds !== false);
   const unresolved = shown.model === undefined ? props.unresolved : undefined;
   const warning = props.warning ?? (unresolved === undefined && props.reading === undefined ? text.note : null);
-  const bypass = sectionOf(props.permission, shown.harness)?.bypass ?? null;
+  const bypass = bypassOf(sectionOf(props.permission, shown.harness));
 
   if (props.reading !== undefined) {
     if (showReading) {
@@ -555,7 +560,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
             <button
               ref={modeButton}
               type="button"
-              class={`mp-mode-button${modes.bypass === null ? '' : ' warn'}${flyout ? ' open' : ''}`}
+              class={`mp-mode-button${chosenMode?.bypass === true ? ' warn' : ''}${flyout ? ' open' : ''}`}
               data-action="permission-menu"
               aria-haspopup="true"
               aria-expanded={flyout}
@@ -564,11 +569,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
               disabled={blocked}
               onClick={() => (flyout ? shutFlyout() : setFlyout(true))}
             >
-              {modes.bypass !== null ? (
-                <BypassShield />
-              ) : chosenMode === undefined ? null : (
-                <ModeIcon choice={chosenMode} />
-              )}
+              {chosenMode === undefined ? null : <ModeIcon choice={chosenMode} />}
               <span class="mp-mode-name">{chosenMode?.label}</span>
               <span class="codicon codicon-chevron-up" aria-hidden="true"></span>
             </button>

@@ -45,7 +45,6 @@ function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { e
     harnesses: { get: (id) => kinds.get(id) },
     installed: async () => [...kinds].map(([id, kind]) => ({ id, kind, configured: '', choices: [], list: listOf(`${id}-1`), defaults: { harness: id } })),
     start: async () => ({ refused: 'not started in this test' }),
-    permissionMode: () => null,
     artifactsDir: () => null,
     conversationRevision: () => '0',
     now: () => T0,
@@ -135,8 +134,7 @@ describe('Handoffs', () => {
       harnesses: { get: () => ({ label: 'Acme', exportConversation: async () => (growing.push({ ...session('s2', 'acme', 'a2'), cwd }), said.a1), contextWindow: async () => 1_000 }) as unknown as HarnessKind },
       installed: async () => [{ id: 'beta', kind: { label: 'Beta', contextWindow: async () => 1_000 } as unknown as HarnessKind, configured: '', choices: [], list: listOf('beta-1'), defaults: { harness: 'beta' } }],
       start,
-      permissionMode: () => null,
-      artifactsDir: () => null,
+        artifactsDir: () => null,
       conversationRevision: () => '0',
       now: () => T0,
     });
@@ -216,7 +214,7 @@ describe('Handoffs', () => {
     cleanup.push(cwd);
 
     const from = (harness: string) =>
-      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), permissionMode: () => null, artifactsDir: () => null, conversationRevision: () => '0', now: () => T0 });
+      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), artifactsDir: () => null, conversationRevision: () => '0', now: () => T0 });
     const offered = async (harness: string) => ((await from(harness).preview(4)) as HandoffPreview).targets.map((one) => one.id);
     // The chip's rows: each harness's shown models, never an alias.
     const claude = ['claude claude-opus-5-5', 'claude claude-sonnet-5-5', 'claude claude-mythos-1'];

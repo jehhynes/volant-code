@@ -25,7 +25,7 @@ const KEPT = 100;
 
 export interface NewSessionDeps {
   /** The registered harnesses, in order; `switches`: its sessions run in one mode at a time, which the operator chooses. */
-  harnesses(): ReadonlyArray<{ id: string; label: string; switches?: boolean }>;
+  harnesses(): ReadonlyArray<{ id: string; label: string; switches?: boolean; permissionModes?: readonly string[] }>;
   /** The folders the form offers first for project `project`, which bound a paired device's folders. */
   folderRoots(project: string): FolderRoots;
   /** The project the page that holds `key` makes new work in when it names none: the first it shows; null when this environment runs none of them. */
@@ -161,6 +161,10 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return { status: 400, body: { error: NO_MODE_CHOICE } };
       }
 
+      if (modeMissing(harnesses, harness, permissionMode)) {
+        return { status: 400, body: { error: CHOOSE_PERMISSION_MODE } };
+      }
+
       const message = prompt?.trim() ?? '';
 
       // A success is kept by sign-in and `opId`, bound to the request; a refusal is not kept, so a retry after it runs again.
@@ -283,6 +287,10 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
             return { status: 400, body: { error: harness === undefined ? 'Choose a harness for the mode.' : NO_MODE_CHOICE } };
           }
 
+          if (modeMissing(harnesses, harness, permissionMode)) {
+            return { status: 400, body: { error: CHOOSE_PERMISSION_MODE } };
+          }
+
           // A model belongs to the harness it was chosen for, which the latest session's may not be.
           if ((model != null || modelRef !== undefined || permissionMode !== undefined) && harness === undefined) {
             return { status: 400, body: { error: 'Choose a harness for the model.' } };
@@ -344,6 +352,14 @@ function refKey(modelRef: ModelRef | undefined): string[] {
 }
 
 /** The chosen effort and speed, trimmed, without the ones left out. */
+/** Why a start from the page's picker without a permission mode is refused: the picker always shows one, so the start never falls back. */
+export const CHOOSE_PERMISSION_MODE = 'Choose a permission mode for the new session.';
+
+/** Whether a start the page's picker sent names no permission mode where its harness offers some. */
+function modeMissing(harnesses: ReturnType<NewSessionDeps['harnesses']>, harness: string | undefined, permissionMode: string | undefined): boolean {
+  return permissionMode === undefined && harness !== undefined && (harnesses.find((one) => one.id === harness)?.permissionModes?.length ?? 0) > 0;
+}
+
 function levelsOf(effort: string | undefined, speed: string | undefined, permissionMode: string | undefined): ModelLevels {
   return { ...(effort === undefined ? {} : { effort: effort.trim() }), ...(speed === undefined ? {} : { speed: speed.trim() }), ...(permissionMode === undefined ? {} : { permissionMode }) };
 }

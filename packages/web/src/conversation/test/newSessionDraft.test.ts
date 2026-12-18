@@ -29,14 +29,14 @@ const ONE_HARNESS = { value: { defaultHarness: 'claude', harnesses: [{ id: 'clau
  * New session in this work item… over `server`, in work item 1 whose shown session runs in `sessionHarness`: the composer's drafts and the
  * kind's own choices.
  */
-function draftOver(server: { callRoute: () => Promise<unknown>; callRetrying: (route: unknown, body: () => Record<string, unknown>) => Promise<unknown> }, sessionHarness: string | null = null) {
+function draftOver(server: { callRoute: () => Promise<unknown>; callRetrying: (route: unknown, body: () => Record<string, unknown>) => Promise<unknown> }, sessionHarness: string | null = null, sessionMode: string | null = null) {
   let opIds = 0;
   const store = new Store();
   const drafts = kindDrafts(store, () => `op${++opIds}`, { connected: () => true });
   const choices = newSessionDraft(
     store,
     server as never,
-    { scope: () => ({ workItemId: 1, scopeGen: 1 }) as never, session: () => (sessionHarness === null ? null : ({ harness: sessionHarness } as never)) },
+    { scope: () => ({ workItemId: 1, scopeGen: 1 }) as never, session: () => (sessionHarness === null ? null : ({ harness: sessionHarness, ...(sessionMode === null ? {} : { permissionMode: { current: sessionMode } }) } as never)) },
     { choice: () => 0, latest: () => true, followCurrent: () => {}, wanted: () => 1 },
     drafts,
   );
@@ -111,6 +111,22 @@ describe('New session in this work item…', () => {
     await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
     await drafts.send('Hello');
     expect(bodies[0]).not.toHaveProperty('mode');
+  });
+
+  it("starts in the shown session's mode, else its harness's in Settings, and always sends it", async () => {
+    const listed = { value: { ...ONE_HARNESS.value, harnesses: [{ ...ONE_HARNESS.value.harnesses[0]!, permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }] } };
+    const sent = async (sessionMode: string | null): Promise<Record<string, unknown>> => {
+      const bodies: Array<Record<string, unknown>> = [];
+      const { drafts, choices, open } = draftOver({ callRoute: async () => listed, callRetrying: async (_route, body) => (bodies.push(body()), { value: { workItemId: 1, sessionId: 's2' } }) }, 'claude', sessionMode);
+
+      open();
+      await vi.waitFor(() => expect(choices.get()?.listed).not.toBeNull());
+      await drafts.send('Hello');
+      return bodies[0]!;
+    };
+
+    expect((await sent('bypassPermissions'))['permissionMode']).toBe('bypassPermissions');
+    expect((await sent(null))['permissionMode']).toBe('auto');
   });
 
   it('sends nothing for an empty box', async () => {

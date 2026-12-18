@@ -205,7 +205,7 @@ describe('a harness Volant Code does not ship, with no built-in harness register
     });
     expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'claude', prompt: 'Hello' })).toEqual({ status: 400, body: { error: 'Choose Acme.' } });
 
-    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'acme', model: 'acme-small', prompt: 'Tidy the readme' });
+    const made = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new', folder, harness: 'acme', permissionMode: 'careful', model: 'acme-small', prompt: 'Tidy the readme' });
 
     expect(made).toMatchObject({ status: 200, body: { folder } });
 

@@ -547,6 +547,31 @@ describe('a page that reaches two environments', () => {
     page.close();
   });
 
+  it("keeps the permission mode an untouched New session draft showed when the environment changes to one whose Settings mode differs", async () => {
+    const { page, own, laptop } = await start();
+    const harnesses = (mode: string) => ({ status: 200, body: { defaultHarness: 'claude', harnesses: [{ id: 'claude', label: 'Claude', icon: 'claude', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: mode } }], models: {}, modelChoices: {}, modes: {}, lists: {}, defaults: {}, unavailable: {} } });
+    const places = (folder: string) => ({ status: 200, body: { recent: [], repos: [{ name: folder.split('/').at(-1), folder }], worktrees: [], computer: [] } });
+
+    answer = (url) =>
+      url === '/v1/conversation/harnesses' ? Promise.resolve(harnesses('auto'))
+      : url === `${LAPTOP}/v1/conversation/harnesses` ? Promise.resolve(harnesses('bypassPermissions'))
+      : url === '/v1/conversation/page-folders' ? Promise.resolve(places('D:/git/desk-app'))
+      : url === `${LAPTOP}/v1/conversation/page-folders` ? Promise.resolve(places('/home/me/laptop-app'))
+      : url === `${LAPTOP}/v1/conversation/page-new-session` ? Promise.resolve({ status: 200, body: { workItemId: 7, folder: '/home/me/laptop-app' } })
+      : undefined;
+    await hellos(own, laptop);
+    await click('[data-action="list-new-session"]');
+    await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('desk-app'));
+    await click('#composer [data-action="new-environment"]');
+    await click(`.start-choice-menu [data-value="${LAPTOP}"]`);
+    await vi.waitFor(() => expect(root.querySelector('#composer [data-action="new-folder"]')?.textContent).toBe('laptop-app'));
+    // The chip still shows Auto, with no Bypass shield, and Start sends it.
+    expect(root.querySelector('#composer [data-action="model-picker"] .mp-bypass')).toBeNull();
+    await click('#composer .send');
+    await vi.waitFor(() => expect(posts.filter((one) => one.url.endsWith('/page-new-session')).map((one) => one.body['permissionMode'])).toEqual(['auto']));
+    page.close();
+  });
+
   describe('two projects managed by two machines, both checked', () => {
     const catalog = [
       { key: 'acme', name: 'ACME', managedBy: 'env-a', waiting: false, autoStart: true },

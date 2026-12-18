@@ -26,9 +26,12 @@ describe("a not-started work item's start draft", () => {
   let staleGen: number | null;
   /** Holds each `start-draft` answer until it settles, when set. */
   let draftWait: Promise<void> | null;
+  /** The permission modes Claude lists, in the tests that set them. */
+  let permissions: { modes: string[]; default: string } | null;
 
   beforeEach(() => {
     draftWait = null;
+    permissions = null;
     posts = [];
     rowAnswers = null;
     modes = {};
@@ -63,7 +66,7 @@ describe("a not-started work item's start draft", () => {
             ? { status: 409, body: { error: 'The page changed; try again.' } }
             : { status: 200, body: { ...draftOf((body['playbook'] as string | null) ?? null), ...pending } }
           : url.endsWith('/harnesses')
-            ? { status: 200, body: { ...HARNESSES, modes } }
+            ? { status: 200, body: { ...HARNESSES, modes, ...(permissions === null ? {} : { harnesses: HARNESSES.harnesses.map((one) => ({ ...one, permissions })) }) } }
             : { status: 200, body: serverAnswer(url, init) };
 
       return { status: answered.status, ok: answered.status === 200, json: async () => answered.body, text: async () => '' } as unknown as Response;
@@ -176,6 +179,52 @@ describe("a not-started work item's start draft", () => {
     rowAnswers.shift()!({ status: 200, body: { done: true } });
     await flush();
     expect(starts()[1]!['opId']).not.toBe(first!['opId']);
+    page.close();
+  });
+
+  it("keeps the mode shown through a change of playbook, Bypass included, and always sends the mode shown with Start", async () => {
+    const { page, source } = start();
+
+    permissions = { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' };
+    await open(source);
+    await click('#composer [data-action="model-picker"]');
+    await click('.mp-sheet [data-action="permission-menu"]');
+    expect([...root.querySelectorAll('.mp-sheet [data-action="permission-mode"]')].map((one) => [one.textContent, one.getAttribute('aria-checked')])).toEqual([['Accept edits', 'false'], ['Auto', 'true'], ['Bypass permissions', 'false']]);
+    await click('.mp-sheet [data-action="permission-mode"][data-mode="bypassPermissions"]');
+    await click('.mp-sheet .dialog-button.primary');
+    await click('#note [data-action="start-playbook"]');
+    await click('.start-choice-menu [data-value="dev:fix"]');
+    expect(root.querySelector('#composer [data-action="model-picker"] .mp-bypass')).not.toBeNull();
+    await enter();
+    expect(starts()[0]).toMatchObject({ choice: 'dev:fix', model: { permission: { mode: 'bypassPermissions' } } });
+    page.close();
+
+    // A start not picked in sends the harness's mode in Settings, which the chip shows.
+    const other = start();
+
+    await open(other.source);
+    await enter();
+    expect(starts()[1]).toMatchObject({ model: { permission: { harness: 'claude', mode: 'auto' } } });
+    other.page.close();
+  });
+
+  it('takes no Start before the harness list and the start draft answer, so it always sends the mode it shows', async () => {
+    let release: () => void = () => {};
+
+    draftWait = new Promise((resolve) => (release = resolve));
+    permissions = { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'bypassPermissions' };
+
+    const { page, source } = start();
+
+    await open(source);
+    expect(button().disabled).toBe(true);
+    await enter();
+    expect(starts()).toEqual([]);
+    release();
+    await flush();
+    expect(button().disabled).toBe(false);
+    await enter();
+    expect(starts()[0]).toMatchObject({ model: { permission: { harness: 'claude', mode: 'bypassPermissions' } } });
     page.close();
   });
 

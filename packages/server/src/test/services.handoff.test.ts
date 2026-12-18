@@ -74,7 +74,6 @@ async function handoffWorld() {
       ],
       // Started as the server starts it, the handoff's model ID pinned.
       start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
-      permissionMode: (_workItemId, harness) => (harness === 'codex' ? 'auto' : null),
       artifactsDir: () => null,
       conversationRevision: (sessionId) => h.store.conversations.conversationRevision(sessionId),
       now: () => T0,
@@ -161,8 +160,6 @@ describe('a handoff to another harness', () => {
   it('starts the new session in the permission mode the handoff names, and refuses one the harness does not list before it stops anything', async () => {
     const { h, first, starts, claudeRunner, answer } = await handoffWorld();
 
-    // The preview says which mode a handoff that names none starts in, by harness.
-    expect((await answer(HANDOFF_PREVIEW, {})).body).toMatchObject({ permissionModes: { codex: 'auto' } });
     expect(await answer(HANDOFF, { opId: 'p0', harness: 'codex', model: 'gpt-6-luna', permissionMode: 'dontAsk' })).toEqual({ status: 409, body: { error: 'This harness does not offer permission mode dontAsk.' } });
     expect(claudeRunner.stops).toEqual([]);
     expect(h.store.sessions.sessionsFor(1).map((one) => [one.id, one.state])).toEqual([[first.id, 'idle']]);

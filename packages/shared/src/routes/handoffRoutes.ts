@@ -2,7 +2,7 @@
 // model it may continue on, and the handoff itself, which stops its session and starts one on the chosen harness that reads the conversation first.
 import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, opIdSchema, recordOf, stringSchema, textUpTo } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo } from './schema.js';
 import { levelSchema } from './newSessionRoutes.js';
 import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
@@ -30,8 +30,6 @@ export interface HandoffPreview {
   readonly tokens: number;
   readonly targets: readonly HandoffTarget[];
   readonly chosen: string | null;
-  /** By harness, the permission mode a handoff that names none starts the new session in; absent from an earlier build. */
-  readonly permissionModes?: Readonly<Record<string, string>>;
   /** What the preview was read from, which a handoff names so the server refuses one whose work item changed since; absent from an earlier build. */
   readonly revision?: string;
   /** The sessions a handoff stops, with the background work each ends; absent from an earlier build. */
@@ -61,7 +59,6 @@ export const HANDOFF_PREVIEW: Route<{ scopeGen: number; note?: string | null }, 
     tokens: integerSchema,
     targets: arrayOf(target),
     chosen: nullOr(stringSchema),
-    permissionModes: absentOr(recordOf(stringSchema)),
     revision: absentOr(stringSchema),
     stops: absentOr(arrayOf(objectOf<HandoffStop>({ sessionId: stringSchema, name: stringSchema, background: nullOr(objectOf<BackgroundCounts>({ agents: integerSchema, shells: integerSchema, other: integerSchema })) }))),
   }),

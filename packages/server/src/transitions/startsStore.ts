@@ -286,11 +286,8 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   // An unknown harness's start fails, so its mode is never used.
   const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, support.run === 'switch' ? chosen : null);
 
+  // Every harness offers the same modes, so the start's mode holds in whichever harness it starts.
   const permission = fresh === null && kind === 'task' ? item.startChoice?.permission : undefined;
-  if (permission !== undefined && permission.harness !== harness) {
-    fail(store, now, item.id, 'Use Change start to choose permissions for the selected harness.');
-    return null;
-  }
   const override = fresh === null ? permission?.mode : fresh.permissionMode;
   const permissionRefusal = permissionStartRefusal(context, harness, override);
   if (permissionRefusal !== null) {

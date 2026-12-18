@@ -4,7 +4,7 @@
 import type { ComponentProps, VNode } from 'preact';
 import { useLayoutEffect, useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
-import { keepPermissionMode, startPermission } from '../conversation/permissionMode.js';
+import { draftMode, keepPermissionMode, startPermission } from '../conversation/permissionMode.js';
 import { ChoiceChip } from '../conversation/choiceChip.js';
 import { Note } from '../conversation/note.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
@@ -257,6 +257,9 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
   const base = listed?.base ?? '';
   const address = session.addressOf(form);
   const reading = listed === null && form.failed === null ? (session.places().length > 1 ? `Reading ${session.nameOf(address)}…` : 'Reading harnesses and folders…') : undefined;
+  const harness = session.harnessOf(form);
+  const mark = listed?.harnesses.find((one) => one.id === harness);
+  const mode = draftMode(mark, form.choice);
 
   return {
     harnesses,
@@ -264,13 +267,13 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
     bases: listed?.defaults ?? {},
     ...(reading === undefined ? {} : { reading, readingKey: `${form.project} ${address}` }),
-    note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice(keepPermissionMode(form.choice, {}, base))),
+    note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice(keepPermissionMode({}, harness, mode))),
     variant: 'chip',
     speeds: true,
     extremeEffort: listed?.extremeEffort === true,
     disabled: frozen || listed === null,
-    onChange: (next) => session.setChoice(keepPermissionMode(form.choice, next, base)),
-    permission: startPermission(listed?.harnesses.find((mark) => mark.id === session.harnessOf(form)), form.choice, session.setChoice),
+    onChange: (next) => session.setChoice(keepPermissionMode(next, harness, mode)),
+    permission: startPermission(mark, form.choice, mode, session.setChoice),
   };
 }
 

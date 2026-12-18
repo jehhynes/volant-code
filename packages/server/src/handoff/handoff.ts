@@ -26,8 +26,6 @@ export interface HandoffDeps {
    * session, or why not. `made` runs with the session in the transaction that makes it.
    */
   start(workItemId: number, prompt: string, harness: string, model: string, made: (sessionId: string) => void, carried: Carried, levels: HandoffLevels): Promise<{ sessionId: string } | { refused: string }>;
-  /** The permission mode a session of the work item started in `harness` with no mode named takes; null where none is known. */
-  permissionMode(workItemId: number, harness: string): string | null;
   /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); null while the setting is empty. */
   artifactsDir(cwd: string, workItemId: number): string | null;
   /** A session's conversation revision, which changes with each message, reply or dismissal it stores. */
@@ -183,14 +181,8 @@ export class Handoffs {
       return { ...one, readTokens, fits: fits(readTokens, window), text: fitText(conversation.tokens, readTokens, one.harnessLabel, one.modelLabel, window, extra) };
     });
 
-    const permissionModes = Object.fromEntries([...new Set(targets.map((one) => one.harness))].flatMap((harness) => {
-      const mode = this.deps.permissionMode(workItemId, harness);
-
-      return mode === null ? [] : [[harness, mode]];
-    }));
-
     // Read before the transcripts: a change while they were read leaves a revision a handoff from this preview is refused under.
-    return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null, permissionModes, revision, stops };
+    return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null, revision, stops };
   }
 
   /**

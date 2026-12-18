@@ -11,6 +11,8 @@ export interface NewDraft {
   readonly workItemId: string;
   /** The harness of the session shown when the draft opened, which it inherits while offered; '' for none. */
   readonly preset: string;
+  /** The permission mode of the session shown when the draft opened, which it starts in; null for none. */
+  readonly carried: string | null;
   /** The work item's start draft, whose pending choice and playbook's Run as or own choice the chip inherits, or why it was not read; null while it is read. */
   readonly inherits: { readonly answer: Readonly<StartDraft> | null; readonly error: string | null } | null;
   /** The Model and harness chip's choice; {} to inherit. */

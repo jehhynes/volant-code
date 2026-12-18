@@ -32,7 +32,7 @@ import type { ModelPicker } from '../models/modelPicker.js';
 import { inheritedChoice, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { Store } from '../shell/store.js';
-import { keepPermissionMode, startPermission } from './permissionMode.js';
+import { draftMode, keepPermissionMode, startPermission } from './permissionMode.js';
 import { ChoiceChip } from './choiceChip.js';
 import { DelayedRead } from '../shell/readDelay.js';
 import type { ChipValue } from './choiceChip.js';
@@ -64,6 +64,8 @@ interface Listed {
   readonly warnings: Readonly<Record<string, string>>;
   /** Why each harness that is not offered is not, naming it. */
   readonly unavailable: Readonly<Record<string, string>>;
+  /** The environment's Settings harness. */
+  readonly defaultHarness?: string;
 }
 
 export interface StartDraftState {
@@ -151,7 +153,15 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (drafts.frozen()) return;
 
     const choices = new Map(slice.get().choices);
-    const next = { ...choicesOf(item), ...change };
+    const before = choicesOf(item);
+    let next = { ...before, ...change };
+
+    // A change of place or playbook keeps the mode shown: only a pick in the flyout changes a draft's mode.
+    if (change.model === undefined && before.model.permission === undefined) {
+      const kept = withShownMode(item, rowOf(item), before.model);
+
+      if (kept.permission !== undefined) next = { ...next, model: { ...next.model, permission: kept.permission } };
+    }
 
     if (next.environment === null && next.playbook === null && empty(next.model)) choices.delete(item);
     else choices.set(item, next);
@@ -272,7 +282,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     set({ list: reading });
     void asked.then(
-      (answer) => settle('value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, extremeEffort: answer.value.extremeEffort === true, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} } : null),
+      (answer) => settle('value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, extremeEffort: answer.value.extremeEffort === true, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {}, defaultHarness: answer.value.defaultHarness } : null),
       () => settle(null),
     );
   };
@@ -296,7 +306,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
    * environment's playbook Run as, which the page does not read, fills in neither; else as chosen, for it to resolve.
    */
   const sentModel = (item: string, row: ListRow): ModelPreference => {
-    const model = choicesOf(item).model;
+    const model = withShownMode(item, row, choicesOf(item).model);
     const lists = listedFor(item, row);
 
     if (model.model === undefined || lists === null) return model;
@@ -305,6 +315,23 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     const sent = shownChoice(effective(model, base?.choice ?? null, undefined, base?.bases ?? lists.defaults), lists.lists[model.harness ?? ''] ?? null);
     return model.permission === undefined ? sent : { ...sent, permission: model.permission };
+  };
+  /**
+   * The harness whose modes the chip shows: the start's, else, where the environment resolves it, its Settings harness, as every harness offers
+   * the same modes and the start's mode holds in whichever it starts.
+   */
+  const modeHarness = (item: string, row: ListRow | null): Readonly<HarnessDescriptor> | undefined => {
+    const lists = listedFor(item, row);
+    const harness = harnessOf(item, row)?.id ?? lists?.defaultHarness;
+
+    return lists?.harnesses.find((one) => one.id === harness);
+  };
+  /** `model` with the mode the chip shows (`draftMode`), which a start always sends, so the environment never falls back to another. */
+  const withShownMode = (item: string, row: ListRow | null, model: ModelPreference): ModelPreference => {
+    const mark = modeHarness(item, row);
+    const mode = draftMode(mark, model);
+
+    return mark === undefined || mode === null ? model : keepPermissionMode(model, mark.id, mode);
   };
   /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
   const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
@@ -357,9 +384,16 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     if (slice.get().edited !== null && machine !== null) return `${machine} takes no edited prompt. Use the generated prompt.`;
     if (gone(item, row) !== null) return gone(item, row);
     if (!empty(choicesOf(item).model) && !takesModel(item, row)) return MODEL_REFUSED(machine!);
-    // A chosen model waits for the list of the environment it is for, which shows whether that environment can run it.
-    if (!empty(choicesOf(item).model) && takesModel(item, row) && listedFor(item, row) === null) {
+    // A start that takes a choice waits for the list of the environment it is for, which shows whether that environment can run it and the
+    // permission mode it starts in, and in the row's own environment for the harness its playbook runs, so it never falls back to the playbook's mode.
+    if (takesModel(item, row) && listedFor(item, row) === null) {
       return listError(item, row) ?? (quietReads ? null : `Reading ${machine === null ? 'the' : `${machine}'s`} harnesses…`);
+    }
+    if (takesModel(item, row) && machine === null && poolOf(item) === null && readFor(item) === null) {
+      return (slice.get().read?.item === item ? slice.get().read?.error : null) ?? (quietReads ? null : 'Reading how it starts…');
+    }
+    if (takesModel(item, row) && (modeHarness(item, row)?.permissions?.modes.length ?? 0) > 0 && withShownMode(item, row, choicesOf(item).model).permission === undefined) {
+      return 'Choose a permission mode for the start.';
     }
 
     const harness = harnessNote(item, row);
@@ -374,6 +408,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const item = shown.target.item;
     const scope = session.scope();
     const choices = choicesOf(item);
+    const model = withShownMode(item, row, choices.model);
     const triaged = readFor(item)?.playbook ?? row.playbook;
     const answer = await server.callRoute(ROW_ACTION, {
       // A page that moved to another work item meanwhile sends a scope generation the server refuses, so it never starts there.
@@ -384,7 +419,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       ...sent(row, text),
       ...(choices.playbook === null || choices.playbook === triaged ? {} : { choice: choices.playbook }),
       // The model as chosen: this environment resolves what the work item inherits, as the chip shows it, and Change start… may change it later.
-      ...(empty(choices.model) ? {} : { model: choices.model }),
+      ...(empty(model) ? {} : { model }),
     });
 
     return outcomeOf(answer, 'Start did not work.', 'It may have started; its row shows whether it did.');
@@ -409,7 +444,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       id: 'change-start',
       choice: playbookOf(item, row),
       text,
-      model: choices.model,
+      model: withShownMode(item, row, choices.model),
       // A start runs in its harness's mode setting, so a mode kept from before goes.
       mode: null,
     });
@@ -425,7 +460,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       id: 'start',
       ...(text.trim() === '' ? {} : { text }),
       ...(choices.playbook === null || choices.playbook === row.playbook ? {} : { choice: choices.playbook }),
-      ...(empty(choices.model) ? {} : { model: sentModel(shown.target.item, row) }),
+      ...(empty(sentModel(shown.target.item, row)) ? {} : { model: sentModel(shown.target.item, row) }),
     });
 
     return outcomeOf(answer, 'Start did not work.', 'It may have started; the list shows whether it did.');
@@ -435,7 +470,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const item = shown.target.item;
     const place = placeOf(item, row);
     const ticket = row.startElsewhere;
-    const model = choicesOf(item).model;
 
     if (place === null || place.managing || ticket === undefined || starts === null) return { refused: 'This ticket can no longer start there.' };
 
@@ -454,7 +488,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
         playbook: choicesOf(item).playbook,
         guidance: text.trim() || null,
         // Only an environment that names `start-choice` takes a model choice; the chip is read-only for any other.
-        ...(empty(model) || !takesModel(item, row) ? {} : { model: sentModel(item, row) }),
+        ...(empty(sentModel(item, row)) || !takesModel(item, row) ? {} : { model: sentModel(item, row) }),
       },
     });
   };
@@ -670,6 +704,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const listing = takesModel(item, row) && lists === null && listError(item, row) === null;
     const reading = unseeded ? 'Reading how it starts…' : listing ? (machine === null ? 'Reading harnesses…' : `Reading ${machine}…`) : undefined;
     const readingKey = `${item}:${placeOf(item, row)?.id ?? ''}`;
+    const harness = harnessOf(item, row)?.id;
+    const mark = modeHarness(item, row);
+    const mode = draftMode(mark, value);
 
     return {
       harnesses,
@@ -683,9 +720,9 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       extremeEffort: lists?.extremeEffort === true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
-      note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: keepPermissionMode(value, {}, base?.choice.harness) }), 'start-model-reset'),
-      onChange: (next) => choose(item, { model: keepPermissionMode(value, next, base?.choice.harness) }),
-      permission: startPermission(lists?.harnesses.find((one) => one.id === harnessOf(item, row)?.id), value, (model) => choose(item, { model })),
+      note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: keepPermissionMode({}, mark?.id ?? '', mode) }), 'start-model-reset'),
+      onChange: (next) => choose(item, { model: keepPermissionMode(next, mark?.id ?? '', mode) }),
+      permission: startPermission(mark, value, mode, (model) => choose(item, { model })),
     };
   };
 

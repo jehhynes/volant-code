@@ -189,24 +189,24 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it('clears a permission override when choosing a model in another harness', async () => {
+  it('keeps the mode shown, Bypass included, when choosing a model in another harness, and always sends it; a draft not picked in sends the harness setting', async () => {
     const { page } = await open();
-    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['auto', 'acceptEdits'], default: 'auto' } })) } };
+    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['auto', 'acceptEdits', 'bypassPermissions'], default: harness.id === 'codex' ? 'acceptEdits' : 'auto' } })) } };
 
     await click('[data-action="list-new-session"]');
     await click('#composer [data-action="model-picker"]');
     await click('[data-action="permission-menu"]');
-    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    expect([...root.querySelectorAll('[data-action="permission-mode"]')].map((one) => one.textContent)).toEqual(['Auto', 'Accept edits', 'Bypass permissions']);
+    await click('[data-action="permission-mode"][data-mode="bypassPermissions"]');
     await click('.mp-rail [data-harness="codex"]');
     await click('.mp-row[data-model="gpt-6.2-sol"]');
-    expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).not.toContain('Accept edits');
+    expect(root.querySelector('#composer [data-action="model-picker"] .mp-bypass')).not.toBeNull();
     await click('[data-action="permission-menu"]');
-    expect(root.querySelector('[data-action="permission-mode"][aria-checked="true"]')?.textContent).toBe('Inherit Auto');
+    expect(root.querySelector('[data-action="permission-mode"][aria-checked="true"]')?.textContent).toBe('Bypass permissions');
     await click('#composer [data-action="model-picker"]');
     await click('#composer .send');
 
-    expect(sent('page-new-session')[0]).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol' });
-    expect(sent('page-new-session')[0]).not.toHaveProperty('permissionMode');
+    expect(sent('page-new-session')[0]).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', permissionMode: 'bypassPermissions' });
     page.close();
   });
 
@@ -416,7 +416,7 @@ describe("the list header's New session draft", () => {
   });
 
   it("keys the model chip's read by project and environment, so a new project's read waits its own 300 ms", () => {
-    const session = { projectOf: (form: NewSessionForm) => form.project, addressOf: () => 'http://env-a', places: () => [{}], nameOf: () => 'This computer', setChoice: () => {} } as unknown as NewSessionApi;
+    const session = { projectOf: (form: NewSessionForm) => form.project, harnessOf: () => 'claude', addressOf: () => 'http://env-a', places: () => [{}], nameOf: () => 'This computer', setChoice: () => {} } as unknown as NewSessionApi;
     const form = (project: string) => ({ project, environment: null, folder: '', folderError: null, choice: {}, schedule: '', places: null, listed: null, browser: null, notice: null, failed: null }) as NewSessionForm;
     const key = (project: string) => newSessionModel(session, form(project), false)?.readingKey;
 

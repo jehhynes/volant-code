@@ -288,7 +288,7 @@ describe('a fresh install', () => {
       const hello = JSON.parse(stream.first) as { key: string };
       const post = (path: string, body: object) => fetchText(`${origin}${path}`, { method: 'POST', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: hello.key, ...body }) });
 
-      const made = await post('/v1/conversation/page-new-session', { opId: 'o1', folder: work, harness: 'claude', model: 'claude-opus-5-5', run: 'now' });
+      const made = await post('/v1/conversation/page-new-session', { opId: 'o1', folder: work, harness: 'claude', model: 'claude-opus-5-5', permissionMode: 'acceptEdits', run: 'now' });
 
       expect(made.status, made.body).toBe(200);
 

@@ -376,7 +376,7 @@ describe("ModelPicker as a running session's chip", () => {
 
   it('during a turn still switches harness from the rail, but takes no pick in the bar, its warning box ending the models above the bar', () => {
     const pick = vi.fn();
-    const modes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }], chosen: 'auto', bypass: null, pick };
+    const modes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }], chosen: 'auto', pick };
 
     show({ ...chip, permission: modes, frozen: 'These settings can change once this turn ends.' });
     open();
@@ -402,8 +402,8 @@ describe("ModelPicker as a running session's chip", () => {
   });
 
   it("hands a pick in another harness to the host, staying open, and shows a choice the host holds tinted, with the shield of its harness's held mode", () => {
-    const codexModes: PermissionSection = { harness: 'codex', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }], chosen: 'bypassPermissions', bypass: 'Bypass permissions', pick: () => {} };
-    const claudeModes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }], chosen: 'auto', bypass: null, pick: () => {} };
+    const codexModes: PermissionSection = { harness: 'codex', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }], chosen: 'bypassPermissions', pick: () => {} };
+    const claudeModes: PermissionSection = { harness: 'claude', choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }], chosen: 'auto', pick: () => {} };
 
     show({ ...chip, permission: [claudeModes, codexModes] });
     open();
@@ -456,7 +456,6 @@ describe("ModelPicker's permission modes", () => {
     harness: 'claude',
     choices: [{ value: 'acceptEdits', label: 'Accept edits', icon: 'edit' }, { value: 'auto', label: 'Auto', icon: 'sparkle' }, { value: 'bypassPermissions', label: 'Bypass permissions', icon: 'shield', bypass: true }],
     chosen,
-    bypass: chosen === 'bypassPermissions' ? 'Bypass permissions' : null,
     pick: (mode) => void picks.push(mode),
     ...patch,
   });

@@ -17,6 +17,7 @@ import { failureOf } from '../connection/request.js';
 import type { Post } from '../connection/call.js';
 import { keepKindDraft, NEW_WORK_OWNER, poolOwner } from '../conversation/drafts.js';
 import type { DraftKindSpec, DraftOutcome, ShownDraft } from '../conversation/kindDrafts.js';
+import { draftMode } from '../conversation/permissionMode.js';
 import type { SelectCommands } from '../shell/selectCommands.js';
 import type { Store } from '../shell/store.js';
 import type { HeaderDialog } from './headerDialog.js';
@@ -334,7 +335,11 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     // The project's folders as the server lists them, so a project with none leaves Folder empty.
     const folder = now.folder === '' ? (listedPlaces?.repos[0]?.folder ?? listedPlaces?.recent[0] ?? '') : now.folder;
     const gone = moved !== null && now.choice.harness !== undefined && !installed.some((one) => one.id === now.choice.harness) ? now.choice.harness : null;
-    const choice = gone === null ? now.choice : {};
+    // The mode the first list shows is kept, so a later environment or project keeps it: only a pick in the flyout changes a draft's mode.
+    const harness = (gone === null ? now.choice.harness : undefined) ?? base.harness;
+    const shown = draftMode(installed.find((one) => one.id === harness), now.choice);
+    const permission = now.choice.permission ?? (shown === null ? undefined : { harness, mode: shown });
+    const choice = { ...(gone === null ? now.choice : {}), ...(permission === undefined ? {} : { permission }) };
 
     update({
       places: listedPlaces ?? NO_PLACES,
@@ -406,7 +411,6 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const harness = harnessOf(form);
 
     if (!form.listed.harnesses.some((one) => one.id === harness)) return `${form.listed.unavailable[harness] ?? `${harness} is not a harness on ${nameOf(addressOf(form))}.`} Choose another harness.`;
-    if (form.choice.permission !== undefined && form.choice.permission.harness !== harness) return 'Choose permissions for the harness this session starts in.';
     if (form.folder.trim() === '') return '';
     return form.folderError;
   };
@@ -437,11 +441,13 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     const harness = harnessOf(form);
     const message = text.trim();
-    const { model, effort, speed, permission } = form.choice;
+    const { model, effort, speed } = form.choice;
+    // The mode the chip shows goes explicitly, so the environment never falls back to another.
+    const permission = draftMode(form.listed?.harnesses.find((one) => one.id === harness), form.choice);
     const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
     const answer = scheduled
       ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
-      : await call(post!, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(permission === undefined ? {} : { permissionMode: permission.mode }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
+      : await call(post!, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(permission === null ? {} : { permissionMode: permission }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
 
     if ('failed' in answer) {
       const error = String(answer.failed.body['error'] ?? 'The server did not answer.');

@@ -98,7 +98,7 @@ async function heldStart(harness: Harness, phase: Phase) {
   // The page's sign-in, which a New session request is kept by.
   const page = app.page!.opened(false, 'sign-in-a');
   let ops = 0;
-  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${++ops}`, folder: temp.home, harness, model: null, prompt: 'Reply with the word OK and nothing else.' });
+  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: `new-${++ops}`, folder: temp.home, harness, permissionMode: 'auto', model: null, prompt: 'Reply with the word OK and nothing else.' });
 
   expect(started).toMatchObject({ status: 200 });
 
@@ -237,7 +237,7 @@ async function codexStartStopped(daemon: ReturnType<typeof codexDaemon>) {
   closers.push(() => store.close());
 
   const page = app.page!.opened(false, 'sign-in-a');
-  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-1', folder: temp.home, harness: 'codex', model: null, prompt: 'Reply with the word OK and nothing else.' });
+  const started = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'new-1', folder: temp.home, harness: 'codex', permissionMode: 'auto', model: null, prompt: 'Reply with the word OK and nothing else.' });
   const workItemId = (started.body as { workItemId: number }).workItemId;
   const { scopeGen } = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 'select-1', workItemId })).body as { scopeGen: number };
 

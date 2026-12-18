@@ -36,85 +36,61 @@ function choiceOf(mode: string): PermissionChoice {
   return { value: mode, label: permissionLabel(mode), icon: icons[mode] ?? 'lock', ...(mode === 'bypassPermissions' ? { bypass: true } : {}) };
 }
 
-/** The mode's name where it skips every prompt, for the closed chip's warning shield; null for any other mode. */
-function bypasses(mode: string | null): string | null {
-  return mode === 'bypassPermissions' ? permissionLabel(mode) : null;
-}
+/** The first of `presets` that `harness` lists; null where it lists none. */
+export function listedMode(harness: HarnessDescriptor | undefined, presets: ReadonlyArray<string | null | undefined>): string | null {
+  const modes = harness?.permissions?.modes ?? [];
 
-export function keepPermissionMode(previous: ModelPreference, next: ModelPreference, inherited: string | undefined): ModelPreference {
-  const { permission } = previous;
-  const { permission: _copied, ...model } = next;
-  return permission !== undefined && (next.harness ?? inherited) === permission.harness ? { ...model, permission } : model;
-}
-
-/** A start's permission rows for `harness`, the harness the choice runs in; none where it lists no modes. */
-export function startPermission(harness: HarnessDescriptor | undefined, choice: ModelPreference, onChange: (next: ModelPreference) => void): PermissionSection | undefined {
-  const permissions = harness?.permissions;
-  if (!harness || !permissions?.modes.length) return undefined;
-
-  const chosen = choice.permission?.mode ?? null;
-  const inherit = permissions.default ? `Inherit ${permissionLabel(permissions.default)}` : 'Inherit permissions';
-
-  return {
-    harness: harness.id,
-    choices: [{ value: null, label: inherit, icon: 'settings-gear' }, ...permissions.modes.map(choiceOf)],
-    chosen,
-    bypass: bypasses(chosen ?? permissions.default ?? null),
-    pick: (mode) => {
-      const { permission: _previous, ...rest } = choice;
-      onChange(mode === null ? rest : { ...rest, permission: { harness: harness.id, mode } });
-    },
-  };
+  return presets.find((one): one is string => one != null && modes.includes(one)) ?? null;
 }
 
 /**
- * A running session's permission rows; none where its harness reports no mode. A mode it runs in that is not offered, as a retired one, is listed
- * first, so it shows as current. `held` is a mode held until Send restarts the session in it, which shows as chosen; `pick` takes each other
- * mode, leaving to the host whether it applies at once or waits.
+ * The mode a draft starts in and shows: the one it keeps, else `carried`, as the mode of the session it carries on from, else the harness's in
+ * Settings; null where the harness lists no modes. Every harness offers the same three, so a kept mode holds across harnesses.
+ */
+export function draftMode(harness: HarnessDescriptor | undefined, choice: ModelPreference, carried: string | null = null): string | null {
+  return listedMode(harness, [choice.permission?.mode, carried, harness?.permissions?.default]);
+}
+
+/** A draft's choice after `next`, keeping `mode`, the one it shows: only a pick in the flyout changes a draft's mode. */
+export function keepPermissionMode(next: ModelPreference, harness: string, mode: string | null): ModelPreference {
+  const { permission: _shown, ...model } = next;
+
+  return mode === null ? model : { ...model, permission: { harness: next.harness ?? harness, mode } };
+}
+
+/** A harness's permission rows with `chosen` checked, as a start's or a handoff's; none where it lists no modes. */
+export function harnessPermission(harness: HarnessDescriptor | undefined, chosen: string | null, pick: (mode: string) => void): PermissionSection | undefined {
+  const modes = harness?.permissions?.modes ?? [];
+
+  return harness === undefined || modes.length === 0 ? undefined : { harness: harness.id, choices: modes.map(choiceOf), chosen, pick };
+}
+
+/** A start's permission rows for `harness`, the harness the choice runs in, `mode` chosen (`draftMode`); a pick sets the choice's mode. */
+export function startPermission(harness: HarnessDescriptor | undefined, choice: ModelPreference, mode: string | null, onChange: (next: ModelPreference) => void): PermissionSection | undefined {
+  return harnessPermission(harness, mode, (picked) => onChange({ ...choice, permission: { harness: harness!.id, mode: picked } }));
+}
+
+/**
+ * A session's permission rows; none where its harness reports no mode. A mode it runs in that is not offered, as a retired one, is listed
+ * first, so it shows as current. `held` is a mode waiting for Send, which shows as chosen; `pick` takes each mode, the one that runs too.
  */
 export function sessionPermission(
   session: Pick<SessionView, 'permissionMode' | 'harness'>,
-  busy: boolean,
   held: string | null,
   pick: (mode: string) => void,
 ): PermissionSection | undefined {
   const view = session.permissionMode;
   if (!view || session.harness === undefined) return undefined;
 
-  const chosen = held ?? view.current;
   const modes = view.current === null || view.choices.includes(view.current) ? view.choices : [view.current, ...view.choices];
 
   return {
     harness: session.harness,
     choices: modes.map(choiceOf),
-    chosen,
-    bypass: bypasses(chosen),
-    busy,
+    chosen: held ?? view.current,
     ...(view.refusal === null ? {} : { blocked: view.refusal }),
-    ...(view.nextTurn ? { note: 'Changes apply from the next turn.' } : {}),
     pick: (mode) => {
-      if (mode !== null && !busy && view.refusal === null) pick(mode);
-    },
-  };
-}
-
-/**
- * Another harness's permission rows, for a handoff there: its declared modes, the first of `presets` it lists chosen; none where it declares no
- * modes.
- */
-export function targetPermission(harness: HarnessDescriptor, presets: ReadonlyArray<string | undefined>, pick: (mode: string) => void): PermissionSection | undefined {
-  const modes = harness.permissions?.modes ?? [];
-  if (modes.length === 0) return undefined;
-
-  const chosen = presets.find((one): one is string => one !== undefined && modes.includes(one)) ?? null;
-
-  return {
-    harness: harness.id,
-    choices: modes.map(choiceOf),
-    chosen,
-    bypass: bypasses(chosen),
-    pick: (mode) => {
-      if (mode !== null) pick(mode);
+      if (view.refusal === null) pick(mode);
     },
   };
 }

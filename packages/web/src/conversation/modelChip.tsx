@@ -29,7 +29,7 @@ import type { Attached } from './attachments.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerServer } from './composerServer.js';
 import { SEND_RETRY_MS } from './messageSends.js';
-import { permissionLabel, sessionPermission, targetPermission } from './permissionMode.js';
+import { harnessPermission, listedMode, permissionLabel, sessionPermission } from './permissionMode.js';
 import type { SessionSlice } from './sessionSlice.js';
 
 export { TURN_LOCK };
@@ -341,11 +341,7 @@ export function modelChip(
   /** The models the session's own harness lists. */
   const ownModels = (shown: Shown): readonly ShownModel[] => listed()?.lists[shown.harness ?? '']?.models ?? [];
   /** The permission mode another harness starts in for a handoff with none picked: the session's where it lists it, else its Settings mode. */
-  const carriedMode = (shown: Shown, harness: string): string | null => {
-    const modes = mark(harness).permissions?.modes ?? [];
-
-    return [shown.permissionMode?.current ?? undefined, mark(harness).permissions?.default].find((one): one is string => one !== undefined && modes.includes(one)) ?? null;
-  };
+  const carriedMode = (shown: Shown, harness: string): string | null => listedMode(mark(harness), [shown.permissionMode?.current, mark(harness).permissions?.default]);
   /** What the session runs in its own harness. */
   const runsOf = (shown: Shown): ModelPreference | null => (shown.model === undefined || shown.harness === undefined ? null : chipValue(shown.model, shown.harness));
   /** Why the session's own harness takes no pick: an ended session that cannot resume; null while it takes one. */
@@ -463,9 +459,9 @@ export function modelChip(
   /** Another harness's permission rows for a handoff: the mode picked there, else the one it starts in. */
   const targetSection = (shown: Shown, harness: string): PermissionSection | undefined => {
     const waiting = waitingFor(shown);
-    const picked = waiting?.harness === harness ? (waiting.mode ?? undefined) : undefined;
+    const picked = waiting?.harness === harness ? waiting.mode : null;
 
-    return targetPermission(mark(harness), [picked, carriedMode(shown, harness) ?? undefined], (mode) => choose(shown, harness, { mode }));
+    return harnessPermission(mark(harness), picked ?? carriedMode(shown, harness), (mode) => choose(shown, harness, { mode }));
   };
   /** What the waiting choice changes, as the composer's line names it, such as "Sonnet 5.5 at High effort and Auto permissions". */
   const words = (shown: Shown, waiting: Waiting): string => {
