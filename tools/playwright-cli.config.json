@@ -1,0 +1,8 @@
+{
+  "outputDir": "/tmp/playwright-cli",
+  "browser": {
+    "launchOptions": {
+      "ignoreDefaultArgs": ["--hide-scrollbars"]
+    }
+  }
+}
