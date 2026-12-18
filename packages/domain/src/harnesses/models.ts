@@ -126,9 +126,19 @@ export function familyNewest(models: readonly HarnessModel[]): Set<string> {
 }
 
 /**
+ * Whether a model counts as an older generation, hidden until switched on: one its family has a newer model of, or a listed model in no family
+ * and from no known model provider that no configured endpoint serves (the harness's own sign-in, or a harness that does not say which), such as
+ * an early-access codename, unless the harness marks it its default; a configured endpoint's models are the operator's own.
+ */
+export function olderModel(model: HarnessModel, newest: ReadonlySet<string>): boolean {
+  return model.family === undefined ? model.from === 'listed' && model.via !== 'endpoint' && model.provider === undefined && !model.isDefault : !newest.has(model.id);
+}
+
+/**
  * Which of a harness's models the selectors offer, and the rule that decides each, in order: an alias is never listed; a model not for coding or
  * that the harness hides never shows; then the operator's switch on the model, then on its model provider; then a model another company makes
- * served through a configured endpoint is hidden; then only each family's newest shows. `ownProvider` is the model provider
+ * served through a configured endpoint is hidden; then only each family's newest shows, and a listed model in no family and from no known
+ * model provider is hidden as an older generation is. `ownProvider` is the model provider
  * the harness's own sign-in serves.
  */
 export function modelsShown(models: readonly HarnessModel[], switches: ShownSwitches, ownProvider: string | undefined): ShownModel[] {
@@ -151,6 +161,6 @@ export function modelsShown(models: readonly HarnessModel[], switches: ShownSwit
     // Another company's model is hidden until switched on, as Claude through Antigravity's own sign-in.
     if (model.via !== null && model.provider !== undefined && model.provider !== ownProvider) return decided(false, model.via === 'endpoint' ? 'endpoint' : 'other-company');
 
-    return model.family === undefined || newest.has(model.id) ? decided(true, 'newest') : decided(false, 'older');
+    return olderModel(model, newest) ? decided(false, 'older') : decided(true, 'newest');
   });
 }

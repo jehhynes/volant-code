@@ -62,7 +62,7 @@ function acmeRuntime(ports: HarnessPorts<HolderLookup>, script: AcmeScript): Har
     },
     observe: async (sessions) => ({ sessions: [], identities: [], lost: [], idle: [], idleSince: {}, unobserved: sessions.map((one) => one.id) }),
     close: () => {},
-    models: async () => ({ from: 'listed', at: 0, providers: [], models: [{ harness: 'acme', id: 'acme-small', label: 'Acme small', coding: true, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in' }] }),
+    models: async () => ({ from: 'listed', at: 0, providers: [], models: [{ harness: 'acme', id: 'acme-small', label: 'Acme small', family: 'acme', coding: true, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in' }] }),
     oneShot: async (input) => {
       script.classified.push(input);
       return { value: { playbook: 'desk:fix' } };

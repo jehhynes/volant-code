@@ -22,7 +22,7 @@ function harness(label: string): HarnessKind {
   } as unknown as HarnessKind;
 }
 
-const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'beta', id, label: id.toUpperCase(), coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
+const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'beta', id, label: id.toUpperCase(), family: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
 const CONFIG = { settings: { triage: { model: '' }, models: { default: { harness: 'acme' } }, harnesses: { beta: { model: 'b-0', models: { 'b-x': 'hidden' } } } }, playbooks: new Map() } as unknown as Config;
 
 describe('the New session harness list', () => {

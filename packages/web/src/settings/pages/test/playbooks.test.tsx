@@ -104,7 +104,7 @@ describe('Settings playbooks', () => {
       harnesses: Object.entries(models).map(([id, ids]) => ({
         id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
         mark: { label: id === 'codex' ? 'Codex' : 'Claude', icon: 'M0 0' }, program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },
-        models: { from: 'listed', at: 1_000, providers: [], models: ids.map((one) => ({ harness: id, id: one, label: one, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' })) },
+        models: { from: 'listed', at: 1_000, providers: [], models: ids.map((one) => ({ harness: id, id: one, label: one, family: one, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' })) },
       })),
     },
   });

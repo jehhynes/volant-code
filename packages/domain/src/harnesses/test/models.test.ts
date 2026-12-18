@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HarnessModel } from '@volant/shared/models';
-import { launchedId, modelsShown, resolveChoice, shownSwitches, switchTarget } from '../models.js';
+import { familyNewest, launchedId, modelsShown, olderModel, resolveChoice, shownSwitches, switchTarget } from '../models.js';
 
 const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'acme', id, label: id, coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
 
@@ -120,6 +120,19 @@ describe('modelsShown', () => {
       ['own-1', false, 'provider'],
       ['own-3', true, 'you'],
     ]);
+  });
+});
+
+describe('olderModel', () => {
+  it("hides a listed codename in no family and from no known provider, as an older generation, but not the harness's default or an endpoint's model", () => {
+    const models = [model('big-2', { family: 'big' }), model('big-1', { family: 'big' }), model('paper-volcano-eap'), model('marked', { isDefault: true }), model('local', { via: 'endpoint' }), model('placed', { provider: 'acme' })];
+    const newest = familyNewest(models);
+
+    expect(models.map((one) => [one.id, olderModel(one, newest)])).toEqual([['big-2', false], ['big-1', true], ['paper-volcano-eap', true], ['marked', false], ['local', false], ['placed', false]]);
+    expect(modelsShown([model('paper-volcano-eap')], shownSwitches({ models: { 'paper-volcano-eap': 'shown' } }), undefined)[0]).toMatchObject({ shown: true, rule: 'you' });
+    expect(modelsShown([model('paper-volcano-eap')], shownSwitches({}), undefined)[0]).toMatchObject({ shown: false, rule: 'older' });
+    // A harness that does not say whether its sign-in or an endpoint serves it, as Codex without modelProvider/list, hides it too.
+    expect(olderModel(model('paper-volcano-eap', { via: null }), newest)).toBe(true);
   });
 });
 

@@ -37,7 +37,7 @@ const encodes = (svg: SVGElement, text: string): boolean => {
 
 /** A harnesses/status answer whose harnesses list models a selector can pick, each with no family, so a pick stores its ID. */
 const pickable = () => {
-  const model = (harness: string, id: string, isDefault = false) => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' });
+  const model = (harness: string, id: string, isDefault = false) => ({ harness, id, label: id, coding: null, efforts: [], speeds: [], isDefault, from: 'listed', hidden: false, via: 'endpoint', shown: true, rule: 'newest' });
   const state = (id: string, models: string[]) => ({
     id, status: 'ready', reason: null, version: '2.0.0', minVersion: '2.0.0', found: 'path', path: `C:/bin/${id}.exe`, signIn: 'Plan', enabled: true, checkedAt: 1_000, detected: 'ready', signedIn: true, override: false,
     mark: { label: id, icon: 'M0 0' }, program: { name: id, install: { url: 'https://example.com', command: 'npm i' }, update: 'u', signIn: 's' },
@@ -1415,7 +1415,8 @@ describe('Settings on the web page', () => {
         expect(models('codex')).toEqual([
           ['openai', [['GPT 6.2', '', true]]],
           ['google', [['Gemini 4', 'through your endpoint', false]]],
-          ['', [['Local', '', true], ['Opus 5', 'with Codex', false]]],
+          // Local, in no family and from no known provider, is an early-access codename's kind of model: an older generation, hidden.
+          ['', [['Opus 5', 'with Codex', false]]],
         ]);
         expect(texts('[data-key="harness-codex"] .settings-model-provider .settings-model-name')).toEqual(['OpenAI', 'Google', 'Other']);
 

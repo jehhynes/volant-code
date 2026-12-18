@@ -4,7 +4,7 @@ import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
 import { MODELS_DEFAULT_FIELDS } from '@volant/domain/settings/sections';
 import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain/harnesses/harness';
-import { familyNewest, modelsShown, shownSwitches } from '@volant/domain/harnesses/models';
+import { familyNewest, modelsShown, olderModel, shownSwitches } from '@volant/domain/harnesses/models';
 import type { ShownModel } from '@volant/shared/models';
 import { timeAt } from '@volant/shared/time';
 import { CopyValue } from '../../dialogs/copyValue.js';
@@ -417,7 +417,7 @@ function Models({ state, id, found, on }: { state: EditorState; id: string; foun
   const switches = shownSwitches(isObject(draft) ? draft : {});
   const [hideOlder, setHideOlder] = useState(() => device.read(`${SHOW_OLDER_KEY}${id}`) === null);
   const newest = familyNewest(list.models);
-  const older = (model: ShownModel): boolean => model.family !== undefined && !newest.has(model.id);
+  const older = (model: ShownModel): boolean => olderModel(model, newest);
   const listed = modelsShown(list.models, switches, found.ownProvider).filter((model) => model.rule !== 'alias' && model.rule !== 'not-coding' && model.rule !== 'harness-hidden');
   // Hidden older generations leave out each older one but one whose own switch is on, so a model turned on never disappears from the list.
   const rows = listed.filter((model) => !(hideOlder && older(model) && switches.models[model.id] !== 'shown'));
