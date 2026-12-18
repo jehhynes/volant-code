@@ -76,6 +76,7 @@ async function handoffWorld() {
       start: (workItemId, prompt, harness, model, made, carried, { mode, ...levels }) => h.services.flow.startItemSession(workItemId, prompt, harness, { id: model }, made, carried, mode, levels),
       permissionMode: (_workItemId, harness) => (harness === 'codex' ? 'auto' : null),
       artifactsDir: () => null,
+      conversationRevision: (sessionId) => h.store.conversations.conversationRevision(sessionId),
       now: () => T0,
     }),
     operations: h.store.operations,
@@ -93,10 +94,12 @@ async function handoffWorld() {
 
   scopes.select(page, 1);
 
-  const answer = (route: { path: string }, body: Record<string, unknown>) => {
+  const answer = async (route: { path: string }, body: Record<string, unknown>): Promise<{ status: number; body: unknown }> => {
     const handler = routes.find((one) => one.route.path === route.path)!;
+    // A handoff names the revision of the preview the page showed; one asked for here reads the preview first.
+    const shown = route.path === HANDOFF.path && !('revision' in body) ? ((await answer(HANDOFF_PREVIEW, {})).body as { revision?: string }).revision : undefined;
 
-    return handler.answer({ pageKey: page, scopeGen: scopes.scope(page)!.scopeGen, ...body }, { key: page, remote: false, scopes }).then((reply) => declared(handler.route, reply));
+    return handler.answer({ pageKey: page, scopeGen: scopes.scope(page)!.scopeGen, ...body, ...(shown === undefined ? {} : { revision: shown }) }, { key: page, remote: false, scopes }).then((reply) => declared(handler.route, reply));
   };
 
   return { h, first, folder, starts, claudeRunner, answer };
@@ -118,7 +121,8 @@ describe('a handoff to another harness', () => {
 
   it('writes the conversation to the artifact folder, ends the idle session as Stop does, then starts Codex with a first message that reads the file, and records it', async () => {
     const { h, first, folder, starts, claudeRunner, answer } = await handoffWorld();
-    const reply = await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high' });
+    const revision = ((await answer(HANDOFF_PREVIEW, {})).body as HandoffPreview).revision;
+    const reply = await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high', revision });
 
     expect(reply).toMatchObject({ status: 200, body: { workItemId: 1 } });
 
@@ -149,7 +153,7 @@ describe('a handoff to another harness', () => {
     expect(h.store.ticketHistory(1)!.events.find((event) => event.fact?.type === 'continued')?.fact).toEqual({ type: 'continued', harness: 'Codex', model: 'gpt-6-luna', messages: 5, tokens: Math.ceil(text.length / 4) });
 
     // A repeat of the same continue answers the first session and starts none.
-    expect(await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high' })).toEqual(reply);
+    expect(await answer(HANDOFF, { opId: 'c1', harness: 'codex', model: 'gpt-6-luna', note: 'Finish the tests.', effort: 'high', revision })).toEqual(reply);
     expect(starts).toHaveLength(1);
     await h.activity.settled();
   });

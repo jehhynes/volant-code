@@ -95,7 +95,7 @@ describe('AgyConversationAdapter', () => {
     expect(await send()).toMatchObject({ delivery: 'held' });
     expect(pipe.prompt).toHaveBeenCalledTimes(1);
     expect(t.subject.models.switches(live)).toEqual({ model: true, effort: true, speed: false });
-    expect(await t.subject.models.switch(live, { effort: 'medium' }, guard)).toBe('confirmed');
+    await t.subject.models.switch!(live, { effort: 'medium' }, guard);
     expect(pipe.model).toHaveBeenCalledWith('gemini-4-carbon-medium');
     expect(t.switched).toHaveBeenCalledWith('s1', 'L1', { effort: 'medium' }, 'gemini-4-carbon-medium');
     expect(await t.subject.interrupt(live, guard)).toBeNull();
@@ -153,7 +153,7 @@ describe('AgyConversationAdapter', () => {
     expect(t.switched).toHaveBeenCalledTimes(2);
     expect(t.subject.models.switches(session())).toEqual({ model: true, effort: true, speed: false, restarts: true, effortRestarts: true });
     expect(t.subject.models.switches(session({ nativeSessionId: null }))).toEqual({ readOnly: expect.stringContaining('conversation') });
-    await expect(t.subject.models.switch(session(), { effort: 'high' }, { check: () => null, reserve: async () => ({ refused: '' }) })).rejects.toThrow('restarting');
+    await expect(t.subject.models.switch!(session(), { effort: 'high' }, { check: () => null, reserve: async () => ({ refused: '' }) })).rejects.toThrow('restarting');
   });
 
   it('sizes the context from the latest reply step, unknown after a compaction, and reads plan usage for the session’s model', async () => {

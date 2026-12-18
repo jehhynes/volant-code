@@ -15,12 +15,14 @@ import { PermissionAnswers } from '../permissions.js';
 import { migrated } from '../../test/migrated.js';
 import { claudeService, questionsOf } from '../../test/claudeService.js';
 import { pageEventsOf } from './conversationFixtures.js';
+import { TURN_LOCK } from '@volant/domain/harnesses/models';
+import type { HarnessModels } from '@volant/shared/models';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const closes: Array<() => void> = [];
 afterEach(() => closes.splice(0).forEach(close => close()));
 
-function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: () => Promise<Reservation> = async () => ({ current: () => true, release: () => {} })) {
+function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: () => Promise<Reservation> = async () => ({ current: () => true, release: () => {} }), extra: Partial<Parameters<typeof claudeService>[0]> = {}) {
   const store = migrated.open(); let id=0; let keys=0; let now=1_000;
   const first = item(1,{sessions:[session({harness:'codex',harnessRecord:threadRecord(null),nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
   const second = item(2,{sessions:[session({id:'s2',workItemId:2,harness:'codex',harnessRecord:threadRecord(null),nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
@@ -42,7 +44,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>, reserve: 
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
   const pageEvents=pageEventsOf(scopes,()=>now);
   const questions=questionsOf({store,pageScopes:scopes,pageEvents,harnessView:(session)=>sessionViewOf(BUILT_IN_HARNESSES,session),now:()=>now});
-  const service=declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end),harnessTitle:(_id,title)=>titles.push(title)})]])}));
+  const service=declaredAnswers(claudeService({ harnessView: (session) => sessionViewOf(BUILT_IN_HARNESSES, session),activity:new Activity(),store,pageScopes:scopes,pageEvents,questions,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve,write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),...extra,adapters:(_changed,sink)=>new Map([['codex',adapter=new CodexConversationAdapter({store,sessionByNativeId:(id)=>store.sessions.sessionByNativeId(id,'codex'),sink,appServer:appServer as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,log:()=>{},viewChanged:()=>service.sessionsChanged(),permissionEnded:(sessionId,request,end)=>service.permissionEnded(sessionId,request,end),harnessTitle:(_id,title)=>titles.push(title)})]])}));
   pageEvents.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   pageEvents.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{questions.stop();service.stop();store.close();});
@@ -85,6 +87,31 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.runner.send).toHaveBeenCalledTimes(1);
     // A session that never got a thread ID has nothing to resume.
     expect(sessionView({...p.store.sessions.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_HARNESSES, {...p.store.sessions.session('s1')!,nativeSessionId:null}),true)).toMatchObject({conversation:'none',reason:'The session never started.'});
+  });
+  it("carries the chip's model and effort on the message's turn/start, and refuses one while a turn runs",async()=>{
+    const list={providers:[],models:[{harness:'codex',id:'gpt-b',label:'GPT B',coding:null,efforts:['low','high'],speeds:[],isDefault:true,from:'catalog',hidden:false,via:'sign-in'}]} as unknown as HarnessModels;
+    const p=setup(undefined,undefined,{models:()=>({label:'Codex',list})});await p.service.poll();
+    p.store.sessions.updateSession('s1',{state:'running'});
+    expect((await sendVia(p.service,{...p.body,choice:{effort:'high'}})).body).toEqual({error:TURN_LOCK});
+    p.store.sessions.updateSession('s1',{state:'idle'});
+    const result=await sendVia(p.service,{...p.body,opId:'op-2',choice:{model:{id:'gpt-b'},effort:'high'}});expect(result.status).toBe(200);
+    const id=(result.body as {message:{id:string}}).message.id;
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function),{model:'gpt-b',effort:'high'}));
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)?.delivery).toBe('sent'));
+  });
+  it("keeps the chip's switch with a message an approval held just before dispatch, and carries it on the turn that takes the message",async()=>{
+    const list={providers:[],models:[{harness:'codex',id:'gpt-b',label:'GPT B',coding:null,efforts:['low','high'],speeds:[],isDefault:true,from:'catalog',hidden:false,via:'sign-in'}]} as unknown as HarnessModels;
+    const p=setup(undefined,undefined,{models:()=>({label:'Codex',list})});await p.service.poll();
+    p.store.sessions.updateSession('s1',{state:'idle'});
+    // The approval opens after the server started the message and before the adapter dispatches it, then closes.
+    const permissions=p.adapter().permissions!;const blocker=permissions.blocker.bind(permissions);let calls=0;
+    permissions.blocker=(session)=>(++calls===2?{requestId:'approval'}:blocker(session));
+    const result=await sendVia(p.service,{...p.body,opId:'op-held',choice:{model:{id:'gpt-b'},effort:'high'}});expect(result.status).toBe(200);
+    const id=(result.body as {message:{id:string}}).message.id;
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)?.delivery).toBe('sent'),{timeout:4_000});
+    expect(calls).toBeGreaterThan(2);
+    expect(p.runner.send).toHaveBeenCalledTimes(1);
+    expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function),{model:'gpt-b',effort:'high'});
   });
   it('resumes an ended thread whose last follow failed, rather than refusing with that failure',async()=>{
     const resume=vi.fn(async(sessionId:string)=>{p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return null;});

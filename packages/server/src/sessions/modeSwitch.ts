@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { INTERRUPT, SWITCH_MODEL, SWITCH_PERMISSIONS } from '@volant/shared/routes/sessionInputRoutes';
-import type { Interrupt, Restart, SwitchModel, SwitchPermissions } from '@volant/shared/routes/sessionInputRoutes';
-import type { SwitchRequest } from '@volant/shared/models';
+import { APPLY_CHOICE, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
+import type { ApplyChoice, Interrupt, Restart } from '@volant/shared/routes/sessionInputRoutes';
+import type { SessionChoice } from '@volant/shared/models';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { SessionScope } from '../access/pageScopes.js';
 import { handleSessionRoute } from '../routes/routeHandler.js';
@@ -73,10 +73,11 @@ export class ModeSwitch {
         const view = this.deps.harnessView(session).modes;
         const to = view.run === 'together' ? 'terminal' : view.mode;
         const answer = await this.deps.harness(session)!.switchMode!(
-          { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork: consent.endsBackgroundWork === true, interruptsTurn: consent.interruptsTurn === true, ...(permissionMode === undefined ? {} : { permissionMode }) },
+          { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork: consent.endsBackgroundWork === true, ...(permissionMode === undefined ? {} : { permissionMode }) },
           async (step) => {
             // The harness may have become unavailable while the restart read its state: refused here, the old process keeps running.
-            const stepRefused = (step.step === 'begun' ? this.deps.harnessRefusal(session.harness) : null) ?? this.deps.step(sessionId, step);
+            // The turn rule and the page's session are checked once more at the last point before the old process stops.
+            const stepRefused = (step.step === 'begun' ? (this.deps.harnessRefusal(session.harness) ?? recheck()) : null) ?? this.deps.step(sessionId, step);
 
             if (stepRefused === null && step.step === 'begun') record();
             return stepRefused;
@@ -131,29 +132,18 @@ export function interruptRoute(interrupt: (scope: SessionScope) => Promise<strin
     }),
   );
 }
-/** The page's `switch-model` route: the conversation service's `switchModel` for the page's session. */
-export function switchModelRoute(
-  switchModel: (scope: SessionScope, launch: string | null, to: SwitchRequest | null, consent: Restart) => Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }>,
+/** The page's `apply-choice` route: the conversation service's `applyChoice` for the page's session. */
+export function applyChoiceRoute(
+  applyChoice: (scope: SessionScope, launch: string | null, choice: SessionChoice, consent: Restart) => Promise<{ applied: true } | { error: string }>,
   ports: RepeatPorts,
 ): RouteHandler {
-  const repeats = new Repeats<{ switched: 'confirmed' | 'pending' | 'undone' }>('switch-model', ports);
+  const repeats = new Repeats<{ applied: true }>('apply-choice', ports);
 
-  return handleSessionRoute(SWITCH_MODEL, (input: SwitchModel, scope: SessionScope) =>
-    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, JSON.stringify(input.to), input.endsBackgroundWork === true, input.interruptsTurn === true], async () => {
-      const result = await switchModel(scope, input.launch, input.to, { endsBackgroundWork: input.endsBackgroundWork === true, interruptsTurn: input.interruptsTurn === true });
+  return handleSessionRoute(APPLY_CHOICE, (input: ApplyChoice, scope: SessionScope) =>
+    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, JSON.stringify(input.choice), input.endsBackgroundWork === true], async () => {
+      const result = await applyChoice(scope, input.launch, input.choice, { endsBackgroundWork: input.endsBackgroundWork === true });
 
       return 'error' in result ? { status: 409, body: { error: result.error } } : { status: 200, body: result };
-    }),
-  );
-}
-
-export function switchPermissionsRoute(switchMode: (scope: SessionScope, input: SwitchPermissions) => Promise<string | null>, ports: RepeatPorts): RouteHandler {
-  const repeats = new Repeats<{ switched: true }>('switch-permissions', ports);
-
-  return handleSessionRoute(SWITCH_PERMISSIONS, (input, scope) =>
-    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, input.mode, input.restart === true, input.endsBackgroundWork === true, input.interruptsTurn === true], async () => {
-      const error = await switchMode(scope, input);
-      return error === null ? { status: 200, body: { switched: true } } : { status: 409, body: { error } };
     }),
   );
 }

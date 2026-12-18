@@ -56,7 +56,7 @@ describe("a terminal session's effort switch through Claude's adapter (M196)", (
     const t = switching(terminal);
 
     expect(t.adapter.models.switches(session)).toEqual({ model: true, effort: true, speed: false, restarts: true });
-    expect(await t.adapter.models.switch(session, { effort: 'xhigh' }, t.guard)).toBe('confirmed');
+    await t.adapter.models.switch!(session, { effort: 'xhigh' }, t.guard);
     expect(terminal.written).toEqual([PASTE_EFFORT, '\r', LEFT, LEFT, LEFT, LEFT, RIGHT, RIGHT, RIGHT, 's']);
     expect(t.modelSwitched).toHaveBeenCalledWith('s1', 'L', { effort: 'xhigh' }, null);
   });
@@ -65,8 +65,8 @@ describe("a terminal session's effort switch through Claude's adapter (M196)", (
     const terminal = effortTerminal({ ignores: ['s'] });
     const t = switching(terminal);
 
-    await expect(t.adapter.models.switch(session, { effort: 'low' }, t.guard)).rejects.toThrow('Claude Code did not confirm low effort');
-    await expect(t.adapter.models.switch(session, { model: { requested: { id: 'sonnet' }, id: 'claude-sonnet-5-5' } }, t.guard)).rejects.toThrow('A terminal session switches only its effort in place.');
+    await expect(t.adapter.models.switch!(session, { effort: 'low' }, t.guard)).rejects.toThrow('Claude Code did not confirm low effort');
+    await expect(t.adapter.models.switch!(session, { model: { requested: { id: 'sonnet' }, id: 'claude-sonnet-5-5' } }, t.guard)).rejects.toThrow('A terminal session switches only its effort in place.');
     expect(t.modelSwitched).not.toHaveBeenCalled();
   });
 });

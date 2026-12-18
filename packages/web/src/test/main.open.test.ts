@@ -428,7 +428,7 @@ describe('the page in use', () => {
     await rendered();
     expect(sends().length).toBeGreaterThan(2);
     expect(new Set(sends().map((post) => post.body['opId'])).size).toBe(1);
-    expect(root.querySelector('#toast .toast-text')?.textContent).toBe('Your message was not sent. The server is restarting. Try again in a moment.');
+    expect(root.querySelector('#toast .toast-text')?.textContent).toBe('The server did not answer, so your message may have gone. The server is restarting. Try again in a moment.');
     expect(input.value).toBe('Ship it');
 
     const first = sends()[0]!.body['opId'];

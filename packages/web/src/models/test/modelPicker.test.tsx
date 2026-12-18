@@ -264,6 +264,18 @@ describe('ModelPicker', () => {
     expect(field()).toBe('Opus 5.5 · High in Claude');
   });
 
+  it("browsing back from a waiting handoff to the chip's own harness shows what runs there, and picking its model keeps its non-default effort and speed", () => {
+    // The chip's value is a handoff to Codex; its own harness, Claude, runs Opus 5.5 at Low effort and Fast.
+    const runs: ModelPreference = { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'low', speed: 'fast' };
+
+    show({ variant: 'chip', base: null, start: { harness: 'codex', model: { id: 'gpt-6.2' } }, bases: { codex: BASES['codex']!, claude: runs } });
+    open();
+    click('.mp-rail [data-harness="claude"]');
+    expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
+    click('.mp-row[data-model="claude-opus-5-5"]');
+    expect(changes.at(-1)).toMatchObject({ harness: 'claude', effort: 'low', speed: 'fast' });
+  });
+
   it('scoped to one harness, shows no rail, and stores each pick', () => {
     show({ scope: 'codex', base: null, start: { model: { id: 'cx-opus' } } });
     open();

@@ -7,7 +7,8 @@ import type { Session } from '@volant/domain/model';
 import { CANNOT_RESUME, NO_TERMINAL } from '@volant/domain/harnesses/harness';
 import type { HolderLookup } from '@volant/holder';
 import type { NativeRequest } from '@volant/shared/routes/sessionRoutes';
-import { ANSWER, INTERRUPT, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, APPLY_CHOICE, INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
+import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { operationKey } from '../routes/operations.js';
 import { OUTCOME_UNKNOWN } from '../routes/repeats.js';
 import { NEW_SESSION } from '@volant/shared/routes/newSessionRoutes';
@@ -16,7 +17,7 @@ import { decodePageEvent } from '@volant/shared/routes/pageEvents';
 import type { PageEvent } from '@volant/shared/routes/pageEvents';
 import { describe, expect, it, vi } from 'vitest';
 import { createServerApp } from '../root.js';
-import { SWITCH_RELAUNCHED } from '../conversation/conversation.js';
+import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { Contributions } from '../contributions.js';
 import { closers, noCli, routeOf, temp, useAppHome } from './appFixtures.js';
 import { LINK_KINDS } from './linkKinds.js';
@@ -35,7 +36,7 @@ interface Calls {
   answers: string[];
   /** The mode each start was prepared in, as `<harness> <mode>`. */
   prepared?: string[];
-  /** Each interrupt and switch asked of the harness, as `interrupt <session>` and `switch <session> <to> <consent>`. */
+  /** Each interrupt and switch asked of the harness, as `interrupt <session>` and `switch <session> <to> <consent> [<permission mode>]`. */
   asked?: string[];
   /** What the next switch answers: a refusal, or null to switch through the three steps. */
   switchAnswer?: { error: string; background?: true } | null;
@@ -105,7 +106,7 @@ function madeUp(id: string, modes: ModeSupport, shown: SessionModes | ((prepared
       ? {
           // Reports the three steps of a switch, each on the record the step before it stored.
           switchMode: async (action: SwitchAction, settle: (step: SwitchStep) => Promise<string | null>) => {
-            calls.asked?.push(`switch ${action.sessionId} ${action.to} ${String(action.endsBackgroundWork)}${action.interruptsTurn ? ' interrupts' : ''}`);
+            calls.asked?.push(`switch ${action.sessionId} ${action.to} ${String(action.endsBackgroundWork)}${action.permissionMode === undefined ? '' : ` ${action.permissionMode}`}`);
 
             if (calls.switchAnswer != null) {
               return calls.switchAnswer;
@@ -320,13 +321,31 @@ describe('switching and interrupting from the page', () => {
     return { page, scopeGen, sessionId };
   }
 
+  /** Starts a session as `opened` does and lets its turn end, as a session the chip changes must be. */
+  async function idle(app: Awaited<ReturnType<typeof serverWith>>, harness: string, body: Record<string, unknown> = {}) {
+    const one = await opened(app, harness, body);
+
+    app.store.sessions.updateSession(one.sessionId, { state: 'idle' });
+    return one;
+  }
+
+  /** Sends `text` with the chip's `choice` from the page, as Send does. */
+  function sendWith(app: Awaited<ReturnType<typeof serverWith>>, one: { page: string; scopeGen: number; sessionId: string }, opId: string, choice: unknown, more: object = {}) {
+    return routeOf(app, SEND.path)({ pageKey: one.page, scopeGen: one.scopeGen, opId, sessionId: one.sessionId, launch: app.store.sessions.session(one.sessionId)!.launchId ?? null, text: 'Go on', choice, ...more });
+  }
+
+  /** Applies the chip's restart-only `choice` with an empty box, as Send does. */
+  function applyChoice(app: Awaited<ReturnType<typeof serverWith>>, one: { page: string; scopeGen: number; sessionId: string }, opId: string, choice: unknown, more: object = {}) {
+    return routeOf(app, APPLY_CHOICE.path)({ pageKey: one.page, scopeGen: one.scopeGen, opId, sessionId: one.sessionId, launch: app.store.sessions.session(one.sessionId)!.launchId ?? null, choice, ...more });
+  }
+
   /** A server with a harness `swap` whose model switch restarts its sessions in their own mode, its view refusing with `refusal`. */
   async function restarting(calls: Calls, refusal: string | null = null) {
     const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
 
     calls.models = [listed('m-2'), listed('m-1')];
 
-    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<void> => Promise.reject(new Error('A restart never switches in place.')) };
 
     return serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: refusal }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
   }
@@ -334,30 +353,46 @@ describe('switching and interrupting from the page', () => {
   it('refuses a restart whose harness became unavailable before its first step, so the old process keeps running', async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const app = await restarting(calls);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const one = await idle(app, 'swap');
+    const { sessionId } = one;
     const before = app.store.sessions.session(sessionId)!;
 
     // Admitted while Ready; the program is gone by the time the restart would end the old process.
     calls.beforeBegin = () => void vi.spyOn(app.services.detection, 'status').mockReturnValue('not-found');
 
-    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'a', sessionId, launch: before.launchId ?? null, to: { model: { id: 'm-2' } } })).toMatchObject({ status: 409, body: { error: 'Swap is not installed.' } });
+    expect(await applyChoice(app, one, 'a', { model: { id: 'm-2' } })).toMatchObject({ status: 409, body: { error: 'Swap is not installed.' } });
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
     expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord, state: before.state });
+  });
+
+  it('refuses a restart whose session started a turn after it was admitted, at the last point before the old process stops', async () => {
+    const calls: Calls = { closed: [], answers: [], asked: [] };
+    const app = await restarting(calls);
+    const one = await idle(app, 'swap');
+    const before = app.store.sessions.session(one.sessionId)!;
+
+    calls.beforeBegin = () => app.store.sessions.updateSession(one.sessionId, { state: 'running' });
+
+    expect(await applyChoice(app, one, 'a', { model: { id: 'm-2' } })).toMatchObject({ status: 409, body: { error: TURN_LOCK } });
+    expect(app.store.sessions.session(one.sessionId)).toMatchObject({ launchId: before.launchId, harnessRecord: before.harnessRecord });
   });
 
   it("refuses a restart while its harness is Checking, or while the session's view refuses one", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const checking = await restarting(calls);
-    const one = await opened(checking, 'swap');
+    const one = await idle(checking, 'swap');
 
     vi.spyOn(checking.services.detection, 'status').mockReturnValue('checking');
-    expect(await routeOf(checking, SWITCH_MODEL.path)({ pageKey: one.page, scopeGen: one.scopeGen, opId: 'a', sessionId: one.sessionId, launch: checking.store.sessions.session(one.sessionId)!.launchId ?? null, to: { model: { id: 'm-2' } } })).toMatchObject({ status: 409, body: { error: 'Checking Swap.' } });
+    expect(await applyChoice(checking, one, 'a', { model: { id: 'm-2' } })).toMatchObject({ status: 409, body: { error: 'Checking Swap.' } });
     vi.restoreAllMocks();
 
-    const busy = await restarting(calls, 'A turn runs.');
-    const two = await opened(busy, 'swap');
+    // The servers share a home, where the repeated New session finds the session it started.
+    checking.store.sessions.updateSession(one.sessionId, { state: 'waiting' });
 
-    expect((await routeOf(busy, SWITCH_MODEL.path)({ pageKey: two.page, scopeGen: two.scopeGen, opId: 'b', sessionId: two.sessionId, launch: busy.store.sessions.session(two.sessionId)!.launchId ?? null, to: { model: { id: 'm-2' } } })).body).toEqual({ error: 'A turn runs.' });
+    const busy = await restarting(calls, 'A turn runs.');
+    const two = await idle(busy, 'swap');
+
+    expect((await applyChoice(busy, two, 'b', { model: { id: 'm-2' } })).body).toEqual({ error: 'A turn runs.' });
     expect(calls.asked).toEqual([]);
   });
 
@@ -401,7 +436,7 @@ describe('switching and interrupting from the page', () => {
     expect(calls.asked).toEqual([`interrupt ${kite.sessionId}`, `interrupt ${reel.sessionId}`]);
   });
 
-  it("switches a session's model and effort through its adapter, checked against the harness's list, and records what the harness took", async () => {
+  it("switches a session's model and effort with the message Send takes, checked against the harness's list, and records what the harness took", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const listed = (id: string, efforts: string[]): HarnessModel => ({ harness: 'kite', id, label: id.toUpperCase(), coding: null, efforts, speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
 
@@ -413,26 +448,32 @@ describe('switching and interrupting from the page', () => {
       switch: async (session: Session, to: ModelSwitch) => {
         calls.asked!.push(`switch ${session.id} ${JSON.stringify(to)}`);
         calls.ports!.modelSwitched(session.id, session.launchId ?? null, to, to.model?.id === 'm-2' ? 'm-2-0001' : null);
-        return 'confirmed' as const;
       },
     };
     const app = await serverWith([
       madeUp('kite', { run: 'only', mode: 'structured' }, { run: 'only', mode: 'structured' }, { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls),
       madeUp('reel', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, { models: { ...models, switches: () => ({ readOnly: 'Reel switches in its console.' }) } }, calls),
     ]);
-    const kite = await opened(app, 'kite', { model: 'm-1', modelRef: { id: 'm-1' } });
-    const reel = await opened(app, 'reel');
-    const launch = app.store.sessions.session(kite.sessionId)!.launchId ?? null;
-    const ask = (opId: string, to: unknown, more: object = {}) => routeOf(app, SWITCH_MODEL.path)({ pageKey: kite.page, scopeGen: kite.scopeGen, opId, sessionId: kite.sessionId, launch, to, ...more });
+    const kite = await idle(app, 'kite', { model: 'm-1', modelRef: { id: 'm-1' } });
+    const reel = await idle(app, 'reel');
+    const ask = (opId: string, choice: unknown, more: object = {}) => sendWith(app, kite, opId, choice, more);
 
     expect((await ask('a', { effort: 'high' })).body).toEqual({ error: 'M-1 takes no effort high.' });
     expect((await ask('b', { speed: 'fast' })).body).toEqual({ error: 'Kite cannot switch speed in this session.' });
-    expect((await ask('c', { effort: 'low' }, { launch: 'another' })).body).toEqual({ error: SWITCH_RELAUNCHED });
-    expect((await routeOf(app, SWITCH_MODEL.path)({ pageKey: reel.page, scopeGen: reel.scopeGen, opId: 'd', sessionId: reel.sessionId, launch: app.store.sessions.session(reel.sessionId)!.launchId ?? null, to: { effort: 'low' } })).body).toEqual({ error: 'Reel switches in its console.' });
+    expect((await sendWith(app, reel, 'd', { effort: 'low' })).body).toEqual({ error: 'Reel switches in its console.' });
+    // Not with a slash command, and only while no turn runs.
+    expect((await ask('c', { effort: 'low' }, { command: true, text: '/compact' })).status).toBe(400);
+    app.store.sessions.updateSession(kite.sessionId, { state: 'running' });
+    expect((await ask('f', { effort: 'low' })).body).toEqual({ error: TURN_LOCK });
+    app.store.sessions.updateSession(kite.sessionId, { state: 'idle' });
     expect(calls.asked).toEqual([]);
 
-    expect(await ask('e', { model: { id: 'm-2' }, effort: 'high' })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
-    expect(await ask('e', { model: { id: 'm-2' }, effort: 'high' })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    const sent = await ask('e', { model: { id: 'm-2' }, effort: 'high' });
+
+    expect(sent).toMatchObject({ status: 200 });
+    // A repeat answers the first message and switches nothing again.
+    expect((await ask('e', { model: { id: 'm-2' }, effort: 'high' })).body).toMatchObject({ message: { id: (sent.body as { message: { id: string } }).message.id } });
+    await vi.waitFor(() => expect(app.store.conversations.message((sent.body as { message: { id: string } }).message.id)?.delivery).toBe('sent'));
     expect(calls.asked).toEqual([`switch ${kite.sessionId} {"model":{"requested":{"id":"m-2"},"id":"m-2"},"effort":"high"}`]);
     await vi.waitFor(() => expect(app.store.sessions.session(kite.sessionId)).toMatchObject({ requested: { id: 'm-2' }, launched: 'm-2', effort: 'high' }));
 
@@ -444,7 +485,7 @@ describe('switching and interrupting from the page', () => {
     await vi.waitFor(() => {
       const view = decoded(frames).flatMap((event) => (event.type === 'session' ? [event.session] : event.type === 'hello' ? (event.sessions ?? []) : [])).filter((one) => one.id === kite.sessionId).at(-1);
 
-      expect(view?.model).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null });
+      expect(view?.model).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null });
     });
 
     // What a harness reports under a launch the session no longer runs changes nothing.
@@ -459,21 +500,25 @@ describe('switching and interrupting from the page', () => {
     expect(switches).toEqual([{ type: 'model-switched', model: 'm-2-0001', effort: 'high' }]);
   });
 
-  it('switches the model of a session its harness restarts for it: records the choice once the stop began, then resumes it in its own mode, with the consent passed', async () => {
+  it('restarts a session its harness restarts for a model, with an empty box: records the choice once the stop began, then resumes it in its own mode, with the consent passed', async () => {
     const calls: Calls = { closed: [], answers: [], asked: [] };
     const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
 
     calls.models = [listed('m-2'), listed('m-1')];
 
-    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<void> => Promise.reject(new Error('A restart never switches in place.')) };
     const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const one = await idle(app, 'swap');
+    const { sessionId } = one;
     const before = app.store.sessions.session(sessionId)!.launchId ?? null;
     const recorded: unknown[] = [];
 
     calls.beforeBegin = () => recorded.push(app.store.sessions.session(sessionId)!.launched ?? null);
-    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch: before, to: { model: { id: 'm-2' }, effort: 'low' }, interruptsTurn: true })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
-    expect(calls.asked).toEqual([`switch ${sessionId} terminal false interrupts`]);
+    // A choice it takes in place goes with a message, not alone.
+    expect((await applyChoice(app, one, 'x', { effort: 'low' })).body).toEqual({ error: 'This change goes with your next message.' });
+    expect((await applyChoice(app, one, 'y', { model: { id: 'swap-1' } })).body).toEqual({ error: 'The session runs these settings already.' });
+    expect(await applyChoice(app, one, 'm', { model: { id: 'm-2' }, effort: 'low' }, { endsBackgroundWork: true })).toMatchObject({ status: 200, body: { applied: true } });
+    expect(calls.asked).toEqual([`switch ${sessionId} terminal true`]);
     // Nothing is recorded before the stop begins, so a refused restart leaves the session's choice as it was.
     expect(recorded).toEqual(['swap-1']);
 
@@ -495,15 +540,16 @@ describe('switching and interrupting from the page', () => {
       switch: async (session: Session, to: ModelSwitch) => {
         calls.asked!.push(`in place ${JSON.stringify(to)}`);
         calls.ports!.modelSwitched(session.id, session.launchId ?? null, to, null);
-        return 'confirmed' as const;
       },
     };
     const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const one = await idle(app, 'swap');
+    const { sessionId } = one;
     const launch = app.store.sessions.session(sessionId)!.launchId ?? null;
 
-    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'e', sessionId, launch, to: { effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
-    expect(calls.asked).toEqual(['in place {"effort":"high"}']);
+    expect((await applyChoice(app, one, 'x', { effort: 'high' })).body).toEqual({ error: 'This change goes with your next message.' });
+    expect(await sendWith(app, one, 'e', { effort: 'high' })).toMatchObject({ status: 200 });
+    await vi.waitFor(() => expect(calls.asked).toEqual(['in place {"effort":"high"}']));
     await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ launchId: launch, effort: 'high' }));
   });
 
@@ -513,29 +559,36 @@ describe('switching and interrupting from the page', () => {
 
     calls.models = [listed('m-2'), listed('mono-1')];
 
-    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const, effortRestarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const, effortRestarts: true as const }), running: () => null, switch: async (): Promise<void> => Promise.reject(new Error('A restart never switches in place.')) };
     const app = await serverWith([madeUp('mono', { run: 'only', mode: 'terminal' }, { run: 'only', mode: 'terminal' }, { models }, calls)]);
-    const { page, scopeGen, sessionId } = await opened(app, 'mono');
+    const one = await idle(app, 'mono');
+    const { sessionId } = one;
     const before = app.store.sessions.session(sessionId)!.launchId ?? null;
 
-    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'e', sessionId, launch: before, to: { effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    // With a message, the restart comes first and the message goes to the new launch.
+    const sent = await sendWith(app, one, 'e', { effort: 'high' });
+    const id = (sent.body as { message: { id: string } }).message.id;
+
+    await vi.waitFor(() => expect(app.store.conversations.message(id)?.delivery).toBe('sent'));
     expect(calls.asked).toEqual([`switch ${sessionId} terminal false`]);
 
     const after = app.store.sessions.session(sessionId)!;
 
     expect(after).toMatchObject({ effort: 'high' });
     expect(after.launchId).not.toBe(before);
+    expect(app.store.conversations.message(id)?.launch).toBe(after.launchId);
   });
 
-  it("records a pick on an ended session for its resume, stopping nothing, and refuses one where the session cannot resume", async () => {
+  it("records a choice sent to an ended session for the resume its message starts, stopping nothing, and refuses one where the session cannot resume", async () => {
     const calls: Calls = { closed: [], answers: [], asked: [], resumes: true };
     const listed = (id: string): HarnessModel => ({ harness: 'swap', id, label: id.toUpperCase(), coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'catalog', hidden: false, via: 'sign-in' });
 
     calls.models = [listed('m-2'), listed('m-1')];
 
-    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<'confirmed'> => Promise.reject(new Error('An ended session never switches in place.')) };
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => null, switch: async (): Promise<void> => Promise.reject(new Error('An ended session never switches in place.')) };
     const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const one = await opened(app, 'swap');
+    const { page, sessionId } = one;
     const launch = app.store.sessions.session(sessionId)!.launchId ?? null;
     const frames: string[] = [];
     const stream = app.conversation!(page, (frame) => frames.push(frame))!;
@@ -543,14 +596,23 @@ describe('switching and interrupting from the page', () => {
 
     closers.push(() => stream.close());
     app.store.sessions.updateSession(sessionId, { state: 'ended' });
-    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch, to: { model: { id: 'm-2' }, effort: 'high' } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect((await applyChoice(app, one, 'x', { effort: 'high' })).body).toEqual({ error: 'Send a message to resume this session on these settings.' });
+
+    const sent = await sendWith(app, one, 'm', { model: { id: 'm-2' }, effort: 'high' });
+
+    expect(sent).toMatchObject({ status: 200 });
+    // The made-up harness cannot resume: the message comes back with why, and the record the resume would start on keeps the choice.
+    await vi.waitFor(() =>
+      expect(decoded(frames).some((event) => event.type === 'message' && event.message.delivery === 'not-sent' && event.message.error === "Session ended; it can't be resumed.")).toBe(true),
+    );
     expect(calls.asked).toEqual([]);
-    await vi.waitFor(() => expect(app.store.sessions.session(sessionId)).toMatchObject({ state: 'ended', launchId: launch, requested: { id: 'm-2' }, launched: 'm-2', effort: 'high' }));
-    await vi.waitFor(() => expect(chip()).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null }));
+    expect(app.store.sessions.session(sessionId)).toMatchObject({ state: 'ended', launchId: launch, requested: { id: 'm-2' }, launched: 'm-2', effort: 'high' });
+    await vi.waitFor(() => expect(chip()).toEqual({ model: 'm-2', effort: 'high', speed: null, requested: { id: 'm-2' }, switches: { model: true, effort: true, speed: false }, readOnly: null }));
 
     calls.resumes = false;
-    expect((await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'n', sessionId, launch, to: { effort: 'low' } })).body).toEqual({ error: CANNOT_RESUME });
+    expect((await sendWith(app, one, 'n', { effort: 'low' })).body).toEqual({ error: CANNOT_RESUME });
     expect(app.store.sessions.session(sessionId)).toMatchObject({ effort: 'high' });
+    void page;
   });
 
   it("writes the effort an older build's session runs at with a model switch, since its record names none", async () => {
@@ -559,12 +621,13 @@ describe('switching and interrupting from the page', () => {
 
     calls.models = [listed('m-2'), listed('m-1')];
 
-    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => ({ model: 'm-1', effort: 'high', speed: null }), switch: async (): Promise<'confirmed'> => Promise.reject(new Error('A restart never switches in place.')) };
+    const models = { switches: () => ({ model: true, effort: true, speed: false, restarts: true as const }), running: () => ({ model: 'm-1', effort: 'high', speed: null }), switch: async (): Promise<void> => Promise.reject(new Error('A restart never switches in place.')) };
     const app = await serverWith([madeUp('swap', { run: 'switch' }, (mode) => ({ run: 'switch', mode, switchRefusal: null }), { requests: () => [], answer: async () => {}, interrupt: async () => null, models }, calls, modeSettings('swap', 'terminal'))]);
-    const { page, scopeGen, sessionId } = await opened(app, 'swap');
+    const one = await idle(app, 'swap');
+    const { sessionId } = one;
 
     app.store.sessions.updateSession(sessionId, { requested: null, launched: null, effort: null });
-    expect(await routeOf(app, SWITCH_MODEL.path)({ pageKey: page, scopeGen, opId: 'm', sessionId, launch: app.store.sessions.session(sessionId)!.launchId ?? null, to: { model: { id: 'm-2' } } })).toMatchObject({ status: 200, body: { switched: 'confirmed' } });
+    expect(await applyChoice(app, one, 'm', { model: { id: 'm-2' } })).toMatchObject({ status: 200, body: { applied: true } });
     expect(app.store.sessions.session(sessionId)).toMatchObject({ launched: 'm-2', effort: 'high' });
   });
 

@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ConversationAdapter, PermissionRequests, Reservation } from '@volant/domain/contract/conversation';
 import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
+import type { HarnessModels } from '@volant/shared/models';
 import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
-import type { PermissionAnswer, SwitchPermissions } from '@volant/shared/routes/sessionInputRoutes';
+import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
+import { TURN_LOCK } from '@volant/domain/harnesses/models';
 import type { SessionScope } from '../../access/pageScopes.js';
 import { PermissionAnswers } from '../permissions.js';
+import { ANOTHER_CHANGE } from '../conversation.js';
 import { settled, setupSend, useTempDir } from './conversationFixtures.js';
 import { permissionAnswerVia, scopedBy, sendVia } from './sessionRouteCalls.js';
 import { migrated } from '../../test/migrated.js';
@@ -109,23 +112,29 @@ describe('PermissionAnswers', () => {
 describe('session permission modes', () => {
   useTempDir();
 
-  it('requires explicit consent before restarting a terminal session for a permission change', async () => {
+  /** Sends `choice` with a message from the page on work item 2, as Send does, over an adapter that delivers every message. */
+  const sendChoice = (t: ReturnType<typeof setupSend>, key: string, opId: string, choice: object, patch: Record<string, unknown> = {}) => sendVia(t.service, t.body(key, { opId, choice, ...patch }));
+
+  it('restarts a terminal session for a permission mode with an empty box, with the consent passed, and never switches it in place', async () => {
     const restart = vi.fn(async () => ({ error: 'The replacement process refused the mode.' }));
-    const t = setupSend(undefined, { permissionModes: () => ['auto', 'bypassPermissions'], restartPermissions: restart });
+    const t = setupSend(undefined, { permissionModes: () => ['auto', 'bypassPermissions'], restart });
     const session = t.store.sessions.session('s2')!;
     const adapter = t.service.adapter(session)!;
     const liveSwitch = vi.fn(async () => {});
     adapter.permissionsConfig = { switch: liveSwitch };
-    t.store.sessions.updateSession(session.id, { permissionMode: 'auto' });
+    t.store.sessions.updateSession(session.id, { permissionMode: 'auto', state: 'idle' });
     const page = { ...scope, key: t.open(2).key, sessionId: session.id, workItemId: session.workItemId };
-    const request = { scopeGen: 1, opId: 'permission-restart', sessionId: session.id, launch: session.launchId ?? null, mode: 'bypassPermissions' };
 
-    expect(await t.service.switchPermissions(page, request)).toMatch(/requires a restart/);
-    expect(restart).not.toHaveBeenCalled();
-    expect(await t.service.switchPermissions(page, { ...request, restart: true, interruptsTurn: true })).toBe('The replacement process refused the mode.');
-    expect(restart).toHaveBeenCalledWith(session.id, 'bypassPermissions', expect.objectContaining({ interruptsTurn: true }), expect.any(Function));
+    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'bypassPermissions' }, { endsBackgroundWork: true })).toEqual({ error: 'The replacement process refused the mode.' });
+    expect(restart).toHaveBeenCalledWith(session.id, 'launch-1', null, 'bypassPermissions', { endsBackgroundWork: true }, expect.any(Function));
     expect(liveSwitch).not.toHaveBeenCalled();
     expect(t.store.sessions.session(session.id)?.permissionMode).toBe('auto');
+    // Not while a turn runs, nor for a mode the session does not offer.
+    t.store.sessions.updateSession(session.id, { state: 'running' });
+    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'bypassPermissions' }, {})).toEqual({ error: TURN_LOCK });
+    t.store.sessions.updateSession(session.id, { state: 'idle' });
+    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'plan' }, {})).toEqual({ error: 'This session does not offer that permission mode.' });
+    expect(restart).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a native mode change for resume without adopting a custom mode', async () => {
@@ -144,8 +153,9 @@ describe('session permission modes', () => {
     expect(t.store.sessions.session('s2')?.permissionMode).toBe('acceptEdits');
   });
 
-  it('records only acknowledged switches for the selected launch and refuses with an open permission', async () => {
+  it("switches the mode in place before the message it goes with, records it only once acknowledged, and gives the message back when the switch fails", async () => {
     const switched = vi.fn(async () => {});
+    const typed: string[] = [];
     const t = setupSend(undefined, {
       permissionModes: () => ['acceptEdits', 'auto', 'bypassPermissions'],
       recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
@@ -153,20 +163,24 @@ describe('session permission modes', () => {
     });
     const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
     adapter.permissionsConfig = { switch: switched };
-    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits' });
+    adapter.send = (session, message, _text, done) => {
+      typed.push(`${message.text} in ${session.permissionMode ?? ''}`);
+      done({ delivery: 'sent' });
+    };
+    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits', state: 'idle' });
     t.store.sessions.updateSession('s3', { permissionMode: 'acceptEdits' });
-    const { key } = t.open(2);
-    const page = { ...scope, key, sessionId: 's2', workItemId: 2 };
-    const request: SwitchPermissions = { scopeGen: 1, opId: 'permission-mode', sessionId: 's2', launch: 'launch-1', mode: 'bypassPermissions' };
+    const { key, frames } = t.open(2);
 
-    expect(await t.service.switchPermissions(page, { ...request, launch: 'old-launch' })).toMatch(/restarted|relaunched/);
+    expect((await sendChoice(t, key, 'old', { permissionMode: 'bypassPermissions' }, { launch: 'old-launch' })).status).toBe(409);
     expect(switched).not.toHaveBeenCalled();
-    expect(await t.service.switchPermissions(page, request)).toBeNull();
-    expect(t.store.sessions.session('s2')?.permissionMode).toBe('bypassPermissions');
+    expect((await sendChoice(t, key, 'one', { permissionMode: 'bypassPermissions' })).status).toBe(200);
+    await settled(() => expect(typed).toEqual(['Fix the build in bypassPermissions']));
     expect(t.store.sessions.session('s3')?.permissionMode).toBe('acceptEdits');
 
     switched.mockRejectedValueOnce(new Error('Harness refused'));
-    expect(await t.service.switchPermissions(page, { ...request, mode: 'auto' })).toBe('Harness refused');
+    expect((await sendChoice(t, key, 'two', { permissionMode: 'auto' })).status).toBe(200);
+    await settled(() => expect(frames.some((frame) => frame.type === 'message' && (frame['message'] as { error?: string }).error === 'Harness refused')).toBe(true));
+    expect(typed).toHaveLength(1);
     expect(t.store.sessions.session('s2')?.permissionMode).toBe('bypassPermissions');
 
     const answer = vi.fn();
@@ -175,35 +189,157 @@ describe('session permission modes', () => {
       blocker: () => ({ requestId: 'prompt' }),
       answer,
     };
-    expect(await t.service.switchPermissions(page, { ...request, mode: 'auto' })).toBe('Answer the permission prompt first.');
+    t.service.sessionsChanged();
+    expect((await sendChoice(t, key, 'three', { permissionMode: 'auto' })).body).toEqual({ error: 'Answer the permission prompt first.' });
     expect(switched).toHaveBeenCalledTimes(2);
     expect(answer).not.toHaveBeenCalled();
   });
 
-  it('restarts a structured session only for a mode its harness takes by restarting, and switches the others in place', async () => {
+  it('restarts a structured session only for a mode its harness takes by restarting, and switches the others in place with the message', async () => {
     const restart = vi.fn(async () => null);
     const switched = vi.fn(async () => {});
     const t = setupSend(undefined, {
       permissionModes: () => ['acceptEdits', 'auto', 'bypassPermissions'],
       recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
-      restartPermissions: restart,
+      restart,
       harnessView: (): HarnessSessionView => ({ displayId: null, messageResumes: false, held: true, noConsole: null, noMessages: null, limitContinues: null, modes: { run: 'switch', mode: 'structured', switchRefusal: null }, pending: [], waitsOn: null }),
     });
     const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
     adapter.permissionsConfig = { switch: switched, restarts: (_session, mode) => mode === 'bypassPermissions' };
-    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits' });
+    adapter.send = (_session, _message, _text, done) => done({ delivery: 'sent' });
+    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits', state: 'idle' });
     const { key, frames } = t.open(2);
     const page = { ...scope, key, sessionId: 's2', workItemId: 2 };
-    const request: SwitchPermissions = { scopeGen: 1, opId: 'permission-mode', sessionId: 's2', launch: 'launch-1', mode: 'bypassPermissions' };
 
     t.service.sessionsChanged();
     expect(JSON.stringify(frames)).toContain('"restart":false,"restarts":["bypassPermissions"]');
-    expect(await t.service.switchPermissions(page, request)).toMatch(/requires a restart/);
-    expect(await t.service.switchPermissions(page, { ...request, opId: 'restart', restart: true })).toBeNull();
-    expect(restart).toHaveBeenCalledWith('s2', 'bypassPermissions', expect.anything(), expect.any(Function));
-    expect(await t.service.switchPermissions(page, { ...request, opId: 'live', mode: 'auto' })).toBeNull();
+    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'auto' }, {})).toEqual({ error: 'This change goes with your next message.' });
+    expect(await t.service.applyChoice(page, 'launch-1', { permissionMode: 'bypassPermissions' }, {})).toEqual({ applied: true });
+    expect(restart).toHaveBeenCalledWith('s2', 'launch-1', null, 'bypassPermissions', {}, expect.any(Function));
+    expect((await sendChoice(t, key, 'live', { permissionMode: 'auto' })).status).toBe(200);
+    await settled(() => expect(t.store.sessions.session('s2')?.permissionMode).toBe('auto'));
     expect(switched).toHaveBeenCalledTimes(1);
-    expect(t.store.sessions.session('s2')?.permissionMode).toBe('auto');
+  });
+
+  it('refuses the choice and gives the message back when a turn starts while it is applied, and keeps a part applied before a later part failed', async () => {
+    const t = setupSend(undefined, {
+      permissionModes: () => ['acceptEdits', 'bypassPermissions'],
+      recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
+      models: () => ({ label: 'Claude', list: { providers: [], models: [{ harness: 'claude', id: 'm-1', label: 'M-1', coding: null, efforts: ['low', 'high'], speeds: [], isDefault: true, from: 'catalog', hidden: false, via: 'sign-in' }] } as unknown as HarnessModels }),
+      harnessView: (): HarnessSessionView => ({ displayId: null, messageResumes: false, held: true, noConsole: null, noMessages: null, limitContinues: null, modes: { run: 'only', mode: 'structured' }, pending: [], waitsOn: null }),
+    });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    const typed: string[] = [];
+    let effort = 'low';
+    const modelSwitch = vi.fn(async (_session: Session, to: { effort?: string | null }) => {
+      if (to.effort === 'high' && modelSwitch.mock.calls.length === 1) throw new Error('Claude did not take high effort.');
+      effort = to.effort ?? effort;
+    });
+    adapter.models = { switches: () => ({ model: true, effort: true, speed: false }), running: () => ({ model: 'm-1', effort, speed: null }), switch: modelSwitch };
+    adapter.send = (_session, message, _text, done) => {
+      typed.push(message.text);
+      done({ delivery: 'sent' });
+    };
+    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits', state: 'idle' });
+    const { key, frames } = t.open(2);
+    const errors = () => frames.flatMap((frame) => (frame.type === 'message' && (frame['message'] as { delivery: string }).delivery === 'not-sent' ? [(frame['message'] as { error: string }).error] : []));
+
+    // A turn starts as the permission switch reads the session: nothing is recorded and the message comes back.
+    adapter.permissionsConfig = {
+      switch: async (_session, _mode, check) => {
+        t.store.sessions.updateSession('s2', { state: 'running' });
+        const why = check();
+        if (why !== null) throw new Error(why);
+      },
+    };
+    expect((await sendChoice(t, key, 'turn', { permissionMode: 'bypassPermissions' })).status).toBe(200);
+    await settled(() => expect(errors()).toEqual([TURN_LOCK]));
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('acceptEdits');
+    t.store.sessions.updateSession('s2', { state: 'idle' });
+
+    // The mode applies, the effort fails: the message comes back and the mode stays; Retry changes the effort alone.
+    adapter.permissionsConfig = { switch: async () => {} };
+    expect((await sendChoice(t, key, 'both', { permissionMode: 'bypassPermissions', effort: 'high' })).status).toBe(200);
+    await settled(() => expect(errors()).toEqual([TURN_LOCK, 'Claude did not take high effort.']));
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('bypassPermissions');
+    expect(typed).toEqual([]);
+    // A repeat of the refused operation answers its refusal; Retry sends it again as a new one.
+    expect((await sendChoice(t, key, 'both', { permissionMode: 'bypassPermissions', effort: 'high' })).body).toEqual({ error: 'Claude did not take high effort.' });
+    expect((await sendChoice(t, key, 'retry', { permissionMode: 'bypassPermissions', effort: 'high' })).status).toBe(200);
+    await settled(() => expect(typed).toEqual(['Fix the build']));
+    expect(modelSwitch.mock.calls.map(([, to]) => to)).toEqual([{ effort: 'high' }, { effort: 'high' }]);
+  });
+
+  it('applies a choice and types its message as one operation: a message sent while the switch is acknowledged waits until it settles', async () => {
+    const t = setupSend(undefined, {
+      permissionModes: () => ['acceptEdits', 'bypassPermissions'],
+      recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
+      models: () => ({ label: 'Claude', list: { providers: [], models: [{ harness: 'claude', id: 'm-1', label: 'M-1', coding: null, efforts: ['low', 'high'], speeds: [], isDefault: true, from: 'catalog', hidden: false, via: 'sign-in' }] } as unknown as HarnessModels }),
+      harnessView: (): HarnessSessionView => ({ displayId: null, messageResumes: false, held: true, noConsole: null, noMessages: null, limitContinues: null, modes: { run: 'only', mode: 'structured' }, pending: [], waitsOn: null }),
+    });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    const steps: string[] = [];
+    let acknowledge = (): void => {};
+    let effort = 'low';
+
+    adapter.permissionsConfig = {
+      switch: (_session, mode) => new Promise<void>((done) => {
+        steps.push(`mode ${mode}`);
+        acknowledge = done;
+      }),
+    };
+    adapter.models = { switches: () => ({ model: true, effort: true, speed: false }), running: () => ({ model: 'm-1', effort, speed: null }), switch: async (_session, to) => {
+      steps.push(`effort ${to.effort ?? ''}`);
+      effort = to.effort ?? effort;
+    } };
+    adapter.send = (session, message, _text, done) => {
+      steps.push(`${message.text} in ${session.permissionMode ?? ''} at ${effort}`);
+      done({ delivery: 'sent' });
+    };
+    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits', state: 'idle' });
+    const { key } = t.open(2);
+
+    expect((await sendChoice(t, key, 'chosen', { permissionMode: 'bypassPermissions', effort: 'high' })).status).toBe(200);
+    await settled(() => expect(steps).toEqual(['mode bypassPermissions']));
+    // Another page's message, while the mode switch waits for its acknowledgement: it waits behind the whole operation.
+    expect((await sendVia(t.service, t.body(key, { opId: 'other', text: 'Also this' }))).status).toBe(200);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(steps).toEqual(['mode bypassPermissions']);
+    // Another page's empty-box restart is refused while the operation runs, so nothing comes between its steps.
+    const session = t.store.sessions.session('s2')!;
+
+    expect(await t.service.applyChoice({ sessionId: 's2', recheck: () => null } as never, session.launchId ?? null, { permissionMode: 'acceptEdits' }, {})).toEqual({ error: ANOTHER_CHANGE });
+    acknowledge();
+    await settled(() => expect(steps).toEqual(['mode bypassPermissions', 'effort high', 'Fix the build in bypassPermissions at high', 'Also this in bypassPermissions at high']));
+  });
+
+  it("records an ended session's permission mode for the resume its message starts, and offers none where it cannot resume", async () => {
+    const resume = vi.fn(async (sessionId: string) => {
+      t.store.sessions.updateSession(sessionId, { state: 'idle', launchId: 'launch-2' });
+      return null;
+    });
+    const resumedIn: string[] = [];
+    const t = setupSend(undefined, {
+      permissionModes: () => ['acceptEdits', 'bypassPermissions'],
+      recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
+      resume: async (sessionId) => {
+        resumedIn.push(t.store.sessions.session(sessionId)!.permissionMode ?? '');
+        return resume(sessionId);
+      },
+      harnessView: (session): HarnessSessionView => ({ displayId: null, messageResumes: session.nativeSessionId !== null, held: true, noConsole: null, noMessages: null, limitContinues: null, modes: { run: 'only', mode: 'structured' }, pending: [], waitsOn: null }),
+    });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    const switched = vi.fn(async () => {});
+    adapter.permissionsConfig = { switch: switched };
+    adapter.send = (_session, _message, _text, done) => done({ delivery: 'sent' });
+    t.store.sessions.updateSession('s2', { permissionMode: 'acceptEdits', state: 'ended', endedAt: 1 });
+    const { key, frames } = t.open(2);
+
+    t.service.sessionsChanged();
+    expect(JSON.stringify(frames)).toMatch(/"permissionMode":\{"current":"acceptEdits","choices":\["acceptEdits","bypassPermissions"\],"restart":false,"refusal":null\}/);
+    expect((await sendChoice(t, key, 'resume', { permissionMode: 'bypassPermissions' })).status).toBe(200);
+    await settled(() => expect(resumedIn).toEqual(['bypassPermissions']));
+    expect(switched).not.toHaveBeenCalled();
   });
 });
 

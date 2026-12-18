@@ -171,12 +171,7 @@ export const modelPreferenceSchema: Schema<ModelPreference> = {
 
     if (model === 'default') value = rest;
 
-    const parsed = objectOf<ModelPreference>({ harness: absentOr(stringSchema), permission: absentOr(objectOf({ harness: stringSchema, mode: levelSchema })), model: absentOr(modelRefSchema), effort: absentOr(levelSchema), speed: absentOr(levelSchema) }).parse(value);
-
-    if ('error' in parsed) return parsed;
-
-    // Absent fields stay absent, so an inherited one stays inherited.
-    return { value: Object.fromEntries(Object.entries(parsed.value).filter(([, one]) => one !== undefined)) as ModelPreference };
+    return objectOf<ModelPreference>({ harness: absentOr(stringSchema), permission: absentOr(objectOf({ harness: stringSchema, mode: levelSchema })), model: absentOr(modelRefSchema), effort: absentOr(levelSchema), speed: absentOr(levelSchema) }).parse(value);
   },
 };
 
@@ -227,12 +222,12 @@ export interface SwitchRequest {
   speed?: string | null;
 }
 
-export const switchRequestSchema: Schema<SwitchRequest> = {
-  parse: (value) => {
-    const parsed = objectOf<SwitchRequest>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(levelSchema)), speed: absentOr(nullOr(levelSchema)) }).parse(value);
+/**
+ * What the operator's Send applies to a session before its message, or a restart with no message: the model, effort and speed resolved as
+ * the chip shows them, and the permission mode; each field left out, or equal to what runs, stays as it runs.
+ */
+export interface SessionChoice extends SwitchRequest {
+  permissionMode?: string;
+}
 
-    if ('error' in parsed) return parsed;
-
-    return { value: Object.fromEntries(Object.entries(parsed.value).filter(([, one]) => one !== undefined)) as SwitchRequest };
-  },
-};
+export const sessionChoiceSchema: Schema<SessionChoice> = objectOf<SessionChoice>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(levelSchema)), speed: absentOr(nullOr(levelSchema)), permissionMode: absentOr(levelSchema) });

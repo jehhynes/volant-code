@@ -6,11 +6,13 @@ import { handoffsDir } from '@volant/core/folders/paths';
 import { carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, tokensOf } from '@volant/domain/conversation/handoff';
 import type { CarriedSession, HandoffFile } from '@volant/domain/conversation/handoff';
 import type { HarnessKind } from '@volant/domain/contract/harness';
-import { launchedId, pickable } from '@volant/domain/harnesses/models';
+import { inTurn, launchedId, pickable, TURN_LOCK } from '@volant/domain/harnesses/models';
+import { backgroundCounts } from '@volant/domain/list/group';
+import { shownName } from '@volant/domain/conversation/sender';
 import type { Session, SessionMode } from '@volant/domain/model';
 import type { Carried } from '@volant/domain/transitions/workItemCommands';
 import type { Registry } from '@volant/shared/registry';
-import type { HandoffPreview, HandoffTarget } from '@volant/shared/routes/handoffRoutes';
+import type { HandoffPreview, HandoffStop, HandoffTarget } from '@volant/shared/routes/handoffRoutes';
 import type { InstalledHarness } from '../new-session/harnessList.js';
 
 export interface HandoffDeps {
@@ -28,6 +30,8 @@ export interface HandoffDeps {
   permissionMode(workItemId: number, harness: string): string | null;
   /** The work item's artifact folder for a session in `cwd` (`sessions.artifactsFolder`); null while the setting is empty. */
   artifactsDir(cwd: string, workItemId: number): string | null;
+  /** A session's conversation revision, which changes with each message, reply or dismissal it stores. */
+  conversationRevision(sessionId: string): string;
   now(): number;
 }
 
@@ -40,8 +44,6 @@ interface Conversation {
   tokens: number;
   messages: number;
   latest: Session;
-  /** Which sessions it read, and which copy of each, to tell whether the work item's sessions changed since. */
-  read: string;
 }
 
 /** A target with the window its model takes, before it is worded. */
@@ -53,11 +55,16 @@ const NOTHING = 'The work item has no session to continue from.';
 const noteTokens = (note: string | null): number => (note === null || note.trim() === '' ? 0 : tokensOf(note.trim()));
 /** The file's part read first for a window, less what the note takes of it. */
 const budgetFor = (window: number, note: number): number => Math.max(0, readBudget(window) - note);
-const CHANGED = "The work item's sessions changed while Volant Code read them. Choose the harness again.";
+/** Why a handoff sent without the preview it stops by is refused. */
+export const UNSHOWN = 'Show what this handoff stops first, then send again.';
+export const CHANGED = 'The conversation or its sessions changed since this handoff was shown. Check them, then send again.';
 
-/** The sessions and the copies of each, as a key that changes when a session starts or a `/clear` or `/resume` makes a new copy. */
-function readKey(sessions: readonly Session[]): string {
-  return sessions.map((one) => `${one.id}:${one.nativeSessionId ?? ''}:${one.retiredIds.length}`).join(' ');
+/**
+ * Why the work item's sessions cannot be handed off now: a session in a turn, whose work the handoff would end (`inTurn`); an ended session, an
+ * idle one and one whose background work alone runs may stop.
+ */
+function busy(sessions: readonly Session[]): string | null {
+  return sessions.some((one) => one.state !== 'ended' && inTurn(one.state, backgroundCounts(one) !== null)) ? TURN_LOCK : null;
 }
 
 /** The file name of a handoff written at `at`, such as `handoff-2026-12-11-1020.md`, and `handoff-2026-12-11-1020-2.md` for its second `copy`. */
@@ -81,6 +88,25 @@ async function createdWith(path: string, text: string): Promise<boolean> {
 
 export class Handoffs {
   constructor(private readonly deps: HandoffDeps) {}
+
+  /**
+   * What the page was shown of the work item, as a key that changes when a session starts, ends, relaunches or changes state or background
+   * work, a `/clear` or `/resume` makes a new copy, or a conversation stores a message or reply, as a turn that started and ended does.
+   */
+  #revision(workItemId: number): string {
+    return this.deps
+      .sessionsFor(workItemId)
+      .map((one) => [one.id, one.launchId ?? '', one.state, one.stateDetail ?? '', one.nativeSessionId ?? '', one.retiredIds.length, this.deps.conversationRevision(one.id)].join(':'))
+      .join(' ');
+  }
+
+  /** The sessions a handoff stops, as the composer names them, each with the background work it ends. */
+  #stops(workItemId: number): HandoffStop[] {
+    return this.deps
+      .sessionsFor(workItemId)
+      .filter((one) => one.state !== 'ended')
+      .map((one) => ({ sessionId: one.id, name: shownName(one, this.deps.harnesses.get(one.harness)?.label ?? one.harness), background: backgroundCounts(one) }));
+  }
 
   /**
    * The work item's sessions as the file carries them, each read by its own harness. Why not when it has none, or when the latest session that
@@ -109,7 +135,7 @@ export class Handoffs {
       carried.push({ harness: kind?.label ?? session.harness, startedAt: session.startedAt, carried: read });
     }
 
-    return { carried, tokens: tokensOf(handoffFile(carried, Infinity).markdown), messages: carriedCount(carried), latest, read: readKey(sessions) };
+    return { carried, tokens: tokensOf(handoffFile(carried, Infinity).markdown), messages: carriedCount(carried), latest };
   }
 
   /**
@@ -135,6 +161,8 @@ export class Handoffs {
    * first; the first target that fits is chosen. Each target harness's permission mode is the one a handoff that names none starts in.
    */
   async preview(workItemId: number, note: string | null = null): Promise<HandoffPreview | { refused: string }> {
+    const revision = this.#revision(workItemId);
+    const stops = this.#stops(workItemId);
     const conversation = await this.#conversation(workItemId);
 
     if ('refused' in conversation) {
@@ -161,21 +189,36 @@ export class Handoffs {
       return mode === null ? [] : [[harness, mode]];
     }));
 
-    return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null, permissionModes };
+    // Read before the transcripts: a change while they were read leaves a revision a handoff from this preview is refused under.
+    return { messages: conversation.messages, tokens: conversation.tokens, targets, chosen: (targets.find((one) => one.fits) ?? targets[0])?.id ?? null, permissionModes, revision, stops };
   }
 
   /**
-   * Continues the work item on `harness` with `model`: reads its sessions again, refuses a target not offered or one the part read first
-   * does not fit, writes the file, its part read first sized for the target's window, to its artifact folder, then stops its session and starts the new one, whose first message reads the file and adds
-   * `note`. The session, or why not.
+   * Continues the work item on `harness` with `model`, from what the page was shown (`revision`, from the preview): refuses a work item that
+   * changed since, one with a turn running, a target not offered now, or one the part read first does not fit; writes the file, its part read first sized for the target's window, to its artifact folder; checks the revision again with no wait
+   * before the flow stops every session it named; then starts the new one, whose first message reads the file and adds `note`. The session, or
+   * why not.
    */
-  async continue(workItemId: number, harness: string, model: string, note: string | null, made: (sessionId: string) => void, levels: HandoffLevels = {}): Promise<{ sessionId: string } | { refused: string }> {
+  async continue(workItemId: number, harness: string, model: string, note: string | null, made: (sessionId: string) => void, levels: HandoffLevels = {}, revision?: string): Promise<{ sessionId: string } | { refused: string }> {
+    // A handoff stops only what its preview showed: with none read, nothing was shown.
+    if (revision === undefined) {
+      return { refused: UNSHOWN };
+    }
+
+    const shown = revision;
+    const refused = (this.#revision(workItemId) !== shown ? CHANGED : null) ?? busy(this.deps.sessionsFor(workItemId));
+
+    if (refused !== null) {
+      return { refused };
+    }
+
     const conversation = await this.#conversation(workItemId);
 
     if ('refused' in conversation) {
       return conversation;
     }
 
+    // The target is checked against the harnesses offered now; its levels and permission mode are checked by the start, before it stops anything.
     const target = (await this.#targets(conversation.latest)).find((one) => one.harness === harness && one.model === model);
 
     if (target === undefined) {
@@ -209,9 +252,9 @@ export class Handoffs {
       return { refused: `The conversation could not be written to ${path}: ${(error as Error).message}` };
     }
 
-    // A session started or a new copy made while the sessions were read would be stopped without its messages carried. Checked with no wait
-    // before the flow stops the sessions; one that starts during that stop refuses the new session.
-    if (readKey(this.deps.sessionsFor(workItemId)) !== conversation.read) {
+    // A session started, a turn run or a message stored while the sessions were read would be stopped without being carried. Checked with no
+    // wait before the flow stops the sessions; one that starts during that stop refuses the new session.
+    if (this.#revision(workItemId) !== shown) {
       return { refused: CHANGED };
     }
 

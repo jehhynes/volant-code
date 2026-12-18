@@ -405,8 +405,6 @@ export interface SwitchAction {
   nextLaunchId: string;
   /** The operator agreed, in the authorized request, to end the background work the session runs (§10.1). */
   endsBackgroundWork: boolean;
-  /** The operator agreed, in the authorized request, to end the turn the session runs. */
-  interruptsTurn: boolean;
 }
 
 /**

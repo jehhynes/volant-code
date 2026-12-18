@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { shownTitle } from '@volant/domain/model';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer } from '@volant/domain/conversation/conversation';
@@ -29,13 +30,13 @@ import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
 import type { ConversationHistoryRequest, MessageHold, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
-import type { RequestAnswer, Restart, SwitchPermissions, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
+import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
 import { SESSION_RELAUNCHED } from '../sessions/heldSessions.js';
-import { switchTarget } from '@volant/domain/harnesses/models';
-import type { HarnessModels, SwitchFields, SwitchRequest } from '@volant/shared/models';
+import { inTurn, switchTarget, TURN_LOCK } from '@volant/domain/harnesses/models';
+import type { HarnessModels, SessionChoice, SwitchFields } from '@volant/shared/models';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactMime } from '../files/artifactFiles.js';
@@ -118,6 +119,16 @@ export function stateView(state: ConversationState, session: Session | null, lat
 const NEVER_STARTED = 'The session never started.';
 /** Why a model switch asked under an earlier launch of the session is refused. */
 export const SWITCH_RELAUNCHED = 'The session was relaunched meanwhile; check its model and switch again.';
+/** Why a restart for a choice waits: another change of the session is on its way. */
+export const ANOTHER_CHANGE = 'Another change of this session is on its way; send again once it settles.';
+
+/** A choice Send applies to a session (`#planChoice`): its model switch and permission mode, each null where it stays, and whether one restart carries it. */
+interface PlannedChoice {
+  switch: ModelSwitch | null;
+  mode: string | null;
+  restarts: boolean;
+  consent: Restart;
+}
 
 function sessionType(kind: Session['kind'], interactive: boolean): string {
   return kind === 'setup' ? 'Worktree setup session' : kind === 'child' ? 'Child session' : interactive ? 'Interactive session' : 'Task session';
@@ -316,14 +327,14 @@ export interface ConversationServiceDeps {
   results?: Pick<ChildResults, 'check' | 'announced' | 'lost'>;
   permissionModes?(session: Session): readonly string[] | undefined;
   recordPermissionMode?(sessionId: string, mode: string): void;
-  restartPermissions?(sessionId: string, mode: string, consent: Restart, check: () => string | null): Promise<{ error: string } | null>;
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
   models?(harness: string): { label: string; list: HarnessModels | null };
   /**
-   * For a harness whose model switch restarts the session (`SwitchFields.restarts`): records `to` on the session's `launch` once the stop has begun, and
-   * stops its process and resumes it in its mode, ending what `consent` agreed to; why not, or null.
+   * Stops the session's process and resumes it in its mode, in permission mode `mode` where one is given, ending what `consent` agreed to: one
+   * restart for the whole choice. `to`, where given, is recorded on the session's `launch` once the stop has begun, so the resume starts on it.
+   * Why not, or null.
    */
-  restart?(sessionId: string, launch: string | null, to: ModelSwitch, consent: Restart, recheck: () => string | null): Promise<{ error: string } | null>;
+  restart?(sessionId: string, launch: string | null, to: ModelSwitch | null, mode: string | null, consent: Restart, recheck: () => string | null): Promise<{ error: string } | null>;
   /** Records `to` on the ended session's `launch` as its model choice, which its resume starts on. */
   record?(sessionId: string, launch: string | null, to: ModelSwitch): void;
   /** Whether a resume of the session runs in its lane now. */
@@ -602,55 +613,15 @@ export class ConversationService {
     const choices = settings?.modes?.(session) ?? this.deps.permissionModes?.(session);
     if (settings === undefined || choices === undefined) return undefined;
     const restarts = restart ? [] : choices.filter((mode) => settings.restarts?.(session, mode) === true);
-    const refusal = session.state === 'ended' || session.state === 'starting'
+    // An ended session takes a mode for the message that resumes it, unless it cannot resume.
+    const refusal = session.state === 'ended'
+      ? sessionView(session, view, true).reason
+      : session.state === 'starting'
       ? 'Switch permissions once the session runs.'
       : view.waitsOn === 'permission' || (adapter?.permissions?.open(session).length ?? 0) > 0
         ? 'Answer the permission prompt first.'
         : view.noMessages ?? ((restart || restarts.length > 0) && view.modes.run === 'switch' ? view.modes.switchRefusal : null);
-    return { current: settings.current?.(session) ?? session.permissionMode ?? null, choices, restart, ...(restarts.length === 0 ? {} : { restarts }), refusal, ...(settings.nextTurn ? { nextTurn: true as const } : {}) };
-  }
-
-  async switchPermissions(scope: SessionScope, input: SwitchPermissions): Promise<string | null> {
-    const { sessionId } = scope;
-    const { launch, mode } = input;
-    const check = (): string | null => {
-      if (scope.recheck() !== null) return 'The page shows another conversation now.';
-      const session = this.deps.sessions.session(sessionId);
-      if (session === null || session.state === 'ended') return 'Switch permissions once the session runs.';
-      if ((session.launchId ?? null) !== launch) return 'The session was relaunched. Check its permission mode and switch again.';
-      const view = this.#permissionView(session);
-      return view === undefined || !view.choices.includes(mode) ? 'This session does not offer that permission mode.' : view.refusal;
-    };
-    const refused = check();
-    if (refused !== null) return refused;
-    const session = this.deps.sessions.session(sessionId)!;
-    const view = this.#permissionView(session)!;
-    if (view.current === mode && session.permissionMode === mode) return null;
-    if (view.restart || view.restarts?.includes(mode) === true) {
-      if (input.restart !== true) return 'Changing permissions requires a restart. Confirm it in the conversation.';
-      const result = await this.deps.restartPermissions?.(sessionId, mode, input, check);
-      return result === undefined ? 'This session cannot restart here.' : result?.error ?? null;
-    }
-
-    const lane = await this.deps.input.reserve(sessionId, launch, 'answer');
-    if ('refused' in lane) return lane.refused;
-    const guarded = () => lane.current() ? check() : SUPERSEDED;
-    try {
-      const reason = guarded();
-      if (reason !== null) return reason;
-      const target = this.deps.sessions.session(sessionId)!;
-      const settings = this.#adapters.get(target.harness)!.permissionsConfig!;
-      await settings.switch(target, mode, guarded);
-      const current = this.deps.sessions.session(sessionId);
-      if (current === null || current.launchId !== launch) return 'The session was relaunched. Check its permission mode and switch again.';
-      this.deps.recordPermissionMode?.(sessionId, mode);
-      return null;
-    } catch (error) {
-      return (error as Error).message;
-    } finally {
-      lane.release();
-      this.sessionsChanged();
-    }
+    return { current: (session.state === 'ended' ? null : settings.current?.(session)) ?? session.permissionMode ?? null, choices, restart, ...(restarts.length === 0 ? {} : { restarts }), refusal };
   }
 
   /**
@@ -665,10 +636,10 @@ export class ConversationService {
     if (models === undefined || (!ended && session.launchId == null)) return null;
 
     const fields = ended ? this.#endedSwitches(session, models) : models.switches(session);
-    const running = models.running(session);
     const recorded = session.launched ?? null;
+    // An ended session's resume starts on its record, which a choice sent since may have changed: what its process last reported yields to it.
+    const running = ended && recorded !== null ? null : models.running(session);
     const model = running?.model ?? recorded;
-    const pending = models.pending?.(session) ?? null;
 
     return {
       model,
@@ -677,7 +648,6 @@ export class ConversationService {
       requested: session.requested != null && recorded !== null && model === recorded ? session.requested : null,
       switches: 'readOnly' in fields ? null : fields,
       readOnly: 'readOnly' in fields ? fields.readOnly : null,
-      pending: pending === null ? null : { ...(pending.model === undefined ? {} : { model: pending.model.requested }), ...(pending.effort === undefined ? {} : { effort: pending.effort }), ...(pending.speed === undefined ? {} : { speed: pending.speed }) },
     };
   }
 
@@ -700,76 +670,171 @@ export class ConversationService {
   }
 
   /**
-   * `switch-model` (`SWITCH_MODEL`): switches the model, effort or speed of the page's session within the session, checked against its harness's
-   * list and against a switch it keeps for the next message merged over what runs; the harness takes it at once or with the next message.
-   * `to` null drops the kept switch. Answers what happened, or why not.
+   * Why the session takes no change of its own settings now: a turn runs in it (`inTurn`), the one rule the page's chip, Send and each step of the
+   * change check; null while it is idle, ended or runs only background work.
    */
-  async switchModel(scope: SessionScope, launch: string | null, to: SwitchRequest | null, consent: Restart = {}): Promise<{ switched: 'confirmed' | 'pending' | 'undone' } | { error: string }> {
-    const { sessionId } = scope;
+  #turnRefusal(sessionId: string): string | null {
     const session = this.deps.sessions.session(sessionId);
-    const ended = session?.state === 'ended';
-    const models = session === null ? undefined : ended ? this.#adapters.get(session.harness)?.models : this.#adapter(session)?.models;
 
-    if (session === null || models === undefined) return { error: 'This session switches no model here.' };
-    if ((session.launchId ?? null) !== launch) return { error: SWITCH_RELAUNCHED };
+    return session !== null && inTurn(session.state, backgroundCounts(session) !== null) ? TURN_LOCK : null;
+  }
 
-    if (to === null) {
-      try {
-        return models.undo?.(session) === true ? { switched: 'undone' } : { error: 'No switch waits for the next message.' };
-      } catch (error) {
-        return { error: (error as Error).message };
-      } finally {
-        this.sessionsChanged();
+  /**
+   * What applying `choice` to the session changes, checked against its harness's list and the permission modes it offers now: its model switch
+   * and permission mode, each null where it stays, and whether it restarts the session, which one restart then carries whole. Null where nothing
+   * differs from what runs; why not, as during a turn.
+   */
+  #planChoice(session: Session, choice: SessionChoice, consent: Restart): PlannedChoice | null | { error: string } {
+    const turn = this.#turnRefusal(session.id);
+
+    if (turn !== null) return { error: turn };
+
+    const ended = session.state === 'ended';
+    const { permissionMode, ...ask } = choice;
+    let target: ModelSwitch = {};
+    let restarts = false;
+
+    if (Object.keys(ask).length > 0) {
+      const view = this.#modelView(session);
+
+      if (view === null) return { error: 'This session switches no model here.' };
+
+      const fields = view.switches;
+
+      if (fields === null) return { error: view.readOnly! };
+
+      const harness = this.deps.models?.(session.harness) ?? { label: session.harness, list: null };
+      const checked = switchTarget(ask, view, fields, harness.list, harness.label);
+
+      if ('error' in checked) return checked;
+      // An older build's session records no effort: a model switch writes the one it runs at, which its record would otherwise lose.
+      target = checked.model !== undefined && checked.effort === undefined && fields.effort && session.effort == null && view.effort !== null ? { ...checked, effort: view.effort } : checked;
+      restarts = fields.restarts === true && (target.model !== undefined || (fields.effortRestarts === true && target.effort !== undefined));
+    }
+
+    let mode: string | null = null;
+
+    if (permissionMode !== undefined) {
+      const view = this.#permissionView(session);
+
+      if (view === undefined || !view.choices.includes(permissionMode)) return { error: 'This session does not offer that permission mode.' };
+
+      if (view.current !== permissionMode || session.permissionMode !== permissionMode) {
+        if (view.refusal !== null) return { error: view.refusal };
+        mode = permissionMode;
+        restarts ||= !ended && (view.restart || view.restarts?.includes(permissionMode) === true);
       }
     }
 
-    const fields = ended ? this.#endedSwitches(session, models) : models.switches(session);
+    if (Object.keys(target).length === 0 && mode === null) return null;
+    if (restarts && this.deps.restart === undefined) return { error: 'This session cannot restart here.' };
 
-    if ('readOnly' in fields) return { error: fields.readOnly };
+    return { switch: Object.keys(target).length === 0 ? null : target, mode, restarts, consent };
+  }
 
-    const view = this.#modelView(session);
+  /**
+   * Applies a planned choice before a message or alone, checking `check` and the turn rule again at each step: one restart carrying it whole; or
+   * for an ended session, a record its resume starts on; or in place, the permission mode then the model under the session's input lane, a
+   * harness without an in-place switch carrying the model with the message's turn (`carry`). What a step applied stays applied where a later
+   * one fails. The launch the session runs under after it, or why not.
+   */
+  async #applyChoice(sessionId: string, launch: string | null, planned: PlannedChoice, check: () => string | null): Promise<{ launch: string | null; carry: ModelSwitch | null } | { error: string }> {
+    const recheck = (): string | null => check() ?? this.#turnRefusal(sessionId);
+    const session = this.deps.sessions.session(sessionId);
+    const refused = session === null ? SESSION_ENDED : (session.launchId ?? null) !== launch ? SESSION_RELAUNCHED : recheck();
 
-    if (view === null) return { error: 'This session has no process to switch.' };
+    if (refused !== null) return { error: refused };
 
-    const pending = models.pending?.(session) ?? null;
-    // A pick after a switch the harness keeps is checked against that switch, as it will run.
-    const running = { model: pending?.model !== undefined ? pending.model.id : view.model, effort: pending?.effort !== undefined ? pending.effort : view.effort, speed: pending?.speed !== undefined ? pending.speed : view.speed };
-    const harness = this.deps.models?.(session.harness) ?? { label: session.harness, list: null };
-    const checked = switchTarget(to, running, fields, harness.list, harness.label);
-
-    if ('error' in checked) return checked;
-
-    // An older build's session records no effort: a model switch writes the one it runs at, which its record would otherwise lose.
-    const target = checked.model !== undefined && checked.effort === undefined && fields.effort && session.effort == null && running.effort !== null ? { ...checked, effort: running.effort } : checked;
-
-    // An ended session's resume starts on its record, so its pick is recorded, unless its harness keeps a switch for the next message.
-    if (ended && models.pending === undefined) {
-      if (this.deps.record === undefined) return { error: 'This session switches no model here.' };
-      // A resume under way has read the record it starts on already.
-      if (this.deps.resuming?.(sessionId) === true) return { error: 'The session is resuming; pick again once it runs.' };
-      this.deps.record(sessionId, launch, target);
-      this.sessionsChanged();
-      return { switched: 'confirmed' };
-    }
-
-    if (fields.restarts === true && (target.model !== undefined || (fields.effortRestarts === true && target.effort !== undefined))) {
-      const refused = this.deps.restart === undefined ? { error: 'This session switches no model here.' } : await this.deps.restart(sessionId, launch, target, consent, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
-
-      this.sessionsChanged();
-      return refused ?? { switched: 'confirmed' };
-    }
+    const models = (session!.state === 'ended' ? this.#adapters.get(session!.harness) : this.#adapter(session!))?.models;
+    const carry = planned.switch !== null && models?.switch === undefined ? planned.switch : null;
 
     try {
-      const switched = await models.switch(session, target, {
-        check: () => (scope.recheck() === null ? this.#check(sessionId, launch) : 'The page shows another conversation now.'),
-        reserve: () => this.deps.input.reserve(sessionId, launch, 'answer'),
-      });
+      if (planned.restarts) {
+        const failed = await this.deps.restart!(sessionId, launch, planned.switch, planned.mode, planned.consent, recheck);
 
-      return { switched };
+        if (failed !== null) return failed;
+        return { launch: this.deps.sessions.session(sessionId)?.launchId ?? null, carry: null };
+      }
+
+      if (session!.state === 'ended') {
+        // A resume under way has read the record it starts on already.
+        if (this.deps.resuming?.(sessionId) === true) return { error: 'The session is resuming; send again once it runs.' };
+        if (planned.mode !== null) this.deps.recordPermissionMode?.(sessionId, planned.mode);
+        if (planned.switch !== null && carry === null) this.deps.record?.(sessionId, launch, planned.switch);
+        return { launch, carry };
+      }
+
+      if (planned.mode !== null) {
+        const failed = await this.#switchMode(sessionId, launch, planned.mode, recheck);
+
+        if (failed !== null) return { error: failed };
+      }
+
+      if (planned.switch !== null && carry === null) {
+        await models!.switch!(this.deps.sessions.session(sessionId)!, planned.switch, { check: recheck, reserve: () => this.deps.input.reserve(sessionId, launch, 'answer') });
+      }
+
+      return { launch, carry };
     } catch (error) {
       return { error: (error as Error).message };
     } finally {
       this.sessionsChanged();
+    }
+  }
+
+  /** Switches the running session's permission mode in place under its input lane, as an answer holds it, and records it; why not, or null. */
+  async #switchMode(sessionId: string, launch: string | null, mode: string, check: () => string | null): Promise<string | null> {
+    const lane = await this.deps.input.reserve(sessionId, launch, 'answer');
+
+    if ('refused' in lane) return lane.refused;
+
+    const guarded = (): string | null => (lane.current() ? check() : SUPERSEDED);
+
+    try {
+      const reason = guarded();
+
+      if (reason !== null) return reason;
+
+      const target = this.deps.sessions.session(sessionId)!;
+
+      await this.#adapters.get(target.harness)!.permissionsConfig!.switch(target, mode, guarded);
+      if (this.deps.sessions.session(sessionId)?.launchId !== launch) return SWITCH_RELAUNCHED;
+      this.deps.recordPermissionMode?.(sessionId, mode);
+      return null;
+    } finally {
+      lane.release();
+    }
+  }
+
+  /**
+   * `apply-choice` (`APPLY_CHOICE`): Send with an empty box, for a choice the session takes only by restarting: one restart carrying it whole.
+   * A choice it takes in place goes with the next message, and an ended session takes its choice with the message that resumes it.
+   */
+  async applyChoice(scope: SessionScope, launch: string | null, choice: SessionChoice, consent: Restart): Promise<{ applied: true } | { error: string }> {
+    const session = this.deps.sessions.session(scope.sessionId);
+
+    if (session === null) return { error: SESSION_ENDED };
+    if ((session.launchId ?? null) !== launch) return { error: SWITCH_RELAUNCHED };
+    if (session.state === 'ended') return { error: 'Send a message to resume this session on these settings.' };
+    // One choice at a time per session: a message with a choice in its queue, or another restart, holds it until it settles.
+    if (this.#operating.has(session.id) || [...this.#chooses.values()].includes(session.id)) return { error: ANOTHER_CHANGE };
+
+    const planned = this.#planChoice(session, choice, consent);
+
+    if (planned === null) return { error: 'The session runs these settings already.' };
+    if ('error' in planned) return planned;
+    if (!planned.restarts) return { error: 'This change goes with your next message.' };
+
+    const operation = `apply:${randomUUID()}`;
+
+    this.#operating.set(session.id, operation);
+    try {
+      const applied = await this.#applyChoice(session.id, launch, planned, () => (scope.recheck() === null ? null : 'The page shows another conversation now.'));
+
+      return 'error' in applied ? applied : { applied: true };
+    } finally {
+      if (this.#operating.get(session.id) === operation) this.#operating.delete(session.id);
+      this.#pump(session.id);
     }
   }
 
@@ -1382,7 +1447,9 @@ export class ConversationService {
    * `send` (`SEND`): a message typed in the window's composer to its current session, which the router checked.
    * Refused with 409 for a session that cannot take it or one resumed under another launch; the declaration refuses an empty or long text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
    * events. A repeated `opId` returns the message it added and types nothing again. `command` types a slash command chosen from the composer's
-   * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
+   * list without the escape that keeps every other message a message; it must be one line that starts with `/name`. `choice`, the chip's change
+   * of the session's own settings, is checked now and applied before the message is typed (`#applyChoice`); a change that fails gives the
+   * message back unsent.
    */
   send(scope: SessionScope, input: SendInput): ReplyTo<typeof SEND> {
     const { opId, launch, command, dictated } = input;
@@ -1426,6 +1493,13 @@ export class ConversationService {
       return { status: 409, body: { error: cannotType } };
     }
 
+    // An earlier session's chip takes no choice, but a child's does: it is reached beside its parent.
+    const planned = input.choice === undefined ? null : scope.earlier === true && session.kind !== 'child' ? { error: EARLIER_SESSION } : this.#planChoice(session, input.choice, { endsBackgroundWork: input.endsBackgroundWork === true });
+
+    if (planned !== null && 'error' in planned) {
+      return { status: 409, body: { error: planned.error } };
+    }
+
     const written = given === null ? null : this.deps.questions.answerText(session.id, given);
 
     if (written !== null && 'refused' in written) {
@@ -1448,7 +1522,7 @@ export class ConversationService {
     }
 
     // A draft the page dictated into goes as a [voice] message; a command never.
-    const message = this.#type(session, pageKey, launch, text, { opId, command: command === true, dictated: command !== true && dictated === true });
+    const message = this.#type(session, pageKey, launch, text, { opId, command: command === true, dictated: command !== true && dictated === true, ...(planned === null ? {} : { choice: planned }) });
 
     return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
   }
@@ -1516,7 +1590,7 @@ export class ConversationService {
     pageKey: string | null,
     launch: string | null,
     text: string,
-    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[]; from?: string },
+    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[]; from?: string; choice?: PlannedChoice },
   ): ConversationMessage {
     const sessionId = session.id;
     const dictated = options.dictated === true;
@@ -1551,8 +1625,10 @@ export class ConversationService {
     const message = this.deps.conversations.message(added.id)!;
 
     this.#changed(sessionId, { type: 'message', message });
-    const deliver = (to: Session, toLaunch: string | null): void => this.#adapter(to)?.send(to, message, typed, (outcome) => this.#delivered(message.id, outcome), {
-      check: () => this.#check(sessionId, toLaunch) ?? options.guard?.() ?? null,
+    // A message that carries a choice goes alone, and only while no turn runs that its change would reach: one applied in place, or carried with
+    // the message (`carry`); a session that restarted or resumes for it is starting, which its harness waits out.
+    const deliver = (to: Session, toLaunch: string | null, carry: ModelSwitch | null = null, inPlace = false): void => this.#adapter(to)?.send(to, message, typed, (outcome) => this.#delivered(message.id, outcome), {
+      check: () => this.#check(sessionId, toLaunch) ?? options.guard?.() ?? (carry === null && !inPlace ? null : this.#turnRefusal(sessionId)),
       reserve: () => this.deps.input.reserve(sessionId, toLaunch, 'send'),
       pasting: (at) => this.deps.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
@@ -1560,13 +1636,17 @@ export class ConversationService {
       blocked: () => this.#blocked(sessionId),
       // Messages for the same launch may be typed as one, the operator's apart from other sessions'; the usage limit's continue text has a guard
       // of its own, so it goes alone.
-      ...(options.guard === undefined ? { combine: `${options.from === undefined ? '' : 'session '}${toLaunch ?? ''}` } : {}),
+      ...(options.guard === undefined && options.choice === undefined ? { combine: `${options.from === undefined ? '' : 'session '}${toLaunch ?? ''}` } : {}),
       ...(options.from === undefined ? {} : { fromSession: true }),
+      ...(carry === null ? {} : { switch: carry }),
     });
 
     // The send runs until its outcome, so a server restart waits for it; one the paused server refuses is not sent. A message that waits in the
     // session's queue is not in it: it starts once nothing holds it back.
     let started = false;
+    // Where the choice left the message: the launch it goes to, the switch its turn carries and whether the choice applied in place, which a
+    // message its harness held keeps until its turn takes it.
+    let chosen: { at: string | null; carry: ModelSwitch | null; inPlace: boolean } | null = null;
     const start = (): void => {
     const again = started;
 
@@ -1577,9 +1657,11 @@ export class ConversationService {
         new Promise<void>((done) => {
           this.#sending.set(message.id, done);
 
-          const go = (current: Session): void => {
+          const go = (current: Session, at: string | null = launch, carry: ModelSwitch | null = null, inPlace = false): void => {
+            chosen = { at, carry, inPlace };
+
             if (current.state !== 'ended') {
-              deliver(current, launch);
+              deliver(current, at, carry, inPlace);
             } else {
               // An ended session resumes under a new launch, which the message is then sent to; its harness waits until the resumed session
               // can take it. The message names that launch, so a server that restarts while it is typed settles it in that launch.
@@ -1592,9 +1674,37 @@ export class ConversationService {
                 }
 
                 this.deps.conversations.updateMessage(message.id, { launch: resumed.launchId ?? null });
-                deliver(resumed, resumed.launchId ?? null);
+                chosen = { at: resumed.launchId ?? null, carry, inPlace: false };
+                deliver(resumed, resumed.launchId ?? null, carry);
               }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
             }
+          };
+          // The choice applies first, then the message goes to the session as the choice left it: on a new launch after a restart, resuming an
+          // ended session on its record. A choice that fails gives the message back unsent.
+          const choose = (current: Session): void => {
+            if (options.choice === undefined) {
+              go(current);
+              return;
+            }
+
+            // An ended session takes its choice as a record for the resume this message starts.
+            const allowed = (): string | null => {
+              const now = this.deps.sessions.session(sessionId);
+
+              return now?.state === 'ended' && (now.launchId ?? null) === launch ? null : this.#check(sessionId, launch);
+            };
+
+            void this.#applyChoice(sessionId, launch, options.choice, allowed).then((applied) => {
+              const now = this.deps.sessions.session(sessionId);
+
+              if ('error' in applied || now === null) {
+                this.#delivered(message.id, { delivery: 'not-sent', error: 'error' in applied ? applied.error : SESSION_ENDED });
+                return;
+              }
+
+              if (applied.launch !== launch) this.deps.conversations.updateMessage(message.id, { launch: applied.launch });
+              go(now, applied.launch, applied.carry, !options.choice!.restarts && current.state !== 'ended');
+            }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
           };
 
           // A stop or release in the session's lane, as of a replaced session a reply picked, may end it: the message waits for it, then goes
@@ -1602,12 +1712,14 @@ export class ConversationService {
           const ending = this.deps.ending?.(sessionId) ?? null;
 
           if (again) {
-            // A held message goes again to the launch it was given to, never resuming a session that ended meanwhile.
-            deliver(this.deps.sessions.session(sessionId) ?? session, this.deps.conversations.message(message.id)?.launch ?? launch);
+            // A held message goes again to the launch it was given to, never resuming a session that ended meanwhile, with the switch its turn
+            // carries.
+            deliver(this.deps.sessions.session(sessionId) ?? session, this.deps.conversations.message(message.id)?.launch ?? launch, chosen?.carry ?? null, chosen?.inPlace ?? false);
           } else if (ending === null) {
-            go(session);
+            // As the session stands when the message starts, which a message with a choice before it may have changed.
+            choose(this.deps.sessions.session(sessionId) ?? session);
           } else {
-            void ending.then(() => go(this.deps.sessions.session(sessionId) ?? session));
+            void ending.then(() => choose(this.deps.sessions.session(sessionId) ?? session));
           }
         }),
     );
@@ -1616,6 +1728,7 @@ export class ConversationService {
     };
 
     this.#starts.set(message.id, start);
+    if (options.choice !== undefined) this.#chooses.set(message.id, sessionId);
     this.#waiting.set(sessionId, [...(this.#waiting.get(sessionId) ?? []), message.id]);
     this.#pump(sessionId);
 
@@ -1686,12 +1799,37 @@ export class ConversationService {
       return;
     }
 
-    this.#waiting.delete(sessionId);
-
     // The operator's messages go before other sessions', which a harness may hold until its turn ends, so they never wait behind those.
     const fromSession = (id: string): boolean => this.deps.conversations.message(id)?.fromSession !== undefined;
+    // A message with a choice goes alone, its choice and dispatch as one operation: once every message before it settled, and every message
+    // after it waits until it settles.
+    const inFlight = (except: string): boolean => [...this.#sending.keys()].some((id) => id !== except && this.deps.conversations.message(id)?.sessionId === sessionId);
+    const go: string[] = [];
+    const left: string[] = [];
 
     for (const id of [...ids.filter((one) => !fromSession(one)), ...ids.filter((one) => fromSession(one))]) {
+      const operating = this.#operating.get(sessionId);
+
+      if (left.length > 0 || (operating !== undefined && operating !== id)) {
+        left.push(id);
+      } else if (!this.#chooses.has(id)) {
+        go.push(id);
+      } else if (go.length > 0 || inFlight(id)) {
+        left.push(id);
+      } else {
+        this.#operating.set(sessionId, id);
+        go.push(id);
+      }
+    }
+
+    if (left.length === 0) {
+      this.#waiting.delete(sessionId);
+    } else {
+      this.#waiting.set(sessionId, left);
+      left.forEach((id) => this.#hold(id, { on: 'queue' }));
+    }
+
+    for (const id of go) {
       this.#starts.get(id)?.();
     }
   }
@@ -1700,6 +1838,17 @@ export class ConversationService {
   #forget(id: string): void {
     this.#starts.delete(id);
     this.#holds.delete(id);
+    this.#settleOperation(id);
+  }
+
+  /** A message with a choice settled: the messages waiting behind it go. */
+  #settleOperation(id: string): void {
+    const sessionId = this.#chooses.get(id);
+
+    if (sessionId === undefined) return;
+    this.#chooses.delete(id);
+    if (this.#operating.get(sessionId) === id) this.#operating.delete(sessionId);
+    this.#pump(sessionId);
   }
 
   #pumpAll(): void {
@@ -1796,6 +1945,9 @@ export class ConversationService {
 
     this.#hold(id, null);
     this.#starts.delete(id);
+    this.#settleOperation(id);
+    // A message with a choice may wait for this one to settle.
+    if (message !== null && (this.#waiting.get(message.sessionId) ?? []).length > 0) this.#pump(message.sessionId);
 
     const sender = this.#senders.get(id);
 
@@ -1857,6 +2009,10 @@ export class ConversationService {
   readonly #sending = new Map<string, () => void>();
   /** Each unwritten message's send, by message ID, which starts again after its harness held it, until another outcome. */
   readonly #starts = new Map<string, () => void>();
+  /** Each waiting or sending message that carries a choice, by ID, with its session (`#release`). */
+  readonly #chooses = new Map<string, string>();
+  /** The message with a choice each session is applying and sending, by session; the session's other messages wait until it settles. */
+  readonly #operating = new Map<string, string>();
   /** The messages waiting in each session's queue, by session ID, in the order they were sent (design §7). */
   readonly #waiting = new Map<string, string[]>();
   /** What holds each waiting message back, by message ID, as the windows show it. */

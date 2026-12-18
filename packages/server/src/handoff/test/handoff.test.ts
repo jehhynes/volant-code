@@ -10,7 +10,9 @@ import type { HarnessModel, HarnessModels } from '@volant/shared/models';
 import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
 import type { Config } from '../../settings/config.js';
 import { installedHarnesses } from '../../new-session/harnessList.js';
-import { Handoffs } from '../handoff.js';
+import { CHANGED, Handoffs, UNSHOWN } from '../handoff.js';
+import { TURN_LOCK } from '@volant/domain/harnesses/models';
+import { backgroundDetail } from '@volant/domain/list/group';
 
 const T0 = Date.UTC(2026, 11, 11, 10, 0);
 const cleanup: string[] = [];
@@ -45,10 +47,18 @@ function handoffs(sessions: Session[], read: Record<string, CarriedEntry[] | { e
     start: async () => ({ refused: 'not started in this test' }),
     permissionMode: () => null,
     artifactsDir: () => null,
+    conversationRevision: () => '0',
     now: () => T0,
     ...extra,
   });
 }
+
+/** The revision a handoff's preview shows, which a handoff names. */
+const shown = async (subject: Handoffs): Promise<string | undefined> => {
+  const preview = await subject.preview(4);
+
+  return 'revision' in preview ? preview.revision : undefined;
+};
 
 describe('Handoffs', () => {
   it('carries an earlier session it cannot read with why, and refuses when the latest that started cannot be read', async () => {
@@ -65,7 +75,7 @@ describe('Handoffs', () => {
     const tight = handoffs([session('s1', 'acme', 'a1')], { a1: big }, 1_000);
 
     expect(await tight.preview(4)).toMatchObject({ tokens: expect.any(Number), targets: [{ id: 'beta beta-1', fits: false }], chosen: 'beta beta-1' });
-    expect(await tight.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages; Beta's 1,000 takes at most 700, keeping 30%/) });
+    expect(await shown(tight).then((revision) => tight.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: expect.stringMatching(/^About [\d,]+ tokens of messages; Beta's 1,000 takes at most 700, keeping 30%/) });
   });
 
   it("continues a conversation longer than the target's window, reading first what the window takes, and tells the new session to read through that part", async () => {
@@ -82,7 +92,7 @@ describe('Handoffs', () => {
 
     expect(preview).toMatchObject({ targets: [{ fits: true, text: expect.stringMatching(/^About [\d,]+ tokens of messages; the new session reads about 4\d,\d00 first, the user's messages ahead/) }], chosen: 'beta beta-1' });
     expect((preview as { tokens: number }).tokens).toBeGreaterThan(160_000);
-    expect(await narrow.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n1' });
+    expect(await shown(narrow).then((revision) => narrow.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
 
     const [, path, through] = /First read (.+?\.md) through line (\d+):/.exec(prompts[0]!)!;
     const lines = readFileSync(path!, 'utf8').split('\n');
@@ -102,8 +112,8 @@ describe('Handoffs', () => {
 
     const twice = handoffs(sessions, said, 1_000, { start });
 
-    expect(await twice.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n1' });
-    expect(await twice.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n2' });
+    expect(await shown(twice).then((revision) => twice.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
+    expect(await shown(twice).then((revision) => twice.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n2' });
 
     // With no artifact folder set, a folder of the session's own, whose .gitignore ignores it.
     const folder = join(cwd, '.wip', 'handoffs', 'w4');
@@ -111,7 +121,9 @@ describe('Handoffs', () => {
     expect(readdirSync(folder).sort()).toEqual(['.gitignore', 'handoff-2026-12-11-1000-2.md', 'handoff-2026-12-11-1000.md']);
     expect(readFileSync(join(folder, '.gitignore'), 'utf8')).toBe('*\n');
     // With one set, the work item's artifact folder.
-    expect(await handoffs(sessions, said, 1_000, { start, artifactsDir: (at, id) => join(at, 'notes', `w${id}`) }).continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ sessionId: 'n3' });
+    const kept = handoffs(sessions, said, 1_000, { start, artifactsDir: (at, id) => join(at, 'notes', `w${id}`) });
+
+    expect(await shown(kept).then((revision) => kept.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ sessionId: 'n3' });
     expect(readdirSync(join(cwd, 'notes', 'w4')).filter((name) => name.startsWith('handoff-'))).toHaveLength(1);
     expect(prompts.map((prompt) => /First read (.+?\.md):/.exec(prompt)![1])).toEqual([join(folder, 'handoff-2026-12-11-1000.md'), join(folder, 'handoff-2026-12-11-1000-2.md'), join(cwd, 'notes', 'w4', 'handoff-2026-12-11-1000.md')]);
     expect(readFileSync(join(folder, 'handoff-2026-12-11-1000.md'), 'utf8')).toContain('Hi');
@@ -125,11 +137,48 @@ describe('Handoffs', () => {
       start,
       permissionMode: () => null,
       artifactsDir: () => null,
+      conversationRevision: () => '0',
       now: () => T0,
     });
 
-    expect(await changing.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: "The work item's sessions changed while Volant Code read them. Choose the harness again." });
+    expect(await shown(changing).then((revision) => changing.continue(4, 'beta', 'beta-1', null, () => {}, {}, revision))).toEqual({ refused: CHANGED });
     expect(prompts).toHaveLength(3);
+  });
+
+  it('refuses a handoff whose work item changed since its preview, or with a turn running, and names the sessions it stops', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'volant-handoff-'));
+    const sessions = [{ ...session('s1', 'acme', 'a1'), cwd }];
+    const revisions: Record<string, number> = { s1: 0 };
+    const started: string[] = [];
+    const subject = handoffs(sessions, { a1: [{ role: 'user', text: 'Hi' }] }, 1_000, {
+      conversationRevision: (id) => String(revisions[id] ?? 0),
+      start: async (_id, _prompt, harness) => (started.push(harness), { sessionId: 'n1' }),
+    });
+    const preview = (await subject.preview(4)) as HandoffPreview;
+
+    cleanup.push(cwd);
+    expect(preview.stops).toEqual([{ sessionId: 's1', name: expect.any(String), background: null }]);
+
+    // A message stored since the preview: the page shows the handoff again.
+    revisions['s1'] = 1;
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, preview.revision)).toEqual({ refused: CHANGED });
+
+    const fresh = (await subject.preview(4)) as HandoffPreview;
+
+    // A turn that started, or a session whose turn runs, is not stopped by a handoff.
+    sessions[0] = { ...sessions[0]!, state: 'running' };
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, (await subject.preview(4) as HandoffPreview).revision)).toEqual({ refused: TURN_LOCK });
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, fresh.revision)).toEqual({ refused: CHANGED });
+    // A handoff sent before its preview answered names no revision, and stops nothing.
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {})).toEqual({ refused: UNSHOWN });
+    // One whose background work alone runs may stop, as disclosed.
+    sessions[0] = { ...sessions[0]!, state: 'running', stateDetail: backgroundDetail({ agents: 0, shells: 1, other: 0 }) };
+
+    const background = (await subject.preview(4)) as HandoffPreview;
+
+    expect(background.stops).toEqual([{ sessionId: 's1', name: expect.any(String), background: { agents: 0, shells: 1, other: 0 } }]);
+    expect(await subject.continue(4, 'beta', 'beta-1', null, () => {}, {}, background.revision)).toEqual({ sessionId: 'n1' });
+    expect(started).toEqual(['beta']);
   });
 
   // Lists as each harness's module reads them: Claude's has an alias per family it aliases, Antigravity's logical IDs take efforts.
@@ -167,7 +216,7 @@ describe('Handoffs', () => {
     cleanup.push(cwd);
 
     const from = (harness: string) =>
-      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), permissionMode: () => null, artifactsDir: () => null, now: () => T0 });
+      new Handoffs({ sessionsFor: () => [{ ...session('s1', harness, 'n'), cwd }], harnesses: kinds, installed, start: async (_id, _prompt, to, model) => (started.push(`${to} ${model}`), { sessionId: 'n1' }), permissionMode: () => null, artifactsDir: () => null, conversationRevision: () => '0', now: () => T0 });
     const offered = async (harness: string) => ((await from(harness).preview(4)) as HandoffPreview).targets.map((one) => one.id);
     // The chip's rows: each harness's shown models, never an alias.
     const claude = ['claude claude-opus-5-5', 'claude claude-sonnet-5-5', 'claude claude-mythos-1'];
@@ -175,9 +224,9 @@ describe('Handoffs', () => {
     expect(await offered('antigravity')).toEqual([...claude, 'codex gpt-6.2-sol']);
     expect(await offered('codex')).toEqual([...claude, 'antigravity gemini-4-hydrogen']);
     expect(await offered('claude')).toEqual(['codex gpt-6.2-sol', 'antigravity gemini-4-hydrogen']);
-    expect(await from('antigravity').continue(4, 'claude', 'claude-opus-5-5', null, () => {})).toEqual({ sessionId: 'n1' });
-    expect(await from('codex').continue(4, 'claude', 'claude-sonnet-5-5', null, () => {})).toEqual({ sessionId: 'n1' });
-    expect(await from('claude').continue(4, 'codex', 'gpt-6.2-sol', null, () => {})).toEqual({ sessionId: 'n1' });
+    expect(await shown(from('antigravity')).then((revision) => from('antigravity').continue(4, 'claude', 'claude-opus-5-5', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
+    expect(await shown(from('codex')).then((revision) => from('codex').continue(4, 'claude', 'claude-sonnet-5-5', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
+    expect(await shown(from('claude')).then((revision) => from('claude').continue(4, 'codex', 'gpt-6.2-sol', null, () => {}, {}, revision))).toEqual({ sessionId: 'n1' });
     expect(started).toEqual(['claude claude-opus-5-5', 'claude claude-sonnet-5-5', 'codex gpt-6.2-sol']);
   });
 });

@@ -66,7 +66,7 @@ export interface SessionView {
   /** The modes the session runs in, from its harness's view. */
   readonly modes: SessionModesView;
   /** `restart`: every change restarts the session; else `restarts` names the choices it takes only by restarting. */
-  readonly permissionMode?: { readonly current: string | null; readonly choices: readonly string[]; readonly restart: boolean; readonly restarts?: readonly string[]; readonly refusal: string | null; readonly nextTurn?: true };
+  readonly permissionMode?: { readonly current: string | null; readonly choices: readonly string[]; readonly restart: boolean; readonly restarts?: readonly string[]; readonly refusal: string | null };
   /** The model it runs, or ran, for the composer's chip; absent from an earlier build and for a session its harness switches no model of. */
   readonly model?: SessionModelView;
   /** For a child session, the session that started it, by ID and as the page names it (`Claude session s1`); absent for any other. */
@@ -85,7 +85,6 @@ export interface SessionModelView {
   readonly requested: Readonly<ModelRef> | null;
   readonly switches: Readonly<SwitchFields> | null;
   readonly readOnly: string | null;
-  readonly pending: { readonly model?: Readonly<ModelRef>; readonly effort?: string | null; readonly speed?: string | null } | null;
 }
 
 /** A session's modes as the page uses them: the modes active now, which decide its Console tab, Interrupt, cards and the words of a restart. */
@@ -167,7 +166,7 @@ const sessionView = viewOf<SessionView>({
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only', 'child')),
   parent: absentOr(objectOf<NonNullable<SessionView['parent']>>({ id: stringSchema, name: stringSchema })),
   modes,
-  permissionMode: absentOr(viewOf<NonNullable<SessionView['permissionMode']>>({ current: nullOr(stringSchema), choices: arrayOf(stringSchema), restart: booleanSchema, restarts: absentOr(arrayOf(stringSchema)), refusal: nullOr(stringSchema), nextTurn: absentOr(trueSchema) })),
+  permissionMode: absentOr(viewOf<NonNullable<SessionView['permissionMode']>>({ current: nullOr(stringSchema), choices: arrayOf(stringSchema), restart: booleanSchema, restarts: absentOr(arrayOf(stringSchema)), refusal: nullOr(stringSchema) })),
   model: absentOr(
     viewOf<SessionModelView>({
       model: nullOr(stringSchema),
@@ -177,7 +176,6 @@ const sessionView = viewOf<SessionView>({
       requested: { parse: (value) => (value === 'default' ? { value: null } : nullOr(modelRefSchema).parse(value)) },
       switches: nullOr(objectOf<SwitchFields>({ model: booleanSchema, effort: booleanSchema, speed: booleanSchema, restarts: absentOr(trueSchema), effortRestarts: absentOr(trueSchema) })),
       readOnly: nullOr(stringSchema),
-      pending: nullOr(viewOf<NonNullable<SessionModelView['pending']>>({ model: absentOr(modelRefSchema), effort: absentOr(nullOr(stringSchema)), speed: absentOr(nullOr(stringSchema)) })),
     }),
   ),
 });

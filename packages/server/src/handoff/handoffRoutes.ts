@@ -26,8 +26,8 @@ export interface HandoffRouteDeps {
 export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
   // A continue while it waits for the stop, by sign-in and `opId`, so a page's retry waits for the same start.
   const starting = new Map<string, { input: string; reply: Promise<ReplyTo<typeof HANDOFF>> }>();
-  const operation = (actor: string, opId: string, workItemId: number, { harness, model, note, effort, speed, mode, permissionMode }: Omit<Handoff, 'scopeGen' | 'opId'>) =>
-    operationKey(actor, 'handoff', opId, [workItemId, harness, model, note?.trim() || null, effort ?? null, speed ?? null, mode ?? null, permissionMode ?? null]);
+  const operation = (actor: string, opId: string, workItemId: number, { harness, model, note, effort, speed, mode, permissionMode, revision }: Omit<Handoff, 'scopeGen' | 'opId'>) =>
+    operationKey(actor, 'handoff', opId, [workItemId, harness, model, note?.trim() || null, effort ?? null, speed ?? null, mode ?? null, permissionMode ?? null, revision ?? null]);
 
   return [
     handleWorkItemRoute(HANDOFF_PREVIEW, async ({ note }, { workItemId }) => {
@@ -40,7 +40,7 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
     handleWorkItemRoute(
       HANDOFF,
       async (input, { key, workItemId }) => {
-        const { opId, harness, model, note, effort, speed, mode, permissionMode } = input;
+        const { opId, harness, model, note, effort, speed, mode, permissionMode, revision } = input;
         const actor = deps.actor(key)!;
         const kept = operation(actor, opId, workItemId, input);
         const waiting = starting.get(`${actor} ${opId}`);
@@ -56,7 +56,7 @@ export function handoffRoutes(deps: HandoffRouteDeps): RouteHandler[] {
             ...(speed === undefined ? {} : { speed }),
             ...(mode === undefined ? {} : { mode }),
             ...(permissionMode === undefined ? {} : { permissionMode }),
-          });
+          }, revision);
 
           if ('refused' in made) {
             return { status: 409, body: { error: made.refused } };

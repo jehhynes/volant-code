@@ -1,8 +1,8 @@
 // The page's input to the session it shows: an answer to a native request, a resume, a stop of an earlier session still running, a key on the prompt its
 // terminal shows, the console's stream and keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the server's reason.
 // Send is declared in conversationRoutes.ts, and the prompt, the context details and the commands in sessionRoutes.ts.
-import { switchRequestSchema } from '../models.js';
-import type { SwitchRequest } from '../models.js';
+import { sessionChoiceSchema } from '../models.js';
+import type { SessionChoice } from '../models.js';
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS, UPLOAD_MS } from './route.js';
 import type { Route, StreamRoute, UploadRoute } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
@@ -78,39 +78,24 @@ export const INTERRUPT: Route<Interrupt, { interrupted: true }> = {
   timeoutMs: SWITCH_MS,
 };
 
-/**
- * What the operator agreed to end in a switch that stops the session's process and resumes it: `endsBackgroundWork`, the background work it
- * runs, and `interruptsTurn`, its running turn, each of which such a switch otherwise refuses.
- */
-export type Restart = { endsBackgroundWork?: boolean; interruptsTurn?: boolean };
+/** What the operator agreed to end in a change that stops the session's process and resumes it: the background work it runs. */
+export type Restart = { endsBackgroundWork?: boolean };
 
-export type SwitchModel = { scopeGen: number; opId: string; sessionId: string; launch: string | null; to: SwitchRequest | null } & Restart;
+export type ApplyChoice = { scopeGen: number; opId: string; sessionId: string; launch: string | null; choice: SessionChoice } & Restart;
 
 /**
- * Switches the page's session's model, effort or speed within the session (`to`'s fields; a null effort or speed is the model's own), or with
- * `to` null drops the switch its harness keeps for the next message. `confirmed`: the harness took it, or stopped the session and resumed it on
- * it, as a terminal Claude session, with what `Restart` agreed to end; `pending`: it goes with the next message; `undone`. 409 with why not,
- * such as another launch or an effort the model does not take. A repeated `opId` answers the first result.
+ * Applies the model and harness chip's choice that the page's session takes only by restarting, with no message (Send with an empty box): one
+ * restart carrying its model, effort, speed and permission mode. 409 with why not, such as a turn that runs, another launch, an ended session, or
+ * a choice the session takes in place, which goes with the next message. A repeated `opId` answers the first result.
  */
-export const SWITCH_MODEL: Route<SwitchModel, { switched: 'confirmed' | 'pending' | 'undone' }> = {
+export const APPLY_CHOICE: Route<ApplyChoice, { applied: true }> = {
   method: 'POST',
-  path: `${PAGE_COMMAND_PATH}switch-model`,
+  path: `${PAGE_COMMAND_PATH}apply-choice`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, sessionId, launch, to, endsBackgroundWork?, interruptsTurn?}.',
-    objectOf<SwitchModel>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), to: nullOr(switchRequestSchema), endsBackgroundWork: absentOr(booleanSchema), interruptsTurn: absentOr(booleanSchema) }),
+    'Expected {pageKey, scopeGen, opId, sessionId, launch, choice, endsBackgroundWork?}.',
+    objectOf<ApplyChoice>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), choice: sessionChoiceSchema, endsBackgroundWork: absentOr(booleanSchema) }),
   ),
-  response: objectOf<{ switched: 'confirmed' | 'pending' | 'undone' }>({ switched: oneOf('confirmed', 'pending', 'undone') }),
-  access: { localOnly: false, scope: 'session' },
-  timeoutMs: SWITCH_MS,
-};
-
-export type SwitchPermissions = { scopeGen: number; opId: string; sessionId: string; launch: string | null; mode: string; restart?: boolean } & Restart;
-
-export const SWITCH_PERMISSIONS: Route<SwitchPermissions, { switched: true }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}switch-permissions`,
-  input: objectOf<SwitchPermissions>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), mode: stringSchema, restart: absentOr(booleanSchema), endsBackgroundWork: absentOr(booleanSchema), interruptsTurn: absentOr(booleanSchema) }),
-  response: objectOf<{ switched: true }>({ switched: trueSchema }),
+  response: objectOf<{ applied: true }>({ applied: trueSchema }),
   access: { localOnly: false, scope: 'session' },
   timeoutMs: SWITCH_MS,
 };

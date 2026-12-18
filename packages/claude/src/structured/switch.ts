@@ -365,7 +365,7 @@ export class ClaudeSwitch {
       return { error: 'Volant Code is not following this session yet; try again in a moment.' };
     }
 
-    const busy = live.reader.busy(action.interruptsTurn);
+    const busy = live.reader.busy();
 
     if (busy !== null) {
       return { error: busy };
@@ -385,7 +385,7 @@ export class ClaudeSwitch {
       return { error: 'Claude did not say what it is doing; try again.' };
     }
 
-    if ((work.state !== 'idle' && !action.interruptsTurn) || work.pending.length > 0) {
+    if (work.state !== 'idle' || work.pending.length > 0) {
       return { error: 'A turn runs.' };
     }
 
@@ -406,7 +406,7 @@ export class ClaudeSwitch {
     // A turn that ended with background work still running reads `running` with that work as its detail: it asks for consent below.
     const marked = reading?.observed == null ? session : { ...session, state: reading.observed.state, stateDetail: reading.observed.detail };
 
-    if (reading?.observed != null && reading.observed.state !== 'idle' && reading.observed.state !== 'failed' && backgroundCounts(marked) === null && !action.interruptsTurn) {
+    if (reading?.observed != null && reading.observed.state !== 'idle' && reading.observed.state !== 'failed' && backgroundCounts(marked) === null) {
       return { error: 'A turn runs.' };
     }
 

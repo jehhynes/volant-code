@@ -100,6 +100,11 @@ export interface SendGuard {
    * Stop and every later message, holds it instead until the turn ends.
    */
   fromSession?: true;
+  /**
+   * The operator's change of the model, effort or speed this message's turn carries, for a harness whose `ModelSwitching` has no `switch`: it goes
+   * with the turn's start, and each change taken goes to `ConversationPorts.modelSwitched` once the turn is sent.
+   */
+  switch?: ModelSwitch;
 }
 
 /** The server's checks around a message a stopped server left open, which the harness settles without sending it again. */
@@ -251,7 +256,6 @@ export interface ConversationAdapter {
   permissions?: PermissionRequests;
   /** Permission choices and the harness's confirmed mode for this launch. */
   permissionsConfig?: {
-    nextTurn?: true;
     /** Modes advertised by this launch, when available. */
     modes?(session: Session): readonly string[] | null;
     current?(session: Session): string | null;
@@ -271,7 +275,10 @@ export interface ModelSwitch {
   speed?: string | null;
 }
 
-/** A harness's switch of a running session's model, effort and speed within the session, from its next turn. */
+/**
+ * A harness's switch of a session's model, effort and speed within the session, which the operator's Send applies before its message
+ * (operator decision 2026-12-18).
+ */
 export interface ModelSwitching {
   /**
    * The fields the session can switch now, or why it can switch none. With `restarts` the server never calls `switch` for a model: it records the
@@ -283,15 +290,11 @@ export interface ModelSwitching {
    * to take from the session's record.
    */
   running(session: Session): RunningModel | null;
-  /** For a harness that keeps a switch for the session's next message: the switch it has not sent yet, or null. */
-  pending?(session: Session): ModelSwitch | null;
   /**
-   * Asks for a switch, holding the session's input like an answer (`guard.reserve`) where it writes to the session: applied at once and
-   * `confirmed`, or kept for the session's next message, `pending`; throws why not. Each confirmed switch goes to `ConversationPorts.modelSwitched`.
+   * Switches the session in place, holding its input like an answer (`guard.reserve`) and checking `guard.check` before it writes; throws why not.
+   * Each switch taken goes to `ConversationPorts.modelSwitched`. A harness without it takes the switch with the message's turn (`SendGuard.switch`).
    */
-  switch(session: Session, to: ModelSwitch, guard: ResolveGuard): Promise<'confirmed' | 'pending'>;
-  /** Drops the pending switch, with `pending`; false when there was none; throws why not, as while its message is on its way. */
-  undo?(session: Session): boolean;
+  switch?(session: Session, to: ModelSwitch, guard: ResolveGuard): Promise<void>;
 }
 
 /** A harness's permission requests and answers (design §4.2), for a harness whose sessions ask the operator to allow tool calls. */

@@ -134,7 +134,6 @@ export class AgyConversationAdapter implements ConversationAdapter {
         await this.#pipe(session).model(variant);
         this.ports.modelSwitched(session.id, session.launchId ?? null, to, variant);
       });
-      return 'confirmed';
     },
   };
 

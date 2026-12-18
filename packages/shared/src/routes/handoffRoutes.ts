@@ -6,6 +6,7 @@ import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, num
 import { levelSchema } from './newSessionRoutes.js';
 import { sessionModeSchema } from '../sessionMode.js';
 import type { SessionMode } from '../sessionMode.js';
+import type { BackgroundCounts } from './sessionRoutes.js';
 
 /** A harness and model the conversation may continue on, with what the dialog says of its size against the model's context window. */
 export interface HandoffTarget {
@@ -31,6 +32,17 @@ export interface HandoffPreview {
   readonly chosen: string | null;
   /** By harness, the permission mode a handoff that names none starts the new session in; absent from an earlier build. */
   readonly permissionModes?: Readonly<Record<string, string>>;
+  /** What the preview was read from, which a handoff names so the server refuses one whose work item changed since; absent from an earlier build. */
+  readonly revision?: string;
+  /** The sessions a handoff stops, with the background work each ends; absent from an earlier build. */
+  readonly stops?: readonly HandoffStop[];
+}
+
+/** A session a handoff stops: its name as the page shows it and the background work it ends, null with none. */
+export interface HandoffStop {
+  readonly sessionId: string;
+  readonly name: string;
+  readonly background: BackgroundCounts | null;
 }
 
 const target = objectOf<HandoffTarget>({ id: stringSchema, harness: stringSchema, harnessLabel: stringSchema, model: stringSchema, modelLabel: stringSchema, readTokens: absentOr(integerSchema), fits: booleanSchema, text: stringSchema });
@@ -44,7 +56,15 @@ export const HANDOFF_PREVIEW: Route<{ scopeGen: number; note?: string | null }, 
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff-preview`,
   input: expecting('Expected {pageKey, scopeGen, note?}.', objectOf<{ scopeGen: number; note?: string | null }>({ scopeGen: numberSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))) })),
-  response: objectOf<HandoffPreview>({ messages: integerSchema, tokens: integerSchema, targets: arrayOf(target), chosen: nullOr(stringSchema), permissionModes: absentOr(recordOf(stringSchema)) }),
+  response: objectOf<HandoffPreview>({
+    messages: integerSchema,
+    tokens: integerSchema,
+    targets: arrayOf(target),
+    chosen: nullOr(stringSchema),
+    permissionModes: absentOr(recordOf(stringSchema)),
+    revision: absentOr(stringSchema),
+    stops: absentOr(arrayOf(objectOf<HandoffStop>({ sessionId: stringSchema, name: stringSchema, background: nullOr(objectOf<BackgroundCounts>({ agents: integerSchema, shells: integerSchema, other: integerSchema })) }))),
+  }),
   access: { localOnly: false, scope: 'work-item' },
   timeoutMs: COMMAND_MS,
 };
@@ -63,6 +83,8 @@ export type Handoff = {
   mode?: SessionMode;
   /** The permission mode the new session starts in, one its harness lists; left out for the one the server gives it. */
   permissionMode?: string;
+  /** The preview's `revision` the page showed; the server refuses a handoff whose work item changed since. */
+  revision?: string;
 };
 
 /**
@@ -75,8 +97,8 @@ export const HANDOFF: Route<Handoff, { workItemId: number; sessionId: string }> 
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}handoff`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, harness, model, note?, effort?, speed?, mode?, permissionMode?}.',
-    objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))), effort: levelSchema, speed: levelSchema, mode: absentOr(sessionModeSchema), permissionMode: absentOr(stringSchema) }),
+    'Expected {pageKey, scopeGen, opId, harness, model, note?, effort?, speed?, mode?, permissionMode?, revision?}.',
+    objectOf<Handoff>({ scopeGen: numberSchema, opId: opIdSchema, harness: stringSchema, model: stringSchema, note: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))), effort: levelSchema, speed: levelSchema, mode: absentOr(sessionModeSchema), permissionMode: absentOr(stringSchema), revision: absentOr(stringSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },

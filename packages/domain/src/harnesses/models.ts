@@ -57,45 +57,51 @@ export function offeredEfforts(efforts: readonly string[], extreme: boolean, cur
   return efforts.filter((one) => one === current || OFFERED_EFFORTS.includes(one) || (extreme && EXTREME_EFFORTS.includes(one)));
 }
 
+/** Why a session takes no change of its model, effort, speed or permission mode during a turn (operator decision 2026-12-18). */
+export const TURN_LOCK = 'These settings can change once this turn ends. Stop the turn to change them now.';
+
 /**
- * What a switch in a running session sends its harness, checked against the harness's list (`label` names the harness): a field the session
- * cannot switch now is refused; an effort or speed is checked against the model it will run on, and null names that model's listed one. A model
- * change keeps the running effort and speed only where the new model takes them, else takes the new model's listed ones.
+ * Whether a session is in a turn, which no change of its model, effort, speed or permission mode reaches: starting, waiting on the operator, or
+ * running other than with background work alone. An idle or ended session, and one whose background work alone runs, takes a change.
+ */
+export function inTurn(state: string, backgroundOnly: boolean): boolean {
+  return state === 'starting' || state === 'waiting' || (state === 'running' && !backgroundOnly);
+}
+
+/**
+ * What a change of a session's model, effort and speed sends its harness, checked against the harness's list (`label` names the harness): a
+ * field that resolves to what runs is left out, so the whole choice may be asked and only what differs switches; then a field the session
+ * cannot switch now is refused. An effort or speed is checked against the model it will run on, and null names that model's listed one. A
+ * model change keeps the running effort and speed only where the new model takes them, else takes the new model's listed ones; empty where
+ * nothing differs.
  */
 export function switchTarget(ask: SwitchRequest, running: RunningModel, fields: SwitchFields, list: Pick<HarnessModels, 'models'> | null, label: string): ModelSwitch | { error: string } {
   const names = { model: 'its model', effort: 'effort', speed: 'speed' } as const;
-
-  for (const key of ['model', 'effort', 'speed'] as const) {
-    if (ask[key] !== undefined && !fields[key]) return { error: `${label} cannot switch ${names[key]} in this session.` };
-  }
-
   const models = list?.models ?? [];
   const id = ask.model === undefined ? running.model : launchedId(ask.model, models);
 
   if (ask.model !== undefined && id === null) return { error: unlisted(ask.model) };
 
   const entry = models.find((one) => one.id === id);
-  const target: ModelSwitch = ask.model === undefined ? {} : { model: { requested: ask.model, id: id! } };
+  // A model that resolves to what runs changes nothing, so a pick of the running settings under another ref restarts nothing.
+  const target: ModelSwitch = ask.model === undefined || id === running.model ? {} : { model: { requested: ask.model, id: id! } };
+
+  if (target.model !== undefined && !fields.model) return { error: `${label} cannot switch ${names.model} in this session.` };
 
   for (const kind of ['effort', 'speed'] as const) {
     const pick = (one: HarnessModel): readonly string[] => (kind === 'effort' ? one.efforts : one.speeds);
     const listed = levelOn(kind, undefined, entry, list);
     // A new model runs at its listed effort or speed where the running one is none, while it lists one, or one it does not take.
-    const asked = ask[kind] === undefined && ask.model !== undefined && fields[kind] && entry !== undefined && (running[kind] === null ? listed !== null : !pick(entry).includes(running[kind]!)) ? null : ask[kind];
+    const asked = ask[kind] === undefined && target.model !== undefined && fields[kind] && entry !== undefined && (running[kind] === null ? listed !== null : !pick(entry).includes(running[kind]!)) ? null : ask[kind];
 
-    if (asked === undefined) continue;
+    // A level stays where the model changes, as the new model's session starts at it.
+    if (asked === undefined || (target.model === undefined && (asked ?? listed) === running[kind])) continue;
+    if (!fields[kind]) return { error: `${label} cannot switch ${names[kind]} in this session.` };
     if (asked !== null && list !== null && !(entry === undefined ? models.some((one) => pick(one).includes(asked)) : pick(entry).includes(asked))) return { error: `${entry?.label ?? id ?? label} takes no ${kind} ${asked}.` };
     target[kind] = asked ?? listed;
   }
 
-  // A field that resolves to what runs changes nothing, so a pick of the running settings under another ref restarts nothing.
-  // A level stays where the model changes, as the new model's session starts at it.
-  if (target.model?.id === running.model) delete target.model;
-  for (const kind of ['effort', 'speed'] as const) {
-    if (target.model === undefined && target[kind] != null && target[kind] === running[kind]) delete target[kind];
-  }
-
-  return Object.keys(target).length === 0 ? { error: 'Nothing to switch.' } : target;
+  return target;
 }
 
 /**

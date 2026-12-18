@@ -2532,7 +2532,7 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const sendForm = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
+    const sendForm = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?, choice?, endsBackgroundWork?}.';
     const readForm = 'Expected {pageKey, scopeGen, opId, sessionId}.';
     const answerForm = 'Expected {pageKey, scopeGen, sessionId, requestId, answer}.';
     const draftForm = 'Expected {pageKey, scopeGen, opId, sessionId, card, draft}.';

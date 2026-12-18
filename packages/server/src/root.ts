@@ -66,7 +66,7 @@ import { conversationTitles } from './conversation/conversationTitles.js';
 import { Questions, questionIndex, questionRoutes } from './conversation/questions.js';
 import { pageUploadRoute, UPLOADS } from './conversation/uploads.js';
 import { pageResumeRoute, pageSessionStopRoute } from './sessions/pageResume.js';
-import { interruptRoute, ModeSwitch, switchModelRoute, switchPermissionsRoute } from './sessions/modeSwitch.js';
+import { interruptRoute, ModeSwitch, applyChoiceRoute } from './sessions/modeSwitch.js';
 import { PagePrompts, pagePromptRoutes } from './sessions/terminalPrompts.js';
 import { PermissionAnswers, permissionAnswerRoutes } from './conversation/permissions.js';
 import { localFileRoutes, pageLocalFiles } from './files/localFileRoutes.js';
@@ -832,8 +832,10 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     models: (harness) => ({ label: registered.get(harness)?.label ?? harness, list: services.detection.modelList(harness) }),
     permissionModes: (session) => registered.get(session.harness)?.settings.permissionModes,
     recordPermissionMode: (sessionId, permissionMode) => store.sessions.updateSession(sessionId, { permissionMode }),
-    restartPermissions: (sessionId, mode, consent, recheck) => modes.restart(sessionId, consent, recheck, () => {}, mode),
-    restart: (sessionId, launchId, to, consent, recheck) => modes.restart(sessionId, consent, recheck, () => flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null })),
+    restart: (sessionId, launchId, to, mode, consent, recheck) =>
+      modes.restart(sessionId, consent, recheck, () => {
+        if (to !== null) flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null });
+      }, mode ?? undefined),
     record: (sessionId, launchId, to) => {
       flow.send({ type: 'model-switched', sessionId, launchId, to, resolved: null });
     },
@@ -1051,6 +1053,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
           return launchOptions(current, playbook, 'task', harness, kind.settings).permissionMode || null;
         },
         artifactsDir: (cwd, workItemId) => artifactsDir(cwd, workItemId, settings().sessions.artifactsFolder),
+        conversationRevision: (sessionId) => store.conversations.conversationRevision(sessionId),
         now,
       }),
       operations: store.operations,
@@ -1065,8 +1068,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     pageResumeRoute({ session: (id) => store.sessions.session(id), resume: services.resumes.page, sessionsChanged: () => conversation.sessionsChanged() }),
     pageSessionStopRoute((workItemId, sessionId) => flow.send({ type: 'stop', workItemId, sessionId }).refused),
     interruptRoute((scope) => conversation.interrupt(scope), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
-    switchPermissionsRoute((scope, input) => conversation.switchPermissions(scope, input), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
-    switchModelRoute((scope, launch, to, consent) => conversation.switchModel(scope, launch, to, consent), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
+    applyChoiceRoute((scope, launch, choice, consent) => conversation.applyChoice(scope, launch, choice, consent), { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
     ...permissionAnswerRoutes(
       new PermissionAnswers({
         session: (id) => store.sessions.session(id),

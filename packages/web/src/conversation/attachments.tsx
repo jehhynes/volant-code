@@ -214,6 +214,14 @@ export function attachments(store: Store, requests: RequestDeps, connection: Pic
       for (const one of of(workItemId).filter((kept) => files.some((sent) => sent.id === kept.id))) release(one);
       put(workItemId, of(workItemId).filter((one) => !files.some((sent) => sent.id === one.id)));
     },
+    /** Gives back the files of a message the server did not send, before those attached since; their previews were released when it went. */
+    restore(workItemId: string, files: readonly Attached[]): void {
+      load(workItemId);
+
+      const back = files.filter((one) => !of(workItemId).some((kept) => kept.id === one.id)).map((one) => ({ ...one, abort: null, preview: null }));
+
+      if (back.length > 0) put(workItemId, [...back, ...of(workItemId)].slice(0, MAX_ATTACHMENTS));
+    },
   };
 }
 

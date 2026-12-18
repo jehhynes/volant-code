@@ -274,7 +274,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       if (isStructured(session)) {
         if (this.deps.structured === undefined) throw new Error('This session switches no model here.');
         await this.deps.structured.input.switchModel(session, to, guard, (applied, resolved) => this.deps.modelSwitched?.(session.id, session.launchId ?? null, applied, resolved));
-        return 'confirmed';
+        return;
       }
 
       if (to.model !== undefined || typeof to.effort !== 'string') throw new Error('A terminal session switches only its effort in place.');
@@ -282,7 +282,6 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
       if (why !== null) throw new Error(why);
       this.deps.modelSwitched?.(session.id, session.launchId ?? null, { effort: to.effort }, null);
-      return 'confirmed';
     },
   };
   supports(session: Session): boolean { return isHeld(session); }

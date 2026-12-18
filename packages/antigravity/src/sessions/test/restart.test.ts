@@ -15,7 +15,7 @@ const session = (patch: Partial<Session> = {}): Session => ({ id: 's1', harness:
 const screenOf = (name: string) => readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', `screen-${name}.txt`), 'utf8').trimEnd().split('\n').join('\r\n');
 const IDLE = screenOf('idle');
 
-const action = (patch: Partial<SwitchAction> = {}): SwitchAction => ({ sessionId: 's1', to: 'terminal', launchId: 'L1', nextLaunchId: 'L2', endsBackgroundWork: false, interruptsTurn: false, ...patch });
+const action = (patch: Partial<SwitchAction> = {}): SwitchAction => ({ sessionId: 's1', to: 'terminal', launchId: 'L1', nextLaunchId: 'L2', endsBackgroundWork: false, ...patch });
 
 /** A restart over a fake holder whose kill ends the launch and whose resume runs the next one; the stored session takes each step's record. */
 function restart(options: { observed?: Observed | null; typedAt?: number | null; screen?: { data: string; cols: number; rows: number; keyAt: number | null } | null; killKeeps?: boolean; resume?: { launchId: string; unconfirmed?: string } | { error: string }; entries?: SessionEntry[]; listFails?: boolean } = {}) {
@@ -81,7 +81,6 @@ describe('AgyRestart', () => {
 
     expect((await run({ observed: { state: 'waiting', detail: 'permission-prompt' } })).result).toEqual({ error: expect.stringContaining('prompt') });
     expect((await run({ observed: { state: 'running', detail: null } })).result).toEqual({ error: 'A turn runs.' });
-    expect((await run({ observed: { state: 'running', detail: null } }, { interruptsTurn: true })).result).toBeNull();
     expect((await run({ observed: { state: 'running', detail: '1 background task' } })).result).toEqual({ error: '1 background task; switching ends it.', background: true });
     expect((await run({ observed: { state: 'running', detail: '1 background task' } }, { endsBackgroundWork: true })).result).toBeNull();
     expect((await run({ typedAt: 90_000 })).result).toEqual({ error: expect.stringContaining('typed') });

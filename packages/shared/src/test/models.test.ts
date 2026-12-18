@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { modelName, modelPreferenceSchema, modelRefOf, modelRefSchema, switchRequestSchema } from '../models.js';
+import { modelName, modelPreferenceSchema, modelRefOf, modelRefSchema } from '../models.js';
 
 describe('modelName', () => {
   it.each([
@@ -28,7 +28,6 @@ describe('model references', () => {
 
   it('refuses "default" on the wire, as only an older page sends it', () => {
     expect(modelRefSchema.parse('default')).toEqual({ error: 'Expected a model: {id} or {follow}.' });
-    expect('error' in switchRequestSchema.parse({ model: 'default' })).toBe(true);
     expect(modelRefSchema.parse({ id: 'opus' })).toEqual({ value: { id: 'opus' } });
   });
 

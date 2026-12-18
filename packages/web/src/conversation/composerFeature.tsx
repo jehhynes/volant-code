@@ -6,6 +6,7 @@
 // (composerList.ts), the context meter's menu (contextMenu.ts), and the drafts of other kinds than the reply (kindDrafts.ts), such as New session
 // in this work item…'s (newSessionDraft.ts) and a not-started work item's start (startDraft.tsx), each kind deciding the note, the chips, the
 // box's name, the button and the send while it shows.
+import type { SessionChoice } from '@volant/shared/models';
 import { createRef } from 'preact';
 import type { VNode } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
@@ -13,6 +14,7 @@ import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { MAX_SESSION_FILE_BYTES, MAX_SESSION_FILES } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, SessionFile } from '@volant/shared/routes/newSessionRoutes';
 import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
+import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
 import { Confirm } from '../dialogs/confirm.js';
@@ -36,6 +38,7 @@ import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
 import { modelChip } from './modelChip.js';
+import type { ChoiceOutcome, ChoiceSend } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
 import { kindDrafts } from './kindDrafts.js';
@@ -207,12 +210,21 @@ export function composerFeature(
    * Sends a work item's message to the session shown (`MessageSends.send`), showing it in the conversation from now until the server shows its
    * own; one not sent goes from there at once.
    */
-  const sendShown = async (from: string | null, current: { id: string; launch: string | null }, text: string, command: boolean, dictated: boolean): Promise<SendOutcome> => {
+  const sendShown = async (
+    from: string | null,
+    current: { id: string; launch: string | null },
+    text: string,
+    command: boolean,
+    dictated: boolean,
+    choice: SessionChoice | null = null,
+    consent: Restart = {},
+    opId?: string,
+  ): Promise<SendOutcome> => {
     const shown: ComposerSent = { ...sentMessage(session.items(), { sessionId: current.id, workItemId: session.scope()?.workItemId ?? null, text, origin: dictated ? 'voice' : 'typed', at: Date.now() }), from };
 
     set({ pending: [...slice.get().pending, shown] });
 
-    const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, text, command, dictated);
+    const answer = await sends.send(from, () => session.scope()?.scopeGen ?? -1, { sessionId: current.id, launch: current.launch }, text, command, dictated, choice, consent, opId);
 
     set({ pending: slice.get().pending.flatMap((one) => (one.id !== shown.id ? [one] : 'taken' in answer ? [{ ...one, messageId: answer.taken }] : [])) });
     settlePending();
@@ -306,7 +318,7 @@ export function composerFeature(
   const replies = (): boolean => talks() && other() === null;
   const list = composerList(store, server, session, connection, selection, editing);
   const meter = contextMenu(store, server, session, connection, meterHost, signal);
-  const models = modelChip(store, server, session, connection, selection, keyOf, harnesses);
+  const models = modelChip(store, server, session, connection, selection, keyOf, harnesses, sends.opIdOf);
   /** The `@` picker and the `/` list follow the text before the caret. */
   const follow = (): Promise<void> => list.follow(text(), box.current?.selectionStart ?? text().length, other() !== null);
   // Dictation into the box with the browser's speech recognition; while it is on, the composer shows on every tab, so you see that it is on.
@@ -435,10 +447,11 @@ export function composerFeature(
     ? !kinds.frozen()
     : shown() !== null && connection.key() !== null && session.scope() !== null && session.session()?.conversation === 'full' && other() === null);
   // Dictated words that may still change go with the text, as they are when Send is pressed.
-  // A choice held in the model chip goes with an empty box too, from a session that takes no message, as an ended one handing off.
+  // A handoff or restart waiting in the model chip goes with an empty box too, from a session that takes no message, as an ended one handing off.
   const canSend = (): boolean =>
     connection.connected() &&
     !slice.get().sending &&
+    (other() !== null || (!models.busy() && models.ahead()?.blocked !== true)) &&
     (other() !== null
       ? (!takesDraftFiles() || draftFiles.every(({ encoded }) => encoded !== null)) && kinds.ready(joinWords(text(), slice.get().live), takesDraftFiles() ? draftFiles.length : 0)
       : !shownFiles().some((one) => one.path === null) &&
@@ -710,8 +723,88 @@ export function composerFeature(
     }
   };
   /**
+   * Gives a refused Send with a choice's message back to its box, with why; dictated words sent alone, given back to an empty box, are then the
+   * box's, which a Send of them again empties.
+   */
+  const giveOpBack = (op: ChoiceSend, error: string): void => {
+    const empty = op.from !== null && (op.from === shown() && other() === null ? text() : draftOf(op.from)).trim() === '';
+
+    giveBack(op.from, op.typed, error, op.dictated);
+    if (empty) models.returned(op);
+  };
+  /**
+   * Sends the model chip's operation (`ChoiceSend`) as it was planned: a message with its choice and consent, or a restart or handoff. Taken,
+   * its box empties if it still holds what went; refused, the chip says why and Retry sends it again; with no answer, the chip keeps it for
+   * Send or Retry to send again as itself.
+   */
+  const sendChoice = async (op: ChoiceSend): Promise<void> => {
+    models.begin(op);
+    sendingFrom = op.kind === 'message' ? op.from : null;
+    set({ sending: true });
+
+    let outcome: ChoiceOutcome | { taken: string };
+
+    if (op.kind === 'message') {
+      const answer = await sendShown(op.from, { id: op.sessionId, launch: op.launch }, op.text, op.command, op.dictated, op.choice, op.consent, op.opId);
+
+      outcome = 'taken' in answer || 'refused' in answer ? answer : answer.lost ? { lost: answer.failed } : { refused: answer.failed };
+    } else {
+      outcome = await models.perform(op);
+    }
+
+    sendingFrom = null;
+    set({ sending: false });
+    models.settle(op, outcome);
+
+    if ('taken' in outcome || 'done' in outcome) {
+      sentAs(op);
+
+      if ('taken' in outcome && op.from === shown()) {
+        confirmSent();
+      }
+    } else if ('refused' in outcome && (op.owns === 'words' || op.from !== shown())) {
+      // The chip shows why for the session shown, whose box still holds what went; dictated words sent alone, or a box left meanwhile, get their
+      // text back with why.
+      giveOpBack(op, outcome.refused);
+    }
+
+    const held = slice.get().held;
+
+    set({ held: [] });
+
+    for (const one of held) {
+      giveBack(one.workItemId, one.text, one.error, one.dictated);
+    }
+
+    editing.changed(text());
+    draw();
+  };
+  /** A Send with a choice went: its box empties where it still holds what went, and the files it carried go; dictated words sent alone leave the box as it is. */
+  const sentAs = (op: ChoiceSend): void => {
+    if (op.from === null || op.owns === 'words') {
+      return;
+    }
+
+    const boxed = op.from === shown() && other() === null;
+
+    keepDictated(op.from, false);
+
+    if (boxed ? text() === op.typed : draftOf(op.from) === op.typed) {
+      if (boxed) {
+        set({ text: '' });
+        editing.changed('');
+        showError(null);
+      }
+
+      keepDraft(op.from, '');
+    }
+
+    files.sent(op.from, op.attached);
+    keep();
+  };
+  /**
    * Whether the box is empty and goes only from its button: a draft of another kind's that says so, as the list header's New session's, or
-   * the reply's while the model chip holds a choice Send does.
+   * the reply's while the model chip holds a handoff or restart Send does.
    */
   const buttonOnly = (): boolean =>
     joinWords(text(), slice.get().live).trim() === '' &&
@@ -745,6 +838,20 @@ export function composerFeature(
     const current = session.session();
 
     if (!canSend() || session.scope() === null || current === null || (!button && buttonOnly())) {
+      return;
+    }
+
+    // A Send with a choice that did not settle goes again, never as the box stands now.
+    const again = models.again();
+
+    if (again !== null) {
+      if ('error' in again) {
+        showError(again.error);
+        draw();
+      } else {
+        await sendChoice(again);
+      }
+
       return;
     }
 
@@ -783,37 +890,26 @@ export function composerFeature(
 
       keep();
     };
-    let target = current;
+    // A change waiting in the model chip goes with what Send takes as one operation (`ModelChip.plan`); one it cannot go with says why, the box
+    // and the choice kept.
+    const plan = models.plan({ from, text: message, typed, attached, command, dictated, owns: 'box' });
 
-    // A choice held in the model chip goes first: a handoff takes the message as its note; a restart then sends it to the session resumed.
-    if (models.ahead()?.performs === true) {
-      set({ sending: true });
-
-      const held = await models.sendHeld(message.trim());
-
-      if (held === null || 'error' in held || 'handedOff' in held || message.trim() === '') {
-        set({ sending: false });
-
-        if (held !== null && 'error' in held) {
-          if (from === shown()) showError(held.error);
-          else giveBack(from, '', held.error);
-        } else if (message.trim() !== '') {
-          went();
-        }
-
-        editing.changed(text());
+    if (plan !== null) {
+      if ('error' in plan) {
+        if (from === shown()) showError(plan.error);
         draw();
-        return;
+      } else {
+        await sendChoice(plan);
       }
 
-      target = held.restarted;
+      return;
     }
 
     // The conversation follows the composer's sends to its end.
     sendingFrom = from;
     set({ sending: true });
 
-    const answer = await sendShown(from, target, message, command, dictated);
+    const answer = await sendShown(from, current, message, command, dictated);
 
     sendingFrom = null;
     set({ sending: false });
@@ -1257,6 +1353,9 @@ export function composerFeature(
   // on each change of its state, its list's, its meter's, its files' and the questions chip's.
   session.subscribe((next, before) => (next.scope !== before.scope || next.session !== before.session) && followShown());
   session.subscribe((next, before) => next.items !== before.items && settlePending());
+  // A message that carried the chip's change settles once it leaves the session's queue.
+  session.subscribe((next, before) => next.items !== before.items && models.follow());
+  models.retrying(() => void submit(true));
   for (const one of [connection, kinds]) one.subscribe(() => followShown());
   // The selected row's changes decide whether the work item shown waits for Start.
   if (starting !== undefined) signal.addEventListener('abort', starting.subscribe(() => followShown()));
@@ -1427,6 +1526,15 @@ export function composerFeature(
         return;
       }
 
+      // Words with a change waiting in the model chip go with it, as Send sends them.
+      const plan = models.plan({ from: workItemId, text: words, typed: words, attached: [], command: false, dictated: true, owns: 'words' });
+
+      if (plan !== null) {
+        if ('error' in plan) giveBack(workItemId, words, plan.error, true);
+        else await sendChoice(plan);
+        return;
+      }
+
       const answer = await sendShown(workItemId, current, words, false, true);
 
       if ('taken' in answer) {
@@ -1443,6 +1551,16 @@ export function composerFeature(
      */
     notSent(message: MessageView, error: string, back: boolean, item?: string): void {
       settlePending((one) => one.messageId === message.id);
+
+      // A message that carried the model chip's change gives back what its box held, files too; the chip says why, the change still waiting.
+      const op = models.unsent(message.id, error);
+
+      if (op !== null) {
+        sends.notSent(message, error, true);
+        if (op.from !== null) files.restore(op.from, op.attached);
+        giveOpBack(op, error);
+        return;
+      }
 
       if (sends.notSent(message, error, back)) {
         giveBack(item ?? (message.workItemId === null ? null : keyOf(message.workItemId)), message.text, error, message.origin === 'voice');

@@ -158,9 +158,10 @@ describe('switchTarget', () => {
   const switchList = { models: [...list.models, model('mid-1', { isDefault: true, defaultEffort: 'high', speeds: ['standard', 'fast'], defaultSpeed: 'fast' })] };
   const running = { model: 'big-1', effort: 'high', speed: null };
 
-  it('refuses a field the session cannot switch, and a switch of nothing', () => {
+  it('refuses a field the session cannot switch only where it differs from what runs, and switches nothing for an empty ask', () => {
     expect(switchTarget({ speed: 'fast' }, running, { ...all, speed: false }, switchList, 'Acme')).toEqual({ error: 'Acme cannot switch speed in this session.' });
-    expect(switchTarget({}, running, all, switchList, 'Acme')).toEqual({ error: 'Nothing to switch.' });
+    expect(switchTarget({ model: { id: 'big-1' }, effort: 'high', speed: null }, running, { model: false, effort: true, speed: false }, switchList, 'Acme')).toEqual({});
+    expect(switchTarget({}, running, all, switchList, 'Acme')).toEqual({});
   });
 
   it('switches a followed family to its newest listed ID, and refuses a family the list lacks', () => {
@@ -182,7 +183,7 @@ describe('switchTarget', () => {
   });
 
   it('changes nothing for a pick of what runs, under any ref', () => {
-    expect(switchTarget({ model: { id: running.model! }, ...(running.effort === null ? {} : { effort: running.effort }) }, running, all, switchList, 'Acme')).toEqual({ error: 'Nothing to switch.' });
+    expect(switchTarget({ model: { id: running.model! }, ...(running.effort === null ? {} : { effort: running.effort }) }, running, all, switchList, 'Acme')).toEqual({});
   });
 
   it("gives a model switched to from one with no effort its listed effort and speed, as from Haiku to Opus", () => {

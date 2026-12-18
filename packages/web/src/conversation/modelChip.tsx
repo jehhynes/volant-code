@@ -1,63 +1,113 @@
 // The session's model chip in the composer's toolbar: the Model and harness selector over every harness the page lists, with the permission
-// modes of the harness its rail shows. A pick the session takes live applies at once (`switch-model`, `switch-permissions`); a switch its
-// harness keeps for the next message waits there, Undo taking it back; an ended session's pick is recorded for its resume. A pick in another
-// harness (a handoff), and one the session takes only by stopping and resuming, waits in the chip, tinted, until Send does it: the composer's
-// line above the box says what Send will do, with Undo (operator decision 2026-12-18). Its lists come from `HARNESS_LIST`, read once for each
-// connection that shows a session with a model, and another harness's fit and starting permission mode from `handoff-preview` once the list
-// shows it. The `modelChip` slice holds the lists read, the request on its way, the last refusal, the preview and the held choice; only this
-// module writes it.
+// modes of the harness its rail shows. A pick only chooses: the choice waits in the chip, tinted, until Send does it (operator decision
+// 2026-12-18), and the composer's line above the box says what Send will do, with Undo. A change the session takes in place goes with the next
+// message, as one Send operation (`SEND`'s `choice`); one it takes only by restarting goes with Send also from an empty box (`APPLY_CHOICE`);
+// one in another harness is a handoff, the message its note. Its lists come from `HARNESS_LIST`, read once for each connection that shows a
+// session with a model and again each time the list opens, and another harness's fit, starting permission mode and the sessions a handoff stops
+// from `handoff-preview`. The `modelChip` slice holds the lists read, the Send operation until it settles, the last refusal, the preview and the
+// waiting choice; only this module writes it.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import type { BackgroundCounts, SessionView } from '@volant/shared/routes/sessionRoutes';
-import type { ModelPreference, ModelRef, SwitchFields, SwitchRequest } from '@volant/shared/models';
+import type { ModelPreference, ModelRef, SessionChoice, ShownModel, SwitchFields, SwitchRequest } from '@volant/shared/models';
+import { inTurn, TURN_LOCK } from '@volant/domain/harnesses/models';
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
-import type { HandoffPreview } from '@volant/shared/routes/handoffRoutes';
+import type { Handoff, HandoffPreview, HandoffStop } from '@volant/shared/routes/handoffRoutes';
 import { HARNESS_LIST, ITEM_SESSION_STOP_MS } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, HarnessList } from '@volant/shared/routes/newSessionRoutes';
-import { SWITCH_MODEL, SWITCH_PERMISSIONS } from '@volant/shared/routes/sessionInputRoutes';
+import { APPLY_CHOICE } from '@volant/shared/routes/sessionInputRoutes';
 import type { Restart } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { transient } from '../connection/request.js';
+import type { Answer } from '../connection/request.js';
+import { REFUSAL } from '@volant/shared/routes/route';
 import type { PageKey } from '../connection/environment.js';
 import type { ModelPicker, PermissionSection } from '../models/modelPicker.js';
 import { choiceText, effortLabel, modelOf, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
+import type { Attached } from './attachments.js';
 import type { Store } from '../shell/store.js';
 import type { ComposerServer } from './composerServer.js';
 import { SEND_RETRY_MS } from './messageSends.js';
 import { permissionLabel, sessionPermission, targetPermission } from './permissionMode.js';
 import type { SessionSlice } from './sessionSlice.js';
 
-/** A choice held in the chip for the session shown until Send does it. */
-interface Held {
+export { TURN_LOCK };
+
+/**
+ * The choice waiting in the chip for the session shown until Send does it: one harness's model, effort, speed and permission mode, the
+ * harness the operator last picked in. Nothing waits where it equals what runs.
+ */
+interface Waiting {
   readonly sessionId: string;
-  /** A pick in another harness, which Send hands off to, or in the session's own whose switch restarts it; null for none. */
-  readonly next: Readonly<ModelPreference> | null;
-  /** The listed model ID of a pick in another harness, which the handoff names. */
+  readonly launch: string | null;
+  readonly harness: string;
+  /** The model, effort and speed in `harness`, as the list shows them. */
+  readonly next: Readonly<ModelPreference>;
+  /** The listed model ID in another harness, which the handoff names; null in the session's own. */
   readonly model: string | null;
-  /** A permission mode of the session's own harness that it takes only by restarting; null for none. */
+  /** The permission mode picked in `harness`; null for the one that runs, or the one a handoff there starts in. */
   readonly mode: string | null;
-  /** The permission mode picked for each other harness, which a handoff there starts in. */
-  readonly modes: Readonly<Record<string, string>>;
+}
+
+/**
+ * A Send with the waiting choice, kept whole as it went until it settles, so one whose answer was lost goes again as itself, never as a new
+ * operation built from the box or the session as they stand.
+ */
+export interface ChoiceSend {
+  readonly sessionId: string;
+  readonly launch: string | null;
+  /** Types the message with the choice; restarts the session on it from an empty box; or hands off, the message its note. */
+  readonly kind: 'message' | 'restart' | 'handoff';
+  /** The choice in the session's own harness, as `SEND` or `APPLY_CHOICE` sends it; null for a handoff. */
+  readonly choice: Readonly<SessionChoice> | null;
+  /** What the composer's line said the stop ends, which the server needs agreed. */
+  readonly consent: Readonly<Restart>;
+  /** A handoff's request but its scope generation; null for a message or restart. */
+  readonly handoff: Readonly<Omit<Handoff, 'scopeGen'>> | null;
+  /** The operation ID `SEND`, `APPLY_CHOICE` or `HANDOFF` takes, made as Send plans it and the same for each try of it. */
+  readonly opId: string;
+  /** The work item whose box it went from. */
+  readonly from: string | null;
+  /** The message as sent, its files' mentions after the text; the box's text; and its files, which a refusal gives back. */
+  readonly text: string;
+  readonly typed: string;
+  readonly attached: readonly Attached[];
+  readonly command: boolean;
+  readonly dictated: boolean;
+  /** `box`: the composer's box went; `words`: dictated words sent alone on a hold's release, which never were in the box. */
+  readonly owns: 'box' | 'words';
+}
+
+/** What a Send with a choice came to: done, refused for good, or no answer, when it goes again as itself. */
+export type ChoiceOutcome = { readonly done: true } | { readonly refused: string } | { readonly lost: string };
+
+/**
+ * A Send with a choice until it settles: on its way, its message open in the session's queue, with no answer (`lost`), or refused, which Retry
+ * sends again.
+ */
+interface Operation {
+  readonly send: ChoiceSend;
+  readonly state: 'sending' | 'open' | 'lost' | 'refused';
+  readonly messageId: string | null;
+  readonly error: string | null;
 }
 
 export interface ModelChipState {
-  /** The harness lists read for a connection's page key; null before the first read and while one is on its way. */
+  /** The harness lists read for a connection's page key; null before the first read; `answer` null while one is on its way. */
   readonly lists: { readonly key: PageKey | null; readonly answer: Listed | null } | null;
-  /** The session whose switch, restart or handoff is on its way, with the pick it sends; null for Undo and for Send's. */
-  readonly busy: { readonly sessionId: string; readonly to: Readonly<ModelPreference> | null } | null;
-  /** The session whose permission change is on its way. */
-  readonly modeBusy: string | null;
-  /** The last refusal, kept for its session and launch, with what Retry sends again. */
-  readonly refused: { readonly sessionId: string; readonly launch: string | null; readonly error: string; readonly retry: (() => void) | null } | null;
-  /** The handoff preview asked for a session: its answer, or why none came; neither while it is on its way. */
-  readonly preview: { readonly sessionId: string; readonly answer: HandoffPreview | null; readonly error: string | null } | null;
-  readonly held: Held | null;
+  /** Each session's Send with a choice that has not settled. */
+  readonly ops: Readonly<Record<string, Operation>>;
+  /** The handoff preview asked for a session at `read` (what the page showed of it): its answer, or why none came; neither while it is on its way. */
+  readonly preview: { readonly sessionId: string; readonly read: string; readonly answer: HandoffPreview | null; readonly error: string | null } | null;
+  readonly waiting: Waiting | null;
 }
 
-/** What the chip keeps of the harness lists: the harnesses' marks, their model lists, their statuses and warnings. */
+/** What the chip keeps of the harness lists: the harnesses' marks, their model lists and defaults, their statuses and warnings. */
 interface Listed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
+  readonly defaults: Readonly<NonNullable<HarnessList['defaults']>>;
   readonly statuses: Readonly<NonNullable<HarnessList['statuses']>>;
   readonly warnings: Readonly<NonNullable<HarnessList['warnings']>>;
   /** Whether the selector offers the effort levels above High (`ui.extremeEffort`). */
@@ -66,54 +116,69 @@ interface Listed {
 
 type Shown = NonNullable<ReturnType<SessionSlice['session']>>;
 
-/** The composer's line above the box while Send will do more than send: its codicon, its words, Send's name and Undo. */
+/** The composer's line above the box while a choice waits for Send: its codicon, its words, Send's name and Undo. */
 export interface Ahead {
   readonly icon: string;
   readonly text: ComponentChildren;
-  /** Whether Send does the held choice, so an empty box sends too; false for a switch the harness keeps, which goes with a message. */
+  /** Whether Send does the choice from an empty box too: a handoff, a restart, or a Send that goes again; false for one that goes with the next message. */
   readonly performs: boolean;
+  /** Whether Send cannot go yet, as a handoff before its preview answered, which the line says. */
+  readonly blocked: boolean;
   /** Send's name with a message in the box, and with none; null keeps Send's own. */
   readonly label: string | null;
   readonly empty: string | null;
   undo(): void;
 }
 
-/** What Send did with the held choice: handed off, or restarted the session, which then takes the message; else why not. */
-export type HeldSent = { readonly handedOff: true } | { readonly restarted: Shown } | { readonly error: string };
+/** What the box holds as Send takes it, which a Send with a choice keeps. */
+export interface Boxed {
+  readonly from: string | null;
+  readonly text: string;
+  readonly typed: string;
+  readonly attached: readonly Attached[];
+  readonly command: boolean;
+  readonly dictated: boolean;
+  readonly owns: 'box' | 'words';
+}
 
-/** Why the chip takes no pick while a turn runs: model, effort and permission changes never reach a running turn (operator decision 2026-12-18). */
-export const TURN_LOCK = 'These settings can change once this turn ends. Stop the turn to change them now.';
+/**
+ * Whether a failed answer leaves the operation unsettled: no answer, or a refusal for a page key or scope generation the page has not caught up
+ * with, which the server gives before it reads the operation ID (`MessageSends`'s rule).
+ */
+const lostAnswer = (answer: Answer): boolean => transient(answer.failure) || (answer.status === 409 && answer.body['code'] === REFUSAL.scopeChanged);
 
-/** Whether the session is in a turn: starting, running other than with only background work left, or waiting on the operator mid-turn. */
-const turnRuns = (shown: Shown): boolean => shown.state === 'starting' || shown.state === 'waiting' || (shown.state === 'running' && shown.background === null);
+/** Whether the session is in a turn, which no choice reaches (`inTurn`, the server's rule). */
+const turnRuns = (shown: Shown): boolean => inTurn(shown.state, shown.background !== null);
 
 /** The chip's text for a session whose model its harness has not reported. */
 const NOT_REPORTED = 'Model not reported yet';
+/** Why a slash command does not go while a change waits in the chip: it cannot carry it, and the turn it starts would drop it. */
+export const COMMAND_WAITS = 'A slash command cannot carry the change waiting in the model chip. Send a message with it, or Undo it, first.';
+/** Why picks wait while a Send with a choice is on its way, or got no answer. */
+const ON_ITS_WAY = 'Your change is on its way with Send.';
+const NO_ANSWER = 'Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.';
+/** The line while a refused handoff waits for its preview to be read again. */
+const REREADING = 'Reading the conversation again for the handoff…';
 
-/** Why Send stopped after a restart: the session did not run again within {@link SEND_RETRY_MS}. */
-export const NOT_BACK = 'The session restarted but has not run again yet. Your message is still in the box; send it once it runs.';
-
-const EMPTY: ModelChipState = { lists: null, busy: null, modeBusy: null, refused: null, preview: null, held: null };
-
-const sameRef = (a: ModelRef | undefined, b: ModelRef | undefined): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const EMPTY: ModelChipState = { lists: null, ops: {}, preview: null, waiting: null };
 
 /** The model a session runs: its ID, so a newer list never renames it, else the reference it recorded; none where an older build's session names none. */
 const runningRef = (view: NonNullable<SessionView['model']>): ModelRef | undefined => (view.model === null ? (view.requested ?? undefined) : { id: view.model });
 
-/** The selector's value for what the session runs, with a switch that waits over it: a null effort or speed is none, so absent. */
+/** The selector's value for what the session runs: a null effort or speed is none, so absent. */
 export function chipValue(view: NonNullable<SessionView['model']>, harness: string): ModelPreference {
-  const pending = view.pending ?? {};
-  const model = pending.model ?? runningRef(view);
-  const effort = pending.effort !== undefined ? pending.effort : view.effort;
-  const speed = pending.speed !== undefined ? pending.speed : view.speed;
+  const model = runningRef(view);
 
-  return { harness, ...(model === undefined ? {} : { model }), ...(effort === null ? {} : { effort }), ...(speed === null ? {} : { speed }) };
+  return { harness, ...(model === undefined ? {} : { model }), ...(view.effort === null ? {} : { effort: view.effort }), ...(view.speed === null ? {} : { speed: view.speed }) };
 }
 
-/** What a pick changes from `value`: each field that differs, a cleared effort or speed as null (the model's listed one). */
-export function switchOf(value: ModelPreference, next: ModelPreference): SwitchRequest | null {
+/** The ID a reference names in `models`, as a family resolves to its newest; the reference itself where the list names none. */
+const idOf = (ref: ModelRef | undefined, models: readonly ShownModel[]): string | null => (ref === undefined ? null : (modelOf(ref, models)?.id ?? ('id' in ref ? ref.id : JSON.stringify(ref))));
+
+/** What a pick changes from `value`: each field that differs, a model by the ID it resolves to in `models`, a cleared effort or speed as null. */
+export function switchOf(value: ModelPreference, next: ModelPreference, models: readonly ShownModel[] = []): SwitchRequest | null {
   const to: SwitchRequest = {
-    ...(next.model === undefined || sameRef(next.model, value.model) ? {} : { model: next.model }),
+    ...(next.model === undefined || idOf(next.model, models) === idOf(value.model, models) ? {} : { model: next.model }),
     ...(next.effort === value.effort ? {} : { effort: next.effort ?? null }),
     ...(next.speed === value.speed ? {} : { speed: next.speed ?? null }),
   };
@@ -136,7 +201,7 @@ function endsWork(shown: Shown): string {
   return shown.state !== 'ended' && shown.background !== null ? ` This ends its background work (${workWords(shown.background)}).` : '';
 }
 
-/** A permission mode as the line names it, such as "Plan permissions" or "Bypass permissions". */
+/** A permission mode as the line names it, such as "Auto permissions" or "Bypass permissions". */
 function modeWords(mode: string): string {
   const label = permissionLabel(mode);
 
@@ -151,81 +216,208 @@ function workWords(counts: BackgroundCounts): string {
   return parts.length === 0 ? 'background tasks' : parts.join(', ');
 }
 
-/** Adds the `modelChip` slice to the store. It reads the session shown, its scope and the page key. */
+/** The other sessions a handoff stops, as the line names them, each with the background work it ends: "fix-tests (1 shell), lint". */
+function stopWords(stops: readonly HandoffStop[]): string {
+  return stops.map((one) => (one.background === null ? one.name : `${one.name} (${workWords(one.background)})`)).join(', ');
+}
+
+/** What the page shows of the session, as a key that changes with each message, reply, state or mode, so a preview read before it is read again. */
+function readOf(shown: Shown, items: ReturnType<SessionSlice['items']>): string {
+  const last = items.at(-1);
+
+  return JSON.stringify([shown.launch, shown.state, shown.background, shown.permissionMode?.current ?? null, items.length, last?.id ?? null, last?.type === 'message' ? last.delivery : null]);
+}
+
+/** Adds the `modelChip` slice to the store. It reads the session shown, its scope, its conversation and the page key. */
 export function modelChip(
   store: Store,
   server: Pick<ComposerServer, 'callRoute' | 'callRetrying' | 'newOp'>,
-  session: Pick<SessionSlice, 'scope' | 'session'>,
+  session: Pick<SessionSlice, 'scope' | 'session' | 'items'>,
   connection: Pick<ConnectionSlice, 'connected' | 'key'>,
   selection: Pick<SelectionSlice, 'choice' | 'latest' | 'followCurrent' | 'wanted'>,
   keyOf: (workItemId: number) => string,
   registered: () => readonly HarnessDescriptor[] = () => [],
-  wait: { setTimeout(run: () => void, ms: number): unknown; clearTimeout(timer: unknown): void } = { setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) },
+  /** A message's operation ID: the one kept for the same send whose answer was lost, else a new one (`MessageSends.opIdOf`). */
+  messageOp: (from: string | null, target: { sessionId: string; launch: string | null }, text: string, command: boolean, choice: SessionChoice, consent: Restart) => string = () => server.newOp(),
 ) {
   const slice = store.own<'modelChip', ModelChipState>('modelChip', EMPTY);
   const set = (change: Partial<ModelChipState>): void => slice.set({ ...slice.get(), ...change });
   const failed = (answer: { failed: { body: Record<string, unknown> } }, otherwise: string): string => String(answer.failed.body['error'] ?? otherwise);
-  /** Restarts waiting to see the session run on a new launch, checked at each follow. */
-  let relaunches: Array<() => void> = [];
-  /** The choice held for the session shown; null for none, or one held for another session. */
-  const heldFor = (shown: Shown | null): Held | null => {
-    const held = slice.get().held;
+  /** Each preview and list read asked, so an answer to one asked before another, or before a reset, is dropped. */
+  let previews = 0;
+  let reads = 0;
+  /** What Retry on the chip does: the composer's Send of the operation that did not settle. */
+  let retry: () => void = () => {};
+  /** The choice waiting for the session shown; null for none, or one for another session or launch. */
+  const waitingFor = (shown: Shown | null): Waiting | null => {
+    const waiting = slice.get().waiting;
 
-    return held !== null && shown !== null && held.sessionId === shown.id ? held : null;
+    return waiting !== null && shown !== null && waiting.sessionId === shown.id && waiting.launch === shown.launch ? waiting : null;
   };
-  /** Changes the choice held for the session shown; a choice that holds nothing is dropped. */
-  const hold = (shown: Shown, change: Partial<Omit<Held, 'sessionId'>>): void => {
-    const held = { sessionId: shown.id, next: null, model: null, mode: null, modes: {}, ...heldFor(shown), ...change };
+  /** The Send with a choice of the session shown that has not settled; null with none. */
+  const opFor = (shown: Shown): Operation | null => slice.get().ops[shown.id] ?? null;
+  /** Sets or, with null, drops a session's operation. */
+  const putOp = (sessionId: string, op: Operation | null): void => {
+    const { [sessionId]: _old, ...rest } = slice.get().ops;
 
-    set({ held: held.next === null && held.mode === null && Object.keys(held.modes).length === 0 ? null : held });
+    set({ ops: op === null ? rest : { ...rest, [sessionId]: op } });
   };
-  /** Runs `request` for the session shown, one at a time, keeping its refusal with `retry`, which runs it again; `to` is the pick it sends. */
-  const run = async (request: (shown: Shown) => Promise<string | null>, retry: (() => void) | null, to: ModelPreference | null): Promise<void> => {
-    const shown = session.session();
+  /**
+   * The operation of the session shown that Send, Retry and the composer's line send again, one rule for each: one with no answer or refused,
+   * while no turn runs and the page is connected; null otherwise.
+   */
+  const recovery = (shown: Shown): Operation | null => {
+    const op = opFor(shown);
 
-    if (shown === null || slice.get().busy !== null || !connection.connected()) return;
-
-    set({ busy: { sessionId: shown.id, to }, refused: null });
-
-    const error = await request(shown);
-
-    set({ busy: null, refused: error === null ? null : { sessionId: shown.id, launch: shown.launch, error, retry } });
+    return op !== null && (op.state === 'lost' || op.state === 'refused') && !turnRuns(shown) && connection.connected() ? op : null;
   };
-  /** Switches the model, effort or speed within the session to `next`; `to` null drops a switch kept for the next message. */
-  const send = (to: SwitchRequest | null, next: ModelPreference | null = null): Promise<void> =>
-    run(
-      async (shown) => {
-        const answer = await server.callRoute(SWITCH_MODEL, { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, to });
+  /** Settles an open operation by what the session shows of its message: delivered or uncertain, it is done; given back, refused. */
+  const reconcile = (shown: Shown | null): void => {
+    const op = shown === null ? null : opFor(shown);
 
-        return 'value' in answer ? null : failed(answer, 'The session did not switch.');
-      },
-      () => void send(to, next),
-      next,
-    );
-  /** Changes the session's permission mode in place; a refusal shows on the chip. */
-  const changeMode = async (shown: Shown, mode: string): Promise<void> => {
-    const scope = session.scope();
+    if (shown === null || op?.state !== 'open') return;
 
-    if (scope === null || !connection.connected() || slice.get().modeBusy !== null) return;
+    const message = session.items().find((one) => one.type === 'message' && one.id === op.messageId);
 
-    set({ modeBusy: shown.id, refused: null });
-
-    const answer = await server.callRoute(SWITCH_PERMISSIONS, { scopeGen: scope.scopeGen, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, mode });
-    const error = 'value' in answer ? null : failed(answer, 'The session did not confirm the permission change.');
-
-    set({ modeBusy: null, refused: error === null ? null : { sessionId: shown.id, launch: shown.launch, error, retry: () => void changeMode(shown, mode) } });
+    if (message?.type !== 'message' || message.delivery === 'open') return;
+    if (message.delivery === 'not-sent' || message.delivery === 'refused') putOp(shown.id, { ...op, state: 'refused', error: message.error ?? 'Your message was not sent.' });
+    else putOp(shown.id, null);
   };
-  /** Asks the handoff preview for the session shown, once per session, for the fit of each model of another harness. */
+  /**
+   * The fields of `choice` the session still does not run, as a Retry after a refusal sends them: what a step applied before a later one failed
+   * stays applied.
+   */
+  const remaining = (shown: Shown, choice: Readonly<SessionChoice>): SessionChoice => {
+    const runs = runsOf(shown);
+    const models = ownModels(shown);
+
+    return {
+      ...(choice.model === undefined || (runs !== null && idOf(choice.model, models) === idOf(runs.model, models)) ? {} : { model: choice.model }),
+      ...(choice.effort === undefined || (choice.effort ?? undefined) === runs?.effort ? {} : { effort: choice.effort }),
+      ...(choice.speed === undefined || (choice.speed ?? undefined) === runs?.speed ? {} : { speed: choice.speed }),
+      ...(choice.permissionMode === undefined || choice.permissionMode === (shown.permissionMode?.current ?? null) ? {} : { permissionMode: choice.permissionMode }),
+    };
+  };
+  /** The harness lists read for the page key shown; null before they are. */
+  const listed = (): Listed | null => {
+    const lists = slice.get().lists;
+
+    return lists !== null && lists.key === connection.key() ? lists.answer : null;
+  };
+  /** Reads the harness lists for the page key; an answer to an earlier read, or one for another page key, is dropped. */
+  const readLists = (): void => {
+    const key = connection.key();
+    const read = ++reads;
+    const kept = slice.get().lists;
+
+    // The lists read before stay shown until the new ones come.
+    if (kept === null || kept.key !== key) set({ lists: { key, answer: null } });
+    void server.callRoute(HARNESS_LIST, {}).then((answer) => {
+      if (read !== reads || connection.key() !== key) return;
+      // A failed read is made again at the next follow; lists read before for the page key stay shown.
+      if (!('value' in answer)) {
+        if (slice.get().lists?.answer === null) set({ lists: null });
+        return;
+      }
+      const fresh: Listed = { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {}, extremeEffort: answer.value.extremeEffort === true };
+      const changed = slice.get().lists?.answer != null && JSON.stringify(slice.get().lists!.answer) !== JSON.stringify(fresh);
+      const { waiting } = slice.get();
+      const shown = session.session();
+
+      // Changed lists: a choice waiting for a harness no longer listed goes, and a waiting handoff reads its preview again, as what each
+      // target takes may have changed.
+      set({ lists: { key, answer: fresh }, ...(waiting !== null && waiting.harness !== shown?.harness && !fresh.harnesses.some((one) => one.id === waiting.harness) ? { waiting: null } : {}) });
+
+      const handing = shown === null ? null : waitingFor(shown);
+
+      if (changed && shown !== null && handing !== null && handing.harness !== shown.harness) {
+        set({ preview: null });
+        preview(shown);
+      }
+    });
+  };
+  /** A harness's mark: as the list names it, else as registered; the list names only the harnesses a start may use now. */
+  const mark = (id: string): Readonly<HarnessDescriptor> => listed()?.harnesses.find((one) => one.id === id) ?? registered().find((one) => one.id === id) ?? { id, label: id, icon: '' };
+  /** The models the session's own harness lists. */
+  const ownModels = (shown: Shown): readonly ShownModel[] => listed()?.lists[shown.harness ?? '']?.models ?? [];
+  /** The permission mode another harness starts in for a handoff with none picked: the session's where it lists it, else its Settings mode. */
+  const carriedMode = (shown: Shown, harness: string): string | null => {
+    const modes = mark(harness).permissions?.modes ?? [];
+
+    return [shown.permissionMode?.current ?? undefined, mark(harness).permissions?.default].find((one): one is string => one !== undefined && modes.includes(one)) ?? null;
+  };
+  /** What the session runs in its own harness. */
+  const runsOf = (shown: Shown): ModelPreference | null => (shown.model === undefined || shown.harness === undefined ? null : chipValue(shown.model, shown.harness));
+  /** Why the session's own harness takes no pick: an ended session that cannot resume; null while it takes one. */
+  const stuckOf = (shown: Shown): string | null => (shown.state === 'ended' && session.scope()?.earlier !== true ? (shown.model?.readOnly ?? null) : null);
+  /** A waiting choice in the session's own harness: the switch it makes and the permission mode it changes to, each null where it changes none. */
+  const ownChange = (shown: Shown, waiting: Waiting): { to: SwitchRequest | null; mode: string | null } => {
+    const runs = runsOf(shown);
+    const to = runs === null ? null : switchOf(runs, waiting.next, ownModels(shown));
+    const mode = waiting.mode !== null && waiting.mode !== (shown.permissionMode?.current ?? null) ? waiting.mode : null;
+
+    return { to, mode };
+  };
+  /** The waiting choice that differs from what runs; null where nothing waits. */
+  const differs = (shown: Shown): Waiting | null => {
+    const waiting = waitingFor(shown);
+
+    if (waiting === null || waiting.harness !== shown.harness) return waiting;
+
+    const { to, mode } = ownChange(shown, waiting);
+
+    return to === null && mode === null ? null : waiting;
+  };
+  /** Whether the session takes the waiting choice in its own harness only by restarting: any field it cannot change in place. */
+  const restarts = (shown: Shown, waiting: Waiting): boolean => {
+    if (shown.state === 'ended') return false;
+
+    const { to, mode } = ownChange(shown, waiting);
+    const modes = shown.permissionMode;
+
+    return (to !== null && switchRestarts(shown.model?.switches, to)) || (mode !== null && (modes?.restart === true || modes?.restarts?.includes(mode) === true));
+  };
+  /** Makes `harness` the waiting choice's, with `change` over it; a choice equal to what runs waits as nothing. */
+  const choose = (shown: Shown, harness: string, change: Partial<Pick<Waiting, 'next' | 'model' | 'mode'>>): void => {
+    const before = waitingFor(shown);
+    const kept = before !== null && before.harness === harness ? before : null;
+    const runs = runsOf(shown);
+    const start = harness === shown.harness ? { next: runs ?? { harness }, model: null, mode: null } : { next: resolvedIn(harness), model: null, mode: null };
+    const waiting: Waiting = { sessionId: shown.id, launch: shown.launch, harness, ...start, ...kept, ...change };
+
+    const same = harness === shown.harness && ((change) => change.to === null && change.mode === null)(ownChange(shown, waiting));
+
+    // A pick replaces a refused Send's choice: Send then plans it anew.
+    if (opFor(shown)?.state === 'refused') putOp(shown.id, null);
+    set({ waiting: same ? null : waiting });
+  };
+  /** Another harness's choice before any pick there: its Settings choice, as a handoff would start it. */
+  const resolvedIn = (harness: string): ModelPreference => {
+    const lists = listed();
+
+    return shownChoice({ ...(lists?.defaults[harness] ?? {}), harness }, lists?.lists[harness] ?? null);
+  };
+  /** Asks the handoff preview for the session shown, again once what the page shows of it changed, or after one failed; a later ask drops an earlier one's answer. */
   const preview = (shown: Shown): void => {
     const scope = session.scope();
+    const read = readOf(shown, session.items());
+    const asked = slice.get().preview;
 
-    if (scope === null || slice.get().preview?.sessionId === shown.id) return;
+    if (scope === null || (asked?.sessionId === shown.id && asked.read === read && asked.error === null)) return;
 
-    set({ preview: { sessionId: shown.id, answer: null, error: null } });
+    const generation = ++previews;
+
+    set({ preview: { sessionId: shown.id, read, answer: null, error: null } });
     void server.callRoute(HANDOFF_PREVIEW, { scopeGen: scope.scopeGen }).then((answer) => {
-      if (slice.get().preview?.sessionId !== shown.id) return;
-      set({ preview: { sessionId: shown.id, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : failed(answer, 'The conversation could not be read.') } });
+      if (generation !== previews) return;
+      set({ preview: { sessionId: shown.id, read, answer: 'value' in answer ? answer.value : null, error: 'value' in answer ? null : failed(answer, 'The conversation could not be read.') } });
     });
+  };
+  /** The preview a handoff from the session shown goes by: answered, and for what the page shows now; null before it is. */
+  const currentPreview = (shown: Shown): HandoffPreview | null => {
+    const asked = slice.get().preview;
+
+    return asked?.sessionId === shown.id && asked.read === readOf(shown, session.items()) ? asked.answer : null;
   };
   /** Why each model of another harness cannot take the conversation, from the preview: too large for its window, or not offered. */
   const refusals = (shown: Shown, harness: string, list: PickerHarness['list']): Readonly<Record<string, string>> | undefined => {
@@ -242,127 +434,124 @@ export function modelChip(
       }),
     );
   };
-  /** The harness lists read for the page key shown; null before they are. */
-  const listed = (): Listed | null => {
-    const lists = slice.get().lists;
+  /** The model a handoff names: the one picked, else the one its harness's list starts with, as the selector checks it. */
+  const targetModel = (waiting: Waiting): string | null => {
+    const models = listed()?.lists[waiting.harness]?.models ?? [];
 
-    return lists !== null && lists.key === connection.key() ? lists.answer : null;
+    return modelOf(waiting.next.model, models)?.id ?? waiting.model ?? models.find((one) => one.isDefault)?.id ?? null;
   };
-  /** A harness's mark: as the list names it, else as registered; the list names only the harnesses a start may use now. */
-  const mark = (id: string): Readonly<HarnessDescriptor> => listed()?.harnesses.find((one) => one.id === id) ?? registered().find((one) => one.id === id) ?? { id, label: id, icon: '' };
-  /**
-   * The permission rows of another harness: its declared modes, the one picked for it, else the session's mode where it lists the same one, else
-   * the one a handoff that names none starts in (the preview's), else its Settings default.
-   */
-  const targetSection = (shown: Shown, harness: string): PermissionSection | undefined => {
+  /** Why the waiting handoff cannot go now, as the line says it; null once it can: a harness not Ready, a model the preview refuses, or no preview yet. */
+  const handoffBlocked = (shown: Shown, waiting: Waiting): string | null => {
+    const label = mark(waiting.harness).label;
+    const status = listed()?.statuses[waiting.harness];
+
+    if (status !== undefined && status !== 'ready') return listed()?.warnings[waiting.harness] ?? `${label} is not ready.`;
+
     const asked = slice.get().preview;
-    const starts = asked?.sessionId === shown.id ? asked.answer?.permissionModes?.[harness] : undefined;
-    const preset = [heldFor(shown)?.modes[harness], shown.permissionMode?.current ?? undefined, starts, mark(harness).permissions?.default];
 
-    return targetPermission(mark(harness), preset, (mode) => hold(shown, { modes: { ...heldFor(shown)?.modes, [harness]: mode } }));
+    if (asked?.sessionId === shown.id && asked.error !== null) return `${asked.error} Open the model chip to read it again.`;
+
+    const answer = currentPreview(shown);
+
+    if (answer === null) return `Reading what a handoff to ${label} carries…`;
+
+    const model = targetModel(waiting);
+    const target = answer.targets.find((one) => one.harness === waiting.harness && one.model === model);
+
+    return model === null ? 'Choose a model to continue in.' : target === undefined ? `${label} cannot take this conversation here.` : target.fits ? null : target.text;
   };
-  /** Waits until the session runs again on another launch than `before` and takes messages; null once it does, else why not. */
-  const relaunched = (sessionId: string, before: string | null): Promise<Shown | null> =>
-    new Promise((resolve) => {
-      const check = (): void => {
-        const shown = session.session();
+  /** Another harness's permission rows for a handoff: the mode picked there, else the one it starts in. */
+  const targetSection = (shown: Shown, harness: string): PermissionSection | undefined => {
+    const waiting = waitingFor(shown);
+    const picked = waiting?.harness === harness ? (waiting.mode ?? undefined) : undefined;
 
-        if (shown === null || shown.id !== sessionId) return finish(null);
-        if (shown.launch !== before && shown.state !== 'ended' && shown.state !== 'starting' && shown.conversation === 'full') finish(shown);
-      };
-      const timer = wait.setTimeout(() => finish(null), SEND_RETRY_MS);
-      const finish = (shown: Shown | null): void => {
-        wait.clearTimeout(timer);
-        relaunches = relaunches.filter((one) => one !== check);
-        resolve(shown);
-      };
+    return targetPermission(mark(harness), [picked, carriedMode(shown, harness) ?? undefined], (mode) => choose(shown, harness, { mode }));
+  };
+  /** What the waiting choice changes, as the composer's line names it, such as "Sonnet 5.5 at High effort and Auto permissions". */
+  const words = (shown: Shown, waiting: Waiting): string => {
+    const own = shown.harness!;
+    const { to, mode } = ownChange(shown, waiting);
+    const harnesses = [{ id: own, mark: mark(own), list: listed()?.lists[own] ?? null }];
+    const model = to?.model === undefined ? null : choiceText({ harness: own, model: to.model }, harnesses).model;
+    const effort = to?.effort == null ? null : `${effortLabel(to.effort)} effort`;
+    const speed = to?.speed == null ? null : `${to.speed} speed`;
 
-      relaunches.push(check);
-      check();
-    });
-  /** Hands the conversation to a new session on the held pick's harness, `note` going as its note; the page then shows that session. */
-  const handoff = async (shown: Shown, held: Held & { next: ModelPreference; model: string }, note: string): Promise<string | null> => {
+    return [[model, effort, speed].filter((one) => one !== null).join(' at '), mode === null ? '' : modeWords(mode)].filter((one) => one !== '').join(' and ');
+  };
+  /**
+   * The waiting choice in the session's own harness as Send sends it: the fields that differ from what runs, a cleared effort or speed as null,
+   * since a session takes no field it cannot change even at its value; null where none waits.
+   */
+  const choiceOf = (shown: Shown): SessionChoice | null => {
+    const waiting = differs(shown);
+
+    if (waiting === null || waiting.harness !== shown.harness) return null;
+
+    const { to, mode } = ownChange(shown, waiting);
+
+    return { ...to, ...(mode === null ? {} : { permissionMode: mode }) };
+  };
+  /** Hands the conversation to a new session as `send` names it, with its operation ID; the page then shows that session. */
+  const handoff = async (send: ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> }): Promise<ChoiceOutcome> => {
     const workItemId = session.scope()?.workItemId;
 
-    if (workItemId == null) return 'The work item is not shown.';
+    if (workItemId == null) return { refused: 'The work item is not shown.' };
 
-    const harness = held.next.harness!;
     const item = keyOf(workItemId);
     const chosenBefore = selection.choice();
-    const opId = server.newOp();
-    const permissionMode = targetSection(shown, harness)?.chosen ?? null;
     // Each try names the work item it is for: one after the page moved to another goes with a scope generation the server refuses.
     const answer = await server.callRetrying(
       HANDOFF,
       () => {
         const id = session.scope()?.workItemId;
 
-        return {
-          scopeGen: id != null && keyOf(id) === item ? session.scope()!.scopeGen : -1,
-          opId,
-          harness,
-          model: held.model,
-          note: note === '' ? null : note,
-          ...(held.next.effort === undefined ? {} : { effort: held.next.effort }),
-          ...(held.next.speed === undefined ? {} : { speed: held.next.speed }),
-          ...(permissionMode === null ? {} : { permissionMode }),
-        };
+        return { scopeGen: id != null && keyOf(id) === item ? session.scope()!.scopeGen : -1, ...send.handoff };
       },
       ITEM_SESSION_STOP_MS + SEND_RETRY_MS,
     );
 
-    if (!('value' in answer)) return failed(answer, 'The conversation did not continue.');
+    if (!('value' in answer)) {
+      // A refusal may come from a conversation that moved on: the preview is read again at once, which the next Send waits for.
+      if (!lostAnswer(answer.failed)) {
+        set({ preview: null });
+
+        const shown = session.session();
+
+        if (shown?.id === send.sessionId) preview(shown);
+      }
+
+      return lostAnswer(answer.failed) ? { lost: failed(answer, 'The server did not answer.') } : { refused: failed(answer, 'The conversation did not continue.') };
+    }
     // The server shows the new session, unless the operator chose another session or work item while it was sent.
     if (selection.wanted() !== null && keyOf(selection.wanted()!) === item && selection.latest(chosenBefore)) selection.followCurrent();
-    return null;
+    return { done: true };
   };
-  /** Stops and resumes the session on the held model and permission mode, one restart each; the session running again, else why not. */
-  const restart = async (shown: Shown, held: Held): Promise<Shown | string> => {
-    const view = shown.model;
-    const to = held.next === null || view === undefined ? null : switchOf(chipValue(view, shown.harness!), held.next);
-    let now: Shown = shown;
+  /** Restarts the session on the choice `send` names, model, levels and permission mode in one restart, with its operation ID. */
+  const restart = async (send: ChoiceSend): Promise<ChoiceOutcome> => {
+    const answer = await server.callRetrying(APPLY_CHOICE, () => ({ scopeGen: session.scope()?.scopeGen ?? -1, opId: send.opId, sessionId: send.sessionId, launch: send.launch, choice: send.choice!, ...send.consent }), SEND_RETRY_MS);
 
-    for (const step of [to === null ? null : 'model', held.mode === null ? null : 'mode'] as const) {
-      if (step === null) continue;
-
-      const base = { scopeGen: session.scope()?.scopeGen ?? -1, opId: server.newOp(), sessionId: now.id, launch: now.launch, ...consentOf(now) };
-      const answer = step === 'model' ? await server.callRoute(SWITCH_MODEL, { ...base, to }) : await server.callRoute(SWITCH_PERMISSIONS, { ...base, mode: held.mode!, restart: true });
-
-      if (!('value' in answer)) return failed(answer, 'The session did not restart.');
-      // The part done is no longer held, so a later failure leaves only what is still to do.
-      hold(now, step === 'model' ? { next: null, model: null } : { mode: null });
-
-      const back = await relaunched(now.id, now.launch);
-
-      if (back === null) return NOT_BACK;
-      now = back;
-    }
-
-    return now;
+    if ('value' in answer) return { done: true };
+    return lostAnswer(answer.failed) ? { lost: failed(answer, 'The server did not answer.') } : { refused: failed(answer, 'The session did not restart.') };
   };
 
   return {
     subscribe: slice.subscribe,
     /**
-     * Reads the harness lists once for the page key, when the session shown has a model to show; a held choice goes once another session shows
-     * or a turn starts, as it cannot wait through one.
+     * Reads the harness lists once for the page key, when the session shown has a model to show; a waiting choice goes once a turn starts, the
+     * session relaunches, or it equals what runs; a Send with a choice settles once its message leaves the session's queue.
      */
     follow(): void {
       const shown = session.session();
-      const key = connection.key();
-      const lists = slice.get().lists;
-      const held = slice.get().held;
+      const { waiting, lists } = slice.get();
 
-      for (const check of [...relaunches]) check();
-      if (held !== null && slice.get().busy === null && (shown === null || held.sessionId !== shown.id || turnRuns(shown))) set({ held: null });
-      if (shown?.model === undefined || !connection.connected() || (lists !== null && lists.key === key)) return;
+      if (waiting !== null && (shown === null || waiting.sessionId !== shown.id || waiting.launch !== shown.launch || turnRuns(shown) || differs(shown) === null || (waiting.harness === shown.harness && stuckOf(shown) !== null))) set({ waiting: null });
+      reconcile(shown);
+      // A handoff waiting reads its preview again once what the page shows of the session changed, so it names what the page showed.
+      const handing = shown === null ? null : waitingFor(shown);
 
-      set({ lists: { key, answer: null } });
-      void server.callRoute(HARNESS_LIST, {}).then((answer) => {
-        if (slice.get().lists?.key !== key) return;
-        // A failed read is made again at the next follow, not kept for the page key.
-        set({ lists: 'value' in answer ? { key, answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {}, extremeEffort: answer.value.extremeEffort === true } } : null });
-      });
+      if (shown !== null && handing !== null && handing.harness !== shown.harness) preview(shown);
+      if (shown?.model === undefined || !connection.connected() || (lists !== null && lists.key === connection.key())) return;
+      readLists();
     },
     /** The chip for the session shown, null for one with no model to show. */
     chip(): ComponentProps<typeof ModelPicker> | null {
@@ -372,18 +561,17 @@ export function modelChip(
 
       if (shown == null || view === undefined || own === undefined) return null;
 
-      const { busy, modeBusy, refused: last } = slice.get();
       const answer = listed();
       // The session's own harness, then each other one the page lists, which a handoff continues in while it is Ready.
-      // A child switches only within its own harness: a handoff would replace the work item's session.
+      // A child changes only within its own harness: a handoff would replace the work item's session.
       const child = shown.earlier === 'child';
       const others = child ? [] : (answer?.harnesses ?? []).filter((one) => one.id !== own);
       const earlier = session.scope()?.earlier === true && !child;
       // An ended session that cannot resume takes no pick in its harness, but still hands off to another.
-      const stuck = shown.state === 'ended' && !earlier ? view.readOnly : null;
+      const stuck = stuckOf(shown);
       const ownList = answer?.lists[own] ?? null;
       const harnesses: PickerHarness[] = [
-        { id: own, mark: mark(own), list: ownList, ...(stuck === null || ownList === null ? {} : { refuses: Object.fromEntries(ownList.models.map((one) => [one.id, stuck])) }) },
+        { id: own, mark: mark(own), list: ownList, ...(stuck === null ? {} : { blocked: stuck }) },
         ...others.map((one): PickerHarness => {
           const list = answer!.lists[one.id] ?? null;
           const status = answer!.statuses[one.id];
@@ -393,211 +581,312 @@ export function modelChip(
           return { id: one.id, mark: one, list, ...(why === undefined ? {} : { unavailable: why }), ...(refuses === undefined ? {} : { refuses }) };
         }),
       ];
-      // A held choice shows until a turn starts, which drops it, or while Send does it.
-      const held = turnRuns(shown) && busy === null ? null : heldFor(shown);
+      const op = opFor(shown);
+      const turn = turnRuns(shown);
+      const waiting = turn ? null : waitingFor(shown);
       const runs = chipValue(view, own);
-      const running = runs.model === undefined ? null : choiceText(chipValue({ ...view, pending: null }, own), harnesses).model;
-      const refused = last !== null && last.sessionId === shown.id && last.launch === shown.launch ? last : null;
-      const ended = shown.state === 'ended';
-      // A pick on its way shows in place, in the list, so no line above it moves the list.
+      const running = runs.model === undefined ? null : choiceText(runs, harnesses).model;
+      const again = recovery(shown);
+      const refused = op?.state === 'lost' || op?.state === 'refused' ? op.error : null;
       const note =
         stuck !== null && refused === null ? (
           <span>{stuck} Pick another harness to continue there.</span>
         ) : refused !== null ? (
           <>
             <span class="codicon codicon-warning mp-warn" aria-hidden="true"></span>
-            <span>{refused.error}</span>
-            {refused.retry === null ? null : (
-              <button type="button" class="mp-link" onClick={refused.retry}>
+            <span>{refused}</span>
+            {/* Retry sends the operation again, never the box as it is now; not during a turn. */}
+            {again === null ? null : (
+              <button type="button" class="mp-link" onClick={() => retry()}>
                 Retry
               </button>
             )}
           </>
         ) : null;
-      const ownModes = sessionPermission(shown, modeBusy === shown.id, held?.mode ?? null, (mode) => {
-        const current = shown.permissionMode?.current ?? null;
-
-        // The mode that runs drops a held one; a mode the session takes only by restarting waits for Send, replacing a held handoff; one it
-        // takes live drops a held mode and applies at once.
-        if (mode === current) hold(shown, { mode: null });
-        else if ((shown.permissionMode?.restart === true || shown.permissionMode?.restarts?.includes(mode) === true) && !ended) hold(shown, { mode, ...(heldFor(shown)?.next?.harness !== own ? { next: null, model: null } : {}) });
-        else {
-          hold(shown, { mode: null });
-          void changeMode(shown, mode);
-        }
-      });
-      const permission = [...(ownModes === undefined ? [] : [ownModes]), ...others.flatMap((one) => targetSection(shown, one.id) ?? [])];
+      const ownModes = sessionPermission(shown, waiting?.harness === own ? waiting.mode : null, (mode) => choose(shown, own, { mode }));
+      const permission = [...(ownModes === undefined || stuck !== null ? [] : [ownModes]), ...others.flatMap((one) => targetSection(shown, one.id) ?? [])];
+      // Each other harness shows the choice a handoff there starts with until a pick there; the session's own, what runs.
+      const bases = { ...Object.fromEntries(others.map((one) => [one.id, resolvedIn(one.id)])), [own]: runs };
+      // An earlier session takes no change: a reply resumes it on its model, where it takes one.
+      const label = shown.conversation !== 'full' ? (shown.reason ?? 'This session takes no reply.') : running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.`;
 
       return {
         harnesses,
-        value: held?.next ?? runs,
+        value: waiting?.next ?? runs,
         base: null,
+        bases,
         variant: 'chip',
         extremeEffort: answer?.extremeEffort === true,
         disabled: !connection.connected(),
-        // An earlier session takes no switch: the route switches the work item's current session only, and a reply resumes it on its model.
-        ...(earlier
-          ? { readOnly: running === null ? 'A reply resumes this session.' : `A reply resumes this session on ${running}.` }
-          : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
-        ...(earlier || !turnRuns(shown) ? {} : { frozen: TURN_LOCK }),
+        ...(earlier ? { readOnly: label } : view.readOnly === null || stuck !== null ? {} : { readOnly: view.readOnly }),
+        ...(earlier ? {} : turn ? { frozen: TURN_LOCK } : op?.state === 'lost' ? { frozen: NO_ANSWER } : op !== null && op.state !== 'refused' ? { frozen: ON_ITS_WAY } : {}),
         ...(running === null ? { unresolved: NOT_REPORTED } : {}),
-        ...(refused === null ? {} : { warning: refused.error }),
-        held: held?.next != null || held?.mode != null || view.pending !== null,
+        ...(refused === null ? {} : { warning: refused }),
+        held: differs(shown) !== null && !turn,
         note,
-        ...(busy?.sessionId === shown.id && busy.to !== null ? { switching: busy.to } : {}),
         ...(permission.length === 0 ? {} : { permission }),
+        // Each opening reads the lists again, as Settings may have changed them, and a preview that failed.
+        onOpen: () => {
+          if (connection.connected()) readLists();
+
+          const handing = waitingFor(shown);
+
+          if (slice.get().preview?.sessionId === shown.id || (handing !== null && handing.harness !== own)) preview(shown);
+        },
         onTab: (harness) => harness !== own && preview(shown),
         onChange: (next) => {
-          if (busy !== null) return;
+          if ((op !== null && op.state !== 'refused') || turn) return;
 
-          if (next.harness !== undefined && next.harness !== own) {
-            const list = answer?.lists[next.harness] ?? null;
-            const model = modelOf(next.model, list?.models ?? [])?.id ?? (next.model !== undefined && 'id' in next.model ? next.model.id : null);
+          const harness = next.harness ?? own;
 
-            // At the effort and speed the list showed, so no setting the chip does not show fills one in. A handoff replaces a held restart.
-            if (model !== null) hold(shown, { next: shownChoice(next, list), model, mode: null });
+          if (harness === own && stuck !== null) return;
+
+          // A level picked in a harness the choice was not in yet goes with the model that harness shows.
+          const prior = waitingFor(shown)?.harness === harness ? waitingFor(shown)!.next : harness === own ? runs : resolvedIn(harness);
+          const whole: ModelPreference = next.model === undefined ? { ...prior, ...next, harness } : { ...next, harness };
+
+          if (harness !== own) {
+            const list = answer?.lists[harness] ?? null;
+            const model = modelOf(whole.model, list?.models ?? [])?.id ?? (whole.model !== undefined && 'id' in whole.model ? whole.model.id : null);
+
+            // At the effort and speed the list showed, so no setting the chip does not show fills one in.
+            choose(shown, harness, { next: shownChoice(whole, list), model });
+            preview(shown);
             return;
           }
 
-          // A ref names a model by ID or by family, so two refs are compared by the model they resolve to in the harness's list.
-          const idOf = (ref: ModelRef | undefined): string | null => (ref === undefined ? null : (modelOf(ref, ownList?.models ?? [])?.id ?? ('id' in ref ? ref.id : null)));
-          const runsId = idOf(runs.model);
-          const heldId = idOf(heldFor(shown)?.next?.model);
-
-          // A model picked back to what runs, away from a held one, drops the held choice whole: the held pick's effort and speed went with it.
-          if (runsId !== null && heldId !== null && heldId !== runsId && idOf(next.model) === runsId) {
-            hold(shown, { next: null, model: null });
-            return;
-          }
-
-          // The model that runs, under any ref, is held and compared as the ref it runs by, so a pick of the same settings changes nothing.
-          const pick: ModelPreference = runsId !== null && idOf(next.model) === runsId ? { ...next, model: runs.model! } : next;
-          const to = switchOf(runs, pick);
-
-          // A pick that restarts the session waits for Send; one back on what runs drops the held one; any other applies at once.
-          if (to !== null && !ended && switchRestarts(view.switches, to)) {
-            hold(shown, { next: pick, model: null });
-            return;
-          }
-
-          hold(shown, { next: null, model: null });
-          if (to !== null) void send(to, pick);
+          // A ref names a model by ID or by family, so the model that runs, under any ref, is kept as the ref it runs by: a pick of the same
+          // settings then changes nothing.
+          choose(shown, own, { next: runs.model !== undefined && idOf(whole.model, ownList?.models ?? []) === idOf(runs.model, ownList?.models ?? []) ? { ...whole, model: runs.model } : whole });
         },
       };
     },
-    /** The composer's line while Send will do more than send: a held handoff or restart, or a switch the harness keeps for the next message. */
+    /** The composer's line while a choice waits for Send, or a Send with one got no answer. */
     ahead(): Ahead | null {
       const shown = session.session();
-      const view = shown?.model;
       const own = shown?.harness;
 
-      if (shown == null || own === undefined || session.scope()?.earlier === true || (turnRuns(shown) && slice.get().busy === null)) return null;
+      if (shown == null || own === undefined || (session.scope()?.earlier === true && shown.earlier !== 'child') || turnRuns(shown)) return null;
 
-      const held = heldFor(shown);
-      const disabled = slice.get().busy !== null;
+      const op = opFor(shown);
+      const again = recovery(shown);
       const undo = (): void => {
-        if (!disabled) hold(shown, { next: null, model: null, mode: null });
+        if (op === null || again !== null) {
+          if (op !== null) putOp(shown.id, null);
+          set({ waiting: null });
+        }
       };
 
-      if (held?.next != null && held.next.harness !== own) {
-        const target = mark(held.next.harness!).label;
+      if (again !== null) {
+        // A refused handoff goes again with the preview read since, which Send waits for.
+        const reading = again.state === 'refused' && again.send.kind === 'handoff' && currentPreview(shown)?.revision === undefined;
+        const text = again.state === 'lost' ? NO_ANSWER : reading ? REREADING : <>{again.error} Send tries the change again with the message it carried.</>;
+
+        return { icon: 'warning', text, performs: true, blocked: reading, label: 'Send again', empty: 'Send again', undo };
+      }
+
+      const waiting = differs(shown);
+
+      if (waiting === null) return null;
+
+      if (waiting.harness !== own) {
+        const target = mark(waiting.harness).label;
+        const blocked = handoffBlocked(shown, waiting);
+        const stops = (currentPreview(shown)?.stops ?? []).filter((one) => one.sessionId !== shown.id);
 
         return {
           icon: 'arrow-swap',
-          text: (
-            <>
-              Sending continues in a new <b>{target}</b> session, with a summary of this one.{endsWork(shown)}
-            </>
-          ),
+          text:
+            blocked !== null ? (
+              blocked
+            ) : (
+              <>
+                Sending continues in a new <b>{target}</b> session, with a summary of this one.{endsWork(shown)}
+                {stops.length === 0 ? null : ` It also stops ${stopWords(stops)}.`}
+              </>
+            ),
           performs: true,
+          blocked: blocked !== null,
           label: `Send in a new ${target} session`,
           empty: `Continue in a new ${target} session`,
           undo,
         };
       }
 
-      if (held !== null && (held.next !== null || held.mode !== null)) {
-        const lists = listed()?.lists ?? {};
-        const harnesses = [{ id: own, mark: mark(own), list: lists[own] ?? null }];
-        const to = held.next === null || view === undefined ? null : switchOf(chipValue(view, own), held.next);
-        const model = to?.model === undefined ? null : choiceText({ harness: own, model: to.model }, harnesses).model;
-        const effort = to?.effort == null ? null : `${effortLabel(to.effort)} effort`;
-        const what = [[model, effort].filter((one) => one !== null).join(' at '), held.mode === null ? '' : modeWords(held.mode)].filter((one) => one !== '').join(' and ');
+      const what = words(shown, waiting);
 
-        // A held model the session came to run meanwhile leaves nothing to restart for.
-        if (what !== '') {
-          return {
-            icon: 'debug-restart',
-            text: (
-              <>
-                Sending restarts this session with <b>{what}</b>.{endsWork(shown)}
-              </>
-            ),
-            performs: true,
-            label: 'Send and restart this session',
-            empty: 'Restart this session',
-            undo,
-          };
-        }
+      if (shown.state === 'ended') {
+        return { icon: 'history', text: <>Your reply resumes this session with <b>{what}</b>.</>, performs: false, blocked: false, label: null, empty: null, undo };
       }
 
-      if (view?.pending == null) return null;
+      if (restarts(shown, waiting)) {
+        return {
+          icon: 'debug-restart',
+          text: (
+            <>
+              Sending restarts this session with <b>{what}</b>.{endsWork(shown)}
+            </>
+          ),
+          performs: true,
+          blocked: false,
+          label: 'Send and restart this session',
+          empty: 'Restart this session',
+          undo,
+        };
+      }
 
-      const waiting = choiceText(chipValue(view, own), [{ id: own, mark: mark(own), list: listed()?.lists[own] ?? null }]);
-
-      return {
-        icon: 'history',
-        text: (
-          <>
-            Sending switches this session to <b>{[waiting.model, waiting.levels].filter((one) => one !== '').join(' · ')}</b>.
-          </>
-        ),
-        performs: false,
-        label: null,
-        empty: null,
-        undo: () => void (disabled || send(null)),
-      };
+      return { icon: 'history', text: <>Your next message switches this session to <b>{what}</b>.</>, performs: false, blocked: false, label: null, empty: null, undo };
     },
     /**
-     * Send's part for a held choice, `note` the message: hands off with it as the note, or restarts the session, which then takes the message;
-     * null where no choice is held.
+     * What Send does with the waiting choice for `box`: a message that carries it, a restart from an empty box, or a handoff with the message as
+     * its note, kept whole as it goes (`ChoiceSend`); why it cannot go, as a slash command; null where nothing waits, so Send sends the box alone.
      */
-    async sendHeld(note: string): Promise<HeldSent | null> {
+    plan(box: Boxed): ChoiceSend | { error: string } | null {
       const shown = session.session();
-      const held = heldFor(shown);
+      const waiting = shown === null ? null : differs(shown);
 
-      if (shown === null || held === null || (held.next === null && held.mode === null)) return null;
-      if (slice.get().busy !== null || !connection.connected()) return { error: 'A change is still on its way.' };
+      if (shown === null || waiting === null || turnRuns(shown) || (session.scope()?.earlier === true && shown.earlier !== 'child')) return null;
+      if (!connection.connected() || (opFor(shown) !== null && opFor(shown)!.state !== 'refused')) return { error: 'A change is still on its way.' };
 
-      set({ busy: { sessionId: shown.id, to: null }, refused: null });
+      const base = { sessionId: shown.id, launch: shown.launch, ...box };
+      const note = box.text.trim();
 
-      try {
-        if (held.next !== null && held.next.harness !== shown.harness && held.model !== null) {
-          const error = await handoff(shown, { ...held, next: held.next, model: held.model }, note);
+      if (waiting.harness !== shown.harness) {
+        const blocked = handoffBlocked(shown, waiting);
 
-          if (error !== null) return { error };
-          set({ held: null });
-          return { handedOff: true };
-        }
+        if (blocked !== null) return { error: blocked };
+        if (box.command) return { error: COMMAND_WAITS };
 
-        const back = await restart(shown, held);
+        const { harness, next } = waiting;
+        const model = targetModel(waiting)!;
+        const permissionMode = waiting.mode ?? carriedMode(shown, harness);
+        const opId = server.newOp();
 
-        if (typeof back === 'string') return { error: back };
-        set({ held: null });
-        return { restarted: back };
-      } finally {
-        set({ busy: null });
+        return {
+          ...base,
+          kind: 'handoff',
+          choice: null,
+          consent: consentOf(shown),
+          opId,
+          handoff: {
+            opId,
+            harness,
+            model,
+            note: note === '' ? null : note,
+            ...(next.effort === undefined ? {} : { effort: next.effort }),
+            ...(next.speed === undefined ? {} : { speed: next.speed }),
+            ...(permissionMode === null ? {} : { permissionMode }),
+            revision: currentPreview(shown)!.revision!,
+          },
+        };
       }
+
+      if (box.command) return { error: COMMAND_WAITS };
+
+      const choice = choiceOf(shown)!;
+      const kind = note === '' && box.attached.length === 0 && restarts(shown, waiting) ? 'restart' : 'message';
+
+      const consent = consentOf(shown);
+      const opId = kind === 'restart' ? server.newOp() : messageOp(box.from, { sessionId: shown.id, launch: shown.launch }, box.text, box.command, choice, consent);
+
+      return { ...base, kind, choice, consent, opId, handoff: null };
+    },
+    /**
+     * The operation Send sends instead of the box (`recovery`): one with no answer as it went; a refused one as a new operation with the part of
+     * its choice that still does not run and the message it carried, or for a handoff the preview read since; null with none, or with nothing left
+     * to change.
+     */
+    again(): ChoiceSend | { error: string } | null {
+      const shown = session.session();
+      const op = shown === null ? null : recovery(shown);
+
+      if (shown === null || op === null) return null;
+      if (op.state === 'lost') return op.send;
+
+      const { send } = op;
+      const consent = consentOf(shown);
+      const target = { sessionId: shown.id, launch: shown.launch };
+
+      if (send.kind === 'handoff') {
+        const revision = currentPreview(shown)?.revision;
+
+        const opId = server.newOp();
+
+        return revision === undefined ? { error: REREADING } : { ...send, ...target, consent, opId, handoff: { ...send.handoff!, opId, revision } };
+      }
+
+      const choice = remaining(shown, send.choice!);
+
+      if (Object.keys(choice).length === 0 && send.kind === 'restart') return null;
+
+      const opId = send.kind === 'restart' ? server.newOp() : messageOp(send.from, target, send.text, send.command, choice, consent);
+
+      return { ...send, ...target, choice, consent, opId };
+    },
+    /** Whether a Send with a choice for the session shown is on its way or open, so Send waits for it to settle. */
+    busy(): boolean {
+      const shown = session.session();
+      const op = shown === null ? null : opFor(shown);
+
+      return op?.state === 'sending' || op?.state === 'open';
+    },
+    /** A Send with a choice began: picks, Undo and Send wait until it settles. */
+    begin(send: ChoiceSend): void {
+      putOp(send.sessionId, { send, state: 'sending', messageId: null, error: null });
+    },
+    /** Restarts or hands off as `send` names it (`begin` first); a message goes through the composer's send instead. */
+    perform(send: ChoiceSend): Promise<ChoiceOutcome> {
+      return send.kind === 'handoff' ? handoff(send as ChoiceSend & { handoff: Omit<Handoff, 'scopeGen'> }) : restart(send);
+    },
+    /**
+     * What the Send with a choice came to: a message taken stays open until it leaves the queue; a restart or handoff done drops the choice; a
+     * refusal shows on the chip, the choice waiting still; no answer keeps the operation, which Send or Retry sends again as itself.
+     */
+    settle(send: ChoiceSend, outcome: ChoiceOutcome | { readonly taken: string }): void {
+      if (slice.get().ops[send.sessionId]?.send !== send) return;
+
+      if ('taken' in outcome) {
+        putOp(send.sessionId, { send, state: 'open', messageId: outcome.taken, error: null });
+        // The page may already show its message delivered, or given back, before the answer came.
+        reconcile(session.session());
+      } else if ('done' in outcome) {
+        putOp(send.sessionId, null);
+        set({ waiting: null });
+      } else {
+        putOp(send.sessionId, { send, state: 'refused' in outcome ? 'refused' : 'lost', messageId: null, error: 'refused' in outcome ? outcome.refused : outcome.lost });
+      }
+    },
+    /** The composer gave a refused Send's dictated words back to an empty box: a Send of them again empties it. */
+    returned(send: ChoiceSend): void {
+      const op = slice.get().ops[send.sessionId];
+
+      if (op?.send === send && send.owns === 'words') putOp(send.sessionId, { ...op, send: { ...send, owns: 'box' } });
+    },
+    /**
+     * The server gave back the message a Send with a choice went as: the operation, refused, whose message and files the composer gives back
+     * once; null for another message.
+     */
+    unsent(messageId: string, error: string): ChoiceSend | null {
+      const op = Object.values(slice.get().ops).find((one) => one.messageId === messageId);
+
+      if (op === undefined) return null;
+      putOp(op.send.sessionId, { ...op, state: 'refused', messageId: null, error });
+      return op.send;
+    },
+    /** What Retry on the chip runs: the composer's Send of the operation that did not settle. */
+    retrying(again: () => void): void {
+      retry = again;
     },
     /** A model's name in `harness` as its list names it, else as its ID reads (`modelName`). */
     label(harness: string, id: string): string {
       return choiceText({ harness, model: { id } }, [{ id: harness, mark: mark(harness), list: listed()?.lists[harness] ?? null }]).model;
     },
-    /** Another work item shows: a refusal, preview or held choice of another session is not shown. */
+    /** Another work item shows: a refusal, preview or waiting choice of another session is not shown, and an answer still on its way is dropped. */
     reset(): void {
-      const { refused, preview: asked, held } = slice.get();
+      const { preview: asked, waiting } = slice.get();
 
-      if (refused !== null || asked !== null || held !== null) set({ refused: null, preview: null, held: null });
+      previews++;
+      if (asked !== null || waiting !== null) set({ preview: null, waiting: null });
     },
   };
 }

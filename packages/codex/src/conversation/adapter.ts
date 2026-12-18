@@ -131,13 +131,6 @@ export interface CodexConversationDeps {
   modelSwitched?(sessionId: string, launchId: string | null, to: ModelSwitch, resolved: string | null): void;
 }
 
-/** A switch waiting for a session's next message (`ModelSwitching.pending`). */
-interface PendingSwitch {
-  launch: string | null;
-  to: ModelSwitch;
-  ended: boolean;
-  sending?: boolean;
-}
 
 /** A switch as a `turn/start` carries it: the model's ID, the effort, and the service tier, null for the standard one (M193). */
 export function turnOverrides(to: ModelSwitch): TurnOverrides {
@@ -187,11 +180,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #current = new Map<string, ThreadSettings & { launch?: string | null | undefined }>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
-  /**
-   * Each session's switch of its model, effort or speed waiting for its next message, with the launch it was asked under; one asked while the
-   * session had ended (`ended`) waits for the message after its resume, under the launch that resume makes.
-   */
-  #switches = new Map<string, PendingSwitch>();
   /** Interrupts waiting for their turn's `turn/completed`, by thread and turn ID. */
   #interrupts = new Map<string, () => void>();
   readonly #unlisten: () => void;
@@ -199,8 +187,8 @@ export class CodexConversationAdapter implements ConversationAdapter {
   readonly #unshown = new Set<string>();
   #closed = false;
   /**
-   * A thread switches its model, effort and service tier on a `turn/start`, from that turn on (M193): a switch waits in memory for the session's
-   * next message and goes with it; a server restart drops it, and the session runs as before.
+   * A thread switches its model, effort and service tier on a `turn/start`, from that turn on (M193), so it has no `switch`: the switch goes with
+   * the message that carries it (`SendGuard.switch`).
    */
   readonly models: ModelSwitching = {
     switches: () => ({ model: true, effort: true, speed: true }),
@@ -208,26 +196,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
       const settings = this.#current.get(session.id) ?? this.deps.runner.startSettings(session) ?? undefined;
 
       return settings === undefined ? null : { model: settings.model, effort: settings.effort, speed: settings.serviceTier === 'default' ? STANDARD_SPEED : settings.serviceTier };
-    },
-    pending: (session) => this.#pendingSwitch(session)?.to ?? null,
-    switch: (session, to) => {
-      // Codex takes no null effort (M193).
-      if (to.effort === null) return Promise.reject(new Error('Codex cannot clear the effort here; pick an effort.'));
-
-      const before = this.#pendingSwitch(session)?.to ?? {};
-
-      this.#switches.set(session.id, { launch: session.launchId ?? null, to: { ...before, ...to }, ended: session.state === 'ended' });
-      this.deps.viewChanged();
-      return Promise.resolve('pending');
-    },
-    undo: (session) => {
-      if (this.#pendingSwitch(session)?.sending === true) throw new Error('The switch is on its way with your message; switch again to change it.');
-
-      const had = this.#pendingSwitch(session) !== undefined;
-
-      this.#switches.delete(session.id);
-      if (had) this.deps.viewChanged();
-      return had;
     },
   };
 
@@ -243,7 +211,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
       // A session started in a retired mode keeps it until it ends, and shows it.
       return mode ?? (session.permissionMode != null && !isCodexPermissionMode(session.permissionMode) ? session.permissionMode : 'Custom');
     },
-    nextTurn: true,
     switch: async (session, mode, check) => {
       const before = this.#current.get(session.id);
       await this.deps.runner.setPermissionMode(session, mode, check);
@@ -260,18 +227,6 @@ export class CodexConversationAdapter implements ConversationAdapter {
       blocker: (session) => this.#blocker(session),
       answer: (session, id, answer, from, guard) => this.#answerApproval(session, id, answer, from, guard),
     };
-  }
-  /**
-   * The session's pending switch, when it was asked under the launch the session runs now, or while it had ended. One read while the session's
-   * launch has ended, as its ended chip shows it, waits for the message after the resume too.
-   */
-  #pendingSwitch(session: Session): PendingSwitch | undefined {
-    const pending = this.#switches.get(session.id);
-
-    if (pending === undefined) return undefined;
-    if (pending.launch !== (session.launchId ?? null)) return pending.ended ? pending : undefined;
-    if (session.state === 'ended') pending.ended = true;
-    return pending;
   }
   supports(session: Session): boolean { return isThread(session); }
   cannotSend(session: Session): string | null { return this.#errors.get(session.id) ?? null; }
@@ -795,21 +750,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
           text = `$${text.slice(1)}`;
         }
         this.deps.store.conversations.updateMessage(message.id, { pastedAt: this.deps.now() });
-        // A pending switch goes with this message; an unknown outcome keeps it, so the next message sends the same values again. The thread is the
-        // one stored now, as a message sent while the session started was given it before its thread ID was known.
+        // The operator's switch goes with this message's turn. The thread is the one stored now, as a message sent while the session started was
+        // given it before its thread ID was known.
         const current = this.deps.store.sessions.session(session.id) ?? session;
         if (current.nativeSessionId === null) { done({ delivery: 'not-sent', error: 'The session has not started its Codex thread yet.' }); return; }
-        const switching = this.#pendingSwitch(current);
-
-        if (switching !== undefined) switching.sending = true;
-        try {
-          await this.deps.runner.send(current.nativeSessionId, message.id, text, attachments, undefined, check, ...(switching === undefined ? [] : [turnOverrides(switching.to)]));
-        } finally {
-          if (switching !== undefined) switching.sending = false;
-        }
-        if (switching !== undefined) {
-          if (this.#switches.get(session.id) === switching) this.#switches.delete(session.id);
-          this.deps.modelSwitched?.(session.id, current.launchId ?? null, switching.to, null);
+        // Codex takes no null effort (M193).
+        if (guard.switch?.effort === null) { done({ delivery: 'not-sent', error: 'Codex cannot clear the effort here; pick an effort.' }); return; }
+        await this.deps.runner.send(current.nativeSessionId, message.id, text, attachments, undefined, check, ...(guard.switch === undefined ? [] : [turnOverrides(guard.switch)]));
+        if (guard.switch !== undefined) {
+          this.deps.modelSwitched?.(session.id, current.launchId ?? null, guard.switch, null);
           this.deps.viewChanged();
         }
         done({ delivery: 'sent' });

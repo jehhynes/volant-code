@@ -7,7 +7,8 @@ import { Store } from '../../shell/store.js';
 import type { Shown } from '../../test/pageFixtures.js';
 import { NOTHING, scope, session } from '../../test/pageFixtures.js';
 import { keyOf } from '../../test/pageKeys.js';
-import { chipValue, modelChip, NOT_BACK, switchOf, TURN_LOCK } from '../modelChip.js';
+import { chipValue, COMMAND_WAITS, modelChip, switchOf, TURN_LOCK } from '../modelChip.js';
+import type { ChoiceOutcome } from '../modelChip.js';
 
 const listed = (harness: string, id: string, label: string, patch: Partial<ShownModel> = {}): ShownModel => ({ harness, id, label, coding: null, efforts: ['low', 'high'], speeds: ['standard', 'priority'], speedLabels: { priority: 'Fast' }, isDefault: false, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest', ...patch });
 const lists = {
@@ -22,36 +23,36 @@ const lists = {
   statuses: { codex: 'ready', claude: 'ready' },
   defaultHarness: 'codex', models: {}, modelChoices: {}, modes: { claude: { default: 'terminal' as const } },
 };
-const running: NonNullable<SessionView['model']> = { model: 'gpt-a', effort: 'high', speed: null, requested: { id: 'gpt-a' }, switches: { model: true, effort: true, speed: true }, readOnly: null, pending: null };
-const terminal: NonNullable<SessionView['model']> = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false, restarts: true }, readOnly: null, pending: null };
-const preview = { messages: 4, tokens: 900, targets: [{ id: 'claude opus', harness: 'claude', harnessLabel: 'Claude', model: 'opus', modelLabel: 'Opus 5.5', fits: true, text: 'fits' }, { id: 'claude sonnet', harness: 'claude', harnessLabel: 'Claude', model: 'sonnet', modelLabel: 'Sonnet 5.5', fits: false, text: 'About 900 tokens; Sonnet 5.5 takes 200.' }], chosen: 'claude opus', permissionModes: { claude: 'acceptEdits' } };
+const running: NonNullable<SessionView['model']> = { model: 'gpt-a', effort: 'high', speed: null, requested: { id: 'gpt-a' }, switches: { model: true, effort: true, speed: true }, readOnly: null };
+const terminal: NonNullable<SessionView['model']> = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false, restarts: true }, readOnly: null };
+const preview = { revision: 'r1', stops: [{ sessionId: 's', name: 'Codex s', background: null }], messages: 4, tokens: 900, targets: [{ id: 'claude opus', harness: 'claude', harnessLabel: 'Claude', model: 'opus', modelLabel: 'Opus 5.5', fits: true, text: 'fits' }, { id: 'claude sonnet', harness: 'claude', harnessLabel: 'Claude', model: 'sonnet', modelLabel: 'Sonnet 5.5', fits: false, text: 'About 900 tokens; Sonnet 5.5 takes 200.' }], chosen: 'claude opus' };
 const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const] } };
 
 type Answer = { value: unknown } | { failed: { status: number; body: Record<string, unknown>; failure?: string } };
 
 /** The chip over a session the page shows, whose requests the test answers with `answers` in turn; a restart's wait fires only when the test says. */
-function start(view: NonNullable<SessionView['model']>, answers: Answer[] = [], patch: Partial<SessionView> = {}, harnessLists: typeof lists = lists, previewed: object = preview) {
+function start(view: NonNullable<SessionView['model']>, answers: Answer[] = [], patch: Partial<SessionView> = {}, harnessLists: typeof lists = lists, previewed: object | (() => Promise<Answer>) = preview) {
   const page = { state: { ...NOTHING, key: 'pk', connected: true, scope, session: session({ harness: 'codex', model: view, ...patch }) } as Shown };
   const calls: Array<[string, unknown]> = [];
   const followed: string[] = [];
-  const timers: Array<() => void> = [];
+  let ops = 0;
   const answer = async (route: { path: string }, input: unknown): Promise<Answer> => {
     calls.push([route.path, input]);
-    return route.path.endsWith('/harnesses') ? { value: harnessLists } : route.path.endsWith('/handoff-preview') ? { value: previewed } : (answers.shift() ?? { value: { switched: 'pending' } });
+    if (route.path.endsWith('/handoff-preview')) return typeof previewed === 'function' ? (previewed as () => Promise<Answer>)() : { value: previewed };
+    return route.path.endsWith('/harnesses') ? { value: harnessLists } : (answers.shift() ?? { value: { applied: true } });
   };
   const chip = modelChip(
     new Store(),
     {
       callRoute: answer as never,
       callRetrying: (async (route: { path: string }, build: () => unknown) => answer(route, build())) as never,
-      newOp: () => 'op',
+      newOp: () => `op${++ops}`,
     },
-    { scope: () => page.state.scope, session: () => page.state.session },
+    { scope: () => page.state.scope, session: () => page.state.session, items: () => page.state.items },
     { key: () => keyOf(page.state.key), connected: () => page.state.connected },
     { choice: () => 0, latest: () => true, wanted: () => 1, followCurrent: () => void followed.push('current') },
     String,
     () => [],
-    { setTimeout: (run) => timers.push(run), clearTimeout: () => {} },
   );
   const sentTo = (path: string) => calls.filter(([one]) => one.endsWith(path)).map(([, input]) => input);
   /** The page shows the session changed, as the stream does, and the composer follows it. */
@@ -73,78 +74,268 @@ function start(view: NonNullable<SessionView['model']>, answers: Answer[] = [], 
   /** The permission rows the bar shows for `harness`. */
   const modes = (harness: string): PermissionSection | undefined => (chip.chip()!.permission as readonly PermissionSection[] | undefined)?.find((one) => one.harness === harness);
 
-  return { chip, calls, page, followed, sentTo, show, line, modes, timers };
+  /** Picks `next` in the open chip, as the selector does. */
+  const pick = (next: object): void => chip.chip()!.onChange(next);
+  /** The box Send takes, as the composer gives it to `plan`. */
+  const box = (text: string, command = false) => ({ from: '1', text, typed: text, attached: [], command, dictated: false, owns: 'box' as const });
+  /**
+   * Sends as the composer does: an operation that got no answer again, else the plan; then a restart or handoff by the chip, or the message,
+   * which the server takes as `m1` unless `message` says otherwise; answers the plan and what it came to.
+   */
+  const send = async (text: string, message: ChoiceOutcome | { taken: string } = { taken: 'm1' }) => {
+    const plan = chip.again() ?? chip.plan(box(text));
+
+    if (plan !== null && 'error' in plan) return { plan, outcome: null };
+
+    if (plan === null || 'error' in plan) return { plan, outcome: null };
+    chip.begin(plan);
+
+    const outcome = plan.kind === 'message' ? message : await chip.perform(plan);
+
+    chip.settle(plan, outcome);
+    return { plan, outcome };
+  };
+
+  return { chip, calls, page, followed, sentTo, show, line, modes, pick, box, send };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const lost: Answer = { failed: { status: 0, body: { error: 'The server did not answer.' }, failure: 'network' } };
+/** The chip's note under the list, as text, and whether it offers Retry. */
+const noteOf = (chip: { chip(): { note?: unknown } | null }): { text: string; retry: boolean } => {
+  const box = document.createElement('div');
+
+  render(<>{chip.chip()!.note}</>, box);
+  return { text: box.textContent ?? '', retry: [...box.querySelectorAll('button')].some((one) => one.textContent === 'Retry') };
+};
 
 describe("a running session's model chip", () => {
-  it("reads what runs, with a switch that waits over it, and sends only the fields a pick changed, a cleared one as the model's listed one", () => {
+  const permissions = { permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } };
+
+  it("reads what runs, and a switch of only the fields a pick changed, a cleared one as null, a family that resolves to the running ID as none", () => {
     expect(chipValue(running, 'codex')).toEqual({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' });
-    expect(chipValue({ ...running, pending: { model: { follow: 'gpt' }, effort: null } }, 'codex')).toEqual({ harness: 'codex', model: { follow: 'gpt' } });
-    // An older build's session that its harness has not named a model for reads as none, never a default.
-    expect(chipValue({ ...running, model: null, requested: null }, 'codex')).toEqual({ harness: 'codex', effort: 'high' });
-    // A followed family shows the ID the session runs, so a newer list never renames it.
-    expect(chipValue({ ...running, requested: { follow: 'gpt' } }, 'codex')).toMatchObject({ model: { id: 'gpt-a' } });
+    expect(switchOf({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' }, { harness: 'codex', model: { id: 'gpt-b' } })).toEqual({ model: { id: 'gpt-b' }, effort: null });
     expect(switchOf({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' }, { harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' })).toBeNull();
-    expect(switchOf({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' }, { harness: 'codex', model: { follow: 'gpt' }, speed: 'priority' })).toEqual({ model: { follow: 'gpt' }, effort: null, speed: 'priority' });
+    expect(switchOf({ harness: 'codex', model: { id: 'gpt-b' } }, { harness: 'codex', model: { follow: 'gpt' } }, lists.lists.codex.models)).toBeNull();
   });
 
-  it("reads the lists once per page key, offers the session's harness first and every other one, and sends a pick in its own harness at once", async () => {
-    const { chip, calls, sentTo, line } = start(running);
+  it("drops a waiting model once the session runs it, by ID or by the family that resolves to it", async () => {
+    const t = start(running);
 
-    chip.follow();
-    chip.follow();
+    t.chip.follow();
     await flush();
-    expect(calls.filter(([path]) => path.endsWith('/harnesses'))).toHaveLength(1);
-    expect(chip.chip()).toMatchObject({ variant: 'chip', base: null, held: false, value: { model: { id: 'gpt-a' }, effort: 'high' } });
-    expect(chip.chip()!.harnesses.map((one) => one.id)).toEqual(['codex', 'claude']);
-    chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
-    // While the request is on its way, the list shows the pick in place, with no line above it, and another pick is not sent.
-    expect(chip.chip()).toMatchObject({ switching: { harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' }, note: null });
-    chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high', speed: 'priority' });
-    await flush();
-    expect(chip.chip()!.switching).toBeUndefined();
-    expect(sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { effort: 'low' } }]);
-    expect(line()).toBeNull();
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' }, effort: 'high' });
+    expect(t.chip.chip()!.held).toBe(true);
+    // Another device switched the session to it.
+    t.show({ model: { ...running, model: 'gpt-b', requested: { follow: 'gpt' } } });
+    expect([t.chip.chip()!.held, t.chip.ahead(), t.chip.plan(t.box('Go on'))]).toEqual([false, null, null]);
+    // The family that resolves to what runs waits as nothing.
+    t.pick({ harness: 'codex', model: { follow: 'gpt' }, effort: 'high' });
+    expect(t.chip.chip()!.held).toBe(false);
   });
 
-  it('shows a switch its harness keeps for the next message tinted, with the line above the box and its Undo, takes no pick while a turn runs, and shows a refusal with Retry', async () => {
-    const waiting = start({ ...running, pending: { model: { id: 'gpt-b' } } });
+  it("keeps a pick in its own harness waiting, tinted, for the next message, with the line and Undo; sends nothing until Send; and drops it when picked back", async () => {
+    const t = start(running, [], permissions);
 
-    waiting.chip.follow();
+    t.chip.follow();
     await flush();
-    expect(waiting.chip.chip()).toMatchObject({ held: true, value: { model: { id: 'gpt-b' } } });
-    expect(waiting.chip.chip()).not.toHaveProperty('readOnly');
-    expect(waiting.line()).toBe('Sending switches this session to GPT B · High.');
-    // Send sends the message as before: the harness takes the switch with it.
-    expect(waiting.chip.ahead()).toMatchObject({ performs: false, label: null });
-    waiting.chip.ahead()!.undo();
-    await flush();
-    expect(waiting.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: null }]);
-
-    // A turn running, or waiting on the operator mid-turn, locks the chip; background work alone after a turn does not.
-    for (const [patch, locked] of [[{ state: 'running', background: null }, true], [{ state: 'waiting' }, true], [{ state: 'running', background: { agents: 1, shells: 0, other: 0 } }, false]] as const) {
-      const turn = start(running, [], patch as Partial<SessionView>);
-
-      turn.chip.follow();
-      await flush();
-      expect(turn.chip.chip()?.frozen === TURN_LOCK && turn.chip.chip()?.readOnly === undefined).toBe(locked);
-    }
-
-    const refused = start(running, [{ failed: { status: 409, body: { error: 'GPT A takes no effort max.' } } }]);
-
-    refused.chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'max' });
-    await flush();
-    expect(refused.chip.chip()).toMatchObject({ warning: 'GPT A takes no effort max.' });
-    expect(refused.chip.chip()!.note).not.toBeNull();
-    expect(refused.chip.chip()!.switching).toBeUndefined();
-    // Another session shown does not show it.
-    refused.page.state = { ...refused.page.state, session: session({ id: 's2', harness: 'codex', model: running }) };
-    expect(refused.chip.chip()!.warning).toBeUndefined();
+    expect(t.chip.chip()!.harnesses.map((one) => one.id)).toEqual(['codex', 'claude']);
+    t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
+    expect(t.calls.filter(([path]) => !path.endsWith('/harnesses'))).toEqual([]);
+    expect(t.chip.chip()).toMatchObject({ held: true, value: { harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' } });
+    expect(t.line()).toBe('Your next message switches this session to Low effort.');
+    // A live change goes with a message only.
+    expect(t.chip.ahead()!.performs).toBe(false);
+    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { effort: 'low' }, consent: {}, text: 'Go on' });
+    // A permission mode joins the same choice.
+    t.modes('codex')!.pick('auto');
+    expect(t.line()).toBe('Your next message switches this session to Low effort and Auto permissions.');
+    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ choice: { effort: 'low', permissionMode: 'auto' } });
+    // Picked back to what runs, nothing waits.
+    t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' });
+    t.modes('codex')!.pick('acceptEdits');
+    expect([t.chip.chip()!.held, t.chip.ahead(), t.chip.plan(t.box('Go on'))]).toEqual([false, null, null]);
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+    t.chip.ahead()!.undo();
+    expect(t.chip.plan(t.box('Go on'))).toBeNull();
   });
 
-  it('is a plain label for an earlier session, saying a reply resumes it on its model, or with its harness’s reason; and absent with no model', async () => {
+  it('refuses a slash command while a change waits, before it goes, and keeps the change', async () => {
+    const t = start(running);
+
+    t.chip.follow();
+    await flush();
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+    expect(t.chip.plan(t.box('/compact', true))).toEqual({ error: COMMAND_WAITS });
+    expect(t.chip.chip()!.held).toBe(true);
+  });
+
+  it("freezes the chip while a Send with its choice is open, through a turn and a relaunch, and when the server gives its message back shows why with Retry", async () => {
+    const t = start(running);
+
+    t.chip.follow();
+    await flush();
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+
+    const plan = t.chip.plan(t.box('Go on'));
+
+    if (plan === null || 'error' in plan) throw new Error('no plan');
+    t.chip.begin(plan);
+    expect(t.chip.chip()!.frozen).toBe('Your change is on its way with Send.');
+    expect(t.chip.busy()).toBe(true);
+    // Picks wait for it, and a second Send plans nothing new.
+    t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
+    expect(t.chip.chip()!.value).toMatchObject({ model: { id: 'gpt-b' } });
+    expect(t.chip.plan(t.box('Again'))).toEqual({ error: 'A change is still on its way.' });
+    t.chip.settle(plan, { taken: 'm1' });
+    t.show({ ...t.page.state.session! });
+    t.page.state = { ...t.page.state, items: [{ type: 'message', id: 'm1', delivery: 'open' } as never] };
+    t.chip.follow();
+    expect(t.chip.chip()!.frozen).toBeDefined();
+    // A turn starts and the session relaunches with the message still open: the operation stays until its message settles.
+    t.show({ state: 'running', background: null, launch: 'L2' });
+    t.show({ state: 'idle' });
+    expect(t.chip.busy()).toBe(true);
+    // The message came back: the chip says why, once; Retry and Send send it again as a new operation with the choice and the message it carried.
+    expect(t.chip.unsent('m2', 'Other.')).toBeNull();
+    expect(t.chip.unsent('m1', 'Codex refused it.')).toBe(plan);
+    expect(t.chip.unsent('m1', 'Codex refused it.')).toBeNull();
+    expect(t.chip.chip()).toMatchObject({ warning: 'Codex refused it.' });
+    expect([t.chip.chip()!.frozen, t.chip.busy(), noteOf(t.chip).retry]).toEqual([undefined, false, true]);
+    expect(t.chip.ahead()).toMatchObject({ performs: true, label: 'Send again' });
+    expect(t.chip.again()).toMatchObject({ text: 'Go on', launch: 'L2', choice: { model: { id: 'gpt-b' } } });
+    expect(t.chip.again()).not.toMatchObject({ opId: plan.opId });
+    // A pick replaces it: Send plans anew from the box.
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+    expect(t.chip.again()).toBeNull();
+    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ choice: { model: { id: 'gpt-b' }, effort: null } });
+
+    t.show({ state: 'running', background: null });
+    expect(t.chip.chip()).toMatchObject({ frozen: TURN_LOCK, held: false });
+    expect(t.chip.ahead()).toBeNull();
+    t.show({ state: 'idle' });
+    expect(t.chip.plan(t.box('Go on'))).toBeNull();
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+    t.show({ launch: 'L9' });
+    expect(t.chip.plan(t.box('Go on'))).toBeNull();
+  });
+
+  it('settles a message with its choice once it leaves the queue, the change no longer waiting once the session runs it', async () => {
+    const t = start(running);
+
+    t.chip.follow();
+    await flush();
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+    await t.send('Go on');
+    t.page.state = { ...t.page.state, items: [{ type: 'message', id: 'm1', delivery: 'sent' } as never] };
+    t.show({ model: { ...running, model: 'gpt-b', effort: null } });
+    expect([t.chip.busy(), t.chip.chip()!.frozen, t.chip.chip()!.held]).toEqual([false, undefined, false]);
+  });
+
+  it('keeps a message with its choice whose answer was lost, and sends it again as it went, not as the box or chip stand, with Retry frozen in a turn', async () => {
+    const t = start(running);
+    let retried = 0;
+
+    t.chip.retrying(() => void retried++);
+    t.chip.follow();
+    await flush();
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+
+    const first = await t.send('Go on', { lost: 'Your message was not sent. The server did not answer.' });
+
+    expect(t.chip.chip()).toMatchObject({ frozen: 'Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.', warning: 'Your message was not sent. The server did not answer.' });
+    expect(t.chip.ahead()).toMatchObject({ performs: true, label: 'Send again', empty: 'Send again' });
+    expect(noteOf(t.chip).retry).toBe(true);
+    // A pick waits; the box changed; Send sends the operation as it went.
+    t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
+    expect(t.chip.again()).toBe(first.plan);
+
+    const again = await t.send('Something else');
+
+    expect(again.plan).toBe(first.plan);
+    expect(again.plan).toMatchObject({ text: 'Go on', choice: { model: { id: 'gpt-b' }, effort: null } });
+    expect(t.chip.again()).toBeNull();
+
+    // Lost again, then a turn starts: Retry goes with the picks.
+    await t.send('Go on', { lost: 'No answer.' });
+    t.show({ state: 'running', background: null });
+    expect(noteOf(t.chip).retry).toBe(false);
+    expect(t.chip.ahead()).toBeNull();
+    expect(retried).toBe(0);
+  });
+
+  it("restarts a terminal session for a model it cannot switch in place from an empty box, one restart with the background work's consent; a message carries the choice and the consent", async () => {
+    const t = start(terminal, [], { ...claudeTerminal, background: { agents: 0, shells: 1, other: 0 }, state: 'running' });
+
+    t.show({ state: 'running' });
+    t.chip.follow();
+    await flush();
+    t.pick({ harness: 'claude', model: { id: 'sonnet' } });
+    expect(t.line()).toBe('Sending restarts this session with Sonnet 5.5. This ends its background work (1 shell).');
+    expect(t.chip.ahead()).toMatchObject({ performs: true, empty: 'Restart this session', label: 'Send and restart this session' });
+    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { model: { id: 'sonnet' } }, consent: { endsBackgroundWork: true } });
+    expect((await t.send('')).outcome).toEqual({ done: true });
+    expect(t.sentTo('/apply-choice')).toEqual([{ scopeGen: scope.scopeGen, opId: 'op2', sessionId: 's', launch: t.page.state.session!.launch, choice: { model: { id: 'sonnet' } }, endsBackgroundWork: true }]);
+    expect(t.chip.plan(t.box(''))).toBeNull();
+  });
+
+  it('sends a restart whose answer was lost again with the same operation ID, and one refused again as a new operation with the part that still does not run', async () => {
+    const t = start(terminal, [lost, { value: { applied: true } }], claudeTerminal);
+
+    t.chip.follow();
+    await flush();
+    t.pick({ harness: 'claude', model: { id: 'sonnet' } });
+    expect((await t.send('')).outcome).toEqual({ lost: 'The server did not answer.' });
+    expect((await t.send('')).outcome).toEqual({ done: true });
+    expect(t.sentTo('/apply-choice').map((one) => (one as { opId: string }).opId)).toEqual(['op1', 'op1']);
+
+    const refused = start(terminal, [{ failed: { status: 409, body: { error: 'Claude refused the effort.' }, failure: 'refused' } }], { ...claudeTerminal, permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto'], restart: true, refusal: null } });
+
+    refused.chip.follow();
+    await flush();
+    refused.pick({ harness: 'claude', model: { id: 'sonnet' }, effort: 'high' });
+    refused.modes('claude')!.pick('auto');
+    expect((await refused.send('')).outcome).toEqual({ refused: 'Claude refused the effort.' });
+    expect([refused.chip.chip()!.held, noteOf(refused.chip)]).toEqual([true, { text: 'Claude refused the effort.Retry', retry: true }]);
+    // The model and mode were applied before the effort failed: Retry sends only the effort, as a new operation.
+    refused.show({ launch: 'L2', model: { ...terminal, model: 'sonnet', requested: { id: 'sonnet' } }, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: true, refusal: null } });
+    expect(refused.chip.again()).toMatchObject({ kind: 'restart', launch: 'L2', choice: { effort: 'high' } });
+    expect(refused.chip.again()).not.toHaveProperty('choice.model');
+    expect((await refused.send('')).outcome).toEqual({ done: true });
+    expect(refused.sentTo('/apply-choice').map((one) => [(one as { opId: string }).opId, (one as { choice: object }).choice])).toEqual([['op1', { model: { id: 'sonnet' }, effort: 'high', permissionMode: 'auto' }], ['op4', { effort: 'high' }]]);
+    // Disabled during a turn.
+    expect(noteOf(refused.chip).retry).toBe(false);
+  });
+
+  it('routes a choice by the fields it changes: an effort alone in place, an effort where its harness restarts for it, and a permission mode the session takes only by restarting', async () => {
+    const live = start(terminal, [], claudeTerminal);
+
+    live.chip.follow();
+    await flush();
+    live.pick({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
+    expect(live.chip.ahead()!.performs).toBe(false);
+
+    const effortRestarts = start({ ...terminal, switches: { ...terminal.switches!, effortRestarts: true } }, [], claudeTerminal);
+
+    effortRestarts.chip.follow();
+    await flush();
+    effortRestarts.pick({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
+    expect(effortRestarts.chip.ahead()!.performs).toBe(true);
+
+    const mode = start(running, [], { permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'bypassPermissions'], restart: false, restarts: ['bypassPermissions'], refusal: null } });
+
+    mode.chip.follow();
+    await flush();
+    mode.modes('codex')!.pick('bypassPermissions');
+    expect(mode.line()).toBe('Sending restarts this session with Bypass permissions.');
+    // An effort that goes in place joins the one restart.
+    mode.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
+    expect(mode.line()).toBe('Sending restarts this session with Low effort and Bypass permissions.');
+    expect((await mode.send('')).outcome).toEqual({ done: true });
+    expect(mode.sentTo('/apply-choice')).toMatchObject([{ choice: { effort: 'low', permissionMode: 'bypassPermissions' } }]);
+  });
+
+  it("is a plain label for an earlier session: a reply resumes it on its model where it takes one, else the session's own reason; and absent with no model", async () => {
     expect(start({ ...running, switches: null, readOnly: 'Switch it in the console.' }).chip.chip()).toMatchObject({ readOnly: 'Switch it in the console.' });
 
     const earlier = start(running);
@@ -153,6 +344,8 @@ describe("a running session's model chip", () => {
     await flush();
     earlier.page.state = { ...earlier.page.state, scope: { ...scope, earlier: true } };
     expect(earlier.chip.chip()).toMatchObject({ readOnly: 'A reply resumes this session on GPT A.' });
+    earlier.show({ conversation: 'read-only', reason: 'A setup session takes no reply.' });
+    expect(earlier.chip.chip()).toMatchObject({ readOnly: 'A setup session takes no reply.' });
 
     const none = start(running);
 
@@ -171,217 +364,220 @@ describe("a running session's model chip", () => {
     expect(start(running).chip.chip()!.unresolved).toBeUndefined();
   });
 
-  it("holds a pick in another harness tinted until Send, which hands off with the message as its note in the mode the bar shows, then shows the new session", async () => {
-    const { chip, sentTo, followed, line, modes } = start(running, [{ value: { workItemId: 1, sessionId: 's9' } }], { permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } });
+  it("offers a child session its own harness only, as a handoff would replace the work item's session", async () => {
+    const child = start(running, [], { earlier: 'child' });
 
-    chip.follow();
+    child.chip.follow();
     await flush();
-    chip.chip()!.onTab!('claude');
-    await flush();
-    expect(sentTo('/handoff-preview')).toEqual([{ scopeGen: 3 }]);
-    expect(chip.chip()!.harnesses[1]!.refuses).toEqual({ sonnet: 'About 900 tokens; Sonnet 5.5 takes 200.' });
-    // The bar shows Claude's modes for Claude, carrying the session's Accept edits, which every harness lists under one ID.
-    expect([modes('claude')?.choices.map((one) => one.value), modes('claude')?.chosen]).toEqual([['acceptEdits', 'auto', 'bypassPermissions'], 'acceptEdits']);
-    chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
-    expect(sentTo('/handoff')).toEqual([]);
-    expect(chip.chip()).toMatchObject({ held: true, value: { harness: 'claude', model: { id: 'opus' }, effort: 'high' } });
-    expect(line()).toBe('Sending continues in a new Claude session, with a summary of this one.');
-    expect(chip.ahead()).toMatchObject({ performs: true, label: 'Send in a new Claude session', empty: 'Continue in a new Claude session' });
-    modes('claude')!.pick('bypassPermissions');
-    expect(chip.chip()!.permission).toEqual(expect.arrayContaining([expect.objectContaining({ harness: 'claude', chosen: 'bypassPermissions', bypass: 'Bypass permissions' })]));
-
-    expect(await chip.sendHeld('Finish the tests.')).toEqual({ handedOff: true });
-    expect(sentTo('/handoff')).toEqual([{ scopeGen: 3, opId: 'op', harness: 'claude', model: 'opus', note: 'Finish the tests.', effort: 'high', permissionMode: 'bypassPermissions' }]);
-    expect(followed).toEqual(['current']);
-    expect([chip.chip()!.held, line()]).toEqual([false, null]);
+    expect(child.chip.chip()!.harnesses.map((one) => one.id)).toEqual(['codex']);
   });
 
-  it("presets another harness's mode to the one a handoff starts in there, else its Settings default, and hands off with an empty box", async () => {
-    const claude = { providers: [], models: [listed('claude', 'opus', 'Opus 5.5', { defaultEffort: 'low' }), listed('claude', 'sonnet', 'Sonnet 5.5', { speeds: [] })] };
-    const { chip, sentTo, modes } = start({ ...running, effort: 'xhigh' }, [{ value: { workItemId: 1, sessionId: 's9' } }, { value: { workItemId: 1, sessionId: 's10' } }], { permissionMode: { current: 'dontAsk', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } }, { ...lists, lists: { ...lists.lists, claude } });
+  it("keeps a pick in another harness waiting until Send, which hands off with the message as its note, the preview's revision and the mode the bar shows", async () => {
+    const t = start(running, [{ value: { workItemId: 1, sessionId: 's9' } }], permissions);
 
-    chip.follow();
+    t.chip.follow();
     await flush();
-    // Before the preview: Claude's Settings default, as no harness lists the session's retired Do not ask.
-    expect(modes('claude')?.chosen).toBe('auto');
-    chip.chip()!.onTab!('claude');
+    // A rail press only browses: nothing waits until a pick there.
+    t.chip.chip()!.onTab!('claude');
     await flush();
-    expect(modes('claude')?.chosen).toBe('acceptEdits');
-    // The running effort, which Opus does not take, falls to its listed one; it takes two speeds, so the standard one shows.
-    chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' } });
-    expect(await chip.sendHeld('')).toEqual({ handedOff: true });
-    // A model that lists no default effort and takes one speed runs at neither.
-    chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' }, speed: 'priority' });
-    await chip.sendHeld('');
-    expect(sentTo('/handoff')).toEqual([
-      { scopeGen: 3, opId: 'op', harness: 'claude', model: 'opus', note: null, effort: 'low', speed: 'standard', permissionMode: 'acceptEdits' },
-      { scopeGen: 3, opId: 'op', harness: 'claude', model: 'sonnet', note: null, permissionMode: 'acceptEdits' },
-    ]);
+    expect(t.chip.chip()!.held).toBe(false);
+    expect(t.chip.chip()!.harnesses[1]!.refuses).toEqual({ sonnet: 'About 900 tokens; Sonnet 5.5 takes 200.' });
+    // A permission pick there is the first pick: the harness becomes the choice's, on the model it shows.
+    t.modes('claude')!.pick('bypassPermissions');
+    expect(t.chip.chip()!.held).toBe(true);
+    expect(t.line()).toBe('Sending continues in a new Claude session, with a summary of this one.');
+    expect(t.chip.ahead()).toMatchObject({ performs: true, blocked: false, empty: 'Continue in a new Claude session' });
+    t.pick({ harness: 'claude', model: { id: 'opus' } });
+    expect((await t.send('Finish the tests.')).outcome).toEqual({ done: true });
+    expect(t.sentTo('/handoff')).toEqual([{ scopeGen: scope.scopeGen, opId: 'op1', harness: 'claude', model: 'opus', note: 'Finish the tests.', permissionMode: 'bypassPermissions', revision: 'r1' }]);
+    expect(t.followed).toEqual(['current']);
   });
 
-  it('drops a held choice on Undo, on a pick back on what runs, on another work item, on another session and once a turn starts', async () => {
-    const one = start(running, [], { state: 'idle' });
+  it('holds a handoff until a current preview answered: before it, after one failed until the chip opens again, and for a target the newest preview refuses', async () => {
+    const answers: Array<(value: Answer) => void> = [];
+    const t = start(running, [], {}, lists, () => new Promise<Answer>((resolve) => answers.push(resolve)));
 
-    one.chip.follow();
+    t.chip.follow();
     await flush();
-    const holdClaude = () => one.chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' } });
+    t.pick({ harness: 'claude', model: { id: 'opus' } });
+    expect(t.chip.ahead()).toMatchObject({ blocked: true });
+    expect(t.line()).toBe('Reading what a handoff to Claude carries…');
+    expect(t.chip.plan(t.box('Go'))).toEqual({ error: 'Reading what a handoff to Claude carries…' });
+    answers.shift()!({ failed: { status: 0, body: { error: 'The conversation could not be read.' }, failure: 'network' } });
+    await flush();
+    expect(t.line()).toBe('The conversation could not be read. Open the model chip to read it again.');
+    t.chip.chip()!.onOpen!();
+    await flush();
+    expect(answers).toHaveLength(1);
 
-    holdClaude();
-    one.chip.ahead()!.undo();
-    expect(one.chip.chip()!.held).toBe(false);
-    holdClaude();
-    one.chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high' });
-    expect(one.chip.chip()!.held).toBe(false);
-    holdClaude();
-    one.chip.reset();
-    expect(one.chip.chip()!.held).toBe(false);
-    holdClaude();
-    one.show({ id: 's2' });
-    one.show({ id: 's' });
-    expect(one.chip.chip()!.held).toBe(false);
-    holdClaude();
-    one.show({ state: 'running' });
-    expect([one.chip.chip()!.held, one.chip.chip()!.frozen, one.line()]).toEqual([false, TURN_LOCK, null]);
-    one.show({ state: 'idle' });
-    expect(one.chip.chip()!.held).toBe(false);
-    expect(one.sentTo('/switch-model')).toEqual([]);
+    // The conversation moved on while the first answer was on its way: only the newest preview counts.
+    t.page.state = { ...t.page.state, items: [{ type: 'message', id: 'm7', delivery: 'sent' } as never] };
+    t.chip.follow();
+    expect(answers).toHaveLength(2);
+    answers.shift()!({ value: preview });
+    await flush();
+    expect(t.chip.ahead()).toMatchObject({ blocked: true });
+    answers.shift()!({ value: { ...preview, revision: 'r2', targets: preview.targets.filter((one) => one.model !== 'opus') } });
+    await flush();
+    expect(t.line()).toBe('Claude cannot take this conversation here.');
+    t.pick({ harness: 'claude', model: { id: 'sonnet' } });
+    expect(t.line()).toBe('About 900 tokens; Sonnet 5.5 takes 200.');
   });
 
-  it('drops a held model whole when the model that runs is picked back, carrying none of the held effort to the session', async () => {
-    const back = start(terminal, [], claudeTerminal);
+  it('hands off again with the same operation ID after a lost answer, and reads the preview again after a refusal', async () => {
+    const t = start(running, [lost, { value: { workItemId: 1, sessionId: 's9' } }]);
 
-    back.chip.follow();
+    t.chip.follow();
     await flush();
-    back.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' }, effort: 'high' });
-    expect(back.line()).toBe('Sending restarts this session with Sonnet 5.5 at High effort.');
-    // The picker carries the held pick's effort onto the row picked back.
-    back.chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
-    expect([back.chip.chip()!.held, back.line()]).toEqual([false, null]);
-    expect(back.sentTo('/switch-model')).toEqual([]);
+    t.chip.chip()!.onTab!('claude');
+    await flush();
+    t.pick({ harness: 'claude', model: { id: 'opus' } });
+    expect((await t.send('Note')).outcome).toEqual({ lost: 'The server did not answer.' });
+    expect(t.line()).toBe('Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.');
+    expect((await t.send('Changed note')).outcome).toEqual({ done: true });
+    expect(t.sentTo('/handoff').map((one) => [(one as { opId: string }).opId, (one as { note: string }).note])).toEqual([['op1', 'Note'], ['op1', 'Note']]);
+
+    const refused = start(running, [{ failed: { status: 409, body: { error: 'The conversation changed since its preview.' }, failure: 'refused' } }]);
+
+    refused.chip.follow();
+    await flush();
+    refused.chip.chip()!.onTab!('claude');
+    await flush();
+    refused.pick({ harness: 'claude', model: { id: 'opus' } });
+    await refused.send('Note');
+    expect(refused.chip.chip()!.warning).toBe('The conversation changed since its preview.');
+    // The preview is read again at once, with nothing else following the page; Retry hands off with its revision as a new operation.
+    await flush();
+    expect(refused.sentTo('/handoff-preview')).toHaveLength(2);
+    expect(refused.chip.again()).toMatchObject({ kind: 'handoff', text: 'Note', handoff: { revision: 'r1', note: 'Note' } });
   });
 
-  it("holds a model whose switch restarts a terminal session until Send, which restarts it with the background work's consent and answers the session running again; an effort alone switches in place", async () => {
-    const quiet = start(terminal, [{ value: { switched: 'confirmed' } }], claudeTerminal);
+  it('settles a message whose delivery the page showed before its answer came, and keeps each session\'s operation with its own operation ID', async () => {
+    const t = start(running);
 
-    quiet.chip.follow();
+    t.chip.follow();
     await flush();
-    quiet.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' }, effort: 'high' });
-    expect(quiet.sentTo('/switch-model')).toEqual([]);
-    expect(quiet.line()).toBe('Sending restarts this session with Sonnet 5.5 at High effort.');
-    expect(quiet.chip.ahead()).toMatchObject({ label: 'Send and restart this session', empty: 'Restart this session' });
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
 
-    const sent = quiet.chip.sendHeld('Go on.');
+    const plan = t.chip.plan(t.box('Go on'));
 
-    await flush();
-    expect(quiet.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { model: { id: 'sonnet' }, effort: 'high' } }]);
-    // It answers once the page shows the session running again on its new launch.
-    quiet.show({ launch: 'L2', state: 'starting' });
-    quiet.show({ state: 'idle' });
-    expect(await sent).toEqual({ restarted: expect.objectContaining({ launch: 'L2' }) });
-    expect(quiet.chip.chip()!.held).toBe(false);
+    if (plan === null || 'error' in plan) throw new Error('no plan');
+    // The message operation owns its ID from the plan, as SEND takes it.
+    expect(plan.opId).toBe('op1');
+    t.chip.begin(plan);
+    // The stream shows it delivered and the turn run before the answer to SEND comes.
+    t.page.state = { ...t.page.state, items: [{ type: 'message', id: 'm1', delivery: 'sent' } as never] };
+    t.show({ state: 'running', background: null });
+    t.show({ state: 'idle' });
+    t.chip.settle(plan, { taken: 'm1' });
+    expect([t.chip.busy(), t.chip.chip()!.frozen]).toEqual([false, undefined]);
 
-    // An effort alone switches in place, at once, with no consent.
-    quiet.chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
-    await flush();
-    expect(quiet.sentTo('/switch-model').at(-1)).toEqual({ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L2', to: { effort: 'high' } });
+    // Another session's operation does not replace this one's.
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
 
-    const background = start(terminal, [{ value: { switched: 'confirmed' } }], { ...claudeTerminal, state: 'running', background: { agents: 0, shells: 1, other: 0 } });
+    const one = t.chip.plan(t.box('First'));
 
-    background.chip.follow();
-    await flush();
-    background.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' } });
-    expect(background.line()).toBe('Sending restarts this session with Sonnet 5.5. This ends its background work (1 shell).');
+    if (one === null || 'error' in one) throw new Error('no plan');
+    t.chip.begin(one);
+    t.chip.settle(one, { lost: 'No answer.' });
+    t.show({ id: 's2' });
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
 
-    const late = background.chip.sendHeld('');
+    const two = t.chip.plan(t.box('Second'));
 
-    await flush();
-    expect(background.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { model: { id: 'sonnet' } }, endsBackgroundWork: true }]);
-    // The session does not run again in time: the message stays for the operator to send.
-    background.timers.shift()!();
-    expect(await late).toEqual({ error: NOT_BACK });
+    if (two === null || 'error' in two) throw new Error('no plan');
+    t.chip.begin(two);
+    expect([one.opId, two.opId]).toEqual(['op2', 'op3']);
+    t.show({ id: 's' });
+    expect(t.chip.again()).toBe(one);
   });
 
-  it('holds an effort alone where its harness restarts for an effort too', async () => {
-    const restarting = { ...terminal, switches: { model: true, effort: true, speed: false, restarts: true as const, effortRestarts: true as const } };
-    const idle = start(restarting, [{ value: { switched: 'confirmed' } }], claudeTerminal);
+  it('keeps a lost Send visible in a turn without replacing an ordinary Send, which then sends the box', async () => {
+    const t = start(running);
 
-    idle.chip.follow();
+    t.chip.follow();
     await flush();
-    idle.chip.chip()!.onChange({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
-    expect(idle.line()).toBe('Sending restarts this session with High effort.');
-    void idle.chip.sendHeld('');
-    await flush();
-    expect(idle.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { effort: 'high' } }]);
+    t.pick({ harness: 'codex', model: { id: 'gpt-b' } });
+    await t.send('Go on', { lost: 'No answer.' });
+    t.show({ state: 'running', background: null });
+    expect([t.chip.again(), t.chip.busy(), t.chip.ahead(), t.chip.plan(t.box('Other'))]).toEqual([null, false, null, null]);
+    expect(t.chip.chip()).toMatchObject({ frozen: TURN_LOCK, warning: 'No answer.' });
+    t.show({ state: 'idle' });
+    expect(t.chip.again()).toMatchObject({ text: 'Go on' });
   });
 
-  it('holds a permission mode a terminal session takes only by restarting until Send, and changes one a structured session takes live at once', async () => {
-    const view = (restart: boolean) => ({ permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart, refusal: null } });
-    const held = start(terminal, [{ value: { switched: true } }], { ...claudeTerminal, ...view(true) });
+  it('shows what runs when browsing back to the session\'s own harness, so picking its model keeps a non-default effort and speed', async () => {
+    const fast = { ...running, speed: 'priority' };
+    const t = start(fast);
 
-    held.chip.follow();
+    t.chip.follow();
     await flush();
-    held.modes('claude')!.pick('bypassPermissions');
-    expect(held.sentTo('/switch-permissions')).toEqual([]);
-    expect([held.modes('claude')?.chosen, held.chip.chip()!.held, held.line()]).toEqual(['bypassPermissions', true, 'Sending restarts this session with Bypass permissions.']);
-    // A model held with it restarts first, then the mode.
-    held.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' } });
-    expect(held.line()).toBe('Sending restarts this session with Sonnet 5.5 and Bypass permissions.');
-
-    const sent = held.chip.sendHeld('');
-
+    t.chip.chip()!.onTab!('claude');
     await flush();
-    held.show({ launch: 'L2' });
-    await flush();
-    held.show({ launch: 'L3' });
-    expect(await sent).toMatchObject({ restarted: { launch: 'L3' } });
-    expect(held.calls.filter(([path]) => /switch-(model|permissions)$/.test(path))).toEqual([
-      [expect.stringMatching(/switch-model$/), { scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { model: { id: 'sonnet' } } }],
-      [expect.stringMatching(/switch-permissions$/), { scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L2', mode: 'bypassPermissions', restart: true }],
-    ]);
+    t.pick({ harness: 'claude', model: { id: 'opus' } });
+    expect(t.chip.chip()!.bases).toMatchObject({ codex: { harness: 'codex', model: { id: 'gpt-a' }, effort: 'high', speed: 'priority' } });
 
-    const live = start(terminal, [{ value: { switched: true } }], { harness: 'claude', modes: { active: ['structured'] }, ...view(false) });
-
-    live.chip.follow();
-    await flush();
-    live.modes('claude')!.pick('acceptEdits');
-    await flush();
-    expect(live.sentTo('/switch-permissions')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', mode: 'acceptEdits' }]);
-    expect([live.chip.chip()!.held, live.line()]).toEqual([false, null]);
-
-    // A structured session that takes only Bypass permissions by restarting holds that one for Send.
-    const some = start(terminal, [{ value: { switched: true } }], { harness: 'claude', modes: { active: ['structured'] }, permissionMode: { ...view(false).permissionMode, restarts: ['bypassPermissions'] } });
-
-    some.chip.follow();
-    await flush();
-    some.modes('claude')!.pick('bypassPermissions');
-    expect(some.sentTo('/switch-permissions')).toEqual([]);
-    expect(some.line()).toBe('Sending restarts this session with Bypass permissions.');
-    // The mode that runs, picked back, drops the held one and sends nothing.
-    some.modes('claude')!.pick(view(false).permissionMode!.current!);
-    expect([some.chip.chip()!.held, some.line(), some.sentTo('/switch-permissions')]).toEqual([false, null, []]);
+    // The picker carries the levels its base shows to the model picked there (modelPicker.test.tsx): the running model at them is no change.
+    t.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'high', speed: 'priority' });
+    expect([t.chip.chip()!.held, t.chip.ahead()]).toEqual([false, null]);
   });
 
-  it("works on an ended session without Resume: a pick in its harness is sent at once, and another harness's waits for Send, stopping nothing", async () => {
-    const ended = start({ ...terminal, switches: { model: true, effort: true, speed: false } }, [{ value: { switched: 'confirmed' } }], { harness: 'claude', state: 'ended', conversation: 'read-only', modes: { active: ['terminal' as const] } });
+  it("blocks a waiting handoff to a harness that stopped being Ready, saying why", async () => {
+    const t = start(running);
 
-    ended.chip.follow();
+    t.chip.follow();
     await flush();
-    expect(ended.chip.chip()!.readOnly).toBeUndefined();
-    ended.chip.chip()!.onChange({ harness: 'claude', model: { id: 'sonnet' } });
+    t.chip.chip()!.onTab!('claude');
     await flush();
-    expect(ended.sentTo('/switch-model')).toEqual([{ scopeGen: 3, opId: 'op', sessionId: 's', launch: 'L', to: { model: { id: 'sonnet' } } }]);
-    ended.chip.chip()!.onChange({ harness: 'codex', model: { id: 'gpt-a' } });
-    expect(ended.line()).toBe('Sending continues in a new Codex session, with a summary of this one.');
+    t.pick({ harness: 'claude', model: { id: 'opus' } });
+    expect(t.chip.ahead()!.blocked).toBe(false);
+    // The lists are read again as the chip opens; Claude is no longer Ready.
+    const page = t.chip as unknown as { chip(): { onOpen(): void } };
 
-    // One that cannot resume refuses each model of its harness, saying why, and still hands off.
-    const stuck = start({ ...terminal, switches: null, readOnly: "Session ended; it can't be resumed." }, [], { harness: 'claude', state: 'ended' });
+    lists.statuses.claude = 'missing';
+    try {
+      page.chip().onOpen();
+      await flush();
+      expect([t.chip.ahead()!.blocked, t.line()]).toEqual([true, 'Claude is not ready.']);
+    } finally {
+      lists.statuses.claude = 'ready';
+    }
+  });
+
+  it("presets another harness's mode to the session's where it lists it, else that harness's Settings mode, and names the other sessions a handoff stops with their background work", async () => {
+    const t = start(running, [], { permissionMode: { current: 'plan', choices: ['plan'], restart: false, refusal: null } }, lists, { ...preview, stops: [{ sessionId: 's', name: 'Codex s', background: null }, { sessionId: 's4', name: 'Codex s4', background: { agents: 0, shells: 2, other: 0 } }, { sessionId: 's5', name: 'lint', background: null }] });
+
+    t.chip.follow();
+    await flush();
+    t.chip.chip()!.onTab!('claude');
+    await flush();
+    expect(t.modes('claude')!.chosen).toBe('auto');
+    t.pick({ harness: 'claude', model: { id: 'opus' } });
+    expect(t.line()).toBe('Sending continues in a new Claude session, with a summary of this one. It also stops Codex s4 (2 shells), lint.');
+  });
+
+  it('on an ended session that resumes, keeps the choice for the reply; one that cannot resume takes no pick in its harness, drops one waiting there, and still hands off', async () => {
+    const t = start(running, [], { ...permissions, state: 'ended' });
+
+    t.chip.follow();
+    await flush();
+    t.modes('codex')!.pick('auto');
+    expect(t.line()).toBe('Your reply resumes this session with Auto permissions.');
+    expect(t.chip.ahead()!.performs).toBe(false);
+    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { permissionMode: 'auto' } });
+
+    const stuck = start(running, [], { state: 'idle' });
 
     stuck.chip.follow();
     await flush();
-    expect(stuck.chip.chip()!.readOnly).toBeUndefined();
-    expect(stuck.chip.chip()!.harnesses[0]!.refuses).toEqual({ opus: "Session ended; it can't be resumed.", sonnet: "Session ended; it can't be resumed." });
-    expect(stuck.chip.chip()!.note).not.toBeNull();
-    expect(stuck.chip.chip()!.harnesses[1]!.refuses).toBeUndefined();
+    stuck.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
+    stuck.show({ state: 'ended', model: { ...running, readOnly: 'The session cannot resume.' } });
+    expect(stuck.chip.plan(stuck.box('Go on'))).toBeNull();
+    expect(stuck.chip.chip()!.harnesses.map((one) => [one.id, one.blocked])).toEqual([['codex', 'The session cannot resume.'], ['claude', undefined]]);
+    expect(stuck.modes('codex')).toBeUndefined();
+    // Its own harness takes no pick, levels included.
+    stuck.pick({ harness: 'codex', model: { id: 'gpt-a' }, effort: 'low' });
+    expect(stuck.chip.chip()!.held).toBe(false);
   });
 
   it("shows the session's harness mark when its harness list failed, reading it again at the next follow, or leaves that harness out", async () => {
@@ -392,7 +588,7 @@ describe("a running session's model chip", () => {
     const chip = modelChip(
       new Store(),
       { callRoute: (async () => (reads++, answers.shift()!)) as never, callRetrying: (async () => ({ value: {} })) as never, newOp: () => 'op' },
-      { scope: () => page.state.scope, session: () => page.state.session },
+      { scope: () => page.state.scope, session: () => page.state.session, items: () => page.state.items },
       { key: () => keyOf(page.state.key), connected: () => page.state.connected },
       { choice: () => 0, latest: () => true, wanted: () => 1, followCurrent: () => undefined },
       String,

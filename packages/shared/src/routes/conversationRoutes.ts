@@ -6,6 +6,8 @@ import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSc
 import type { Schema } from './schema.js';
 import { cardAnswers } from './questionRoutes.js';
 import type { CardAnswer } from './questionRoutes.js';
+import { sessionChoiceSchema } from '../models.js';
+import type { SessionChoice } from '../models.js';
 
 export interface MessageView {
   type: 'message';
@@ -99,9 +101,13 @@ export const stateSchema = viewOf<StateView>({ id: stringSchema, at: numberSchem
  * A message typed in the composer, or a card's answers, whose text the server writes; `command` for a slash command from the composer's list,
  * `dictated` for a draft the page dictated into. `launch` is the session's launch the page showed.
  */
-export type Send = { scopeGen: number; opId: string; sessionId: string; launch: string | null; command?: boolean; dictated?: boolean } & ({ text: string } | { answers: CardAnswer[] });
+/**
+ * A message from the page; `choice` is the model and harness chip's change of the session's own settings, which the server applies before the
+ * message, with `endsBackgroundWork` the operator's consent to end its background work where the change restarts it.
+ */
+export type Send = { scopeGen: number; opId: string; sessionId: string; launch: string | null; command?: boolean; dictated?: boolean; choice?: SessionChoice; endsBackgroundWork?: boolean } & ({ text: string } | { answers: CardAnswer[] });
 
-const SEND_EXPECTED = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
+const SEND_EXPECTED = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?, choice?, endsBackgroundWork?}.';
 
 const sendFields = objectOf<{ scopeGen: number; opId: string; sessionId: string; launch: string | null }>({
   scopeGen: numberSchema,
@@ -121,15 +127,29 @@ export const SEND: Route<Send, { message: MessageView }> = {
   input: {
     parse: (value) => {
       const fields = sendFields.parse(value);
-      const { text, answers, command, dictated } = (isObject(value) ? value : {}) as Record<string, unknown>;
+      const { text, answers, command, dictated, choice, endsBackgroundWork } = (isObject(value) ? value : {}) as Record<string, unknown>;
       // A card's Send posts its answers, and a message its text.
       const given = answers === undefined ? null : cardAnswers(answers);
+      const chosen = choice === undefined ? null : sessionChoiceSchema.parse(choice);
 
-      if ('error' in fields || !(command === undefined || typeof command === 'boolean') || !(dictated === undefined || typeof dictated === 'boolean') || (answers !== undefined && (given === null || command === true)) || (given === null && typeof text !== 'string')) {
+      if (
+        'error' in fields ||
+        !(command === undefined || typeof command === 'boolean') ||
+        !(dictated === undefined || typeof dictated === 'boolean') ||
+        !(endsBackgroundWork === undefined || typeof endsBackgroundWork === 'boolean') ||
+        (chosen !== null && ('error' in chosen || command === true)) ||
+        (answers !== undefined && (given === null || command === true)) ||
+        (given === null && typeof text !== 'string')
+      ) {
         return { error: SEND_EXPECTED };
       }
 
-      const flags = { ...(command === undefined ? {} : { command }), ...(dictated === undefined ? {} : { dictated }) };
+      const flags = {
+        ...(command === undefined ? {} : { command }),
+        ...(dictated === undefined ? {} : { dictated }),
+        ...(chosen === null || 'error' in chosen ? {} : { choice: chosen.value }),
+        ...(endsBackgroundWork === undefined ? {} : { endsBackgroundWork }),
+      };
 
       if (given !== null) {
         return { value: { ...fields.value, ...flags, answers: given } };

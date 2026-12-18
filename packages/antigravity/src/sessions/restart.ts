@@ -135,7 +135,7 @@ export class AgyRestart {
     const observed = (await this.ports.observer.state(session))?.observed ?? null;
 
     if (observed?.state === 'waiting') return { error: 'Antigravity shows a prompt; answer it first.' };
-    if (observed?.state === 'running' && observed.detail === null && !action.interruptsTurn) return { error: 'A turn runs.' };
+    if (observed?.state === 'running' && observed.detail === null) return { error: 'A turn runs.' };
     if (observed?.state === 'running' && observed.detail !== null && !action.endsBackgroundWork) return { error: `${observed.detail}; switching ends it.`, background: true };
     if (structured) return null;
 
@@ -146,7 +146,7 @@ export class AgyRestart {
 
     // Read again now, as the observer's screen can be a second old.
     if (screen.waits !== null) return { error: 'Antigravity shows a prompt; answer it first.' };
-    if (screen.turn && !action.interruptsTurn) return { error: 'A turn runs.' };
+    if (screen.turn) return { error: 'A turn runs.' };
     if (screen.draft !== '') return { error: "The terminal's input box holds a draft; send or clear it in the Console first." };
     if (shot.keyAt !== null && this.ports.now() - shot.keyAt < INPUT_SETTLE_MS) return { error: 'Someone typed in its console within the last minute.' };
 

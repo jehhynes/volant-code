@@ -64,7 +64,7 @@ describe('the timeline view (timelineView.ts)', () => {
       { sessionId: 's1', title: 'Fix it', state: 'ended' as const, startedAt: 20, harness: 'claude' },
       { sessionId: 's0', title: 'Older', state: 'ended' as const, startedAt: 10, harness: 'codex' },
     ];
-    let shown: ReturnType<SessionSlice['get']> = { ...NO_SESSION, scope: { ...scope, sessionId: 's3', workItem: { ...scope.workItem, sessionId: 's3', sessions } }, session: session({ id: 's3', harness: 'codex', model: { model: 'gpt-a', effort: null, speed: null, requested: null, switches: null, readOnly: null, pending: null } }) };
+    let shown: ReturnType<SessionSlice['get']> = { ...NO_SESSION, scope: { ...scope, sessionId: 's3', workItem: { ...scope.workItem, sessionId: 's3', sessions } }, session: session({ id: 's3', harness: 'codex', model: { model: 'gpt-a', effort: null, speed: null, requested: null, switches: null, readOnly: null } }) };
     const { view } = build(() => shown);
     const first = view.data().continued;
 

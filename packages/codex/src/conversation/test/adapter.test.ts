@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import type { Session } from '@volant/domain/model';
-import type { ConversationPorts, ConversationSink, DeliveryOutcome } from '@volant/domain/contract/conversation';
+import type { ConversationPorts, ConversationSink, DeliveryOutcome, ModelSwitch } from '@volant/domain/contract/conversation';
 import type { MessageHold, PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import type { ResolveGuard } from '@volant/domain/contract/conversation';
 import { AppServerError } from '../../app-server/appServer.js';
@@ -88,8 +88,16 @@ function setup(sessions: Session[] = [thread()]) {
     messages.set(id, added);
     return added;
   };
-  const send = (session: Session, sent: ConversationMessage, text: string, guard: { check?: () => string | null; command?: boolean; blocked?: () => MessageHold | null } = {}) =>
-    new Promise<DeliveryOutcome>((done) => adapter.send(session, sent, text, done, { check: guard.check ?? (() => null), reserve: async () => ({ current: () => true, release: () => {} }), ...(guard.command === undefined ? {} : { command: guard.command }), ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }) }));
+  const send = (session: Session, sent: ConversationMessage, text: string, guard: { check?: () => string | null; command?: boolean; blocked?: () => MessageHold | null; switch?: ModelSwitch } = {}) =>
+    new Promise<DeliveryOutcome>((done) =>
+      adapter.send(session, sent, text, done, {
+        check: guard.check ?? (() => null),
+        reserve: async () => ({ current: () => true, release: () => {} }),
+        ...(guard.command === undefined ? {} : { command: guard.command }),
+        ...(guard.blocked === undefined ? {} : { blocked: guard.blocked }),
+        ...(guard.switch === undefined ? {} : { switch: guard.switch }),
+      }),
+    );
 
   /** The connection is lost, and a new one has the ID `next`. */
   const reconnect = (next: string) => {
@@ -622,73 +630,33 @@ describe("Codex's conversation adapter", () => {
     expect(c.runner.send).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps a switch for the session's next message, sends it with that message's turn/start, and hears it taken once", async () => {
+  it("sends a carried switch with its message's turn/start, records it once sent, and switches nothing on its own", async () => {
     const c = setup();
     const models = c.adapter.models;
-    const to = { model: { requested: { follow: 'gpt-sol' }, id: 'gpt-6.2-sol' }, effort: 'xhigh' };
+    // Standard is sent as no tier (M193).
+    const to = { model: { requested: { follow: 'gpt-sol' }, id: 'gpt-6.2-sol' }, effort: 'xhigh', speed: 'standard' };
 
     expect(models.switches(thread())).toEqual({ model: true, effort: true, speed: true });
-    expect(await models.switch(thread(), to, guard)).toBe('pending');
-    // A later pick merges over it: Standard is sent as no tier (M193).
-    expect(await models.switch(thread(), { speed: 'standard' }, guard)).toBe('pending');
-    expect(models.pending!(thread())).toEqual({ ...to, speed: 'standard' });
-    // Under another launch it is not this session's switch.
-    expect(models.pending!(thread({ launchId: 'launch-2' }))).toBeNull();
+    expect(models.switch).toBeUndefined();
 
     c.runner.send.mockRejectedValueOnce(new AppServerError('Codex refused it.', true));
-    expect(await c.send(thread(), c.message('m1'), 'hello')).toEqual({ delivery: 'not-sent', error: 'Codex refused it.' });
-    expect(models.pending!(thread())).not.toBeNull();
+    expect(await c.send(thread(), c.message('m1'), 'hello', { switch: to })).toEqual({ delivery: 'not-sent', error: 'Codex refused it.' });
     expect(c.switched).toEqual([]);
 
-    expect(await c.send(thread(), c.message('m2'), 'hello')).toEqual({ delivery: 'sent' });
+    expect(await c.send(thread(), c.message('m2'), 'hello', { switch: to })).toEqual({ delivery: 'sent' });
     expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm2', 'hello', [], undefined, expect.any(Function), { model: 'gpt-6.2-sol', effort: 'xhigh', serviceTier: null });
-    expect(c.switched).toEqual([['s1', 'launch-1', { ...to, speed: 'standard' }, null]]);
-    expect(models.pending!(thread())).toBeNull();
+    expect(c.switched).toEqual([['s1', 'launch-1', to, null]]);
+    // The next message carries nothing.
     expect(await c.send(thread(), c.message('m3'), 'again')).toEqual({ delivery: 'sent' });
     expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm3', 'again', [], undefined, expect.any(Function));
   });
 
-  it('keeps a switch asked on an ended session for the first message after its resume, recorded under the new launch', async () => {
+  it("refuses a null effort Codex cannot send, and reports what the thread's settings say it runs", async () => {
     const c = setup();
     const models = c.adapter.models;
 
-    expect(await models.switch(thread({ state: 'ended' }), { effort: 'low' }, guard)).toBe('pending');
-    expect(models.pending!(thread({ state: 'ended' }))).toEqual({ effort: 'low' });
-    c.stored.set('s1', thread({ launchId: 'launch-2' }));
-    expect(models.pending!(thread({ launchId: 'launch-2' }))).toEqual({ effort: 'low' });
-    expect(await c.send(thread({ launchId: 'launch-2' }), c.message('m1'), 'hello')).toEqual({ delivery: 'sent' });
-    expect(c.runner.send).toHaveBeenLastCalledWith('thread-1', 'm1', 'hello', [], undefined, expect.any(Function), { effort: 'low' });
-    expect(c.switched).toEqual([['s1', 'launch-2', { effort: 'low' }, null]]);
-    expect(models.pending!(thread({ launchId: 'launch-2' }))).toBeNull();
-
-    // One asked while the session ran, then shown on its ended chip, waits for the message after the resume too.
-    await models.switch(thread({ launchId: 'launch-2' }), { effort: 'high' }, guard);
-    expect(models.pending!(thread({ launchId: 'launch-2', state: 'ended' }))).toEqual({ effort: 'high' });
-    expect(models.pending!(thread({ launchId: 'launch-3' }))).toEqual({ effort: 'high' });
-  });
-
-  it("drops a kept switch on Undo, refuses a null effort Codex cannot send, and reports what the thread's settings say it runs", async () => {
-    const c = setup();
-    const models = c.adapter.models;
-
-    await models.switch(thread(), { effort: 'low' }, guard);
-    expect(models.undo!(thread())).toBe(true);
-    expect(models.undo!(thread())).toBe(false);
-
-    // Taken by a message on its way, it cannot be undone until that settles.
-    let answer!: () => void;
-
-    c.runner.send.mockImplementationOnce(() => new Promise<void>((resolve) => (answer = resolve)));
-    await models.switch(thread(), { effort: 'high' }, guard);
-
-    const sent = c.send(thread(), c.message('m1'), 'hello');
-
-    await vi.waitFor(() => expect(c.runner.send).toHaveBeenCalled());
-    expect(() => models.undo!(thread())).toThrow('The switch is on its way with your message; switch again to change it.');
-    answer();
-    expect(await sent).toEqual({ delivery: 'sent' });
-    expect(models.pending!(thread())).toBeNull();
-    await expect(models.switch(thread(), { effort: null }, guard)).rejects.toThrow('Codex cannot clear the effort here; pick an effort.');
+    expect(await c.send(thread(), c.message('m1'), 'hello', { switch: { effort: null } })).toEqual({ delivery: 'not-sent', error: 'Codex cannot clear the effort here; pick an effort.' });
+    expect(c.runner.send).not.toHaveBeenCalled();
     expect(models.running(thread())).toMatchObject({ model: 'gpt-a', effort: null });
     c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { model: 'gpt-b', effort: 'high', serviceTier: 'default', approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } } } });
     expect(models.running(thread())).toEqual({ model: 'gpt-b', effort: 'high', speed: 'standard' });

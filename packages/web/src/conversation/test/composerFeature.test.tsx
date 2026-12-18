@@ -265,11 +265,12 @@ describe('the composer', () => {
     close();
   });
 
-  it('holds a permission mode that restarts the session in the tinted chip, says so above the box, and on Send restarts it, then sends the message to it', async () => {
-    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null, pending: null };
+  it('keeps a permission mode that restarts the session in the tinted chip, says so above the box, and on Send sends it with the message as one operation; an empty box restarts alone', async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const modes = { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null };
     const { host, pending, page, send, type, box, sends } = start(
-      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null } }) },
-      { hold: /^(switch-permissions|send)$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: modes }) },
+      { hold: /^(apply-choice|send)$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
     );
     const click = async (selector: string) => {
       act(() => document.querySelector<HTMLElement>(selector)!.click());
@@ -287,27 +288,173 @@ describe('the composer', () => {
     expect(look().tip).toBe('Send and restart this session');
     act(() => send().click());
     await flush();
-    expect(pending.map((one) => [one.route, one.body])).toEqual([['switch-permissions', { scopeGen: 3, opId: 'op-1', sessionId: 's', launch: 'L', mode: 'acceptEdits', restart: true }]]);
+    // One operation: the message carries the choice, which the server applies before typing it.
+    expect(sends()).toEqual([expect.objectContaining({ sessionId: 's', launch: 'L', text: 'Push it.', choice: { permissionMode: 'acceptEdits' } })]);
     expect(box.readOnly).toBe(true);
-    pending[0]!.answer({ switched: true });
+    pending[0]!.answer({ message: message('m1', 1, { text: 'Push it.' }) });
     await flush();
-    expect(sends()).toEqual([]);
-    // The message goes once the session runs again, to its new launch.
-    act(() => page.show({ session: session({ state: 'idle', harness: 'claude', launch: 'L2', model: view, permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null } }) }));
-    await flush();
-    expect(sends()).toEqual([expect.objectContaining({ sessionId: 's', launch: 'L2', text: 'Push it.' })]);
-    pending[1]!.answer({ message: message('m1', 1, { text: 'Push it.' }) });
+    // The session relaunches on the change: the operation stays until the page shows its message delivered.
+    act(() => page.show({ session: session({ state: 'idle', harness: 'claude', launch: 'L2', model: view, permissionMode: { ...modes, current: 'acceptEdits' } }) }));
     await flush();
     expect([box.value, look().line, look().held]).toEqual(['', null, false]);
+    await click('[data-action="model-picker"]');
+    expect(document.querySelector('.mp-frozen-on')).not.toBeNull();
+    await click('[data-action="model-picker"]');
+    act(() => page.show({ items: [message('m1', 1, { text: 'Push it.', delivery: 'sent' })] }));
+    await flush();
+
+    // From an empty box, the restart goes alone.
+    await click('[data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="bypassPermissions"]');
+    act(() => send().click());
+    await flush();
+    expect(pending.at(-1)).toMatchObject({ route: 'apply-choice', body: { sessionId: 's', launch: 'L2', choice: { permissionMode: 'bypassPermissions' } } });
+    expect(sends()).toHaveLength(1);
+  });
+
+  it("sends a message with the chip's change and the consent its line showed as one operation; one with no answer goes again as it went; one given back returns to the box, the change still waiting", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const modes = { current: 'auto', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: true, refusal: null };
+    const { host, pending, send, type, box, sends, composer } = start(
+      { session: session({ state: 'running', background: { agents: 0, shells: 1, other: 0 }, harness: 'claude', model: view, permissionMode: modes }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+    const line = () => host.querySelector('.composer-ahead')?.textContent ?? null;
+
+    await click('[data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    await click('[data-action="model-picker"]');
+    expect(line()).toBe('Sending restarts this session with Accept edits permissions. This ends its background work (1 shell).Undo');
+    type('Push it.');
+    act(() => send().click());
+    await flush();
+    expect(sends()).toEqual([expect.objectContaining({ text: 'Push it.', choice: { permissionMode: 'acceptEdits' }, endsBackgroundWork: true })]);
+    // No answer: the chip keeps the operation, and Send sends it again as it went, whatever the box holds now.
+    pending[0]!.fail(503, 'The server did not answer.');
+    await flush();
+    expect(line()).toBe('Your last Send got no answer, so it may have gone. Send tries it again as it went, never twice.Undo');
+    expect(send().dataset['tip']).toBe('Send again');
+    type('Something else.');
+    act(() => send().click());
+    await flush();
+    expect(sends()[1]).toEqual(sends()[0]);
+    pending[1]!.answer({ message: message('m1', 1, { text: 'Push it.' }) });
+    await flush();
+    // The box changed since, so it keeps what it holds.
+    expect(box.value).toBe('Something else.');
+    // The server gives the message back: its text returns below the box, and the line offers Send again with the change and the message.
+    composer.notSent(message('m1', 9, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: 'Push it.' }), 'The session ended.', false);
+    await flush();
+    expect(box.value).toBe('Something else.\n\nPush it.');
+    expect([line(), send().dataset['tip']]).toEqual(['The session ended. Send tries the change again with the message it carried.Undo', 'Send again']);
+    act(() => send().click());
+    await flush();
+    expect(sends()[2]).toMatchObject({ text: 'Push it.', choice: { permissionMode: 'acceptEdits' }, endsBackgroundWork: true });
+    expect(sends()[2]!.opId).not.toBe(sends()[0]!.opId);
+  });
+
+  it("sends dictated words alone with the chip's change, as Send does", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const { sends, composer } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
+      { hold: null, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+
+    await click('[data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    await composer.sendWords(composer.keyOf(1), 's', 'Ship it.');
+    expect(sends()).toEqual([expect.objectContaining({ text: 'Ship it.', dictated: true, choice: { permissionMode: 'acceptEdits' } })]);
+  });
+
+  it("gives dictated words refused with the chip's change back to the box, sends them again with Retry and then empties it, and never empties an identical draft they were not in", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const { sends, composer, box, type, pending, send, host, page } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+    const acceptEdits = async () => {
+      await click('[data-action="model-picker"]');
+      await click('[data-action="permission-menu"]');
+      await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+      await click('[data-action="model-picker"]');
+    };
+
+    await acceptEdits();
+
+    const words = composer.sendWords(composer.keyOf(1), 's', 'Ship it.');
+
+    await flush();
+    pending[0]!.fail(409, 'Claude refused the mode.');
+    await words;
+    // The words were never in the box: they come back to it, and Send again sends them with the change, then empties the box.
+    expect(box.value).toBe('Ship it.');
+    expect(host.querySelector('.composer-ahead')?.textContent).toBe('Claude refused the mode. Send tries the change again with the message it carried.Undo');
+    act(() => send().click());
+    await flush();
+    expect(sends()[1]).toMatchObject({ text: 'Ship it.', dictated: true, choice: { permissionMode: 'acceptEdits' } });
+    pending[1]!.answer({ message: message('m1', 1, { text: 'Ship it.' }) });
+    await flush();
+    expect(box.value).toBe('');
+
+    // Words sent alone that equal the draft leave the draft as it is.
+    type('Ship it.');
+    act(() => page.show({ items: [message('m1', 1, { text: 'Ship it.', delivery: 'sent' })] }));
+    await flush();
+    await acceptEdits();
+
+    const again = composer.sendWords(composer.keyOf(1), 's', 'Ship it.');
+
+    await flush();
+    pending[2]!.answer({ message: message('m2', 2, { text: 'Ship it.' }) });
+    await again;
+    expect(box.value).toBe('Ship it.');
+  });
+
+  it("disables Send with an empty box for a change the session takes in place, which goes with the next message", async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: null, switches: null, readOnly: null };
+    const { host, send, type, sends } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
+      { hold: /^send$/, answers: { harnesses: { value: { harnesses: HARNESSES } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+
+    await click('[data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    expect(host.querySelector('.composer-ahead')?.textContent).toBe('Your next message switches this session to Accept edits permissions.Undo');
+    expect(send().disabled).toBe(true);
+    type('Go on.');
+    expect(send().disabled).toBe(false);
+    act(() => send().click());
+    await flush();
+    expect(sends()).toEqual([expect.objectContaining({ text: 'Go on.', choice: { permissionMode: 'acceptEdits' } })]);
   });
 
   it('holds a pick in another harness until Send, which hands off with the message as its note in the mode shown, an empty box continuing from the summary alone; Undo drops it', async () => {
-    const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null, pending: null };
+    const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
     const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
     const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }];
     const { host, pending, send, type, box, key } = start(
       { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'bypassPermissions', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } }) },
-      { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } }, 'handoff-preview': { value: { messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
+      { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } }, 'handoff-preview': { value: { revision: 'r1', messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
     );
     const click = async (selector: string) => {
       act(() => document.querySelector<HTMLElement>(selector)!.click());
@@ -336,10 +483,49 @@ describe('the composer', () => {
     key('Enter');
     await flush();
     // The session's Bypass permissions, which Codex lists too, goes with it.
-    expect(pending.map((one) => [one.route, one.body])).toEqual([['handoff', { scopeGen: 3, opId: 'op-1', harness: 'codex', model: 'gpt-a', note: 'Run the migration tests.', permissionMode: 'bypassPermissions' }]]);
+    expect(pending.map((one) => [one.route, one.body])).toEqual([['handoff', { scopeGen: 3, opId: 'op-1', harness: 'codex', model: 'gpt-a', note: 'Run the migration tests.', permissionMode: 'bypassPermissions', revision: 'r1' }]]);
     pending[0]!.answer({ workItemId: 1, sessionId: 's9' });
     await flush();
     expect([box.value, line()]).toEqual(['', null]);
+  });
+
+  it('reads the preview again at once after a refused handoff, Send disabled until it comes, and Send again hands off with its revision', async () => {
+    const view = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
+    const lists = { claude: { providers: [], models: [{ harness: 'claude', id: 'opus', label: 'Opus 5.5', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] }, codex: { providers: [], models: [{ harness: 'codex', id: 'gpt-a', label: 'GPT A', coding: null, efforts: [], speeds: [], isDefault: true, from: 'listed', hidden: false, via: 'sign-in', shown: true, rule: 'newest' }] } };
+    const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto'], default: 'auto' } }];
+    const previewOf = (revision: string) => ({ revision, messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' });
+    const { host, pending, send, type } = start(
+      { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'auto', choices: ['acceptEdits', 'auto'], restart: false, refusal: null } }) },
+      { hold: /^handoff(-preview)?$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } } } },
+    );
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+    const line = () => host.querySelector('.composer-ahead')?.textContent ?? null;
+    const asked = (route: string) => pending.filter((one) => one.route === route);
+
+    await click('[data-action="model-picker"]');
+    await click('.mp-rail [data-harness="codex"]');
+    asked('handoff-preview')[0]!.answer(previewOf('r1'));
+    await flush();
+    await click('.mp-row[data-model="gpt-a"]');
+    await click('[data-action="model-picker"]');
+    type('Carry on.');
+    act(() => send().click());
+    await flush();
+    asked('handoff')[0]!.fail(409, 'The conversation changed since its preview.');
+    await flush();
+    // Nothing else follows the page: the refusal itself reads the preview again, and Send waits for it.
+    expect(asked('handoff-preview')).toHaveLength(2);
+    expect(send().disabled).toBe(true);
+    asked('handoff-preview')[1]!.answer(previewOf('r2'));
+    await flush();
+    expect([line(), send().disabled]).toEqual(['The conversation changed since its preview. Send tries the change again with the message it carried.Undo', false]);
+    act(() => send().click());
+    await flush();
+    expect(asked('handoff')[1]!.body).toMatchObject({ note: 'Carry on.', revision: 'r2', harness: 'codex' });
+    expect(asked('handoff')[1]!.body['opId']).not.toBe(asked('handoff')[0]!.body['opId']);
   });
 
   it("shows Send as Stop while the session's turn runs and the box is empty, which interrupts the turn, and as Send again once the box holds text", async () => {
