@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutTokens, carriedCount, fitText, fits, handoffFile, handoffPrompt, readBudget, roomIn, tokensOf, toolError, toolLine, toolTarget } from '../handoff.js';
+import { aboutTokens, carriedCount, fitText, fits, handoffFile, handoffNote, handoffPrompt, readBudget, roomIn, tokensOf, toolError, toolLine, toolTarget } from '../handoff.js';
 import type { CarriedEntry, CarriedSession } from '../handoff.js';
 import { commandLine } from '../../transitions/commandHistory.js';
 
@@ -188,6 +188,13 @@ describe('handoffPrompt', () => {
     expect(handoffPrompt(path, 412, null)).toBe(
       `Continue this work item from its earlier sessions. First read ${path} through line 412: it holds the first request, then as many of the user's messages, the assistant's and the tool calls as fit, each newest first, shown in order with a note where entries were left out. The lines after it hold those entries, oldest first; read them when you need them. Tool output is left out: check the worktree before you rely on what they say about its files.`,
     );
+  });
+
+  it("gives back the operator's note from the first message, empty for none, and nothing from any other message", () => {
+    expect(handoffNote(handoffPrompt(path, 412, ' Finish the retry tests.\nThen the docs. '))).toBe('Finish the retry tests.\nThen the docs.');
+    expect(handoffNote(handoffPrompt(path, null, null))).toBe('');
+    expect(handoffNote('Continue this work item from its earlier sessions, please.')).toBeNull();
+    expect(handoffNote('Fix the retry.')).toBeNull();
   });
 });
 

@@ -20,7 +20,7 @@ import type { SessionSlice } from './sessionSlice.js';
 import { askerOf, renderTimeline } from './timeline.js';
 import type { ReplyPlace } from '../files/localLinks.js';
 import { keyText, selectedKey } from '../connection/environment.js';
-import type { TimelineActions, TimelineData } from './timeline.js';
+import type { Continued, TimelineActions, TimelineData } from './timeline.js';
 
 /** What the timeline is given from outside the page's state. */
 export interface TimelinePorts {
@@ -46,7 +46,7 @@ export interface TimelineOwners {
   readonly asked: Pick<Interactions, 'get' | 'owner' | 'shown' | 'cards' | 'pressPromptKey' | 'requestValue' | 'answerRequest' | 'answerPermission'>;
   /** The session's Console tab: whether it shows, and choosing it. */
   readonly console: { shows(): boolean; open(): void };
-  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & { readonly drafts: Pick<ComposerFeature['drafts'], 'drafting'>; readonly start?: Pick<ComposerFeature['start'], 'summary'> };
+  readonly composer: Pick<ComposerFeature, 'giveBack' | 'keyOf' | 'pending'> & Partial<Pick<ComposerFeature, 'modelLabel'>> & { readonly drafts: Pick<ComposerFeature['drafts'], 'drafting'>; readonly start?: Pick<ComposerFeature['start'], 'summary'> };
   readonly cards: Pick<CardLinks, 'goto' | 'gotoMessage'>;
   readonly earlier: Pick<EarlierItems, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
@@ -159,6 +159,33 @@ export function timelineView(
 
     return sentMemo.drawn;
   };
+  let continuedMemo: { key: string; value: Continued | null } | null = null;
+  /**
+   * Where the session shown started, for the divider a handoff's first message shows as: its harness and model, and the session of the work
+   * item that started before it, which the divider links to; the same object while they stay.
+   */
+  const continuedOf = (shown: ReturnType<typeof session.get>): Continued | null => {
+    const { scope, session: current } = shown;
+    const entry = scope?.workItem ?? null;
+    const header = list.shownHeader();
+    const labelOf = (harness: string | undefined): string => header?.harnesses.find((one) => one.id === harness)?.label ?? harness ?? 'Earlier';
+    const own = entry?.sessions?.find((one) => one.sessionId === scope?.sessionId);
+    const startedAt = scope?.earlier === true ? (own?.startedAt ?? -Infinity) : Infinity;
+    const before = (entry?.sessions ?? []).filter((one) => one.parentId === undefined && one.sessionId !== scope?.sessionId && one.startedAt < startedAt).sort((a, b) => b.startedAt - a.startedAt)[0];
+    const id = current?.model?.model ?? null;
+    const value: Continued | null =
+      current === null || entry === null
+        ? null
+        : {
+            harness: askerOf(header, current),
+            model: id === null || current.harness === undefined ? null : (composer.modelLabel?.(current.harness, id) ?? id),
+            from: before === undefined ? null : { workItemId: entry.workItemId, sessionId: before.sessionId, name: `${labelOf(before.harness)} session` },
+          };
+    const key = JSON.stringify(value);
+
+    if (continuedMemo === null || continuedMemo.key !== key) continuedMemo = { key, value };
+    return continuedMemo.value;
+  };
   /** What the timeline draws now. */
   const data = (): TimelineData => {
     const shown = session.get();
@@ -178,6 +205,7 @@ export function timelineView(
       foldReplyDetails,
       messageTimes,
       asker: askerOf(list.shownHeader(), shown.session),
+      continued: continuedOf(shown),
       drafting: composer.drafts.drafting(shown.scope?.workItemId == null ? null : composer.keyOf(shown.scope.workItemId), 'new-session'),
       start: composer.start?.summary() ?? null,
       prompt: asking.prompt?.owner === asked.owner() ? asking.prompt : null,

@@ -37,6 +37,7 @@ import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@volant/domain/list/group';
 import { keyText } from '../connection/environment.js';
 import { parseSender } from '@volant/domain/conversation/sender';
+import { handoffNote } from '@volant/domain/conversation/handoff';
 import type { Sender } from '@volant/domain/conversation/sender';
 
 /** What the timeline's controls do, given by the conversation that draws it; the cards' own are `CardActions`. */
@@ -413,6 +414,42 @@ function cardOf(key: string, questions: PageQuestions, data: TimelineData, canAn
   return card === null ? null : <QuestionCard card={card} draft={draft} render={render} />;
 }
 
+/** The session's start after a handoff: its harness's name, its model's, and the work item's session before it, which the divider links to. */
+export interface Continued {
+  readonly harness: string;
+  readonly model: string | null;
+  readonly from: { readonly workItemId: number; readonly sessionId: string; readonly name: string } | null;
+}
+
+/**
+ * A handoff's first message (`handoffNote`): a divider saying the conversation continued in this session, linking to the session before it,
+ * then the operator's note as their message; the instruction to read the earlier sessions is not shown.
+ */
+function ContinuedRows({ item, note, continued, stamped: shown, details }: { item: MessageView; note: string; continued: Continued | null | undefined; stamped: boolean; details: boolean }) {
+  const actions = TimelineActionsContext.use();
+  const from = continued?.from ?? null;
+
+  return (
+    <>
+      <li class="continued" role="separator" data-id={item.id}>
+        <span>
+          Continued in a new <b>{continued?.harness ?? 'harness'}</b> session
+          {continued?.model == null ? null : <> · {continued.model}</>}
+          {from === null ? null : (
+            <>
+              {' · '}
+              <button type="button" class="continued-from" data-action="open-continued" onClick={() => actions.openSession(from.workItemId, from.sessionId)}>
+                {from.name}
+              </button>
+            </>
+          )}
+        </span>
+      </li>
+      {note === '' ? null : <KeptMessage item={{ ...item, text: note }} stamped={shown} details={details} answered={NONE} />}
+    </>
+  );
+}
+
 /**
  * What the Agent tab draws: the session slice's scope, session, items, whether earlier ones remain and its questions; the artifacts; whether the page
  * is connected; the web settings Fold reply details and Show message times and notes; who asks in the session's terminal (`askerOf`); whether New
@@ -429,6 +466,8 @@ export interface TimelineData {
   readonly foldReplyDetails: boolean;
   readonly messageTimes: boolean;
   readonly asker: string;
+  /** Where the session shown started, which a handoff's first message shows as a divider; null with no session. */
+  readonly continued?: Continued | null;
   readonly drafting: boolean;
   /** A not-started work item's line: what Start runs, and how to add guidance; null otherwise (startDraft.tsx). */
   readonly start?: string | null;
@@ -530,8 +569,11 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
     // The first item after a day's divider shows its time; with message details on, every item does.
     const timed = entry.type === 'message' || entry.item.kind !== 'note';
     const shown = stamped(timed, state.messageTimes, divider !== null);
+    const note = entry.type === 'message' ? handoffNote(entry.item.text) : null;
     const row =
-      entry.type === 'message' && parseSender(entry.item.text) !== null ? (
+      entry.type === 'message' && note !== null ? (
+        <ContinuedRows key={entry.item.id} item={entry.item} note={note} continued={state.continued} stamped={shown} details={state.messageTimes} />
+      ) : entry.type === 'message' && parseSender(entry.item.text) !== null ? (
         <KeptSessionMessage key={entry.item.id} item={entry.item} open={open.has(`from:${entry.item.id}`)} stamped={shown} />
       ) : entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />

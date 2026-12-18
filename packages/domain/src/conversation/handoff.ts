@@ -288,6 +288,10 @@ export function fitText(tokens: number, readTokens: number, harness: string, mod
   return readTokens - note >= tokens ? `${size}; fits ${harness}'s ${count(window)}.` : `${size}; the new session reads about ${aboutTokens(readTokens)} first, the user's messages ahead of the assistant's and the tool calls, and the rest when it needs them.`;
 }
 
+/** The new session's instruction opens and closes with these, so the conversation tells its first message from any other. */
+const OPENING = 'Continue this work item from its earlier sessions.';
+const CLOSING = 'Tool output is left out: check the worktree before you rely on what they say about its files.';
+
 /**
  * The new session's first message: read the file at `path` and continue, through line `readThrough` first when the file holds entries left
  * out after it, then the operator's note when given.
@@ -297,8 +301,15 @@ export function handoffPrompt(path: string, readThrough: number | null, note: st
     readThrough === null
       ? `First read ${path}: it holds their user and assistant messages and a line for each tool call they made, oldest first.`
       : `First read ${path} through line ${readThrough}: it holds the first request, then as many of the user's messages, the assistant's and the tool calls as fit, each newest first, shown in order with a note where entries were left out. The lines after it hold those entries, oldest first; read them when you need them.`;
-  const instruction = `Continue this work item from its earlier sessions. ${read} Tool output is left out: check the worktree before you rely on what they say about its files.`;
+  const instruction = `${OPENING} ${read} ${CLOSING}`;
   const added = note?.trim() ?? '';
 
   return added === '' ? instruction : `${instruction}\n\n${added}`;
+}
+
+/** The operator's note in a handoff's first message (`handoffPrompt`), '' for none; null for any other message. */
+export function handoffNote(text: string): string | null {
+  const end = text.startsWith(OPENING) ? text.indexOf(CLOSING) : -1;
+
+  return end < 0 ? null : text.slice(end + CLOSING.length).trim();
 }

@@ -40,6 +40,15 @@
 .day { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary);
   &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
 }
+/* Where a handoff's session starts: a divider as the day's, its harness in the text colour, linking to the session before it. */
+.continued { display: flex; align-items: center; gap: calc(var(--vc-space) * 2.5); color: var(--vc-muted); font-size: var(--vc-em-secondary); text-align: center;
+  &::before, &::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.5; }
+  & b { color: var(--vc-foreground); font-weight: var(--vc-weight-medium); }
+}
+.continued-from { padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+  @media (hover: hover) { &:hover { text-decoration: underline; } }
+  &:focus-visible { outline: 1px solid var(--vc-focus); }
+}
 .message { display: flex; flex-direction: column; align-items: flex-end;
   & .bubble { position: relative; display: flex; flex-direction: column; align-items: flex-end; max-width: 85%;
     & > .meta { align-self: stretch; }
