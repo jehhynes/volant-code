@@ -142,6 +142,8 @@ describe("Codex's conversation adapter", () => {
     c.emit({ method: 'warning', params: { threadId: 'thread-1', message: 'Model metadata not found; defaulting to fallback.' } });
     c.emit({ method: 'warning', params: { threadId: null, message: 'A config warning for no thread.' } });
     c.emit({ method: 'guardianWarning', params: { threadId: 'thread-1', message: 'Command looks destructive.' } });
+    // An approval by Codex's automatic review is no warning.
+    c.emit({ method: 'guardianWarning', params: { threadId: 'thread-1', message: 'Automatic approval review approved (risk: low, authorization: high): A read-only check.' } });
 
     // Each note's key: a second retry of the turn, or a warning repeated in the launch, is written under the first one's, which the log keeps once.
     expect(c.written.map((line) => line.replace(/-launch-1-[0-9a-f]{16}\]$/, '-launch-1-<hash>]'))).toEqual([

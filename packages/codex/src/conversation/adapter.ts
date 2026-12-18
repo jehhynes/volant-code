@@ -20,6 +20,9 @@ import { settingsDifferences, startSettings, threadSettings } from '../app-serve
 import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 
+/** A guardian warning that only reports an approval of Codex's automatic review, as `Automatic approval review approved (risk: low, …): …`. */
+const AUTO_APPROVED = /^Automatic approval review approved\b/i;
+
 /** How long an interrupt waits for Codex to report its turn completed. */
 export const INTERRUPT_MS = 30_000;
 /** Why a dispatch was refused for a hold; the message goes back to the server's queue, never shown as an error. */
@@ -432,8 +435,9 @@ export class CodexConversationAdapter implements ConversationAdapter {
       if (params['willRetry'] === true) this.#log(session).note(redactCredentials(`Codex is retrying: ${typeof message === 'string' ? message : 'an error'}`).slice(0, NOTE_CHARS), null, `${session.id}-retry-${String(params['turnId'])}`);
       return;
     }
-    // A warning is noted once per launch.
+    // A warning is noted once per launch; an approval Codex's automatic review gave is not a warning, so it leaves no note.
     if ((event['method'] === 'warning' || event['method'] === 'guardianWarning') && typeof params['message'] === 'string') {
+      if (event['method'] === 'guardianWarning' && AUTO_APPROVED.test(params['message'])) return;
       this.#log(session).note(redactCredentials(`Codex warns: ${params['message']}`).slice(0, NOTE_CHARS), null, `${session.id}-${session.launchId ?? ''}-${createHash('sha256').update(params['message']).digest('hex').slice(0, 16)}`);
       return;
     }
