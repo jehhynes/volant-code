@@ -23,6 +23,7 @@
 .mp-before { color: var(--vc-muted); }
 /* A field that opens nothing, as an earlier session's model: its text alone. */
 .mp-label { cursor: default; }
+/* A fixed width, wider than the menu rule's 360 px, so the list keeps its place as harness segments and model rows change. */
 .mp-menu { width: 420px; max-width: min(420px, calc(100vw - 16px)); }
 .mp-head { text-transform: uppercase; }
 .mp-row { display: flex; align-items: center; gap: var(--vc-gap-inline); box-sizing: border-box; width: 100%; min-height: var(--vc-target, var(--vc-choice-height)); margin: 0; padding: 0 calc(var(--vc-space) * 1.5) 0 0; border: none; border-radius: var(--vc-radius-control); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;

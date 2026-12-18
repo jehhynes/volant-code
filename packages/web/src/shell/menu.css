@@ -3,6 +3,7 @@
    pass the viewport's edge, and sizes it to the room on that side. A menu marked `aligns-right` gets flip-x, and one marked `opens-up` both
    flips, unless that side lacks the room. */
 .menu-anchor { position: relative; display: flex; min-width: 0; }
+/* Every list of choices sizes to its labels between 160 px and 360 px; only panels and menus with a commented reason override it. */
 .menu { position: absolute; z-index: var(--vc-z-menu); top: calc(100% + var(--vc-space)); left: 0; box-sizing: border-box; width: max-content; min-width: 160px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); margin: 0; padding: var(--vc-popover-padding); list-style: none; border-radius: var(--vc-radius-popover); font-size: var(--vc-text-body); font-weight: normal; line-height: 1.4; text-transform: none;
   &.flip-x { left: auto; right: 0; }
   &.flip-y { top: auto; bottom: calc(100% + var(--vc-space)); }

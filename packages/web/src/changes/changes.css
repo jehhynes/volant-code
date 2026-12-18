@@ -288,7 +288,7 @@
   }
 }
 .tree-more { position: relative; flex: none; display: inline-flex; align-items: center; }
-.tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 180px; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
+.tree-menu { position: absolute; z-index: var(--vc-z-changes-menu); right: 0; top: 100%; display: flex; flex-direction: column; min-width: 160px; padding: var(--vc-popover-padding); border-radius: var(--vc-radius-popover);
   & button { min-height: var(--vc-target, var(--vc-control-height-large)); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border: none; border-radius: var(--vc-radius-control); background: transparent; color: var(--vc-foreground); font: inherit; text-align: left; cursor: pointer;
     &:focus-visible { background: var(--vc-hover); outline: none; }
     @media (hover: hover) { &:hover { background: var(--vc-hover); outline: none; } }
@@ -313,7 +313,7 @@
 }
 .compare-list { flex: 1 1 auto; min-height: 0; }
 /* On a phone held sideways its rows pass its height, so it scrolls. */
-.changes-more-menu { left: auto; right: 4px; width: min(300px, calc(100% - 8px));
+.changes-more-menu { left: auto; right: 4px; width: max-content; min-width: 160px; max-width: min(360px, calc(100% - 8px));
   & > .menu-separator { flex: none; }
 }
 /* Diff | File, and Customize's Icon | Letter (list/workIcon.tsx): a segmented control as tall as a bar's dropdown, 34 px drawn in a 44 px
@@ -416,7 +416,7 @@
 .file-more-anchor { display: inline-flex; flex: none; }
 /* Diff in Files' ⋯ only on a phone, whose bar has no room for its button. */
 :where(html:not(.phone)) .file-more-menu > [data-phone] { display: none; }
-.file-more-menu { left: auto; right: 4px; width: min(260px, calc(100% - 8px)); }
+.file-more-menu { left: auto; right: 4px; width: max-content; min-width: 160px; max-width: min(360px, calc(100% - 8px)); }
 .changes-goto-head { flex: none; margin: 0 0 var(--vc-space); padding: var(--vc-row-padding-y) var(--vc-row-padding-x); border-bottom: 1px solid var(--vc-border); color: var(--vc-muted); font-size: var(--vc-text-secondary); }
 /* View options starts with its first heading, with no rule above it. */
 .changes-more-menu > .menu-heading:first-child { margin-top: 0; border-top: none; }

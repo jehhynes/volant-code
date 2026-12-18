@@ -391,9 +391,9 @@ describe('the list header', () => {
     await click('.search-toggle');
     await input('#3');
     await click('[data-action="list-range"]');
-    expect([...root.querySelectorAll('.range-menu .menu-row')].map((row) => [row.textContent, row.getAttribute('aria-checked')])).toEqual([['Last 2 weeks', 'true'], ['Last month', 'false'], ['Last 3 months', 'false'], ['All time', 'false']]);
-    await click('.range-menu [data-range="1"]');
-    expect(root.querySelector('.range-menu')).toBeNull();
+    expect([...root.querySelectorAll('.search-range-menu .menu-row')].map((row) => [row.textContent, row.getAttribute('aria-checked')])).toEqual([['Last 2 weeks', 'true'], ['Last month', 'false'], ['Last 3 months', 'false'], ['All time', 'false']]);
+    await click('.search-range-menu [data-range="1"]');
+    expect(root.querySelector('.search-range-menu')).toBeNull();
     expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('Last month');
     expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-search', body: { pageKey: 'pk', text: '3', since: new Date(2026, 9, 21, 12).getTime() } });
     expect(root.querySelector('.search-note')?.textContent).toBe('Searching…');
@@ -445,7 +445,7 @@ describe('the list header', () => {
     expect(document.activeElement).toBe(root.querySelector('.search-box'));
     // Closing the search drops its range.
     await click('[data-action="list-range"]');
-    await click('.range-menu [data-range="3"]');
+    await click('.search-range-menu [data-range="3"]');
     expect(root.querySelector('[data-action="list-range"]')?.textContent).toBe('All time');
     await click('.search-toggle');
     await click('.search-toggle');
@@ -455,7 +455,7 @@ describe('the list header', () => {
 
     await input('#4');
     await click('[data-action="list-range"]');
-    await click('.range-menu [data-range="1"]');
+    await click('.search-range-menu [data-range="1"]');
     replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false } });
     releases.shift()!();
     await settle();
@@ -565,7 +565,7 @@ describe('the list header', () => {
     await hello(source, { header: header({ notices: [orphans] }) });
     await click('.search-toggle');
 
-    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['[data-action="list-range"]', '.range-menu']] as const) {
+    for (const [opener, menu] of [['.source-toggle[data-kind="zoho"]', '.source-menu'], ['.more-actions', '.more-menu'], ['[data-action="list-range"]', '.search-range-menu']] as const) {
       await click(opener);
       root.querySelector<HTMLElement>(opener)!.focus();
       await rendered();
