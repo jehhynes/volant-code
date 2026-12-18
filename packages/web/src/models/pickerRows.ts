@@ -106,8 +106,8 @@ export function inheritedChoice(read: StartDraft | null, name: string | null, de
 
 const capital = (text: string): string => (text === '' ? text : text[0]!.toUpperCase() + text.slice(1));
 
-/** An effort as the selector shows it, such as High. */
-export const effortLabel = (effort: string): string => capital(effort);
+/** An effort as the selector shows it, such as High or Extra high. */
+export const effortLabel = (effort: string): string => (effort === 'xhigh' ? 'Extra high' : capital(effort));
 
 /** A speed as the selector shows it: its label where the model names one, such as Fast, Standard for the standard tier. */
 export function speedLabel(speed: string, model: Pick<ShownModel, 'speedLabels'> | undefined): string {

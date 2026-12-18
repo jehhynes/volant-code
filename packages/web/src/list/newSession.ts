@@ -67,6 +67,8 @@ export interface NewSessionListed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly defaults: Readonly<Record<string, ModelPreference>>;
+  /** Whether the selector offers the effort levels above High (`ui.extremeEffort`). */
+  readonly extremeEffort?: boolean;
   readonly warnings: Readonly<Record<string, string>>;
   readonly unavailable: Readonly<Record<string, string>>;
   /** The harness the draft inherits: the default, or the first Ready one when the default is not offered (`harnessChoice`). */
@@ -344,6 +346,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
         harnesses: installed,
         lists: offered?.lists ?? {},
         defaults: offered?.defaults ?? {},
+        extremeEffort: offered?.extremeEffort === true,
         warnings: offered?.warnings ?? {},
         unavailable: offered?.unavailable ?? {},
         base: base.harness,

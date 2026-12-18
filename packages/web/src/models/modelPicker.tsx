@@ -7,6 +7,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ModelPreference, ModelRef, ShownModel } from '@volant/shared/models';
 import { STANDARD_SPEED } from '@volant/shared/models';
+import { offeredEfforts } from '@volant/domain/harnesses/models';
 import { HarnessMark } from '../shell/harnessIcons.js';
 import { MenuButton } from '../shell/menu.js';
 import { useReadDelay } from '../shell/readDelay.js';
@@ -54,6 +55,8 @@ export interface ModelPickerProps {
   /** One harness only, as a harness's card: no harness rail. */
   readonly scope?: string;
   readonly variant?: 'field' | 'chip';
+  /** Whether Effort offers the levels above High (`ui.extremeEffort`); without it only Low, Medium and High, and the level the field runs at. */
+  readonly extremeEffort?: boolean;
   /** Whether the host keeps a speed; without one, as triage, the list offers no Speed. */
   readonly speeds?: boolean;
   readonly disabled?: boolean;
@@ -399,7 +402,7 @@ function PickerBody({ props, close }: { props: ModelPickerProps; close: () => vo
   const { effort = null, speed = null } = shownChoice(shown, harness?.list ?? null);
   const effortLevel: Level | null =
     checked !== undefined && effort !== null
-      ? { key: 'effort', label: 'Effort', value: effortLabel(effort), choices: checked.efforts.map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, changing: blocked && shown.effort !== running.effort, blocked, pick: (level: string) => setLevel('effort', level) }
+      ? { key: 'effort', label: 'Effort', value: effortLabel(effort), choices: offeredEfforts(checked.efforts, props.extremeEffort === true, effort).map((one) => ({ value: one, text: effortLabel(one) })), chosen: effort, changing: blocked && shown.effort !== running.effort, blocked, pick: (level: string) => setLevel('effort', level) }
       : null;
   const speedLevel: Level | null =
     checked !== undefined && speed !== null && props.speeds !== false

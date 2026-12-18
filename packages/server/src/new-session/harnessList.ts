@@ -167,6 +167,7 @@ export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>,
         statuses: Object.fromEntries(installed.map(({ id }) => [id, statusOf(id)])),
         defaults: Object.fromEntries(installed.map(({ id, defaults }) => [id, defaults])),
         lists: Object.fromEntries(installed.flatMap(({ id, kind, list }) => (list === null ? [] : [[id, { ...(kind.ownProvider === undefined ? {} : { ownProvider: kind.ownProvider }), ...list }]]))),
+        extremeEffort: config().settings.ui.extremeEffort,
         ...(installed.length === 0 ? { error: noneOffered(harnesses.all().map(([id, { label }]) => ({ label, reason: unavailable[id] ?? '' }))) } : {}),
       },
     };

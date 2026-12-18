@@ -79,6 +79,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -197,6 +200,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -293,6 +299,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -394,6 +403,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -510,6 +522,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.concurrency must be a whole number from 1 to 10. sessions.nodePath must be a path. models.default.harness must be one of claude, codex. harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.claude.permissionMode must be one of acceptEdits, auto, bypassPermissions. harnesses.claude.path must be a string. harnesses.claude.codeMode must be true or false. harnesses.codex.sandbox is not a setting. harnesses.codex.model must be a model ID or {\"follow\": family}.",
@@ -618,6 +633,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "models.default.harness must be one of claude, codex.",
@@ -714,6 +732,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "harnesses.codex must be an object.",
@@ -812,6 +833,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -911,6 +935,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -1007,6 +1034,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "harnesses.claude.codeMode must be true or false.",
@@ -1108,6 +1138,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "harnesses.claude.model must be a model ID or {\"follow\": family}. harnesses.codex.model must be a model ID or {\"follow\": family}.",
@@ -1207,6 +1240,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "harnesses.codex.sandbox is not a setting.",
@@ -1378,6 +1414,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -1653,6 +1692,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": null,
@@ -1827,6 +1869,9 @@
               "blur": 24
             }
           }
+        },
+        "ui": {
+          "extremeEffort": false
         }
       },
       "settingsError": "models.default.harness must be one of claude, codex.",

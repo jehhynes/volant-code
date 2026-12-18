@@ -105,7 +105,7 @@ export function newSessionDraft(
     const preset = slice.get()!.preset;
     const base = harnessChoice(preset === '' ? value.defaultHarness : preset, value.defaultHarness, value.harnesses, value.statuses ?? {}, value.unavailable ?? {});
 
-    update({ listed: { sessionFiles: value.sessionFiles === true, harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
+    update({ listed: { sessionFiles: value.sessionFiles === true, harnesses: value.harnesses, base: base.harness, baseNote: base.note, lists: value.lists ?? {}, defaults: value.defaults ?? {}, extremeEffort: value.extremeEffort === true, warnings: value.warnings ?? {}, error: value.harnesses.length === 0 ? (value.error ?? NO_HARNESS) : null } });
   };
 
   const spec: DraftKindSpec = {
@@ -237,6 +237,7 @@ export function newSessionDraft(
       note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: keepPermissionMode(draft.choice, {}, base) })),
       variant: 'chip',
       speeds: true,
+      extremeEffort: listed?.extremeEffort === true,
       disabled: frozen || listed === null,
       onChange: (choice) => choose({ choice: keepPermissionMode(draft.choice, choice, base) }),
       permission: startPermission(listed?.harnesses.find((mark) => mark.id === harnessOf(draft)), draft.choice, (choice) => choose({ choice })),

@@ -33,6 +33,8 @@ export interface HarnessList {
   lists?: Record<string, { ownProvider?: string; providers: ModelProvider[]; models: ShownModel[] }>;
   /** Each offered harness's model, effort and speed in Settings, which a start that chooses none runs with; absent from an earlier build. */
   defaults?: Record<string, ModelPreference>;
+  /** Whether the selectors offer the effort levels above High (`ui.extremeEffort`); absent from an earlier build, which offers none. */
+  extremeEffort?: boolean;
 }
 
 export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
@@ -52,6 +54,7 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
     statuses: absentOr(recordOf(oneOf(...HARNESS_STATUSES))),
     lists: absentOr(recordOf(objectOf<NonNullable<HarnessList['lists']>[string]>({ ownProvider: absentOr(stringSchema), providers: arrayOf(modelProviderSchema), models: arrayOf(shownModelSchema) }))),
     defaults: absentOr(recordOf(modelPreferenceSchema)),
+    extremeEffort: absentOr(booleanSchema),
   }),
   access: { localOnly: false, scope: 'page', project: 'machine' },
   timeoutMs: COMMAND_MS,

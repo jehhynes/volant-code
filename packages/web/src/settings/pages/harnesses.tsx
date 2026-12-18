@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { HarnessState } from '@volant/shared/routes/harnessRoutes';
 import type { HarnessStatus } from '@volant/shared/harnessStatus';
-import { MODELS_DEFAULT_FIELDS } from '@volant/domain/settings/sections';
+import { MODELS_DEFAULT_FIELDS, UI_FIELDS } from '@volant/domain/settings/sections';
 import { ENABLED_KEY, MODELS_KEY, PATH_KEY, PROVIDERS_KEY } from '@volant/domain/harnesses/harness';
 import { familyNewest, modelsShown, olderModel, shownSwitches } from '@volant/domain/harnesses/models';
 import type { ShownModel } from '@volant/shared/models';
@@ -113,7 +113,7 @@ function harnessSections(state: EditorState, page: string): Section[] {
   const fallback = defaultHarness(state);
 
   return [
-    { heading: '', block: 'harness-head', fields: [{ ...declaredAt(MODELS_DEFAULT_FIELDS, 'models.default', 'harness'), ...(fallback === undefined ? {} : { placeholder: fallback }), options }] },
+    { heading: '', block: 'harness-head', fields: [{ ...declaredAt(MODELS_DEFAULT_FIELDS, 'models.default', 'harness'), ...(fallback === undefined ? {} : { placeholder: fallback }), options }, declaredAt(UI_FIELDS, 'ui', 'extremeEffort')] },
     ...state.config.harnesses.map((harness) => cardSection(state, harness)),
   ];
 }
@@ -123,7 +123,7 @@ const LEDE = 'The programs that run sessions in this environment, what Volant Co
 export const HARNESSES: SettingsPage = {
   category: 'All projects',
   key: HARNESSES_PAGE,
-  owns: ['models', 'harnesses'],
+  owns: ['models', 'harnesses', 'ui'],
   holds: isHarnessPage,
   entry: (state) => item(state, HARNESSES_PAGE, 'Models and harnesses'),
   // Only the harnesses' page holds fields' errors, so an error on a harness's field marks its entry; each card shows its own.
@@ -170,6 +170,7 @@ export function HarnessHead({ state, section, view, on }: { state: EditorState; 
           </button>
         </p>
       )}
+      <FieldRows state={state} fields={section.fields.slice(1)} view={view} on={on} />
     </>
   );
 }

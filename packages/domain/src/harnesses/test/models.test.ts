@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HarnessModel } from '@volant/shared/models';
-import { familyNewest, launchedId, modelsShown, olderModel, resolveChoice, shownSwitches, switchTarget } from '../models.js';
+import { familyNewest, launchedId, modelsShown, offeredEfforts, olderModel, resolveChoice, shownSwitches, switchTarget } from '../models.js';
 
 const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'acme', id, label: id, coding: null, efforts: ['low', 'high'], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
 
@@ -58,6 +58,23 @@ describe('resolveChoice', () => {
     expect(resolveChoice('acme', [{ model: { id: 'a' }, effort: 'low' }], listed)).toMatchObject({ effort: 'low' });
     expect(resolveChoice('acme', [{ model: { id: 'b' } }], listed)).toMatchObject({ effort: null, speed: 'fast' });
     expect(resolveChoice('acme', [{ model: { id: 'c' }, effort: 'low', speed: 'fast' }], listed)).toMatchObject({ effort: null, speed: null });
+  });
+});
+
+describe('offeredEfforts', () => {
+  const scale = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'turbo'];
+
+  it('offers Low, Medium and High in the listed order, and the levels above High only with extreme effort levels shown', () => {
+    expect(offeredEfforts(scale, false, 'medium')).toEqual(['low', 'medium', 'high']);
+    expect(offeredEfforts(scale, true, 'medium')).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    expect(offeredEfforts(['high', 'low'], false, 'low')).toEqual(['high', 'low']);
+  });
+
+  it('keeps a hidden level the field runs at, in its listed place, and offers nothing else of a model listing only hidden levels', () => {
+    expect(offeredEfforts(scale, false, 'max')).toEqual(['low', 'medium', 'high', 'max']);
+    expect(offeredEfforts(scale, false, 'minimal')).toEqual(['minimal', 'low', 'medium', 'high']);
+    expect(offeredEfforts(['xhigh', 'max'], false, 'max')).toEqual(['max']);
+    expect(offeredEfforts(['turbo'], true, null)).toEqual([]);
   });
 });
 

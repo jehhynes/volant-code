@@ -23,7 +23,7 @@ function harness(label: string): HarnessKind {
 }
 
 const model = (id: string, fields: Partial<HarnessModel> = {}): HarnessModel => ({ harness: 'beta', id, label: id.toUpperCase(), family: id, coding: null, efforts: [], speeds: [], isDefault: false, from: 'listed', hidden: false, via: 'sign-in', ...fields });
-const CONFIG = { settings: { triage: { model: '' }, models: { default: { harness: 'acme' } }, harnesses: { beta: { model: 'b-0', models: { 'b-x': 'hidden' } } } }, playbooks: new Map() } as unknown as Config;
+const CONFIG = { settings: { triage: { model: '' }, models: { default: { harness: 'acme' } }, ui: { extremeEffort: true }, harnesses: { beta: { model: 'b-0', models: { 'b-x': 'hidden' } } } }, playbooks: new Map() } as unknown as Config;
 
 describe('the New session harness list', () => {
   it("offers the harnesses a manual start may use, with each one's shown models, then its configured model", async () => {
@@ -53,6 +53,7 @@ describe('the New session harness list', () => {
       // The alias b stands for its family's newest shown model, b-2; the older generation b-0 is not shown, but it is the configured model.
       modelChoices: { acme: [], beta: [{ id: 'b', label: 'B-2 (newest)' }, { id: 'b-0', label: 'B-0' }] },
       defaults: { acme: { harness: 'acme' }, beta: { harness: 'beta', model: { id: 'b-0' } } },
+      extremeEffort: true,
     });
     const body = reply.body as HarnessList;
 

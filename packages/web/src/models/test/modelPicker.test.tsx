@@ -213,6 +213,21 @@ describe('ModelPicker', () => {
     expect(menu()).toBeNull();
   });
 
+  it('offers Low, Medium and High only, the levels above High with extreme effort levels shown, and keeps a hidden level that runs until effort is picked', () => {
+    const scaled = harness('claude', 'Claude', [anthropic], [model('claude', 'big', { label: 'Big', efforts: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'], defaultEffort: 'medium' })]);
+
+    show({ harnesses: [scaled], base: null, start: { harness: 'claude', model: { id: 'big' }, effort: 'max' } });
+    open();
+    expect(segments('Effort').map(([label]) => label)).toEqual(['Low', 'Medium', 'High', 'Max']);
+    // A speed or permission pick keeps it; picking effort itself drops it from the dots.
+    click(button('High'));
+    expect(segments('Effort').map(([label]) => label)).toEqual(['Low', 'Medium', 'High']);
+    act(() => render(null, host));
+    show({ harnesses: [scaled], base: null, start: { harness: 'claude', model: { id: 'big' } }, extremeEffort: true });
+    open();
+    expect(segments('Effort').map(([label]) => label)).toEqual(['Low', 'Medium', 'High', 'Extra high', 'Max']);
+  });
+
   it('stores the inherited effort when its filled dot is pressed, and a level already stored changes nothing', () => {
     show({ base: { harness: 'claude', model: { follow: 'opus' }, effort: 'low' } });
     open();

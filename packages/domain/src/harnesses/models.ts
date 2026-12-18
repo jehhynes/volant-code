@@ -43,6 +43,20 @@ export function levelOn(kind: 'effort' | 'speed', value: string | undefined, mod
   return kind === 'effort' ? (model.defaultEffort ?? null) : model.speeds.length < 2 ? null : (model.defaultSpeed ?? model.speeds[0]!);
 }
 
+/** The efforts every selector offers as a new choice, where a model lists them (operator decision 2026-12-18). */
+const OFFERED_EFFORTS: readonly string[] = ['low', 'medium', 'high'];
+/** The efforts above High, which the selectors offer only with Show extreme effort levels (`ui.extremeEffort`). */
+const EXTREME_EFFORTS: readonly string[] = ['xhigh', 'max'];
+
+/**
+ * The efforts a selector offers on a model that lists `efforts`, in the model's listed order: Low, Medium and High, and with `extreme` the levels
+ * above High; any other level, as Minimal or an unfamiliar ID, never. `current`, the effort the field runs at or inherits, stays offered where it
+ * is hidden, so it shows as chosen until effort itself is picked. Validation, launch and Claude's terminal effort keep the full scale.
+ */
+export function offeredEfforts(efforts: readonly string[], extreme: boolean, current: string | null): string[] {
+  return efforts.filter((one) => one === current || OFFERED_EFFORTS.includes(one) || (extreme && EXTREME_EFFORTS.includes(one)));
+}
+
 /**
  * What a switch in a running session sends its harness, checked against the harness's list (`label` names the harness): a field the session
  * cannot switch now is refused; an effort or speed is checked against the model it will run on, and null names that model's listed one. A model

@@ -7,7 +7,7 @@ import type { HarnessDeclarations, HarnessValues } from '../contract/harness.js'
 import { builtInSource } from '../sources/builtInSources.js';
 import { samePath } from '../git/repo.js';
 import { validBaseName } from '../git/baseName.js';
-import { APPEARANCE_FIELDS, BACKGROUND_FIELDS, THEME_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, WEB_FIELDS } from './sections.js';
+import { APPEARANCE_FIELDS, BACKGROUND_FIELDS, THEME_FIELDS, REPO_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, UI_FIELDS, WEB_FIELDS } from './sections.js';
 import type { SchedulePeriod, Weekday } from './sections.js';
 import type { Harness } from '../model.js';
 import { modelRefOf } from '@volant/shared/models';
@@ -234,6 +234,13 @@ export interface Settings {
   /** The projects, by key. */
   projects: Record<string, ProjectSettings>;
   web: WebSettings;
+  ui: UiSettings;
+}
+
+/** `ui`: how the selectors look on every device. */
+export interface UiSettings {
+  /** Whether the selectors offer the effort levels above High; off by default. */
+  extremeEffort: boolean;
 }
 
 /** A source's or schedule's name: it keys tickets in the store and History. */
@@ -568,7 +575,7 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   }
 
   const read = new Reader();
-  read.unknown(root, ['plugins', 'pluginRepositories', 'sessions', 'models', 'harnesses', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'playbooks'], ROOT);
+  read.unknown(root, ['plugins', 'pluginRepositories', 'sessions', 'models', 'harnesses', 'triage', 'repos', 'sources', 'schedules', 'projects', 'alerts', 'web', 'ui', 'playbooks'], ROOT);
   const plugins = parsePlugins(read, root['plugins']);
   const pluginRepositories = parsePluginRepositories(read, root['pluginRepositories']);
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
@@ -602,8 +609,9 @@ export function parseSettings(text: string, harnesses: HarnessDeclarations): Set
   }
 
   const web = parseWeb(read, read.section(root, 'web', 'web'));
+  const ui = readFields(read, read.section(root, 'ui', 'ui'), 'ui', UI_FIELDS) as unknown as UiSettings;
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, ...(pluginRepositories.length === 0 ? {} : { pluginRepositories }), sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, web }, warnings: read.warnings };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, ...(pluginRepositories.length === 0 ? {} : { pluginRepositories }), sessions, models, harnesses: harnessSettings, triage, repos, sources, schedules, projects, web, ui }, warnings: read.warnings };
 }
 
 /** `repos`: entries with a valid, distinct name, a distinct absolute folder and a project; `owners` takes each one's project by name. */

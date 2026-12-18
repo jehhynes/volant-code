@@ -79,6 +79,7 @@ export function settings(
     schedules: patch.schedules ?? {},
     projects: {},
     web: DEFAULT_SETTINGS.web,
+    ui: DEFAULT_SETTINGS.ui,
   };
 }
 

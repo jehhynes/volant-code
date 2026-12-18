@@ -24,6 +24,8 @@ export interface NewDraft {
     readonly baseNote: string | null;
     readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
     readonly defaults: Readonly<NonNullable<HarnessList['defaults']>>;
+    /** Whether the selector offers the effort levels above High (`ui.extremeEffort`). */
+    readonly extremeEffort?: boolean;
     /** An offered harness's warning, such as a Signed out one's. */
     readonly warnings: Readonly<Record<string, string>>;
     /** Why no harness is offered; null when one is. */

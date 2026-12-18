@@ -58,6 +58,8 @@ interface Listed {
   readonly harnesses: ReadonlyArray<Readonly<HarnessDescriptor>>;
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly defaults: Readonly<NonNullable<HarnessList['defaults']>>;
+  /** Whether the selector offers the effort levels above High (`ui.extremeEffort`). */
+  readonly extremeEffort?: boolean;
   /** An offered harness's warning, such as a Signed out one's. */
   readonly warnings: Readonly<Record<string, string>>;
   /** Why each harness that is not offered is not, naming it. */
@@ -270,7 +272,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     set({ list: reading });
     void asked.then(
-      (answer) => settle('value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} } : null),
+      (answer) => settle('value' in answer ? { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, defaults: answer.value.defaults ?? {}, extremeEffort: answer.value.extremeEffort === true, warnings: answer.value.warnings ?? {}, unavailable: answer.value.unavailable ?? {} } : null),
       () => settle(null),
     );
   };
@@ -678,6 +680,7 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       ...(reading === undefined ? {} : { reading, readingKey }),
       variant: 'chip',
       speeds: true,
+      extremeEffort: lists?.extremeEffort === true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
       note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: keepPermissionMode(value, {}, base?.choice.harness) }), 'start-model-reset'),

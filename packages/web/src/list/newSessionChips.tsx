@@ -267,6 +267,7 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice(keepPermissionMode(form.choice, {}, base))),
     variant: 'chip',
     speeds: true,
+    extremeEffort: listed?.extremeEffort === true,
     disabled: frozen || listed === null,
     onChange: (next) => session.setChoice(keepPermissionMode(form.choice, next, base)),
     permission: startPermission(listed?.harnesses.find((mark) => mark.id === session.harnessOf(form)), form.choice, session.setChoice),

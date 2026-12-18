@@ -60,6 +60,8 @@ interface Listed {
   readonly lists: Readonly<NonNullable<HarnessList['lists']>>;
   readonly statuses: Readonly<NonNullable<HarnessList['statuses']>>;
   readonly warnings: Readonly<NonNullable<HarnessList['warnings']>>;
+  /** Whether the selector offers the effort levels above High (`ui.extremeEffort`). */
+  readonly extremeEffort: boolean;
 }
 
 type Shown = NonNullable<ReturnType<SessionSlice['session']>>;
@@ -359,7 +361,7 @@ export function modelChip(
       void server.callRoute(HARNESS_LIST, {}).then((answer) => {
         if (slice.get().lists?.key !== key) return;
         // A failed read is made again at the next follow, not kept for the page key.
-        set({ lists: 'value' in answer ? { key, answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {} } } : null });
+        set({ lists: 'value' in answer ? { key, answer: { harnesses: answer.value.harnesses, lists: answer.value.lists ?? {}, statuses: answer.value.statuses ?? {}, warnings: answer.value.warnings ?? {}, extremeEffort: answer.value.extremeEffort === true } } : null });
       });
     },
     /** The chip for the session shown, null for one with no model to show. */
@@ -431,6 +433,7 @@ export function modelChip(
         value: held?.next ?? runs,
         base: null,
         variant: 'chip',
+        extremeEffort: answer?.extremeEffort === true,
         disabled: !connection.connected(),
         // An earlier session takes no switch: the route switches the work item's current session only, and a reply resumes it on its model.
         ...(earlier

@@ -16,6 +16,17 @@ export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
 /** `models.default`'s keys. `harness`'s choices are the registered harnesses. */
 export const MODELS_DEFAULT_FIELDS: readonly Field[] = [{ key: 'harness', label: 'Harness', type: 'select', help: 'The harness playbook and ad-hoc sessions run in.' }];
 
+/** `ui`: how the selectors look on every device. */
+export const UI_FIELDS: readonly Field[] = [
+  {
+    key: 'extremeEffort',
+    label: 'Show extreme effort levels',
+    type: 'boolean',
+    help: 'Offer the effort levels above High, such as Max, in every Model and harness selector. Off by default.',
+    default: false,
+  },
+];
+
 /** The `sessions` keys every harness shares; each harness declares its own under `harnesses.<id>`. */
 export const SESSIONS_FIELDS: readonly Field[] = [
   { key: 'concurrency', label: 'Session concurrency', type: 'integer', help: '1 to 10. A start waits as queued while this many sessions run; an approved work item’s start does not.', default: 2, min: 1, max: 10 },
