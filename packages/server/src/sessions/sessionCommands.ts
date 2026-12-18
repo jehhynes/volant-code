@@ -3,7 +3,7 @@ import { shownTitle } from '@volant/domain/model';
 import { waitsOnCard } from '@volant/domain/list/group';
 import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
 import { redactCredentials } from '@volant/domain/reports/credential';
-import { otherLine, parentLine } from '@volant/domain/conversation/sender';
+import { otherLine, parentLine, VOLANT_LINE } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
 import type { AnswerBy, ChildStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
@@ -15,11 +15,16 @@ import type { FlowEvent, FlowResult } from '../flow/flow.js';
 import type { SessionQueries } from '../db/sessions.js';
 import type { WorkQueries } from '../db/work.js';
 import type { Activity } from '../activity.js';
-import { handleRoute } from '../routes/routeHandler.js';
+import { handleRoute, handleSessionRoute } from '../routes/routeHandler.js';
+import { Repeats } from '../routes/repeats.js';
+import type { RepeatPorts } from '../routes/repeats.js';
+import { MESSAGE_APPROVAL_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { RouteHandler, RouteReply } from '../routes/routeHandler.js';
 import { callerRefused, COMMAND_WORDS } from './callerCheck.js';
 import type { CallerCheckDeps } from './callerCheck.js';
 import type { LinkSender } from '../link/linkSender.js';
+import type { MessageApproval, MessageApprovalQueries } from '../db/messageApprovals.js';
+import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 
 /** How long the caller check may wait for a roster read, inside the session command's 10-second wait. */
 export const COMMAND_CHECK_MS = 5_000;
@@ -61,6 +66,14 @@ export interface SessionCommandsDeps extends CallerCheckDeps {
   peers: Pick<LinkSender, 'named' | 'sessionList' | 'sessionMessage'>;
   /** Whether session `sessionId` received a message from session `peerSession` of the paired environment `environment` (`ConversationQueries.mayReply`). */
   mayReply(sessionId: string, environment: string, peerSession: string): boolean;
+  /** The messages held for the operator's Allow and the environments each work item may message. */
+  approvals: Pick<MessageApprovalQueries, 'hold' | 'forSession' | 'all' | 'consume' | 'grant' | 'granted'>;
+  /** Runs `fn` in one store transaction. */
+  transaction<T>(fn: () => T): T;
+  /** The held messages changed, so the list and the conversation show them again. */
+  changed(): void;
+  /** Runs `work` after the answer, as an operation a server restart waits for. */
+  background(work: () => Promise<void>): void;
 }
 
 /** A note's first line of a message, cut to about 80 characters. */
@@ -436,8 +449,9 @@ export class SessionCommands {
   }
 
   /**
-   * `send <name>:<id>`: the caller's message, redacted, to session `id` of the paired environment `name` names, sent once. It goes now only as a
-   * reply to that session's own message to the caller; History and a note record it on the caller's work item, naming the session with its machine.
+   * `send <name>:<id>`: the caller's message, redacted, to session `id` of the paired environment `name` names, sent once. It goes now when the
+   * operator allowed the work item to message that environment or it replies to that session's own message to the caller, and is otherwise held
+   * for the operator's Allow (`waiting`); History and a note record a sent one on the caller's work item, naming the session with its machine.
    */
   async #peerSend(input: SessionCaller & SessionSend, name: string, id: string): Promise<{ outcome: SendOutcome } | { refused: string }> {
     const deadline = this.#deadline(input);
@@ -466,19 +480,33 @@ export class SessionCommands {
       return { refused: `The message has ${text.length} characters; a message to another environment holds at most ${MAX_MESSAGE_CHARS}.` };
     }
 
-    if (!this.deps.mayReply(caller.id, peer.environment, id)) {
-      return { refused: `${peer.machine}:${id} has not messaged this session, and a first message to a session on another environment needs the operator's Allow, which this build cannot ask for yet.` };
+    // The operator allowed this work item to message the environment, or the session there messaged the caller first.
+    if (this.deps.approvals.granted(caller.workItemId, peer.environment) || this.deps.mayReply(caller.id, peer.environment, id)) {
+      const sent = await this.#deliver(caller, peer, id, text, deadline);
+
+      return 'notSent' in sent ? { refused: `The message was not sent: ${sent.notSent}` } : 'unknown' in sent ? { refused: `${sent.unknown}; the message may have arrived.` } : sent;
     }
 
+    const held = this.deps.approvals.hold({ sessionId: caller.id, workItemId: caller.workItemId, environment: peer.environment, machine: peer.machine, target: id, text, at: this.deps.now() });
+
+    if (held === null) {
+      return { refused: `A message to ${this.deps.approvals.forSession(caller.id)?.machine ?? peer.machine} already waits for the operator's Allow.` };
+    }
+
+    this.deps.changed();
+    return { outcome: 'waiting' };
+  }
+
+  /**
+   * Sends the message once to session `id` of the paired environment, and records it in the caller's History and conversation: its outcome, or
+   * why it surely did not arrive (`notSent`), or that it may have (`unknown`).
+   */
+  async #deliver(caller: Session, peer: { environment: string; machine: string }, id: string, text: string, deadline: number): Promise<{ outcome: 'sent' | 'queued' } | { notSent: string } | { unknown: string }> {
     const title = this.#title(caller);
     const sent = await this.deps.peers.sessionMessage(peer.environment, { project: this.#project(caller), from: { session: caller.id, harness: this.deps.harnessLabel(caller.harness), title }, target: id, text }, deadline);
 
-    if ('notSent' in sent) {
-      return { refused: `The message was not sent: ${sent.notSent}` };
-    }
-
-    if ('unknown' in sent) {
-      return { refused: `${sent.unknown}; the message may have arrived.` };
+    if ('notSent' in sent || 'unknown' in sent) {
+      return sent;
     }
 
     const other = `${sent.harness} session ${sent.session} on ${peer.machine}`;
@@ -486,6 +514,105 @@ export class SessionCommands {
     this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other, title: sent.title });
     this.deps.note(caller.id, `Sent a message to the ${other} · ${sent.title}: ${gist(text)}`);
     return { outcome: sent.outcome };
+  }
+
+  /** Why a held message can no longer be answered: its session is gone or no longer its work item's current one, or the work item is done; else null. */
+  #stale(approval: MessageApproval): string | null {
+    const session = this.deps.sessions.session(approval.sessionId);
+    const item = this.deps.work.workItem(approval.workItemId);
+
+    if (session === null || item === null || this.deps.sessions.sessionsFor(approval.workItemId).at(-1)?.id !== session.id) {
+      return 'Its session is no longer the work item\'s current session.';
+    }
+
+    return item.status === 'done' ? 'Its work item is done.' : null;
+  }
+
+  /** What the session's conversation asks the operator to decide: its held message, while it can be answered. */
+  serverRequests(session: Session): ServerRequest[] {
+    const held = this.deps.approvals.forSession(session.id);
+
+    if (held === null || this.#stale(held) !== null) {
+      return [];
+    }
+
+    const [first = '', ...rest] = held.text.split('\n');
+
+    return [{ kind: 'message-approval', id: held.id, machine: held.machine, target: held.target, summary: first, detail: rest.join('\n').trim() === '' ? null : held.text, since: held.at }];
+  }
+
+  /**
+   * The operator's answer to session `sessionId`'s held message `approvalId`. The message is taken out, and for Allow the work item's grant written,
+   * in one transaction before anything is sent, so a second answer finds nothing and the message goes once. Allow sends it after the answer; the
+   * session then hears the outcome, as it hears a Deny, in a message from Volant Code. A held message whose session is no longer current, or whose
+   * work item is done, is dropped with a note.
+   */
+  answerApproval(sessionId: string, approvalId: number, decision: 'allow' | 'deny'): { answered: true } | { refused: string } {
+    const taken = this.deps.transaction(() => {
+      const one = this.deps.approvals.consume(approvalId, sessionId);
+      const stale = one === null ? null : this.#stale(one);
+
+      if (one !== null && stale === null && decision === 'allow') {
+        this.deps.approvals.grant(one.workItemId, one.environment, this.deps.now());
+      }
+
+      return one === null ? null : { approval: one, stale };
+    });
+
+    if (taken === null) {
+      return { refused: 'This message was already answered.' };
+    }
+
+    this.deps.changed();
+
+    const { approval, stale } = taken;
+    const named = `${approval.machine}:${approval.target}`;
+
+    if (stale !== null) {
+      this.deps.note(approval.sessionId, `The message to ${named} waiting for your Allow was dropped: ${stale}`);
+      return { refused: `${stale} The message was dropped.` };
+    }
+
+    if (decision === 'deny') {
+      this.#tell(approval, `The operator did not allow your message to ${named}.`);
+      return { answered: true };
+    }
+
+    this.deps.background(async () => {
+      const caller = this.deps.sessions.session(approval.sessionId);
+      const sent = caller === null ? { notSent: 'its session is gone.' } : await this.#deliver(caller, approval, approval.target, approval.text, this.deps.now() + PEER_COMMAND_MS);
+
+      this.#tell(
+        approval,
+        'notSent' in sent
+          ? `The operator allowed your message to ${named}, but it was not sent: ${sent.notSent}`
+          : 'unknown' in sent
+            ? `The operator allowed your message to ${named}; ${sent.unknown}, so it may have arrived.`
+            : `Your message to ${named} was ${sent.outcome === 'queued' ? 'sent; it waits for that session\'s turn' : 'sent'}.`,
+      );
+    });
+    return { answered: true };
+  }
+
+  /** Drops each held message that can no longer be answered, with a note on its session, as after a newer session or Mark done. */
+  sweep(): void {
+    for (const held of this.deps.approvals.all()) {
+      const stale = this.#stale(held);
+
+      if (stale !== null && this.deps.approvals.consume(held.id, held.sessionId) !== null) {
+        this.deps.note(held.sessionId, `The message to ${held.machine}:${held.target} waiting for your Allow was dropped: ${stale}`);
+        this.deps.changed();
+      }
+    }
+  }
+
+  /** Tells the held message's session `text` in a message from Volant Code, which resumes a session the idle release ended; a note when it cannot. */
+  #tell(approval: MessageApproval, text: string): void {
+    const sent = this.deps.message({ server: true }, approval.sessionId, `${VOLANT_LINE}\n${text}`);
+
+    if ('refused' in sent) {
+      this.deps.note(approval.sessionId, `${text} Volant Code could not tell the session: ${sent.refused}`);
+    }
   }
 
   /**
@@ -517,5 +644,23 @@ export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 's
     handleRoute(SESSION_SEND, async (input) => replyOf(await activity.run(COMMANDING, () => commands.send(input)))),
     handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller)))),
     handleRoute(CHILD_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.start(input)))),
+  ];
+}
+
+/**
+ * The `message-approval-answer` route, for the page's current session: a repeat of an `opId` from the same sign-in gets the first answer, so an
+ * answer is never applied twice; another operation's answer finds the message already taken.
+ */
+export function messageApprovalRoutes(commands: Pick<SessionCommands, 'answerApproval'>, ports: RepeatPorts): RouteHandler[] {
+  const repeats = new Repeats<{ answered: true }>('message-approval-answer', ports);
+
+  return [
+    handleSessionRoute(MESSAGE_APPROVAL_ANSWER, (input, scope) =>
+      repeats.run(scope.key, input.opId, [input.sessionId, input.approvalId, input.decision], () => {
+        const moved = scope.recheck();
+
+        return Promise.resolve(moved ?? replyOf(commands.answerApproval(scope.sessionId, input.approvalId, input.decision)));
+      }),
+    ),
   ];
 }

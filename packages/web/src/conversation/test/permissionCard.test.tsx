@@ -3,7 +3,8 @@ import { act } from 'preact/test-utils';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionCard } from '@volant/shared/conversation/permission';
 import { mount } from '../../shell/island.js';
-import { askerText, codeSpans, PermissionCardView, timeLeft } from '../permissionCard.js';
+import { askerText, codeSpans, PermissionCardView, ServerRequestView, timeLeft } from '../permissionCard.js';
+import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 import type { PermissionCardActions } from '../permissionCard.js';
 import { html } from '../../test/html.js';
 import { READ_DELAY_MS } from '../../shell/readDelay.js';
@@ -168,5 +169,54 @@ describe('the permission card', () => {
     expect(host.querySelectorAll('button[data-decision]')).toHaveLength(0);
     expect(host.querySelector('.permission-countdown')).toBeNull();
     expect(host.querySelector('.permission-more')).toBeNull();
+  });
+});
+
+describe("a message Volant Code holds for the operator's Allow", () => {
+  const request: ServerRequest = { kind: 'message-approval', id: 7, machine: 'laptop', target: 's-51', summary: 'Run the Linux build.', detail: 'Run the Linux build.\nThen report.', since: NOW };
+
+  async function held(refusal: string | null = null) {
+    const host = document.createElement('div');
+    const answer = vi.fn(async (): Promise<string | null> => refusal);
+
+    document.body.append(host);
+    // Mounted under act, so the card's first effects ran before the first press, as they have in a browser.
+    await act(() => void mount(host, <ServerRequestView request={request} values={new Map()} answer={answer} requestValue={vi.fn()} now={() => NOW} />));
+
+    return { host, answer, button: (id: string) => host.querySelector<HTMLButtonElement>(`button[data-decision="${id}"]`)! };
+  }
+
+  it('asks whether the work item may message the environment, names the session it goes to and shows the message, with Allow as a lasting grant', async () => {
+    const { host } = await held();
+
+    expect(host.querySelector('.permission-asker')?.textContent).toBe('Let this work item message sessions on laptop?');
+    expect(host.querySelector('.permission-why')?.textContent).toBe('To laptop:s-51');
+    expect(host.querySelector('.permission-summary')?.textContent).toBe('Run the Linux build.');
+    expect(host.querySelector('.permission-detail pre')?.textContent).toBe('Run the Linux build.\nThen report.');
+    expect([...host.querySelectorAll('.request-actions button')].map((one) => [one.textContent, ['primary', 'emphasis'].filter((name) => one.classList.contains(name))])).toEqual([
+      ['Allow for this work item', ['emphasis']],
+      ['Deny', []],
+    ]);
+    expect(host.querySelector('.permission-countdown')).toBeNull();
+    expect(host.querySelector('.permission-more')).toBeNull();
+  });
+
+  it('sends Deny at once and Allow on its second press, saying what the grant covers, and shows a refusal in the card', async () => {
+    const { host, answer, button } = await held();
+
+    await act(async () => button('allow').click());
+    expect(host.querySelector('.permission-armed')?.textContent).toBe('It applies to later messages from this work item to laptop too.');
+    expect(answer).not.toHaveBeenCalled();
+    await act(async () => button('allow').click());
+    await act(async () => button('deny').click());
+    expect(answer.mock.calls).toEqual([
+      [7, 'allow'],
+      [7, 'deny'],
+    ]);
+
+    const refused = await held('This message was already answered.');
+
+    await act(async () => refused.button('deny').click());
+    expect(refused.host.querySelector('.permission-refused')?.textContent).toBe('This message was already answered.');
   });
 });

@@ -15,11 +15,12 @@ import { BUILT_IN_HARNESSES } from '../../test/harnesses.js';
 import { NOW, session } from '../../test/viewFixtures.js';
 import type { Session as StoredSession } from '@volant/domain/model';
 import { PagePrompts } from '../terminalPrompts.js';
+import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 
 useTempDir();
 
 /** World's work items with a page, a conversation service over Claude's adapter, and the page's terminal prompts read through it, as the server wires them. */
-function setup({ permissionCards = false } = {}) {
+function setup({ permissionCards = false, serverRequests = [] as ServerRequest[] } = {}) {
   const store = migrated.open();
   const view = world();
   let keys = 0;
@@ -27,7 +28,7 @@ function setup({ permissionCards = false } = {}) {
   const held = new FakeHeld();
   const pageEvents = pageEventsOf(scopes);
   const harnessView = (session: Parameters<typeof sessionViewOf>[1]) => sessionViewOf(BUILT_IN_HARNESSES, session);
-  const service = claudeService({ harnessView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, now: () => NOW, newId: () => 'id', log: () => {} });
+  const service = claudeService({ harnessView, activity: new Activity(), store, pageScopes: scopes, pageEvents, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: async (session) => held.screen(session), input: held, now: () => NOW, newId: () => 'id', log: () => {}, serverRequests: () => serverRequests });
   const prompts = scopedBy(new PagePrompts({ session: (id) => store.sessions.session(id), harnessView, prompts: (session) => {
     const read = service.prompts(session);
 
@@ -50,6 +51,19 @@ function setup({ permissionCards = false } = {}) {
 }
 
 describe('PagePrompts', () => {
+  it("keeps a session's prompt in its terminal beside a message Volant Code holds for the operator's Allow, which is no harness permission card", () => {
+    const request: ServerRequest = { kind: 'message-approval', id: 1, machine: 'laptop', target: 's-51', summary: 'Run the Linux build.', detail: null, since: NOW };
+    const { pageEvents, store, openPage, scopes, select } = setup({ serverRequests: [request] });
+    const page = openPage();
+    const shown = () => (pageEvents.hello(page.key) as { sessions: Array<{ interactions: readonly unknown[]; permissions?: readonly unknown[]; serverRequests?: readonly unknown[] }> }).sessions[0]!;
+
+    select(scopes, page.key, { workItemId: 3 });
+    store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+    expect(shown().interactions).toEqual([expect.objectContaining({ shape: 'terminal-prompt', title: 'Claude asks for permission' })]);
+    expect(shown()).not.toHaveProperty('permissions');
+    expect(shown().serverRequests).toEqual([request]);
+  });
+
   it('refuses a key from a page of an older build on a prompt this build answers through its permission card', async () => {
     const { store, prompts, openPage, held, scopes, select } = setup({ permissionCards: true });
     const page = openPage();

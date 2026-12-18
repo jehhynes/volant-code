@@ -322,6 +322,24 @@ export const MIGRATIONS: readonly string[] = [
     at INTEGER NOT NULL,
     PRIMARY KEY (sessionId, environment, peerSession)
   );`,
+  // 148: a session's first message to another environment, held for the operator's Allow, at most one per session; and the environments each
+  // work item may message once the operator allowed it.
+  `CREATE TABLE messageApprovals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    target TEXT NOT NULL,
+    text TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE TABLE messageGrants (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (workItemId, environment)
+  );`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -795,6 +813,23 @@ export const SCHEMA = `
     peerSession TEXT NOT NULL,
     at INTEGER NOT NULL,
     PRIMARY KEY (sessionId, environment, peerSession)
+  );
+
+  CREATE TABLE messageApprovals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE,
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    machine TEXT NOT NULL,
+    target TEXT NOT NULL,
+    text TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE TABLE messageGrants (
+    workItemId INTEGER NOT NULL REFERENCES workItems(id) ON DELETE CASCADE,
+    environment TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (workItemId, environment)
   );
 
   CREATE TABLE linkNotices (

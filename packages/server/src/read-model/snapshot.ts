@@ -108,6 +108,8 @@ export interface WorkItemView extends WorkItem {
   moved: boolean;
   /** The playbook's `approvalSends`: Approve sends the work. */
   approvalSends: boolean;
+  /** A session's first message to another environment waits for the operator's Allow (`messageApprovals`); absent otherwise. */
+  asksApproval?: true;
   /** What keeps a queued work item from starting; empty for every other status. */
   waits: QueueWait[];
   /** The operator can reopen it. */
@@ -290,6 +292,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
   const links = groupBy(records.links, (link) => link.ticketId);
   const comments = groupBy(records.comments, (comment) => comment.workItemId);
   const approvals = new Map(records.approvals.map((approval) => [approval.workItemId, approval]));
+  const asking = store.approvals.workItemsAsking();
   const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
     const pids = latest === undefined ? undefined : guarded.get(latest.id);
 
@@ -335,6 +338,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs, harnesses: H
       returned: returned(siblings.filter((other) => other.id < item.id), item.playbook, ticket),
       moved: ticket.adhocKey !== null && siblings[0]?.id === item.id,
       approvalSends: taskPlaybook(playbooks, item.playbook)?.approvalSends === true,
+      ...(asking.has(item.id) ? { asksApproval: true as const } : {}),
       waits: item.status === 'queued' ? queueWaits(queue, { ...item, ticket, harness: itemHarness(settings, playbooks, item), approved: approval?.approved === true }, inputs.now) : [],
       reopenable: reopenRefusal(item, siblings, ticket) === null,
       playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, ticket.project, playbooks) : [],

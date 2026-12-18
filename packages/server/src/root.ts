@@ -119,7 +119,7 @@ import type { Harnesses } from './sessions/harnessPorts.js';
 import { reportRoutes } from './sessions/reportRoutes.js';
 import { ReportService } from './sessions/reportService.js';
 import { addChildWorktree, isFolder } from './git/worktrees.js';
-import { SessionCommands, sessionCommandRoutes } from './sessions/sessionCommands.js';
+import { messageApprovalRoutes, SessionCommands, sessionCommandRoutes } from './sessions/sessionCommands.js';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { ChildResults } from './conversation/childResults.js';
 import { Roster } from './sessions/roster.js';
@@ -354,7 +354,7 @@ export function composeServices(parts: ServiceParts): Services {
   const sources = new SourcesService({ config: () => config.current(), store, makeSource: parts.makeSource, git: parts.git, activity: parts.activity, send, enabledChanged: () => minute.wake(), sleep: parts.sleep, manages, log });
   const starts = new SessionStarts({ harnesses, detection, sessions: store.sessions, lanes, send, stopped, log, checkFolder, ...(parts.hasCheckout === undefined ? {} : { hasCheckout: parts.hasCheckout }) });
   const reports: ReportService = new ReportService({ sessions: store.sessions, work: store.work, reports: parts.reports, harnesses, credentials: store.credentials, sources, starts, git: parts.git, nodePath, volantFolder, send, refuse: (event, message) => flow.refuse(event, message), stopped, now, sleep: parts.sleep, artifactNamed: parts.artifactNamed, log });
-  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, addWorktree: (folder) => addChildWorktree(folder, parts.git, parts.isFolder ?? isFolder), message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, peers: parts.peers, mayReply: (sessionId, peer, peerSession) => store.conversations.mayReply(sessionId, peer, peerSession), harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
+  const sessionCommands = new SessionCommands({ sessions: store.sessions, work: store.work, harnesses, credentials: store.credentials, now, sleep: parts.sleep, harnessLabel: (harness) => harnesses.get(harness)?.label ?? harness, send, note: parts.sessionNote, addWorktree: (folder) => addChildWorktree(folder, parts.git, parts.isFolder ?? isFolder), message: parts.sessionMessage, opened: parts.resultOpened, stoppedByParent: parts.stoppedByParent, peers: parts.peers, mayReply: (sessionId, peer, peerSession) => store.conversations.mayReply(sessionId, peer, peerSession), approvals: store.approvals, transaction: (fn) => store.transaction(fn), changed: parts.changed, background: (work) => track('a message to another environment is being sent', work), harnessRefusal: (harness) => (startAllowed(detection.status(harness), 'continue') ? null : detection.reason(harness)), stage: (sessionId) => store.conversations.latestState(sessionId)?.headline ?? null });
   const roster = new Roster({ sessions: store.sessions, work: store.work, harnesses, starts, lanes, held, sources, activity: parts.activity, track, send, stop: (action) => flow.run(action), stopped, log });
   const flow: FlowRunner = new FlowRunner({
     store,
@@ -683,6 +683,8 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     },
     // A finished build: windows bound to a new work item start from empty, every stream gets the new views, and needs-you alerts are raised.
     onBuilt: (built) => {
+      // A held message whose session a newer one replaced, or whose work item is done, is dropped before the views are sent.
+      services.sessionCommands.sweep();
       conversation.scopesChanged(scopes.update(built.snapshot));
       conversation.sessionsChanged();
       notices.observe(built.model.notices);
@@ -847,6 +849,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     resuming: (sessionId) => services.lanes.resuming(sessionId),
     listChanged: () => listStream.changed(),
     stateAdded: () => builder.schedule(),
+    serverRequests: (session) => services.sessionCommands.serverRequests(session),
     messageAdded: titles.messageAdded,
     log,
   });
@@ -1105,6 +1108,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     ...dictationLogRoutes((line) => log(line), now),
     ...reportRoutes({ reports: services.reports, tools, activity, sessions: store.sessions, harnesses: registered }),
     ...sessionCommandRoutes(services.sessionCommands, activity),
+    ...messageApprovalRoutes(services.sessionCommands, { operations: store.operations, actor: (key) => scopes.signInOf(key), now }),
     trayRoute({ pageUrl: () => address.url(), ownAddress: () => remote.ownAddress() }),
   ];
 

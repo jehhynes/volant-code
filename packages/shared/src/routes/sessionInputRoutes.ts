@@ -61,6 +61,25 @@ export const PERMISSION_ANSWER: Route<PermissionAnswer, { answered: true }> = {
   timeoutMs: SWITCH_MS,
 };
 
+/** The operator's answer to a message Volant Code holds for their Allow (`ServerRequest`): allow the work item to message that environment's sessions, or deny it. */
+export type MessageApprovalAnswer = { scopeGen: number; opId: string; sessionId: string; approvalId: number; decision: 'allow' | 'deny' };
+
+/**
+ * Answers a held message of the page's session: Allow lets its work item message the environment's sessions from now on and sends it, Deny drops
+ * it; the session hears the outcome as a message from Volant Code. 409 with why not, such as that it was already answered. A repeated `opId`
+ * answers the first result.
+ */
+export const MESSAGE_APPROVAL_ANSWER: Route<MessageApprovalAnswer, { answered: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}message-approval-answer`,
+  input: expecting(
+    'Expected {pageKey, scopeGen, opId, sessionId, approvalId, decision} with decision allow or deny.',
+    objectOf<MessageApprovalAnswer>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, approvalId: numberSchema, decision: oneOf('allow', 'deny') }),
+  ),
+  response: objectOf<{ answered: true }>({ answered: trueSchema }),
+  access: { localOnly: false, scope: 'session' },
+  timeoutMs: COMMAND_MS,
+};
 export type Interrupt = { scopeGen: number; opId: string; sessionId: string };
 
 /**

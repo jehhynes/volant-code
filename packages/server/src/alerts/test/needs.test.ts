@@ -150,6 +150,15 @@ describe('newlyNeeding', () => {
     expect(ids(newlyNeeding(snoozed, woken))).toEqual([1]);
   });
 
+  it("returns an item once when a session's message to another environment starts waiting for the operator's Allow", () => {
+    const running = snapshot([item(1, 'running', { sessions: [session()] })]);
+    const asking = snapshot([item(1, 'running', { sessions: [session()], asksApproval: true })]);
+
+    expect(ids(newlyNeeding(running, asking))).toEqual([1]);
+    expect(ids(newlyNeeding(asking, asking))).toEqual([]);
+    expect(needsReason(asking.workItems[0]!)).toBe('Approve a permission');
+  });
+
   it('ignores items in other groups', () => {
     const before = snapshot([]);
     const after = snapshot([item(1, 'unstarted'), item(2, 'triaging'), item(3, 'running'), item(4, 'done')]);

@@ -7,7 +7,7 @@ import { SEND } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { PROMPT } from '@volant/shared/routes/sessionRoutes';
 import type { Send } from '@volant/shared/routes/conversationRoutes';
-import { ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, MESSAGE_APPROVAL_ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import type { PromptKeyName } from '@volant/shared/routes/sessionInputRoutes';
 import { answerMessage, cardSteps, currentStep, picked } from '@volant/shared/conversation/questions';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
@@ -453,6 +453,23 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     // The card shows why, in place, while it shows the same request.
     return 'failed' in reply ? String(reply.failed.body['error'] ?? 'The session did not confirm the answer. Check its Console.') : null;
   };
+  /**
+   * Answers a message Volant Code holds for the operator's Allow in the session shown: Allow lets the work item message that environment's
+   * sessions, Deny drops it. Resolves with why the server refused it, or null once it answered.
+   */
+  const answerServerRequest = async (requestId: number, decision: 'allow' | 'deny'): Promise<string | null> => {
+    const current = session.session();
+
+    if (current == null || current.serverRequests?.some((one) => one.id === requestId) !== true) {
+      return 'This message was already answered.';
+    }
+
+    const target = cardTarget()!;
+    const op = newOp();
+    const reply = await callRetrying(MESSAGE_APPROVAL_ANSWER, () => ({ scopeGen: scopeGenOf(target), opId: op, sessionId: current.id, approvalId: requestId, decision }), SEND_RETRY_MS);
+
+    return 'failed' in reply ? String(reply.failed.body['error'] ?? 'Volant Code did not confirm the answer.') : null;
+  };
   /** Whether the session shown waits on a prompt in its terminal, which the page reads from its screen while it shows. */
   const promptWanted = (): boolean => session.session()?.interactions.some((one) => one.shape === 'terminal-prompt') === true && document.visibilityState !== 'hidden';
   let promptAsking = false;
@@ -737,6 +754,7 @@ export function interactions(store: Store, server: InteractionServer, signal: Ab
     /** Answers a request; resolves once the server answered. */
     answerRequest,
     answerPermission,
+    answerServerRequest,
     /**
      * A message this page sent that was not sent, with why: a card's answer goes back to its card, shown or not, by the server's message ID;
      * true when it was one.

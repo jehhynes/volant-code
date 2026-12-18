@@ -47,6 +47,8 @@ export interface SessionView {
    * of its own, so a page of an older build, which parses `interactions` strictly by shape, reads the view still.
    */
   readonly permissions?: readonly PermissionCard[];
+  /** What Volant Code itself asks the operator to decide in the session's conversation, answered with `message-approval-answer`; absent for none. */
+  readonly serverRequests?: readonly ServerRequest[];
   /** While the session waits for a usage or rate limit to reset: when it resumes, and `retry` for the server's next attempt. */
   /** `throttle` for a harness's rate limit rather than a usage limit. */
   readonly limit: { readonly until: number; readonly retry: boolean; readonly throttle?: boolean } | null;
@@ -91,6 +93,27 @@ export interface SessionModelView {
 export interface SessionModesView {
   readonly active: readonly SessionMode[];
 }
+
+/**
+ * A session's first message to a session on another environment, which Volant Code holds until the operator allows the work item to message
+ * that environment's sessions, or denies it.
+ */
+export interface ServerRequest {
+  readonly kind: 'message-approval';
+  /** The held message, which the answer names. */
+  readonly id: number;
+  /** The paired environment's machine, such as `laptop`. */
+  readonly machine: string;
+  /** The session there, as the session named it. */
+  readonly target: string;
+  /** The message's first line. */
+  readonly summary: string;
+  /** The whole message when it has more than its first line; null otherwise. */
+  readonly detail: string | null;
+  readonly since: number;
+}
+
+const serverRequest = viewOf<ServerRequest>({ kind: oneOf('message-approval'), id: numberSchema, machine: stringSchema, target: stringSchema, summary: stringSchema, detail: nullOr(stringSchema), since: numberSchema });
 
 /** A question or approval a session asks through its harness's own protocol, answered with the `answer` command. */
 export interface NativeRequest {
@@ -158,6 +181,7 @@ const sessionView = viewOf<SessionView>({
   reason: nullOr(stringSchema),
   interactions: arrayOf(interaction),
   permissions: absentOr(arrayOf(permissionCardSchema)),
+  serverRequests: absentOr(arrayOf(serverRequest)),
   limit: nullOr(objectOf<NonNullable<SessionView['limit']>>({ until: numberSchema, retry: booleanSchema, throttle: absentOr(booleanSchema) })),
   context: nullOr(objectOf<ContextView>({ used: numberSchema, window: nullOr(numberSchema), model: nullOr(stringSchema) })),
   contextUnreported: absentOr(stringSchema),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeChild, activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
+import { activeChild, activeSession, adhocLabel, asksApproval, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, blocksOnYou, failedAtTriage, groupOf, holdsSlot, inReview, markOf, needsYou, QUESTION_CARD, reviewOrder, sessionIcon, triageLabel, turnOf, waitingInBackground, waitsOnCard } from '../group.js';
 import { MARK_ICONS, MARK_TONES, SESSION_ICONS, SESSION_TONES } from '@volant/shared/list/marks';
 import type { SessionOutcome, SessionState, WorkItemStatus } from '../../model.js';
 import type { DoneReason } from '@volant/shared/list/marks';
@@ -341,5 +341,33 @@ describe('a child session', () => {
     expect(activeChild([child('idle', QUESTION_CARD)])).not.toBeNull();
     expect(activeChild([child('idle'), child('failed'), child('ended')])).toBeNull();
     expect(activeChild([{ ...child('running'), kind: 'task' as const }])).toBeNull();
+  });
+});
+
+describe("a message held for the operator's Allow", () => {
+  const holding = <T extends { status: WorkItemStatus }>(work: T) => ({ ...work, asksApproval: true });
+
+  it('puts the work item in Blocked on you, from Ready for review too, on the operator\'s turn with the permission mark', () => {
+    for (const work of [item('running', 'running'), ready('running', 'idle'), ready('finished', 'idle')]) {
+      expect(groupOf(holding(work))).toBe('blocked');
+      expect(turnOf(holding(work))).toBe('operator');
+      expect(blocksOnYou(holding(work))).toBe(true);
+      expect(markOf({ ...holding(work), doneReason: null, approvalSends: false })).toBe('permission');
+      expect(needsYou({ ...holding(work), ticket: { snoozed: false } })).toBe(true);
+    }
+  });
+
+  it("gives an idle standalone session's work item to the operator, which has no turn otherwise", () => {
+    const standalone = { ...item('running', 'idle'), interactive: true };
+
+    expect(turnOf(standalone)).toBeNull();
+    expect(turnOf(holding(standalone))).toBe('operator');
+    expect(markOf({ ...holding(standalone), doneReason: null, approvalSends: false })).toBe('permission');
+  });
+
+  it('counts for nothing on a done work item', () => {
+    expect(asksApproval(holding(item('done', 'ended')))).toBe(false);
+    expect(groupOf(holding(item('done', 'ended')))).toBe('done');
+    expect(asksApproval(item('running', 'running'))).toBe(false);
   });
 });

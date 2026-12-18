@@ -244,3 +244,21 @@ function onPlatform(platform: NodeJS.Platform, run: () => void): void {
     Object.defineProperty(process, 'platform', own);
   }
 }
+
+describe("a message held for the operator's Allow", () => {
+  it('marks its work item in the snapshot, which the list puts in Blocked on you with the permission mark, until it is answered', () => {
+    const { store } = stored({}, 'running');
+    const build = () => buildSnapshot(store, inputs(), BUILT_IN_HARNESSES);
+
+    expect(build().workItems[0]).not.toHaveProperty('asksApproval');
+    const held = store.approvals.hold({ sessionId: 's1', workItemId: 1, environment: 'env-laptop', machine: 'laptop', target: 's-51', text: 'Hi.', at: T0 })!;
+    const snapshot = build();
+    const row = readModel(snapshot, T0, 'C:/w', LINK_KINDS, WORK_ACTIONS).groups.find((group) => group.rows.length > 0)!;
+
+    expect(snapshot.workItems[0]).toMatchObject({ asksApproval: true });
+    expect(row).toMatchObject({ key: 'blocked', rows: [{ mark: { kind: 'permission' } }] });
+    store.approvals.consume(held.id, 's1');
+    expect(build().workItems[0]).not.toHaveProperty('asksApproval');
+    store.close();
+  });
+});

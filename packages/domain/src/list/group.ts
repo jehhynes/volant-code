@@ -62,8 +62,11 @@ export function waitsOnCard(session: { state: Session['state']; stateDetail?: st
   return session != null && session.state === 'idle' && session.stateDetail === QUESTION_CARD;
 }
 
-/** `triage` is the work item's latest triage, or null when it has none. */
-type Grouped = Pick<WorkItem, 'status' | 'readyAt' | 'interactive'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null };
+/**
+ * `triage` is the work item's latest triage, or null when it has none. `asksApproval`: a session's first message to another environment waits for the
+ * operator's Allow.
+ */
+type Grouped = Pick<WorkItem, 'status' | 'readyAt' | 'interactive'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null; asksApproval?: boolean };
 
 /** Standalone sessions remain open while their session waits for another message. */
 function idleStandalone(item: Grouped): boolean {
@@ -102,7 +105,12 @@ export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Sess
 }
 
 /** A work item's sessions as the question rules read them; without `stateDetail`, a question card's wait is not seen. */
-type Asking = Pick<WorkItem, 'status'> & { sessions: (Pick<Session, 'state' | 'outcome'> & { stateDetail?: string | null })[] };
+type Asking = Pick<WorkItem, 'status'> & { sessions: (Pick<Session, 'state' | 'outcome'> & { stateDetail?: string | null })[]; asksApproval?: boolean };
+
+/** A session's first message to another environment waits for the operator's Allow, on a work item that is not done. */
+export function asksApproval(item: Pick<WorkItem, 'status'> & { asksApproval?: boolean }): boolean {
+  return item.asksApproval === true && item.status !== 'done';
+}
 
 /**
  * A question waits on the operator: the session waits on it, its turn ended with an unanswered question card, or Open in Claude or
@@ -129,9 +137,12 @@ export function activeChild<S extends Pick<Session, 'kind' | 'state'> & { stateD
   return sessions.find((one) => one.kind === 'child' && (one.state === 'starting' || one.state === 'running' || one.state === 'waiting' || waitsOnCard(one))) ?? null;
 }
 
-/** The work item waits on the operator's answer or fix: it is blocked or failed, a question waits on the operator, or a background session waits. */
+/**
+ * The work item waits on the operator's answer or fix: it is blocked or failed, a question waits on the operator, a background session waits, or a
+ * message to another environment waits for the operator's Allow.
+ */
 export function blocksOnYou(item: Asking): boolean {
-  return item.status === 'blocked' || item.status === 'failed' || waitsOnQuestion(item) || waitingInBackground(item) !== null;
+  return item.status === 'blocked' || item.status === 'failed' || waitsOnQuestion(item) || waitingInBackground(item) !== null || asksApproval(item);
 }
 
 /**
@@ -147,8 +158,9 @@ export function groupOf(item: Grouped): Group {
     return 'unstarted';
   }
 
-  // A background session's prompt would be unseen in Ready for review, which the current session's questions do not leave.
-  if (waitingInBackground(item) !== null) {
+  // A background session's prompt, or a message held for the operator's Allow, would be unseen in Ready for review, which the current session's
+  // questions do not leave.
+  if (waitingInBackground(item) !== null || asksApproval(item)) {
     return 'blocked';
   }
 
@@ -174,7 +186,7 @@ export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: 
 
 /** Whose turn it is: standalone conversations between turns have none; blocked work and review wait on the operator. */
 export function turnOf(item: Grouped): 'operator' | 'agent' | null {
-  if (idleStandalone(item) && waitingInBackground(item) === null) return null;
+  if (idleStandalone(item) && waitingInBackground(item) === null && !asksApproval(item)) return null;
   switch (groupOf(item)) {
     case 'blocked':
       return 'operator';
@@ -252,6 +264,11 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
 
       if (background !== null) {
         return background.view.waitsOn === 'permission' ? 'permission' : 'question';
+      }
+
+      // A message held for the operator's Allow shows as the permission card it is.
+      if (asksApproval(item)) {
+        return 'permission';
       }
 
       if (item.status === 'awaiting-approval') {

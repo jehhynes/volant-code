@@ -35,7 +35,7 @@ describe('Store', () => {
 
   /**
    * SQL that takes an empty `messages` table and the result table back to before migrations 141 and 142, which added them, and the tables
-   * migrations 145 to 147 changed back to before them.
+   * migrations 145 to 148 changed back to before them.
    */
   const MESSAGES_BEFORE_141 = [
     'DROP TABLE childResults;',
@@ -43,6 +43,8 @@ describe('Store', () => {
     SCHEMA.match(/CREATE TABLE messages \([\s\S]*?\n {2}\);/)![0].replace(',\n    fromSession TEXT REFERENCES sessions(id) ON DELETE SET NULL,\n    sender TEXT', ''),
     ...SCHEMA.match(/CREATE INDEX messages\w+ ON messages [^;]*;/g)!,
     'DROP TABLE messageReplies;',
+    'DROP TABLE messageApprovals;',
+    'DROP TABLE messageGrants;',
     'ALTER TABLE linkPairs DROP COLUMN takesMessages;',
   ].join('\n');
 
@@ -643,7 +645,7 @@ describe('Store', () => {
     after.close();
   });
 
-  it("migrates a database at version 144 to 147: a pairing takes no messages, a message has no other sender and can't have two, and no session may reply yet", () => {
+  it("migrates a database at version 144 to 148: a pairing takes no messages, a message has no other sender and can't have two, no session may reply yet, and no message waits for the operator's Allow", () => {
     const path = join(dir, 'volant.db');
 
     databaseAt(path, 144, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 144 - FIRST_VERSION).join(' ')}`);
@@ -661,6 +663,7 @@ describe('Store', () => {
     expect(store.link.pair('a', 'b')).toMatchObject({ takesMessages: false });
     expect(store.conversations.message('m1')).not.toHaveProperty('sender');
     expect(store.conversations.mayReply('s1', 'b', 's-9')).toBe(false);
+    expect([store.approvals.all(), store.approvals.granted(1, 'b')]).toEqual([[], false]);
     store.close();
 
     const after = new DatabaseSync(path);
@@ -729,7 +732,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 147. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 148. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -745,8 +748,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 147. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [148, 'The database is schema version 148, and this build needs version 147. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 148. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [149, 'The database is schema version 149, and this build needs version 148. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -768,7 +771,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 147\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 148\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

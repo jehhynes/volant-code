@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyButton } from '../shell/copyButton.js';
 import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
-import { Going, PermissionCardView } from './permissionCard.js';
+import { Going, PermissionCardView, ServerRequestView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
 import type { ItemView, MessageView, ReplyView } from '@volant/shared/routes/conversationRoutes';
@@ -59,6 +59,8 @@ export interface TimelineActions {
   answerRequest(requestId: string, decision: string | null): Promise<void> | void;
   /** Answers a permission card with one of its decisions, with its reason when it takes one; resolves once the server answered. */
   answerPermission(requestId: string, decision: string): Promise<string | null>;
+  /** Answers a message Volant Code holds for the operator's Allow; resolves with why the server refused it, or null once it answered. */
+  answerServerRequest(requestId: number, decision: 'allow' | 'deny'): Promise<string | null>;
   /** Opens the session's Console tab; null while it has none. */
   openConsole: (() => void) | null;
   /** An artifact's card: opens its tab. */
@@ -617,6 +619,9 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
       )}
       {(state.session.permissions ?? []).map((card) => (
         <PermissionCardView key={`${state.owner ?? ''} ${card.id}`} card={card} who={state.asker} values={state.requestValues} actions={actions} now={() => Date.now()} />
+      ))}
+      {(state.session.serverRequests ?? []).map((request) => (
+        <ServerRequestView key={`${state.owner ?? ''} message-approval:${request.id}`} request={request} values={state.requestValues} answer={actions.answerServerRequest} requestValue={actions.requestValue} now={() => Date.now()} />
       ))}
       {requests.length > 0
         ? requests.map((request) => <Request key={`${state.owner ?? ''} ${request.id}`} request={request} values={state.requestValues} />)

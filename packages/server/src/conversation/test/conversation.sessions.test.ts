@@ -166,18 +166,31 @@ describe("a message from a paired environment's session or from Volant Code", { 
     expect(frames.filter((frame) => frame.type === 'message' && frame['giveBack'] === true)).toEqual([]);
   });
 
-  it('is not given back to a composer when a restarted server settles it unsent, as the operator\'s is', async () => {
+  it("keeps Volant Code's outcome in the note when that message does not reach the session after it was taken", async () => {
+    const held = new FakeHeld();
+    const { service, store } = setupSend(held);
+
+    held.refuse = 'Session ended.';
+    expect(service.sessionMessage({ server: true }, 's2', '[from Volant Code]\nThe operator did not allow your message to laptop:s-51.')).toMatchObject({ id: 'm-2' });
+    await settled(() => expect(store.conversations.message('m-2')).toBeNull());
+    await settled(() =>
+      expect(store.conversations.conversation('s2', null, 50).items.some((item) => item.type === 'reply' && item.kind === 'note' && item.opening === 'The operator did not allow your message to laptop:s-51. Volant Code could not tell the session: Session ended.')).toBe(true),
+    );
+  });
+
+  it('is not given back to a composer when a restarted server settles it unsent, as the operator\'s is, nor is Volant Code\'s outcome of an Allow', async () => {
     const { store, make, scopes, view } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: null, launch: 'launch-1' };
 
     store.conversations.addMessage({ ...typed, id: 'm-peer', text: TEXT, opId: 'op-p', sender: PEER });
+    store.conversations.addMessage({ ...typed, id: 'm-told', text: '[from Volant Code]\nYour message to laptop:s-51 was sent.', opId: 'op-t', sender: { server: true } });
     store.conversations.addMessage({ ...typed, id: 'm-mine', text: 'never pasted', opId: 'op-m' });
 
     const next = make();
     const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
     next.pageEvents.open(pageOn(scopes, view.view, 2), (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
-    await settled(() => expect([store.conversations.message('m-peer'), store.conversations.message('m-mine')]).toEqual([null, null]));
+    await settled(() => expect([store.conversations.message('m-peer'), store.conversations.message('m-told'), store.conversations.message('m-mine')]).toEqual([null, null, null]));
     next.service.stop();
     expect(frames.filter((frame) => frame.type === 'message' && frame['giveBack'] === true).map((frame) => (frame['message'] as { id: string }).id)).toEqual(['m-mine']);
   });

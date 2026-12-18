@@ -23,6 +23,8 @@ import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../flow/flowRunner.js';
 import type { PageHeader } from '../../read-model/readModel.js';
+import { SessionCommands } from '../../sessions/sessionCommands.js';
+import type { SessionCommandsDeps } from '../../sessions/sessionCommands.js';
 import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { useTempDir, dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
@@ -528,6 +530,27 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(held.reservations.map((one) => one.launch)).toEqual(['launch-2']);
       // A server that restarts while the message is typed settles it in the launch it was typed into.
       expect(store.conversations.message('m-1')?.launch).toBe('launch-2');
+    });
+
+    it("tells a session the idle release ended the operator's answer to its held message, resuming it as any session message does", async () => {
+      const { service, held, store, resumes, go } = resumable();
+      const commands = new SessionCommands({
+        sessions: store.sessions,
+        work: store.work,
+        approvals: store.approvals,
+        transaction: (fn: () => unknown) => store.transaction(fn),
+        message: (from, to, text) => service.sessionMessage(from, to, text),
+        note: () => {},
+        changed: () => {},
+        background: () => {},
+        now: () => NOW,
+      } as Partial<SessionCommandsDeps> as SessionCommandsDeps);
+      const approval = store.approvals.hold({ sessionId: 's2', workItemId: 2, environment: 'env-laptop', machine: 'laptop', target: 's-51', text: 'Run it.', at: NOW })!;
+
+      expect(commands.answerApproval('s2', approval.id, 'deny')).toEqual({ answered: true });
+      expect(resumes).toEqual(['s2']);
+      go();
+      await settled(() => expect(held.writes).toContain('\u001b[200~[from Volant Code]\nThe operator did not allow your message to laptop:s-51.\u001b[201~'));
     });
 
     it('types a second message sent while the resume runs once, after the first', async () => {

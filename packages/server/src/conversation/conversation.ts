@@ -19,7 +19,7 @@ import { TURN_IN_PROGRESS } from '@volant/domain/transitions/starts';
 import { SUPERSEDED } from '@volant/domain/harnesses/sessionWrites';
 import { REFUSAL } from '@volant/shared/routes/route';
 import { messageTags } from '@volant/shared/conversation/messageTags';
-import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
+import type { BackgroundCounts, EarlierReply, ContextView, ContextDetails, NativeRequest, ServerRequest, SessionModelView, SessionModesView, SessionRead, SessionView as PageSessionView, COMMANDS, CONTEXT_DETAILS } from '@volant/shared/routes/sessionRoutes';
 import { ARTIFACT_NAME, ARTIFACT_SEGMENT, AnnouncedArtifacts, artifactFile, artifactName, inGit } from './artifacts.js';
 import { ConversationLog, settleDelivery } from './conversationLog.js';
 import type { DeliveryEvidence } from '@volant/domain/conversation/delivery';
@@ -302,6 +302,8 @@ export interface ConversationServiceDeps {
   newId(): string;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
+  /** What Volant Code asks the operator to decide in the session's conversation: its message held for the operator's Allow (`SessionCommands.serverRequests`). */
+  serverRequests?(session: Session): ServerRequest[];
   /** A message was added to a work item's conversation, whose first titles a standalone session. */
   messageAdded?(workItemId: number, text: string): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent; why not, or null. */
@@ -590,11 +592,12 @@ export class ConversationService {
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const model = this.#modelView(session);
     const permissionMode = this.#permissionView(session);
+    const serverRequests = this.deps.serverRequests?.(session) ?? [];
     // Whether the harness reads context at all, asked of its adapter even where an ended session takes no message, so an ended session that
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(serverRequests.length === 0 ? {} : { serverRequests }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -1364,7 +1367,7 @@ export class ConversationService {
     if (session.kind === 'setup' || view.conversation !== 'full') {
       const reason = session.kind === 'setup' ? 'A setup session takes no reply.' : view.reason;
 
-      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], earlier: 'read-only' };
+      return { ...view, conversation: view.conversation === 'none' ? 'none' : 'read-only', reason, interactions: [], permissions: [], serverRequests: [], earlier: 'read-only' };
     }
 
     // A child takes replies, answers its cards and switches its model as the current session does, and stays a child.
@@ -1376,7 +1379,7 @@ export class ConversationService {
     const earlier = TURN_IN_PROGRESS.includes(session.state) ? 'running' : current !== undefined && current.id !== session.id && TURN_IN_PROGRESS.includes(current.state) && current.cwd === session.cwd ? 'beside' : 'resumes';
 
     // An earlier session's permission prompts are answered once it is the work item's session again, or in its console.
-    return { ...view, permissions: [], earlier };
+    return { ...view, permissions: [], serverRequests: [], earlier };
   }
 
   /** Sends each window its current session when its view differs from the one it was last sent. */

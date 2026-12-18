@@ -6,6 +6,7 @@
 import type { VNode } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PermissionCard, PermissionDecision } from '@volant/shared/conversation/permission';
+import type { ServerRequest } from '@volant/shared/routes/sessionRoutes';
 import { DelayedRead } from '../shell/readDelay.js';
 
 /** What a permission card does: answer it, keep its reason as typed, and open the Console. */
@@ -65,7 +66,10 @@ function Countdown({ expires, now }: { expires: number; now: () => number }): VN
 
 const ORDER: Record<PermissionDecision['kind'], number> = { 'allow-once': 0, 'allow-always': 1, deny: 2 };
 
-export function PermissionCardView({ card, who, values, actions, now }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number }): VNode {
+/**
+ * `title` replaces the line naming who asks, for a card Volant Code itself asks; `armedNote` replaces what an armed lasting grant says it covers.
+ */
+export function PermissionCardView({ card, who, values, actions, now, title, armedNote = 'It applies to later prompts too.' }: { card: PermissionCard; who: string; values: ReadonlyMap<string, string>; actions: PermissionCardActions; now: () => number; title?: string; armedNote?: string }): VNode {
   const shape = JSON.stringify(card);
   // The decision armed, with the card as it was then, so a card that changed since never takes the second press as a confirmation.
   const [armedAt, setArmed] = useState<{ id: string; shape: string } | null>(null);
@@ -131,7 +135,7 @@ export function PermissionCardView({ card, who, values, actions, now }: { card: 
     <div class={`request permission${card.notNow === null ? '' : ' not-now'}`} data-key={key} key={key} aria-busy={sending}>
       <div class="request-title">
         <span class="codicon codicon-shield" aria-hidden="true"></span>
-        <span class="permission-asker">{askerText(card, who)}</span>
+        <span class="permission-asker">{title ?? askerText(card, who)}</span>
         {card.expires === null || card.notNow !== null ? null : <Countdown expires={card.expires} now={now} />}
       </div>
       {card.notNow === null ? (
@@ -167,7 +171,7 @@ export function PermissionCardView({ card, who, values, actions, now }: { card: 
                 );
               })}
           </div>
-          {armed === null ? null : <p class="permission-armed">It applies to later prompts too.</p>}
+          {armed === null ? null : <p class="permission-armed">{armedNote}</p>}
           {reasoned === undefined ? null : (
             <div class="permission-deny">
               <input
@@ -200,4 +204,34 @@ export function PermissionCardView({ card, who, values, actions, now }: { card: 
       {links.length > 0 ? <p class="permission-more">{links}</p> : null}
     </div>
   );
+}
+
+/**
+ * A message Volant Code holds for the operator's Allow, as the permission card draws it: who it goes to, its first line and the whole message,
+ * Allow for this work item as a lasting grant, which takes two presses, and Deny.
+ */
+export function serverRequestCard(request: ServerRequest): PermissionCard {
+  return {
+    id: `message-approval:${request.id}`,
+    tool: 'a message',
+    summary: request.summary,
+    detail: request.detail,
+    asker: { kind: 'main' },
+    why: `To ${request.machine}:${request.target}`,
+    since: request.since,
+    expires: null,
+    decisions: [
+      { id: 'allow', kind: 'allow-always', label: 'Allow for this work item' },
+      { id: 'deny', kind: 'deny', label: 'Deny' },
+    ],
+    more: false,
+    notNow: null,
+  };
+}
+
+/** The held message's card, answered through `answer`; it has no reason field and no Console. */
+export function ServerRequestView({ request, values, answer, requestValue, now }: { request: ServerRequest; values: ReadonlyMap<string, string>; answer: (requestId: number, decision: 'allow' | 'deny') => Promise<string | null>; requestValue: PermissionCardActions['requestValue']; now: () => number }): VNode {
+  const actions: PermissionCardActions = { answerPermission: (_id, decision) => answer(request.id, decision === 'allow' ? 'allow' : 'deny'), requestValue, openConsole: null };
+
+  return <PermissionCardView card={serverRequestCard(request)} who="Volant Code" values={values} actions={actions} now={now} title={`Let this work item message sessions on ${request.machine}?`} armedNote={`It applies to later messages from this work item to ${request.machine} too.`} />;
 }

@@ -13,6 +13,7 @@ import { ChildResultQueries } from './childResults.js';
 import { ScheduleStateQueries } from './scheduleStates.js';
 import { EnvironmentQueries } from './environment.js';
 import { LinkQueries } from './link.js';
+import { MessageApprovalQueries } from './messageApprovals.js';
 import { OperationQueries } from './operations.js';
 import { AccessQueries } from './access.js';
 import { PageStateQueries } from './pageState.js';
@@ -172,6 +173,8 @@ export class Store {
   /** This environment's ID. */
   readonly environment: EnvironmentQueries;
   readonly link: LinkQueries;
+  /** Messages held for the operator's Allow and the environments each work item may message. */
+  readonly approvals: MessageApprovalQueries;
   /** The event whose changes are recorded; its ID is null until it is stored, and `writes` counts its recorded writes. */
   #event: (EventRecord & { id: number | null; fact: boolean; writes: number }) | null = null;
 
@@ -195,6 +198,7 @@ export class Store {
     this.schedules = new ScheduleStateQueries(db);
     this.environment = new EnvironmentQueries(db);
     this.link = new LinkQueries(db);
+    this.approvals = new MessageApprovalQueries(db);
   }
 
   /**

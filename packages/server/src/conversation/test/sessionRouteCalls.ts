@@ -2,7 +2,7 @@
 // route handlers and the router's scope check, and each 200 answer of the real service held to its route's declared response (`declared`).
 import type { Route } from '@volant/shared/routes/route';
 import { SEEN } from '@volant/shared/routes/selectionRoutes';
-import { ANSWER, CONSOLE_INPUT, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, MESSAGE_APPROVAL_ANSWER, PERMISSION_ANSWER, PROMPT_KEY } from '@volant/shared/routes/sessionInputRoutes';
 import { SEND, CONVERSATION_HISTORY } from '@volant/shared/routes/conversationRoutes';
 import { CARD_DISMISS, CARD_DRAFT } from '@volant/shared/routes/questionRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT } from '@volant/shared/routes/sessionRoutes';
@@ -20,6 +20,8 @@ import { pagePromptRoutes } from '../../sessions/terminalPrompts.js';
 import type { PermissionAnswers } from '../permissions.js';
 import { permissionAnswerRoutes } from '../permissions.js';
 import type { RepeatPorts } from '../../routes/repeats.js';
+import type { SessionCommands } from '../../sessions/sessionCommands.js';
+import { messageApprovalRoutes } from '../../sessions/sessionCommands.js';
 
 /** The service's route methods, each by the route it answers. */
 const ROUTES = {
@@ -85,4 +87,12 @@ export const permissionAnswerVia = (answers: Pick<PermissionAnswers, 'answer'>, 
 
   PERMISSION_ROUTES.set(answers, routes);
   return routed(routes, PERMISSION_ANSWER, answers, body);
+};
+/** The message-approval-answer routes of each commands target, made once as the server makes them, so its repeats are one server's. */
+const APPROVAL_ROUTES = new WeakMap<object, RouteHandler[]>();
+export const messageApprovalVia = (commands: Pick<SessionCommands, 'answerApproval'>, ports: RepeatPorts, body: Record<string, unknown>) => {
+  const routes = APPROVAL_ROUTES.get(commands) ?? messageApprovalRoutes(commands, ports);
+
+  APPROVAL_ROUTES.set(commands, routes);
+  return routed(routes, MESSAGE_APPROVAL_ANSWER, commands, body);
 };
