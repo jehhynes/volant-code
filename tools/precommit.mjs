@@ -13,6 +13,7 @@
 // checks the boundary rule (tools/boundaries.mjs), as the full verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
+import { checkStagedSkills } from './skills.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
@@ -58,6 +59,8 @@ if (blocked.length > 0) {
   console.error(`pre-commit: staged files hold names ${LIST} blocks; use the examples in AGENTS.md § Example data:\n${blocked.join('\n')}`);
   process.exit(1);
 }
+
+checkStagedSkills(root);
 
 const full = process.env.VOLANT_VERIFY === 'full';
 if (staged.length === 0 && !full) process.exit(0);

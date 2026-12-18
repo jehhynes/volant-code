@@ -18,6 +18,7 @@
 // (tools/boundaries.mjs). See docs/testing.md.
 import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
+import { checkSkills } from './skills.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkTestDependencies } from './test-dependencies.mjs';
@@ -43,6 +44,8 @@ if (withoutCoverage !== undefined && (!full || !['--without-coverage=server', '-
   console.error('verify: use --without-coverage=server or --without-coverage=rest with --full.');
   process.exit(1);
 }
+
+if (!process.env[STAGED_ONLY]) checkSkills(root);
 
 const key = checkKey(verifyProfile());
 const tree = full ? null : cleanTree(root, key);

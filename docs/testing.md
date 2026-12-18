@@ -30,6 +30,7 @@ A failed GitHub Actions run on `main` is fixed before other work.
 
 `npm run verify` and the pre-commit hook also run:
 
+- **Skill copies ([tools/skills.mjs](../tools/skills.mjs)):** The hook compares staged Volant skill files, including Markdown-only changes. Local verification and CI compare the checked-out files. [Regenerate copies](../AGENTS.md#editing-skills) after changing a source.
 - **Boundaries ([tools/boundaries.mjs](../tools/boundaries.mjs)):** Enforces workspace layer edges, composition roots, and no implementation names in shared production code ([architecture.md § Boundaries](architecture.md#boundaries)).
 - **Blocked names ([tools/blocked-names.mjs](../tools/blocked-names.mjs)):** Fails if tracked/staged files contain any name in [tools/blocked-names.txt](../tools/blocked-names.txt).
 - **Git config guard ([tools/git-guard.mjs](../tools/git-guard.mjs)):** Runs checks without caller `GIT_*` variables and fails if a test mutates shared git config (or HEAD/index during pre-commit).

@@ -4,7 +4,7 @@ Volant Code is a control plane for one developer's coding agents. Its server run
 
 ## Workflow
 
-Use the repository's [Volant skills](.claude/skills/) for this workflow. If the harness does not discover a named skill, read its `.claude/skills/<name>/SKILL.md` here. Work without a GitHub issue unless the operator supplies or requests one.
+Use the repository's [Volant skills](.agents/skills/) for this workflow. If the harness does not discover a named skill, read its `.agents/skills/<name>/SKILL.md` here. Work without a GitHub issue unless the operator supplies or requests one.
 
 1. Invoke `volant-init-worktree` before any change, including documentation and small fixes. Read-only investigation can run anywhere.
 2. Invoke `volant-plan` for new work. It continues into `volant-build` for implementation requests. Invoke `volant-build` directly to resume planned work.
@@ -14,6 +14,10 @@ Use the repository's [Volant skills](.claude/skills/) for this workflow. If the 
 - Before choosing a defect fix, search for the same defect and cause elsewhere, correct the cause once for all occurrences and report where else it occurred.
 
 Settle product questions with the Goals, Non-goals and Design rules in [product.md](docs/product.md#goals). Continue until the task is complete or blocked; ask for clarification when required intent is unresolved, credentials are missing, the work would deviate from [product.md](docs/product.md), or verification is inadequate.
+
+## Editing skills
+
+Edit `.agents/skills/volant-*/SKILL.md`, run `npm run skills:sync` and commit the sources and generated `.claude/skills/` copies together.
 
 ## Independent review
 
