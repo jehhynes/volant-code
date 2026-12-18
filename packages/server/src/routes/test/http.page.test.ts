@@ -2160,7 +2160,7 @@ describe('the web page routes', () => {
     // A malformed draft is refused by the declaration before the handler runs.
     const malformed = await post(PAGE_SESSION.path, ada, { pageKey: 'page-1', ...draft, text: 7 });
 
-    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?}.', code: 'invalid-input' }]);
+    expect([malformed.status, JSON.parse(malformed.body)]).toEqual([400, { error: 'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?, permissionMode?, files?}.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
     // Ben's own page key reaches the handler, which has no folder for it.
@@ -2212,7 +2212,7 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to the server ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const malformed = 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, project?}.';
+    const malformed = 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, permissionMode?, files?, project?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { pageKey: 'page-1', opId: 'n3', folder: 'D:/git', harness: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [HARNESS_LIST.path, { Cookie: 'vc_page=forged' }, { pageKey: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],

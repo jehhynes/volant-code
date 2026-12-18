@@ -368,6 +368,7 @@ export interface HarnessSettings {
   /** Its settings in its own object of settings.json, `harnesses.<id>`, keyed from there, checked by their type when the file loads. */
   fields: readonly Field[];
   /** The permission modes its sessions can run in, which a playbook run in it may name. */
+  terminalPermissionModes?: readonly string[];
   permissionModes: readonly string[];
   /**
    * The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override, and, for a harness whose

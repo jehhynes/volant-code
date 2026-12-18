@@ -46,6 +46,7 @@ function setup(sessions: Session[] = [thread()]) {
   };
   let turns: Json[] = [];
   const runner = {
+    setPermissionMode: vi.fn(async () => {}),
     startSettings: vi.fn((): typeof START | null => START),
     usageWindows: () => [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }],
     subscription: () => 0,
@@ -535,6 +536,23 @@ describe("Codex's conversation adapter", () => {
     expect(c.permissions.open(thread())[0]).toMatchObject({ decisions: [], notNow: 'Volant Code does not know whether Codex got the answer; answer it in the Console.' });
     await expect(c.permissions.answer(thread(), 'c1:0', { decision: 'd0' }, 'Phone', { ...guard })).rejects.toThrow('Volant Code does not know whether Codex got the answer');
     expect(c.ended).toEqual([]);
+  });
+
+  it('ignores a previous launch and settings that predate a confirmed permission change', async () => {
+    const c = setup();
+    await c.adapter.catchUp(thread());
+    const report = (type: string) => c.emit({ method: 'thread/settings/updated', params: { threadId: 'thread-1', threadSettings: { approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type } } } });
+    const permissions = c.adapter.permissionsConfig;
+    report('readOnly');
+    expect(permissions.current!(thread())).toBe('plan');
+    expect(permissions.current!({ ...thread(), launchId: 'other' })).toBeNull();
+    await permissions.switch(thread(), 'bypassPermissions', () => null);
+    expect(permissions.current!(thread())).toBeNull();
+    report('dangerFullAccess');
+    expect(permissions.current!(thread())).toBe('bypassPermissions');
+    c.runner.setPermissionMode.mockImplementationOnce(async () => { report('readOnly'); });
+    await permissions.switch(thread(), 'plan', () => null);
+    expect(permissions.current!(thread())).toBe('plan');
   });
 
   it("measures the thread's context from its token usage, answers its details, and notes a settings change made outside Volant Code and its return", async () => {

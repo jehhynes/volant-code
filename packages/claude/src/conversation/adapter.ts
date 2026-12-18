@@ -249,6 +249,14 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
    * settings, so Volant Code never types it: the server stops the session and resumes it in the terminal on the choice (`restarts`), which a
    * resume passes as flags. Claude has no speed to switch.
    */
+  readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
+    current: (session) => this.deps.structured?.input.permissionMode(session) ?? null,
+    switch: async (session, mode) => {
+      if (this.deps.structured === undefined) throw new Error('Claude is reconnecting. Try again once the session is ready.');
+      await this.deps.structured.input.setPermissionMode(session, mode);
+    },
+  };
+
   readonly models: ModelSwitching = {
     switches: (session) => (isStructured(session) ? { model: true, effort: true, speed: false } : { model: true, effort: true, speed: false, restarts: true }),
     // A transcript shows a switch only after the next turn, so the record holds where it names a model. A session an older build started on

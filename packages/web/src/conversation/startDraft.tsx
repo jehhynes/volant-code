@@ -32,6 +32,7 @@ import type { ModelPicker } from '../models/modelPicker.js';
 import { inheritedChoice, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import type { Store } from '../shell/store.js';
+import { keepPermissionMode, StartPermissionMode } from './permissionMode.js';
 import { ChoiceChip } from './choiceChip.js';
 import type { ChipValue } from './choiceChip.js';
 import type { ComposerServer } from './composerServer.js';
@@ -299,7 +300,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
 
     const base = baseOf(item, row, lists);
 
-    return shownChoice(effective(model, base?.choice ?? null, undefined, base?.bases ?? lists.defaults), lists.lists[model.harness ?? ''] ?? null);
+    const sent = shownChoice(effective(model, base?.choice ?? null, undefined, base?.bases ?? lists.defaults), lists.lists[model.harness ?? ''] ?? null);
+    return model.permission === undefined ? sent : { ...sent, permission: model.permission };
   };
   /** Where the environment a start of `item` goes to is named in a note: "on laptop", or "here" for the row's own. */
   const where = (item: string, row: ListRow | null): string => ((machine) => (machine === null ? 'here' : `on ${machine}`))(elsewhere(item, row));
@@ -665,8 +667,8 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       speeds: true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
-      note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: {} }), 'start-model-reset'),
-      onChange: (next) => choose(item, { model: next }),
+      note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: keepPermissionMode(value, {}, base?.choice.harness) }), 'start-model-reset'),
+      onChange: (next) => choose(item, { model: keepPermissionMode(value, next, base?.choice.harness) }),
     };
   };
 
@@ -674,7 +676,16 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
     const row = rowOf(shown.target.item);
     const frozen = shown.phase !== 'editing';
 
-    return row === null || shown.target.kind !== 'start' ? null : <EnvironmentChip item={shown.target.item} row={row} frozen={frozen} />;
+    if (row === null) return null;
+    const item = shown.target.item;
+    const harness = listedFor(item, row)?.harnesses.find((one) => one.id === harnessOf(item, row)?.id);
+    if (shown.target.kind !== 'start' && harness?.permissions === undefined) return null;
+    return <>
+      {shown.target.kind === 'start' ? <EnvironmentChip item={item} row={row} frozen={frozen} /> : null}
+      <StartPermissionMode harness={harness}
+        choice={choicesOf(item).model} disabled={frozen || !connection.connected() || !takesModel(item, row) || (changing(item) && !seeded.has(item))}
+        onChange={(model) => choose(item, { model })} />
+    </>;
   }
 
   /** The note above the composer while the draft shows: a problem or a pending fact, then the playbook's prompt strip. */

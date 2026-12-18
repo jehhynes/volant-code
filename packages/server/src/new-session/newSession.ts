@@ -18,7 +18,7 @@ import type { FlowRunner } from '../flow/flowRunner.js';
 import type { ModelRef } from '@volant/shared/models';
 
 /** The effort and speed chosen with a model; each left out for the inherited one. */
-export type ModelLevels = { effort?: string; speed?: string };
+export type ModelLevels = { effort?: string; speed?: string; permissionMode?: string };
 
 /** How many answers Run a schedule now keeps by page key and `opId`, so a retried command runs once. */
 const KEPT = 100;
@@ -150,7 +150,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     }),
     // A standalone session that starts at once, with the first message when there is one. The folder must pass `allowedFolder`; the work
     // item opens on the page.
-    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, mode, effort, speed, files, project: named }, { key, remote }) => {
+    handleRoute(NEW_SESSION, async ({ opId, folder, harness, model, modelRef, prompt, mode, effort, speed, permissionMode, files, project: named }, { key, remote }) => {
       const harnesses = deps.harnesses();
 
       if (!harnesses.some((one) => one.id === harness)) {
@@ -171,7 +171,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       }
 
       // Without a mode, effort or speed the key is the one it had before they could be chosen, `now` being the Run as every New session has.
-      const levels = levelsOf(effort, speed);
+      const levels = levelsOf(effort, speed, permissionMode);
       const project = named ?? deps.project(key) ?? '';
       const operation = operationKey(actor, 'new-session', opId, [folder, harness, model, prompt, 'now', ...(mode === undefined ? [] : [mode]), ...levelKey(levels), ...refKey(modelRef), ...(named === undefined ? [] : [named]), ...(files?.length ? [files] : [])]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
@@ -215,7 +215,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // server restart, answers the first session and starts none while the page shows its work item and sends the same text, harness and model.
     handleWorkItemRoute(
       PAGE_SESSION,
-      async ({ opId, harness, model, modelRef, text, mode, effort, speed, files }, { key, workItemId }) => {
+      async ({ opId, harness, model, modelRef, text, mode, effort, speed, permissionMode, files }, { key, workItemId }) => {
         const actor = deps.actor(key)!;
 
         if (text.trim() === '' && !files?.length) {
@@ -223,7 +223,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         }
 
         const chosen = chosenRef(model, modelRef);
-        const levels = levelsOf(effort, speed);
+        const levels = levelsOf(effort, speed, permissionMode);
         const operation = newConversation(actor, opId, workItemId, text, harness, model?.trim() ?? null, mode, levels, modelRef, files);
         const waiting = starting.get(`${actor} ${opId}`);
 
@@ -271,7 +271,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       {
         // The harness and the sign-in first, then a repeat, before the scope generation is checked, since a page that reconnects retries under a
         // new key and scope generation.
-        before: ({ opId, harness, model, modelRef, text, mode, effort, speed, files }, { key }, shown) => {
+        before: ({ opId, harness, model, modelRef, text, mode, effort, speed, permissionMode, files }, { key }, shown) => {
           const harnesses = deps.harnesses();
 
           if (harness !== undefined && !harnesses.some((one) => one.id === harness)) {
@@ -284,7 +284,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
           }
 
           // A model belongs to the harness it was chosen for, which the latest session's may not be.
-          if ((model != null || modelRef !== undefined) && harness === undefined) {
+          if ((model != null || modelRef !== undefined || permissionMode !== undefined) && harness === undefined) {
             return { status: 400, body: { error: 'Choose a harness for the model.' } };
           }
 
@@ -294,7 +294,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
             return pageClosed();
           }
 
-          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, harness, model?.trim() ?? null, mode, levelsOf(effort, speed), modelRef, files)) ?? undefined);
+          return shown?.workItemId == null ? undefined : (repeated<{ workItemId: number; sessionId: string }>(deps.operations, newConversation(actor, opId, shown.workItemId, text, harness, model?.trim() ?? null, mode, levelsOf(effort, speed, permissionMode), modelRef, files)) ?? undefined);
         },
       },
     ),
@@ -344,11 +344,11 @@ function refKey(modelRef: ModelRef | undefined): string[] {
 }
 
 /** The chosen effort and speed, trimmed, without the ones left out. */
-function levelsOf(effort: string | undefined, speed: string | undefined): ModelLevels {
-  return { ...(effort === undefined ? {} : { effort: effort.trim() }), ...(speed === undefined ? {} : { speed: speed.trim() }) };
+function levelsOf(effort: string | undefined, speed: string | undefined, permissionMode: string | undefined): ModelLevels {
+  return { ...(effort === undefined ? {} : { effort: effort.trim() }), ...(speed === undefined ? {} : { speed: speed.trim() }), ...(permissionMode === undefined ? {} : { permissionMode }) };
 }
 
 /** The effort and speed a repeat's key adds: none when both are left out, so the key is the one it had before they could be chosen. */
 function levelKey(levels: ModelLevels): string[] {
-  return levels.effort === undefined && levels.speed === undefined ? [] : [`effort=${levels.effort ?? ''}`, `speed=${levels.speed ?? ''}`];
+  return [...(levels.effort === undefined && levels.speed === undefined ? [] : [`effort=${levels.effort ?? ''}`, `speed=${levels.speed ?? ''}`]), ...(levels.permissionMode === undefined ? [] : [`permissions=${levels.permissionMode}`])];
 }

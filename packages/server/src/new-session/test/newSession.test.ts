@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -141,7 +141,7 @@ describe("the New session form's routes", () => {
     expect((await answer(NEW_SESSION.path, { opId: 's7', folder, harness: 'claude', prompt: 'Newest', model: 'opus-9' })).status).toBe(409);
     // Bad fields, a harness that is not registered, a missing or relative folder and the flow's refusal create nothing.
     for (const bad of [{ model: ' ' }, { model: 'm'.repeat(201) }, { modelRef: { id: ' ' } }, { modelRef: 'opus' }, { modelRef: 'default' }, { modelRef: { follow: 'f'.repeat(201) } }, { effort: ' ' }, { effort: 'e'.repeat(41) }, { speed: 7 }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
-      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, project?}.', code: 'invalid-input' } });
+      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, permissionMode?, files?, project?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, harness: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     // A folder deleted after the form listed it, and a file, are each refused in the words a start and a resume use.
@@ -421,6 +421,22 @@ describe("the New session form's routes", () => {
     expect(made).toHaveLength(3);
   });
 
+  it('discards a first attachment if the permission choice is refused', async () => {
+    let path = '';
+    const { answer } = setup({
+      uploadDir: join(dir, 'uploads'),
+      newStandalone: (_project, _folder, _harness, _model, _prompt, _made, _mode, levels, attach) => {
+        expect(levels?.permissionMode).toBe('unsupported');
+        path = attach!(9).replace(/^@"?|"$/g, '');
+        expect(existsSync(path)).toBe(true);
+        return { refused: 'Unsupported mode' };
+      },
+    });
+    const files = [{ name: 'note.txt', base64: 'aGk=' }];
+    expect(await answer(NEW_SESSION.path, { opId: 'refused', folder: dir, harness: 'claude', permissionMode: 'unsupported', files })).toMatchObject({ status: 409, body: { error: 'Unsupported mode' } });
+    expect(existsSync(path)).toBe(false);
+  });
+
   it('saves the first prompt attachment once when the start is retried while a session stops', async () => {
     const uploadDir = join(dir, 'uploads');
     let prompt: string | undefined;
@@ -429,15 +445,17 @@ describe("the New session form's routes", () => {
     let scopes: PageScopes | null = null;
     const { answer, store } = setup({
       uploadDir,
-      newItemSession: (_workItemId, message, _harness, _model, recorded) =>
-        new Promise((resolve) => {
+      newItemSession: async (_workItemId, message, _harness, _model, recorded, _mode, levels) => {
+        prompt = message;
+        if (levels?.permissionMode === 'unsupported') return { refused: 'Unsupported mode' };
+        return new Promise((resolve) => {
           starts++;
-          prompt = message;
           finish = () => {
             recorded('new-1');
             resolve({ sessionId: 'new-1' });
           };
-        }),
+        });
+      },
       actor: () => 'sign-in',
       show: (key, workItemId) => void scopes!.select(key, workItemId),
     });
@@ -451,11 +469,14 @@ describe("the New session form's routes", () => {
 
     scopes.select(page, 3);
 
-    const ask = (base64: string) => answer(PAGE_SESSION.path, { pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, opId: 'w', text: '', harness: 'codex', files: [{ name: 'image.png', base64 }] }, { key: page, scopes: scopes! });
+    const ask = (base64: string, permissionMode = 'plan') => answer(PAGE_SESSION.path, { permissionMode, pageKey: page, scopeGen: scopes!.scope(page)!.scopeGen, opId: 'w', text: '', harness: 'codex', files: [{ name: 'image.png', base64 }] }, { key: page, scopes: scopes! });
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==', 'base64');
+    expect(await ask(png.toString('base64'), 'unsupported')).toMatchObject({ status: 409, body: { error: 'Unsupported mode' } });
+    expect(existsSync(prompt!.replace(/^@"?|"$/g, ''))).toBe(false);
     const first = ask(png.toString('base64'));
     const retry = ask(png.toString('base64'));
 
+    expect(await ask(png.toString('base64'), 'auto')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
     expect(await ask('b3RoZXI=')).toEqual({ status: 409, body: { error: OPERATION_REUSED } });
     finish!();
     expect(await first).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });

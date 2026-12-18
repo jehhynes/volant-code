@@ -6,6 +6,7 @@ import { SESSION_MODES } from '@volant/shared/sessionMode';
  * exited, then `starting`; `tree`: `from`'s process tree when the switch began, which the leftovers check after its end reads.
  */
 export interface Switching {
+  permissionMode?: string | undefined;
   to: SessionMode;
   from: string;
   next: string;
@@ -41,7 +42,7 @@ function switchingOf(value: unknown): Switching | undefined {
   const s = value as Partial<Switching> | undefined;
 
   return typeof s === 'object' && s !== null && SESSION_MODES.includes(s.to as SessionMode) && typeof s.from === 'string' && typeof s.next === 'string' && (s.phase === 'ending' || s.phase === 'starting') && Array.isArray(s.tree)
-    ? { to: s.to as SessionMode, from: s.from, next: s.next, phase: s.phase, tree: s.tree }
+    ? { to: s.to as SessionMode, from: s.from, next: s.next, phase: s.phase, tree: s.tree, ...(typeof s.permissionMode === 'string' ? { permissionMode: s.permissionMode } : {}) }
     : undefined;
 }
 

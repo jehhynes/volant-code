@@ -3,7 +3,7 @@ import type { QueueWait, Ticket, WorkItem, Harness } from '@volant/domain/model'
 import type { StartKind } from '@volant/domain/harnesses/detection';
 import type { Applied } from '@volant/domain/transitions/domain';
 import { itemHarness, queueWaits } from '@volant/domain/transitions/starts';
-import { freshRefusal, liveWorktree, queueRecords, queuedItem, startSession } from './startsStore.js';
+import { freshRefusal, liveWorktree, permissionStartRefusal, queueRecords, queuedItem, startSession } from './startsStore.js';
 import type { QueueStore, StartContext, StartStore } from './startsStore.js';
 import { block, endHeldSessions, endRun, markDone, queue, restoreApproval, returnsToItsApproval, setStatus } from './statusStore.js';
 import type { StatusContext, StatusStore } from './statusStore.js';
@@ -220,8 +220,11 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
   }
 
   const { prompt, harness, model, effort, speed, mode, reopened, approval, stop } = outcome.changes;
+  const permissionMode = event.permissionMode;
   // A handoff to another harness stops a working session first, so it takes only a Ready harness.
-  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue') ?? freshRefusal(store, context, item!, harness, preference(model, effort, speed));
+  const refused = context.harnessRefusal(harness, event.carried === undefined ? 'manual' : 'continue')
+    ?? permissionStartRefusal(context, harness, mode ?? item?.mode ?? null, permissionMode)
+    ?? freshRefusal(store, context, item!, harness, preference(model, effort, speed));
 
   if (refused !== null) {
     return { refused };
@@ -244,7 +247,7 @@ export function applyItemSession(store: CommandStore, context: StartContext & Ha
     store.work.updateWorkItem(item!.id, { mode });
   }
 
-  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, harness, model, effort, speed });
+  const sessionId = startSession(store, context, store.work.workItem(item!.id)!, { prompt, harness, model, effort, speed, ...(permissionMode === undefined ? {} : { permissionMode }) });
 
   if (reopened !== null) {
     store.work.updateWorkItem(event.workItemId, reopened.patch);

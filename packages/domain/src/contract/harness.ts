@@ -399,6 +399,8 @@ export interface SwitchAction {
   to: SessionMode;
   /** The launch the session runs under, which the switch ends. */
   launchId: string;
+  /** A permission mode for the replacement process. */
+  permissionMode?: string;
   /** The launch the switch starts, chosen by the server so a restarted server can tell it. */
   nextLaunchId: string;
   /** The operator agreed, in the authorized request, to end the background work the session runs (§10.1). */
@@ -417,7 +419,7 @@ export type SwitchStep =
   | { step: 'ended-old'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; harnessRecord: HarnessRecord }
   /** `startPrompt`: the new leg waits on a prompt before it starts; the session waits with this state detail, as a start's `startPrompt`. */
   /** `restart`: the session resumed in the mode it ran in, so no mode changed. */
-  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; launchId: string; harnessRecord: HarnessRecord; startPrompt?: string; restart?: true }
+  | { step: 'done'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; launchId: string; harnessRecord: HarnessRecord; startPrompt?: string; restart?: true; permissionMode?: string | undefined }
   | { step: 'failed'; to: SessionMode; expectedLaunch: string; previousRecord: HarnessRecord | null; error: string; ended?: true; harnessRecord: HarnessRecord };
 
 export type StopReason = 'operator' | 'release';

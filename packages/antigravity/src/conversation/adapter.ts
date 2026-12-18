@@ -133,6 +133,12 @@ export class AgyConversationAdapter implements ConversationAdapter {
     },
   };
 
+  readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
+    modes: (session) => this.deps.observer.acp(session.launchId)?.modes ?? null,
+    current: (session) => this.deps.observer.acp(session.launchId)?.permissionMode ?? null,
+    switch: (session, mode) => this.#pipe(session).setPermissionMode(mode),
+  };
+
   #pipe(session: Session) {
     const pipe = this.deps.observer.acp(session.launchId);
     if (!pipe || pipe.conversation !== session.nativeSessionId) throw new Error('Antigravity is reconnecting. Try again once the session is ready.');

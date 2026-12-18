@@ -42,7 +42,7 @@ export const HARNESS_LIST: Route<Record<string, never>, HarnessList> = {
   response: objectOf<HarnessList>({
     sessionFiles: absentOr(booleanSchema),
     defaultHarness: stringSchema,
-    harnesses: arrayOf(objectOf<HarnessDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })) })),
+    harnesses: arrayOf(objectOf<HarnessDescriptor>({ id: stringSchema, label: stringSchema, icon: stringSchema, color: absentOr(objectOf({ dark: stringSchema, light: stringSchema })), permissions: absentOr(objectOf({ modes: arrayOf(stringSchema), default: stringSchema })) })),
     models: recordOf(stringSchema),
     modelChoices: recordOf(arrayOf(objectOf<ModelOption>({ id: stringSchema, label: stringSchema }))),
     modes: recordOf(nullOr(objectOf<{ default: SessionMode }>({ default: sessionModeSchema }))),
@@ -142,6 +142,8 @@ export type NewSession = {
   prompt?: string;
   /** The mode of its session, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
+  /** The operator’s override for this session only. */
+  permissionMode?: string;
   /** The effort and speed of `model`; left out for the inherited ones. */
   effort?: string;
   speed?: string;
@@ -165,14 +167,14 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-new-session`,
   input: expecting(
-    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, project?}.',
+    'Expected {opId, folder, harness, model?, modelRef?, effort?, speed?, prompt?, mode?, permissionMode?, files?, project?}.',
     objectOf<NewSession>({
       opId: opIdSchema,
       folder: stringSchema,
       harness: stringSchema,
       model: modelSchema,
       prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
-      mode: absentOr(sessionModeSchema),
+      mode: absentOr(sessionModeSchema), permissionMode: absentOr(stringSchema),
       effort: levelSchema,
       speed: levelSchema,
       modelRef: absentOr(modelRefSchema),
@@ -204,6 +206,8 @@ export type ItemSession = {
   model?: string | null;
   /** The new session's mode, for a harness whose modes switch; left out for its setting's. */
   mode?: SessionMode;
+  /** The operator’s override for this session only. */
+  permissionMode?: string;
   /** The effort and speed of the session's model; left out for the inherited ones. */
   effort?: string;
   speed?: string;
@@ -221,8 +225,8 @@ export const PAGE_SESSION: Route<ItemSession, { workItemId: number; sessionId: s
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-session`,
   input: expecting(
-    'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?}.',
-    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), effort: levelSchema, speed: levelSchema, modelRef: absentOr(modelRefSchema), files: absentOr(sessionFilesSchema) }),
+    'Expected {pageKey, scopeGen, opId, text, harness?, model?, modelRef?, effort?, speed?, mode?, permissionMode?, files?}.',
+    objectOf<ItemSession>({ scopeGen: numberSchema, opId: opIdSchema, text: textUpTo(MAX_MESSAGE_CHARS), harness: absentOr(stringSchema), model: absentOr(modelSchema), mode: absentOr(sessionModeSchema), permissionMode: absentOr(stringSchema), effort: levelSchema, speed: levelSchema, modelRef: absentOr(modelRefSchema), files: absentOr(sessionFilesSchema) }),
   ),
   response: objectOf<{ workItemId: number; sessionId: string }>({ workItemId: numberSchema, sessionId: stringSchema }),
   access: { localOnly: false, scope: 'work-item' },
@@ -241,6 +245,7 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
 
 /** A harness's mark is SVG path data in a 24 by 24 box. Without theme colours it takes the text colour. */
 export interface HarnessDescriptor {
+  permissions?: { modes: readonly string[]; default: string };
   id: string;
   label: string;
   icon: string;

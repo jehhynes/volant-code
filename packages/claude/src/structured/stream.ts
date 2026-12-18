@@ -237,6 +237,7 @@ export class StreamReader {
   readonly agents = new Map<string, string>();
   /** `system/init`'s slash commands and skills, from the latest turn. */
   init: { commands: string[]; skills: string[] } | null = null;
+  permissionMode: string | null = null;
   /** `system/init`'s Claude Code version. */
   version: string | null = null;
   /**
@@ -627,6 +628,7 @@ export class StreamReader {
   }
 
   #system(line: Json, changes: StreamChange[]): void {
+    if (line['subtype'] === 'init' || line['subtype'] === 'status') this.permissionMode = text(line['permissionMode']) ?? this.permissionMode;
     switch (line['subtype']) {
       case 'status':
         if (line['status'] === 'requesting') {

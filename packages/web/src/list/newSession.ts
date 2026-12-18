@@ -403,6 +403,7 @@ export function newSession(store: Store, owners: NewSessionOwners) {
     const harness = harnessOf(form);
 
     if (!form.listed.harnesses.some((one) => one.id === harness)) return `${form.listed.unavailable[harness] ?? `${harness} is not a harness on ${nameOf(addressOf(form))}.`} Choose another harness.`;
+    if (form.choice.permission !== undefined && form.choice.permission.harness !== harness) return 'Choose permissions for the harness this session starts in.';
     if (form.folder.trim() === '') return '';
     return form.folderError;
   };
@@ -433,11 +434,11 @@ export function newSession(store: Store, owners: NewSessionOwners) {
 
     const harness = harnessOf(form);
     const message = text.trim();
-    const { model, effort, speed } = form.choice;
+    const { model, effort, speed, permission } = form.choice;
     const sent = model === undefined ? { model: null } : { model: launchedId(model, form.listed?.lists[harness]?.models ?? []), modelRef: model };
     const answer = scheduled
       ? await call(manager.post, SCHEDULE_RUN, { opId: draft.opId, schedule: form.schedule })
-      : await call(post!, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
+      : await call(post!, files.length === 0 ? NEW_SESSION : { ...NEW_SESSION, timeoutMs: UPLOAD_MS }, { opId: draft.opId, folder: form.folder.trim(), harness, ...inProject(project), ...sent, ...(effort === undefined ? {} : { effort }), ...(speed === undefined ? {} : { speed }), ...(permission === undefined ? {} : { permissionMode: permission.mode }), ...(message === '' ? {} : { prompt: message }), ...(files.length === 0 ? {} : { files }) });
 
     if ('failed' in answer) {
       const error = String(answer.failed.body['error'] ?? 'The server did not answer.');

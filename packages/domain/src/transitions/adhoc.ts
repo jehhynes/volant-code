@@ -16,7 +16,7 @@ export const NEW_SESSION_TITLE = 'New session';
 /** `mode`: the mode of the work item's next work session, for a harness whose modes switch (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. `project`: the project the work item is made in, the page's; left out, the first project settings name. */
 export type PromptEvent = { type: 'adhoc'; project?: string; prompt: string; repoRoot: string; start?: boolean; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; mode?: SessionMode };
 /** A standalone session, empty or with `prompt` as its first message. */
-export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode };
+export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string };
 /** A title for a standalone session's conversation: its harness's, as `origin` says, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto' };
 export type AdhocEvent = PromptEvent | NewSessionEvent;
@@ -141,7 +141,8 @@ export function prompt({ key, project, harnessRefusal }: AdhocRecords, event: Pr
  * The caller starts its session.
  */
 export function newSession({ key, project, harnessRefusal }: AdhocRecords, event: NewSessionEvent, now: number): Outcome<AdhocChanges> {
-  const refused = harnessRefusal ?? (event.repoRoot === '' ? 'Choose a folder for the session.' : null) ?? modelRefusal(event.model);
+  const refused = harnessRefusal ?? (event.repoRoot === '' ? 'Choose a folder for the session.' : null) ?? modelRefusal(event.model)
+    ?? (event.permissionMode !== undefined && event.harness === undefined ? 'Choose a harness for the permission mode.' : null);
 
   if (refused !== null) {
     return { refused };
@@ -151,7 +152,7 @@ export function newSession({ key, project, harnessRefusal }: AdhocRecords, event
   const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
   const insert = adhocInsert(key, { project, prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, status: 'running', harness: event.harness, interactive: true }, now);
 
-  return { changes: { insert, set: { ...modelSet(event), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
+  return { changes: { insert, set: { ...modelSet(event), ...(event.permissionMode === undefined ? {} : { startChoice: { permission: { harness: event.harness!, mode: event.permissionMode } } }), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }
 
 export interface TitleRecords {

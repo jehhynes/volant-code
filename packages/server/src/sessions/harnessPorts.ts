@@ -107,7 +107,7 @@ export function harnessPorts(deps: HarnessPortsDeps, id: string, declaration: Ha
       const options = launchOptions(settings, native ? playbook : null, session.kind, session.harness, deps.harnesses.get(session.harness)?.settings);
       const name = sessionName(session.kind, item, store.work.ticket(item.ticketId)!);
 
-      return { permissionMode: options.permissionMode, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
+      return { permissionMode: session.permissionMode ?? options.permissionMode, label: `${name} ${session.nativeSessionId ?? ''}`, contract: deps.reports.sessionContract(session), name: item.interactive ? '' : name };
     },
     contract: (session) => deps.reports.sessionContract(session),
     // The conversation rules, with the lines of the session's harness.

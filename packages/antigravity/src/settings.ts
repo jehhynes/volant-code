@@ -30,6 +30,7 @@ export function agySettings(platform: string | undefined = hostPlatform()): Harn
       ...program,
     ],
     permissionModes: PERMISSIONS,
+    terminalPermissionModes: [AGY_MODE, 'plan', 'auto'],
     launch: { mode: 'mode', permissionMode: 'permissionMode', model: 'model' },
   };
 }

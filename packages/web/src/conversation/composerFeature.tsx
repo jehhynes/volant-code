@@ -12,7 +12,7 @@ import { useLayoutEffect } from 'preact/hooks';
 import type { MessageView } from '@volant/shared/routes/conversationRoutes';
 import { MAX_SESSION_FILE_BYTES, MAX_SESSION_FILES } from '@volant/shared/routes/newSessionRoutes';
 import type { HarnessDescriptor, SessionFile } from '@volant/shared/routes/newSessionRoutes';
-import { INTERRUPT } from '@volant/shared/routes/sessionInputRoutes';
+import { INTERRUPT, SWITCH_PERMISSIONS } from '@volant/shared/routes/sessionInputRoutes';
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
 import { selectedKey } from '../connection/environment.js';
 import { Confirm } from '../dialogs/confirm.js';
@@ -34,6 +34,7 @@ import { composerList } from './composerList.js';
 import type { Chosen } from './composerList.js';
 import type { ComposerServer } from './composerServer.js';
 import { contextMenu } from './contextMenu.js';
+import { SessionPermissionMode } from './permissionMode.js';
 import { modelChip } from './modelChip.js';
 import { Dictation, dictationRecognition, HIDDEN_STOP, restartsFor, SESSION_STOP } from './dictation.js';
 import { draftOf, isDictated, keepDictated, keepDraft } from './drafts.js';
@@ -553,6 +554,16 @@ export function composerFeature(
           send: stops() ? connection.connected() && !interrupting : canSend(),
           stop: stops(),
           meter: spec === null ? meter.meter(replies(), (error) => refuse(workItemId, error)) : null,
+          permissionMode: spec !== null ? null : (() => {
+            const shown = session.session();
+            const scope = session.scope();
+            if (shown?.permissionMode === undefined || scope === null) return null;
+            return <SessionPermissionMode key={`${shown.id}:${shown.launch}`} session={shown} disabled={!connection.connected()}
+              change={async (mode, consent) => {
+                const answer = await server.callRoute(SWITCH_PERMISSIONS, { scopeGen: scope.scopeGen, opId: server.newOp(), sessionId: shown.id, launch: shown.launch, mode, ...consent });
+                return 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The session did not confirm the permission change.');
+              }} />;
+          })(),
           model: spec === null ? models.chip() : (spec.model?.(draft!) ?? null),
           mic: micShown() ? { state: slice.get().dictation, start: startDictation, stop: () => dictation.stop(), hold: { ...micPress, look: slice.get().micHold } } : null,
           kind: spec?.kind ?? 'reply',

@@ -261,6 +261,27 @@ describe('the composer', () => {
     close();
   });
 
+  it('asks before a permission restart and sends consent only on confirmation', async () => {
+    const { host, pending } = start({ session: session({ state: 'running', permissionMode: { current: 'plan', choices: ['plan', 'manual'], restart: true, refusal: null } }) }, { hold: /^switch-permissions$/ });
+    const click = async (selector: string) => {
+      act(() => document.querySelector<HTMLElement>(selector)!.click());
+      await flush();
+    };
+    const choose = async () => {
+      await click('[data-action="session-permissions"]');
+      await click('.start-choice-menu [data-value="manual"]');
+    };
+    await choose();
+    await click('[data-action="permission-restart-cancel"]');
+    expect(pending).toHaveLength(0);
+    await choose();
+    await click('[data-action="permission-restart"]');
+    expect(pending[0]?.body).toMatchObject({ sessionId: 's', mode: 'manual', restart: true, interruptsTurn: true });
+    expect(host.querySelector<HTMLButtonElement>('[data-action="session-permissions"]')?.disabled).toBe(true);
+    pending[0]!.answer({});
+    await flush();
+  });
+
   it("shows Send as Stop while the session's turn runs and the box is empty, which interrupts the turn, and as Send again once the box holds text", async () => {
     const { type, send, page, calls, pending, error } = start({ session: session({ state: 'running' }) }, { hold: /^interrupt$/ });
     const look = () => ({ label: send().getAttribute('aria-label'), tip: send().dataset['tip'], icon: send().querySelector('.codicon, .stop-square')!.className, disabled: send().disabled });

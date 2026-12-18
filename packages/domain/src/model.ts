@@ -237,6 +237,8 @@ export interface Comment {
 }
 
 export interface Session {
+  /** Permission mode selected for this session. Earlier sessions may have no record. */
+  permissionMode?: string | null;
   id: string;
   workItemId: number;
   kind: SessionKind;

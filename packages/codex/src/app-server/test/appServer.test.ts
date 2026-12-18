@@ -171,6 +171,19 @@ describe('Codex app-server runner', () => {
    
   });
 
+  it('changes only the chosen thread permissions and restores them on explicit resume', async () => {
+    const p = setup();
+    await p.runner.start({ ...p.action, prompt: '' });
+    await p.runner.setPermissionMode(p.session, 'dontAsk');
+    await p.runner.resumeThread({ ...p.session, permissionMode: 'plan' }, undefined, 'next-launch');
+    const changes = p.sent.filter((m) => m['method'] === 'thread/settings/update').map((m) => m['params']);
+    expect(changes).toEqual([
+      { threadId: 'thread-1', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'workspaceWrite', networkAccess: true, writableRoots: [join(p.session.cwd, '.wip', 'artifacts', 'w1')] } },
+      { threadId: 'thread-1', approvalPolicy: 'never', approvalsReviewer: 'user', sandboxPolicy: { type: 'readOnly' } },
+    ]);
+    expect(p.sent.filter((m) => m['method'] === 'turn/start')).toHaveLength(0);
+  });
+
   it('starts a thread with its effort in the config beside the sandbox keys, and a faster service tier, but none for standard', async () => {
     const p = setup();
     await p.runner.start({ ...p.action, effort: 'xhigh', speed: 'priority' });

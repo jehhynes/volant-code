@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ConversationAdapter, PermissionRequests, Reservation } from '@volant/domain/contract/conversation';
+import type { HarnessSessionView } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
 import { PERMISSION_ANSWER } from '@volant/shared/routes/sessionInputRoutes';
-import type { PermissionAnswer } from '@volant/shared/routes/sessionInputRoutes';
+import type { PermissionAnswer, SwitchPermissions } from '@volant/shared/routes/sessionInputRoutes';
 import type { SessionScope } from '../../access/pageScopes.js';
 import { PermissionAnswers } from '../permissions.js';
 import { settled, setupSend, useTempDir } from './conversationFixtures.js';
@@ -102,6 +103,81 @@ describe('PermissionAnswers', () => {
       throw new Error(guard.check() ?? 'unchecked');
     });
     expect(await t.answers.answer(t.scope, input())).toEqual({ status: 409, body: { error: 'The page shows another conversation now.' } });
+  });
+});
+
+describe('session permission modes', () => {
+  useTempDir();
+
+  it('requires explicit consent before restarting a terminal session for a permission change', async () => {
+    const restart = vi.fn(async () => ({ error: 'The replacement process refused the mode.' }));
+    const t = setupSend(undefined, { permissionModes: () => ['auto', 'plan'], restartPermissions: restart });
+    const session = t.store.sessions.session('s2')!;
+    const adapter = t.service.adapter(session)!;
+    const liveSwitch = vi.fn(async () => {});
+    adapter.permissionsConfig = { switch: liveSwitch };
+    t.store.sessions.updateSession(session.id, { permissionMode: 'auto' });
+    const page = { ...scope, key: t.open(2).key, sessionId: session.id, workItemId: session.workItemId };
+    const request = { scopeGen: 1, opId: 'permission-restart', sessionId: session.id, launch: session.launchId ?? null, mode: 'plan' };
+
+    expect(await t.service.switchPermissions(page, request)).toMatch(/requires a restart/);
+    expect(restart).not.toHaveBeenCalled();
+    expect(await t.service.switchPermissions(page, { ...request, restart: true, interruptsTurn: true })).toBe('The replacement process refused the mode.');
+    expect(restart).toHaveBeenCalledWith(session.id, 'plan', expect.objectContaining({ interruptsTurn: true }), expect.any(Function));
+    expect(liveSwitch).not.toHaveBeenCalled();
+    expect(t.store.sessions.session(session.id)?.permissionMode).toBe('auto');
+  });
+
+  it('keeps a native mode change for resume without adopting a custom mode', async () => {
+    const t = setupSend(undefined, {
+      permissionModes: () => ['manual', 'plan'],
+      recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
+    });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    let mode = 'manual';
+    adapter.permissionsConfig = { current: (session) => session.id === 's2' ? mode : null, switch: vi.fn() };
+    t.store.sessions.updateSession('s2', { permissionMode: 'plan' });
+    await t.service.poll();
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('manual');
+    mode = 'Custom';
+    await t.service.poll();
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('manual');
+  });
+
+  it('records only acknowledged switches for the selected launch and refuses with an open permission', async () => {
+    const switched = vi.fn(async () => {});
+    const t = setupSend(undefined, {
+      permissionModes: () => ['auto', 'plan', 'manual'],
+      recordPermissionMode: (id, permissionMode) => t.store.sessions.updateSession(id, { permissionMode }),
+      harnessView: (): HarnessSessionView => ({ displayId: null, messageResumes: false, held: true, noConsole: null, noMessages: null, limitContinues: null, modes: { run: 'only', mode: 'structured' }, pending: [], waitsOn: null }),
+    });
+    const adapter = t.service.adapter(t.store.sessions.session('s2')!)!;
+    adapter.permissionsConfig = { switch: switched };
+    t.store.sessions.updateSession('s2', { permissionMode: 'manual' });
+    t.store.sessions.updateSession('s3', { permissionMode: 'manual' });
+    const { key } = t.open(2);
+    const page = { ...scope, key, sessionId: 's2', workItemId: 2 };
+    const request: SwitchPermissions = { scopeGen: 1, opId: 'permission-mode', sessionId: 's2', launch: 'launch-1', mode: 'plan' };
+
+    expect(await t.service.switchPermissions(page, { ...request, launch: 'old-launch' })).toMatch(/restarted|relaunched/);
+    expect(switched).not.toHaveBeenCalled();
+    expect(await t.service.switchPermissions(page, request)).toBeNull();
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('plan');
+    expect(t.store.sessions.session('s3')?.permissionMode).toBe('manual');
+
+    switched.mockRejectedValueOnce(new Error('Harness refused'));
+    expect(await t.service.switchPermissions(page, { ...request, mode: 'auto' })).toBe('Harness refused');
+    expect(t.store.sessions.session('s2')?.permissionMode).toBe('plan');
+
+    const answer = vi.fn();
+    adapter.permissions = {
+      open: () => [{ id: 'prompt', tool: 'Bash', summary: 'List files', detail: null, asker: { kind: 'main' }, why: null, since: 1, expires: null, decisions: [], more: false, notNow: null }],
+      blocker: () => ({ requestId: 'prompt' }),
+      answer,
+    };
+    expect(await t.service.switchPermissions(page, { ...request, mode: 'auto' })).toBe('Answer the permission prompt first.');
+    expect(switched).toHaveBeenCalledTimes(2);
+    expect(answer).not.toHaveBeenCalled();
   });
 });
 

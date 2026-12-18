@@ -40,7 +40,7 @@ export function choiceWords(choice: ModelPreference | null | undefined): string 
 
   const model = choice.model === undefined ? null : 'follow' in choice.model ? `the newest ${choice.model.follow}` : modelName(choice.model.id);
   const levels = [model, choice.effort ?? null, choice.speed ?? null].filter((one) => one !== null).join(' · ');
-  const words = [choice.harness === undefined ? null : `in ${choice.harness}`, levels === '' ? null : `with ${levels}`].filter((one) => one !== null).join(' ');
+  const words = [choice.harness === undefined ? null : `in ${choice.harness}`, levels === '' ? null : `with ${levels}`, choice.permission === undefined ? null : `using ${choice.permission.mode} permissions`].filter((one) => one !== null).join(' ');
 
   return words === '' ? '' : `, ${words}`;
 }

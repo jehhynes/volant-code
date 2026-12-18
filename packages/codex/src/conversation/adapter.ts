@@ -1,3 +1,4 @@
+import { CODEX_PERMISSION_MODES } from '../settings.js';
 import { createHash } from 'node:crypto';
 import type { ConversationMessage } from '@volant/domain/conversation/conversation';
 import { detectedVersion } from '@volant/core/shapes';
@@ -15,7 +16,7 @@ import { AppServerError, object } from '../app-server/appServer.js';
 import type { AppServer, Json } from '../app-server/appServer.js';
 import { ROLLOUT_WAIT_MS, items, notMaterialized, rolloutEmpty } from '../app-server/appServerRunner.js';
 import type { AppServerRunner, TurnOverrides } from '../app-server/appServerRunner.js';
-import { settingsDifferences, threadSettings } from '../app-server/threadSettings.js';
+import { settingsDifferences, startSettings, threadSettings } from '../app-server/threadSettings.js';
 import type { ThreadSettings } from '../app-server/threadSettings.js';
 import { isThread, PERMISSION_PROMPT } from '../view.js';
 
@@ -179,7 +180,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   /** Each thread's latest request's tokens by kind, from the same notification, by session. */
   #parts = new Map<string, ContextParts>();
   /** The model and effort of each thread's latest `thread/settings/updated`, by session. */
-  #current = new Map<string, ThreadSettings>();
+  #current = new Map<string, ThreadSettings & { launch?: string | null | undefined }>();
   /** The first model seen in a thread's `thread/settings/updated`, and the differences last noted, by session. */
   #settings = new Map<string, { model: string | null; noted: string }>();
   /**
@@ -223,6 +224,25 @@ export class CodexConversationAdapter implements ConversationAdapter {
       this.#switches.delete(session.id);
       if (had) this.deps.viewChanged();
       return had;
+    },
+  };
+
+  readonly permissionsConfig: NonNullable<ConversationAdapter['permissionsConfig']> = {
+    current: (session) => {
+      const settings = this.#current.get(session.id);
+      if (settings === undefined || settings.launch !== session.launchId) return null;
+      return CODEX_PERMISSION_MODES.find((mode) => {
+        const expected = startSettings(mode, null);
+        return settings.approvalPolicy === expected.approvalPolicy && settings.approvalsReviewer === expected.approvalsReviewer
+          && settings.sandbox === expected.sandbox && (expected.sandbox !== 'workspace-write' || settings.network !== false);
+      }) ?? 'Custom';
+    },
+    nextTurn: true,
+    switch: async (session, mode, check) => {
+      const before = this.#current.get(session.id);
+      await this.deps.runner.setPermissionMode(session, mode, check);
+      // If the notification follows the reply, ignore the old mode until it arrives.
+      if (before && this.#current.get(session.id) === before) before.launch = null;
     },
   };
 
@@ -423,7 +443,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     }
     if (event['method'] === 'thread/settings/updated') {
       const settings = threadSettings(object(params['threadSettings']));
-      this.#current.set(session.id, settings);
+      this.#current.set(session.id, { ...settings, launch: session.launchId });
       this.#settingsChanged(session, settings);
       return;
     }

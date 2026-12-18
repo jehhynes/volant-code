@@ -140,7 +140,7 @@ export class ClaudeSwitch {
 
     const from = action.launchId;
     const tree = entry.tree ?? (entry.pid > 0 ? [{ pid: entry.pid, created: '' }] : []);
-    const begun = withRecord(record, { switching: { to: action.to, from, next: action.nextLaunchId, phase: 'ending', tree } });
+    const begun = withRecord(record, { switching: { to: action.to, from, next: action.nextLaunchId, phase: 'ending', tree, permissionMode: action.permissionMode } });
     const refusedBegin = await settle({ step: 'begun', to: action.to, expectedLaunch: from, previousRecord: session.harnessRecord ?? null, harnessRecord: begun });
 
     if (refusedBegin !== null) {
@@ -223,7 +223,7 @@ export class ClaudeSwitch {
 
     const target = { ...now, harnessRecord: heldRecord(record.codeMode, action.to) };
     const resumed =
-      (await this.ports.runner.resumeHeld?.(target, launch.permissionMode, launch.label, action.nextLaunchId, launch.contract, now.promptless === true ? { name: launch.name } : undefined)) ??
+      (await this.ports.runner.resumeHeld?.(target, action.permissionMode ?? launch.permissionMode, launch.label, action.nextLaunchId, launch.contract, now.promptless === true ? { name: launch.name } : undefined)) ??
       ({ error: 'The runner cannot resume sessions.' } as const);
 
     if ('error' in resumed) {
@@ -269,7 +269,7 @@ export class ClaudeSwitch {
 
     const startPrompt = start === 'prompt';
 
-    const refusedDone = await settle({ step: 'done', to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, harnessRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}), ...(record.mode === action.to ? { restart: true as const } : {}) });
+    const refusedDone = await settle({ step: 'done', permissionMode: switching.permissionMode, to: action.to, expectedLaunch: from, previousRecord: starting, launchId: action.nextLaunchId, harnessRecord: heldRecord(record.codeMode, action.to), ...(startPrompt ? { startPrompt: START_PROMPT } : {}), ...(record.mode === action.to ? { restart: true as const } : {}) });
 
     if (refusedDone !== null) {
       await holder!.kill(session.id, action.nextLaunchId).catch(() => undefined);
@@ -482,7 +482,7 @@ export class ClaudeSwitch {
       }
 
       if (entry !== undefined && launch === switching.next && start !== 'gone') {
-        step({ ...base, step: 'done', launchId: switching.next, harnessRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}), ...(record.mode === switching.to ? { restart: true as const } : {}) });
+        step({ ...base, step: 'done', permissionMode: switching.permissionMode, launchId: switching.next, harnessRecord: heldRecord(record.codeMode, switching.to), ...(start === 'prompt' ? { startPrompt: START_PROMPT } : {}), ...(record.mode === switching.to ? { restart: true as const } : {}) });
         continue;
       }
 

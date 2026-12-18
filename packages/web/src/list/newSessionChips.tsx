@@ -4,6 +4,7 @@
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useState } from 'preact/hooks';
 import type { FolderPlaces } from '@volant/shared/routes/newSessionRoutes';
+import { keepPermissionMode, StartPermissionMode } from '../conversation/permissionMode.js';
 import { ChoiceChip } from '../conversation/choiceChip.js';
 import { Note } from '../conversation/note.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
@@ -130,6 +131,7 @@ export function NewSessionChips({ session, form, frozen }: { session: NewSession
     <>
       {chip}
       <ProjectChips session={session} form={form} frozen={frozen} />
+      {form.schedule !== '' ? null : <StartPermissionMode harness={form.listed?.harnesses.find((mark) => mark.id === session.harnessOf(form))} choice={form.choice} disabled={frozen} onChange={session.setChoice} showDefault />}
     </>
   );
 }
@@ -186,11 +188,11 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     value: form.choice,
     base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
     bases: listed?.defaults ?? {},
-    note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice({})),
+    note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice(keepPermissionMode(form.choice, {}, base))),
     variant: 'chip',
     speeds: true,
     disabled: frozen || listed === null,
-    onChange: session.setChoice,
+    onChange: (next) => session.setChoice(keepPermissionMode(form.choice, next, base)),
   };
 }
 

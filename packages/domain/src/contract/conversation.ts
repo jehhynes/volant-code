@@ -249,6 +249,14 @@ export interface ConversationAdapter {
   prompts?: TerminalPrompts;
   /** The tool calls its sessions' agents wait on the operator to allow, for a harness whose sessions ask for permission. */
   permissions?: PermissionRequests;
+  /** Permission choices and the harness's confirmed mode for this launch. */
+  permissionsConfig?: {
+    nextTurn?: true;
+    /** Modes advertised by this launch, when available. */
+    modes?(session: Session): readonly string[] | null;
+    current?(session: Session): string | null;
+    switch(session: Session, mode: string, check: () => string | null): Promise<void>;
+  };
   /** Switches a running session's model, effort or speed, for a harness whose sessions switch in some mode. */
   models?: ModelSwitching;
 }

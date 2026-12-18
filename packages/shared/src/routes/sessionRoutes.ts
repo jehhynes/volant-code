@@ -65,6 +65,7 @@ export interface SessionView {
   readonly earlier?: EarlierReply;
   /** The modes the session runs in, from its harness's view. */
   readonly modes: SessionModesView;
+  readonly permissionMode?: { readonly current: string | null; readonly choices: readonly string[]; readonly restart: boolean; readonly refusal: string | null; readonly nextTurn?: true };
   /** The model it runs, or ran, for the composer's chip; absent from an earlier build and for a session its harness switches no model of. */
   readonly model?: SessionModelView;
   /** For a child session, the session that started it, by ID and as the page names it (`Claude session s1`); absent for any other. */
@@ -165,6 +166,7 @@ const sessionView = viewOf<SessionView>({
   earlier: absentOr(oneOf('resumes', 'beside', 'running', 'read-only', 'child')),
   parent: absentOr(objectOf<NonNullable<SessionView['parent']>>({ id: stringSchema, name: stringSchema })),
   modes,
+  permissionMode: absentOr(viewOf<NonNullable<SessionView['permissionMode']>>({ current: nullOr(stringSchema), choices: arrayOf(stringSchema), restart: booleanSchema, refusal: nullOr(stringSchema), nextTurn: absentOr(trueSchema) })),
   model: absentOr(
     viewOf<SessionModelView>({
       model: nullOr(stringSchema),

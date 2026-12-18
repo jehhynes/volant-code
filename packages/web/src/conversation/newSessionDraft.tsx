@@ -16,6 +16,7 @@ import type { PickerHarness } from '../models/pickerRows.js';
 import type { SelectionSlice } from '../shell/selection.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
+import { keepPermissionMode, StartPermissionMode } from './permissionMode.js';
 import { DraftNote } from './composer.js';
 import type { ComposerServer } from './composerServer.js';
 import type { KeptDraft } from './drafts.js';
@@ -117,7 +118,12 @@ export function newSessionDraft(
 
       return draft === null ? null : <DraftNote draft={draft} phase={shown.phase} harness={harnessOf(draft)} />;
     },
-    chips: () => null,
+    chips: (shown) => {
+      const draft = slice.get();
+      const harness = draft?.listed?.harnesses.find((mark) => mark.id === harnessOf(draft));
+      return draft === null || harness?.permissions === undefined ? null : <StartPermissionMode harness={harness}
+        disabled={shown.phase !== 'editing'} choice={draft.choice} onChange={(choice) => choose({ choice })} />;
+    },
     model: (shown) => {
       const draft = slice.get();
 
@@ -142,7 +148,8 @@ export function newSessionDraft(
       }
       const item = shown.target.item;
       const harness = harnessOf(draft);
-      const { model, effort, speed } = draft.choice;
+      const { model, effort, speed, permission } = draft.choice;
+      if (permission !== undefined && permission.harness !== harness) return { refused: 'Choose permissions for the harness this session starts in.' };
       // The operator's choices of a work item or session so far; one made while it is sent stands.
       const chosenBefore = selection.choice();
 
@@ -159,6 +166,7 @@ export function newSessionDraft(
             ...(model === undefined ? {} : { modelRef: model, model: 'id' in model ? model.id : null }),
             ...(effort === undefined ? {} : { effort }),
             ...(speed === undefined ? {} : { speed }),
+            ...(permission === undefined ? {} : { permissionMode: permission.mode }),
             text,
             ...(files.length === 0 ? {} : { files }),
           }),
@@ -228,11 +236,11 @@ export function newSessionDraft(
       value: draft.choice,
       base: base === '' ? null : { ...(bases[base] ?? {}), harness: base },
       bases,
-      note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: {} })),
+      note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: keepPermissionMode(draft.choice, {}, base) })),
       variant: 'chip',
       speeds: true,
       disabled: frozen || listed === null,
-      onChange: (choice) => choose({ choice }),
+      onChange: (choice) => choose({ choice: keepPermissionMode(draft.choice, choice, base) }),
     };
   }
 

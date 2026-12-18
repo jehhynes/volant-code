@@ -57,6 +57,7 @@ export interface ComposerView {
   /** The context meter, which a page with no session has none of, and the mic, shown only for a session it can talk to. */
   meter: ComponentProps<typeof ContextMeter> | null;
   /** The model chip: the running session's, or a draft's (`DraftKindSpec.model`); null for none. */
+  permissionMode?: VNode | null;
   model: ComponentProps<typeof ModelPicker> | null;
   mic: ComponentProps<typeof MicButton> | null;
   /** The kind of draft the box holds (drafts.ts), and the box's accessible name for it. */
@@ -231,6 +232,7 @@ export function Composer({ view, actions }: { view: ComposerView; actions: Compo
             <span class="context-meter" ref={view.meterHost}>
               {view.meter === null ? null : <ContextMeter {...view.meter} />}
             </span>
+            {view.permissionMode}
             {view.model === null ? null : <ModelPicker {...view.model} />}
           </div>
           <div class="composer-end">

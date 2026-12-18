@@ -85,7 +85,7 @@ export function switchStepped(session: Session, step: SwitchStep, now: number): 
   // A new leg that waits on a prompt before it starts shows that wait until a read of its sessions sees it start, as a start does.
   const waits = step.startPrompt === undefined ? {} : { state: 'waiting' as const, stateDetail: step.startPrompt, stateAt: now };
 
-  return [{ type: 'session', sessionId: session.id, patch: { harnessRecord: step.harnessRecord, launchId: step.launchId, lastTree: null, ...limit, ...waits } }];
+  return [{ type: 'session', sessionId: session.id, patch: { harnessRecord: step.harnessRecord, launchId: step.launchId, lastTree: null, ...(step.permissionMode === undefined ? {} : { permissionMode: step.permissionMode }), ...limit, ...waits } }];
 }
 
 /** What the flow reads of a session's harness view: what the session waits on. */

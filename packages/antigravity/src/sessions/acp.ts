@@ -33,6 +33,8 @@ export class AgyAcp {
   #error: string | null = null;
   #ended: number | null = null;
   #modelUpdate: ((options: unknown) => void) | undefined;
+  modes: string[] | null = null;
+  permissionMode: string | null = null;
   variant: string | null = null;
   conversation: string;
   closed = false;
@@ -105,13 +107,21 @@ export class AgyAcp {
     if (!id || (this.conversation && this.conversation !== id)) throw new Error('Antigravity did not open the requested conversation.');
     this.conversation = id;
     const modes = obj(opened['modes']);
-    if (!items(modes['availableModes']).some((one) => one['id'] === mode)) throw new Error('Antigravity does not offer ' + mode + ' here. Choose another permission mode in Settings.');
-    if (current(opened['configOptions'], 'mode') !== mode) {
-      const result = await this.#call('session/set_config_option', { sessionId: id, configId: 'mode', value: mode });
-      if (current(result['configOptions'], 'mode') !== mode) throw new Error('Antigravity did not confirm permission mode ' + mode + '.');
-    }
+    this.modes = items(modes['availableModes']).map((one) => str(one['id'])).filter(Boolean);
+    this.permissionMode = current(opened['configOptions'], 'mode') || null;
+    await this.setPermissionMode(mode);
     this.variant = str(obj(opened['models'])['currentModelId']) || null;
     await this.model(variant);
+  }
+
+  async setPermissionMode(mode: string) {
+    if (this.cards().length) throw new Error('Answer the permission prompt first.');
+    if (this.modes !== null && !this.modes.includes(mode)) throw new Error(`Antigravity does not offer permission mode ${mode} here.`);
+    if (this.permissionMode === mode) return;
+    const result = await this.#call('session/set_config_option', { sessionId: this.conversation, configId: 'mode', value: mode });
+    const confirmed = current(result['configOptions'], 'mode');
+    if (confirmed !== mode) throw new Error(`Antigravity did not confirm permission mode ${mode}.`);
+    this.permissionMode = confirmed;
   }
 
   /** set_model changes the model and effort together. Its empty reply precedes the confirming config update. */
@@ -234,7 +244,11 @@ export class AgyAcp {
     }
     if (method === 'session/update') {
       const update = obj(params['update']);
-      if (update['sessionUpdate'] === 'config_option_update') this.#modelUpdate?.(update['configOptions']);
+      if (update['sessionUpdate'] === 'config_option_update') {
+        const options = update['configOptions'];
+        this.permissionMode = current(options, 'mode') || this.permissionMode;
+        this.#modelUpdate?.(options);
+      }
       if (update['sessionUpdate'] === 'tool_call_update' && ['completed', 'failed'].includes(str(update['status']))) {
         for (const [key, one] of this.#open) {
           if (one.call && one.call === update['toolCallId']) {

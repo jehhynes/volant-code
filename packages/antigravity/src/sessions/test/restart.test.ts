@@ -134,7 +134,7 @@ describe('AgyRestart', () => {
     const left = (launch: string | null, patch: Partial<SessionEntry> = {}) => {
       const t = restart({ entries: launch === null ? [] : [entry(launch, patch)] });
 
-      return { t, run: () => t.subject.recover([session({ harnessRecord: agyRecord({ from: 'L1', next: 'L2' }) }), session({ id: 's2' })]) };
+      return { t, run: () => t.subject.recover([session({ harnessRecord: agyRecord({ from: 'L1', next: 'L2', permissionMode: 'plan' }) }), session({ id: 's2' })]) };
     };
     const steps = async (launch: string | null, patch: Partial<SessionEntry> = {}) => {
       const one = left(launch, patch);
@@ -143,7 +143,7 @@ describe('AgyRestart', () => {
       return one.t.sent.map((event) => (event as { step: SwitchStep }).step);
     };
 
-    expect(await steps('L2')).toEqual([expect.objectContaining({ step: 'done', launchId: 'L2', restart: true })]);
+    expect(await steps('L2')).toEqual([expect.objectContaining({ step: 'done', launchId: 'L2', restart: true, permissionMode: 'plan' })]);
     expect(await steps('L1')).toEqual([expect.objectContaining({ step: 'failed', error: expect.stringContaining('still runs') })]);
     expect((await steps('L1'))[0]).not.toHaveProperty('ended');
     expect(await steps(null)).toEqual([expect.objectContaining({ step: 'failed', ended: true })]);

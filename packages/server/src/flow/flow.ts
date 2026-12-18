@@ -1,7 +1,7 @@
 import type { AssignmentEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
 import { applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
 import type { StartKind } from '@volant/domain/harnesses/detection';
-import { applyChildStart, scheduleStarts, startSession } from '../transitions/startsStore.js';
+import { applyChildStart, permissionStartRefusal, scheduleStarts, startSession } from '../transitions/startsStore.js';
 import type { StartSession, StartEvent } from '@volant/domain/transitions/sessionStart';
 import type { StartConfig } from '../transitions/startsStore.js';
 import { SETUP_AT_LIMIT } from '@volant/domain/transitions/limit';
@@ -318,7 +318,7 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness), now));
+        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? permissionStartRefusal(writes, harness, event.mode ?? null, event.permissionMode), now));
         const item = this.made!.workItemId;
 
         if (event.attachPrompt !== undefined) store.work.updateWorkItem(item, { taskPrompt: event.attachPrompt(item) });

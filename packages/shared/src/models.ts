@@ -7,6 +7,8 @@ export type ModelRef = { id: string } | { follow: string };
 
 /** A stored preference: a session's own choice, a playbook's, triage's or a harness's in Settings. Each absent field inherits. */
 export interface ModelPreference {
+  /** An override carried with the harness choice for the next start. */
+  permission?: { harness: string; mode: string };
   harness?: string;
   model?: ModelRef;
   effort?: string;
@@ -169,7 +171,7 @@ export const modelPreferenceSchema: Schema<ModelPreference> = {
 
     if (model === 'default') value = rest;
 
-    const parsed = objectOf<ModelPreference>({ harness: absentOr(stringSchema), model: absentOr(modelRefSchema), effort: absentOr(levelSchema), speed: absentOr(levelSchema) }).parse(value);
+    const parsed = objectOf<ModelPreference>({ harness: absentOr(stringSchema), permission: absentOr(objectOf({ harness: stringSchema, mode: levelSchema })), model: absentOr(modelRefSchema), effort: absentOr(levelSchema), speed: absentOr(levelSchema) }).parse(value);
 
     if ('error' in parsed) return parsed;
 

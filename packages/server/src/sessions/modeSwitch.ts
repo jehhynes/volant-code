@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { HarnessKind, HarnessSessionView, SwitchStep } from '@volant/domain/contract/harness';
 import type { Session } from '@volant/domain/model';
-import { INTERRUPT, SWITCH_MODEL } from '@volant/shared/routes/sessionInputRoutes';
-import type { Interrupt, Restart, SwitchModel } from '@volant/shared/routes/sessionInputRoutes';
+import { INTERRUPT, SWITCH_MODEL, SWITCH_PERMISSIONS } from '@volant/shared/routes/sessionInputRoutes';
+import type { Interrupt, Restart, SwitchModel, SwitchPermissions } from '@volant/shared/routes/sessionInputRoutes';
 import type { SwitchRequest } from '@volant/shared/models';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { SessionScope } from '../access/pageScopes.js';
@@ -42,7 +42,7 @@ export class ModeSwitch {
    * a queued restart never restarts a session the page moved from or one relaunched meanwhile. `record` writes the choice once the restart has
    * begun, before the old process ends.
    */
-  async restart(sessionId: string, consent: Restart, recheck: () => string | null, record: () => void): Promise<{ error: string; background?: true } | null> {
+  async restart(sessionId: string, consent: Restart, recheck: () => string | null, record: () => void, permissionMode?: string): Promise<{ error: string; background?: true } | null> {
     const refused = this.#refusal(sessionId);
 
     if (refused !== null) {
@@ -73,7 +73,7 @@ export class ModeSwitch {
         const view = this.deps.harnessView(session).modes;
         const to = view.run === 'together' ? 'terminal' : view.mode;
         const answer = await this.deps.harness(session)!.switchMode!(
-          { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork: consent.endsBackgroundWork === true, interruptsTurn: consent.interruptsTurn === true },
+          { sessionId, to, launchId: session.launchId!, nextLaunchId: this.deps.newLaunchId?.() ?? randomUUID(), endsBackgroundWork: consent.endsBackgroundWork === true, interruptsTurn: consent.interruptsTurn === true, ...(permissionMode === undefined ? {} : { permissionMode }) },
           async (step) => {
             // The harness may have become unavailable while the restart read its state: refused here, the old process keeps running.
             const stepRefused = (step.step === 'begun' ? this.deps.harnessRefusal(session.harness) : null) ?? this.deps.step(sessionId, step);
@@ -143,6 +143,17 @@ export function switchModelRoute(
       const result = await switchModel(scope, input.launch, input.to, { endsBackgroundWork: input.endsBackgroundWork === true, interruptsTurn: input.interruptsTurn === true });
 
       return 'error' in result ? { status: 409, body: { error: result.error } } : { status: 200, body: result };
+    }),
+  );
+}
+
+export function switchPermissionsRoute(switchMode: (scope: SessionScope, input: SwitchPermissions) => Promise<string | null>, ports: RepeatPorts): RouteHandler {
+  const repeats = new Repeats<{ switched: true }>('switch-permissions', ports);
+
+  return handleSessionRoute(SWITCH_PERMISSIONS, (input, scope) =>
+    repeats.run(scope.key, input.opId, [input.sessionId, input.launch, input.mode, input.restart === true, input.endsBackgroundWork === true, input.interruptsTurn === true], async () => {
+      const error = await switchMode(scope, input);
+      return error === null ? { status: 200, body: { switched: true } } : { status: 409, body: { error } };
     }),
   );
 }

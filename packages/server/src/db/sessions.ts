@@ -69,6 +69,7 @@ const SESSION: Columns<Session> = {
   launched: optionalText,
   effort: optionalText,
   speed: optionalText,
+  permissionMode: optionalText,
   rateLimit: optional(json(isLimit, 'a JSON limit')),
   currentAt: number,
   currents: json((value): value is number[] => Array.isArray(value) && value.every((one) => typeof one === 'number'), 'a JSON list of times'),

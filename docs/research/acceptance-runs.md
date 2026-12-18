@@ -14,6 +14,7 @@ Recorded live acceptance runs with dates, CLI/browser versions, and results.
 - [M200. Live acceptance of the report credential, 2026-12-15](#m200-live-acceptance-of-the-report-credential-2026-12-15)
 - [Codex launch credentials, 2026-12-17](#codex-launch-credentials-2026-12-17)
 - [AG34. Structured Antigravity sessions, 2026-12-17](#ag34-structured-antigravity-sessions-2026-12-17)
+- [Session permission modes, 2026-12-17](#session-permission-modes-2026-12-17)
 
 ## M84. Live acceptance of Code Mode sessions, 2026-11-19
 
@@ -117,3 +118,10 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - The desktop model control changed the running conversation to Carbon Low. The transcript confirmed the next turn used it. After stop and resume, the agent recalled the previous reply and retained Carbon Low.
 - Restarting the server with a report command awaiting permission restored the card. Allow once on the phone let the session report its stage. No browser console errors appeared.
 - Direct ACP checks covered a question form and effort changes. This run did not exercise those in the browser, idle release, other harnesses or source ingestion.
+
+## Session permission modes, 2026-12-17
+
+- **Setup.** Linux, Chrome 158 at desktop and iPhone 13 sizes, Claude Code 2.1.346, Codex 0.178.0 and Antigravity 1.5.32. Used a scratch repository, a separate Volant Code install and temporary Claude and Codex sign-ins. Linux returned `EMFILE` from `fs.watch` during the first run, so that server polled its own settings file and ran without activity watching. Repeated the structured checks with native watchers on build `9a25d09c18abe844` in a fresh isolated install. The rebased build `c664367257e139a7` passed the same checks with built-in settings polling while the activity watcher reported `EMFILE`.
+- **Structured sessions.** Started each harness in Plan, changed Claude to Accept edits, Antigravity to Default and Codex to Do not ask, and saw the selected mode after Stop and Resume. Each refused an unsupported mode with its last mode intact. Checked both desktop and phone controls. Antigravity's live model switch kept the permission mode. Verified the other sessions kept their stored modes. The automated checks cover pending permission requests.
+- **Terminal sessions.** Cancelled Antigravity's restart confirmation and saw Plan stay selected. Confirmed on the next attempt and saw the resumed session adopt Accept edits. Claude blocked a switch during a startup prompt and again after recent Console input. Retested in a separate scratch repository with an empty terminal session because Claude had reached its weekly limit. Cancelling kept Plan selected. Confirming restarted the session and both the page and Claude’s own terminal showed Accept edits. This run used the settings polling fallback because native watches returned EMFILE.
+- **Claude terminal follow-up.** With Claude Code 2.1.352 and the operator’s configured local proxy, a Plan turn returned 5412. Cancelling the restart kept Plan selected. Confirming resumed the conversation in Accept edits. Asked to triple the previous answer, Claude returned 16236. The page retained Accept edits. Direct sign-in still reported a weekly limit. The isolated server used the same settings polling fallback.

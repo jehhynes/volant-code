@@ -148,7 +148,17 @@ export function harnessListRoutes(harnesses: Pick<Registry<HarnessKind>, 'all'>,
       body: {
         sessionFiles: true,
         defaultHarness: config().settings.models.default.harness,
-        harnesses: installed.map(({ id, kind }) => harnessDescriptor([id, kind])),
+        harnesses: installed.map(({ id, kind }) => {
+          const values = harnessValues(config().settings.harnesses, id);
+          const mode = startMode(kind.modes, values, kind.settings, null);
+          return {
+            ...harnessDescriptor([id, kind]),
+            permissions: {
+              modes: mode === 'terminal' ? kind.settings.terminalPermissionModes ?? kind.settings.permissionModes : kind.settings.permissionModes,
+              default: String(values[kind.settings.launch.permissionMode] ?? ''),
+            },
+          };
+        }),
         models: Object.fromEntries(installed.map(({ id, configured }) => [id, configured])),
         modelChoices: Object.fromEntries(installed.map(({ id, choices }) => [id, choices])),
         // The Mode select starts at the mode the harness's setting gives a new session.

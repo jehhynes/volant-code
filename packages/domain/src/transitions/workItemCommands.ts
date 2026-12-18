@@ -34,7 +34,7 @@ export type WorkItemCommandEvent =
    * `carried`: a handoff to another harness, which also stops the work item's own sessions that have not ended, in any state, and records what
    * it carried to `label`, the harness's label.
    */
-  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: ModelRef; effort?: string; speed?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
+  | { type: 'item-session'; workItemId: number; prompt: string; harness?: Harness; model?: ModelRef; effort?: string; speed?: string; permissionMode?: string; mode?: SessionMode; afterStop?: true; carried?: Carried }
   /** The operator's reply in an earlier session of the work item: it becomes the work item's session before the reply is sent to it. */
   | { type: 'pick-session'; workItemId: number; sessionId: string };
 

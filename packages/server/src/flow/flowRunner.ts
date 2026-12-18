@@ -136,7 +136,7 @@ export class FlowRunner {
    * as Stop does; the new session starts once each stopped one ended, and a stop that fails refuses it with the stop's cause. With `carried`,
    * a handoff's, the work item's own sessions that have not ended are stopped too.
    */
-  async startItemSession(workItemId: number, prompt: string, harness: string | undefined, model: ModelRef | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode, levels: { effort?: string; speed?: string } = {}): Promise<{ sessionId: string } | { refused: string }> {
+  async startItemSession(workItemId: number, prompt: string, harness: string | undefined, model: ModelRef | null, made: (sessionId: string) => void, carried?: Carried, mode?: SessionMode, levels: { effort?: string; speed?: string; permissionMode?: string } = {}): Promise<{ sessionId: string } | { refused: string }> {
     const event: Extract<FlowEvent, { type: 'item-session' }> = { type: 'item-session', workItemId, prompt, ...(harness === undefined ? {} : { harness }), ...(model === null ? {} : { model }), ...levels, ...(mode === undefined ? {} : { mode }), ...(carried === undefined ? {} : { carried }) };
     let stops: Promise<string | null>[] = [];
     const first = this.itemSession(event, made, (stopping) => {

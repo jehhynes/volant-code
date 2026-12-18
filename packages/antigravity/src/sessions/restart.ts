@@ -76,7 +76,7 @@ export class AgyRestart {
     if (!operation.current()) return { error: 'The switch was cancelled.' };
 
     const from = action.launchId;
-    const begun = agyRecord({ from, next: action.nextLaunchId });
+    const begun = agyRecord({ from, next: action.nextLaunchId, permissionMode: action.permissionMode });
     const refused = await settle({ step: 'begun', to: 'terminal', expectedLaunch: from, previousRecord: session.harnessRecord ?? null, harnessRecord: begun });
 
     if (refused !== null) return { error: refused };
@@ -93,7 +93,7 @@ export class AgyRestart {
     const still = await runsUnder(holder, session.id, from);
 
     if (still === null) return { error: `${UNKNOWN} ${killed ?? ''}`.trim() };
-    if (still) return fail(`The session still runs on its model: ${killed ?? 'its process did not exit.'}`, false);
+    if (still) return fail(`The previous process still runs. ${killed ?? 'its process did not exit.'}`, false);
 
     // Read again: the server recorded the new model and effort once the restart began, which the resume launches.
     const now = this.ports.session(session.id);
@@ -101,9 +101,9 @@ export class AgyRestart {
 
     if (now === null || launch === null || now.launchId !== from || !operation.current()) return fail(`The switch was cancelled. ${START_AGAIN}`);
 
-    const resumed = await this.ports.runner.resumeHeld(now, launch.permissionMode, launch.label, action.nextLaunchId, launch.contract);
+    const resumed = await this.ports.runner.resumeHeld(now, action.permissionMode ?? launch.permissionMode, launch.label, action.nextLaunchId, launch.contract);
 
-    if ('error' in resumed) return fail(`The session did not resume on its new model: ${resumed.error} ${START_AGAIN}`);
+    if ('error' in resumed) return fail(`The session did not resume. ${resumed.error} ${START_AGAIN}`);
     // The terminal host may run the new process without having said so: the record keeps the restart for the next read to settle.
     if (resumed.unconfirmed !== undefined) return { error: `${UNKNOWN} ${resumed.unconfirmed}` };
 
@@ -113,7 +113,7 @@ export class AgyRestart {
       return fail(`The switch was cancelled. ${START_AGAIN}`);
     }
 
-    const done = await settle({ step: 'done', to: 'terminal', expectedLaunch: from, previousRecord: begun, launchId: action.nextLaunchId, harnessRecord: agyRecord(), restart: true });
+    const done = await settle({ step: 'done', permissionMode: action.permissionMode, to: 'terminal', expectedLaunch: from, previousRecord: begun, launchId: action.nextLaunchId, harnessRecord: agyRecord(), restart: true });
 
     if (done !== null) {
       await holder.kill(session.id, action.nextLaunchId).catch(() => undefined);
@@ -160,15 +160,15 @@ export class AgyRestart {
     if (entries === null) return;
 
     for (const session of left) {
-      const { from, next } = agyOf(session, ANTIGRAVITY_ID)!.restarting!;
+      const { from, next, permissionMode } = agyOf(session, ANTIGRAVITY_ID)!.restarting!;
       const entry = entries.find((one) => one.session === session.id && one.exitedAt === null);
       const base = { to: 'terminal' as const, expectedLaunch: from, previousRecord: session.harnessRecord ?? null };
       const step = (one: SwitchStep) => this.ports.send({ type: 'mode-switch', sessionId: session.id, step: one });
 
       if (entry?.starting === true) continue;
 
-      if (entry?.owner?.launch === next) step({ ...base, step: 'done', launchId: next, harnessRecord: agyRecord(), restart: true });
-      else if (entry?.owner?.launch === from) step({ ...base, step: 'failed', error: 'The restart was interrupted; the session still runs on its model.', harnessRecord: agyRecord() });
+      if (entry?.owner?.launch === next) step({ ...base, step: 'done', permissionMode, launchId: next, harnessRecord: agyRecord(), restart: true });
+      else if (entry?.owner?.launch === from) step({ ...base, step: 'failed', error: 'The restart was interrupted. The previous process still runs.', harnessRecord: agyRecord() });
       else step({ ...base, step: 'failed', error: `The restart was interrupted before the session resumed. ${START_AGAIN}`, ended: true, harnessRecord: agyRecord() });
 
       this.ports.log(`session ${session.id}: settled a restart a stopped server left`, 'warn');

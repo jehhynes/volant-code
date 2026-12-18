@@ -28,7 +28,7 @@ import type { ArtifactChange, Hello } from '@volant/shared/routes/pageEvents';
 import type { PageEvents, Send } from '../page/pageEvents.js';
 import type { ConversationHistoryRequest, MessageHold, Send as SendInput, CONVERSATION_HISTORY, SEND } from '@volant/shared/routes/conversationRoutes';
 import type { CurrentSpan, Seen, SEEN } from '@volant/shared/routes/selectionRoutes';
-import type { RequestAnswer, Restart, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
+import type { RequestAnswer, Restart, SwitchPermissions, ANSWER } from '@volant/shared/routes/sessionInputRoutes';
 import type { ReplyTo } from '../routes/routeHandler.js';
 import type { ArtifactFile } from '../routes/fileReplies.js';
 import type { Artifact } from './artifacts.js';
@@ -310,6 +310,9 @@ export interface ConversationServiceDeps {
   artifactTagged?(cwd: string, real: string): void;
   /** Child sessions' results, which follow their conversations and states (`ChildResults`). */
   results?: Pick<ChildResults, 'check' | 'announced' | 'lost'>;
+  permissionModes?(session: Session, terminal: boolean): readonly string[] | undefined;
+  recordPermissionMode?(sessionId: string, mode: string): void;
+  restartPermissions?(sessionId: string, mode: string, consent: Restart, check: () => string | null): Promise<{ error: string } | null>;
   /** A harness's name and its model list as detection last read it (null before one was read), which a switch in a session is checked against. */
   models?(harness: string): { label: string; list: HarnessModels | null };
   /**
@@ -469,7 +472,18 @@ export class ConversationService {
       // Each harness's reads fail and recover on their own.
       const key = `conversation-read-${harness}`;
       try {
-        await adapter.poll(this.deps.sessions.activeSessions().filter((session) => session.harness === harness));
+        const sessions = this.deps.sessions.activeSessions().filter((session) => session.harness === harness);
+        await adapter.poll(sessions);
+        // A native action such as approving a plan can change the mode without a chip request.
+        for (const session of sessions) {
+          const mode = adapter.permissionsConfig?.current?.(session);
+          if (!mode || mode === session.permissionMode || session.state === 'starting') continue;
+          const fresh = this.deps.sessions.session(session.id);
+          if (!fresh || fresh.state === 'ended' || fresh.launchId !== session.launchId || fresh.permissionMode !== session.permissionMode) continue;
+          if (!this.#permissionView(fresh)?.choices.includes(mode)) continue;
+          this.deps.recordPermissionMode?.(session.id, mode);
+          this.sessionsChanged();
+        }
         this.#repeated.recovered(key, 'sessions: conversations readable again');
       } catch (error) { this.#repeated.warn(key, `sessions: could not read conversations: ${plainError(error)}`); }
       finally { this.#polling.delete(adapter); }
@@ -562,14 +576,73 @@ export class ConversationService {
     const interactions = [...(requests?.call(adapter, session) ?? []), ...(carded ? prompts.filter((one) => one.shape !== 'terminal-prompt') : prompts)];
     const activity = session.state === 'running' ? (adapter?.activity?.(session) ?? null) : null;
     const model = this.#modelView(session);
+    const permissionMode = this.#permissionView(session);
     // Whether the harness reads context at all, asked of its adapter even where an ended session takes no message, so an ended session that
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#name(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#name(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
+  }
+
+  #permissionView(session: Session): PageSessionView['permissionMode'] {
+    const adapter = this.#adapters.get(session.harness);
+    const settings = adapter?.permissionsConfig;
+    const view = this.deps.harnessView(session);
+    const restart = !runsIn(view, 'structured');
+    const choices = settings?.modes?.(session) ?? this.deps.permissionModes?.(session, restart);
+    if (settings === undefined || choices === undefined) return undefined;
+    const refusal = session.state === 'ended' || session.state === 'starting'
+      ? 'Switch permissions once the session runs.'
+      : view.waitsOn === 'permission' || (adapter?.permissions?.open(session).length ?? 0) > 0
+        ? 'Answer the permission prompt first.'
+        : view.noMessages ?? (restart && view.modes.run === 'switch' ? view.modes.switchRefusal : null);
+    return { current: settings.current?.(session) ?? session.permissionMode ?? null, choices, restart, refusal, ...(settings.nextTurn ? { nextTurn: true as const } : {}) };
+  }
+
+  async switchPermissions(scope: SessionScope, input: SwitchPermissions): Promise<string | null> {
+    const { sessionId } = scope;
+    const { launch, mode } = input;
+    const check = (): string | null => {
+      if (scope.recheck() !== null) return 'The page shows another conversation now.';
+      const session = this.deps.sessions.session(sessionId);
+      if (session === null || session.state === 'ended') return 'Switch permissions once the session runs.';
+      if ((session.launchId ?? null) !== launch) return 'The session was relaunched. Check its permission mode and switch again.';
+      const view = this.#permissionView(session);
+      return view === undefined || !view.choices.includes(mode) ? 'This session does not offer that permission mode.' : view.refusal;
+    };
+    const refused = check();
+    if (refused !== null) return refused;
+    const session = this.deps.sessions.session(sessionId)!;
+    const view = this.#permissionView(session)!;
+    if (view.current === mode && session.permissionMode === mode) return null;
+    if (view.restart) {
+      if (input.restart !== true) return 'Changing permissions requires a restart. Confirm it in the conversation.';
+      const result = await this.deps.restartPermissions?.(sessionId, mode, input, check);
+      return result === undefined ? 'This session cannot restart here.' : result?.error ?? null;
+    }
+
+    const lane = await this.deps.input.reserve(sessionId, launch, 'answer');
+    if ('refused' in lane) return lane.refused;
+    const guarded = () => lane.current() ? check() : SUPERSEDED;
+    try {
+      const reason = guarded();
+      if (reason !== null) return reason;
+      const target = this.deps.sessions.session(sessionId)!;
+      const settings = this.#adapters.get(target.harness)!.permissionsConfig!;
+      await settings.switch(target, mode, guarded);
+      const current = this.deps.sessions.session(sessionId);
+      if (current === null || current.launchId !== launch) return 'The session was relaunched. Check its permission mode and switch again.';
+      this.deps.recordPermissionMode?.(sessionId, mode);
+      return null;
+    } catch (error) {
+      return (error as Error).message;
+    } finally {
+      lane.release();
+      this.sessionsChanged();
+    }
   }
 
   /**

@@ -104,6 +104,17 @@ export const SWITCH_MODEL: Route<SwitchModel, { switched: 'confirmed' | 'pending
   timeoutMs: SWITCH_MS,
 };
 
+export type SwitchPermissions = { scopeGen: number; opId: string; sessionId: string; launch: string | null; mode: string; restart?: boolean } & Restart;
+
+export const SWITCH_PERMISSIONS: Route<SwitchPermissions, { switched: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}switch-permissions`,
+  input: objectOf<SwitchPermissions>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), mode: stringSchema, restart: absentOr(booleanSchema), endsBackgroundWork: absentOr(booleanSchema), interruptsTurn: absentOr(booleanSchema) }),
+  response: objectOf<{ switched: true }>({ switched: trueSchema }),
+  access: { localOnly: false, scope: 'session' },
+  timeoutMs: SWITCH_MS,
+};
+
 export type Resume = { scopeGen: number; opId: string; sessionId: string };
 
 /** Resumes the page's current session when it has ended; 409 for a session that has not ended, and with the resume's refusal. */

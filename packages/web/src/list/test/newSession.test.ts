@@ -119,9 +119,14 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
-  it('starts with a pasted image alone when Enter is pressed', async () => {
+  it.each([false, true])('starts with a pasted image alone and a permission override of %s', async (override) => {
     const { page } = await open();
+    if (override) answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['manual', 'plan'], default: 'manual' } })) } };
     await click('[data-action="list-new-session"]');
+    if (override) {
+      await click('#composer [data-action="start-permissions"]');
+      await click('.start-choice-menu [data-value="plan"]');
+    }
 
     const paste = new Event('paste', { bubbles: true, cancelable: true });
     const image = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'image.png', { type: 'image/png' });
@@ -137,6 +142,7 @@ describe("the list header's New session draft", () => {
     await enter();
     await vi.waitFor(() => expect(sent('page-new-session')).toEqual([{
       pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/widgets', harness: 'claude', model: null,
+      ...(override ? { permissionMode: 'plan' } : {}),
       files: [{ name: 'image.png', base64: 'iVBORw==' }],
     }]));
     expect(root.querySelector('.attachment-name')).toBeNull();
@@ -155,6 +161,39 @@ describe("the list header's New session draft", () => {
     await click('.folder-menu [data-action="new-add-repository"]');
     expect(root.querySelector('.folder-menu')).toBeNull();
     await vi.waitFor(() => expect(root.querySelector('.settings-main-head .settings-title')?.textContent).toBe('Repositories'));
+    page.close();
+  });
+
+  it('keeps the permission override when switching models in the chosen harness', async () => {
+    const { page } = await open();
+    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => harness.id === 'claude' ? { ...harness, permissions: { modes: ['manual', 'plan'], default: 'manual' } } : harness) } };
+
+    await click('[data-action="list-new-session"]');
+    await click('#composer [data-action="start-permissions"]');
+    await click('.start-choice-menu [data-value="plan"]');
+    await click('#composer [data-action="model-picker"]');
+    await click('.mp-row[data-model="claude-opus-5-5"]');
+    await click('#composer .send');
+
+    expect(sent('page-new-session')).toEqual([expect.objectContaining({ harness: 'claude', model: 'claude-opus-5-5', permissionMode: 'plan' })]);
+    page.close();
+  });
+
+  it('clears a permission override when choosing a model in another harness', async () => {
+    const { page } = await open();
+    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['auto', 'plan'], default: 'auto' } })) } };
+
+    await click('[data-action="list-new-session"]');
+    await click('#composer [data-action="start-permissions"]');
+    await click('.start-choice-menu [data-value="plan"]');
+    await click('#composer [data-action="model-picker"]');
+    await click('.mp-tabs [data-harness="codex"]');
+    await click('.mp-row[data-model="gpt-6.2-sol"]');
+    expect(root.querySelector('[data-action="start-permissions"]')?.textContent).toContain('Inherit Auto');
+    await click('#composer .send');
+
+    expect(sent('page-new-session')[0]).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol' });
+    expect(sent('page-new-session')[0]).not.toHaveProperty('permissionMode');
     page.close();
   });
 

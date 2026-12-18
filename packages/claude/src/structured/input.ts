@@ -3,6 +3,7 @@ import type { ConversationMessage } from '@volant/domain/conversation/conversati
 import type { DeliveryOutcome, ModelSwitch, ResolveGuard, SendGuard } from '@volant/domain/contract/conversation';
 import type { LogLevel } from '@volant/domain/contract/log';
 import type { Session } from '@volant/domain/model';
+import { isQuestion } from './requests.js';
 import { initializeAnswer } from './stream.js';
 
 /** A control request's error answer as the chip shows it: its explanation and its code, such as "Unable to validate model (check_failed)". */
@@ -201,6 +202,20 @@ export class StructuredInput {
     } finally {
       reservation.release();
     }
+  }
+
+  permissionMode(session: Session): string | null {
+    const mode = this.#live(session)?.reader.permissionMode ?? null;
+    return mode === 'default' ? 'manual' : mode;
+  }
+
+  async setPermissionMode(session: Session, mode: string): Promise<void> {
+    const live = this.#live(session);
+    if (live === null) throw new Error(NOT_FOLLOWED);
+    if (live.reader.open().some((request) => !isQuestion(request))) throw new Error('Answer the permission prompt first.');
+    const answer = object((await this.ports.sessions.control(live, { subtype: 'set_permission_mode', mode }))['response']);
+    if (answer['subtype'] !== 'success') throw new Error(`Claude refused ${mode}: ${refusal(answer)}`);
+    live.reader.permissionMode = mode;
   }
 
   /**

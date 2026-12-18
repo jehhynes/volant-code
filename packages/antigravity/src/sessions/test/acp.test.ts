@@ -118,9 +118,32 @@ describe('Antigravity ACP', () => {
     const start = pipe.start('/work', 'auto', 'gemini-4-carbon-low');
     await t.reply('initialize', { protocolVersion: 1 });
     await t.reply('session/new', opened);
-    await expect(start).rejects.toThrow('does not offer auto');
+    await expect(start).rejects.toThrow('does not offer permission mode auto');
     expect(t.writes).toHaveLength(2);
   });
+  it('keeps the last confirmed permission mode on refusal and leaves a pending request open', async () => {
+    const t = peer();
+    await t.pipe.follow();
+    const started = t.pipe.start('/work', 'default', 'gemini-4-neon-high');
+    await t.reply('initialize', { protocolVersion: 1 });
+    await t.reply('session/resume', opened);
+    await started;
+
+    const changed = t.pipe.setPermissionMode('plan');
+    await t.reply('session/set_config_option', { configOptions: [{ id: 'mode', currentValue: 'plan' }] });
+    await changed;
+    const refused = t.pipe.setPermissionMode('accept-edits');
+    t.line({ id: t.writes.at(-1)!.id, error: { message: 'Mode refused' } });
+    await expect(refused).rejects.toThrow('Mode refused');
+    expect(t.pipe.permissionMode).toBe('plan');
+
+    t.line(permission);
+    const writes = t.writes.length;
+    await expect(t.pipe.setPermissionMode('default')).rejects.toThrow('Answer the permission prompt first');
+    expect(t.pipe.cards()).toHaveLength(1);
+    expect(t.writes).toHaveLength(writes);
+  });
+
   it('rejects a failed model change without waiting for a config notification', async () => {
     const t = peer();
     await t.pipe.follow();

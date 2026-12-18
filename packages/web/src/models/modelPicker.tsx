@@ -79,7 +79,7 @@ function baseOf(harness: string | undefined, base: ModelPreference | null, scope
  * else "Your choice" with Reset, which returns it to inheriting.
  */
 export function sourceNote(source: string, value: ModelPreference, reset: () => void, action = 'model-reset'): ComponentChildren {
-  return Object.keys(value).length === 0 ? (
+  return Object.keys(value).every((field) => field === 'permission') ? (
     <span>{source}</span>
   ) : (
     <>

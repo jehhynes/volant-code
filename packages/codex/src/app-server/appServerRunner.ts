@@ -126,6 +126,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   readonly #limits = new Map<string, LimitReading>();
   /** The settings each thread's first start or resume answer since the server started reported, by thread ID. */
   readonly #started = new Map<string, ThreadSettings>();
+  readonly #permissionUpdates = new Map<string, string>();
   /** The connection generation each thread's subscription was made on, from its start or first join until it unsubscribes. */
   readonly #subscribed = new Map<string, number>();
   /** Each thread's resumes, one at a time, so it never has two joins in flight. */
@@ -316,9 +317,34 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   async configure(session: Session, check?: () => string | null, launchId?: string): Promise<void> {
     if (session.nativeSessionId === null) throw new Error('The Codex session has no thread ID.');
     const instructions = this.deps.currentInstructions?.(session);
-    this.#answered(session.nativeSessionId, await this.#resume(session, check, launchId));
+    const result = await this.#resume(session, check, launchId);
+    this.#answered(session.nativeSessionId, result);
+    if (launchId !== undefined && session.permissionMode != null) {
+      const actual = answeredSettings(result);
+      const expected = startSettings(session.permissionMode, null);
+      if (actual?.approvalPolicy !== expected.approvalPolicy || actual.approvalsReviewer !== expected.approvalsReviewer
+        || actual.sandbox !== expected.sandbox || (expected.sandbox === 'workspace-write' && actual.network !== true)) {
+        await this.setPermissionMode(session, session.permissionMode, check);
+      }
+    }
     await this.#configure(session, instructions, check);
     if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, this.deps.appServer.generation);
+  }
+
+  async setPermissionMode(session: Session, mode: string, check?: () => string | null): Promise<void> {
+    if (session.nativeSessionId === null || !isCodexPermissionMode(mode)) throw new Error('Codex cannot use this permission mode.');
+    const { approvalPolicy, approvalsReviewer } = permissionOptions(mode);
+    const artifacts = this.deps.artifactsDir?.(session.cwd, session.workItemId) ?? null;
+    const sandboxPolicy = mode === 'plan' ? { type: 'readOnly' }
+      : mode === 'bypassPermissions' ? { type: 'dangerFullAccess' }
+      : { type: 'workspaceWrite', networkAccess: true, writableRoots: artifacts === null ? [] : [artifacts] };
+    const id = session.nativeSessionId;
+    this.#permissionUpdates.set(id, mode);
+    try {
+      await this.deps.appServer.request('thread/settings/update', { threadId: id, approvalPolicy, approvalsReviewer, sandboxPolicy }, check);
+    } finally {
+      this.#permissionUpdates.delete(id);
+    }
   }
 
   /**
@@ -441,7 +467,12 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
    */
   startSettings(session: Session): ThreadSettings | null {
     const answered = session.nativeSessionId === null ? undefined : this.#started.get(session.nativeSessionId);
-    if (answered !== undefined) return answered;
+    if (answered !== undefined) {
+      const mode = this.#permissionUpdates.get(session.nativeSessionId!) ?? session.permissionMode;
+      if (mode == null) return answered;
+      const { approvalPolicy, approvalsReviewer, sandbox } = startSettings(mode, null);
+      return { ...answered, approvalPolicy, approvalsReviewer, sandbox, network: sandbox === 'workspace-write' ? true : null };
+    }
     const options = this.deps.resumeOptions?.(session);
     return options === undefined ? null : startSettings(options.permissionMode, null);
   }

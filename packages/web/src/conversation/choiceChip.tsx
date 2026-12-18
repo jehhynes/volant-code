@@ -18,12 +18,12 @@ export interface ChipValue {
  * A composer draft's chip that chooses one of `values`, as the start draft's Environment and Playbook and Continue's target: a menu of radio rows, a sheet on a phone, whose chips scroll sideways and would clip a
  * menu. A row with `disabled` shows its reason and cannot be chosen.
  */
-export function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; onChoose(value: string | null): void; placeholder?: string }) {
+export function ChoiceChip(props: { name: string; icon: string; action: string; values: readonly ChipValue[]; chosen: string | null; frozen: boolean; onChoose(value: string | null): void; placeholder?: string; tip?: string }) {
   const { name, icon, action, values, chosen, frozen, onChoose, placeholder } = props;
   const shownLabel = values.find((one) => one.value === chosen)?.label ?? chosen ?? placeholder ?? '';
   const shownIcon = values.find((one) => one.value === chosen)?.icon ?? <span class={`codicon codicon-${icon}`} aria-hidden="true"></span>;
   return (
-    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action={action} disabled={frozen} name={name} title={`${name}: ${shownLabel}`} icon={shownIcon} label={shownLabel} menu="start-choice-menu" sheet={{ title: name, class: 'start-choice-sheet' }}>
+    <MenuButton as="span" anchor="menu-anchor start-choice" look="bar" class="start-chip" action={action} disabled={frozen} name={name} title={props.tip ?? `${name}: ${shownLabel}`} icon={shownIcon} label={shownLabel} menu="start-choice-menu" sheet={{ title: name, class: 'start-choice-sheet' }}>
       {(close) =>
         values.map((one) => [
           one.separated === true ? <div class="menu-separator" role="separator"></div> : null,

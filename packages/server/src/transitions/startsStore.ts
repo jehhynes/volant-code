@@ -127,6 +127,17 @@ export function liveWorktree(work: Pick<WorkQueries, 'worktreesFor'>, isFolder: 
   return work.worktreesFor(ticketId).find((worktree) => isFolder(worktree.path)) ?? null;
 }
 
+/** Checks an explicit permission override against the launch mode the harness will use. */
+export function permissionStartRefusal(context: StartConfig, harness: Harness, chosen: SessionMode | null, permissionMode: string | undefined): string | null {
+  if (permissionMode === undefined) return null;
+  const settings = context.harnessSettings(harness);
+  const support = context.modes(harness);
+  if (settings === undefined || support === undefined) return 'This harness does not offer permission modes.';
+  const mode = startMode(support, harnessValues(context.settings.harnesses, harness), settings, chosen);
+  const choices = (mode === 'terminal' ? settings.terminalPermissionModes : undefined) ?? settings.permissionModes;
+  return choices.includes(permissionMode) ? null : `This harness does not offer permission mode ${permissionMode} here.`;
+}
+
 /**
  * Why New session in this work item… cannot start in the work item in `harness` with `fresh`, checked before it stops anything: its playbook
  * moved to another project, needs a worktree and none is linked, or no model resolves (`resolveChoice`); else null.
@@ -152,7 +163,7 @@ export function freshRefusal(store: Pick<StartStore, 'sessions' | 'work'>, conte
  * with its model when not null. `setupIn`, from Retry in another harness, starts setup in that harness instead, never a task. `unattended`, for a
  * start no one asked for now, as the queue's, runs only in a Ready harness. Returns the session's ID, or null when the work item failed instead.
  */
-export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: ModelRef | null; effort?: string | null; speed?: string | null } | null = null, setupIn: Harness | null = null, unattended = false): string | null {
+export function startSession(store: StartStore, context: StartContext, item: WorkItem, fresh: { prompt: string; harness: Harness; model: ModelRef | null; effort?: string | null; speed?: string | null; permissionMode?: string } | null = null, setupIn: Harness | null = null, unattended = false): string | null {
   const { now, settings } = context;
   const ticket = store.work.ticket(item.ticketId)!;
   const source = settings.sources[ticket.source];
@@ -278,6 +289,18 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   // An unknown harness's start fails, so its mode is never used.
   const mode = support === undefined || declared === undefined ? 'terminal' : startMode(support, harnessValues(settings.harnesses, harness), declared, support.run === 'switch' ? chosen : null);
 
+  const permission = fresh === null && kind === 'task' ? item.startChoice?.permission : undefined;
+  if (permission !== undefined && permission.harness !== harness) {
+    fail(store, now, item.id, 'Use Change start to choose permissions for the selected harness.');
+    return null;
+  }
+  const override = fresh === null ? permission?.mode : fresh.permissionMode;
+  const permissionRefusal = permissionStartRefusal(context, harness, chosen, override);
+  if (permissionRefusal !== null) {
+    fail(store, now, item.id, permission ? permissionRefusal + ' Use Change start to choose another mode.' : permissionRefusal);
+    return null;
+  }
+  const permissionMode = override ?? launchOptions(settings, launchPlaybook, kind, harness, declared).permissionMode;
   // The kept choice is used once, cleared with the session's row and record in this transaction.
   if (kind !== 'setup' && item.mode != null) {
     store.work.updateWorkItem(item.id, { mode: null });
@@ -315,6 +338,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     retiredIds: [],
     harnessRecord: launch.harnessRecord ?? null,
     launchId: launch.launchId ?? null,
+    permissionMode,
     promptless: interactive && prompt === '',
     requested: choice.requested,
     launched: choice.launched,
@@ -335,7 +359,7 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
     prompt: full,
     contract: sessionContract(id, context.report, reports, context.reports, kind),
     name: interactive ? '' : sessionName(kind, item, ticket),
-    permissionMode: launchOptions(settings, launchPlaybook, kind, harness, declared).permissionMode,
+    permissionMode,
     model: choice.launched,
     effort: choice.effort,
     speed: choice.speed,
@@ -403,7 +427,9 @@ export function applyChildStart(store: StartStore, context: ChildStartContext, e
   const reports = CHILD_REPORTS.filter((report) => context.reports.get(report) !== undefined);
   const ticket = store.work.ticket(item!.ticketId)!;
 
+  const permissionMode = launchOptions(settings, null, 'child', harness, declared).permissionMode;
   store.sessions.insertSession({
+    permissionMode,
     id,
     workItemId: item!.id,
     kind: 'child',
@@ -443,7 +469,7 @@ export function applyChildStart(store: StartStore, context: ChildStartContext, e
     prompt: event.prompt,
     contract: sessionContract(id, context.report, reports, context.reports, 'child'),
     name: sessionName('child', item!, ticket),
-    permissionMode: launchOptions(settings, null, 'child', harness, declared).permissionMode,
+    permissionMode,
     model: choice.launched,
     effort: choice.effort,
     speed: choice.speed,

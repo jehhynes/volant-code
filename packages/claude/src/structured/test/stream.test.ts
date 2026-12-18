@@ -30,6 +30,14 @@ function seqOf(name: string, match: (e: Record<string, unknown>) => boolean): nu
 }
 
 describe('StreamReader', () => {
+  it('keeps the permission mode reported between turns until the next mode update', () => {
+    const reader = new StreamReader();
+    reader.line(1, JSON.stringify({ type: 'system', subtype: 'init', permissionMode: 'plan' }));
+    reader.line(2, JSON.stringify({ type: 'system', subtype: 'status', status: null, permissionMode: 'default' }));
+    reader.line(3, JSON.stringify({ type: 'system', subtype: 'status', status: 'requesting' }));
+    expect(reader.permissionMode).toBe('default');
+  });
+
   it('reads turns: running from the start of each, idle at its result, with every command accepted and finished', () => {
     const { reader, changes, states } = read('multiturn');
     const uuids = sent('multiturn');
