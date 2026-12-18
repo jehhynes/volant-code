@@ -986,7 +986,9 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
   // What the Agent tab's timeline draws, and its folds (timelineView.ts).
   const timeline = timelineView(
     { store, signal, now: () => deps.now(), panel },
-    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, documents, dictation: cardMic },
+    { session, connection: link, settings: settingsShown, list: listed, asked, console: { shows: consoles.available, open: consoles.open }, composer, cards, earlier, documents, dictation: cardMic,
+      // A message's sender: a session of the shown work item shows in place, another work item's is selected.
+      sessions: { open: (workItemId, sessionId) => void (session.get().scope?.workItemId === workItemId ? selecting.openSession(workItemId, sessionId) : selecting.select(workItemId, sessionId)) } },
   );
   // The conversation's pane (conversationPane.tsx): the timeline, following its end and kept where the operator left it.
   // The reply fades (replyFades.ts), fitted to the replies the timeline draws.

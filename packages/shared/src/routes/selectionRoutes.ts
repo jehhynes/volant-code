@@ -96,7 +96,7 @@ export interface CurrentSpan {
 /** An earlier session of a conversation, as the web page's dropdown lists it. */
 export interface SessionEntry {
   sessionId: string;
-  /** Its name as its CLI gives it, else its first message, else Setup or Task session. */
+  /** A child's name (`session start --name`, else its harness and short ID); another's name as its CLI gives it, else its first message, else Setup or Task session. */
   title: string;
   state: SessionState;
   startedAt: number;
@@ -105,6 +105,8 @@ export interface SessionEntry {
   spans?: readonly CurrentSpan[];
   /** For a child session, its parent's ID; absent for any other. */
   parentId?: string;
+  /** For a child session, its parent's name on the page, such as `Claude s1`; absent for any other. */
+  parentName?: string;
   /** For a child session, the headline of its latest state, as its `stage` report or a reply set it; absent with none. */
   stage?: string;
 }

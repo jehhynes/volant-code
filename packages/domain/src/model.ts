@@ -295,6 +295,8 @@ export interface Session {
   currents?: readonly number[];
   /** The session that started this child session; null or absent for any other kind. */
   parentId?: string | null;
+  /** The name its parent gave a child session (`session start --name`), which the page shows in place of its harness and short ID. */
+  name?: string | null;
 }
 
 /** A session's record that only its harness writes and reads, such as the launch options it keeps across resumes; `version` says which form `data` has. */

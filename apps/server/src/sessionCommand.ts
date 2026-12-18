@@ -30,10 +30,10 @@ interface Verb {
 
 const VERBS: Readonly<Record<string, Verb>> = {
   start: {
-    flags: ['harness', 'model', 'effort', 'speed', 'folder'],
+    flags: ['name', 'harness', 'model', 'effort', 'speed', 'folder'],
     switches: ['worktree'],
     text: true,
-    usage: 'start [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path> | --worktree] --text <text or @file>    Start a child session with that message, in a new worktree from your folder with --worktree; prints its ID',
+    usage: 'start [--name <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path> | --worktree] --text <text or @file>    Start a child session with that message, under that name on the page, in a new worktree from your folder with --worktree; prints its ID',
     print: (body) => `${(body as { id: string }).id}\n`,
   },
   send: { target: true, flags: [], text: true, usage: 'send <id> --text <text or @file>    Send a message to your child session, or to any session list shows; prints sent, or queued while it is in a turn', print: (body) => `${(body as { outcome: string }).outcome}\n` },

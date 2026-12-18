@@ -24,8 +24,13 @@ export interface MessageView {
   hold?: MessageHold;
   /** The session that sent it, as a parent to its child; absent for the operator's. */
   fromSession?: string;
-  /** Who sent it, as the page labels it, such as `From the child Codex session c1`; absent for the operator's. */
-  fromLabel?: string;
+  /** The session that sent it while it is stored: its name on the page, such as `Codex c1`, and its work item; absent for the operator's. */
+  sender?: MessageSender;
+}
+
+export interface MessageSender {
+  name: string;
+  workItemId: number;
 }
 
 /** Why a message the page sent has not been written to its session yet. */
@@ -78,7 +83,7 @@ export const messageSchema = viewOf<MessageView>({
   delivery: nullOr(oneOf('open', 'sent', 'uncertain', 'unconfirmed', 'not-sent', 'refused')),
   error: nullOr(stringSchema),
   fromSession: absentOr(stringSchema),
-  fromLabel: absentOr(stringSchema),
+  sender: absentOr(objectOf<MessageSender>({ name: stringSchema, workItemId: numberSchema })),
 });
 
 export const replySchema = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema });

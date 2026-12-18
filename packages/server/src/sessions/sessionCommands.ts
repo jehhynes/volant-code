@@ -3,6 +3,7 @@ import { shownTitle } from '@volant/domain/model';
 import { waitsOnCard } from '@volant/domain/list/group';
 import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
 import { redactCredentials } from '@volant/domain/reports/credential';
+import { otherLine, parentLine } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
 import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
 import type { ChildStart, SessionCaller, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
@@ -105,11 +106,14 @@ export class SessionCommands {
     const label = this.deps.harnessLabel(harness);
     // A credential in the message, as from pasted output, goes nowhere: not into the child, its conversation or the parent's note.
     const text = redactCredentials(input.text);
+    // The name shows on one line of the page.
+    const name = input.name === undefined ? '' : redactCredentials(input.name).replace(/\s+/g, ' ').trim();
     const event = (folder: string | undefined, extra: { worktree?: true; check?: true }) =>
       this.deps.send({
         type: 'child-start',
         sessionId: caller.id,
-        prompt: `[from parent ${this.deps.harnessLabel(caller.harness)} session ${caller.id}]\n${text}`,
+        prompt: `${parentLine(this.deps.harnessLabel(caller.harness), caller.id)}\n${text}`,
+        ...(name === '' ? {} : { name }),
         harness,
         label,
         ...(input.model === undefined ? {} : { model: input.model }),
@@ -199,7 +203,8 @@ export class SessionCommands {
     const text = redactCredentials(input.text);
     const child = target.parentId === caller.id;
     const name = (session: Session) => `${this.deps.harnessLabel(session.harness)} session ${session.id}`;
-    const sent = this.deps.message(caller.id, target.id, `[from ${child ? `parent ${name(caller)}` : `${name(caller)} · ${this.#title(caller)}`}]\n${text}`);
+    const label = this.deps.harnessLabel(caller.harness);
+    const sent = this.deps.message(caller.id, target.id, `${child ? parentLine(label, caller.id) : otherLine(label, caller.id, this.#title(caller))}\n${text}`);
 
     if ('refused' in sent) {
       return sent;

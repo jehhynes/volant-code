@@ -434,6 +434,7 @@ export function applyChildStart(store: StartStore, context: ChildStartContext, e
     workItemId: item!.id,
     kind: 'child',
     parentId: caller!.id,
+    name: event.name ?? null,
     harness,
     nativeSessionId: launch.nativeSessionId ?? null,
     shortId: null,

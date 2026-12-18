@@ -305,6 +305,8 @@ export const MIGRATIONS: readonly string[] = [
   CREATE UNIQUE INDEX childResultsOpen ON childResults (childId) WHERE outcome IS NULL;`,
   // 143: the session's permission mode, carried through resume.
   'ALTER TABLE sessions ADD COLUMN permissionMode TEXT;',
+  // 144: the name a parent gave its child session.
+  'ALTER TABLE sessions ADD COLUMN name TEXT;',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -528,6 +530,7 @@ export const SCHEMA = `
     speed TEXT,
     parentId TEXT REFERENCES sessions(id) ON DELETE CASCADE,
     permissionMode TEXT,
+    name TEXT,
     CHECK ((kind = 'child') = (parentId IS NOT NULL))
   );
   CREATE INDEX sessionsByWorkItem ON sessions (workItemId);

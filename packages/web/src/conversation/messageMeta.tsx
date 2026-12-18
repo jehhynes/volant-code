@@ -109,16 +109,6 @@ export function deliveryMark(item: MessageView, resend?: () => void, openConsole
   ) : null;
 }
 
-/** A message from another session's mark: who sent it, such as "From the child Codex session c1"; null for the operator's. */
-export function senderMark(item: MessageView): VNode | null {
-  return item.fromLabel === undefined ? null : (
-    <span class="sender-mark">
-      <span class="codicon codicon-type-hierarchy-sub" aria-hidden="true"></span>
-      <span>{item.fromLabel}</span>
-    </span>
-  );
-}
-
 /** Why an unsent message waits, as its meta line says it. */
 export function holdText(hold: MessageHold): string {
   switch (hold.on) {

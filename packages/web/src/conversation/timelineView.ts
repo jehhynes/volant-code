@@ -36,7 +36,7 @@ export interface TimelinePorts {
 /**
  * The owners the timeline reads: the session shown, the connection, the web settings, the list's header (who asks in a terminal), the
  * interactions, the composer's New session in this work item… draft, the documents' artifacts and the cards' mic; its controls act through
- * the interactions, the card links, the earlier items' reader, the composer, the documents and the cards' mic.
+ * the interactions, the card links, the earlier items' reader, the composer, the documents, the cards' mic and the page's selection (`sessions`).
  */
 export interface TimelineOwners {
   readonly session: Pick<SessionSlice, 'get'>;
@@ -51,12 +51,14 @@ export interface TimelineOwners {
   readonly earlier: Pick<EarlierItems, 'read'>;
   readonly documents: Pick<Documents, 'openArtifact' | 'artifacts'>;
   readonly dictation: Pick<CardDictation, 'view' | 'start' | 'stop'>;
+  /** Shows a session of a work item, as a message from it names it. */
+  readonly sessions: { open(workItemId: number, sessionId: string): void };
 }
 
 /** Adds the `folds` slice to the store and draws the timeline in the conversation's pane, which the page's draw gives it. */
 export function timelineView(
   { store, signal, now, panel }: TimelinePorts,
-  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, documents, dictation }: TimelineOwners,
+  { session, connection, settings, list, asked, console: consoleTab, composer, cards, earlier, documents, dictation, sessions }: TimelineOwners,
 ) {
   const folds = store.own<'folds', ReadonlySet<string>>('folds', new Set());
   /** While a fold the page already shows open or closed is written: it asks for no draw. */
@@ -120,6 +122,8 @@ export function timelineView(
       return consoleTab.shows() ? () => consoleTab.open() : null;
     },
     openArtifact: (path) => documents.openArtifact(path),
+    openSession: (workItemId, sessionId) => sessions.open(workItemId, sessionId),
+    copyText: (text) => copyText(text),
   };
   let place: ReplyPlace | null = null;
   /**

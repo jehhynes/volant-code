@@ -1,6 +1,7 @@
 import type { Session } from '../model.js';
 import { waitsOnCard } from '../list/group.js';
 import type { ConversationMessage } from './conversation.js';
+import { childLine } from './sender.js';
 
 /** How a child session's result ended: its turn finished, failed, or was stopped. */
 export type ResultOutcome = 'done' | 'failed' | 'stopped';
@@ -37,9 +38,9 @@ export const CHILD_STOPPED = 'stopped by the operator';
 
 export const PARENT_STOPPED = 'stopped by its parent';
 
-/** The message that brings a frozen result to the parent, under the line naming the child (`[from child Codex session c1]`). */
-export function resultMessage(child: string, result: Pick<ChildResult, 'outcome' | 'reply' | 'cause' | 'artifacts'>): string {
-  const envelope = `[from child ${child}]`;
+/** The message that brings a frozen result to the parent, under the line naming the child by its harness's label and ID (`childLine`). */
+export function resultMessage(harness: string, id: string, result: Pick<ChildResult, 'outcome' | 'reply' | 'cause' | 'artifacts'>): string {
+  const envelope = childLine(harness, id);
 
   if (result.outcome !== 'done') {
     return `${envelope} ${result.outcome === 'failed' ? `failed: ${result.cause ?? 'unknown'}` : (result.cause ?? CHILD_STOPPED)}`;

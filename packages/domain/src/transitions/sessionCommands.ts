@@ -26,7 +26,7 @@ export function itemRefusal(item: Pick<WorkItem, 'status'>): string | null {
  * with the model, effort and speed given, else its harness's in Settings, in `folder`, else the caller's own; `worktree`: `folder` is the
  * worktree the server just added for it; `check`: only whether it would start, before that worktree is added.
  */
-export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: string; harness: Harness; label: string; model?: string; effort?: string; speed?: string; folder?: string; worktree?: true; check?: true };
+export type ChildStartEvent = { type: 'child-start'; sessionId: string; prompt: string; name?: string; harness: Harness; label: string; model?: string; effort?: string; speed?: string; folder?: string; worktree?: true; check?: true };
 
 /**
  * A message session `sessionId` sent to another work item's session (`sent`), or got from one: `other` names that session, such as `Codex

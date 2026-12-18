@@ -62,11 +62,11 @@ describe('runSession', () => {
   it('starts a session with the flags named, either way, the folder and an @file resolved from the shell folder, and prints its ID', async () => {
     const started = { status: 200, error: null, body: { id: 'c9d0e1f2' } };
     const message = resolve('msg.md');
-    const result = await run(['start', 'a1b2c3d4', '--harness', 'codex', '--model=gpt-5.5', '--effort', 'high', '--speed=fast', '--folder', 'wt', '--text', '@msg.md'], started, 'vsc_own', { [message]: 'Review the diff — then reply.\n' });
+    const result = await run(['start', 'a1b2c3d4', '--name', 'Finder (security)', '--harness', 'codex', '--model=gpt-5.5', '--effort', 'high', '--speed=fast', '--folder', 'wt', '--text', '@msg.md'], started, 'vsc_own', { [message]: 'Review the diff — then reply.\n' });
 
     expect(result).toEqual({
       code: 0,
-      posted: [{ path: '/session/start', body: { sessionId: 'a1b2c3d4', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: resolve('wt'), text: 'Review the diff — then reply.', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' } }],
+      posted: [{ path: '/session/start', body: { sessionId: 'a1b2c3d4', name: 'Finder (security)', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: resolve('wt'), text: 'Review the diff — then reply.', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' } }],
       out: 'c9d0e1f2\n',
       err: '',
     });

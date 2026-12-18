@@ -41,16 +41,17 @@ describe('a message from another session', { timeout: 20_000 }, () => {
     await settled(() => expect(store.conversations.message('m-2')).toMatchObject({ sessionId: 'c1', fromSession: 's2', delivery: 'sent' }));
   });
 
-  it('labels each message by its sender: a parent, a child and another work item\'s session', async () => {
+  it("names each message's sender as the page shows it, a child by the name its parent gave it, with the sender's work item", async () => {
     const { service, store, open } = setupSend();
     const { frames } = open(2);
 
-    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
+    store.sessions.insertSession({ ...store.sessions.session('s2')!, id: 'c1', kind: 'child', parentId: 's2', name: 'Finder', startedAt: NOW + 1, currentAt: undefined as never, currents: undefined as never });
     service.sessionMessage('c1', 's2', '[from child Claude session c1] finished:\nDone.');
     service.sessionMessage('s3', 's2', FROM);
+    const s3 = store.sessions.session('s3')!;
     await settled(() =>
-      expect(frames.filter((frame) => frame.type === 'message').map((frame) => (frame as unknown as { message: { fromLabel?: string } }).message.fromLabel)).toEqual(
-        expect.arrayContaining([expect.stringMatching(/^From the child \S+ session \S+$/), expect.stringMatching(/^From the \S+ session \S+ · /)]),
+      expect(frames.filter((frame) => frame.type === 'message').map((frame) => (frame as unknown as { message: { sender?: unknown } }).message.sender)).toEqual(
+        expect.arrayContaining([{ name: 'Finder', workItemId: 2 }, { name: expect.stringMatching(new RegExp(` ${s3.shortId ?? s3.id}$`)), workItemId: s3.workItemId }]),
       ),
     );
   });

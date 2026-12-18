@@ -10,6 +10,7 @@ import { plainError, RepeatedLog } from '@volant/core/log';
 import { activeModes, CANNOT_RESUME, runsIn, SESSION_ENDED } from '@volant/domain/harnesses/harness';
 import { countsUnread, inTranscript, stateStale } from '@volant/domain/conversation/conversation';
 import { endNote, endNoteKey } from '@volant/domain/conversation/permissions';
+import { shownName } from '@volant/domain/conversation/sender';
 import type { PermissionEnd, PermissionRequest } from '@volant/domain/contract/permission';
 import { summarizeMessage } from '@volant/domain/transitions/adhoc';
 import { backgroundCounts } from '@volant/domain/list/group';
@@ -216,13 +217,16 @@ export function currentSpans(sessions: ReadonlyArray<Pick<Session, 'id' | 'start
 /** An earlier session of a page's dropdown entry, which the page can open; a reply in it makes it current. */
 export interface SessionEntry {
   sessionId: string;
-  /** Its name as its CLI gives it, else its first message, else its session type. */
+  /** Its name on the dropdown (`#sessionName`). */
   title: string;
   state: SessionView['state'];
   startedAt: number;
   harness?: Harness;
   /** When it was the work item's session, oldest first (`currentSpans`). */
   spans?: CurrentSpan[];
+  /** For a child session, its parent's ID and name on the page (`shownName`). */
+  parentId?: string;
+  parentName?: string;
 }
 
 /** The selected work item's entry in the view's dropdown: the work item by its current session, and its earlier sessions. */
@@ -510,10 +514,13 @@ export class ConversationService {
   }
 
   /**
-   * A session's name on the page's dropdown: the one its CLI gives it (`SessionTitles`), else, until it has one, its first message that stands,
-   * cut to its first sentence as a new conversation's title is, else its session type; never its ID, which for a Codex thread is a long UUID.
+   * A session's name on the page's dropdown: a child's own (`#shownName`), as its first message is its parent's; else the one its CLI gives it
+   * (`SessionTitles`), else, until it has one, its first message that stands, cut to its first sentence as a new conversation's title is, else
+   * its session type; never its ID, which for a Codex thread is a long UUID.
    */
   #sessionName(session: Session, interactive: boolean): string {
+    if (session.kind === 'child') return this.#shownName(session);
+
     return this.#titles.title(session) ?? (summarizeMessage(this.deps.conversations.firstMessageText(session.id) ?? '') || sessionType(session.kind, interactive));
   }
 
@@ -581,7 +588,7 @@ export class ConversationService {
     // reports context is not called one that never does.
     const reports = this.#adapters.get(session.harness)?.context !== undefined;
     const parent = session.parentId == null ? null : this.deps.sessions.session(session.parentId);
-    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#name(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
+    const view = { ...sessionView(session, shown, true, interactive), ...(parent === null ? {} : { parent: { id: parent.id, name: this.#shownName(parent) } }), context: adapter?.context?.(session) ?? null, ...(reports ? {} : { contextUnreported: this.deps.models?.(session.harness).label ?? session.harness }), interactions, ...(permissionMode === undefined ? {} : { permissionMode }), ...(permissions.length === 0 ? {} : { permissions }), ...(activity === null ? {} : { activity }), ...(model === null ? {} : { model }) };
     // An adapter with native requests says why the session cannot take a message now.
     if (adapter === undefined || requests === undefined) return view;
     return { ...view, reason: adapter.cannotSend(session) ?? view.reason };
@@ -938,7 +945,9 @@ export class ConversationService {
       .map((one) => {
         const stage = one.kind === 'child' ? (this.deps.conversations.latestState(one.id)?.headline ?? null) : null;
 
-        return { ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...(stage === null ? {} : { stage }) };
+        const parent = one.parentId == null ? undefined : all.find((other) => other.id === one.parentId);
+
+        return { ...sessionEntry(one, this.#sessionName(one, item.interactive === true), this.deps.harnessView(one)), spans: spans.get(one.id) ?? [], ...(stage === null ? {} : { stage }), ...(parent === undefined ? {} : { parentName: this.#shownName(parent) }) };
       });
 
     return {
@@ -1734,29 +1743,12 @@ export class ConversationService {
     const hold = this.#holds.get(message.id);
     const from = message.fromSession === undefined ? null : this.deps.sessions.session(message.fromSession);
 
-    return { ...itemView({ type: 'message', ...message }), ...(hold === undefined ? {} : { hold }), ...(from === null ? {} : { fromLabel: this.#fromLabel(from, message.sessionId) }) };
+    return { ...itemView({ type: 'message', ...message }), ...(hold === undefined ? {} : { hold }), ...(from === null ? {} : { sender: { name: this.#shownName(from), workItemId: from.workItemId } }) };
   }
 
-  /** A session's name as the page gives it, such as `Claude session s1`. */
-  #name(session: Session): string {
-    return `${this.deps.models?.(session.harness).label ?? session.harness} session ${session.shortId ?? session.id}`;
-  }
-
-  /**
-   * Who sent a message from a session, as its label reads: `From the child Codex session c1` for a child's result, `From the Claude session s1`
-   * for a parent's message, and with the sender's work item's title for a message from another work item.
-   */
-  #fromLabel(from: Session, to: string): string {
-    if (from.parentId === to) return `From the child ${this.#name(from)}`;
-
-    const recipient = this.deps.sessions.session(to);
-
-    if (recipient?.parentId === from.id || recipient?.workItemId === from.workItemId) return `From the ${this.#name(from)}`;
-
-    const item = this.deps.work.workItem(from.workItemId);
-    const ticket = item === null ? null : this.deps.work.ticket(item.ticketId);
-
-    return `From the ${this.#name(from)}${item === null || ticket === null ? '' : ` · ${shownTitle(item, ticket)}`}`;
+  /** A session's name on the page (`shownName`), such as `Claude s1`, or the name its parent gave a child. */
+  #shownName(session: Session): string {
+    return shownName(session, this.deps.models?.(session.harness).label ?? session.harness);
   }
 
   /**

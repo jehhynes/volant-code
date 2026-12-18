@@ -216,14 +216,14 @@ describe('session start', () => {
     const h = new Rig();
     const [triage] = h.poll(issue('1'));
     const parent = h.started(h.triaged(triage, 'support:defect')[0]);
-    const result = h.send(start(parent));
+    const result = h.send(start(parent, { name: 'Finder' }));
 
     expect(result.refused).toBeNull();
     expect(result.made).toEqual({ workItemId: 1, sessionId: 's2' });
     expect(result.actions).toEqual([
       expect.objectContaining({ type: 'start-session', sessionId: 's2', kind: 'child', harness: 'codex', cwd: h.store.sessions.session(parent)!.cwd, prompt: '[from parent Claude session s1]\nReview the diff.', contract: expect.stringMatching(/your last reply goes to the session that started you\.$/) }),
     ]);
-    expect(h.store.sessions.session('s2')).toMatchObject({ kind: 'child', parentId: parent, reports: ['stage', 'link'], state: 'starting' });
+    expect(h.store.sessions.session('s2')).toMatchObject({ kind: 'child', parentId: parent, name: 'Finder', reports: ['stage', 'link'], state: 'starting' });
     expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s2', parent]);
     expect(h.status(1)).toBe('running');
   });

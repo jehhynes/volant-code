@@ -22,7 +22,7 @@
 /* An item's time when it is not shown (HoverTime): it keeps its place, after a reply's copy button or at the right end of the meta line
    under a message's bubble, and shows while the item is hovered or holds the focus. */
 .hover-time { flex: none; visibility: hidden; white-space: nowrap; cursor: default; }
-@media (hover: hover) { :is(.reply, .message):is(:hover, :focus-within) .hover-time { visibility: visible; } }
+@media (hover: hover) { :is(.reply, .message, .from-session):is(:hover, :focus-within) .hover-time { visibility: visible; } }
 /* Show more and Show less show with the time and Copy, on hover or focus; a touch screen, with no hover, always shows them (operator decision
    2026-12-14). A click on the folded text still opens it. */
 @media (hover: hover) and (pointer: fine) {
@@ -62,6 +62,41 @@
   &.folded > .body { cursor: pointer; }
 }
 .note { text-align: center; color: var(--vc-muted); font-size: var(--vc-em-detail); }
+/* A message from another session: one muted line at the reply's edge, as the turn's working line is, folded until opened (timeline.tsx
+   SessionMessage): its chevron, its sender's icon, who sent it, its first line cut with an ellipsis, and its time at the right. */
+.timeline > li.from-session { padding-left: var(--vc-space); }
+.from-session {
+  &.provisional { opacity: 0.7; }
+  & > .from-fold > summary { display: flex; align-items: center; gap: var(--vc-gap-icon); min-height: var(--vc-target, var(--vc-choice-height)); margin: 0 calc(var(--vc-space) * -1); padding: 0 var(--vc-space); border-radius: var(--vc-radius-control); list-style: none; white-space: nowrap;
+    &::-webkit-details-marker { display: none; }
+    &:focus-visible { outline: 1px solid var(--vc-focus); outline-offset: -1px; }
+    @media (hover: hover) { &:hover { background: var(--vc-hover); } }
+    & .codicon { flex: none; font-size: var(--vc-icon); }
+    & > :is(.stamp, .hover-time) { margin-left: auto; padding-left: var(--vc-space); }
+  }
+  & .fold-chevron { transition: transform 0.12s; }
+  & .from-fold[open] .fold-chevron { transform: rotate(90deg); }
+  & .from-icon.finished { color: var(--vc-success); }
+  & .from-icon.failed { color: var(--vc-error); }
+  & .from-who { flex: none; color: var(--vc-foreground); }
+  & .from-name { padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+    @media (hover: hover) { &:is(button):hover { text-decoration: underline; } }
+  }
+  & span.from-name { color: inherit; cursor: inherit; }
+  & .from-gist { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .delivery { display: inline-flex; flex: 0 1 auto; align-items: center; gap: var(--vc-gap-icon); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  & .delivery.held { color: var(--vc-muted); }
+  & .resend { flex: none; padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer; }
+  /* Opened: the text after the sender's line, under the line's chevron, then Open <sender> and Copy. */
+  & .from-body { margin: var(--vc-space) 0 0 calc(var(--vc-icon) / 2); padding: var(--vc-space) 0 var(--vc-space) calc(var(--vc-space) * 3); border-left: 2px solid var(--vc-input-border); color: var(--vc-foreground); }
+  & .from-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  & .from-actions { display: flex; align-items: center; gap: calc(var(--vc-space) * 3); margin-top: var(--vc-space); color: var(--vc-muted); font-size: var(--vc-em-detail);
+    & .from-open { min-height: var(--vc-target, auto); padding: 0; border: none; background: transparent; color: var(--vc-link); font: inherit; cursor: pointer;
+      @media (hover: hover) { &:hover { text-decoration: underline; } }
+    }
+    & .copy { width: var(--vc-icon); height: var(--vc-icon-large); padding: 0; margin: 0; }
+  }
+}
 .working { display: flex; align-items: center; gap: var(--vc-gap-inline); padding-left: var(--vc-space); font-weight: var(--vc-weight-medium);
   & .codicon { color: var(--vc-progress); font-size: var(--vc-icon-large); }
 }

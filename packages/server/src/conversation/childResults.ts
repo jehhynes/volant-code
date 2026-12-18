@@ -225,7 +225,7 @@ export class ChildResults {
         continue;
       }
 
-      const sent = this.deps.message(child.id, parent.id, resultMessage(name, result));
+      const sent = this.deps.message(child.id, parent.id, resultMessage(this.deps.harnessLabel(child.harness), child.id, result));
 
       if ('refused' in sent) {
         this.deps.results.unclaim(result.id);

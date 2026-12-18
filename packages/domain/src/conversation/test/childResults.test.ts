@@ -55,10 +55,10 @@ describe("a result's message to its parent", () => {
   it('names the child, then gives the reply and artifacts of a finished result, or why it failed or stopped', () => {
     const child = 'Codex session c1';
 
-    expect(resultMessage(child, { outcome: 'done', reply: 'Two findings.', cause: null, artifacts: ['D:/a.md', 'D:/b.md'] })).toBe('[from child Codex session c1] finished:\nTwo findings.\n\nArtifacts:\n- D:/a.md\n- D:/b.md');
-    expect(resultMessage(child, { outcome: 'done', reply: null, cause: null, artifacts: [] })).toBe('[from child Codex session c1] finished:\n(no reply)');
-    expect(resultMessage(child, { outcome: 'failed', reply: 'Half.', cause: 'Codex exited.', artifacts: [] })).toBe('[from child Codex session c1] failed: Codex exited.');
-    expect(resultMessage(child, { outcome: 'stopped', reply: null, cause: CHILD_STOPPED, artifacts: [] })).toBe('[from child Codex session c1] stopped by the operator');
+    expect(resultMessage('Codex', 'c1', { outcome: 'done', reply: 'Two findings.', cause: null, artifacts: ['D:/a.md', 'D:/b.md'] })).toBe('[from child Codex session c1] finished:\nTwo findings.\n\nArtifacts:\n- D:/a.md\n- D:/b.md');
+    expect(resultMessage('Codex', 'c1', { outcome: 'done', reply: null, cause: null, artifacts: [] })).toBe('[from child Codex session c1] finished:\n(no reply)');
+    expect(resultMessage('Codex', 'c1', { outcome: 'failed', reply: 'Half.', cause: 'Codex exited.', artifacts: [] })).toBe('[from child Codex session c1] failed: Codex exited.');
+    expect(resultMessage('Codex', 'c1', { outcome: 'stopped', reply: null, cause: CHILD_STOPPED, artifacts: [] })).toBe('[from child Codex session c1] stopped by the operator');
     expect(undeliveredNote(child, 'Claude', 'failed')).toBe('The Codex session c1 failed; its result did not reach the Claude session.');
     expect(undeliveredNote(child, 'Claude', 'stopped')).toBe('The Codex session c1 was stopped; its result did not reach the Claude session.');
   });

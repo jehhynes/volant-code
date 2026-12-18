@@ -152,14 +152,14 @@ export const SESSION_LIST: ControlRoute<SessionCaller, { lines: string[] }, 'POS
 
 /** What `session start` asks for: the first message, and any harness, model, effort, speed and folder named; the caller's or Settings' otherwise. */
 /** `worktree`: start in a new worktree from the caller's folder; never with `folder`. */
-export type ChildStart = { text: string; harness?: string; model?: string; effort?: string; speed?: string; folder?: string; worktree?: true };
+export type ChildStart = { text: string; name?: string; harness?: string; model?: string; effort?: string; speed?: string; folder?: string; worktree?: true };
 
 /** `server.js session start`: starts a child session of the caller's work item and answers its ID at once; 409 with why not. */
 export const CHILD_START: ControlRoute<SessionCaller & ChildStart, { id: string }, 'POST'> = {
   method: 'POST',
   path: '/session/start',
-  input: sessionCommand('Expected {sessionId, text}, with any harness, model, effort, speed and folder as text, or worktree true without folder.', (body) => {
-    const named = ['harness', 'model', 'effort', 'speed', 'folder'].filter((key) => body[key] !== undefined);
+  input: sessionCommand('Expected {sessionId, text}, with any name, harness, model, effort, speed and folder as text, or worktree true without folder.', (body) => {
+    const named = ['name', 'harness', 'model', 'effort', 'speed', 'folder'].filter((key) => body[key] !== undefined);
     const worktree = body['worktree'];
 
     return typeof body['text'] !== 'string' ||

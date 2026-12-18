@@ -113,14 +113,14 @@ describe('SessionCommands.list', () => {
 });
 
 describe('SessionCommands.start', () => {
-  it("starts a child with the parent's message under a line naming the parent, in the caller's harness unless named, notes it in the parent's conversation and answers its ID", async () => {
+  it("starts a child with the parent's message under a line naming the parent, under the name given on one line, in the caller's harness unless named, notes it in the parent's conversation and answers its ID", async () => {
     const { commands, caller, sent, notes, opened } = commanding();
 
     expect(await commands.start({ ...caller('s1'), text: 'Review the diff on main.\nThen reply.' })).toEqual({ id: 'c3' });
-    expect(await commands.start({ ...caller('s1'), text: 'Review it.', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' })).toEqual({ id: 'c3' });
+    expect(await commands.start({ ...caller('s1'), text: 'Review it.', name: ' Finder\n (security) ', harness: 'codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' })).toEqual({ id: 'c3' });
     expect(sent).toEqual([
       { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview the diff on main.\nThen reply.', harness: 'claude', label: 'Claude' },
-      { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview it.', harness: 'codex', label: 'Codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' },
+      { type: 'child-start', sessionId: 's1', prompt: '[from parent Claude session s1]\nReview it.', name: 'Finder (security)', harness: 'codex', label: 'Codex', model: 'gpt-5.5', effort: 'high', speed: 'fast', folder: 'D:/acme' },
     ]);
     expect(notes).toEqual([
       ['s1', 'Started a Claude session, c3: Review the diff on main.'],

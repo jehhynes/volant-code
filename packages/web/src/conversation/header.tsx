@@ -269,16 +269,41 @@ type SessionRow = NonNullable<Entry['sessions']>[number];
 
 /**
  * A session's harness as its mark from the server's harness descriptors, the one the Model and harness chip shows, in the column after the state
- * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness.
+ * codicon on the dropdown's button and every row, so the titles start at one edge; an empty mark of the same width with no harness. A child
+ * session's mark carries the child mark on its corner, naming the parent (`parent`) in its tooltip.
  */
-function SessionMark({ harness, state }: { harness: string | undefined; state: HeaderShown }) {
-  return harness === undefined || harness === '' ? <span class="harness" aria-hidden="true"></span> : <HarnessMark harness={harness} mark={state.header?.harnesses.find((one) => one.id === harness)} />;
+function SessionMark({ harness, state, parent }: { harness: string | undefined; state: HeaderShown; parent?: string | undefined }) {
+  const mark = harness === undefined || harness === '' ? <span class="harness" aria-hidden="true"></span> : <HarnessMark harness={harness} mark={state.header?.harnesses.find((one) => one.id === harness)} tip={parent === undefined} />;
+
+  if (parent === undefined) {
+    return mark;
+  }
+
+  const tip = `Child session, started by ${parent}`;
+
+  return (
+    <span class="harness child-marked" data-tip={tip}>
+      {mark}
+      <span class="codicon codicon-type-hierarchy-sub child-badge" role="img" aria-label={tip}></span>
+    </span>
+  );
 }
 
 /**
  * An earlier session's row under its conversation's in the dropdown: its state codicon, CLI name, age and harness's mark, checked while the page
  * shows it; choosing it opens it, which changes nothing until a reply in it.
  */
+/** A child row's lead: a node with a branch down to a second node, under its parent's row. */
+function ChildTree() {
+  return (
+    <svg class="child-tree" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="4.5" cy="4" r="1.8" />
+      <path d="M4.5 5.8v2.7a2.5 2.5 0 0 0 2.5 2.5h2.2" />
+      <circle cx="11.2" cy="11" r="1.8" />
+    </svg>
+  );
+}
+
 function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one: SessionRow; state: HeaderShown; now: number; close: () => void }) {
   const actions = HeaderActionsContext.use();
   const shown = state.scope.earlier === true && state.scope.sessionId === one.sessionId;
@@ -293,12 +318,16 @@ function SessionRowButton({ entry, one, state, now, close }: { entry: Entry; one
         checked={shown}
         action="select-session"
         data={{ 'data-work-item': String(entry.workItemId), 'data-session': one.sessionId }}
-        title={`${child ? 'Child session ' : ''}${one.title}, started ${ago(one.startedAt, now)}`}
+        title={`${one.title}, started ${ago(one.startedAt, now)}${child ? `, child of ${one.parentName ?? 'another session'}` : ''}`}
         lead={
-          <>
-            {child ? <span class="codicon codicon-type-hierarchy-sub child-mark" data-tip="Child session" aria-label="Child session" role="img"></span> : null}
+          child ? (
+            <>
+              <ChildTree />
+              <Codicon {...icon} />
+            </>
+          ) : (
             <Codicon {...icon} />
-          </>
+          )
         }
         label={one.stage === undefined ? one.title : `${one.title} · ${one.stage}`}
         note={ago(one.startedAt, now)}
@@ -362,6 +391,8 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
   const scope = state.scope;
   const selected = scope.workItem;
   const earlier = scope.earlier === true ? (selected?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
+  // A child session names the session that started it; the parent's row in the dropdown is the way back to it.
+  const parentName = earlier?.parentId === undefined ? undefined : (state.session?.parent?.name ?? earlier.parentName ?? 'its parent session');
   // The button shows the work item's title over the session its row names; its tooltip names both, and the ticket's title while the work item has a name.
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
@@ -422,7 +453,7 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
             {drafting ? (
               <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} tile={tile} title={title} session="New session" />
             ) : earlier !== null ? (
-              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark harness={state.session?.harness ?? earlier.harness} state={state} />} tile={tile} title={title} session={earlier.title} />
+              <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={<SessionMark harness={state.session?.harness ?? earlier.harness} state={state} parent={parentName} />} tile={tile} title={title} session={parentName === undefined ? earlier.title : `${earlier.title} · from ${parentName}`} />
             ) : selected === null ? (
               <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} tile={tile} title={title} />
             ) : (
@@ -434,19 +465,6 @@ function Header({ state, now, drafting }: { state: HeaderShown; now: number; dra
       >
         {pickerMenu}
       </Menu>
-      {/* A child session's way back to the session that started it. */}
-      {state.session?.parent === undefined || selected === null ? null : (
-        <button
-          type="button"
-          class="parent-link"
-          data-action="open-parent"
-          data-tip={`Child of the ${state.session.parent.name}`}
-          onClick={() => (state.session!.parent!.id === selected.sessionId ? actions.open(selected.workItemId) : actions.openSession(selected.workItemId, state.session!.parent!.id))}
-        >
-          <span class="codicon codicon-type-hierarchy-sub" aria-hidden="true"></span>
-          <span>{`Child of the ${state.session.parent.name}`}</span>
-        </button>
-      )}
       <Actions row={state.row ?? null} dot={state.dot ?? null} closeOn={shown} />
       <ConnectionDot dot={state.dot} />
     </header>

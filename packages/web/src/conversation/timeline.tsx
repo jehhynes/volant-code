@@ -5,7 +5,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyButton } from '../shell/copyButton.js';
-import { deliveryMark, HoverTime, MetaLine, stamped, voiceMark, senderMark } from './messageMeta.js';
+import { deliveryMark, HoverTime, MetaLine, StampTime, stamped, voiceMark } from './messageMeta.js';
 import { Going, PermissionCardView } from './permissionCard.js';
 import { DetailsPreview, detailsOf, hasDetails, ReplyBody } from './replyBody.js';
 import { stripQuestionMarkup, withoutEndingQuestions } from './questionDisplay.js';
@@ -36,6 +36,8 @@ import { trusted } from '../markdown/trusted.js';
 import { kept } from '../shell/island.js';
 import { backgroundLabel } from '@volant/domain/list/group';
 import { keyText } from '../connection/environment.js';
+import { parseSender } from '@volant/domain/conversation/sender';
+import type { Sender } from '@volant/domain/conversation/sender';
 
 /** What the timeline's controls do, given by the conversation that draws it; the cards' own are `CardActions`. */
 export interface TimelineActions {
@@ -60,6 +62,10 @@ export interface TimelineActions {
   openConsole: (() => void) | null;
   /** An artifact's card: opens its tab. */
   openArtifact(path: string): void;
+  /** Shows a session of a work item: the shown work item's in place, another's by selecting it. */
+  openSession(workItemId: number, sessionId: string): void;
+  /** Copies a message's text. */
+  copyText(text: string): Promise<boolean> | void;
 }
 
 /** The timeline actions of the conversation that draws the timeline. */
@@ -74,7 +80,7 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
   // An answer message shows as the Answers bubble; any other message that answered questions, as one typed "slug B", quotes them above it.
   const bubble = isAnswerMessage(item.text);
   // An answer's questions are answered again on their card, not from the composer.
-  const marks = [senderMark(item), voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
+  const marks = [voiceMark(item, details), deliveryMark(item, bubble ? undefined : () => actions.resend(item), actions.openConsole)];
 
   return (
     <li class={`message${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
@@ -90,6 +96,65 @@ function Message({ item, stamped: shown, details, answered }: { item: MessageVie
         {/* Every message has its meta line, so its time, shown or shown while hovered, has room under the bubble at its right. */}
         <MetaLine marks={marks} at={item.at} shown={shown} hover />
       </div>
+    </li>
+  );
+}
+
+/** The icon of a message from another session: the parent's, a child's result by its outcome, or another work item's session's. */
+function senderIcon(sender: Sender): string {
+  return sender.kind === 'parent' ? 'type-hierarchy-super' : sender.kind === 'other' ? 'inbox' : sender.outcome === 'finished' ? 'check' : sender.outcome === 'failed' ? 'close' : 'debug-stop';
+}
+
+/**
+ * A message from another session, whose text starts with the line naming its sender (`parseSender`): one muted line at the left, folded until
+ * opened as a reply's folds are, with who sent it, its first line and its time. The sender opens its session while the server still has it.
+ * Opened, it shows the text after the sender's line, Open <sender> and Copy. The operator's own messages stay the only bubbles.
+ */
+function SessionMessage({ item, open, stamped: shown }: { item: MessageView; open: boolean; stamped: boolean }) {
+  const actions = TimelineActionsContext.use();
+  const { sender, body: after } = parseSender(item.text)!;
+  // Blank lines around the text show nothing.
+  const body = after.replace(/^(?:[ \t]*\n)+/, '').trimEnd();
+  const name = item.sender?.name ?? `${sender.harness} ${sender.id}`;
+  const from = item.sender;
+  const sessionId = item.fromSession;
+  const openSender = from === undefined || sessionId === undefined ? null : () => actions.openSession(from.workItemId, sessionId);
+  // A press on the sender in the line opens its session and leaves the line folded or open.
+  const who =
+    openSender === null ? (
+      <span class="from-name">{name}</span>
+    ) : (
+      <button type="button" class="from-name" data-action="open-sender" onClick={(event) => { event.preventDefault(); openSender(); }}>
+        {name}
+      </button>
+    );
+  const gist = body.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
+
+  return (
+    <li class={`from-session${item.provisional ? ' provisional' : ''}`} data-id={item.id}>
+      <details class="fold from-fold" data-fold={`from:${item.id}`} open={open}>
+        <summary>
+          <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
+          <span class={`codicon codicon-${senderIcon(sender)} from-icon${sender.kind === 'child' ? ` ${sender.outcome}` : ''}`} aria-hidden="true"></span>
+          <span class="from-who">
+            {sender.kind === 'parent' ? <>From parent {who}</> : sender.kind === 'child' ? <>{who} {sender.outcome}</> : <>From {who} · {sender.title}</>}
+          </span>
+          {gist === '' ? null : <span class="from-gist">— {gist}</span>}
+          {deliveryMark(item, undefined, actions.openConsole)}
+          {shown ? <StampTime at={item.at} /> : <HoverTime at={item.at} />}
+        </summary>
+        <div class="from-body">
+          <div class="from-text">{body}</div>
+          <div class="from-actions">
+            {openSender === null ? null : (
+              <button type="button" class="from-open" onClick={openSender}>
+                Open {name}
+              </button>
+            )}
+            <CopyButton class="copy" label="Copy" name="Copy message to clipboard" onCopy={() => actions.copyText(body)} />
+          </div>
+        </div>
+      </details>
     </li>
   );
 }
@@ -235,6 +300,7 @@ function Reply({ item, open: opened, stamped: shown, foldReplyDetails, latest, p
 
 const NO_CARD: ReplyCard = { card: null, draft: undefined, canAnswer: false, note: null, sending: false, error: null, mic: null };
 const KeptMessage = kept(Message);
+const KeptSessionMessage = kept(SessionMessage);
 const KeptReply = kept(Reply);
 const NONE: LedgerQuestion[] = [];
 
@@ -465,7 +531,9 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
     const timed = entry.type === 'message' || entry.item.kind !== 'note';
     const shown = stamped(timed, state.messageTimes, divider !== null);
     const row =
-      entry.type === 'message' ? (
+      entry.type === 'message' && parseSender(entry.item.text) !== null ? (
+        <KeptSessionMessage key={entry.item.id} item={entry.item} open={open.has(`from:${entry.item.id}`)} stamped={shown} />
+      ) : entry.type === 'message' ? (
         <KeptMessage key={entry.item.id} item={entry.item} stamped={shown} details={state.messageTimes} answered={links.answers.get(entry.item.id) ?? NONE} />
       ) : (
         replyRow(entry.item, shown, entry.item.id === latest)

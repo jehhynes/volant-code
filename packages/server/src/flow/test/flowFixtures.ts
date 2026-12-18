@@ -28,7 +28,7 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
     '',
     'Start and message other sessions with these commands:',
     `Run \`${REPORT.replace(/report$/, 'session')} <command> ${id} <arguments>\`, where \`<command> <arguments>\` is one of:`,
-    '- `start [--harness <id>] [--model <id>] [--folder <path> | --worktree] --text <text or @file>`: start a session in this work item with that message, in your harness and folder unless named; prints its ID and returns. Its reply arrives later as a message from it.',
+    '- `start [--name <text>] [--harness <id>] [--model <id>] [--folder <path> | --worktree] --text <text or @file>`: start a session in this work item with that message, in your harness and folder unless named; --name gives it a short name the operator sees, such as its role; prints its ID and returns. Its reply arrives later as a message from it.',
     "- `send <id> --text <text or @file>`: send a message to your child session, or to any session `list` shows; to answer a session's message, send it a message.",
     '- `list`: list the other live sessions on this environment, and your child sessions.',
     "- `stop <id>`: stop your child session; it sends you no result, and a later send resumes it.",

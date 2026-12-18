@@ -43,6 +43,7 @@ const SESSION_ROW = {
   currents: '[10, 300]',
   parentId: null,
   permissionMode: 'plan',
+  name: null,
 };
 
 const NEW_SESSION: Session = {
@@ -89,6 +90,7 @@ describe('decodeSession', () => {
       currents: [10, 300],
       parentId: null,
     });
+    expect(decodeSession({ ...SESSION_ROW, kind: 'child', parentId: 's0', name: 'Finder (security)' })).toMatchObject({ parentId: 's0', name: 'Finder (security)' });
     expect(() => decodeSession({ ...SESSION_ROW, currents: '["300"]' })).toThrow("A sessions row's currents");
     expect(decodeSession({ ...SESSION_ROW, reports: '', retiredIds: '', question: null, lastTree: null, rateLimit: null, harnessRecord: null })).toMatchObject({ reports: [], retiredIds: [], question: null, lastTree: null, rateLimit: null, harnessRecord: null });
   });
@@ -162,6 +164,7 @@ describe('SessionQueries', () => {
       currentAt: 10,
       currents: [10],
       parentId: null,
+      name: null,
     });
     expect(sessions.session('s9')).toBeNull();
     expect(sessions.sessionsFor(1).map((one) => one.id)).toEqual(['s1', 's3']);
