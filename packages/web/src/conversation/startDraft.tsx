@@ -27,7 +27,7 @@ import { byTriage } from '../list/startTargets.js';
 import type { StartPlace } from '../list/startTargets.js';
 import type { Called } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
-import { effective, sourceNote } from '../models/modelPicker.js';
+import { effective } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import { inheritedChoice, shownChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
@@ -720,7 +720,6 @@ export function startDraft(store: Store, server: Pick<ComposerServer, 'callRoute
       extremeEffort: lists?.extremeEffort === true,
       // Change start…'s chips wait for the work item's pending choices, which would replace a choice made before them.
       disabled: frozen || !connection.connected() || (changing(item) && !seeded.has(item)),
-      note: sourceNote(base?.source ?? unresolved ?? 'From Models and harnesses', value, () => choose(item, { model: keepPermissionMode({}, mark?.id ?? '', mode) }), 'start-model-reset'),
       onChange: (next) => choose(item, { model: keepPermissionMode(next, mark?.id ?? '', mode) }),
       permission: startPermission(mark, value, mode, (model) => choose(item, { model })),
     };

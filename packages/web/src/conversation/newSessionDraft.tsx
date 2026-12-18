@@ -9,7 +9,6 @@ import { UPLOAD_MS } from '@volant/shared/routes/route';
 import { START_DRAFT } from '@volant/shared/routes/startDraftRoutes';
 import { transient } from '../connection/request.js';
 import { harnessChoice, NO_HARNESS } from '../list/newSession.js';
-import { sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import { inheritedChoice } from '../models/pickerRows.js';
 import type { PickerHarness } from '../models/pickerRows.js';
@@ -222,7 +221,6 @@ export function newSessionDraft(
     const inherited = inheritedChoice(read, read?.playbook ?? null, listed?.defaults ?? {});
     // Start's choice, kept after a failed start, goes first in its harness, or in any with none (startsStore.ts).
     const pending = read?.startChoice ?? null;
-    const started = pending !== null && (pending.harness ?? base) === base && (pending.model !== undefined || pending.effort !== undefined || pending.speed !== undefined);
     const bases = Object.fromEntries(
       Object.entries(inherited?.bases ?? listed?.defaults ?? {}).map(([id, one]) => [id, pending === null || (pending.harness ?? id) !== id ? one : { ...one, ...pending, harness: id }]),
     );
@@ -238,7 +236,6 @@ export function newSessionDraft(
       base: base === '' ? null : { ...(bases[base] ?? {}), harness: base },
       bases,
       ...(reading === undefined ? {} : { reading, readingKey: draft.workItemId }),
-      note: sourceNote(started ? 'From Start' : inherited !== null && inherited.choice.harness === base ? inherited.source : 'From Models and harnesses', draft.choice, () => choose({ choice: keepPermissionMode({}, harness, mode) })),
       variant: 'chip',
       speeds: true,
       extremeEffort: listed?.extremeEffort === true,

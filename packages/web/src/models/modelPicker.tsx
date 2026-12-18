@@ -112,16 +112,16 @@ function baseOf(harness: string | undefined, base: ModelPreference | null, scope
 }
 
 /**
- * The open list's first line for a field that inherits: where its value comes from while it sets nothing, such as "From Models and harnesses",
- * else "Your choice" with Reset, which returns it to inheriting.
+ * The open list's first line for a Settings field that inherits: where its value comes from while it sets nothing, such as "From Models and
+ * harnesses", else "Your choice" with Reset, the only way back to inheriting.
  */
-export function sourceNote(source: string, value: ModelPreference, reset: () => void, action = 'model-reset'): ComponentChildren {
-  return Object.keys(value).every((field) => field === 'permission') ? (
+export function sourceNote(source: string, value: ModelPreference, reset: () => void): ComponentChildren {
+  return Object.keys(value).length === 0 ? (
     <span>{source}</span>
   ) : (
     <>
       <span>Your choice</span>
-      <button type="button" class="mp-link" data-action={action} onClick={reset}>
+      <button type="button" class="mp-link" data-action="model-reset" onClick={reset}>
         Reset
       </button>
     </>

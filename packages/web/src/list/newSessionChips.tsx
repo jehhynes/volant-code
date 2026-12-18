@@ -9,7 +9,6 @@ import { ChoiceChip } from '../conversation/choiceChip.js';
 import { Note } from '../conversation/note.js';
 import type { ChipValue } from '../conversation/choiceChip.js';
 import type { ShownDraft } from '../conversation/kindDrafts.js';
-import { sourceNote } from '../models/modelPicker.js';
 import type { ModelPicker } from '../models/modelPicker.js';
 import type { PickerHarness } from '../models/pickerRows.js';
 import { isPhone } from '../shell/layout.js';
@@ -267,7 +266,6 @@ export function newSessionModel(session: NewSessionApi, form: NewSessionForm, fr
     base: base === '' ? null : { ...(listed?.defaults[base] ?? {}), harness: base },
     bases: listed?.defaults ?? {},
     ...(reading === undefined ? {} : { reading, readingKey: `${form.project} ${address}` }),
-    note: sourceNote('From Models and harnesses', form.choice, () => session.setChoice(keepPermissionMode({}, harness, mode))),
     variant: 'chip',
     speeds: true,
     extremeEffort: listed?.extremeEffort === true,

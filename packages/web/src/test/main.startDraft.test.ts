@@ -228,15 +228,16 @@ describe("a not-started work item's start draft", () => {
     page.close();
   });
 
-  it("names where the start's model comes from, offers no Runs as, and sends an effort with Start but no mode", async () => {
+  it("shows the start's model with no word of where it comes from, offers no Runs as, and sends an effort with Start but no mode", async () => {
     const { page, source } = start();
 
     modes = { claude: { default: 'terminal' } };
     await open(source);
-    // The chip names the model and effort the start inherits; the list's first line, where they come from, as dev:build sets neither.
+    // The chip names the model and effort the start inherits, and the list leads with no line on where they come from.
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Opus 9 · High');
     await click('#composer [data-action="model-picker"]');
-    expect(root.querySelector('.mp-sheet .mp-lead')?.textContent).toBe('From Models and harnesses');
+    expect(root.querySelector('.mp-sheet .mp-lead')).toBeNull();
+    expect(root.querySelector('.mp-sheet [data-action="model-reset"]')).toBeNull();
     expect(root.querySelector('.mp-sheet .mp-level[data-level="mode"]')).toBeNull();
     await click('.mp-sheet .mp-dots[aria-label="Effort"] [data-value="low"]');
     await click('.mp-sheet .dialog-button.primary');

@@ -92,22 +92,21 @@ export function shownChoice(choice: ModelPreference, list: PickerHarness['list']
 /**
  * What a work item's start inherits, as the server's start resolves it (startsStore.ts `startSession`): playbook `name`'s Run as, or with no
  * playbook the work item's own choice, in its harness over that harness's choice in Settings (`choice`), and Settings' choice in every other
- * harness (`bases`); `source` says where it comes from. Null before the start draft is read, or for a playbook it does not list.
+ * harness (`bases`). Null before the start draft is read, or for a playbook it does not list.
  */
 export function inheritedChoice(
   read: StartDraft | null,
   name: string | null,
   defaults: Readonly<Record<string, ModelPreference>>,
-): { source: string; choice: ModelPreference; bases: Readonly<Record<string, ModelPreference>> } | null {
+): { choice: ModelPreference; bases: Readonly<Record<string, ModelPreference>> } | null {
   const own = read === null ? null : name === null ? read.own : (read.playbooks.find((one) => one.name === name)?.runAs ?? null);
 
   if (own == null) return null;
 
   const harness = own.harness;
   const choice = { ...(harness === undefined ? {} : (defaults[harness] ?? {})), ...own };
-  const sets = own.model !== undefined || own.effort !== undefined || own.speed !== undefined;
 
-  return { source: !sets ? 'From Models and harnesses' : name === null ? 'From this work item' : `From ${name}`, choice, bases: harness === undefined ? defaults : { ...defaults, [harness]: choice } };
+  return { choice, bases: harness === undefined ? defaults : { ...defaults, [harness]: choice } };
 }
 
 const capital = (text: string): string => (text === '' ? text : text[0]!.toUpperCase() + text.slice(1));
