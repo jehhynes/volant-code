@@ -53,14 +53,21 @@ export function seenMarks(session: Pick<SessionSlice, 'scope' | 'session'>, conn
         const box = pane.getBoundingClientRect();
 
         return [...pane.querySelectorAll<HTMLElement>('[data-unread]')].filter((element) => {
+          // A reply in a closed group is not drawn, though a browser may still give it a box; its group's line stands for it, and only while
+          // the group is closed. The fold's own state decides, since the operator opens and closes it without a redraw.
+          if (element.closest('details:not([open])') !== null || element.querySelector(':scope > details.updates-fold[open]') !== null) {
+            return false;
+          }
+
           const rect = element.getBoundingClientRect();
           const inView = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top);
 
           return box.height === 0 || (inView > 0 && inView >= Math.min(rect.height, box.height) / 2);
         });
       })
-      .map((element) => element.dataset['unread']!)
-      .filter((id) => !reported.has(id));
+      // A closed group of progress replies names every unread reply it holds.
+      .flatMap((element) => element.dataset['unread']!.split(' '))
+      .filter((id, index, ids) => !reported.has(id) && ids.indexOf(id) === index);
     const now = ports.now();
 
     for (const id of [...visibleSince.keys()].filter((id) => !visible.includes(id))) {

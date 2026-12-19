@@ -13,7 +13,7 @@
   & > li { --vc-row-gap: var(--vc-gap-section); position: relative; padding-top: var(--vc-row-gap); list-style: none;
     &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
     &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
-    &:is(.aside, .from-session) + :is(.aside, .from-session) { --vc-row-gap: var(--vc-gap-tight); }
+    &:is(.aside, .from-session, .updates) + :is(.aside, .from-session, .updates) { --vc-row-gap: var(--vc-gap-tight); }
     &:first-child { --vc-row-gap: 0px; }
   }
 }
@@ -138,6 +138,11 @@
 }
 .fold[open] > summary .fold-chevron { transform: rotate(90deg); }
 .questions-fold > summary { min-height: var(--vc-target, auto); }
+/* A group of progress replies (timeline.tsx UpdateGroupRow): its line, as tall as a session message's, then the replies under its label. */
+.updates-fold > summary { min-height: var(--vc-target, var(--vc-choice-height)); }
+.updates-items { margin: 0; padding: 0 0 0 calc(var(--vc-icon) + var(--vc-gap-icon)); list-style: none;
+  & > li { position: relative; padding-top: var(--vc-gap-tight); list-style: none; }
+}
 /* Show earlier messages: a link at the column's left edge, its chevron pointing up to where they come. */
 .earlier-items { display: flex; align-items: center; gap: var(--vc-gap-icon); margin-top: 0; margin-bottom: var(--vc-gap-stack); border: none; background: transparent; color: var(--vc-link); padding: 0 var(--vc-text-pad); font: inherit; font-size: var(--vc-em-detail); text-align: left; cursor: pointer; min-height: var(--vc-target, auto);
   & .codicon { flex: none; color: var(--vc-muted); font-size: var(--vc-icon); }

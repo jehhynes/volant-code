@@ -1,6 +1,6 @@
 // The page for timelineLayout.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over a fake server that
 // opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
-// native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?times=1` shows message times
+// native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?tail=N` ends it with N more, `?times=1` shows message times,
 // `?typed=1` types the answer to the first card as a message, and `?fold=0` turns Fold reply details off.
 import { startPage } from '../../../main.js';
 import { LINK_KINDS } from '../../../test/linkKinds.js';
@@ -55,6 +55,8 @@ items.push(reply(r3primary + '\n\n[Plan](plan.md)\n\nOne more thing to settle.\n
 const r3 = items.at(-1) as { id: string };
 items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: { on: 'permission', requestId: 'p1' } }));
 items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: 'unconfirmed', error: 'No answer from the session.' }));
+// `?tail=N` ends the conversation with N progress replies, the agent's latest messages.
+for (const text of UPDATES.slice(0, Number(params.get('tail') ?? 0))) items.push(reply(text, { kind: 'aside' }));
 
 const opt = (letter: string, label: string, description: string, recommended = false) => ({ letter, label, description, recommended });
 const q = (replyId: string, slug: string, topic: string, text: string, context: string, options: unknown[], state: string, answer: unknown = null) => ({ key: `reply:${replyId}#${slug}`, card: `reply:${replyId}`, replyId, question: { number: 1, slug, written: true, topic, text, context, multi: false, options }, state, answer, reason: null, replacedBy: null });
@@ -88,7 +90,7 @@ const hello = {
   header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }] },
   scope, sessions: [session], items, more: true, state: null, questions,
   artifacts: [{ path: 'chat/plan.md', owner: 'chat', kind: 'note', title: 'Export date fix plan', ext: 'md', type: 'markdown', updatedAt: now - 2 * 3_600_000 + 1000, announcedAt: now - 2 * 3_600_000 + 1000 }],
-  settings: { foldReplyDetails: params.get('fold') !== '0' && params.get('updates') !== '1', messageTimes: params.get('times') === '1' },
+  settings: { foldReplyDetails: params.get('fold') !== '0', messageTimes: params.get('times') === '1' },
 };
 
 class Source {

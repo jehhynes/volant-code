@@ -2,6 +2,8 @@ import type { ItemView, ReplyView } from '@volant/shared/routes/conversationRout
 import type { ArtifactView } from '@volant/shared/routes/fileRoutes';
 import type { CurrentSpan, ScopeView } from '@volant/shared/routes/selectionRoutes';
 import type { SessionView } from '@volant/shared/routes/sessionRoutes';
+import { withdrawals } from '@volant/shared/conversation/questions';
+import { questionSegments, stripQuestionMarkup } from './questionDisplay.js';
 
 /**
  * When the shown session was its work item's session, which bounds the artifacts its timeline shows; null, for no bound, when the page shows no
@@ -55,6 +57,58 @@ export function timeline(items: readonly ItemView[], artifacts: readonly Artifac
   }
 
   return entries;
+}
+
+/** A run of progress replies the timeline folds into one group: the entries from `start` up to `end`, which it hides until opened. */
+export interface UpdateGroup {
+  readonly start: number;
+  readonly end: number;
+  /** The hidden replies' IDs, in order. */
+  readonly ids: readonly string[];
+  /** Whether the run's newest progress reply stays shown after the group, as the agent's latest message. */
+  readonly earlier: boolean;
+}
+
+/** A group forms only where it hides at least this many progress replies. */
+const GROUP_MIN = 2;
+
+/**
+ * The groups of progress replies (operator decision 2026-12-19): each run of consecutive progress replies folds into one group, so a turn's
+ * string of updates takes one line. A run is whatever progress replies follow one another in `entries`, wherever it starts: a message, a
+ * message from another session, a reply, a note, an artifact, or a progress reply that asks or withdraws a question ends it and is never
+ * hidden. While the run's newest is the agent's latest message, with no reply or progress reply after it, that one stays shown and the group
+ * holds the earlier ones; a later reply folds it in. A run that would hide fewer than two forms no group.
+ */
+export function updateGroups(entries: readonly Entry[]): UpdateGroup[] {
+  const asks = (text: string): boolean => questionSegments(stripQuestionMarkup(text)) !== null || withdrawals(text).length > 0;
+  const update = (entry: Entry | undefined): entry is Extract<Entry, { type: 'reply' }> => entry?.type === 'reply' && entry.item.kind === 'aside' && !asks(entry.item.opening);
+  // The agent's latest message: its last reply or progress reply.
+  let latest = entries.length - 1;
+
+  while (latest >= 0 && !(entries[latest]!.type === 'reply' && (entries[latest] as Extract<Entry, { type: 'reply' }>).item.kind !== 'note')) latest--;
+
+  const groups: UpdateGroup[] = [];
+
+  for (let start = 0; start < entries.length; start++) {
+    if (!update(entries[start])) {
+      continue;
+    }
+
+    let after = start;
+
+    while (update(entries[after])) after++;
+
+    const earlier = after - 1 === latest;
+    const end = earlier ? after - 1 : after;
+
+    if (end - start >= GROUP_MIN) {
+      groups.push({ start, end, ids: entries.slice(start, end).map((entry) => (entry as Extract<Entry, { type: 'reply' }>).item.id), earlier });
+    }
+
+    start = after - 1;
+  }
+
+  return groups;
 }
 
 /**

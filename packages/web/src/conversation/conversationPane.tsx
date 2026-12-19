@@ -5,6 +5,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { useLayoutEffect, useMemo } from 'preact/hooks';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import { usePanePlace } from '../shell/panes.js';
+import { anchorFor, firstInView, keptOffset } from './scrollAnchor.js';
 import { parseScrolls, SCROLL_KEY, withScroll } from '../shell/route.js';
 import type { CardLinks } from './cardLinks.js';
 import type { ReplyFades } from './replyFades.js';
@@ -91,7 +92,7 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
     }
 
     const top = panel.getBoundingClientRect().top;
-    const first = [...panel.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].find((item) => item.getBoundingClientRect().bottom > top);
+    const first = firstInView(panel, top);
 
     // Not kept without session storage.
     storage.writeJson(SCROLL_KEY, withScroll(parseScrolls(storage.read(SCROLL_KEY)), key, { id: first?.dataset['id'] ?? null, offset: first === undefined ? 0 : first.getBoundingClientRect().top - top, pinned, top: panel.scrollTop }));
@@ -114,11 +115,13 @@ export function conversationPane(panel: HTMLElement, storage: DeviceStorage, sig
     pinned = kept?.pinned ?? true;
     panel.scrollTop = kept !== null && !kept.pinned ? kept.top : panel.scrollHeight;
 
-    const anchor = stored?.id == null ? null : ([...panel.querySelectorAll<HTMLElement>('.timeline > li[data-id]')].find((item) => item.dataset['id'] === stored.id) ?? null);
+    const anchor = stored?.id == null ? null : anchorFor(panel, stored.id);
 
     if (stored !== undefined && kept === null && !stored.pinned && anchor !== null) {
       pinned = false;
-      panel.scrollTop += anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - stored.offset;
+      const box = anchor.getBoundingClientRect();
+
+      panel.scrollTop += box.top - panel.getBoundingClientRect().top - keptOffset(stored.offset, box);
     }
 
     ownTop = panel.scrollTop;

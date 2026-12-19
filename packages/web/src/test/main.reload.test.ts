@@ -172,6 +172,60 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('marks the unread progress replies of a closed group seen with its line, each once', async () => {
+    vi.useFakeTimers();
+
+    let now = 10_000;
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
+    });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+
+    await hello(FakeSource.last!, { items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside' }), reply('a3', 4, { kind: 'aside', unread: true }), reply('r1', 5, { unread: true })] });
+    const group = root.querySelector<HTMLElement>('.timeline > li.updates')!;
+
+    // Closed, the line names the unread replies it holds; their own rows, not drawn, are not counted.
+    expect([group.dataset['unread'], group.querySelector('details')!.open, group.querySelector('summary')!.textContent!.trim()]).toEqual(['a1 a3', false, '3 updates']);
+    now += 1_100;
+    await vi.advanceTimersByTimeAsync(300);
+    await rendered();
+    expect(posts.filter((post) => post.url.endsWith('/seen')).map((post) => post.body['ids'])).toEqual([['a1', 'a3', 'r1']]);
+    page.close();
+  });
+
+  it("counts an opened group's unread progress replies by their own rows, as soon as the operator opens it and with no redraw", async () => {
+    vi.useFakeTimers();
+
+    let now = 10_000;
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+      return { status: 200, ok: true, json: async () => serverAnswer(url, init), text: async () => '' } as unknown as Response;
+    });
+    const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
+
+    await hello(FakeSource.last!, { items: [message('m1', 1), reply('a1', 2, { kind: 'aside', unread: true }), reply('a2', 3, { kind: 'aside', unread: true }), reply('r1', 5)] });
+    const panel = root.querySelector<HTMLElement>('#panel')!;
+    const fold = root.querySelector<HTMLDetailsElement>('.timeline > li.updates > details')!;
+    const row = (id: string) => root.querySelector<HTMLElement>(`.updates-items > li[data-id="${id}"]`)!;
+
+    // The operator opens the group, as a click on its line does; the page draws nothing again. Only a1 is in view.
+    fold.open = true;
+    fold.dispatchEvent(new Event('toggle'));
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500, height: 500 } as DOMRect);
+    vi.spyOn(fold.parentElement!, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 900, height: 900 } as DOMRect);
+    vi.spyOn(row('a1'), 'getBoundingClientRect').mockReturnValue({ top: 30, bottom: 130, height: 100 } as DOMRect);
+    vi.spyOn(row('a2'), 'getBoundingClientRect').mockReturnValue({ top: 800, bottom: 900, height: 100 } as DOMRect);
+    now += 1_100;
+    await vi.advanceTimersByTimeAsync(300);
+    now += 1_100;
+    await vi.advanceTimersByTimeAsync(300);
+    await rendered();
+    // The group's line, which names both, no longer stands for them: a2, out of view, stays unread.
+    expect(posts.filter((post) => post.url.endsWith('/seen')).map((post) => post.body['ids'])).toEqual([['a1']]);
+    page.close();
+  });
+
   it("counts the extension host's focus as the page's for seen marks, only from its own extension", async () => {
     vi.useFakeTimers();
 

@@ -61,11 +61,12 @@ async function open(width: number, height: number, search = '', mobile = false):
   return page;
 }
 
-/** The left and right edge of each element `selector` finds, as drawn: of its first text where `text`, else of its box; rounded to a pixel. */
+/** The left and right edge of each element `selector` finds that is drawn: of its first text where `text`, else of its box; rounded to a pixel. */
 function edges(page: Page, selector: string, text = false): Promise<Array<{ left: number; right: number }>> {
   return page.evaluate(
     ({ selector, text }) =>
-      [...document.querySelectorAll(selector)].map((element) => {
+      // A closed fold's content keeps its boxes (content-visibility), so only what is drawn counts.
+      [...document.querySelectorAll(selector)].filter((element) => element.checkVisibility()).map((element) => {
         let rect = element.getBoundingClientRect();
 
         if (text) {
@@ -89,7 +90,7 @@ function edges(page: Page, selector: string, text = false): Promise<Array<{ left
 }
 
 /** Selectors of what starts at the column's left edge as text, and of the surfaces that span the column. */
-const TEXTS = ['.reply > .body', '.timeline > .note', 'p.notice'];
+const TEXTS = ['.timeline > .reply > .body', '.timeline > .note', 'p.notice'];
 /** Dividers: a centred label between two rules that reach the column's edges. */
 const DIVIDERS = ['.still-open-title', '.timeline > .day'];
 /** Controls whose box starts at the column's left edge: their chevron comes first. */
@@ -173,7 +174,7 @@ describe('the conversation column', () => {
     expect(new Set((await edges(page, '.reply:not(.aside) > .meta .copy')).map((one) => one.left))).toEqual(new Set([box!.left]));
     expect(new Set((await edges(page, '.message .meta')).map((one) => one.right))).toEqual(new Set([box!.right]));
     // A progress reply has no line under it: its time and Copy end its first line of text, Copy at the column's right edge.
-    const asides = await page.evaluate(() => [...document.querySelectorAll('.reply.aside')].map((item) => {
+    const asides = await page.evaluate(() => [...document.querySelectorAll('.timeline > .reply.aside')].map((item) => {
       const body = item.querySelector(':scope > .body')!.getBoundingClientRect();
       const meta = item.querySelector(':scope > .meta')!.getBoundingClientRect();
       const copy = item.querySelector(':scope > .meta .copy')!;
@@ -184,13 +185,13 @@ describe('the conversation column', () => {
     expect(asides.length).toBeGreaterThan(0);
     expect(new Set(asides.map((one) => `${one.within} ${one.right} ${one.copy}`))).toEqual(new Set([`true ${box!.right} hidden`]));
 
-    for (const selector of ['.reply.aside', '.reply:not(.aside)', '.message', '.from-session']) {
+    for (const selector of ['.timeline > .reply.aside', '.reply:not(.aside)', '.message', '.from-session']) {
       await page.locator(selector).first().hover();
       expect(await tops(), selector).toEqual(before);
     }
 
-    await page.locator('.reply.aside').first().hover();
-    expect(await page.locator('.reply.aside').first().locator('.copy').evaluate((copy) => getComputedStyle(copy).visibility)).toBe('visible');
+    await page.locator('.timeline > .reply.aside').first().hover();
+    expect(await page.locator('.timeline > .reply.aside').first().locator('.copy').evaluate((copy) => getComputedStyle(copy).visibility)).toBe('visible');
     await page.context().close();
   });
 
@@ -290,10 +291,51 @@ describe('the conversation column', () => {
     await page.context().close();
   });
 
+  it('folds a turn\'s progress replies into one group line that opens them under its label, and keeps the newest shown while it is the latest', async () => {
+    for (const fold of ['', '&fold=0']) {
+      const page = await open(1280, 900, `?updates=1&tail=4&end=idle${fold}`);
+      const [box] = await edges(page, '#composer .composer');
+      const lines = () => page.locator('.timeline > .updates .updates-count').allInnerTexts();
+      const tops = () => page.evaluate(() => [...document.querySelectorAll('.timeline > li')].map((item) => Math.round(item.getBoundingClientRect().top + document.querySelector('.timeline')!.closest('.scroll')!.scrollTop)));
+
+      // The first turn's nine fold whole under its reply; the last four are the agent's latest, so the newest shows after the group.
+      expect(await lines(), fold).toEqual(['9 updates', '3 earlier updates']);
+      expect(await page.locator('.timeline > .updates').last().evaluate((group) => [group.nextElementSibling!.className, group.nextElementSibling!.nextElementSibling?.matches('.reply, .updates') ?? false]), fold).toEqual(['reply aside', false]);
+      expect(await page.locator('.updates-items > li').first().isVisible(), fold).toBe(false);
+      // The line is a fold as the others: its chevron at the column's left edge, then its label.
+      const [mark] = await edges(page, '.updates-fold > summary > .fold-chevron');
+      const [label] = await edges(page, '.updates-fold > summary > .updates-count', true);
+
+      expect(mark!.left, fold).toBe(box!.left);
+      expect(label!.left, fold).toBeGreaterThanOrEqual(mark!.right);
+      // Hovering the line moves nothing; opening it lists the replies in order under the label, and they end at the column's right edge.
+      const before = await tops();
+
+      await page.locator('.updates-fold > summary').first().hover();
+      expect(await tops(), fold).toEqual(before);
+      await page.locator('.updates-fold > summary').first().click();
+      await page.waitForTimeout(200);
+      expect(await page.locator('.updates-fold').first().evaluate((details: HTMLDetailsElement) => [details.open, getComputedStyle(details.querySelector('.fold-chevron')!).transform]), fold).toEqual([true, 'matrix(0, 1, -1, 0, 0, 0)']);
+      const inside = await edges(page, '.updates-fold[open] .updates-items > li > .body', true);
+
+      expect(inside, fold).toHaveLength(9);
+      expect(new Set(inside.map((one) => one.left)), fold).toEqual(new Set([label!.left]));
+      expect(new Set((await edges(page, '.updates-fold[open] .updates-items > li')).map((one) => one.right)), fold).toEqual(new Set([box!.right]));
+      // Two replies in a group sit 2 px apart, and the group's line 2 px from a progress reply beside it.
+      expect(await page.evaluate(() => {
+        const [first, second] = [...document.querySelectorAll('.updates-fold[open] .updates-items > li')];
+        const last = [...document.querySelectorAll('.timeline > .updates')].at(-1)!;
+
+        return [Math.round(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom) + parseFloat(getComputedStyle(second!).paddingTop), parseFloat(getComputedStyle(last.nextElementSibling!).paddingTop)];
+      }), fold).toEqual([2, 2]);
+      await page.context().close();
+    }
+  });
+
   it('keeps the composer box in a conversation column under 600 px beside a wide list', async () => {
     const page = await open(1040, 900, '?end=permission');
     const [box] = await edges(page, '#composer .composer');
-    const texts = await edges(page, '.reply > .body', true);
+    const texts = await edges(page, '.timeline > .reply > .body', true);
     const cards = await edges(page, '.question-card.qc');
 
     expect(new Set(texts.map((one) => one.left))).toEqual(new Set([box!.left]));
@@ -304,8 +346,8 @@ describe('the conversation column', () => {
   it('keeps text 8 px in on a phone, where cards reach across the scroller between its scrollbar gutters, with no sideways scroll', async () => {
     const page = await open(390, 844, '?end=permission', true);
     const [box] = await edges(page, '#composer .composer');
-    const texts = await edges(page, '.reply > .body', true);
-    const cards = await edges(page, '.question-card.qc, .request');
+    const texts = await edges(page, '.timeline > .reply > .body', true);
+    const cards = await edges(page, '.question-card.qc, .request, .artifact-open');
     // The scroller keeps a scrollbar gutter on both sides, which a phone's overlay scrollbars leave empty and this browser's do not.
     const gutter = await page.evaluate(() => {
       const scroller = document.querySelector<HTMLElement>('.timeline')!.closest<HTMLElement>('.scroll')!;

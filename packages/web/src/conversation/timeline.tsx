@@ -1,7 +1,7 @@
 // The Agent tab: the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or request the session waits on.
 import { Component } from 'preact';
-import type { ComponentChild, VNode } from 'preact';
+import type { ComponentChild, ComponentChildren, VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { handlersContext } from '../shell/handlersContext.js';
 import { CopyButton } from '../shell/copyButton.js';
@@ -21,7 +21,7 @@ import { CardActionsContext, QuestionCard } from './questionCard.js';
 import type { CardActions } from './questionCard.js';
 import { AnswerReference, AnswersBubble, isAnswerMessage } from './answersBubble.js';
 import { ArtifactFileIcon } from '../files/artifactIcon.js';
-import { awaitingReply, inTurn, shownSpans, timeline } from './timelineModel.js';
+import { awaitingReply, inTurn, shownSpans, timeline, updateGroups, type UpdateGroup } from './timelineModel.js';
 import { renderReply } from '../markdown/markdown.js';
 import { placeName, replyPicture } from '../files/localLinks.js';
 import type { ReplyPlace } from '../files/localLinks.js';
@@ -167,6 +167,30 @@ function SessionMessage({ item, open, stamped: shown }: { item: MessageView; ope
             <CopyButton class="copy" label="Copy" name="Copy message to clipboard" onCopy={() => actions.copyText(body)} />
           </div>
         </div>
+      </details>
+    </li>
+  );
+}
+
+/**
+ * A group of progress replies (`updateGroups`): one line, a fold as the others are, saying how many it holds, then the replies under its
+ * label once opened. It is open while any of its replies' names is in `open`, so it stays open as the run grows at either end. It carries
+ * its unread replies' IDs, so seeing its line while it is closed marks them seen (seenMarks.ts).
+ */
+function UpdateGroupRow({ group, open, unread, children }: { group: UpdateGroup; open: ReadonlySet<string>; unread: readonly string[]; children: ComponentChildren }) {
+  const name = group.ids.map((id) => `updates:${id}`).find((one) => open.has(one)) ?? `updates:${group.ids[0]!}`;
+  const opened = open.has(name);
+
+  return (
+    <li class="updates" data-id={`updates:${group.ids[0]!}`} data-unread={unread.length === 0 ? undefined : unread.join(' ')}>
+      <details class="fold updates-fold" data-fold={name} open={opened}>
+        <summary>
+          <span class="codicon codicon-chevron-right fold-chevron" aria-hidden="true"></span>
+          <span class="updates-count">
+            {group.ids.length} {group.earlier ? 'earlier updates' : 'updates'}
+          </span>
+        </summary>
+        <ol class="updates-items">{children}</ol>
       </details>
     </li>
   );
@@ -495,7 +519,10 @@ export interface TimelineData {
   readonly requestValues: ReadonlyMap<string, string>;
   /** The cards' mic (cardDictation.ts); null where the browser has no speech recognition. */
   readonly dictation: CardDictationState | null;
-  /** The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold) and its runs of questions (`questions:`). */
+  /**
+   * The folds open, by name: a reply's rest (`more:`, or `short:` for details too short to fold), its runs of questions (`questions:`), a
+   * message from another session (`from:`) and a group of progress replies (`updates:`).
+   */
   readonly open: ReadonlySet<string>;
   /** Where the replies' pictures are read, the same object while it stays; null before the page has a key or a work item. */
   readonly place: ReplyPlace | null;
@@ -566,7 +593,10 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
 
     return <KeptReply key={item.id} item={item} open={foldsOf(open, item, card.card !== null)} stamped={shown} {...card} foldReplyDetails={foldReplyDetails} latest={isLatest} place={place} />;
   };
-  const rows = entries.flatMap((entry) => {
+  const groups = updateGroups(entries);
+  // A grouped progress reply's row, kept for its group's line, which is drawn at the group's last one.
+  let grouped: VNode[] = [];
+  const rows = entries.flatMap((entry, index) => {
     if (entry.type === 'artifact') {
       return [<ArtifactRow key={`artifact:${entry.artifact.path}`} artifact={entry.artifact} now={now} />];
     }
@@ -598,7 +628,28 @@ function Timeline({ data: state }: { data: TimelineData }): VNode {
         replyRow(entry.item, shown, entry.item.id === latest)
       );
 
-    return divider === null ? [row] : [divider, row];
+    const group = groups.find((one) => index >= one.start && index < one.end);
+
+    if (group === undefined) {
+      return divider === null ? [row] : [divider, row];
+    }
+
+    grouped.push(row);
+
+    // A day's divider stays above the group's line.
+    if (index < group.end - 1) {
+      return divider === null ? [] : [divider];
+    }
+
+    const unread = entries.slice(group.start, group.end).flatMap((one) => (one.type === 'reply' && one.item.unread ? [one.item.id] : []));
+    const line = (
+      <UpdateGroupRow key={`updates:${group.ids[0]!}`} group={group} open={open} unread={unread}>
+        {grouped}
+      </UpdateGroupRow>
+    );
+
+    grouped = [];
+    return divider === null ? [line] : [divider, line];
   });
   const requests = state.session.interactions.filter((one) => one.shape === 'request');
   const terminalPrompt = state.session.interactions.find((one) => one.shape === 'terminal-prompt');
