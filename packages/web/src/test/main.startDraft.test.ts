@@ -158,10 +158,10 @@ describe("a not-started work item's start draft", () => {
     expect(root.querySelector('#composer [data-action="model-picker"]')?.textContent).toContain('Sonnet 9');
     expect(root.querySelector('#note .start-strip')?.textContent).toContain('Fix #1.');
     await click('#composer [data-action="model-picker"]');
-    // The test's page is phone-sized, so the selector opens as a sheet, which a pick leaves open and Done closes.
+    // The test's page is phone-sized, so the selector opens as a sheet, which a pick leaves open and its × closes.
     await click('.mp-sheet .mp-row[data-model="opus-9"]');
     expect(root.querySelector('.mp-sheet')).not.toBeNull();
-    await click('.mp-sheet .dialog-button.primary');
+    await click('.mp-sheet .dialog-close');
     expect(root.querySelector('.mp-sheet')).toBeNull();
     await type('Keep it small.');
     await click('#composer .send');
@@ -191,7 +191,7 @@ describe("a not-started work item's start draft", () => {
     await click('.mp-sheet [data-action="permission-menu"]');
     expect([...root.querySelectorAll('.mp-sheet [data-action="permission-mode"]')].map((one) => [one.textContent, one.getAttribute('aria-checked')])).toEqual([['Accept edits', 'false'], ['Auto', 'true'], ['Bypass permissions', 'false']]);
     await click('.mp-sheet [data-action="permission-mode"][data-mode="bypassPermissions"]');
-    await click('.mp-sheet .dialog-button.primary');
+    await click('.mp-sheet .dialog-close');
     await click('#note [data-action="start-playbook"]');
     await click('.start-choice-menu [data-value="dev:fix"]');
     expect(root.querySelector('#composer [data-action="model-picker"] .mp-bypass')).not.toBeNull();
@@ -240,7 +240,7 @@ describe("a not-started work item's start draft", () => {
     expect(root.querySelector('.mp-sheet [data-action="model-reset"]')).toBeNull();
     expect(root.querySelector('.mp-sheet .mp-level[data-level="mode"]')).toBeNull();
     await click('.mp-sheet .mp-dots[aria-label="Effort"] [data-value="low"]');
-    await click('.mp-sheet .dialog-button.primary');
+    await click('.mp-sheet .dialog-close');
     await enter();
     expect(starts()).toEqual([{ pageKey: 'pk', scopeGen: 3, opId: expect.any(String), workItemId: 1, id: 'start', model: { effort: 'low' } }]);
     page.close();

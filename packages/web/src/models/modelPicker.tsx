@@ -207,7 +207,7 @@ export function ModelPicker(props: ModelPickerProps) {
       face={<Closed props={props} />}
       // The composer's chip is plain text, as a chat app's model name is: no chevron.
       chevron={variant !== 'chip'}
-      sheet={{ title: label, class: 'mp-sheet', buttons: (close) => <button type="button" class="dialog-button primary" onClick={close}>Done</button> }}
+      sheet={{ title: label, class: 'mp-sheet' }}
     >
       {(_close, inSheet) =>
         inSheet ? (
@@ -305,7 +305,7 @@ function swallowClick(): void {
 /**
  * The list: a rail with a button per harness, then the shown harness's name, its shown models and Effort, and a bar under both with Speed at
  * its left and the permission mode's button at its right, which opens the modes in a flyout above it. A rail press only shows a harness, with
- * the choice it would run with; the first pick there makes it the choice's. No pick closes the list: Escape, a press outside or Done does,
+ * the choice it would run with; the first pick there makes it the choice's. No pick closes the list: Escape, a press outside or a phone sheet's × does,
  * which neither applies nor discards the choice (operator decision 2026-12-18).
  */
 function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inSheet?: boolean }) {

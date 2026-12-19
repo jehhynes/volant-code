@@ -312,7 +312,7 @@ describe('ModelPicker', () => {
     expect(field()).toBe('GPT 6.2');
   });
 
-  it('opens as a sheet on a phone, which Done closes and a pick leaves open', () => {
+  it('opens as a sheet on a phone with no Done, which its × closes and a pick leaves open', () => {
     vi.stubGlobal('screen', { width: 390, height: 844 });
     window.innerWidth = 390;
     show();
@@ -328,7 +328,8 @@ describe('ModelPicker', () => {
     act(() => void document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
     expect(changes).toEqual([{ harness: 'claude', model: { follow: 'sonnet' } }]);
     changes.length = 0;
-    click([...host.querySelectorAll<HTMLElement>('.mp-sheet button')].find((one) => one.textContent === 'Done')!);
+    expect([...host.querySelectorAll('.mp-sheet button')].some((one) => one.textContent === 'Done')).toBe(false);
+    click('.mp-sheet .dialog-close');
     expect(host.querySelector('.mp-sheet')).toBeNull();
     open();
     click('.mp-row[data-model="claude-opus-5-5"]');

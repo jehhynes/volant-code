@@ -352,8 +352,8 @@ describe('a page that reaches two environments', () => {
       await click('#composer [data-action="model-picker"]');
       await click('.mp-rail [data-harness="codex"]');
       await click('.mp-row[data-model="gpt-9"]');
-      // The pick leaves the list open; Done closes it.
-      await click('.mp-sheet .dialog-button.primary');
+      // The pick leaves the list open; its × closes it.
+      await click('.mp-sheet .dialog-close');
       await click('#composer [data-action="start-environment"]');
       await click('.start-choice-menu [data-value="env-b"]');
       await vi.waitFor(() => expect(posts.some((one) => one.url === `${LAPTOP}/v1/conversation/harnesses`)).toBe(true));
