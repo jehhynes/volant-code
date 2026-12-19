@@ -95,6 +95,7 @@ export function sessionContract(sessionId: string, report: string, reports: read
       : `\n\nStart and message other sessions with these commands:
 Run \`${session} <command> ${sessionId} <arguments>\`, where \`<command> <arguments>\` is one of:
 - \`start [--name <text>] [--harness <id>] [--model <id>] [--folder <path> | --worktree] --text <text or @file>\`: start a session in this work item with that message, in your harness and folder unless named; --name gives it a short name the operator sees, such as its role; prints its ID and returns. Its reply arrives later as a message from it.
+- \`new --title <text> [--harness <id>] [--model <id>] [--folder <path>] --text <text or @file>\`: only when the operator asks for a new work item, start one in your project under that short title, with a session that gets that message, in your harness and folder unless named; prints its session's ID and returns. Its replies stay in that work item.
 - \`send <id> --text <text or @file>\`: send a message to your child session, or to any session \`list\` shows, as \`<machine>:<id>\` on a paired environment; to answer a session's message, send it a message.
 - \`list [--environment <machine>]\`: list the other live sessions on this environment, and your child sessions; with \`--environment\`, your project's sessions on that paired environment.
 - \`stop <id>\`: stop your child session; it sends you no result, and a later send resumes it.

@@ -52,6 +52,7 @@ describe('the report allow rule', () => {
       `${SESSION_COMMAND} list ${SESSION}`,
       `${SESSION_COMMAND} start ${SESSION} --harness codex --worktree --text "Review the diff on main."`,
       `${SESSION_COMMAND} start ${SESSION} --text "@C:/work/msg.md"`,
+      `${SESSION_COMMAND} new ${SESSION} --harness codex --folder "C:/work/my repo" --text "Port the importer."`,
       `${SESSION_COMMAND} send ${SESSION} c1 --text "Check the tests too."`,
       `${SESSION_COMMAND} stop ${SESSION} c1`,
     ]) {

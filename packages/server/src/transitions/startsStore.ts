@@ -30,6 +30,7 @@ import { pathKeyOn } from '../db/work.js';
 import type { WorkQueries } from '../db/work.js';
 import { CHILD_REPORTS, childStart } from '@volant/domain/transitions/sessionCommands';
 import type { ChildStartEvent } from '@volant/domain/transitions/sessionCommands';
+import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCommands';
 import type { Applied } from '@volant/domain/transitions/domain';
 import type { SessionFact } from '@volant/domain/transitions/sessionHistory';
 
@@ -368,6 +369,35 @@ export function startSession(store: StartStore, context: StartContext, item: Wor
   return id;
 }
 
+/**
+ * Why a session's command may not start a session in `folder`; null when it is one of the work item's own: a linked worktree whose folder
+ * exists, or a folder one of its sessions runs in.
+ */
+export function foreignFolder(store: Pick<StartStore, 'work'>, context: Pick<StartContext, 'isFolder'>, item: Pick<WorkItem, 'ticketId'>, sessions: readonly Pick<Session, 'cwd'>[], folder: string): string | null {
+  const key = pathKeyOn();
+  const own = [...store.work.worktreesFor(item.ticketId).map((worktree) => worktree.path).filter((path) => context.isFolder(path)), ...sessions.map((one) => one.cwd)];
+
+  return own.some((path) => key(path) === key(folder)) ? null : `${folder} is not one of this work item's folders: give a linked worktree or a folder one of its sessions runs in.`;
+}
+
+/**
+ * Where `session new` from session `by` makes its work item: its own work item's project, in `folder`, one of that work item's folders, and
+ * `harness` Ready; or why not, as `session start` refuses a child.
+ */
+export function sessionNewPlace(store: Pick<StartStore, 'work' | 'sessions'>, context: Pick<StartContext, 'isFolder'> & Pick<ChildStartContext, 'harnessRefusal'>, by: string, folder: string, harness: Harness): { project: string } | { refused: string } {
+  const caller = store.sessions.session(by);
+  const item = caller === null ? null : store.work.workItem(caller.workItemId);
+
+  if (caller === null || item === null) {
+    return { refused: `Unknown session ${by}.` };
+  }
+
+  const sessions = store.sessions.sessionsFor(item.id);
+  const refused = callerRefusal(caller, sessions, 'new') ?? itemRefusal(item) ?? foreignFolder(store, context, item, sessions, folder) ?? context.harnessRefusal(harness, 'continue');
+
+  return refused === null ? { project: store.work.ticket(item.ticketId)!.project } : { refused };
+}
+
 /** What `session start` reads besides `StartContext`: whether the harness takes a start that continues work now, and History's facts. */
 export interface ChildStartContext extends StartContext {
   harnessRefusal(harness: Harness, kind: 'continue'): string | null;
@@ -391,11 +421,10 @@ export function applyChildStart(store: StartStore, context: ChildStartContext, e
 
   const { now, settings } = context;
   const { folder } = outcome.changes;
-  const key = pathKeyOn();
-  const own = [...store.work.worktreesFor(item!.ticketId).map((worktree) => worktree.path).filter((path) => context.isFolder(path)), ...sessions.map((one) => one.cwd)];
+  const foreign = event.worktree === true ? null : foreignFolder(store, context, item!, sessions, folder);
 
-  if (event.worktree !== true && !own.some((path) => key(path) === key(folder))) {
-    return { refused: `${folder} is not one of this work item's folders: give a linked worktree or a folder one of its sessions runs in.` };
+  if (foreign !== null) {
+    return { refused: foreign };
   }
 
   const harness = event.harness;

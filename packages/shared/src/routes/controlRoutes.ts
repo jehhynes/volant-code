@@ -189,6 +189,24 @@ export const CHILD_START: ControlRoute<SessionCaller & ChildStart, { id: string 
   access: token,
 };
 
+/** What `session new` asks for: the first message, and any title, harness, model, effort, speed and folder named; the caller's or Settings' otherwise. */
+export type NewItemStart = { text: string; title?: string; harness?: string; model?: string; effort?: string; speed?: string; folder?: string };
+
+/** `server.js session new`: makes a work item in the caller's project, starts its session and answers the session's ID; 409 with why not. */
+export const NEW_ITEM_START: ControlRoute<SessionCaller & NewItemStart, { id: string }, 'POST'> = {
+  method: 'POST',
+  path: '/session/new',
+  input: sessionCommand('Expected {sessionId, text}, with any title, harness, model, effort, speed and folder as text.', (body) => {
+    const named = ['title', 'harness', 'model', 'effort', 'speed', 'folder'].filter((key) => body[key] !== undefined);
+
+    return typeof body['text'] !== 'string' || body['text'].trim() === '' || named.some((key) => typeof body[key] !== 'string' || body[key] === '')
+      ? null
+      : { text: body['text'], ...Object.fromEntries(named.map((key) => [key, body[key] as string])) };
+  }),
+  response: objectOf<{ id: string }>({ id: stringSchema }),
+  access: token,
+};
+
 /** What `session send` sends: the session it goes to, by its ID or short ID, or `<machine>:<id>` on a paired environment, and the message. */
 export type SessionSend = { target: string; text: string } & AnswerBy;
 

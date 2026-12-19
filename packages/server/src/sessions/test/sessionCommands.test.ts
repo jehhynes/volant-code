@@ -178,6 +178,48 @@ describe('SessionCommands.start', () => {
   });
 });
 
+describe('SessionCommands.newItem', () => {
+  it("makes a work item through the flow with the message, under a line naming the caller and its work item, records it in both work items' History, notes it and opens no result", async () => {
+    const { store, commands, caller, sent, notes, opened } = commanding();
+
+    expect(await commands.newItem({ ...caller('s1'), text: 'Port the importer.\nvsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', title: 'Port vsc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', harness: 'codex', model: 'gpt-5.5', effort: 'high' })).toEqual({ id: 'c3' });
+
+    const [made, ...rest] = sent as [Extract<FlowEvent, { type: 'new-session' }>, ...FlowEvent[]];
+
+    expect(made).toMatchObject({ type: 'new-session', by: 's1', repoRoot: store.sessions.session('s1')!.cwd, harness: 'codex', model: { id: 'gpt-5.5' }, effort: 'high', title: 'Port vsc_[redacted]', prompt: 'Port the importer.\nvsc_[redacted]' });
+    expect(made.attachPrompt!(1)).toBe('[from Claude session s1 · Fix the login bug]\nPort the importer.\nvsc_[redacted]');
+    expect(rest).toEqual([
+      { type: 'session-messaged', sessionId: 's1', sent: true, other: 'Codex session c3', title: 'Fix the login bug' },
+      { type: 'session-messaged', sessionId: 'c3', sent: false, other: 'Claude session s1', title: 'Fix the login bug' },
+    ]);
+    expect(notes).toEqual([['s1', 'Started a Codex session, c3, in a new work item · Fix the login bug: Port the importer.']]);
+    expect(opened).toEqual([]);
+  });
+
+  it("answers the caller's harness and folder by default, the flow's refusal, and a work item made whose session did not start", async () => {
+    const { store, make, caller } = commanding();
+    const sent: FlowEvent[] = [];
+    const answer = { made: { workItemId: 2 } as { workItemId: number; sessionId?: string } | undefined, refused: null as string | null };
+    const commands = make({ send: (event) => (sent.push(event), { actions: [], refused: answer.refused, ...(answer.made === undefined ? {} : { made: answer.made }) }) });
+
+    store.work.updateWorkItem(2, { status: 'failed', error: 'No model is set for Codex.' });
+    expect(await commands.newItem({ ...caller('s1'), text: 'Go.' })).toEqual({ refused: 'Made the work item "Review the plan", but its session did not start: No model is set for Codex.' });
+    expect(sent).toEqual([expect.objectContaining({ type: 'new-session', by: 's1', harness: 'claude', repoRoot: store.sessions.session('s1')!.cwd, prompt: 'Go.' })]);
+
+    answer.refused = 'D:/elsewhere is not one of this work item\'s folders: give a linked worktree or a folder one of its sessions runs in.';
+    answer.made = undefined;
+    expect(await commands.newItem({ ...caller('s1'), text: 'Go.', folder: 'D:/elsewhere' })).toEqual({ refused: answer.refused });
+  });
+
+  it('refuses a child caller and an unknown session, sending nothing', async () => {
+    const { commands, caller, sent } = commanding();
+
+    expect(await commands.newItem({ ...caller('c1'), text: 'Go.' })).toEqual({ refused: CHILD_COMMANDS });
+    expect(await commands.newItem({ ...caller('s9'), text: 'Go.' })).toEqual({ refused: 'Volant Code has no session s9. Use the session ID in your instructions.' });
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('SessionCommands.start --worktree', () => {
   it("starts the child in the worktree git added from the caller's folder, and refuses with git's line when git fails", async () => {
     const { store, commands, caller, sent, notes } = commanding();

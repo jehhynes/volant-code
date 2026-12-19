@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Session } from '@volant/domain/model';
 import { CHILD_COMMANDS, CHILD_START_STATUS, NOT_CURRENT } from '@volant/domain/transitions/sessionCommands';
 import type { ChildStartEvent } from '@volant/domain/transitions/sessionCommands';
+import type { NewSessionEvent } from '@volant/domain/transitions/adhoc';
 import { itemHarness, queueWaits, usedSlots } from '../../../../domain/src/transitions/starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
 import { currentSpans } from '../../conversation/conversation.js';
@@ -260,5 +261,120 @@ describe('session start', () => {
     h.store.sessions.insertSession({ ...row, id: 's9', startedAt: h.now });
     expect(h.send(start(parent)).refused).toBe(NOT_CURRENT);
     expect(h.send(start('s9', { folder: h.store.sessions.session(parent)!.cwd })).refused).toBeNull();
+  });
+});
+
+describe('session new', () => {
+  const made = (h: Rig, by: string, more: Partial<NewSessionEvent> = {}) =>
+    h.send({ type: 'new-session', by, repoRoot: h.store.sessions.session(by)!.cwd, harness: 'codex', prompt: 'Port the importer.', attachPrompt: () => '[from Claude session s1 · Issue 1]\nPort the importer.', ...more });
+
+  it("makes a running session work item in the caller's project and folder, titled from the message, whose current task session gets the message under the sender's line", () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+    const result = made(h, parent);
+
+    expect(result.refused).toBeNull();
+    expect(result.made).toEqual({ workItemId: 2, sessionId: 's2' });
+    expect(result.actions).toEqual([expect.objectContaining({ type: 'start-session', sessionId: 's2', workItemId: 2, kind: 'task', harness: 'codex', cwd: h.store.sessions.session(parent)!.cwd, prompt: '[from Claude session s1 · Issue 1]\nPort the importer.' })]);
+    expect(h.store.sessions.session('s2')).toMatchObject({ kind: 'task', parentId: null });
+    expect(h.item(2)).toMatchObject({ status: 'running', playbook: null });
+    const ticket = h.store.work.ticket(h.item(2).ticketId)!;
+    expect(ticket).toMatchObject({ source: 'adhoc', title: 'Port the importer', project: h.store.work.ticket(h.item(1).ticketId)!.project });
+    // The caller's work item is untouched.
+    expect(h.store.sessions.sessionsFor(1).map((one) => one.id)).toEqual([parent]);
+    expect(h.status(1)).toBe('running');
+
+    // The session made it, and both work items' History record the message, as SessionCommands.newItem sends them; the page's New session stays the operator's.
+    h.send({ type: 'session-messaged', sessionId: parent, sent: true, other: 'Codex session s2', title: 'Port the importer' });
+    h.send({ type: 'session-messaged', sessionId: 's2', sent: false, other: 'Claude session s1', title: 'Issue 1' });
+    h.send({ type: 'new-session', repoRoot: 'D:/scratch', prompt: 'Tidy up.' });
+    const log = (ticketId: number) => h.store.ticketHistory(ticketId)!.events.filter((event) => event.type === 'new-session' || event.type === 'session-messaged').map((event) => [event.type, event.actor, event.fact]);
+
+    expect(log(ticket.id)).toEqual([
+      ['new-session', 'session', { type: 'session-opened' }],
+      ['session-messaged', 'session', { type: 'message-got', other: 'Claude session s1', title: 'Issue 1' }],
+    ]);
+    expect(log(h.item(1).ticketId)).toEqual([['session-messaged', 'session', expect.objectContaining({ other: 'Codex session s2', title: 'Port the importer' })]]);
+    expect(log(h.item(3).ticketId)).toEqual([['new-session', 'operator', { type: 'session-opened' }]]);
+  });
+
+  it("titles it with the title given, on one line and cut at 72 characters, which the harness's own title does not replace and a name given in the harness does", () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+    const title = () => h.store.work.ticket(h.item(2).ticketId)!.title;
+
+    made(h, parent, { title: '  Port the\n importer  ' });
+    expect(title()).toBe('Port the importer');
+    expect(h.item(2).titleOrigin).toBe('session');
+
+    h.send({ type: 'conversation-title', workItemId: 2, sessionId: 's2', text: 'Importer port plan', origin: 'harness-auto' });
+    expect(title()).toBe('Port the importer');
+    h.send({ type: 'conversation-title', workItemId: 2, sessionId: 's2', text: 'Importer v2', origin: 'harness-manual' });
+    expect(title()).toBe('Importer v2');
+
+    made(h, parent, { title: `${'word '.repeat(20)}end` });
+    expect(h.store.work.ticket(h.item(3).ticketId)!.title).toBe('word '.repeat(14).trim());
+    // A blank title falls back to the message's.
+    made(h, parent, { title: ' ' });
+    expect(h.store.work.ticket(h.item(4).ticketId)!.title).toBe('Port the importer');
+    expect(h.item(4).titleOrigin).toBe('generated');
+
+    // A title given that reads as New session's placeholder stays through the operator's next message and the harness's title.
+    made(h, parent, { title: 'New session' });
+    h.send({ type: 'conversation-title', workItemId: 5, text: 'Check the importer logs.' });
+    h.send({ type: 'conversation-title', workItemId: 5, sessionId: 's5', text: 'Importer logs', origin: 'harness-auto' });
+    expect([h.store.work.ticket(h.item(5).ticketId)!.title, h.item(5).titleOrigin]).toEqual(['New session', 'session']);
+  });
+
+  it("makes it in the caller's own project, whichever project Settings lists first, and in a linked worktree of the caller's work item when named", () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+    const ticketId = h.item(1).ticketId;
+
+    h.store.work.updateTicket(ticketId, { project: 'widgets' });
+    h.store.work.linkWorktree({ ticketId, path: 'D:/git/widgets-wt/1-fix', branch: '1-fix', linkedBy: 'report', linkedAt: h.now });
+    const result = made(h, parent, { repoRoot: 'D:/git/widgets-wt/1-fix' });
+
+    expect(result.actions).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 2, cwd: 'D:/git/widgets-wt/1-fix' })]);
+    expect(h.store.work.ticket(h.item(2).ticketId)).toMatchObject({ project: 'widgets', repoRoot: 'D:/git/widgets-wt/1-fix' });
+  });
+
+  it('keeps the work item it made, failed with why, when its session cannot start, and answers no session', () => {
+    const h = new Rig();
+    const [triage] = h.poll(issue('1'));
+    const parent = h.started(h.triaged(triage, 'support:defect')[0]);
+
+    (h.settings as { harnesses: Record<string, Record<string, unknown>> }).harnesses = { ...h.settings.harnesses, codex: { ...h.settings.harnesses['codex'], model: '' } };
+    const result = made(h, parent);
+
+    expect(result).toMatchObject({ refused: null, made: { workItemId: 2 }, actions: [] });
+    expect(result.made).not.toHaveProperty('sessionId');
+    expect(h.item(2)).toMatchObject({ status: 'failed', error: expect.stringMatching(/^No model is chosen/) });
+  });
+
+  it("refuses, making nothing, a child caller, a replaced session, a work item that is done, triaging, queued or setting up, a harness that is not Ready, and a folder not the caller's work item's", () => {
+    const { h, parent } = withChild();
+    const items = () => h.store.work.workItems(100).length;
+    const before = items();
+
+    expect(made(h, 'c1').refused).toBe(CHILD_COMMANDS);
+    h.unready.set('codex', 'Codex is signed out.');
+    expect(made(h, parent).refused).toBe('Codex is signed out.');
+    h.unready.clear();
+    expect(made(h, parent, { repoRoot: 'D:/elsewhere' }).refused).toBe("D:/elsewhere is not one of this work item's folders: give a linked worktree or a folder one of its sessions runs in.");
+
+    for (const status of ['done', 'triaging', 'queued', 'setup'] as const) {
+      h.store.work.updateWorkItem(1, { status });
+      expect(made(h, parent).refused).toBe(CHILD_START_STATUS);
+    }
+
+    h.store.work.updateWorkItem(1, { status: 'running' });
+    const { currentAt: _currentAt, currents: _currents, ...row } = h.store.sessions.session(parent)!;
+    h.store.sessions.insertSession({ ...row, id: 's9', startedAt: h.now });
+    expect(made(h, parent).refused).toBe(NOT_CURRENT);
+    expect(items()).toBe(before);
   });
 });

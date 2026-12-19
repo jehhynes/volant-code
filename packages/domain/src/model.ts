@@ -89,7 +89,7 @@ export interface WorkItem {
   /** The effort and speed chosen with `model`, its pending choice until a session takes it; null for the inherited ones. */
   effort?: string | null;
   speed?: string | null;
-  titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | null;
+  titleOrigin?: 'harness-manual' | 'harness-auto' | 'generated' | 'session' | null;
   lastHarnessName?: string | null;
   /** The operator's name for the work item, shown in place of its ticket's title (`shownTitle`); null or absent shows the ticket's title. */
   name?: string | null;

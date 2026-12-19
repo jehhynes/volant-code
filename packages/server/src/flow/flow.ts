@@ -1,7 +1,7 @@
 import type { AssignmentEvent, WorktreeFoundEvent } from '@volant/domain/transitions/assignment';
 import { applyPick, applyPoll, applyRetriagePool, applyWorktreeFound } from '../transitions/assignmentStore.js';
 import type { StartKind } from '@volant/domain/harnesses/detection';
-import { applyChildStart, permissionStartRefusal, scheduleStarts, startSession } from '../transitions/startsStore.js';
+import { applyChildStart, permissionStartRefusal, scheduleStarts, sessionNewPlace, startSession } from '../transitions/startsStore.js';
 import type { StartSession, StartEvent } from '@volant/domain/transitions/sessionStart';
 import type { StartConfig } from '../transitions/startsStore.js';
 import { SETUP_AT_LIMIT } from '@volant/domain/transitions/limit';
@@ -324,11 +324,20 @@ class Flow {
         return applyWorktreeFound(store.work, event, now);
       case 'new-session': {
         const harness = event.harness ?? context.settings.models.default.harness;
-        this.applied(applyNewSession(store, event, event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? permissionStartRefusal(writes, harness, event.permissionMode), now));
+        // A session's `session new` makes its work item in its own work item's project and folders, in a Ready harness.
+        const place = event.by === undefined ? null : sessionNewPlace(store, { ...writes, harnessRefusal: (one, kind) => context.harnessRefusal(one, kind) }, event.by, event.repoRoot, harness);
+
+        if (place !== null && 'refused' in place) {
+          throw new Refusal(place.refused);
+        }
+
+        this.applied(applyNewSession(store, event, place?.project ?? event.project ?? soleProject(context.settings.projects) ?? '', context.harnessRefusal(harness) ?? permissionStartRefusal(writes, harness, event.permissionMode), now));
         const item = this.made!.workItemId;
 
         if (event.attachPrompt !== undefined) store.work.updateWorkItem(item, { taskPrompt: event.attachPrompt(item) });
-        startSession(store, writes, store.work.workItem(item)!);
+        const sessionId = startSession(store, writes, store.work.workItem(item)!);
+
+        if (sessionId !== null) this.made = { workItemId: item, sessionId };
         return;
       }
       case 'item-session':

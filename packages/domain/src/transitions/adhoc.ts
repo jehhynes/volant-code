@@ -14,9 +14,10 @@ export const NEW_SESSION_TITLE = 'New session';
 /**
  * A standalone session, empty or with `prompt` as its first message. `mode`: the mode of its next work session, for a harness whose modes switch
  * (`workItems.mode`). `effort`, `speed`: the model's, null or absent for the inherited ones. `project`: the project the work item is made in, the
- * page's; left out, the first project settings name.
+ * page's; left out, the first project settings name. `by`: the session whose `session new` made it, in its own work item's project and folders;
+ * the operator's otherwise. `title`: the title that session gave it, which the harness's own title does not replace.
  */
-export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string };
+export type NewSessionEvent = { type: 'new-session'; project?: string; repoRoot: string; harness?: Harness; model?: ModelRef | null; effort?: string | null; speed?: string | null; prompt?: string; mode?: SessionMode; permissionMode?: string; by?: string; title?: string };
 /** A title for a standalone session's conversation: its harness's, as `origin` says, from session `sessionId`, or its first message's when absent. */
 export type ConversationTitleEvent = { type: 'conversation-title'; workItemId: number; text: string; origin?: 'harness-manual' | 'harness-auto'; sessionId?: string };
 
@@ -25,6 +26,16 @@ export function summarizeMessage(message: string): string {
   const plain = message.replace(/^(?:\[voice\]\s*)+/i, '').replace(/\s+/g, ' ').trim();
   const sentence = plain.split(/(?<=[.!?])\s/, 1)[0] ?? '';
   const subject = sentence.replace(/^(?:please\s+|i(?:'d| would) like (?:you )?to\s+|can you\s+|could you\s+)/i, '').replace(/[.!]+$/, '').trim();
+  return shortened(subject);
+}
+
+/** A title a session gives the work item its `session new` makes: one line, cut as a message's title is. */
+export function givenTitle(title: string): string {
+  return shortened(title.replace(/\s+/g, ' ').trim());
+}
+
+/** `subject` cut to 72 characters, at a word's end when it has one. */
+function shortened(subject: string): string {
   if (subject.length <= 72) return subject;
   const short = subject.slice(0, 73).replace(/\s+\S*$/, '').trim();
   return short === '' ? subject.slice(0, 72) : short.slice(0, 72);
@@ -121,10 +132,11 @@ export function newSession({ key, project, harnessRefusal }: AdhocRecords, event
   }
 
   const message = event.prompt?.trim() ?? '';
-  const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
+  const given = event.title === undefined ? '' : givenTitle(event.title);
+  const title = given !== '' ? given : message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
   const insert = adhocInsert(key, { project, prompt: message === '' ? null : message, title, repoRoot: event.repoRoot, harness: event.harness }, now);
 
-  return { changes: { insert, set: { ...modelSet(event), ...(event.permissionMode === undefined ? {} : { startChoice: { permission: { harness: event.harness!, mode: event.permissionMode } } }), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
+  return { changes: { insert, set: { ...modelSet(event), ...(event.permissionMode === undefined ? {} : { startChoice: { permission: { harness: event.harness!, mode: event.permissionMode } } }), ...(given !== '' ? { titleOrigin: 'session' as const } : title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) } } };
 }
 
 export interface TitleRecords {
@@ -155,7 +167,8 @@ export function conversationTitle({ item, ticket, sessionName, session }: TitleR
   const { origin } = event;
   const title = origin === undefined ? summarizeMessage(event.text) : event.text.trim();
   if (title === '' || (title === item.lastHarnessName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return null;
-  if (origin === 'harness-auto' && item.titleOrigin === 'harness-manual') return null;
-  if (origin === undefined && item.titleOrigin?.startsWith('harness')) return null;
+  // A name given in the harness, or by the session that made the work item, outlasts the harness's own title.
+  if (origin === 'harness-auto' && (item.titleOrigin === 'harness-manual' || item.titleOrigin === 'session')) return null;
+  if (origin === undefined && (item.titleOrigin?.startsWith('harness') || item.titleOrigin === 'session')) return null;
   return { ticket: { id: ticket.id, title }, workItem: { id: item.id, patch: { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastHarnessName: title }) } } };
 }

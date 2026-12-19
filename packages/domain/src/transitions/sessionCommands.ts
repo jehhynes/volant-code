@@ -2,7 +2,7 @@ import type { Harness, Session, WorkItem, WorkItemStatus } from '../model.js';
 import type { Outcome } from './domain.js';
 
 /** A session command an agent runs through `server.js session <verb>`. */
-export type SessionVerb = 'start' | 'send' | 'stop' | 'list';
+export type SessionVerb = 'start' | 'new' | 'send' | 'stop' | 'list';
 
 export const CHILD_COMMANDS = 'A child session runs no session commands; only its reply reaches its parent.';
 
@@ -39,14 +39,14 @@ export type SessionMessagedEvent = { type: 'session-messaged'; sessionId: string
 
 /**
  * Why `caller` may not run `verb`; null when it may. A child session runs none. A session another one replaced as its work item's current
- * session keeps `stop` on its own children and `list`, and loses `start` and `send`.
+ * session keeps `stop` on its own children and `list`, and loses `start`, `new` and `send`.
  */
 export function callerRefusal(caller: Pick<Session, 'id' | 'kind'>, sessions: readonly Pick<Session, 'id'>[], verb: SessionVerb): string | null {
   if (caller.kind === 'child') {
     return CHILD_COMMANDS;
   }
 
-  if ((verb === 'start' || verb === 'send') && sessions.at(-1)?.id !== caller.id) {
+  if (verb !== 'stop' && verb !== 'list' && sessions.at(-1)?.id !== caller.id) {
     return NOT_CURRENT;
   }
 

@@ -5,8 +5,8 @@ import { callerRefusal, itemRefusal } from '@volant/domain/transitions/sessionCo
 import { redactCredentials } from '@volant/domain/reports/credential';
 import { otherLine, parentLine, VOLANT_LINE } from '@volant/domain/conversation/sender';
 import type { SessionVerb } from '@volant/domain/transitions/sessionCommands';
-import { CHILD_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
-import type { AnswerBy, ChildStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
+import { CHILD_START, NEW_ITEM_START, SESSION_LIST, SESSION_SEND, SESSION_STOP } from '@volant/shared/routes/controlRoutes';
+import type { AnswerBy, ChildStart, NewItemStart, SendOutcome, SessionCaller, SessionList, SessionSend, SessionStop } from '@volant/shared/routes/controlRoutes';
 import type { LinkSessionLine, LinkSessionMessageAnswer, LinkSessionMessageInput } from '@volant/shared/routes/linkRoutes';
 import type { MessageSender } from '@volant/domain/conversation/conversation';
 import { MAX_MESSAGE_CHARS } from '@volant/shared/routes/route';
@@ -193,6 +193,56 @@ export class SessionCommands {
 
     this.deps.opened(id, caller.id, null);
     this.deps.note(caller.id, `Started a ${label} session, ${id}: ${gist(text)}`);
+
+    return { id };
+  }
+
+  /**
+   * Makes a work item in the caller's project, as New session does, under the title given or else one from the message, and starts its session with the caller's message, in the harness named or
+   * the caller's own and the folder named or the caller's own; answers the session's ID. The message starts with the line that names the caller
+   * and its work item, and both work items' History record it. The new work item is no child: its session's replies stay in it.
+   */
+  async newItem(input: SessionCaller & NewItemStart): Promise<{ id: string } | { refused: string }> {
+    const refused = await this.#refused(input, 'new');
+
+    if (refused !== null) {
+      return { refused };
+    }
+
+    const caller = this.deps.sessions.session(input.sessionId)!;
+    const text = redactCredentials(input.text);
+    const from = otherLine(this.deps.harnessLabel(caller.harness), caller.id, this.#title(caller));
+    const result = this.deps.send({
+      type: 'new-session',
+      by: caller.id,
+      repoRoot: input.folder ?? caller.cwd,
+      ...(input.title === undefined ? {} : { title: redactCredentials(input.title) }),
+      harness: input.harness ?? caller.harness,
+      ...(input.model === undefined ? {} : { model: { id: input.model } }),
+      ...(input.effort === undefined ? {} : { effort: input.effort }),
+      ...(input.speed === undefined ? {} : { speed: input.speed }),
+      // A title from the message leaves out the line naming the sender, which the session gets.
+      prompt: text,
+      attachPrompt: () => `${from}\n${text}`,
+    });
+
+    if (result.refused !== null || result.made === undefined) {
+      return { refused: result.refused ?? 'The work item was not made.' };
+    }
+
+    const item = this.deps.work.workItem(result.made.workItemId)!;
+    const title = shownTitle(item, this.deps.work.ticket(item.ticketId)!);
+    const id = result.made.sessionId;
+
+    if (id === undefined) {
+      return { refused: `Made the work item "${title}", but its session did not start: ${item.error ?? 'no session started.'}` };
+    }
+
+    const label = this.deps.harnessLabel(input.harness ?? caller.harness);
+
+    this.deps.send({ type: 'session-messaged', sessionId: caller.id, sent: true, other: `${label} session ${id}`, title });
+    this.deps.send({ type: 'session-messaged', sessionId: id, sent: false, other: `${this.deps.harnessLabel(caller.harness)} session ${caller.id}`, title: this.#title(caller) });
+    this.deps.note(caller.id, `Started a ${label} session, ${id}, in a new work item · ${title}: ${gist(text)}`);
 
     return { id };
   }
@@ -638,12 +688,13 @@ function replyOf<O>(outcome: O | { refused: string }): RouteReply<O> {
 }
 
 /** The session commands' control routes, each tracked as activity, so a restart onto a new build waits for it. */
-export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start' | 'send' | 'stop'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
+export function sessionCommandRoutes(commands: Pick<SessionCommands, 'list' | 'start' | 'newItem' | 'send' | 'stop'>, activity: Pick<Activity, 'run'>): RouteHandler[] {
   return [
     handleRoute(SESSION_STOP, async (input) => replyOf(await activity.run(COMMANDING, () => commands.stop(input)))),
     handleRoute(SESSION_SEND, async (input) => replyOf(await activity.run(COMMANDING, () => commands.send(input)))),
     handleRoute(SESSION_LIST, async (caller) => replyOf(await activity.run(COMMANDING, () => commands.list(caller)))),
     handleRoute(CHILD_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.start(input)))),
+    handleRoute(NEW_ITEM_START, async (input) => replyOf(await activity.run(COMMANDING, () => commands.newItem(input)))),
   ];
 }
 

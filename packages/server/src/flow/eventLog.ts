@@ -25,7 +25,14 @@ export function alwaysLogged(event: FlowEvent): boolean {
   return ALWAYS_LOGGED.has(event.type) || (event.type === 'stop-succeeded' && event.resuming === true) || (event.type === 'mode-switch' && (event.step.step === 'done' || event.step.step === 'failed'));
 }
 
-function actorOf(type: FlowEvent['type']): Actor {
+function actorOf(event: FlowEvent): Actor {
+  const { type } = event;
+
+  // A session's `session new` makes a work item as the operator's New session does.
+  if (type === 'new-session' && event.by !== undefined) {
+    return 'session';
+  }
+
   if (OPERATOR_EVENTS.has(type)) {
     return 'operator';
   }
@@ -229,7 +236,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
 
 /** The event as the activity log records it. */
 export function eventRecord(store: Store, event: FlowEvent, at: number): EventRecord {
-  return { at, type: event.type, actor: actorOf(event.type), ...subjectOf(store, event), triageId: 'triageId' in event ? event.triageId : null };
+  return { at, type: event.type, actor: actorOf(event), ...subjectOf(store, event), triageId: 'triageId' in event ? event.triageId : null };
 }
 
 /** Logs an event the server refused before the flow saw it, such as a worktree report naming no git worktree. */

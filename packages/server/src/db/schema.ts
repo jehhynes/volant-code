@@ -475,6 +475,9 @@ export const MIGRATIONS: readonly string[] = [
                 WHERE o.workItemId = s.workItemId AND o.id <> s.id AND o.kind <> 'child' AND theirs.value <= r.at AND theirs.value >= mine.value)))
       AND (json_extract(e.fact, '$.report.summary') IS approvals.summary OR (length(approvals.summary) > 2000 AND json_extract(e.fact, '$.report.summary') = substr(approvals.summary, 1, 2000) || '…'))
   );`,
+  // 154: `workItems.titleOrigin` takes `session`, the title `session new` gave, which an older build cannot read; the version alone changes, so
+  // that build refuses the database whole instead of failing on such a work item.
+  '',
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */

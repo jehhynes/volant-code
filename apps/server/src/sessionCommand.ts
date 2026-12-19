@@ -40,6 +40,12 @@ const VERBS: Readonly<Record<string, Verb>> = {
     usage: 'start [--name <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path> | --worktree] --text <text or @file>    Start a child session with that message, under that name on the page, in a new worktree from your folder with --worktree; prints its ID',
     print: (body) => `${(body as { id: string }).id}\n`,
   },
+  new: {
+    flags: ['title', 'harness', 'model', 'effort', 'speed', 'folder'],
+    text: true,
+    usage: 'new [--title <text>] [--harness <id>] [--model <id>] [--effort <e>] [--speed <s>] [--folder <path>] --text <text or @file>    Start a session in a new work item with that message and title, when the operator asks for one; prints its ID',
+    print: (body) => `${(body as { id: string }).id}\n`,
+  },
   send: {
     target: true,
     flags: [],
@@ -202,8 +208,10 @@ export async function runSession(argv: readonly string[], deps: SessionCommandDe
   const timed = (parsed.verb === 'list' || parsed.verb === 'send') && deps.answerBy !== undefined ? { answerBy: deps.answerBy } : {};
   const target = parsed.fields['target'];
   const remote = parsed.verb === 'send' && typeof target === 'string' ? /^([^:]+):/.exec(target) : null;
-  // A server that ran when the message was posted may have sent it to the paired environment, though it stopped before it answered.
-  const ranBefore = remote !== null && deps.serverRuns?.() === true;
+  // What a server that ran when the command was posted may have done, though it did not answer: sent a message to the paired environment, or
+  // started a session, which running the command again would start twice.
+  const effect = remote !== null ? `sent the message to ${remote[1]}` : parsed.verb === 'start' ? 'started the session; run list before you run it again' : parsed.verb === 'new' ? 'made the work item; check the work items before you run it again' : null;
+  const ranBefore = effect !== null && deps.serverRuns?.() === true;
   const reply = await deps.post(`/session/${parsed.verb}`, { ...parsed.fields, ...timed, environment: deps.environment, ...(deps.credential === null ? {} : { credential: deps.credential }) });
 
   if (reply === null) {
@@ -211,8 +219,8 @@ export async function runSession(argv: readonly string[], deps: SessionCommandDe
       !ranBefore
         ? `${deps.noServer()}, so the command was not run.\n`
         : deps.serverRuns?.() === true
-          ? `${deps.noServer()} in time; it may still have sent the message to ${remote![1]}.\n`
-          : `The Volant Code server stopped before it answered; it may have sent the message to ${remote![1]}.\n`,
+          ? `${deps.noServer()} in time; it may still have ${effect}.\n`
+          : `The Volant Code server stopped before it answered; it may have ${effect}.\n`,
     );
     return 2;
   }

@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SESSION_LIST, SESSION_SEND } from '@volant/shared/routes/controlRoutes';
+import { NEW_ITEM_START, SESSION_LIST, SESSION_SEND } from '@volant/shared/routes/controlRoutes';
 import { runSession, SESSION_USAGE } from '../sessionCommand.js';
 import type { SessionCommandDeps } from '../sessionCommand.js';
 
@@ -51,6 +51,19 @@ describe('runSession', () => {
     expect(SESSION_LIST.input.parse({ ...body, targetEnvironment: '' })).toEqual({ error: expect.any(String) });
   });
 
+  it('posts new with its first message, harness, model and resolved folder, prints the session ID, and takes no child-only flag', async () => {
+    const result = await run(['new', 'a1b2c3d4', '--title', 'Port the importer', '--harness', 'codex', '--model', 'gpt-6', '--folder', 'repo', '--text', 'Port the importer.'], { status: 200, error: null, body: { id: 's-9' } });
+    const body = { sessionId: 'a1b2c3d4', title: 'Port the importer', harness: 'codex', model: 'gpt-6', folder: resolve('repo'), text: 'Port the importer.', environment: { CLAUDE_CODE_SESSION_ID: 'conversation-1' }, credential: 'vsc_own' };
+
+    expect(result).toEqual({ code: 0, posted: [{ path: '/session/new', body }], out: 's-9\n', err: '' });
+    expect(NEW_ITEM_START.input.parse(body)).toEqual({ value: body });
+    expect(NEW_ITEM_START.input.parse({ ...body, text: ' ' })).toEqual({ error: expect.any(String) });
+
+    for (const flag of ['--worktree', '--name=Finder']) {
+      expect(await run(['new', 'a1b2c3d4', flag, '--text', 'Hi.'], null)).toMatchObject({ code: 1, posted: [], err: expect.stringContaining(`new takes no ${flag.replace(/=.*/, '')}.`) });
+    }
+  });
+
   it("sends to <machine>:<id> as the target, and prints a message waiting for the operator's Allow", async () => {
     const result = await run(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], { status: 200, error: null, body: { outcome: 'waiting' } });
 
@@ -83,6 +96,10 @@ describe('runSession', () => {
     expect(await go(['stop', 'a1b2c3d4', 'c1'], true)).toBe(2);
     // A server that ran when the message was posted and then stopped may still have sent it.
     expect(await go(['send', 'a1b2c3d4', 'laptop:s-50', '--text', 'Hi.'], true, true)).toBe(2);
+    // One that did not answer a start may still have started the session.
+    expect(await go(['start', 'a1b2c3d4', '--text', 'Hi.'], true)).toBe(2);
+    expect(await go(['new', 'a1b2c3d4', '--text', 'Hi.'], true, true)).toBe(2);
+    expect(await go(['new', 'a1b2c3d4', '--text', 'Hi.'], false)).toBe(2);
     expect(err).toEqual([
       'The Volant Code server (pid 42) did not answer in time; it may still have sent the message to laptop.\n',
       'The Volant Code server is not running, so the command was not run.\n',
@@ -90,9 +107,12 @@ describe('runSession', () => {
       'The Volant Code server (pid 42) did not answer, so the command was not run.\n',
       'The Volant Code server (pid 42) did not answer, so the command was not run.\n',
       'The Volant Code server stopped before it answered; it may have sent the message to laptop.\n',
+      'The Volant Code server (pid 42) did not answer in time; it may still have started the session; run list before you run it again.\n',
+      'The Volant Code server stopped before it answered; it may have made the work item; check the work items before you run it again.\n',
+      'The Volant Code server is not running, so the command was not run.\n',
     ]);
     // Only list and send carry the moment the CLI stops waiting, which the control routes read.
-    expect(posted.map((body) => (body as { answerBy?: number }).answerBy)).toEqual([1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, undefined, 1_700_000_010_000]);
+    expect(posted.map((body) => (body as { answerBy?: number }).answerBy)).toEqual([1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, 1_700_000_010_000, undefined, 1_700_000_010_000, undefined, undefined, undefined]);
     expect(SESSION_SEND.input.parse(posted[0])).toMatchObject({ value: { answerBy: 1_700_000_010_000 } });
     expect(SESSION_LIST.input.parse(posted[3])).toMatchObject({ value: { targetEnvironment: 'laptop', answerBy: 1_700_000_010_000 } });
   });
