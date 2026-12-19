@@ -107,6 +107,13 @@ describe('ModelPicker', () => {
     // A hidden model (Opus 5.1) is Settings' to show.
     expect(rows()).toEqual([['claude-opus-5-5', true], ['claude-sonnet-5', false]]);
     expect(segments('Effort')).toEqual([['Low', 'false'], ['High', 'true']]);
+    // The list is sized for the harness with the most shown models, whichever harness shows.
+    const sized = () => [(host.querySelector('.mp-top') as HTMLElement).style.getPropertyValue('--mp-models'), (host.querySelector('.mp-top') as HTMLElement).style.getPropertyValue('--mp-rails')];
+    const most = sized();
+    click('.mp-rail button[data-harness="codex"]');
+    expect(sized()).toEqual(most);
+    expect(Number(most[0])).toBe(Math.max(2, rows().length));
+    expect(most[1]).toBe('2');
   });
 
   it('never says "default", closed or open, in a field, a scoped card, a chip or a phone sheet', () => {

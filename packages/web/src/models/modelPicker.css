@@ -38,10 +38,11 @@
    and only the models scroll, so the permission flyout can open above the bar past the menu's top. */
 .mp-menu { display: flex; flex-direction: column; width: 420px; max-width: min(420px, calc(100vw - 16px)); padding: 0; overflow: visible; }
 .mp-body { --mp-row: var(--vc-target, var(--vc-choice-height)); display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-/* The rail and content take one fixed height, ten rows, whichever harness shows and whatever notes it carries, so the menu never changes size
-   or place; the models take what the title, Effort and any note leave, and scroll inside it. A short window shrinks the models, so the bar
-   and its flyout stay in reach. */
-.mp-top { display: flex; flex: none; height: min(calc(var(--mp-row) * 10 + var(--vc-popover-padding) * 2), calc(100dvh - var(--mp-row) * 5)); }
+/* The rail and content take one height whichever harness shows and whatever notes it carries, so the menu never changes size or place: the
+   largest harness's models (--mp-models, set by the picker from the lists) with the title and Effort, or the rail's buttons where taller, at
+   most ten rows; more models, or a note, scroll inside it. A short window shrinks the models, so the bar and its flyout stay in reach. */
+.mp-top { --mp-fit: max(calc(var(--mp-row) * (var(--mp-models, 8) + 2) + var(--vc-space) * 4 + 1px), calc(var(--vc-target, var(--vc-space) * 9) * var(--mp-rails, 1) + var(--vc-space) * 2 * (var(--mp-rails, 1) + 1)));
+  display: flex; flex: none; height: min(calc(var(--mp-fit) + var(--vc-popover-padding) * 2), calc(var(--mp-row) * 10 + var(--vc-popover-padding) * 2), calc(100dvh - var(--mp-row) * 5)); }
 .mp-main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--vc-popover-padding); }
 .mp-main > * { flex: none; }
 .mp-main > .mp-models { flex: 1 1 0; min-height: var(--mp-row); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }

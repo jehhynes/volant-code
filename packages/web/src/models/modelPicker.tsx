@@ -399,6 +399,8 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
   const shown = here ? active : effective({ harness: tab }, inherited, scope, bases);
   const checked = modelOf(shown.model, models);
   const groups = harness === undefined ? [] : pickerGroups(harness);
+  // The most model rows any listed harness shows, which sizes the list so it holds them all without changing size between harnesses.
+  const most = Math.max(1, ...listed.map((one) => pickerGroups(one).reduce((count, group) => count + group.rows.length, 0)));
   // A model the list does not show, as one settings.json names by its ID, stays as a checked row of its own.
   const unlisted = here && shown.model !== undefined && (checked === undefined || !checked.shown) ? choiceText(shown, harnesses) : null;
   // The permission modes, while the list shows their harness.
@@ -470,7 +472,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
 
   return (
     <div ref={body} class={`mp-body${props.frozen === undefined ? '' : ' mp-frozen-on'}${here ? '' : ' mp-browsing'}`} onKeyDown={keyDown}>
-      <div class="mp-top">
+      <div class="mp-top" style={{ '--mp-models': String(most), '--mp-rails': String(listed.length) }}>
         {listed.length < 2 ? null : (
           <div class="mp-rail" role="group" aria-label="Harness">
             {listed.map((one) => (
