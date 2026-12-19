@@ -151,3 +151,9 @@ Linux, agy 1.5.32 and Chrome 158.0.8127.107. The isolated server used a scratch 
 - **Seen, not part of this change:** the Codex usage-limit retry did not run at the time the row gave while Auto-start was off; the turn-failed text ends in two periods.
 - **Not run:** Codex, and a server restart while an approved prompt is being sent.
 
+## Session work items waiting on question cards, 2026-12-19
+
+- **Setup:** Windows 11 Pro 10.0.26300, Claude Code 2.1.352 (Opus 5.5, medium), terminal sessions, Chromium through the Playwright CLI at 1280 × 800. An isolated server built from branch `fix/standalone-question-cards` with its own `--home` and `--config` under `.wip/`, `--idle-release-ms=180000`, a temporary copy of the Claude sign-in in a scratch `CLAUDE_CONFIG_DIR` (removed afterwards), Codex and Antigravity off, and a scratch git repository.
+- **Pass:** a New session conversation whose first turn ended on a question card moved to Blocked on you (count 1) with "Answer a question", the amber dot and the bell's count. Answering it moved the conversation to In progress with the idle mark and cleared the bell.
+- **Pass:** a second card left unanswered past the idle release ended the session ("Session ended."); the conversation stayed in Blocked on you with the blocked mark and the dot. Answering the card resumed the session, and its turn's end without a card returned the conversation to In progress, idle.
+- **Not run:** the needs-you toast and sound, Codex and Antigravity sessions, and a structured Claude session.
