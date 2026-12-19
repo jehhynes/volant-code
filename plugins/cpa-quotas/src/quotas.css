@@ -29,15 +29,14 @@
    only its body scrolls, under the head and the error. */
 .menu.quota-card { position: fixed; top: auto; display: flex; flex-direction: column; overflow: hidden; width: 380px; max-width: calc(100vw - 64px); padding: var(--vc-space) 0; font-size: var(--vc-text-body); }
 .quota-card > .quota-card-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
-/* Server's Subscriptions page: the card's contents in the page, which scrolls; the bar names it, so its head has the host alone. */
+/* Server's Subscriptions page: the card's contents in the page, which scrolls, edge to edge with the card's own side padding; the bar names it,
+   so its head has the host alone. */
 .quota-page { width: 100%; max-width: 560px; font-size: var(--vc-text-body);
-  & > .quota-card-head { padding-left: 0; padding-right: 0; }
-  & > .quota-card-error { padding-left: 0; padding-right: 0; }
   /* A 44 px target on touch, as the page's other controls. */
   & [data-action="quota-refresh"] { min-width: var(--vc-target, 0); min-height: var(--vc-target, 0); }
   & .quota-section:last-child { border-bottom: 1px solid var(--vc-menu-separator); }
 }
-.quota-page-empty { margin: 0; color: var(--vc-muted); }
+.quota-page-empty { margin: 0; padding: 0 calc(var(--vc-space) * 3); color: var(--vc-muted); }
 .quota-card-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: calc(var(--vc-space) * 2); padding: calc(var(--vc-space) * 1.25) calc(var(--vc-space) * 2) var(--vc-space) calc(var(--vc-space) * 3); }
 .quota-card-title { display: flex; align-items: baseline; gap: calc(var(--vc-space) * 1.5); min-width: 0; font-weight: var(--vc-weight-strong); }
 .quota-card-host { font-weight: normal; font-size: var(--vc-text-secondary); color: var(--vc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

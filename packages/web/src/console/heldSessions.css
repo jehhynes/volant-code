@@ -7,6 +7,8 @@
 }
 
 #panel.task-manager-pane { display: flex; flex-direction: column; background: var(--vc-content); padding: calc(var(--vc-space) * 4) calc(var(--vc-space) * 5) calc(calc(var(--vc-space) * 4) + var(--vc-end)); }
+/* A plugin's page runs edge to edge and keeps its own side padding. */
+#panel.task-manager-pane:has(.server-plugin-page) { padding-left: 0; padding-right: 0; }
 .task-manager { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 3); width: 100%; max-width: 1320px; margin: 0; min-width: 0;
   &.log-active { flex: 1; min-height: 0; }
 }
