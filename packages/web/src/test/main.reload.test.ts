@@ -163,8 +163,8 @@ describe('the page in use', () => {
     const page = startPage(root, { linkKinds: LINK_KINDS, fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, now: () => now });
 
     await hello(FakeSource.last!);
-    // The unread reply's dot is its plain bullet: unread replies are marked only on conversations not selected.
-    expect(root.querySelector('.reply[data-unread="r1"] .dot')!.getAttribute('data-tip')).toBeNull();
+    // An unread reply has no mark of its own: unread replies are marked only on conversations not selected.
+    expect(root.querySelector('.reply[data-unread="r1"] .dot')).toBeNull();
     now += 1_100;
     await vi.advanceTimersByTimeAsync(300);
     await rendered();

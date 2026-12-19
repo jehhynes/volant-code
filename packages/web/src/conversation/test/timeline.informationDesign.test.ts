@@ -61,9 +61,8 @@ describe('the marks and buttons that compete', () => {
     expect(rules.filter((rule) => rule.includes('--vc-badge'))).toEqual(['.group[data-group="review"] .group-count:not(.zero) { background: var(--vc-badge); color: var(--vc-badge-foreground); }']);
   });
 
-  it('keeps the unread reply dot as the muted bullet', () => {
-    expect(css).toContain('.reply .dot {');
-    expect(css).not.toMatch(/\.reply\.unread \.dot/);
+  it('draws a reply with no dot, read or unread', () => {
+    expect(css).not.toMatch(/\.reply[^{]* \.dot/);
   });
 
   it('draws the session note button as a default button so the header control is the only primary button', () => {

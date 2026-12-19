@@ -1,0 +1,146 @@
+// @vitest-environment node
+// The conversation's layout measured in a real browser: the whole page (fixtures/timelinePage.ts) with the page's own stylesheets, at a
+// desktop's width, in a conversation column under 600 px and on a phone. jsdom lays nothing out, so this is where the column's edges are checked.
+import { join } from 'node:path';
+import esbuild from 'esbuild';
+import type { Browser, Page } from 'playwright-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PAGE_ASSETS } from '@volant/web';
+import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
+
+let browser: Browser;
+let html: string;
+
+beforeAll(async () => {
+  const script = (
+    await esbuild.build({
+      entryPoints: [join(import.meta.dirname, 'fixtures/timelinePage.ts')],
+      bundle: true,
+      format: 'iife',
+      platform: 'browser',
+      target: 'es2022',
+      write: false,
+      jsx: 'automatic',
+      jsxImportSource: 'preact',
+      logLevel: 'silent',
+    })
+  ).outputFiles[0]!.text;
+  const css = ['theme.css', 'page.css'].map((name) => PAGE_ASSETS[name]!.body).join('\n');
+
+  html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>html, body { height: 100%; margin: 0; }</style><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
+  browser = await launchChromium('conversation layout check');
+}, BROWSER_HOOK_MS);
+
+afterAll(async () => {
+  await browser?.close();
+}, BROWSER_HOOK_MS);
+
+/** The page at `width` by `height`, as a phone with `mobile`, once its conversation shows; `search` is the fixture's options. */
+async function open(width: number, height: number, search = '', mobile = false): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile });
+  const page = await context.newPage();
+  const errors: string[] = [];
+
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route('http://localhost/**', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto(`http://localhost/page/${search}`);
+
+  if (mobile) {
+    await page.getByText('Fix CSV export dates').first().click();
+  }
+
+  await page.waitForFunction(() => document.querySelector('#root .timeline > li') !== null, null, { timeout: 15_000 }).catch(() => {
+    throw new Error(`The page did not draw the conversation.\n${errors.join('\n')}`);
+  });
+  return page;
+}
+
+/** The left and right edge of each element `selector` finds, as drawn: of its first text where `text`, else of its box; rounded to a pixel. */
+function edges(page: Page, selector: string, text = false): Promise<Array<{ left: number; right: number }>> {
+  return page.evaluate(
+    ({ selector, text }) =>
+      [...document.querySelectorAll(selector)].map((element) => {
+        let rect = element.getBoundingClientRect();
+
+        if (text) {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          let node = walker.nextNode();
+
+          while (node !== null && node.textContent!.trim() === '') node = walker.nextNode();
+
+          if (node !== null) {
+            const range = document.createRange();
+
+            range.selectNodeContents(node);
+            rect = range.getClientRects()[0] ?? rect;
+          }
+        }
+
+        return { left: Math.round(rect.left), right: Math.round(rect.right) };
+      }),
+    { selector, text },
+  );
+}
+
+/** Selectors of what starts at the column's left edge as text, and of the surfaces that span the column. */
+const TEXTS = ['.reply > .body', '.still-open-title'];
+const CARDS = ['.question-card.qc', '.artifact-open', '.request'];
+
+describe('the conversation column', () => {
+  it('starts every item at the composer box and ends cards and bubbles at its right edge on a desktop', async () => {
+    const page = await open(1280, 900, '?end=permission');
+    const [box] = await edges(page, '#composer .composer');
+
+    for (const selector of TEXTS) {
+      const found = await edges(page, selector, true);
+
+      expect(found.length, selector).toBeGreaterThan(0);
+      expect(new Set(found.map((one) => one.left)), selector).toEqual(new Set([box!.left]));
+    }
+
+    for (const selector of CARDS) {
+      const found = await edges(page, selector);
+
+      expect(found.length, selector).toBeGreaterThan(0);
+      expect(new Set(found.map((one) => `${one.left} ${one.right}`)), selector).toEqual(new Set([`${box!.left} ${box!.right}`]));
+    }
+
+    expect(new Set((await edges(page, '.message .box')).map((one) => one.right))).toEqual(new Set([box!.right]));
+    expect(await page.locator('.reply .dot').count()).toBe(0);
+    await page.context().close();
+  });
+
+  it('keeps the composer box in a conversation column under 600 px beside a wide list', async () => {
+    const page = await open(1040, 900, '?end=permission');
+    const [box] = await edges(page, '#composer .composer');
+    const texts = await edges(page, '.reply > .body', true);
+    const cards = await edges(page, '.question-card.qc');
+
+    expect(new Set(texts.map((one) => one.left))).toEqual(new Set([box!.left]));
+    expect(new Set(cards.map((one) => `${one.left} ${one.right}`))).toEqual(new Set([`${box!.left} ${box!.right}`]));
+    await page.context().close();
+  });
+
+  it('keeps text 8 px in on a phone, where cards reach across the scroller between its scrollbar gutters, with no sideways scroll', async () => {
+    const page = await open(390, 844, '?end=permission', true);
+    const [box] = await edges(page, '#composer .composer');
+    const texts = await edges(page, '.reply > .body', true);
+    const cards = await edges(page, '.question-card.qc, .request');
+    // The scroller keeps a scrollbar gutter on both sides, which a phone's overlay scrollbars leave empty and this browser's do not.
+    const gutter = await page.evaluate(() => {
+      const scroller = document.querySelector<HTMLElement>('.timeline')!.closest<HTMLElement>('.scroll')!;
+
+      return (scroller.offsetWidth - scroller.clientWidth) / 2;
+    });
+
+    expect(box).toEqual({ left: 0, right: 390 });
+    expect(new Set(cards.map((one) => `${one.left} ${one.right}`))).toEqual(new Set([`${gutter} ${390 - gutter}`]));
+    expect(new Set(texts.map((one) => one.left))).toEqual(new Set([gutter + 8]));
+    expect(await page.evaluate(() => {
+      const scroller = document.querySelector('.timeline')!.closest('.scroll')!;
+
+      return scroller.scrollWidth - scroller.clientWidth;
+    })).toBe(0);
+    await page.context().close();
+  });
+});

@@ -135,11 +135,9 @@
 /* The step's announcement, for assistive readers only. */
 .qc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 /* Question cards. */
-/* A card under a reply or in Still open spans the composer's box rather than its column (the operator's decision, 2026-11-27): as wide as the
-   box, centred in the conversation as the box is. Its column is centred there too but for its --vc-indent on the left, since the scroller keeps
-   a gutter on both sides (below), so its scrollbar shifts nothing. 100cqw is the conversation's width. Where the composer is as wide as the
-   screen, the card stops at the scroller's gutters (100% plus the scroller's padding and the indent), so the conversation never pans sideways. */
-:is(.reply, .still-open) .question-card.qc { --vc-card-width: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad) + var(--vc-indent)); width: var(--vc-card-width); max-width: none; margin-left: calc((100% - var(--vc-card-width) - var(--vc-indent)) / 2); }
+/* A card under a reply or in Still open spans the composer's box (the operator's decision, 2026-11-27), as the conversation's column does
+   (timeline.css); where text keeps the scroller's padding, the card reaches across it, so the conversation never pans sideways. */
+:is(.reply, .still-open) .question-card.qc { max-width: none; margin-left: calc(-1 * var(--vc-text-pad)); margin-right: calc(-1 * var(--vc-text-pad)); }
 .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline, > .pane-box > .still-open) { scrollbar-gutter: stable both-edges; }
 .question-card { display: flex; flex-direction: column; gap: calc(var(--vc-space) * 4); margin: calc(var(--vc-space) * 2) 0 var(--vc-space); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
 .question-block { display: flex; flex-direction: column; gap: var(--vc-gap-stack); }

@@ -1,0 +1,117 @@
+// The page for timelineLayout.int.test.ts, bundled for a real browser: the whole page, started as entry.ts starts it, over a fake server that
+// opens one work item whose conversation holds one of every kind of item. `?end=` chooses what ends it (working, activity, permission, question,
+// native-permission, prompt, server, background, idle), `?updates=1` gives its first turn nine progress replies, `?times=1` shows message times
+// and `?fold=0` turns Fold reply details off.
+import { startPage } from '../../../main.js';
+import { LINK_KINDS } from '../../../test/linkKinds.js';
+
+const params = new URLSearchParams(location.search);
+const end = params.get('end') ?? 'working';
+const DAY = 86_400_000;
+const now = Date.now();
+const t0 = now - DAY - 3_600_000;
+let ord = 0;
+const msg = (text: string, extra: Record<string, unknown> = {}) => ({ type: 'message', id: `m${ord}`, sessionId: 's', workItemId: 1, at: (extra.at as number) ?? t0 + ord * 60_000, ord: ord++, provisional: false, withdrawn: false, origin: 'typed', text, delivery: 'sent', error: null, ...extra });
+const reply = (opening: string, extra: Record<string, unknown> = {}) => ({ type: 'reply', id: `r${ord}`, sessionId: 's', at: (extra.at as number) ?? t0 + ord * 60_000, ord: ord++, provisional: false, kind: 'reply', answers: null, opening, withdrawn: false, unread: false, primaryResponse: null, ...extra });
+
+const HANDOFF = 'Continue this work item from its earlier sessions. Read /tmp/handoff.md first. Tool output is left out: check the worktree before you rely on what they say about its files.\n\nPick up the export bug from here.';
+const primary1 = 'The export failed because the date column was parsed in local time. I fixed the parser and added a test.';
+const details1 = '\n\n**What I checked**\n\n- `src/export/dates.ts` parsed `2026-03-01` with `new Date(string)`, which is local time.\n- The CSV writer then shifted it by the UTC offset.\n- Three other callers use the same helper.\n\n```ts\nexport function parseDay(text: string): Date {\n  return new Date(`${text}T00:00:00Z`);\n}\n```\n\n| File | Change |\n|---|---|\n| dates.ts | parse as UTC |\n| dates.test.ts | new test |\n\nAll 42 tests pass.';
+const qText = '\n\n1. **Scope.** Fix the three other callers now, or leave them? {#other-callers}\n   They share the helper.\n   - A) Fix them now (recommended) — one commit.\n   - B) Leave them — smaller change.\n2. **Release note.** Add one? {#release-note}\n   - A) Yes (recommended) — one line.\n   - B) No — skip it.';
+
+const items: unknown[] = [];
+items.push(msg(HANDOFF));
+items.push(msg('The CSV export shows every date a day early for customers west of UTC. Can you find out why and fix it?'));
+const UPDATES = [
+  'I am reading the export module and its tests first, so I can see where the date column is built before I change anything.',
+  'The CSV writer takes each row from `buildRows` in `src/export/rows.ts`. The date reaches it already formatted, so the shift happens earlier, in the helper that parses the stored value.',
+  'Found it: `parseDay` in `src/export/dates.ts` calls `new Date(text)` on a date-only string. I am checking how the runtime reads that form in each time zone.',
+  'Confirmed with a small script: with the zone set to Los Angeles the parsed value lands on the evening before. That matches the report from customers west of UTC.',
+  'Searching for other callers of `parseDay`. There are three: the invoice export, the audit log and the weekly summary. I will check whether each has the same problem.',
+  'The invoice export and the weekly summary pass date-only strings too. The audit log passes a full timestamp, which is not affected.',
+  'I changed `parseDay` to build the date in UTC and added a test that runs it under two time zones. Running the export tests now.',
+  'The export tests pass. Two snapshot tests in the weekly summary fail because their expected dates were a day early; I am updating those snapshots and reading each change.',
+  'All 42 tests pass. I am reading the diff once more and writing up what I checked.',
+];
+if (params.get('updates') === '1') for (const text of UPDATES) items.push(reply(text, { kind: 'aside' }));
+else {
+  items.push(reply('Looking at the export module first.', { kind: 'aside' }));
+  items.push(reply('Found the date parsing helper; checking its callers.', { kind: 'aside' }));
+}
+const r1 = reply(primary1 + details1, { primaryResponse: primary1 }); items.push(r1);
+items.push(msg('/compact', {}));
+items.push(msg('great, also please check the importer for the same thing', { origin: 'voice' }));
+items.push(msg('[from parent Claude session s1]\nCheck the importer for local-time parsing and report back.\nOnly read; change nothing.', { fromSession: 's1', sender: { name: 'Claude s1', workItemId: 1 } }));
+items.push(msg('[from child Codex session c1] finished:\nThe importer parses dates as UTC already. No change needed.\n\nChecked import/dates.ts and its 4 callers.', { fromSession: 'c1', sender: { name: 'Finder (importer)', workItemId: 1 } }));
+items.push(msg('[from child Codex session c2] failed: The harness exited with code 1.', { fromSession: 'c2', sender: { name: 'Codex c2', workItemId: 1 } }));
+items.push(msg('[from Volant Code]\nYour message to laptop:s-51 was delivered.', { sender: { name: 'Volant Code' } }));
+items.push(reply('Allowed once from Android · Chrome.', { kind: 'note' }));
+const r2primary = 'The importer is fine. Two decisions before I commit.';
+const r2 = reply(r2primary + qText, { primaryResponse: r2primary + qText, at: now - 3 * 3_600_000 }) as { id: string }; items.push(r2);
+const answerMsg = msg('[answers]\n- other-callers: Fix the three other callers now, or leave them? → A) Fix them now\n- release-note: Add one? → B) No', { at: now - 3 * 3_600_000 + 60_000 }) as { id: string }; items.push(answerMsg);
+items.push(reply('Fixing the other callers.', { kind: 'aside', at: now - 3 * 3_600_000 + 120_000 }));
+const r3primary = 'All four callers now parse as UTC, and the plan is written up.';
+items.push(reply(r3primary + '\n\n[Plan](plan.md)\n\nOne more thing to settle.\n\n1. **Push.** Push the branch now? {#push-now}\n   Nothing is pushed yet.\n   - A) Push now (recommended) — opens CI.\n   - B) Wait — keep it local.', { primaryResponse: null, at: now - 2 * 3_600_000 }));
+const r3 = items.at(-1) as { id: string };
+items.push(msg('Hold off on pushing; first run the full suite again.', { at: now - 3_500_000, delivery: 'open', hold: { on: 'permission', requestId: 'p1' } }));
+items.push(msg('And squash the two commits.', { at: now - 3_400_000, delivery: 'unconfirmed', error: 'No answer from the session.' }));
+
+const opt = (letter: string, label: string, description: string, recommended = false) => ({ letter, label, description, recommended });
+const q = (replyId: string, slug: string, topic: string, text: string, context: string, options: unknown[], state: string, answer: unknown = null) => ({ key: `reply:${replyId}#${slug}`, card: `reply:${replyId}`, replyId, question: { number: 1, slug, written: true, topic, text, context, multi: false, options }, state, answer, reason: null, replacedBy: null });
+const cards = [
+  { key: `reply:${r2.id}`, replyId: r2.id, questions: [
+    q(r2.id, 'other-callers', 'Scope', 'Fix the three other callers now, or leave them?', 'They share the helper.', [opt('A', 'Fix them now', 'one commit.', true), opt('B', 'Leave them', 'smaller change.')], 'answered', { messageId: answerMsg.id, letters: ['A'], other: '', via: 'card', sending: false }),
+    q(r2.id, 'release-note', 'Release note', 'Add one?', '', [opt('A', 'Yes', 'one line.', true), opt('B', 'No', 'skip it.')], 'answered', { messageId: answerMsg.id, letters: ['B'], other: '', via: 'card', sending: false }),
+  ] },
+  { key: `reply:${r3.id}`, replyId: r3.id, questions: [
+    q(r3.id, 'push-now', 'Push', 'Push the branch now?', 'Nothing is pushed yet.', [opt('A', 'Push now', 'opens CI.', true), opt('B', 'Wait', 'keep it local.')], 'open'),
+  ] },
+  { key: 'reply:gone', replyId: 'gone', questions: [
+    q('gone', 'keep-flag', 'Flag', 'Keep the legacy export flag?', 'Asked last week.', [opt('A', 'Keep it', 'no change.', true), opt('B', 'Remove it', 'drops 40 lines.')], 'open'),
+  ] },
+];
+const questions = { sessionId: 's', open: 2, oldest: 'reply:gone', drafts: {}, cards: [cards[2], cards[0], cards[1]], carried: ['reply:gone'], answers: { [answerMsg.id]: [`reply:${r2.id}#other-callers`, `reply:${r2.id}#release-note`] } };
+
+const permission = { id: 'p1', tool: 'Bash', summary: 'git push origin fix/export-dates', detail: null, asker: { kind: 'main' }, why: 'Pushes the branch to the remote.', since: now - 60_000, expires: null, decisions: [{ id: 'once', kind: 'allow-once', label: 'Allow once' }, { id: 'always', kind: 'allow-always', label: 'Allow always: git push (project settings)' }, { id: 'deny', kind: 'deny', label: 'Deny', reason: { placeholder: 'Tell Claude what to do differently' } }], more: true, notNow: null };
+const nativeQuestion = { shape: 'request', id: 'q1', title: 'Codex asks', kind: 'question', questions: [{ id: 'port', question: 'Which port should the preview use?', options: ['8765', '8799'] }], decisions: [] };
+const nativePermission = { shape: 'request', id: 'q2', title: 'Codex wants to run npm install', kind: 'permission', questions: [], decisions: [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'Yes, and do not ask again' }, { id: 'c', label: 'No', reason: 'Tell Codex what to do instead' }] };
+const serverRequest = { kind: 'message-approval', id: 7, machine: 'laptop', target: 'Codex s-51', summary: 'Send a message to Codex s-51 on laptop', detail: 'Please rebase onto main before you continue.', since: now - 30_000 };
+
+const interactions = end === 'question' ? [nativeQuestion] : end === 'native-permission' ? [nativePermission] : end === 'prompt' ? [{ shape: 'terminal-prompt', title: 'Claude asks in its terminal' }] : [];
+const state = end === 'working' || end === 'activity' ? 'running' : end === 'idle' ? 'idle' : end === 'background' ? 'idle' : 'waiting';
+const session = { id: 's', title: 'Task session s', state, waitingFor: end === 'permission' || end === 'native-permission' ? 'permission' : end === 'question' || end === 'waiting' || end === 'prompt' ? 'question' : null, launch: 'L', current: true, conversation: 'full', reason: params.get('reason'), harness: 'claude', interactions, permissions: end === 'permission' ? [permission] : [], serverRequests: end === 'server' ? [serverRequest] : [], modes: { active: ['terminal'] }, background: end === 'background' ? { agents: 2, shells: 1, other: 0 } : null, limit: null, context: null, ...(end === 'activity' ? { activity: 'Bash: npm test -- --run packages/export' } : {}) };
+const scope = { kind: 'page', key: 'k', folder: '/w', title: 'Fix CSV export dates', scopeGen: 3, workItem: { workItemId: 1, title: 'Fix CSV export dates', sessionId: 's', state, conversation: 'full', unread: 0 }, workItemId: 1, cwd: '/w', worktrees: ['/w'], sessionFolder: '/w', sessionId: 's' };
+const row = { workItemId: 1, ticketId: null, title: 'Fix CSV export dates', priority: null, time: null, ticket: 'gh 1', sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, search: '', opens: [], band: null, history: null };
+const hello = {
+  key: 'pk',
+  groups: [{ key: 'progress', title: 'progress', glyph: '\u{ea70}', empty: null, rows: [row] }],
+  header: { notices: [], sources: [], repos: [], schedules: [], autoStart: true, harnesses: [{ id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' }] },
+  scope, sessions: [session], items, more: true, state: null, questions,
+  artifacts: [{ path: 'chat/plan.md', owner: 'chat', kind: 'note', title: 'Export date fix plan', ext: 'md', type: 'markdown', updatedAt: now - 2 * 3_600_000 + 1000, announcedAt: now - 2 * 3_600_000 + 1000 }],
+  settings: { foldReplyDetails: params.get('fold') !== '0' && params.get('updates') !== '1', messageTimes: params.get('times') === '1' },
+};
+
+class Source {
+  readonly listeners = new Map<string, Array<(event: { data: string }) => void>>();
+  constructor(readonly url: string) {
+    setTimeout(() => { for (const listener of this.listeners.get('hello') ?? []) listener({ data: JSON.stringify({ type: 'hello', ...hello }) }); }, 0);
+  }
+  addEventListener(type: string, listener: (event: { data: string }) => void): void { this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]); }
+  close(): void {}
+}
+const answer = (url: string): unknown => {
+  switch (url.split('?')[0]!.split('/').at(-1)) {
+    case 'ping': return { build: '', signedIn: true };
+    case 'select': return { scopeGen: 4 };
+    case 'seen': return { unread: 0 };
+    case 'commands': return { commands: [] };
+    case 'prompt': return end === 'prompt' ? { prompt: { id: 'p', lines: ['Do you want to proceed?', '', '  1. Yes', '  2. Yes, and do not ask again for npm test', '  3. No, and tell Claude what to do differently'], options: [{ key: '1', label: 'Yes', selected: true }, { key: '2', label: 'Yes, and do not ask again for npm test', selected: false }, { key: '3', label: 'No, and tell Claude what to do differently', selected: false }], next: false } } : { prompt: null };
+    default: return {};
+  }
+};
+const w = window as { SpeechRecognition?: unknown };
+w.SpeechRecognition ??= class { start(): void {} stop(): void {} abort(): void {} };
+startPage(document.getElementById('root')!, {
+  fetch: (async (url: string) => new Response(JSON.stringify(answer(url)), { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch,
+  linkKinds: LINK_KINDS, EventSource: Source as unknown as typeof EventSource, now: Date.now, reload: () => {},
+});

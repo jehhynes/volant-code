@@ -92,25 +92,24 @@ describe('the page on a phone', () => {
     expect(css).toContain('.settings-bar { min-height: 52px; padding: 2px 12px; }');
   });
 
-  it('gives a conversation under 600 px wide, by its own width, its side padding, dot gutter, list indent and bubble room, and leaves a wider one as it was', () => {
+  it('gives a conversation under 600 px wide, by its own width, its side padding, list indent and bubble room, and leaves a wider one as it was', () => {
     const narrow = blocksOf('@container conversation (max-width: 600px)');
 
     // The conversation's pane is the container, so a narrow column on a wide screen narrows too, and a phone's width alone does not.
     expect(css).toMatch(/(^|\n)\.main \{[^}]*container: conversation \/ inline-size;/);
     expect(narrow).toContain('.scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --vc-scroll-pad: 8px; padding-left: var(--vc-scroll-pad); padding-right: var(--vc-scroll-pad); }');
-    // A conversation narrowed on its sash keeps its timeline as wide as the pane less that padding.
-    expect(narrow).toContain('.timeline { max-width: calc(var(--chat-width, 940px) - 16px); }');
-    expect(narrow).toContain('.reply, .still-open, .timeline > li.artifact { --vc-indent: 20px; }');
-    expect(css).toContain('.timeline > li.artifact { padding-left: var(--vc-indent); list-style: none; }');
-    expect(narrow).toContain('.reply .dot { left: 4px; }');
+    // The timeline is the composer's box at every width, its text keeping the scroller's padding where the box is as wide as the screen.
+    expect(css).toContain('--vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad));');
+    expect(css).toContain('--vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad));');
+    expect(narrow).not.toContain('.timeline {');
+    expect(css).not.toContain('--vc-indent');
     expect(narrow).toContain('.body ul, .body ol { padding-inline-start: 1.5em; }');
     expect(narrow).toContain('.message .bubble { max-width: calc(100% - 24px); }');
     expect(phone).not.toContain('.bubble');
-    // Wider, our messages' bubbles keep their room and the replies their gutter; a reply has no bubble.
+    // Wider, our messages' bubbles keep their room; a reply has no bubble, mark or indent.
     expect(css).toMatch(/(^|\n)\.message \.bubble \{[^}]*max-width: 85%;/);
     expect(css).not.toContain('speech-bubble');
-    expect(css).toContain(':where(.reply, .still-open, .timeline > li.artifact) { --vc-indent: 30px; }');
-    expect(css).toMatch(/(^|\n)\.reply \{ padding-left: var\(--vc-indent\); \}/);
+    expect(css).not.toMatch(/\.reply \{[^}]*padding-left/);
     expect(css).toMatch(/(^|\n)\.body ul, \.body ol \{ margin: 1em 0; padding-inline-start: 2em; \}/);
   });
 

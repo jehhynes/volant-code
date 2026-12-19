@@ -46,8 +46,7 @@ describe('GitHub-flavoured Markdown', () => {
     expect(rule('.body ul')).toContain('list-style-type: disc;');
     expect(rule('.body :is(ul, ol) ul')).toContain('list-style-type: circle;');
     expect(rule('.body :is(ul, ol) :is(ul, ol) ul')).toContain('list-style-type: square;');
-    // The reply's own dot is its own box, not a list marker, and the timeline's items have none.
-    expect(css).toMatch(/\.reply \.dot \{[^}]*border-radius: 50%/);
+    // The timeline's items have no list marker.
     expect(css).toMatch(/\.timeline \{ list-style: none;/);
   });
 

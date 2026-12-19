@@ -222,7 +222,7 @@ describe('drawing', () => {
     host.innerHTML = html(timelineOf({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000)]), messageTimes: true }, timelineUi()));
     expect([...host.querySelector('li[data-id="m1"] > .bubble')!.children].map((child) => child.className)).toEqual(['box', 'meta']);
     expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['meta-marks', 'stamp']);
-    expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['dot', 'body', 'meta']);
+    expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['body', 'meta']);
     expect([...host.querySelector('li[data-id="r1"] .meta-marks')!.children].map((child) => child.className)).toEqual(['copy']);
     expect(host.querySelector('li[data-id="r1"] .meta > :last-child')?.className).toBe('stamp');
   });
@@ -244,7 +244,7 @@ describe('drawing', () => {
     expect(kinds('r1')).toEqual(['primary:Fixed it.', 'div']);
     expect([...host.querySelector('li[data-id="r1"] .reply-details')!.children].map((child) => child.tagName.toLowerCase())).toEqual(['p', 'ul']);
     expect(host.querySelector('li[data-id="r1"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
-    expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['dot', 'body', 'meta']);
+    expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['body', 'meta']);
   });
 
   it('fades the start of a folded reply\'s details under its primary response, hidden from screen readers, with Show more on its meta line', () => {
@@ -1152,7 +1152,7 @@ describe("the list's CSS", () => {
   it('caps the conversation on a wide screen and gives the Status and Artifacts column the rest of the width, with no cap of its own', () => {
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.wide > .main')).toEqual(['flex: 0 1 var(--chat-width, 940px);']);
     // With the column hidden the conversation keeps that width, centred.
-    expect(declarationsOf((selector) => selector === '.timeline').join(' ')).toContain('max-width: calc(var(--chat-width, 940px) - 40px)');
+    expect(css).toContain('--vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad));');
     expect(declarationsOf((selector) => selector === '#composer').join(' ')).toContain('max-width: var(--chat-width, 940px)');
     const unprefixed = (selector: string): string => selector.replace(':where(html:not(.phone)) ', '');
     const detail = declarationsOf((selector) => unprefixed(selector).startsWith('#root.wide > .detail') || unprefixed(selector) === '.detail' || unprefixed(selector).startsWith('.detail .'));

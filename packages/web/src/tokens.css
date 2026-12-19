@@ -113,6 +113,8 @@
   --vc-gap-inline: calc(var(--vc-space) * 1.5);
   --vc-gap-stack: calc(var(--vc-space) * 2);
   --vc-gap-section: calc(var(--vc-space) * 3);
+  /* The conversation's gap where a turn or a day starts; between items it is gap-section, inside a run of progress replies gap-tight. */
+  --vc-gap-turn: calc(var(--vc-space) * 6);
   --vc-button-padding-y: var(--vc-space);
   --vc-button-padding-x: calc(var(--vc-space) * 3.5);
   --vc-button-padding-x-compact: calc(var(--vc-space) * 2.5);

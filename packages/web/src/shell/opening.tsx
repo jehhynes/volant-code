@@ -82,7 +82,6 @@ export function renderOpening(opening: Opening, actions: OpeningActions): VNode 
             </li>
           ) : (
             <li class="reply" aria-hidden="true">
-              <span class="dot"></span>
               <div class="body">
                 {row.map((paragraph) => (
                   <p class="opening-lines">

@@ -42,8 +42,8 @@ describe('the conversation\'s width', () => {
   it('is the width kept on the sash beside the column', async () => {
     const { main, timeline, composer } = await widths(1400, 600, 'wide work-item-open');
 
-    expect([main, composer]).toEqual([600, 600]);
-    expect(timeline).toBeLessThan(600);
+    // This page's pane and composer have no padding, so the timeline, as wide as the composer's box, takes the width too.
+    expect([main, timeline, composer]).toEqual([600, 600, 600]);
   });
 
   it('takes the pane without the column, as on a tablet in portrait, whatever width the sash kept', async () => {

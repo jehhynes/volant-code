@@ -1,12 +1,20 @@
 /* The conversation's timeline (timeline.tsx): messages, replies, the day and state lines, Still open, a session's pending request and a
    terminal prompt. */
-/* The conversation is as wide as the width set on its sash (--chat-width, only beside the column: shell.css), 940 px by default, less the pane's padding. */
-.timeline { list-style: none; margin: 0 auto; padding: 0; max-width: calc(var(--chat-width, 940px) - 40px);
-  & > li { --pad-top: 8px; position: relative; padding-top: var(--pad-top); padding-bottom: var(--vc-gap-stack);
-    &:first-child { --pad-top: 0px; }
-    &.message { padding-bottom: var(--vc-space); }
-    &.reply:has(> .meta) { padding-bottom: 0; }
-    &.artifact { padding-left: var(--vc-indent); list-style: none; }
+/* The conversation's column is the composer's box (--vc-column): as wide as the width set on its sash (--chat-width, 940 px by default) less
+   the composer's side padding, and centred in the scroller as the box is, whatever the scrollbar's gutters take. Every item starts at its
+   left edge. It reaches into the scroller's padding by equal negative margins, so its margin box stays the scroller's content box and the
+   conversation never pans sideways. Where the composer is as wide as the screen, the column stops at the scroller's gutters, text keeps
+   the scroller's padding (--vc-text-pad) and cards reach across it. */
+:is(.timeline, .still-open, .request, .earlier-items) { --vc-column: min(min(100cqw, var(--chat-width, 940px)) - 2 * var(--vc-composer-pad), 100% + 2 * var(--vc-scroll-pad)); --vc-text-pad: max(0px, var(--vc-scroll-pad) - var(--vc-composer-pad)); box-sizing: border-box; width: var(--vc-column); max-width: none; margin-left: calc((100% - var(--vc-column)) / 2); margin-right: calc((100% - var(--vc-column)) / 2); }
+:is(.timeline, .still-open) { padding: 0 var(--vc-text-pad); }
+/* The gap above an item (--vc-row-gap): 12 px, 24 px where a turn or a day starts, 2 px inside a run of progress replies or session
+   messages. */
+.timeline { list-style: none; margin-top: 0; margin-bottom: 0;
+  & > li { --vc-row-gap: var(--vc-gap-section); position: relative; padding-top: var(--vc-row-gap); list-style: none;
+    &:is(.message, .day, .continued) { --vc-row-gap: var(--vc-gap-turn); }
+    &.message + .message { --vc-row-gap: var(--vc-gap-stack); }
+    &:is(.aside, .from-session) + :is(.aside, .from-session) { --vc-row-gap: var(--vc-gap-tight); }
+    &:first-child { --vc-row-gap: 0px; }
   }
 }
 .stamp { white-space: nowrap; cursor: default; }
@@ -59,12 +67,7 @@
   }
   &.provisional .box { opacity: 0.7; }
 }
-/* --vc-indent: a reply's text, an artifact and the Still open section's cards start this far in from the timeline's left edge. */
-:where(.reply, .still-open, .timeline > li.artifact) { --vc-indent: 30px; }
-.reply { padding-left: var(--vc-indent);
-  & .dot { position: absolute; left: 9px; top: calc(var(--pad-top) + 7px + var(--dot-shift, 0px)); width: 7px; height: 7px; border-radius: 50%; background: var(--vc-muted);
-    @container conversation (max-width: 600px) { left: 4px; }
-  }
+.reply {
   &.aside { color: var(--vc-muted); font-size: var(--vc-em-detail); }
   /* Fold reply details: a folded reply shows the first two lines of its details fading into the background; a click or a tap anywhere on it
      opens it, as Show more does. */
@@ -133,11 +136,11 @@
 .reply-fade { --vc-fade-from: var(--vc-fade-solid, 2lh); --vc-fade-curve: linear-gradient(to bottom, #000 var(--vc-fade-from), rgb(0 0 0 / 0.55) calc(var(--vc-fade-from) + 0.5lh), rgb(0 0 0 / 0.32) calc(var(--vc-fade-from) + 1lh), rgb(0 0 0 / 0.2) calc(var(--vc-fade-from) + 1.8lh), rgb(0 0 0 / 0.11) calc(var(--vc-fade-from) + 2.5lh), transparent calc(var(--vc-fade-from) + 3lh)); max-height: calc(var(--vc-fade-from) + 3lh); overflow: hidden; -webkit-mask-image: var(--vc-fade-curve); mask-image: var(--vc-fade-curve); }
 .reply-fade-text { user-select: none; }
 .fold > summary { cursor: pointer; color: var(--vc-muted); font-size: var(--vc-em-detail); }
-.earlier-items { display: block; margin: 0 auto var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto);
+.earlier-items { display: block; margin-top: 0; margin-bottom: var(--vc-gap-stack); border: 1px solid var(--vc-button-border); border-radius: var(--vc-radius-pill); background: var(--vc-button-secondary); color: var(--vc-button-secondary-foreground); padding: calc(var(--vc-space) * 0.25) var(--vc-button-padding-x-compact); cursor: pointer; min-height: var(--vc-target, auto);
   @media (hover: hover) { &:hover { background: var(--vc-button-secondary-hover); } }
 }
 /* Questions carried past retention, at the top of the conversation with no reply above them, set off from the timeline under them. */
-.still-open { box-sizing: border-box; max-width: calc(var(--chat-width, 940px) - 40px); margin: 0 auto var(--vc-gap-section); padding: 0 0 var(--vc-gap-section) var(--vc-indent); border-bottom: 1px solid var(--vc-raised-border); }
+.still-open { margin-top: 0; margin-bottom: var(--vc-gap-section); padding-bottom: var(--vc-gap-section); border-bottom: 1px solid var(--vc-raised-border); }
 .still-open-title { margin: 0; font-size: var(--vc-em-secondary); font-weight: var(--vc-weight-strong); }
 .working {
   &.waiting .codicon { color: var(--vc-warning); }
@@ -150,7 +153,7 @@
    under the spinner. */
 .working-activity { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A session's pending question or approval. */
-.request { margin: var(--vc-gap-stack) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
+.request { margin-top: var(--vc-gap-stack); margin-bottom: var(--vc-gap-stack); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
 .request-title { display: flex; align-items: center; gap: var(--vc-gap-inline); font-weight: var(--vc-weight-medium); margin-bottom: var(--vc-gap-stack);
   & .codicon { color: var(--vc-warning); }
 }
@@ -194,14 +197,10 @@
     }
   }
 }
-/* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a 20 px gutter for the
-   replies' dots, a shallower list indent, and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging
-   apps leave. */
+/* A conversation under 600 px wide, on a phone or in a narrow column, gives its text the width: 8 px at its sides, a shallower list indent,
+   and our messages' bubbles that stop 24 px short of the left side. A wider one keeps the room messaging apps leave. */
 @container conversation (max-width: 600px) {
   .scroll:has(> .pane-box > .timeline, > .pane-box > .opening > .timeline) { --vc-scroll-pad: calc(var(--vc-space) * 2); padding-left: var(--vc-scroll-pad); padding-right: var(--vc-scroll-pad); }
-  .timeline { max-width: calc(var(--chat-width, 940px) - 16px); }
-  .reply, .still-open, .timeline > li.artifact { --vc-indent: 20px; }
-  .still-open { max-width: calc(var(--chat-width, 940px) - 16px); }
   .message .bubble { max-width: calc(100% - 24px); }
 }
 /* A prompt a session waits on in its terminal: the screen's lines as the terminal draws them, then a button per option. */
