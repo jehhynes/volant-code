@@ -146,6 +146,7 @@
  * - attention-badge, attention-badge-foreground: what needs the operator: Blocked on you's count, in its group heading and on the icon strip,
  *   a pinned work item's needs-you dot and a row's question dot: a half-strength amber with white text, so it draws the eye without a
  *   solid block of colour.
+ * - tux-yellow: Tux's beak and feet in the Linux environment icon, a darker orange in dark, where yellow glares beside the light grey mark.
  */
 :root {
   --vc-status-warning: oklch(from var(--vc-warning) 0.83 0.17 h);
@@ -164,6 +165,7 @@
   /* Light: a bright amber, which white text can't be read on; dark: the warning yellow half on the bar, under white text. */
   --vc-attention-badge: light-dark(#F5B400, color-mix(in srgb, var(--vc-status-warning) 50%, var(--vc-bar-background)));
   --vc-attention-badge-foreground: light-dark(#2B2000, #fff);
+  --vc-tux-yellow: light-dark(#F5B800, #D97706);
 }
 /*
  * The page's own colours for a work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
