@@ -657,13 +657,7 @@ export class ConversationService {
 
     if (why !== null) return { readOnly: why };
 
-    const fields = models.switches(session);
-
-    if ('readOnly' in fields) return fields;
-
-    const { restarts: _restarts, effortRestarts: _effortRestarts, ...switches } = fields;
-
-    return switches;
+    return models.switches(session);
   }
 
   /**
@@ -706,7 +700,6 @@ export class ConversationService {
       if ('error' in checked) return checked;
       // An older build's session records no effort: a model switch writes the one it runs at, which its record would otherwise lose.
       target = checked.model !== undefined && checked.effort === undefined && fields.effort && session.effort == null && view.effort !== null ? { ...checked, effort: view.effort } : checked;
-      restarts = fields.restarts === true && (target.model !== undefined || (fields.effortRestarts === true && target.effort !== undefined));
     }
 
     let mode: string | null = null;

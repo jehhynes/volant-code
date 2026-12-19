@@ -280,10 +280,7 @@ export interface ModelSwitch {
  * (operator decision 2026-12-18).
  */
 export interface ModelSwitching {
-  /**
-   * The fields the session can switch now, or why it can switch none. With `restarts` the server never calls `switch` for a model: it records the
-   * choice and stops the session's process and resumes it in its mode, as a mode switch does, which starts it on the recorded choice.
-   */
+  /** The fields the session can switch now, or why it can switch none. */
   switches(session: Session): SwitchFields | { readOnly: string };
   /**
    * What the harness last reported the session runs with, where that report is authoritative; null fields where it says nothing, for the server

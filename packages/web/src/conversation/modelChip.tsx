@@ -8,7 +8,7 @@
 // only this module writes it.
 import type { ComponentChildren, ComponentProps } from 'preact';
 import type { BackgroundCounts, SessionView } from '@volant/shared/routes/sessionRoutes';
-import type { ModelPreference, ModelRef, SessionChoice, ShownModel, SwitchFields, SwitchRequest } from '@volant/shared/models';
+import type { ModelPreference, ModelRef, SessionChoice, ShownModel, SwitchRequest } from '@volant/shared/models';
 import { inTurn, TURN_LOCK } from '@volant/domain/harnesses/models';
 import { HANDOFF, HANDOFF_PREVIEW } from '@volant/shared/routes/handoffRoutes';
 import type { Handoff, HandoffPreview, HandoffStop } from '@volant/shared/routes/handoffRoutes';
@@ -186,11 +186,6 @@ export function switchOf(value: ModelPreference, next: ModelPreference, models: 
   return Object.keys(to).length === 0 ? null : to;
 }
 
-/** Whether a switch stops the session and resumes it: one of its model where a model switch restarts, or of its effort where that restarts too. */
-function switchRestarts(switches: SwitchFields | null | undefined, to: SwitchRequest): boolean {
-  return switches?.restarts === true && (to.model !== undefined || (switches.effortRestarts === true && to.effort !== undefined));
-}
-
 /** What stopping the session ends besides it, which Send agrees to: the background work it runs; nothing for one ended or idle. */
 function consentOf(shown: Shown): Restart {
   return shown.state !== 'ended' && shown.background !== null ? { endsBackgroundWork: true } : {};
@@ -346,11 +341,11 @@ export function modelChip(
 
     return waiting === null || waiting.harness !== shown.harness || changeOf(shown, waiting) !== null ? waiting : null;
   };
-  /** Whether the session takes `change` only by restarting: any field it cannot change in place. */
-  const restarts = (shown: Shown, { to, mode }: OwnChange): boolean => {
+  /** Whether the session takes `change` only by restarting: a permission mode it cannot change in place. */
+  const restarts = (shown: Shown, { mode }: OwnChange): boolean => {
     const modes = shown.permissionMode;
 
-    return shown.state !== 'ended' && ((to !== null && switchRestarts(shown.model?.switches, to)) || (mode !== null && (modes?.restart === true || modes?.restarts?.includes(mode) === true)));
+    return shown.state !== 'ended' && mode !== null && (modes?.restart === true || modes?.restarts?.includes(mode) === true);
   };
   /** Makes `harness` the waiting choice's, with `change` over it; a choice equal to what runs waits as nothing. */
   const choose = (shown: Shown, harness: string, change: Partial<Pick<Waiting, 'next' | 'model' | 'mode'>>): void => {

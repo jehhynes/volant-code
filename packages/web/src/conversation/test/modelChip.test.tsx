@@ -25,8 +25,6 @@ const lists = {
 };
 const running: NonNullable<SessionView['model']> = { model: 'gpt-a', effort: 'high', speed: null, requested: { id: 'gpt-a' }, switches: { model: true, effort: true, speed: true }, readOnly: null };
 const terminal: NonNullable<SessionView['model']> = { model: 'opus', effort: null, speed: null, requested: { id: 'opus' }, switches: { model: true, effort: true, speed: false }, readOnly: null };
-/** A session whose harness switches its model only by restarting it (no harness does now; kept for the `restarts` field). */
-const restarting: NonNullable<SessionView['model']> = { ...terminal, switches: { ...terminal.switches!, restarts: true } };
 const preview = { revision: 'r1', stops: [{ sessionId: 's', name: 'Codex s', background: null }], messages: 4, tokens: 900, targets: [{ id: 'claude opus', harness: 'claude', harnessLabel: 'Claude', model: 'opus', modelLabel: 'Opus 5.5', fits: true, text: 'fits' }, { id: 'claude sonnet', harness: 'claude', harnessLabel: 'Claude', model: 'sonnet', modelLabel: 'Sonnet 5.5', fits: false, text: 'About 900 tokens; Sonnet 5.5 takes 200.' }], chosen: 'claude opus' };
 const claudeTerminal = { harness: 'claude', modes: { active: ['terminal' as const] } };
 
@@ -261,19 +259,19 @@ describe("a running session's model chip", () => {
     expect(retried).toBe(0);
   });
 
-  it("restarts a session for a model its harness switches only by restarting with the next message, one restart with the background work's consent", async () => {
-    const t = start(restarting, [], { ...claudeTerminal, background: { agents: 0, shells: 1, other: 0 }, state: 'running' });
+  it("restarts a session for a permission mode it takes only by restarting with the next message, one restart with the background work's consent", async () => {
+    const t = start(running, [], { background: { agents: 0, shells: 1, other: 0 }, state: 'running', permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'bypassPermissions'], restart: false, restarts: ['bypassPermissions'], refusal: null } });
 
     t.show({ state: 'running' });
     t.chip.follow();
     await flush();
-    t.pick({ harness: 'claude', model: { id: 'sonnet' } });
-    expect(t.line()).toBe('Your next message restarts this session with Sonnet 5.5. This ends its background work (1 shell).');
+    t.modes('codex')!.pick('bypassPermissions');
+    expect(t.line()).toBe('Your next message restarts this session with Bypass permissions. This ends its background work (1 shell).');
     expect(t.chip.ahead()).toMatchObject({ performs: false, empty: null, label: 'Send and restart this session' });
-    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { model: { id: 'sonnet' } }, consent: { endsBackgroundWork: true } });
+    expect(t.chip.plan(t.box('Go on'))).toMatchObject({ kind: 'message', choice: { permissionMode: 'bypassPermissions' }, consent: { endsBackgroundWork: true } });
   });
 
-  it('says how a choice goes by the fields it changes: a terminal Claude model and an effort alone in place, an effort where its harness restarts for it, and a permission mode the session takes only by restarting', async () => {
+  it('says how a choice goes by the fields it changes: a terminal Claude model and an effort alone in place, and a permission mode the session takes only by restarting', async () => {
     const live = start(terminal, [], claudeTerminal);
 
     live.chip.follow();
@@ -283,13 +281,6 @@ describe("a running session's model chip", () => {
     expect(live.chip.ahead()!.performs).toBe(false);
     live.pick({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
     expect(live.chip.ahead()!.performs).toBe(false);
-
-    const effortRestarts = start({ ...restarting, switches: { ...restarting.switches!, effortRestarts: true } }, [], claudeTerminal);
-
-    effortRestarts.chip.follow();
-    await flush();
-    effortRestarts.pick({ harness: 'claude', model: { id: 'opus' }, effort: 'high' });
-    expect(effortRestarts.line()).toBe('Your next message restarts this session with High effort.');
 
     const mode = start(running, [], { permissionMode: { current: 'acceptEdits', choices: ['acceptEdits', 'bypassPermissions'], restart: false, restarts: ['bypassPermissions'], refusal: null } });
 
