@@ -171,7 +171,7 @@
  * The page's own colors for a work item's icon tile (list/workIcon.tsx), drawn with a white icon on it: the same in both schemes, each at least 4.3:1 against the white
  * icon and 3:1 against the bars and the page in either scheme. The color swatches in Customize show them too.
  */
-:root { --vc-tile-blue: #2F5EEA; --vc-tile-green: #1F8A4C; --vc-tile-amber: #B26B00; --vc-tile-red: #C93A3A; --vc-tile-purple: #7C4DEB; --vc-tile-teal: #0E7C8A; --vc-tile-pink: #C23C86; --vc-tile-grey: #6B7280; --vc-tile-foreground: #fff; }
+:root { --vc-tile-blue: #2F5EEA; --vc-tile-green: #1F8A4C; --vc-tile-amber: #B26B00; --vc-tile-red: #C93A3A; --vc-tile-purple: #7C4DEB; --vc-tile-teal: #0E7C8A; --vc-tile-pink: #C23C86; --vc-tile-gray: #6B7280; --vc-tile-foreground: #fff; }
 
 /*
  * Shadows, lowest first: whole box-shadow values in the widget shadow's color. A higher one stacks more layers, so it is wider and darker at its

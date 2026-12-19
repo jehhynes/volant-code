@@ -427,7 +427,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 
 /* A work item's tile (workIcon.tsx): its white icon or letter on its color, before the title in its row and the conversation's header. Each
    tile sets its size, which sizes its letter: 58% of its height, 44% for two characters, 62% for an emoji, which draws smaller than a capital. */
-.work-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; container-type: size; color: var(--vc-tile-foreground); background: var(--vc-tile-grey); }
+.work-tile { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; overflow: hidden; container-type: size; color: var(--vc-tile-foreground); background: var(--vc-tile-gray); }
 .work-icon-svg { display: block; flex: none; }
 .work-tile-letter { font-size: 58cqh; font-weight: var(--vc-weight-strong); line-height: 1; white-space: nowrap;
   &.two { font-size: 44cqh; letter-spacing: -0.03em; }
@@ -441,7 +441,7 @@ section.group::after { content: ''; display: block; height: calc(var(--vc-space)
 .tile-purple { --tile: var(--vc-tile-purple); background: var(--tile); }
 .tile-teal { --tile: var(--vc-tile-teal); background: var(--tile); }
 .tile-pink { --tile: var(--vc-tile-pink); background: var(--tile); }
-.tile-grey { --tile: var(--vc-tile-grey); background: var(--tile); }
+.tile-gray { --tile: var(--vc-tile-gray); background: var(--tile); }
 .row-tile { width: 18px; height: 18px; border-radius: var(--vc-radius-mark);
   & > .work-icon-svg { width: 12px; height: 12px; }
 }

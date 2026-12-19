@@ -21,7 +21,7 @@ describe("a project's tile", () => {
   it('refuses a color not in the palette and an abbreviation that is empty, spaced or longer than two characters', () => {
     const errors = (project: object) => parse({ projects: { 'acme-shop': { name: 'ACME Shop', ...project } } });
 
-    expect(errors({ color: 'orange' })).toEqual({ errors: ['projects.acme-shop.color must be one of blue, green, amber, red, purple, teal, pink, grey.'] });
+    expect(errors({ color: 'orange' })).toEqual({ errors: ['projects.acme-shop.color must be one of blue, green, amber, red, purple, teal, pink, gray.'] });
 
     for (const abbreviation of ['', 'A B', 'ABC']) {
       expect(errors({ abbreviation })).toEqual({ errors: ['projects.acme-shop.abbreviation must be one or two characters, without spaces.'] });

@@ -221,7 +221,7 @@ function triageRun(): Run {
   // Triage 1 chose an unknown playbook, 2 failed, 3 was canceled, 4 chose a playbook that waits for Start, with nothing new.
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:gone', immediacy: null, severity: null, model: null });
   run.send({ type: 'triage-failed', triageId: 2, error: 'Timed out\nafter 60s.', context: null });
-  run.send({ type: 'triage-cancelled', triageId: 3 });
+  run.send({ type: 'triage-canceled', triageId: 3 });
   run.send({ type: 'triage-succeeded', triageId: 4, context: 'ctx', playbook: 'dev:fix', immediacy: 'NON-BLOCKING', severity: null, model: 'claude-haiku-5', stale: true });
   // Late results for ended attempts change nothing.
   run.send({ type: 'triage-succeeded', triageId: 2, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
@@ -241,7 +241,7 @@ function poolRun(): Run {
   run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null });
   run.send({ type: 'pick', ticketId: 1, playbook: 'dev:fix', guidance: '  Start with the inbox.  ' });
   run.send({ type: 'pick', ticketId: 1 });
-  run.send({ type: 'triage-cancelled', triageId: 3 });
+  run.send({ type: 'triage-canceled', triageId: 3 });
   run.send({ type: 'triage-failed', triageId: 2, error: 'No answer.', context: null });
   run.send({ type: 'retriage-pool', ticketId: 2 });
   run.send({ type: 'poll', source: 'github', tickets: [pool('10'), pool('11'), pool('12'), pool('13')] });
@@ -413,7 +413,7 @@ function observationRun(): Run {
   run.send({ type: 'roster', sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: USAGE }, { sessionId: 's2', state: 'waiting', detail: PERMISSION_PROMPT }] });
   run.send({ type: 'roster', sessions: [{ sessionId: 's2', state: 'running', detail: null }] });
   run.send({ type: 'state-observed', sessionId: 's1', state: 'running', detail: null });
-  run.send({ type: 'release-cancelled', sessionId: 's2' });
+  run.send({ type: 'release-canceled', sessionId: 's2' });
   run.send({ type: 'start', workItemId: 3 });
   startHeld(run, 's3', 'ccc33333');
   run.send({ type: 'state-observed', sessionId: 's3', state: 'idle', detail: null });
@@ -499,7 +499,7 @@ describe('History of recorded runs', () => {
     // A resume's launch, and a release asked or canceled, change nothing History shows, so they store no event.
     run.send({ type: 'resuming', sessionId: 's2', launchId: 'launch-2' });
     run.send({ type: 'idle-release', sessionId: 's1' });
-    run.send({ type: 'release-cancelled', sessionId: 's1' });
+    run.send({ type: 'release-canceled', sessionId: 's1' });
 
     expect(facts(run)).toEqual([
       'new-session: session-opened',
@@ -599,7 +599,7 @@ describe('History of recorded runs', () => {
     expect(facts(triageRun(), 1)).toEqual(['poll: polled', 'triage-succeeded: triaged']);
     // The late success and failure for ended attempts add no event.
     expect(facts(triageRun(), 2)).toEqual(['poll: polled', 'triage-failed: triage-failed']);
-    expect(facts(triageRun(), 3)).toEqual(['poll: polled', 'triage-cancelled: triage-cancelled']);
+    expect(facts(triageRun(), 3)).toEqual(['poll: polled', 'triage-canceled: triage-canceled']);
     expect(facts(triageRun(), 4)).toEqual(['poll: polled', 'triage-succeeded: triaged']);
     expect(facts(poolRun(), 1)).toEqual(['poll: polled', 'pick: picked', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked', 'pick: picked', 'poll: polled']);
     expect(facts(poolRun(), 2)).toEqual(['poll: polled', 'triage-failed: triage-failed', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked']);

@@ -232,12 +232,12 @@ describe('the status icon strip', () => {
     // the tile empty.
     expect(pins.map((one) => [one.querySelector('.work-tile')!.className, one.querySelector('.work-tile svg.work-icon-svg') !== null, one.querySelector('.work-tile .source-logo') !== null])).toEqual([
       ['work-tile tile-amber strip-tile', false, false],
-      ['work-tile tile-grey strip-tile', false, true],
+      ['work-tile tile-gray strip-tile', false, true],
       ['work-tile tile-teal strip-tile', true, false],
       ['work-tile tile-purple strip-tile', false, false],
-      ['work-tile tile-grey strip-tile', false, true],
-      ['work-tile tile-grey strip-tile', false, true],
-      ['work-tile tile-grey strip-tile', false, true],
+      ['work-tile tile-gray strip-tile', false, true],
+      ['work-tile tile-gray strip-tile', false, true],
+      ['work-tile tile-gray strip-tile', false, true],
     ]);
     expect(pins.map((one) => one.querySelector('.work-tile-letter')?.outerHTML ?? null)).toEqual([null, null, null, '<span class="work-tile-letter two">V2</span>', null, null, null]);
     // The amber needs-you dot, with no count, in Blocked on you (failed too) or with a question waiting in any group; none for Ready for review

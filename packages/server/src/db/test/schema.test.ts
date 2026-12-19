@@ -61,7 +61,7 @@ describe('the current schema', () => {
     const current = schemaOf(SCHEMA);
 
     try {
-      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 155]);
+      expect([FIRST_VERSION, SCHEMA_VERSION]).toEqual([112, 156]);
       expect(shape(current)).toEqual(shape(recorded));
     } finally {
       current.close();
@@ -82,7 +82,7 @@ describe('the current schema', () => {
     ['a partial index condition changed', "WHERE status != 'done';", "WHERE status != 'failed';"],
     ['AUTOINCREMENT dropped', 'attempt INTEGER PRIMARY KEY AUTOINCREMENT,', 'attempt INTEGER PRIMARY KEY,'],
     ["a migration's column left out", '    name TEXT,\n    icon TEXT,\n', '    name TEXT,\n'],
-    ["a migration's check dropped", " CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey'))", ''],
+    ["a migration's check dropped", " CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'gray'))", ''],
     ["a migration's index dropped", 'CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;', ''],
     ["a migration's mode check dropped", " CHECK (mode IS NULL OR mode IN ('terminal', 'structured'))", ''],
     ["a migration's list key changed", '    UNIQUE (ticketId, path)\n', '    UNIQUE (ticketId)\n'],

@@ -45,7 +45,7 @@ describe('pool triage', () => {
     const again = only(h.act({ type: 'retriage-pool', ticketId: 1 }), 'triage');
     expect(h.send({ type: 'retriage-pool', ticketId: 1 }).refused).toBe('Triage is already running.');
 
-    const third = only(h.act({ type: 'triage-cancelled', triageId: again.triageId }), 'triage');
+    const third = only(h.act({ type: 'triage-canceled', triageId: again.triageId }), 'triage');
     expect(third.triageId).not.toBe(again.triageId);
   });
 

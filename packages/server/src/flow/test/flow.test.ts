@@ -75,7 +75,7 @@ describe('assigned-state transitions', () => {
 
     expect(only(h.triaged(a, 'dev:question'), 'triage').workItemId).toBe(4);
     h.act({ type: 'triage-failed', triageId: 2, error: 'late', context: null });
-    h.act({ type: 'triage-cancelled', triageId: 3 });
+    h.act({ type: 'triage-canceled', triageId: 3 });
 
     for (const id of [1, 2, 3]) {
       expect(h.store.work.workItem(id)).toBeNull();
@@ -200,9 +200,9 @@ describe('triage', () => {
     const h = new Rig();
     h.poll(issue('1'));
 
-    expect(only(h.act({ type: 'triage-cancelled', triageId: 1 }), 'triage').triageId).toBe(2);
+    expect(only(h.act({ type: 'triage-canceled', triageId: 1 }), 'triage').triageId).toBe(2);
     expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, error: 'Canceled.' });
-    expect(h.act({ type: 'triage-cancelled', triageId: 1 })).toEqual([]);
+    expect(h.act({ type: 'triage-canceled', triageId: 1 })).toEqual([]);
   });
 
   it('fails on a playbook outside the loaded task playbooks', () => {

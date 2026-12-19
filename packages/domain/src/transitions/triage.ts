@@ -42,15 +42,15 @@ export type TriageSucceededEvent = {
   stale?: boolean;
 };
 export type TriageFailedEvent = { type: 'triage-failed'; triageId: number; error: string; context: string | null };
-/** The server stopped during triage. Nothing failed, so the work item is triaged again. Stored History keeps the `-cancelled` spelling. */
-export type TriageCanceledEvent = { type: 'triage-cancelled'; triageId: number };
+/** The server stopped during triage. Nothing failed, so the work item is triaged again. */
+export type TriageCanceledEvent = { type: 'triage-canceled'; triageId: number };
 export type TriageEvent = TriageSucceededEvent | TriageFailedEvent | TriageCanceledEvent;
 
 /** What a triage's result, failure or cancellation records in History. `triaged` is what the classifier chose, even a playbook the result fails on. */
 export type TriageFact =
   | { type: 'triaged'; playbook: string; immediacy: Immediacy | null; severity: Severity | null; model: string | null; stale: boolean }
   | { type: 'triage-failed'; error: string }
-  | { type: 'triage-cancelled' };
+  | { type: 'triage-canceled' };
 
 /** A triage fact's History entry. */
 export function triageLine(fact: TriageFact): HistoryLine {
@@ -70,7 +70,7 @@ export function triageLine(fact: TriageFact): HistoryLine {
     }
     case 'triage-failed':
       return { category: 'triage', icon: 'error', text: 'Triage failed', detail: fact.error, tone: 'error', says: ['error'] };
-    case 'triage-cancelled':
+    case 'triage-canceled':
       return { category: 'triage', icon: 'circle-slash', text: 'Triage canceled because the server stopped', says: ['error'] };
   }
 }
@@ -360,7 +360,7 @@ export function triageCanceled({ attempt, item }: { attempt: Attempt; item: Omit
     return { dropped: true };
   }
 
-  const fact: TriageFact = { type: 'triage-cancelled' };
+  const fact: TriageFact = { type: 'triage-canceled' };
 
   if (attempt.workItemId === null) {
     return { deleteTriage: attempt.id, fact };

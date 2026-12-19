@@ -485,6 +485,57 @@ export const MIGRATIONS: readonly string[] = [
   UPDATE workItems SET titleOrigin = 'harness-auto' WHERE titleOrigin = 'harness-manual'
     AND EXISTS (SELECT 1 FROM sessions s WHERE s.workItemId = workItems.id AND s.kind = 'task' AND s.harness = 'codex')
     AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.workItemId = workItems.id AND s.kind = 'task' AND s.harness = 'claude');`,
+  // 156: American spellings: the gray tile color is `gray`, and History's logged triage-canceled and release-canceled events and facts are
+  // renamed, each field by its own value, since a triage-canceled event logs a triage-dropped fact. A CHECK constraint cannot be altered, so
+  // workItems is rebuilt, keeping its AUTOINCREMENT sequence. Logged colors in History keep `grey`.
+  `CREATE TABLE workItemsNext (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticketId INTEGER NOT NULL REFERENCES tickets(id),
+    playbook TEXT,
+    status TEXT NOT NULL CHECK (status IN ('triaging', 'unstarted', 'queued', 'setup', 'running', 'in-review', 'finished', 'blocked', 'failed', 'done')),
+    taskPrompt TEXT,
+    warning TEXT,
+    error TEXT,
+    unassignedAt INTEGER,
+    queuedAt INTEGER,
+    createdAt INTEGER NOT NULL,
+    doneAt INTEGER,
+    doneReason TEXT,
+    statusAt INTEGER NOT NULL DEFAULT 0,
+    runStartedAt INTEGER,
+    arrivedAt INTEGER,
+    readyAt INTEGER,
+    guidance TEXT,
+    harness TEXT,
+    titleOrigin TEXT,
+    lastHarnessName TEXT,
+    model TEXT,
+    name TEXT,
+    icon TEXT,
+    color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'gray')),
+    pinnedAt INTEGER,
+    mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured')),
+    startRequested INTEGER NOT NULL DEFAULT 0,
+    effort TEXT,
+    speed TEXT,
+    letter TEXT,
+    startChoice TEXT,
+    startPrompt TEXT
+  );
+  INSERT INTO sqlite_sequence (name, seq) SELECT 'workItemsNext', seq FROM sqlite_sequence WHERE name = 'workItems';
+  INSERT INTO workItemsNext (id, ticketId, playbook, status, taskPrompt, warning, error, unassignedAt, queuedAt, createdAt, doneAt, doneReason, statusAt, runStartedAt, arrivedAt, readyAt, guidance, harness, titleOrigin, lastHarnessName, model, name, icon, color, pinnedAt, mode, startRequested, effort, speed, letter, startChoice, startPrompt)
+    SELECT id, ticketId, playbook, status, taskPrompt, warning, error, unassignedAt, queuedAt, createdAt, doneAt, doneReason, statusAt, runStartedAt, arrivedAt, readyAt, guidance, harness, titleOrigin, lastHarnessName, model, name, icon, CASE color WHEN 'grey' THEN 'gray' ELSE color END, pinnedAt, mode, startRequested, effort, speed, letter, startChoice, startPrompt FROM workItems;
+  DROP TABLE workItems;
+  ALTER TABLE workItemsNext RENAME TO workItems;
+  CREATE INDEX workItemsByTicket ON workItems (ticketId);
+  CREATE INDEX workItemsByStatus ON workItems (status);
+  CREATE INDEX workItemsPinned ON workItems (pinnedAt) WHERE pinnedAt IS NOT NULL;
+  CREATE INDEX workItemsByDoneAt ON workItems (doneAt);
+  CREATE INDEX workItemsDone ON workItems (status, doneAt);
+  CREATE UNIQUE INDEX workItemsOpenByTicket ON workItems (ticketId) WHERE status != 'done';
+  UPDATE events SET type = replace(type, '-cancelled', '-canceled') WHERE type IN ('triage-cancelled', 'release-cancelled');
+  UPDATE events SET fact = json_set(fact, '$.type', replace(json_extract(fact, '$.type'), '-cancelled', '-canceled'))
+    WHERE json_extract(fact, '$.type') IN ('triage-cancelled', 'release-cancelled');`,
 ];
 
 /** The migration that adds `tickets.project`, whose stored tickets take the project key `Store.open` is given. */
@@ -567,7 +618,7 @@ export const SCHEMA = `
     model TEXT,
     name TEXT,
     icon TEXT,
-    color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'grey')),
+    color TEXT CHECK (color IN ('blue', 'green', 'amber', 'red', 'purple', 'teal', 'pink', 'gray')),
     pinnedAt INTEGER,
     mode TEXT CHECK (mode IS NULL OR mode IN ('terminal', 'structured')),
     startRequested INTEGER NOT NULL DEFAULT 0,

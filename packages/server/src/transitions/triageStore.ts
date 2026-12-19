@@ -120,7 +120,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
     }
     case 'triage-failed':
       return write(store, triageFailed({ ...records, item }, event, now), now);
-    case 'triage-cancelled':
+    case 'triage-canceled':
       return write(store, triageCanceled({ ...records, item }, now), now);
   }
 }

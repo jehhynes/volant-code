@@ -886,6 +886,43 @@ describe('Store', () => {
     after.close();
   });
 
+  it('migrates a database at version 155 to 156: a gray tile is stored as gray, other colors and none kept, with the rows that reference a work item and its id sequence, and History logs canceled triages and releases', () => {
+    const path = join(dir, 'volant.db');
+
+    databaseAt(path, 155, `${RECORDED_SCHEMA}; ${MIGRATIONS.slice(0, 155 - FIRST_VERSION).join(' ')}`);
+
+    const raw = new DatabaseSync(path);
+    raw.exec(`INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, project, repoRoot) VALUES (1, 'github', 'o/r#1', 'One', 'u1', 1, 0, 'p', ''), (2, 'github', 'o/r#2', 'Two', 'u2', 1, 0, 'p', '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, color, pinnedAt) VALUES (1, 1, 'unstarted', 1, 'grey', 5), (2, 2, 'done', 1, 'teal', NULL), (3, 2, 'running', 1, NULL, NULL), (4, 2, 'done', 1, 'grey', NULL);
+      DELETE FROM workItems WHERE id = 4;
+      INSERT INTO sessions (id, workItemId, kind, harness, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/a', 'idle', 1, 1, 0);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId, triageId, fact) VALUES
+        (1, 1, 'triage-cancelled', 'server', 1, 1, NULL, 3, '{"type":"triage-cancelled"}'),
+        (2, 2, 'triage-cancelled', 'server', 1, 1, NULL, 4, '{"type":"triage-dropped"}'),
+        (3, 3, 'release-cancelled', 'server', 1, 1, 's1', NULL, '{"type":"release-cancelled"}'),
+        (4, 4, 'note', 'operator', 1, 1, NULL, NULL, '{"type":"note","text":"triage-cancelled"}');`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect(version(path)).toBe(SCHEMA_VERSION);
+    expect([1, 2, 3].map((id) => store.work.workItem(id)?.color ?? null)).toEqual(['gray', 'teal', null]);
+    expect([store.work.workItem(1)?.pinnedAt, store.sessions.session('s1')?.workItemId]).toEqual([5, 1]);
+    // The next work item takes an id after the deleted highest one.
+    expect(store.work.insertWorkItem({ ticketId: 1, playbook: null, status: 'done', createdAt: 2 } as never).id).toBe(5);
+    store.close();
+
+    const after = new DatabaseSync(path);
+    expect(after.prepare('SELECT type, fact FROM events ORDER BY id').all().map((row) => [row['type'], row['fact']])).toEqual([
+      ['triage-canceled', '{"type":"triage-canceled"}'],
+      ['triage-canceled', '{"type":"triage-dropped"}'],
+      ['release-canceled', '{"type":"release-canceled"}'],
+      ['note', '{"type":"note","text":"triage-cancelled"}'],
+    ]);
+    expect(() => after.exec("UPDATE workItems SET color = 'grey' WHERE id = 1")).toThrow(/CHECK constraint failed/);
+    expect(after.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'workItems' AND sql IS NOT NULL ORDER BY name").all().map((row) => row['name'])).toEqual(['workItemsByDoneAt', 'workItemsByStatus', 'workItemsByTicket', 'workItemsDone', 'workItemsOpenByTicket', 'workItemsPinned']);
+    after.close();
+  });
+
   it('rolls a migration back, leaving the database at the version before it, when a row then references a missing one, as foreign keys are off while it runs', () => {
     const path = join(dir, 'volant.db');
 
@@ -973,7 +1010,7 @@ describe('Store', () => {
 
     databaseAt(path, 112);
 
-    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 155. Start this build's server (server.js start), which migrates it.", version: 112 }));
+    expect(() => Store.openReadOnly(path)).toThrow(expect.objectContaining({ message: "The database is schema version 112, and this build needs version 156. Start this build's server (server.js start), which migrates it.", version: 112 }));
     expect(version(path)).toBe(112);
     rmSync(path);
   });
@@ -989,8 +1026,8 @@ describe('Store', () => {
   };
 
   const refusals = [
-    [111, 'The database is schema version 111, and this build needs version 155. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
-    [156, 'The database is schema version 156, and this build needs version 155. A newer build wrote it: install that build or a newer one.'],
+    [111, 'The database is schema version 111, and this build needs version 156. Install the build tagged last-migrations (git checkout last-migrations, then npm run install-local) and start it (server.js start), which migrates the database to version 112, then install this build.'],
+    [157, 'The database is schema version 157, and this build needs version 156. A newer build wrote it: install that build or a newer one.'],
   ] as const;
 
   it.each(refusals.flatMap(([at, message]) => [['open', at, message], ['openReadOnly', at, message]] as const))(
@@ -1012,7 +1049,7 @@ describe('Store', () => {
 
     databaseAt(path, 0, 'CREATE TABLE notes (text TEXT)');
 
-    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 155\./);
+    expect(() => Store.open(path)).toThrow(/^The database is schema version 0, and this build needs version 156\./);
 
     const raw = new DatabaseSync(path);
     expect([raw.prepare('SELECT name FROM sqlite_master').all(), raw.prepare('PRAGMA journal_mode').get()]).toEqual([[{ name: 'notes' }], { journal_mode: 'delete' }]);

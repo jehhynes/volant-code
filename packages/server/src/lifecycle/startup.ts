@@ -22,7 +22,7 @@ export async function recoverOnStartup({ hooks, work, starts, send, roster, repo
   const abandoned = work.runningTriages();
 
   await starts.startup();
-  for (const triage of abandoned) send({ type: 'triage-cancelled', triageId: triage.id });
+  for (const triage of abandoned) send({ type: 'triage-canceled', triageId: triage.id });
   // Runs the flow once, so work that waits for a free slot starts now, not at the first minute timer.
   send({ type: 'tick' });
 

@@ -73,7 +73,7 @@ export type FlowEvent =
   | TriageEvent
   | StartEvent
   | ObservationEvent
-  | { type: 'release-cancelled'; sessionId: string }
+  | { type: 'release-canceled'; sessionId: string }
   /** A report tool's input, by its kind (reports.ts). */
   | { type: 'report'; sessionId: string; report: ReportInput }
   | DoneCheckedEvent
@@ -281,7 +281,7 @@ class Flow {
         return applyLimitsDue(store, writes, now);
       case 'triage-succeeded':
       case 'triage-failed':
-      case 'triage-cancelled':
+      case 'triage-canceled':
         return applyTriageEnd(store, { playbooks: context.playbooks, sources: context.settings.sources, autoStart: (project) => autoStartOf(context.settings, project), manages: (project) => managesProject(context, project), heldFor: (ticketId) => heldFor(store, context, ticketId) }, event, now);
       case 'session-started':
       case 'session-start-pending':
@@ -317,7 +317,7 @@ class Flow {
       case 'stop-succeeded':
       case 'stop-failed':
         return refuseWith(applyStopResult(store, writes, event, now));
-      case 'release-cancelled':
+      case 'release-canceled':
         if (store.sessions.session(event.sessionId) !== null) store.sessions.updateSession(event.sessionId, { releasing: false });
         return;
       case 'worktree-found':

@@ -109,7 +109,7 @@ describe('Customize', () => {
     h.act({ type: 'customize', workItemId: 1, icon: 'rocket' });
     const rocket = rowOf(h, 1).tile;
 
-    expect(rocket?.color).toBe('grey');
+    expect(rocket?.color).toBe('gray');
     expect(rocket?.icon?.length).toBeGreaterThan(0);
     expect(rocket?.icon?.every(([tag, attributes]) => tag === 'path' && typeof attributes['d'] === 'string')).toBe(true);
 
@@ -131,7 +131,7 @@ describe('Customize', () => {
     expect(h.send({ type: 'customize', workItemId: 1, icon: 'rocket', letter: 'R' }).refused).toBe('Choose an icon or a letter, not both.');
 
     h.act({ type: 'customize', workItemId: 1, icon: null, letter: 'R', color: null });
-    expect(rowOf(h, 1).tile).toEqual({ icon: null, letter: 'R', color: 'grey' });
+    expect(rowOf(h, 1).tile).toEqual({ icon: null, letter: 'R', color: 'gray' });
   });
 
   it('refuses an icon the page has not, and a color outside the list, and changes nothing', () => {

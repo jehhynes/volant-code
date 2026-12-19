@@ -10,7 +10,6 @@ import type { HistoryFact } from '@volant/domain/transitions/facts';
 import type { Session, WorkItemStatus } from '@volant/domain/model';
 import type { HarnessSessionView, WaitKind } from '@volant/domain/contract/harness';
 import { factLine } from '@volant/domain/transitions/facts';
-import { TILE_COLORS, tileColorName } from '@volant/shared/list/workLook';
 import { builtInSource } from '@volant/domain/sources/builtInSources';
 import { DONE_WORDS } from '@volant/shared/list/marks';
 import { reportTools } from '@volant/domain/reports/reports';
@@ -840,7 +839,6 @@ const FIELD_NAMES: Record<PlainField, string> = {
 const VALUE_WORDS: Partial<Record<PlainField, Readonly<Record<string, string>>>> = {
   titleOrigin: { generated: 'the first message', 'harness-manual': 'the name given in the harness', 'harness-auto': "the harness's title", session: 'the session that made it', reply: "the session's title line" },
   linkedBy: { report: 'a report', convention: 'its branch' },
-  color: Object.fromEntries(TILE_COLORS.map((color) => [color, tileColorName(color)])),
 };
 
 /** A model reference in words: its name (`modelName`), or "the newest <family>". */

@@ -3,7 +3,7 @@ import { PAGE_ASSETS } from '@volant/web';
 import { COMMON_ICONS } from '@volant/shared/list/workLook';
 import type { WorkIconFile } from '@volant/shared/list/workLook';
 import { mount, unmount } from '../../shell/island.js';
-import { ColorSwatches, iconMatches, IconSvg, WorkTile } from '../workIcon.js';
+import { iconMatches, IconSvg, WorkTile } from '../workIcon.js';
 
 describe('work item icons', () => {
   const hosts: HTMLElement[] = [];
@@ -71,26 +71,19 @@ describe('work item icons', () => {
         <WorkTile icon={null} color={null} fallback={<i class="logo" />} />
         <WorkTile icon={null} letter="R" color="green" fallback={<i class="logo" />} />
         <WorkTile icon={null} letter="V2" color="purple" />
-        <WorkTile icon={null} letter="🚀" color="grey" />
-        <WorkTile icon={null} letter="" color="grey" fallback={<i class="logo" />} />
+        <WorkTile icon={null} letter="🚀" color="gray" />
+        <WorkTile icon={null} letter="" color="gray" fallback={<i class="logo" />} />
       </>,
     );
 
     // A letter takes the fallback's place, sized for two characters or an emoji.
     expect([...tiles.querySelectorAll('.work-tile')].map((one) => [one.className, one.innerHTML.startsWith('<svg') ? 'svg' : one.innerHTML])).toEqual([
       ['work-tile tile-teal row-tile', 'svg'],
-      ['work-tile tile-grey', '<i class="logo"></i>'],
+      ['work-tile tile-gray', '<i class="logo"></i>'],
       ['work-tile tile-green', '<span class="work-tile-letter">R</span>'],
       ['work-tile tile-purple', '<span class="work-tile-letter two">V2</span>'],
-      ['work-tile tile-grey', '<span class="work-tile-letter emoji">🚀</span>'],
-      ['work-tile tile-grey', '<i class="logo"></i>'],
+      ['work-tile tile-gray', '<span class="work-tile-letter emoji">🚀</span>'],
+      ['work-tile tile-gray', '<i class="logo"></i>'],
     ]);
-  });
-
-  it("names the grey swatch and an Auto in grey as gray, keeping the stored 'grey' as its value", () => {
-    const host = draw(<ColorSwatches chosen="" choose={() => {}} labeledBy="label" auto="grey" />);
-    const swatch = (color: string) => host.querySelector<HTMLElement>(`.color-swatch[data-color="${color}"]`)!;
-
-    expect([swatch('').dataset['tip'], swatch('grey').dataset['tip'], swatch('grey').getAttribute('aria-label'), swatch('teal').dataset['tip']]).toEqual(['Auto: gray', 'gray', 'gray', 'teal']);
   });
 });

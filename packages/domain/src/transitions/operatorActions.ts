@@ -3,7 +3,7 @@ import type { Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, WorkItem } from '../model.js';
 import { timeAt } from '@volant/shared/time';
-import { isTileColor, MAX_PINNED, tileColorName, tileLetter } from '@volant/shared/list/workLook';
+import { isTileColor, MAX_PINNED, tileLetter } from '@volant/shared/list/workLook';
 import type { TileColor } from '@volant/shared/list/workLook';
 
 /**
@@ -82,7 +82,7 @@ function customizedLine(fact: Extract<OperatorActionFact, { type: 'customized' }
   }
 
   const set = (label: string, value: string | null | undefined): string[] => (value === undefined ? [] : [`${label}: ${value ?? 'none'}`]);
-  const detail = [...set('Name', fact.name), ...set('Icon', fact.icon), ...set('Letter', fact.letter), ...set('Color', fact.color == null ? fact.color : tileColorName(fact.color)), ...(fact.pinned === undefined ? [] : [fact.pinned ? 'Pinned' : 'Unpinned'])].join(' · ');
+  const detail = [...set('Name', fact.name), ...set('Icon', fact.icon), ...set('Letter', fact.letter), ...set('Color', fact.color), ...(fact.pinned === undefined ? [] : [fact.pinned ? 'Pinned' : 'Unpinned'])].join(' · ');
 
   return { ...you, icon: 'symbol-color', text: 'You customized it', detail, says: fields.filter((field) => field !== 'pinned') };
 }

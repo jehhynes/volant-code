@@ -35,7 +35,7 @@ export type RecordFact =
   | { type: 'state-read' }
   | { type: 'idle-released' }
   | { type: 'resume-launched' }
-  | { type: 'release-cancelled' }
+  | { type: 'release-canceled' }
   /** A done report's second read: whether the ticket is `assigned`, or why the lookup `failed`. */
   | { type: 'done-check-read'; attempt: number; assigned?: boolean; failed?: string }
   | { type: 'session-opened' }
@@ -93,7 +93,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
       return assignmentLine(fact, context.ticketId, context.key);
     case 'triaged':
     case 'triage-failed':
-    case 'triage-cancelled':
+    case 'triage-canceled':
       return triageLine(fact);
     case 'approved':
     case 'prompt-unsent':
@@ -149,7 +149,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'triage-dropped':
     case 'idle-released':
     case 'resume-launched':
-    case 'release-cancelled':
+    case 'release-canceled':
     case 'done-check-read':
     case 'session-opened':
     case 'item-session-started':

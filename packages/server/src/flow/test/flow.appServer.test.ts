@@ -17,7 +17,7 @@ describe('Codex app-server sessions', () => {
     h.act({type:'mark-done',workItemId:1});
     expect(h.store.sessions.session('s1')).toMatchObject({releasing:true,released:false});
     const error = h.item(1).error;
-    h.act({type:'release-cancelled',sessionId:'s1'});
+    h.act({type:'release-canceled',sessionId:'s1'});
     expect(h.store.sessions.session('s1')).toMatchObject({releasing:false,released:false});
     expect(h.item(1).error).toBe(error);h.store.close();
   });

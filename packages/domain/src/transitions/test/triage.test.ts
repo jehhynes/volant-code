@@ -284,8 +284,8 @@ describe('failure and cancellation', () => {
   });
 
   it('removes a canceled pool triage, so the ticket is triaged again, and ends a work item\'s while it stays triaging', () => {
-    expect(triageCanceled({ attempt: running({ workItemId: null }), item: null }, NOW)).toEqual({ deleteTriage: 30, fact: { type: 'triage-cancelled' } });
-    expect(triageCanceled({ attempt: running(), item: triaging() }, NOW)).toEqual({ triage: { id: 30, patch: { endedAt: NOW, error: 'Canceled.' } }, links: [], item: null, fact: { type: 'triage-cancelled' } });
+    expect(triageCanceled({ attempt: running({ workItemId: null }), item: null }, NOW)).toEqual({ deleteTriage: 30, fact: { type: 'triage-canceled' } });
+    expect(triageCanceled({ attempt: running(), item: triaging() }, NOW)).toEqual({ triage: { id: 30, patch: { endedAt: NOW, error: 'Canceled.' } }, links: [], item: null, fact: { type: 'triage-canceled' } });
   });
 
   it('deletes a work item whose ticket left during the canceled triage when it never had a session', () => {
@@ -313,6 +313,6 @@ describe('History', () => {
 
   it('words a failure with its error, and a cancellation', () => {
     expect(triageLine(FAILED_FACT)).toEqual({ category: 'triage', icon: 'error', text: 'Triage failed', detail: 'The classifier timed out.', tone: 'error', says: ['error'] });
-    expect(triageLine({ type: 'triage-cancelled' })).toEqual({ category: 'triage', icon: 'circle-slash', text: 'Triage canceled because the server stopped', says: ['error'] });
+    expect(triageLine({ type: 'triage-canceled' })).toEqual({ category: 'triage', icon: 'circle-slash', text: 'Triage canceled because the server stopped', says: ['error'] });
   });
 });

@@ -161,8 +161,8 @@ export function recordFact(event: FlowEvent): RecordFact | null {
       return { type: 'idle-released' };
     case 'resuming':
       return { type: 'resume-launched' };
-    case 'release-cancelled':
-      return { type: 'release-cancelled' };
+    case 'release-canceled':
+      return { type: 'release-canceled' };
     case 'done-checked':
       return { type: 'done-check-read', attempt: event.attempt, ...('failed' in event ? { failed: event.failed } : { assigned: event.assigned }) };
     case 'new-session':
@@ -176,7 +176,7 @@ export function recordFact(event: FlowEvent): RecordFact | null {
     // A dropped result's entry is what later work in the same event changed, such as the next triage the queue started.
     case 'triage-succeeded':
     case 'triage-failed':
-    case 'triage-cancelled':
+    case 'triage-canceled':
       return { type: 'triage-dropped' };
     default:
       return null;
