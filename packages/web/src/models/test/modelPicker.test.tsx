@@ -172,7 +172,7 @@ describe('ModelPicker', () => {
     expect(menu()).not.toBeNull();
   });
 
-  it("shows another harness's models from its rail button and picks there, storing the harness and model", () => {
+  it("makes a harness the choice's from its rail button, with the model it runs there, and picks there, storing the harness and model", () => {
     const tab = vi.fn();
 
     show({ onTab: tab });
@@ -182,17 +182,44 @@ describe('ModelPicker', () => {
     expect(tab).toHaveBeenCalledWith('codex');
     expect(title()).toBe('Codex');
     expect([...host.querySelectorAll('.mp-group')].map((one) => [one.getAttribute('aria-label'), one.querySelector('.mp-head')])).toEqual([['OpenAI', null], ['Anthropic', null]]);
-    // A rail press only browses: the harness shows the choice it would run with, and nothing is stored.
+    // A rail press selects the harness with the model it runs there, which the field shows at once.
     expect(rows()).toEqual([['gpt-6.2', true], ['cx-opus', false]]);
-    expect(host.querySelector('.mp-body.mp-browsing')).not.toBeNull();
-    expect(changes).toEqual([]);
-    // Its checked model is a pick too, which makes it the choice's harness.
-    click('.mp-row[data-model="gpt-6.2"]');
-    expect(changes).toEqual([{ harness: 'codex', model: { follow: 'gpt' } }]);
+    expect(changes).toEqual([{ harness: 'codex', model: { id: 'gpt-6.2' } }]);
     expect(field()).toBe('GPT 6.2 in Codex');
     expect(host.querySelector('.mp-body.mp-browsing')).toBeNull();
+    // Pressing the choice's own harness again changes nothing.
+    click('.mp-rail [data-harness="codex"]');
+    expect(changes).toHaveLength(1);
     click('.mp-row[data-model="cx-opus"]');
     expect(changes.at(-1)).toEqual({ harness: 'codex', model: { follow: 'opus' } });
+  });
+
+  it("selects the permission modes of the harness a rail press selects, as a draft's host offers only the choice's", () => {
+    const modes = (harness: string): PermissionSection => ({ harness, choices: [{ value: 'auto', label: 'Auto', icon: 'sparkle' }], chosen: 'auto', pick: () => {} });
+    // A draft's host offers the modes of its choice's harness alone.
+    function Draft() {
+      const [value, setValue] = useState<ModelPreference>({ harness: 'codex', model: { id: 'gpt-6.2' } });
+
+      return <ModelPicker harnesses={[claude, codex]} base={null} bases={{ ...BASES, claude: BASE }} value={value} variant="chip" permission={modes(value.harness!)} onChange={setValue} />;
+    }
+
+    act(() => render(<Draft />, host));
+    open();
+    click('.mp-rail [data-harness="claude"]');
+    expect([title(), rows(), field()]).toEqual(['Claude', [['claude-opus-5-5', true], ['claude-sonnet-5', false]], 'Opus 5.5 · High']);
+    expect(host.querySelector('[data-action="permission-menu"]')?.textContent).toBe('Auto');
+  });
+
+  it('only shows a harness whose list takes no pick, that has no model to run there, or that refuses that model', () => {
+    for (const shape of [{ harnesses: [claude, { ...codex, blocked: 'Codex cannot resume it.' }] }, { bases: {} }, { bases: { codex: { harness: 'codex', model: { follow: 'gone' } } } }, { harnesses: [claude, { ...codex, refuses: { 'gpt-6.2': 'Too large.' } }] }]) {
+      changes = [];
+      show(shape);
+      open();
+      click('.mp-rail [data-harness="codex"]');
+      expect([title(), changes, host.querySelector('.mp-body.mp-browsing') !== null]).toEqual(['Codex', [], true]);
+      click('[data-action="model-picker"]');
+      act(() => render(null, host));
+    }
   });
 
   it('shows Effort under the models on one line with its value and a dot per effort, and Speed in the bar as Standard | Fast', () => {
@@ -294,13 +321,12 @@ describe('ModelPicker', () => {
     expect([changes.at(-1), title(), document.activeElement?.getAttribute('data-model')]).toEqual([{}, 'Claude', 'claude-opus-5-5']);
   });
 
-  it("takes a model picked in a browsed harness at the levels that harness shows for it, not the levels chosen in another", () => {
+  it("selects another harness at the levels it runs with there, not the levels chosen in another", () => {
     show({ start: { harness: 'claude', model: { id: 'claude-opus-5-5' }, effort: 'high' }, bases: { codex: { harness: 'codex', model: { id: 'cx-opus' } } } });
     open();
     click('.mp-rail [data-harness="codex"]');
     expect(rows()).toEqual([['gpt-6.2', false], ['cx-opus', true]]);
-    click('.mp-row[data-model="cx-opus"]');
-    expect([changes.at(-1)!.harness, changes.at(-1)!.model, changes.at(-1)!.effort]).toEqual(['codex', { follow: 'opus' }, 'low']);
+    expect([changes.at(-1), strip()]).toEqual([{ harness: 'codex', model: { id: 'cx-opus' } }, ['Effort (Low)']]);
   });
 
   it("browsing back from a waiting handoff to the chip's own harness shows what runs there, and picking its model keeps its non-default effort and speed", () => {
@@ -433,10 +459,10 @@ describe("ModelPicker as a running session's chip", () => {
     show({ ...chip, permission: [claudeModes, codexModes] });
     open();
     click('.mp-rail [data-harness="codex"]');
-    // The bar shows the modes of the harness the rail shows.
+    // The bar shows the modes of the harness the rail selects.
     expect(host.querySelector('[data-action="permission-menu"]')?.textContent).toBe('Bypass permissions');
     click('.mp-row[data-model="cx-opus"]');
-    expect(changes).toEqual([{ harness: 'codex', model: { follow: 'opus' } }]);
+    expect(changes).toEqual([{ harness: 'codex', model: { id: 'gpt-6.2' } }, { harness: 'codex', model: { follow: 'opus' } }]);
     expect(menu()).not.toBeNull();
     expect(host.querySelector('.mp-chip-field.mp-held')).toBeNull();
     show({ ...chip, permission: [claudeModes, codexModes], held: true, start: { harness: 'codex', model: { follow: 'opus' } } });

@@ -517,22 +517,28 @@ describe('the composer', () => {
     const harnesses = [{ id: 'claude', label: 'Claude', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }, { id: 'codex', label: 'Codex', icon: 'M0 0', permissions: { modes: ['acceptEdits', 'auto', 'bypassPermissions'], default: 'auto' } }];
     const { host, pending, send, type, box, key } = start(
       { session: session({ state: 'idle', harness: 'claude', model: view, permissionMode: { current: 'bypassPermissions', choices: ['acceptEdits', 'auto', 'bypassPermissions'], restart: false, refusal: null } }) },
-      { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' } } }, 'handoff-preview': { value: { revision: 'r1', messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
+      { hold: /^handoff$/, answers: { harnesses: { value: { harnesses, lists, statuses: { claude: 'ready', codex: 'ready' }, defaults: { codex: { harness: 'codex', model: { id: 'gpt-a' } } } } }, 'handoff-preview': { value: { revision: 'r1', messages: 2, tokens: 10, targets: [{ id: 'codex gpt-a', harness: 'codex', harnessLabel: 'Codex', model: 'gpt-a', modelLabel: 'GPT A', fits: true, text: 'fits' }], chosen: 'codex gpt-a' } } } },
     );
     const click = async (selector: string) => {
       act(() => document.querySelector<HTMLElement>(selector)!.click());
       await flush();
     };
     const line = () => host.querySelector('.composer-ahead')?.textContent ?? null;
+    // The rail button alone selects Codex with the model it runs there.
     const holdCodex = async () => {
       await click('[data-action="model-picker"]');
       await click('.mp-rail [data-harness="codex"]');
-      await click('.mp-row[data-model="gpt-a"]');
     };
 
     await flush();
     await holdCodex();
     expect([line(), host.querySelector('.mp-chip-field.mp-held .mp-closed-text')?.textContent, host.querySelector('.mp-chip-field .mp-bypass') !== null]).toEqual(['Sending continues in a new Codex session, with a summary of this one.Undo', 'GPT A', true]);
+    // The session's own harness drops the handoff, as what runs there is the choice again.
+    await click('.mp-rail [data-harness="claude"]');
+    expect([line(), host.querySelector('.mp-held')]).toEqual([null, null]);
+    await click('.mp-rail [data-harness="codex"]');
+    await click('[data-action="model-picker"]');
+    expect(line()).toBe('Sending continues in a new Codex session, with a summary of this one.Undo');
     expect([send().dataset['tip'], send().getAttribute('aria-label'), send().disabled]).toEqual(['Continue in a new Codex session', 'Continue in a new Codex session', false]);
     await click('[data-action="held-undo"]');
     expect([line(), host.querySelector('.mp-held')]).toEqual([null, null]);

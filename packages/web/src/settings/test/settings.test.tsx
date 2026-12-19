@@ -1557,6 +1557,19 @@ describe('Settings on the web page', () => {
           expect(picker('models.default.harness')!.textContent).toBe('GPT 6.2 · High in Codex');
         });
 
+        it("makes a harness the head's default from its rail button alone, with the model its card holds", async () => {
+          answers['page-settings-read'] = { status: 200, body: config({ sessions: { nodePath: 'node' }, models: { default: { harness: 'claude' } }, harnesses: { claude: { model: { follow: 'opus' }, effort: 'high' }, codex: { model: { follow: 'gpt' }, effort: 'medium' } } }) };
+          answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };
+          await opened();
+          await go('harnesses');
+
+          await choose('models.default.harness', '.mp-rail [data-harness="codex"]');
+          await settle(CHECK_DELAY_MS);
+          expect(drafted('models.default.harness')).toBe('codex');
+          expect(drafted('harnesses')).toEqual({ claude: { model: { follow: 'opus' }, effort: 'high' }, codex: { model: { follow: 'gpt' }, effort: 'medium' } });
+          expect(picker('models.default.harness')!.textContent).toBe('GPT 6.2 · Medium in Codex');
+        });
+
         it('writes a card\'s model as { "follow": family } for the newest and as its ID for an older one', async () => {
           answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: false }, harnesses: { codex: { models: { 'gpt-6.1': 'shown' } } } }) };
           answers['harnesses/status'] = { status: 200, body: { harnesses: lists() } };

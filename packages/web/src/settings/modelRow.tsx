@@ -223,6 +223,7 @@ export function HarnessChoiceRow({ state, shown, on }: { state: EditorState; sho
       help="What sessions run with unless a playbook or a start chooses another: the harness, and its model, effort and speed, which its card shows too."
       path={shown.field.path}
       value={value}
+      bases={draftChoices(state)}
       errors={shown.errors}
       onChange={(next) => {
         const id = next.harness ?? harness;

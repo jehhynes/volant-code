@@ -210,6 +210,25 @@ describe("the list header's New session draft", () => {
     page.close();
   });
 
+  it("selects a harness from its rail button alone: its model and the kept mode, which the bar shows and Send sends", async () => {
+    const { page } = await open();
+    answers[HARNESS_LIST.path] = { status: 200, body: { ...HARNESSES_ANSWER, harnesses: HARNESSES.map((harness) => ({ ...harness, permissions: { modes: ['auto', 'acceptEdits', 'bypassPermissions'], default: 'auto' } })), defaults: { ...HARNESSES_ANSWER.defaults, codex: { harness: 'codex', model: { follow: 'gpt-sol' } } } } };
+
+    await click('[data-action="list-new-session"]');
+    await click('#composer [data-action="model-picker"]');
+    await click('[data-action="permission-menu"]');
+    await click('[data-action="permission-mode"][data-mode="acceptEdits"]');
+    await click('.mp-rail [data-harness="codex"]');
+    expect(root.querySelector('#composer [data-action="model-picker"] .mp-closed-text')?.textContent).toMatch(/^GPT-6\.2 Sol/);
+    expect(root.querySelector('.mp-row[data-model="gpt-6.2-sol"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(root.querySelector('[data-action="permission-menu"]')?.textContent).toBe('Accept edits');
+    await click('#composer [data-action="model-picker"]');
+    await click('#composer .send');
+
+    expect(sent('page-new-session')[0]).toMatchObject({ harness: 'codex', model: 'gpt-6.2-sol', permissionMode: 'acceptEdits' });
+    page.close();
+  });
+
   it('starts an interactive session with its message and the model chosen, with no Run as while the project has no schedule', async () => {
     const { page } = await open();
 

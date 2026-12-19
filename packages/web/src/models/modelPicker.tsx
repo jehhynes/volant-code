@@ -326,9 +326,9 @@ function swallowClick(): void {
 
 /**
  * The list: a rail with a button per harness, then the shown harness's name, its shown models and Effort, and a bar under both with Speed at
- * its left and the permission mode's button at its right, which opens the modes in a flyout above it. A rail press only shows a harness, with
- * the choice it would run with; the first pick there makes it the choice's. No pick closes the list: Escape, a press outside or a phone sheet's × does,
- * which neither applies nor discards the choice (operator decision 2026-12-18).
+ * its left and the permission mode's button at its right, which opens the modes in a flyout above it. Pressing another harness selects
+ * its configured model (operator decision 2026-12-19). No pick closes the list: Escape, a press outside or a phone sheet's ×
+ * does, which neither applies nor discards the choice (operator decision 2026-12-18).
  */
 function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inSheet?: boolean }) {
   const { harnesses, value, base: inherited, scope, bases = {} } = props;
@@ -455,6 +455,20 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
     if (inherited !== null && tab === inheritedHarness && next.model === undefined) delete next.harness;
     choose(next);
   };
+  /**
+   * Pressing another harness selects its configured model, effort and speed; in a running chip's own harness, what runs. A harness whose list
+   * takes no pick only shows, as does one with no model to run: none configured, a family its list no longer names, or one it refuses.
+   */
+  const selectHarness = (pressed: PickerHarness): void => {
+    if (pressed.id === active.harness || pressed.blocked !== undefined) return;
+
+    const next = effective({ harness: pressed.id }, inherited, scope, bases);
+    const model = modelOf(next.model, pressed.list?.models ?? []);
+
+    if (next.model === undefined || (model === undefined ? 'follow' in next.model : pressed.refuses?.[model.id] !== undefined)) return;
+    picking.current = true;
+    props.onChange(next);
+  };
   /** A speed row's pick; it closes the flyout. */
   const pickSpeed = (value: string): void => {
     if (speedLevel === null || speedLevel.blocked) return;
@@ -523,6 +537,7 @@ function PickerBody({ props, inSheet = false }: { props: ModelPickerProps; inShe
                   if (one.id !== tab) shutFlyout();
                   setTab(one.id);
                   props.onTab?.(one.id);
+                  selectHarness(one);
                 }}
               >
                 <HarnessMark harness={one.id} mark={one.mark} class="harness" tip={false} />
