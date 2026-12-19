@@ -249,7 +249,9 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
   /** Whether a hold can go to a work item: speech recognition, a work item in view, and the composer hidden. */
   const holdable = (): boolean => dictation.supported && viewing() && !composerShows();
   /** Whether the button shows for a hold of its own: the setting on and a touch screen, where a hold can go to a work item. */
-  const alone = (): boolean => settings.holdToTalk() && slice.get().touch && holdable();
+  /** Whether the setting is on with a touch screen, whether the button shows now or not: the page then shows its toast as on a phone (toast.css). */
+  const enabledOnTouch = (): boolean => settings.holdToTalk() && slice.get().touch;
+  const alone = (): boolean => enabledOnTouch() && holdable();
   /**
    * Whether the button shows to hold the composer's mic: the setting on, a touch screen in landscape outside the phone's layout, as a tablet held
    * in both hands, whose thumb is far from the composer's mic (in portrait it is within reach), and a work item in view whose composer shows its mic.
@@ -655,6 +657,7 @@ export function holdToTalk({ store, Recognition, touch, portrait, signal }: Hold
     present,
     /** Whether the button shows to hold the composer's mic, so the page places it clear of the composer. */
     boxed,
+    enabledOnTouch,
     Button,
   };
 }

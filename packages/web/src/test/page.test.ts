@@ -974,7 +974,6 @@ describe("the list's CSS", () => {
     expect(css).toContain(
       ':where(html:not(.phone)) #root.hold-talk-box:is(:not(.wide), .maximized) { --hold-talk-bottom: max(var(--vc-console-keys-top, env(safe-area-inset-bottom)), var(--vc-composer-height, 0px)); }',
     );
-    expect(css).toContain('#root.hold-talk-on { --vc-hold-talk-top: calc(var(--hold-talk-bottom) + var(--hold-talk-zone)); }');
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #hold-talk')).toEqual(['left: calc(48px + env(safe-area-inset-left));']);
     // On a phone as in every layout: it shows only inside a work item, where the bottom bar hides.
     expect(declarationsOf((selector) => selector === ':where(html.phone) #hold-talk')).toEqual([]);

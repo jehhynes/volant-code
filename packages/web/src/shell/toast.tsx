@@ -1,5 +1,5 @@
-// The page's toast: up to three cards at the page's bottom right, or across a touch screen above its bottom bars (toast.css), the newest at the
-// bottom. A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape, a swipe or a mouse drag sideways,
+// The page's toast: up to three cards at the page's bottom right, newest at the bottom, or on mobile at the screen's top, newest at the top
+// (toast.css). A card's tone follows a button kind: `default`, `primary` or `danger`. It goes with its ×, Escape, a swipe or a mouse drag sideways,
 // or once its time is up; a sticky card has no time.
 import type { VNode } from 'preact';
 import { mount, unmount } from './island.js';

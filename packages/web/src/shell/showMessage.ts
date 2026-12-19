@@ -18,7 +18,11 @@ function messagesOf(records: readonly MutationRecord[]): Element[] {
   );
 }
 
-/** Watches `win`'s page until `signal` aborts: shows each message an action brings, and keeps `--vc-keyboard` at the on-screen keyboard's height. */
+/**
+ * Watches `win`'s page until `signal` aborts: shows each message an action brings, and keeps `--vc-keyboard` at the on-screen keyboard's height
+ * and `--vc-viewport-top` at how far the visible screen lies below the page's top, as while iOS pans it to show a focused field above the
+ * keyboard, which the toast at the top follows (toast.css).
+ */
 export function showMessages(win: Window, signal: AbortSignal): void {
   const doc = win.document;
   let acted = -Infinity;
@@ -43,7 +47,10 @@ export function showMessages(win: Window, signal: AbortSignal): void {
 
   if (view === null || view === undefined) return;
 
-  const keyboard = (): void => doc.documentElement.style.setProperty('--vc-keyboard', `${Math.max(0, Math.round(win.innerHeight - view.offsetTop - view.height))}px`);
+  const keyboard = (): void => {
+    doc.documentElement.style.setProperty('--vc-keyboard', `${Math.max(0, Math.round(win.innerHeight - view.offsetTop - view.height))}px`);
+    doc.documentElement.style.setProperty('--vc-viewport-top', `${Math.max(0, Math.round(view.offsetTop))}px`);
+  };
 
   view.addEventListener('resize', keyboard, { signal });
   view.addEventListener('scroll', keyboard, { signal });

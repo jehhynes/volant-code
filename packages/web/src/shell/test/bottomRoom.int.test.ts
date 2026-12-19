@@ -1,14 +1,15 @@
 // @vitest-environment node
-// Where the toast sits, laid out by a real browser with the page's own stylesheets: above what lies at the screen's bottom,
-// with the composer counted only where it lies under them. jsdom resolves no var() in max(), so this is where its place is measured.
+// Where the toast sits, laid out by a real browser with the page's own stylesheets: at the bottom right above what lies at the screen's
+// bottom, with the composer counted only where it lies under it, or on mobile at the screen's top. jsdom resolves no var() in max(), so this is
+// where its place is measured.
 import type { Browser, Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PAGE_ASSETS } from '@volant/web';
 import { BROWSER_HOOK_MS, launchChromium } from '../../test/chromium.js';
 
-/** The page's bottom parts as pageTree.tsx and console.ts leave them: the measured heights are set as they set them. */
+/** The page's parts as pageTree.tsx and console.ts leave them: the measured heights are set as they set them. */
 interface Bottom {
-  /** #root's classes, such as `wide` or `hold-talk-on`. */
+  /** #root's classes, such as `wide` or `mobile-alerts`. */
   readonly classes: string;
   readonly phone?: boolean;
   readonly composer?: number;
@@ -16,7 +17,24 @@ interface Bottom {
   readonly consoleKeys?: number;
   /** Settings' Save bar's measured height, with the bar shown. */
   readonly settingsBar?: number;
+  /** How far iOS has panned the visible screen down (showMessage.ts). */
+  readonly viewportTop?: number;
+  /** The cards' texts, oldest first; one by default. */
+  readonly cards?: readonly string[];
 }
+
+/** Where the toast lies on the screen: its gaps to the screen's edges, its width, and its cards' texts from the top down. */
+interface Place {
+  readonly toast: number;
+  readonly top: number;
+  readonly left: number;
+  readonly right: number;
+  readonly width: number;
+  readonly order: string[];
+}
+
+/** The safe-area top the checks set, as an iPhone's status bar gives it. */
+const TOP = 20;
 
 let browser: Browser;
 let css: string;
@@ -30,8 +48,8 @@ afterAll(async () => {
   await browser?.close();
 }, BROWSER_HOOK_MS);
 
-/** How far above the screen's bottom the toast ends, on a screen `width` px wide, touch with `mobile`. */
-async function gaps(width: number, bottom: Bottom, mobile = false): Promise<{ toast: number; holdZone: number }> {
+/** Where the toast lies on a screen `width` px wide, touch with `mobile`; `toast` is how far above the screen's bottom it ends. */
+async function place(width: number, bottom: Bottom, mobile = false): Promise<Place> {
   const context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: mobile, isMobile: mobile });
   const page: Page = await context.newPage();
   const vars = [
@@ -39,59 +57,74 @@ async function gaps(width: number, bottom: Bottom, mobile = false): Promise<{ to
     bottom.phoneBar === undefined ? '' : `--vc-phone-bar-height: ${bottom.phoneBar}px;`,
     bottom.settingsBar === undefined ? '' : `--vc-settings-bar-height: ${bottom.settingsBar}px;`,
   ].join(' ');
+  const cards = (bottom.cards ?? ['Saved']).map((text) => `<div class="toast toast-default"><div class="toast-body"><span class="toast-text">${text}</span></div></div>`).join('');
   const body = `<div id="root" class="${bottom.classes}" style="${vars}">
     ${bottom.settingsBar === undefined ? '' : '<div class="settings-bar"></div>'}
-    <div id="toast"><div class="toast toast-default"><div class="toast-body"><span class="toast-text">Saved</span></div></div></div>
+    <div id="toast">${cards}</div>
   </div>`;
+  const rootVars = [`--vc-top: ${TOP}px;`, bottom.viewportTop === undefined ? '' : `--vc-viewport-top: ${bottom.viewportTop}px;`, bottom.consoleKeys === undefined ? '' : `--vc-console-keys-top: ${bottom.consoleKeys}px;`].join(' ');
 
-  await page.setContent(`<!doctype html><html lang="en" class="${bottom.phone === true ? 'phone' : ''}" style="${bottom.consoleKeys === undefined ? '' : `--vc-console-keys-top: ${bottom.consoleKeys}px`}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html, body { height: 100%; margin: 0; }</style><style>${css}</style></head><body>${body}</body></html>`);
+  await page.setContent(`<!doctype html><html lang="en" class="${bottom.phone === true ? 'phone' : ''}" style="${rootVars}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html, body { height: 100%; margin: 0; }</style><style>${css}</style></head><body>${body}</body></html>`);
 
   const measured = await page.evaluate(() => {
-    const above = (selector: string) => Math.round(document.documentElement.clientHeight - document.querySelector(selector)!.getBoundingClientRect().bottom);
-    const zone = document.createElement('div');
+    const host = document.querySelector('#toast')!.getBoundingClientRect();
+    const screen = document.documentElement;
+    const order = [...document.querySelectorAll('.toast')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((one) => one.textContent ?? '');
 
-    zone.style.height = 'var(--hold-talk-zone)';
-    document.body.append(zone);
-    return { toast: above('#toast'), holdZone: Math.round(zone.getBoundingClientRect().height) };
+    return { toast: Math.round(screen.clientHeight - host.bottom), top: Math.round(host.top), left: Math.round(host.left), right: Math.round(screen.clientWidth - host.right), width: Math.round(host.width), order };
   });
 
   await context.close();
   return measured;
 }
 
-describe('the toast', () => {
-  it('sits 12 px above the screen\'s bottom on a wide page, whose composer is in the conversation\'s column', async () => {
-    expect(await gaps(1600, { classes: 'wide work-item-open', composer: 135 })).toMatchObject({ toast: 12 });
+describe('the toast at the bottom right, on a desktop and a touch screen with Hold to talk off', () => {
+  it("sits 12 px above the screen's bottom, 16 px from its right and 360 px wide on a wide page, whose composer is in the conversation's column", async () => {
+    expect(await place(1600, { classes: 'wide work-item-open', composer: 135 })).toMatchObject({ toast: 12, right: 16, width: 360 });
   });
 
   it('stays at the bottom right on a wide touch screen, clear of the composer, and sits above it while the maximized column ends above it for dictation', async () => {
-    expect((await gaps(1100, { classes: 'wide work-item-open', composer: 135 }, true)).toast).toBe(12);
-    expect((await gaps(1300, { classes: 'wide work-item-open maximized dictating', composer: 135 })).toast).toBe(147);
+    expect(await place(1100, { classes: 'wide work-item-open', composer: 135 }, true)).toMatchObject({ toast: 12, right: 16, width: 360 });
+    expect((await place(1300, { classes: 'wide work-item-open maximized dictating', composer: 135 })).toast).toBe(147);
   });
 
-  it('sits above the composer where the conversation is its own view, on a desktop and on a phone', async () => {
-    expect(await gaps(1000, { classes: 'work-item-open', composer: 135 })).toMatchObject({ toast: 147 });
-    expect(await gaps(375, { classes: 'work-item-open', phone: true, composer: 90 }, true)).toMatchObject({ toast: 102 });
+  it('sits above the composer where the conversation is its own view', async () => {
+    expect(await place(1000, { classes: 'work-item-open', composer: 135 })).toMatchObject({ toast: 147 });
   });
 
-  it('sits above the phone\'s bottom bar, and 12 px above the bottom once the bar and the composer hide', async () => {
-    expect(await gaps(375, { classes: '', phone: true, phoneBar: 60, composer: 0 }, true)).toMatchObject({ toast: 72 });
-    expect(await gaps(320, { classes: 'work-item-open', phone: true, phoneBar: 0, composer: 0 }, true)).toMatchObject({ toast: 12 });
+  it("sits above the console's keys and Settings' Save bar", async () => {
+    expect((await place(1600, { classes: 'wide work-item-open', consoleKeys: 100 })).toast).toBe(112);
+    expect((await place(1600, { classes: 'wide settings-open', settingsBar: 81 })).toast).toBe(93);
   });
 
-  it('sits above the hold-to-talk zone while it shows, on a wide page too', async () => {
-    for (const [width, bottom, mobile] of [[1600, { classes: 'wide work-item-open hold-talk-on', composer: 135 }, false], [375, { classes: 'work-item-open off-conversation hold-talk-on', phone: true, composer: 0 }, true]] as const) {
-      const { toast, holdZone } = await gaps(width, bottom, mobile);
+  it('shows the newest card at the bottom', async () => {
+    expect((await place(1600, { classes: 'wide', cards: ['Older', 'Newer'] })).order).toEqual(['Older', 'Newer']);
+  });
+});
 
-      expect(holdZone).toBeGreaterThan(0);
-      expect(toast).toBe(holdZone + 12);
+describe('the toast on mobile', () => {
+  it("drops from the top across a phone's page, whatever lies at its bottom", async () => {
+    for (const bottom of [
+      { classes: 'work-item-open', phone: true, composer: 90 },
+      { classes: '', phone: true, phoneBar: 60, composer: 0 },
+      { classes: 'settings-open', phone: true, phoneBar: 60, settingsBar: 81 },
+      { classes: 'work-item-open mobile-alerts', phone: true, composer: 90 },
+    ]) {
+      expect(await place(375, bottom, true), bottom.classes).toMatchObject({ top: TOP + 8, left: 8, right: 8, width: 359 });
     }
   });
 
-  it('sits above the console\'s keys and Settings\' Save bar', async () => {
-    expect((await gaps(1600, { classes: 'wide work-item-open', consoleKeys: 100 })).toast).toBe(112);
-    expect((await gaps(1600, { classes: 'wide settings-open', settingsBar: 81 })).toast).toBe(93);
-    // On a phone the bar sits on the bottom bar.
-    expect((await gaps(375, { classes: 'settings-open', phone: true, phoneBar: 60, settingsBar: 81 }, true)).toast).toBe(153);
+  it('drops from the top centre at 380 px on a touch screen with Hold to talk on, in landscape and portrait', async () => {
+    expect(await place(1100, { classes: 'wide work-item-open mobile-alerts', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 360, right: 360, width: 380 });
+    expect(await place(800, { classes: 'work-item-open mobile-alerts', composer: 135 }, true)).toMatchObject({ top: TOP + 8, left: 210, right: 210, width: 380 });
+  });
+
+  it('follows the visible screen while iOS pans it above the keyboard', async () => {
+    expect((await place(375, { classes: 'work-item-open', phone: true, viewportTop: 300 }, true)).top).toBe(TOP + 300 + 8);
+  });
+
+  it('shows the newest card at the top', async () => {
+    expect((await place(375, { classes: '', phone: true, cards: ['Older', 'Update ready', 'Newer'] }, true)).order).toEqual(['Newer', 'Update ready', 'Older']);
+    expect((await place(1100, { classes: 'wide mobile-alerts', cards: ['Older', 'Newer'] }, true)).order).toEqual(['Newer', 'Older']);
   });
 });

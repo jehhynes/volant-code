@@ -34,4 +34,18 @@ describe('showMessages', () => {
     expect(shown).toEqual(['Stop and resume?', 'Not saved', 'Still not saved']);
     ended.abort();
   });
+
+  it("keeps the keyboard's height and how far the visible screen is panned down, as iOS pans it above the keyboard", () => {
+    const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 800 });
+    const page = { document, innerHeight: 800, performance, matchMedia: window.matchMedia, visualViewport: view } as unknown as Window;
+    const signal = new AbortController();
+    const vars = () => [document.documentElement.style.getPropertyValue('--vc-keyboard'), document.documentElement.style.getPropertyValue('--vc-viewport-top')];
+
+    showMessages(page, signal.signal);
+    expect(vars()).toEqual(['0px', '0px']);
+    Object.assign(view, { offsetTop: 120, height: 380 });
+    view.dispatchEvent(new Event('scroll'));
+    expect(vars()).toEqual(['300px', '120px']);
+    signal.abort();
+  });
 });

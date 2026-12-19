@@ -344,7 +344,7 @@ describe('Settings in app panes', () => {
 
     try {
       const { page, source } = start(true);
-      const shown = (): [boolean, boolean] => [root.querySelector('#hold-talk button.hold-talk') !== null, root.classList.contains('hold-talk-on')];
+      const shown = (): [boolean, boolean] => [root.querySelector('#hold-talk button.hold-talk') !== null, root.classList.contains('mobile-alerts')];
       const pointer = (type: string): void => {
         const event = new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 });
 
@@ -353,8 +353,8 @@ describe('Settings in app panes', () => {
       };
 
       await hello(source, { groups: [listGroup('progress', [listRow(1)])], settings: { holdToTalk: true } });
-      // No work item shown.
-      expect(shown()).toEqual([false, false]);
+      // No work item shown: no button, but the setting on a touch screen shows the toast as on a phone.
+      expect(shown()).toEqual([false, true]);
       await hello(source, { groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], settings: { holdToTalk: true } });
       // The composer shows beside the column, so the button holds the composer's mic.
       expect(shown()).toEqual([true, true]);
@@ -374,7 +374,7 @@ describe('Settings in app panes', () => {
         act(() => FakeRecognition.last!.hear(['check the logs', false]));
         await click(open);
         await flush();
-        expect(shown(), view).toEqual([false, false]);
+        expect(shown(), view).toEqual([false, true]);
         expect(FakeRecognition.last!.aborted, view).toBe(true);
         expect(root.querySelector<HTMLTextAreaElement>('#composer textarea')!.value, view).toBe('check the logs');
         expect(root.querySelector('#toast')!.textContent, view).toContain(HOLD_KEPT);
