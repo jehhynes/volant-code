@@ -4,7 +4,7 @@ Dated experiments and source inspections of Google's Antigravity CLI (`agy`), ga
 
 Common setup unless an entry says otherwise: `agy` 1.5.22 on Windows 11 Pro 10.0.26300, signed in with a Google AI Pro account; scratch scripts in the worktree's `.wip/`, not committed. "Held" means `agy` run in a pseudo-terminal through the holder's `node-pty` 1.2.0-beta.18 and `@xterm/headless` 6.0.0, 120 by 40, with keys and text written to it as the holder writes them. Antigravity's data lives in `~/.gemini/antigravity-cli` (the app data directory below).
 
-AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydrogen at low effort and throwaway git repositories under the worktree's `.wip/`. Their hooks sit in the global `~/.gemini/config/hooks.json`, one entry per event running a Node script that acts only when a marker variable set at spawn is present; it logs its input and environment and can print an answer or wait a set delay. The file was removed and every changed file under `~/.gemini` restored afterwards. A loopback HTTP server on `127.0.0.1` stood in for Volant Code's control port, and a script outside the scratch repository that reads a file beside it and posts to that port stood in for `server.js report`.
+AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydrogen at low effort and throwaway git repositories under the worktree's `.wip/`. Their hooks sit in the global `~/.gemini/config/hooks.json`, one entry per event running a Node script that acts only when a marker variable set at spawn is present; it logs its input and environment and can print an answer or wait a set delay. The file was removed and every changed file under `~/.gemini` restored afterward. A loopback HTTP server on `127.0.0.1` stood in for Volant Code's control port, and a script outside the scratch repository that reads a file beside it and posts to that port stood in for `server.js report`.
 
 ## Entries
 
@@ -76,7 +76,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 ## AG5. ACP attached to a held session, 2026-12-02
 
 - **Experiment:** a held `agy -i 'Reply with the word apple.'` finished its turn. A separate `agy acp` sent `session/load` for its conversation and then only listened for 60 seconds, during which "Reply with the word cherry." was typed into the held session.
-- **Result:** the load replayed the apple turn, the title and the context usage; no update arrived for the cherry turn, which the held session ran and showed. The transcript afterwards held exactly the four steps of both turns: a load with no prompt added nothing.
+- **Result:** the load replayed the apple turn, the title and the context usage; no update arrived for the cherry turn, which the held session ran and showed. The transcript afterward held exactly the four steps of both turns: a load with no prompt added nothing.
 - **Consequence:** ACP gives a snapshot of a held session, not a live view; the transcript file gives the same snapshot without a process.
 
 ## AG6. Print mode, 2026-12-02
@@ -201,7 +201,7 @@ AG15 onward use `agy` 1.5.30 and the same holder setup, with model Gemini 4 Hydr
 - **Version:** `agy` 1.5.30, held.
 - **Bracketed paste:** `agy` turns on bracketed paste (`ESC[?2004h`). Text with two line feeds inside `ESC[200~` … `ESC[201~` showed as three lines in the input; `\r` then submitted it as one message, and the `USER_INPUT` step held the three lines.
 - **Bare line feed:** text with a `\n` written without paste markers also inserted a line break without submitting; `\r` submitted.
-- **Permission prompt:** as AG8, plus "↑/↓ Navigate · tab Amend · ctrl+g edit/expand command" and "esc to cancel". In `auto`, a risk-reviewed command adds "Reason: <text>" above "Requesting permission for:". `1` alone ran it (AG13); `4` alone cancelled it and the screen showed "User declined the tool call".
+- **Permission prompt:** as AG8, plus "↑/↓ Navigate · tab Amend · ctrl+g edit/expand command" and "esc to cancel". In `auto`, a risk-reviewed command adds "Reason: <text>" above "Requesting permission for:". `1` alone ran it (AG13); `4` alone canceled it and the screen showed "User declined the tool call".
 - **Interrupt:** Esc during a streamed reply showed "Interrupted · What should Antigravity CLI do instead?" and still fired no hook. The `PLANNER_RESPONSE` step was `CANCELED` and now held the partial text, not empty content as in AG11.
 - **Limits:** short pastes only; not tested while a turn runs.
 
@@ -233,7 +233,7 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 ## AG23. A permission allow rule for reports, 2026-12-14
 
 - **Version:** `agy` 1.5.30, `accept-edits`.
-- **Experiment:** the `--settings` file also held `permissions.allow` with one `command(regex:…)` rule naming the stand-in report command and a session ID. The agent was asked to run given commands verbatim; a prompt was cancelled with `4`.
+- **Experiment:** the `--settings` file also held `permissions.allow` with one `command(regex:…)` rule naming the stand-in report command and a session ID. The agent was asked to run given commands verbatim; a prompt was canceled with `4`.
 - **`--settings`:** `agy` accepted `permissions` there with no message, applied the rule to that launch only, and left `settings.json` unchanged (same hash).
 - **Shell:** the agent's commands ran under Windows PowerShell 5.1 (`powershell.exe` was the report script's parent), not `pwsh`. The rule matched the `run_command` `CommandLine` argument, which `PreToolUse` showed unchanged.
 - **Strict rule:** `` command(regex:^node "<folder>/server\.js" report (stage|worktree|done|approval|link|playbook) <session>( ("[^"`$]*"|[A-Za-z0-9_./:#@,+=-]+))*$) ``, with the folder's dots escaped. With no prompt and the report delivered: `… report stage <session> "2/5 fixing tests"`, and `… report link <session> --label "PR #12: fix it, now" --target https://github.com/example/app/pull/12`. The native prompt for the same `stage` command with `; echo x`, `| Out-Null` or `&& echo x` appended, and for a quoted payload holding `$(hostname)`.
@@ -303,7 +303,7 @@ AG23 to AG27 use the AG15 setup, with Gemini 4 Hydrogen at low unless stated, la
 
 - **Setup.** Linux, `agy` 1.5.32, a scratch git repository under `.wip/`. Node started `agy acp` over stdio, sent `initialize` (protocol 1) and opened sessions with the repository as `cwd` and no MCP servers supplied. Each reopen used a fresh process after the previous one stopped. Checked the model on the reply steps in `transcript_full.jsonl`.
 - **Direct switches.** After `session/new`, `session/set_mode` with `modeId: "accept-edits"` returned an empty result followed by `current_mode_update` and `config_option_update`. Setting `modelId: "gemini-4-hydrogen-low"` with `session/set_model` gave a Hydrogen Low reply. After `session/load`, a switch to Carbon Low gave a Carbon Low step. In another session, successive switches to Neon Medium, Hydrogen Low and Hydrogen Medium before sending gave a Hydrogen Medium reply.
-- **Permissions.** The session offered `default`, `accept-edits` and `plan`. A request for `auto` after load failed with JSON-RPC error -32602 citing OS sandbox support or rollout. A prompt to run `git status --short` produced `session/request_permission` with the command, tool call ID and two options, `allow_once` and `reject_once`. Returning a cancelled outcome produced a failed tool update and the prompt ended with `end_turn`.
+- **Permissions.** The session offered `default`, `accept-edits` and `plan`. A request for `auto` after load failed with JSON-RPC error -32602 citing OS sandbox support or rollout. A prompt to run `git status --short` produced `session/request_permission` with the command, tool call ID and two options, `allow_once` and `reject_once`. Returning a canceled outcome produced a failed tool update and the prompt ended with `end_turn`.
 - **Config options.** In a fresh session with form elicitation advertised, sent `session/set_config_option` with `sessionId`, `configId` and `value` for each change. The responses carried the updated options. Set `mode` to `accept-edits`, then `model` to `gemini-4-carbon`. The `thought_level` list lost `xhigh` and kept low, medium and high. Low succeeded, then xhigh failed with -32602. The next reply ran on Carbon Low.
 - **Resume.** With that conversation ID, `session/resume` reported Neon High and `default`, the same settings as a fresh session. Another resume followed by a prompt without setting options produced a Neon High reply in the same transcript after Carbon Low. A client that wants to keep its choices needs to check them again on resume.
 - **Limits.** One installation. No live switch during a running turn, permission grant, form answer, plan execution, report injection or recovery of a pending request tested. The resumed permission mode is the reported value. No tool was requested to test enforcement on resume.

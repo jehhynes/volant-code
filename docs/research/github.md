@@ -39,7 +39,7 @@ GitHub GraphQL queries, outages, reviews, dependencies, stacked pull requests, a
 
 - **Date:** 2026-10-13.
 - **Versions:** GitHub GraphQL API through gh.
-- **Source inspection:** two hand-offs whose done check polled with issue search (`assignee:` qualifiers). #18137: the operator was unassigned at 16:14:12 UTC and the done report, whose poll still listed the issue, was applied at 16:14:22. #19953: unassigned at 16:25:04, report applied at 16:25:13. Both issues' Status was a configured assigned status, so only the search's assignee match could list them, and the next scheduled polls, 88 and 38 seconds after the reports, no longer did. A direct `repository.issue` read afterwards showed no assignees.
+- **Source inspection:** two hand-offs whose done check polled with issue search (`assignee:` qualifiers). #18137: the operator was unassigned at 16:14:12 UTC and the done report, whose poll still listed the issue, was applied at 16:14:22. #19953: unassigned at 16:25:04, report applied at 16:25:13. Both issues' Status was a configured assigned status, so only the search's assignee match could list them, and the next scheduled polls, 88 and 38 seconds after the reports, no longer did. A direct `repository.issue` read afterward showed no assignees.
 - **Limits:** inferred from timestamps; the lag was not measured, and a direct read made within those seconds was not run.
 - **Current use:** the recheck of a done report whose poll still lists the ticket as assigned (PRD R10; architecture.md § Session reports).
 
