@@ -107,7 +107,10 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   readonly #stopping = new Map<string, number>();
   readonly #states = new Map<string, { state: LiveState; detail: string | null }>();
   readonly #stateGeneration = new Map<string, number>();
-  readonly #following = new Map<string, Promise<Json>>();
+  /** Each thread's read or join in progress, with the session's count of state notifications when it began (`#notified`). */
+  readonly #following = new Map<string, { work: Promise<Json>; notified: number }>();
+  /** Each session's count of state notifications, so a read that began before one never overwrites the state it gave. */
+  readonly #notified = new Map<string, number>();
   readonly #subscriptions = new Map<string, number>();
   readonly #instructions = new Map<string, { hash: string; compactionId: string | null }>();
   readonly #configuring = new Map<string, Promise<void>>();
@@ -180,6 +183,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       if (event['id'] !== undefined && typeof event['method'] === 'string') state = { state: 'waiting', detail: event['method'].endsWith('/requestApproval') ? PERMISSION_PROMPT : null };
       if (state !== null) {
         if (state.state === 'idle' && this.#states.get(session.id)?.state === 'failed') return;
+        this.#notified.set(session.id, (this.#notified.get(session.id) ?? 0) + 1);
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, deps.appServer.generation);
         if (limit === undefined) {
@@ -276,10 +280,16 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   }
 
   async follow(session: Session): Promise<Json> {
+    return this.#follow(session).work;
+  }
+
+  /** The thread's read or join, joining one in progress, with the session's count of state notifications when it began. */
+  #follow(session: Session): { work: Promise<Json>; notified: number } {
     const id = session.nativeSessionId;
-    if (id === null) throw new Error('The Codex session has no thread ID.');
+    if (id === null) return { work: Promise.reject(new Error('The Codex session has no thread ID.')), notified: this.#notified.get(session.id) ?? 0 };
     const pending = this.#following.get(id);
     if (pending !== undefined) return pending;
+    const notified = this.#notified.get(session.id) ?? 0;
     const work = (async () => {
       const revision = this.subscription(session);
       // A connection found lost here is replaced before the join is judged, so the thread is rejoined on the new one.
@@ -296,8 +306,9 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       }
       return object(resumed.result['thread']);
     })().finally(() => this.#following.delete(id));
-    this.#following.set(id, work);
-    return work;
+    const following = { work, notified };
+    this.#following.set(id, following);
+    return following;
   }
 
   subscription(session: Session): number { return this.#subscriptions.get(session.nativeSessionId ?? '') ?? 0; }
@@ -571,10 +582,25 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         // Checked as the read reaches the session, since joining the thread would hold a turn a stop ended while the read went through earlier ones.
         if (this.#stopBegan(session, stops)) { unobserved.push(session.id); continue; }
         if (session.state === 'ended' && this.deps.canRevive?.(session) !== true) continue;
+        let notified = this.#notified.get(session.id) ?? 0;
+        // A state notification that came while the read ran is newer than the read, so the read reports it and changes nothing.
+        const notifiedSince = (): boolean => (this.#notified.get(session.id) ?? 0) !== notified;
+        const notifiedState = () => {
+          const cached = this.#states.get(session.id);
+          if (cached === undefined) { unobserved.push(session.id); return; }
+          const limit = cached.state === 'failed' ? this.#limits.get(session.id) : undefined;
+          observed.push({ sessionId: session.id, ...cached, ...(limit === undefined ? {} : { limit }) });
+        };
         try {
-        const thread = session.state === 'ended' || session.released
-          ? object((await this.deps.appServer.request('thread/read', { threadId: session.nativeSessionId }))['thread'])
-          : await this.follow(session);
+        let thread: Json;
+        if (session.state === 'ended' || session.released) thread = object((await this.deps.appServer.request('thread/read', { threadId: session.nativeSessionId }))['thread']);
+        else {
+          const following = this.#follow(session);
+          // A read another caller began earlier is as old as its start.
+          notified = following.notified;
+          thread = await following.work;
+        }
+        if (notifiedSince()) { notifiedState(); continue; }
         // An ended session stays ended unless its thread runs again; a released one that has not ended is observed like any other.
         if (session.state === 'ended' && object(thread['status'])['type'] !== 'active') continue;
         const read = threadState(object(thread['status']));
@@ -585,23 +611,23 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         let last = this.#states.get(session.id);
         const systemError = read.detail === SYSTEM_ERROR;
         const known = last !== undefined && this.#stateGeneration.get(session.id) === this.deps.appServer.generation;
+        // The listed turn's limit: undefined when no turn was listed, null when it read none.
+        let listedLimit: LimitReading | null | undefined;
         // A failure the status alone gave names no turn, so the last turn is read for one that does.
         if ((state.state === 'idle' && !known) || (systemError && !(known && last?.state === 'failed' && last.detail !== SYSTEM_ERROR))) {
           const result = await this.deps.appServer.request('thread/turns/list', { threadId: session.nativeSessionId, sortDirection: 'desc', itemsView: 'notLoaded', limit: 1 });
           const tail = Array.isArray(result['data']) ? object(result['data'][0]) : null;
           last = undefined;
-          const tailLimit = tail?.['status'] === 'failed' ? turnLimit(object(tail['error']), this.#resetsAt()) : null;
-          if (tailLimit !== null) {
-            last = { state: 'failed', detail: 'rate_limit' };
-            this.#limits.set(session.id, tailLimit);
-          } else {
-            // The listed turn read no limit, so the failure replays as one only from a later turn's reading.
-            this.#limits.delete(session.id);
-            if (tail?.['status'] === 'failed' || tail?.['status'] === 'interrupted') last = { state: 'failed', detail: String(object(tail['error'])['message'] ?? 'The turn was interrupted.') };
-            // A turn still in progress has not failed yet; its turn/completed or a later read settles it.
-            else if (systemError && tail?.['status'] === 'inProgress') last = { state: 'running', detail: null };
-          }
+          listedLimit = tail?.['status'] === 'failed' ? turnLimit(object(tail['error']), this.#resetsAt()) : null;
+          if (listedLimit !== null) last = { state: 'failed', detail: 'rate_limit' };
+          else if (tail?.['status'] === 'failed' || tail?.['status'] === 'interrupted') last = { state: 'failed', detail: String(object(tail['error'])['message'] ?? 'The turn was interrupted.') };
+          // A turn still in progress has not failed yet; its turn/completed or a later read settles it.
+          else if (systemError && tail?.['status'] === 'inProgress') last = { state: 'running', detail: null };
         }
+        if (notifiedSince()) { notifiedState(); continue; }
+        // The listed turn read no limit, so the failure replays as one only from a later turn's reading.
+        if (listedLimit === null) this.#limits.delete(session.id);
+        else if (listedLimit !== undefined) this.#limits.set(session.id, listedLimit);
         if ((state.state === 'idle' || systemError) && (last?.state === 'failed' || (systemError && last?.state === 'running'))) state = last!;
         this.#states.set(session.id, state);
         this.#stateGeneration.set(session.id, this.deps.appServer.generation);
@@ -610,6 +636,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
         // An ended thread that runs again, as after a client outside Volant Code resumed it, is held again under a new launch.
         observed.push({ sessionId: session.id, ...state, ...(replayed === undefined ? {} : { limit: replayed }), ...(session.state === 'ended' ? { launchId: randomUUID() } : {}) });
         } catch (error) {
+          if (error instanceof AppServerError && error.refused && notifiedSince()) { notifiedState(); continue; }
           // A new thread whose rollout Codex has not written yet cannot be read: its state is not known yet, not failed.
           if (rolloutEmpty(error)) { unobserved.push(session.id); continue; }
           if (error instanceof AppServerError && error.refused) {
@@ -661,7 +688,7 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
       }
       this.#subscriptions.set(threadId, (this.#subscriptions.get(threadId) ?? 0) + 1);
       this.#joined.delete(threadId);
-      await this.#following.get(threadId)?.catch(() => {});
+      await this.#following.get(threadId)?.work.catch(() => {});
       await this.deps.appServer.request('thread/unsubscribe', { threadId }, check);
       this.#joined.delete(threadId);
       this.#subscribed.delete(threadId);

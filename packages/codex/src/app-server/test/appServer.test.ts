@@ -30,7 +30,7 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({}), l
       let result: unknown;
       try { result = method === 'initialize' ? {} : handler(method, object(message['params'])); }
       catch (error) { queueMicrotask(() => receive({ id: message['id'], error: { message: String(error) } })); return; }
-      if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }));
+      if (result !== undefined) void Promise.resolve(result).then(value => receive({ id: message['id'], result: value }), (error: unknown) => receive({ id: message['id'], error: { message: String(error) } }));
     } };
   });
   const appServer = new AppServer({ launch, codexHome: '/test', env: {}, log, connect, timeoutMs: 40 });
@@ -469,6 +469,68 @@ describe('Codex app-server runner', () => {
     p.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { status: 'failed', error: { message: 'broken' } } } });
     p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'idle' } } });
     expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'failed', detail: 'broken' }] });
+  });
+
+  /** A runner whose `thread/read` (or `thread/turns/list` with `listed`) answers only on `answer()` while `hold` is set. */
+  function held(listed?: Json[]) {
+    const gate = { hold: false, answer: (): void => {} };
+    const later = (value: Json) => gate.hold ? new Promise((resolve) => { gate.answer = () => resolve(value); }) : value;
+    const p = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } }
+      : method === 'thread/turns/list' ? (listed === undefined ? { data: [] } : later({ data: listed }))
+      : listed === undefined ? later({ thread: { id: 'thread-1', status: { type: 'idle' } } }) : { thread: { id: 'thread-1', status: { type: 'idle' } } });
+    return { ...p, gate };
+  }
+
+  it('reports the state a notification gave while its read ran, over the older read, and the read once none came', async () => {
+    const p = held();
+    await p.runner.start({ ...p.action, prompt: '' }); p.session.state = 'idle';
+    p.gate.hold = true;
+    const read = p.runner.observe([p.session]);
+    await vi.waitFor(() => expect(p.sent.some(m => m['method'] === 'thread/read')).toBe(true), { interval: 1 });
+    p.emit({ method: 'turn/started', params: { threadId: 'thread-1' } });
+    p.gate.answer();
+    expect(await read).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }] });
+    p.gate.hold = false;
+    expect(await p.runner.observe([p.session])).toEqual({ sessions: [{ sessionId: 's1', state: 'idle', detail: null }] });
+  });
+
+  it('takes a read another caller began before a notification as older than it', async () => {
+    const p = held();
+    await p.runner.start({ ...p.action, prompt: '' }); p.session.state = 'idle';
+    p.gate.hold = true;
+    const conversation = p.runner.follow(p.session);
+    await vi.waitFor(() => expect(p.sent.some(m => m['method'] === 'thread/read')).toBe(true), { interval: 1 });
+    p.emit({ method: 'turn/started', params: { threadId: 'thread-1' } });
+    const read = p.runner.observe([p.session]);
+    p.gate.answer();
+    await conversation;
+    expect(await read).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }] });
+  });
+
+  it('reports the state a notification gave while a read ran that Codex then refused, as for an unwritten rollout', async () => {
+    let refuse = (): void => {};
+    const p = setup((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } }
+      : method === 'thread/read' ? new Promise((_resolve, reject) => { refuse = () => reject(new Error('failed to read thread: rollout at /tmp/r.jsonl is empty')); })
+      : {});
+    await p.runner.start({ ...p.action, prompt: '' }); p.session.state = 'idle';
+    const read = p.runner.observe([p.session]);
+    await vi.waitFor(() => expect(p.sent.some(m => m['method'] === 'thread/read')).toBe(true), { interval: 1 });
+    p.emit({ method: 'turn/started', params: { threadId: 'thread-1' } });
+    refuse();
+    expect(await read).toEqual({ sessions: [{ sessionId: 's1', state: 'running', detail: null }] });
+  });
+
+  it('keeps the limit a failed turn notified while its read listed the last turn, and replays it', async () => {
+    const p = held([{ id: 't1', status: 'completed' }]);
+    await p.runner.start({ ...p.action, prompt: '' }); p.session.state = 'running';
+    p.gate.hold = true;
+    const read = p.runner.observe([p.session]);
+    await vi.waitFor(() => expect(p.sent.some(m => m['method'] === 'thread/turns/list')).toBe(true), { interval: 1 });
+    p.emit({ method: 'turn/completed', params: { threadId: 'thread-1', turn: { status: 'failed', error: { message: 'Usage limit.', codexErrorInfo: 'usageLimitExceeded' } } } });
+    p.gate.answer();
+    const failed = { sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: expect.objectContaining({ kind: 'usage' }) };
+    expect(await read).toEqual({ sessions: [failed] });
+    expect(await p.runner.observe([p.session])).toEqual({ sessions: [failed] });
   });
 
   it('reads a usage or rate limit from a failed turn, with the reset of a full window from a rate-limit update', async () => {
