@@ -146,8 +146,9 @@
   &.background { color: var(--vc-muted); font-weight: normal; }
 }
 .working-detail { color: var(--vc-muted); font-size: var(--vc-em-detail); }
-/* The tool a structured turn runs, on one line however long its command. */
-.working-activity { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The tool a structured turn runs, on one line beside the spinner however long its command: a zero basis keeps the row's wrap from moving it
+   under the spinner. */
+.working-activity { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A session's pending question or approval. */
 .request { margin: var(--vc-gap-stack) auto; max-width: calc(var(--chat-width, 940px) - 40px); padding: var(--vc-card-padding-y) var(--vc-card-padding-x); border: 1px solid var(--vc-input-border); border-radius: var(--vc-radius-card); background: var(--vc-input); }
 .request-title { display: flex; align-items: center; gap: var(--vc-gap-inline); font-weight: var(--vc-weight-medium); margin-bottom: var(--vc-gap-stack);
