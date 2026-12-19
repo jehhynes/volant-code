@@ -173,6 +173,7 @@ function codexDaemon(refusals: number) {
     log: () => {},
     connect: async (receive) => ({
       close: () => {},
+      ping: async () => true,
       send: (message: Json) => {
         sent.push(message);
         if (message['id'] === undefined || message['method'] === undefined) return;

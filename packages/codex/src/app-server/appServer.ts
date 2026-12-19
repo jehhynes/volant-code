@@ -18,8 +18,15 @@ export class AppServerError extends Error {
 
 export interface RpcConnection {
   send(message: Json): void | Promise<void>;
+  /** True once the peer answers, false when it does not answer in time; rejects when the connection closes first. */
+  ping(): Promise<boolean>;
   close(): void;
 }
+
+/** How long a connection can go without a frame before a request checks it still reaches the daemon. */
+export const QUIET_MS = 1_000;
+/** How long a check waits for the daemon's pong; a busy daemon that answers later keeps its connection. */
+export const PONG_TIMEOUT_MS = 5_000;
 
 export interface AppServerDeps {
   /** How Codex runs, as detection last found it; read at each connection. */
@@ -44,6 +51,9 @@ export class AppServer {
   #listeners = new Set<(message: Json) => void>();
   #lostListeners = new Set<() => void>();
   #closed = false;
+  /** When the current connection last received a frame, or a check of it went unanswered, by `performance.now()`. */
+  #heard = 0;
+  #pinging: { connection: RpcConnection; done: Promise<void> } | null = null;
 
   constructor(private readonly deps: AppServerDeps) {}
 
@@ -65,7 +75,10 @@ export class AppServer {
 
   /** `check` runs once the connection is ready, just before the write; a reason it returns refuses the request unsent. */
   async request(method: string, params: Json = {}, check?: () => string | null): Promise<Json> {
-    const connection = await this.#find();
+    // Nothing is written before the connection is ready, so its failure is unsent; a system error stays as it is, for the caller to read.
+    const connection = await this.ready().catch((error: unknown) => {
+      throw error instanceof AppServerError && !error.notSent ? new AppServerError(error.message, error.refused, true) : error;
+    });
     const why = check?.() ?? null;
     if (why !== null) throw new AppServerError(why, false, true);
     return this.#request(connection, method, params);
@@ -75,6 +88,30 @@ export class AppServer {
     // A response belongs to this connection; reconnecting cannot answer a stale request.
     if (this.#connection === null) throw new AppServerError('Codex disconnected; reopen the pending request.', false, true);
     await this.#connection.send({ id, result });
+  }
+
+  /**
+   * The connection, after checking that one quiet for over a second still reaches the daemon. Codex's proxy stays open after the daemon
+   * restarts or updates itself and fails only at the next write (codex.md M203), so a request written to it would be lost with an unknown
+   * outcome. A connection found lost is replaced at once; a new one has just answered `initialize`, so it is not checked again.
+   */
+  async ready(): Promise<RpcConnection> {
+    const connection = await this.#find();
+    if (performance.now() - this.#heard <= QUIET_MS) return connection;
+    if (this.#pinging?.connection !== connection) {
+      const done = connection.ping().then(
+        // A connection that does not answer in time is kept, and not checked again for a second, so a busy daemon delays one request only.
+        () => { if (this.#connection === connection) this.#heard = performance.now(); },
+        // The close path usually retires the connection first; this covers a ping that hears of the close before it does.
+        (error: unknown) => { if (this.#connection === connection) this.#lost(error instanceof Error ? error.message : String(error)); },
+      ).then(() => {
+        if (this.#pinging?.done === done) this.#pinging = null;
+        if (this.#connection !== connection && !this.#closed) this.deps.log('Codex connection was lost while idle, as after a daemon restart or update; reconnecting.');
+      });
+      this.#pinging = { connection, done };
+    }
+    await this.#pinging.done;
+    return this.#connection === connection ? connection : this.#find();
   }
 
   close(): void {
@@ -94,6 +131,7 @@ export class AppServer {
     const generation = ++this.#generation;
     const receive = (message: Json): void => {
       if (generation !== this.#generation) return;
+      this.#heard = performance.now();
       if (typeof message['id'] === 'number' && message['method'] === undefined) {
         const pending = this.#pending.get(message['id']);
         if (pending === undefined) return;
@@ -195,7 +233,7 @@ async function connectDaemon(deps: AppServerDeps, launch: Launch, receive: (mess
   socket.on('error', (error) => closed(error.message));
   try { await new Promise<void>((resolve, reject) => { socket.once('open', resolve); socket.once('error', reject); }); }
   catch (error) { proxy.kill(); throw error; }
-  return { send: message => writeSocket(socket, message), close: () => { socket.terminate(); proxy.kill(); } };
+  return { send: message => writeSocket(socket, message), ping: () => pingSocket(socket), close: () => { socket.terminate(); proxy.kill(); } };
 }
 
 /** Calls `each` with each complete, non-empty line of the chunks it is given, with no report credential. */
@@ -215,5 +253,26 @@ export function writeSocket(socket: Pick<WebSocket, 'readyState' | 'send'>, mess
   return new Promise<void>((resolve, reject) => {
     if (socket.readyState !== WebSocket.OPEN) { reject(new AppServerError('The connection to Codex is not open.', false, true)); return; }
     socket.send(JSON.stringify(message), error => error == null ? resolve() : reject(error));
+  });
+}
+
+/** Pings the socket: true on the pong, false without one within `timeoutMs`; rejects when the socket closes or fails first. */
+export function pingSocket(socket: Pick<WebSocket, 'readyState' | 'ping' | 'once' | 'off'>, timeoutMs = PONG_TIMEOUT_MS): Promise<boolean> {
+  return new Promise<boolean>((resolve, reject) => {
+    if (socket.readyState !== WebSocket.OPEN) { reject(new AppServerError('The connection to Codex closed.', false, true)); return; }
+    const settle = (finish: () => void): void => {
+      clearTimeout(timer);
+      socket.off('pong', pong);
+      socket.off('close', closed);
+      socket.off('error', closed);
+      finish();
+    };
+    const pong = (): void => settle(() => resolve(true));
+    const closed = (): void => settle(() => reject(new AppServerError('The connection to Codex closed.', false, true)));
+    const timer = setTimeout(() => settle(() => resolve(false)), timeoutMs);
+    socket.once('pong', pong);
+    socket.once('close', closed);
+    socket.once('error', closed);
+    try { socket.ping(); } catch { closed(); }
   });
 }

@@ -164,6 +164,8 @@ describe('Codex app-server resume', () => {
   async function stopped(cfg = config({ harness: 'codex' })) {
     // A Codex client the test answers, which no request leaves.
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, connect: async () => Promise.reject(new Error('no daemon in tests')) });
+    // The runner checks the connection before it judges a join; the tests answer `request` themselves.
+    vi.spyOn(appServer, 'ready').mockResolvedValue({ send: () => {}, ping: async () => true, close: () => {} });
     const h = setup(cfg, () => T0, { appServer });
     h.services.flow.send({ type: 'new-session', prompt: 'Do it', repoRoot: 'D:/repo' });
     await h.activity.settled();
@@ -344,6 +346,7 @@ describe('Codex sessions with a release pending', () => {
     };
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
       close: () => {},
+      ping: async () => true,
       send(message) {
         if (message['id'] === undefined || message['method'] === undefined) return;
         const method = String(message['method']);
@@ -403,6 +406,7 @@ describe('Codex turn ends during a failed restart onto a new build', () => {
       deliver = receive;
       return {
         close: () => {},
+        ping: async () => true,
         send(message) {
           if (message['id'] === undefined || message['method'] === undefined) return;
           const method = String(message['method']);
@@ -605,6 +609,7 @@ describe("Codex's Console terminal, a terminal of its own beside its thread", ()
     };
     const appServer = new AppServer({ launch: () => ({ file: 'unused', args: [], program: 'unused' }), codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
       close: () => {},
+      ping: async () => true,
       send(message) {
         if (message['id'] === undefined || message['method'] === undefined) return;
         const result = message['method'] === 'thread/turns/list' ? { data: [{ id: 'turn-1' }] } : {};

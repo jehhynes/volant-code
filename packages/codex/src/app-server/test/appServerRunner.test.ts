@@ -21,7 +21,7 @@ describe('Codex structured inputs',()=>{
 describe('whether a thread has a turn', () => {
   function runner(answer: (params: Json) => Json) {
     const request = vi.fn(async (_method: string, params: Json) => answer(params));
-    const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+    const appServer = { request, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
     return { request, runner: new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0 }) };
   }
 
@@ -52,7 +52,7 @@ describe("a thread's start settings", () => {
       'thread/resume': { thread: { id: 'thread-1' }, model: 'gpt-b', approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: { type: 'readOnly', networkAccess: false } },
     };
     const request = vi.fn(async (method: string) => answers[method] ?? {});
-    const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+    const appServer = { request, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
     const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, resumeOptions: () => ({ permissionMode: 'auto' }) });
     expect(runner.startSettings({ ...(session as object), nativeSessionId: 'thread-9' } as never)).toEqual({ model: null, effort: null, serviceTier: null, approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write', network: null, mode: 'default' });
@@ -69,7 +69,7 @@ describe('a start whose app-server cannot run', () => {
     const denied = Object.assign(new Error(`spawn ${program} EACCES`), { code: 'EACCES', syscall: `spawn ${program}`, path: program });
     const logs: string[] = [];
     const start = (error: Error) => {
-      const appServer = { request: async () => { throw error; }, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+      const appServer = { request: async () => { throw error; }, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
       const runner = new AppServerRunner({ appServer, session: () => null, sessions: () => [], created: () => {}, instructions: () => '', state: () => {}, now: () => 0, log: (line) => logs.push(line) });
       return runner.start({ sessionId: 's1', workItemId: 1, cwd: tmpdir(), permissionMode: 'auto', model: null, prompt: 'go', name: 'n' } as never);
     };
@@ -89,7 +89,7 @@ describe('a turn that carries a switch (M193)', () => {
       if (method === 'turn/start' && refuse) throw new AppServerError('Codex refused it.', true);
       return method === 'thread/start' ? { thread: { id: 'thread-1' }, model: 'gpt-a', approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: { type: 'dangerFullAccess' } } : {};
     });
-    const appServer = { request, listen: () => () => {}, generation: 0 } as unknown as AppServer;
+    const appServer = { request, ready: async () => ({}), listen: () => () => {}, generation: 0 } as unknown as AppServer;
     const session = { id: 's1', workItemId: 1, cwd: 'D:/repo', nativeSessionId: 'thread-1', state: 'idle' } as never;
     const runner = new AppServerRunner({ appServer, session: () => session, sessions: () => [session], sessionByNative: () => session, created: () => {}, instructions: () => '', state: () => {}, now: () => 0 });
 
@@ -99,7 +99,7 @@ describe('a turn that carries a switch (M193)', () => {
     expect(runner.startSettings(session)).toMatchObject({ model: 'gpt-a', effort: null });
     refuse = false;
     await runner.send('thread-1', 'm2', 'hi', [], 'D:/repo', undefined, { model: 'gpt-b', effort: 'high', serviceTier: null });
-    expect(request).toHaveBeenLastCalledWith('turn/start', expect.objectContaining({ threadId: 'thread-1', model: 'gpt-b', effort: 'high', serviceTier: null }), undefined);
+    expect(request).toHaveBeenLastCalledWith('turn/start', expect.objectContaining({ threadId: 'thread-1', model: 'gpt-b', effort: 'high', serviceTier: null }), expect.any(Function));
     expect(runner.startSettings(session)).toMatchObject({ model: 'gpt-b', effort: 'high' });
   });
 });
@@ -112,10 +112,12 @@ describe("a thread's report credential", () => {
     const settled: string[] = [];
     const silent = { resume: false, written: () => {} };
     let disconnect = (_error: string): void => {};
+    const pinger = { ping: async (): Promise<boolean> => true };
     const connect = vi.fn(async (receive: (message: Json) => void, closed: (error: string) => void) => {
       disconnect = closed;
       return {
         close: () => {},
+        ping: () => pinger.ping(),
         send(message: Json) {
           if (message['method'] === undefined || message['id'] === undefined) return;
           sent.push(message);
@@ -141,7 +143,7 @@ describe("a thread's report credential", () => {
     });
     const token = (method: string): unknown[] => sent.filter((one) => one['method'] === method).map((one) => object(object(one['params'])['config'])['shell_environment_policy.set.VOLANT_SESSION_TOKEN']);
 
-    return { runner, session, folder, sent, issued, settled, silent, token, disconnect: () => disconnect('connection lost') };
+    return { runner, session, folder, sent, issued, settled, silent, token, pinger, disconnect: () => disconnect('connection lost') };
   }
 
   it('refuses a damaged key before sending a credential', async () => {
@@ -172,6 +174,35 @@ describe("a thread's report credential", () => {
     expect(d.token('thread/resume')).toEqual([undefined, first]);
     expect(d.issued).toEqual(['s1 L1→L1', 's1 L1→L1']);
     expect(d.settled).toEqual([`s1 ${first}`]);
+  });
+
+  it('sends the credential with a join whose connection check found the daemon gone (M203)', async () => {
+    let now = 10_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    clean.push(() => vi.restoreAllMocks());
+    const d = delivery();
+
+    await d.runner.follow(d.session);
+    const [first] = d.token('thread/resume');
+    expect(first).toMatch(/^vsc_/);
+
+    // The daemon restarted while the connection was quiet: the check before the join finds it closed, and the join goes on a new connection.
+    now += 5_000;
+    d.pinger.ping = async () => { d.disconnect(); throw new AppServerError('The connection to Codex closed.', false, true); };
+    await d.runner.configure(d.session);
+    expect(d.token('thread/resume')).toEqual([first, first]);
+
+    // A follow reads a thread joined on a connection that answers its check, and rejoins one joined on a connection the check found lost.
+    const lost = d.pinger.ping;
+    d.pinger.ping = async () => true;
+    now += 5_000;
+    await d.runner.follow(d.session);
+    expect(d.sent.at(-1)?.['method']).toBe('thread/read');
+    d.pinger.ping = lost;
+    now += 5_000;
+    await d.runner.follow(d.session);
+    expect(d.sent.at(-1)?.['method']).toBe('thread/resume');
+    expect(d.token('thread/resume')).toEqual([first, first, first]);
   });
 
   it("joins an ended session's thread with one credential for the launch its resume holds it under, sends none on the follow after, and carries none across a stop", async () => {

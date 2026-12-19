@@ -122,6 +122,8 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   readonly #permissionUpdates = new Map<string, string>();
   /** The connection generation each thread's subscription was made on, from its start or first join until it unsubscribes. */
   readonly #subscribed = new Map<string, number>();
+  /** Threads whose rejoin before a message has not finished; the next message rejoins them again. */
+  readonly #rejoins = new Set<string>();
   /** Each thread's resumes, one at a time, so it never has two joins in flight. */
   readonly #joins = new Map<string, Promise<unknown>>();
 
@@ -275,15 +277,19 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     if (pending !== undefined) return pending;
     const work = (async () => {
       const revision = this.subscription(session);
-      const joined = this.#joined.get(id) === this.deps.appServer.generation;
+      // A connection found lost here is replaced before the join is judged, so the thread is rejoined on the new one.
+      await this.deps.appServer.ready();
+      const generation = this.deps.appServer.generation;
+      const joined = this.#joined.get(id) === generation;
       const instructions = joined ? undefined : this.deps.currentInstructions?.(session);
-      const result = joined ? await this.deps.appServer.request('thread/read', { threadId: id }) : await this.#resume(session);
-      if (!joined) this.#answered(id, result);
-      if (!joined && this.subscription(session) === revision) {
-        await this.#configure(session, instructions);
-        this.#joined.set(id, this.deps.appServer.generation);
+      if (joined) return object((await this.deps.appServer.request('thread/read', { threadId: id }, this.#on(generation)))['thread']);
+      const resumed = await this.#resume(session);
+      this.#answered(id, resumed.result);
+      if (this.subscription(session) === revision) {
+        await this.#configure(session, instructions, this.#on(resumed.generation));
+        this.#joined.set(id, resumed.generation);
       }
-      return object(result['thread']);
+      return object(resumed.result['thread']);
     })().finally(() => this.#following.delete(id));
     this.#following.set(id, work);
     return work;
@@ -298,19 +304,21 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
   async configure(session: Session, check?: () => string | null, launchId?: string): Promise<void> {
     if (session.nativeSessionId === null) throw new Error('The Codex session has no thread ID.');
     const instructions = this.deps.currentInstructions?.(session);
-    const result = await this.#resume(session, check, launchId);
+    const { result, generation } = await this.#resume(session, check, launchId);
     this.#answered(session.nativeSessionId, result);
+    // Each later step goes on the connection the thread was resumed on, or not at all.
+    const joined = this.#on(generation, check);
     // A session still in a retired mode keeps the settings its thread runs with.
     if (launchId !== undefined && session.permissionMode != null && isCodexPermissionMode(session.permissionMode)) {
       const actual = answeredSettings(result);
       const expected = startSettings(session.permissionMode, null);
       if (actual?.approvalPolicy !== expected.approvalPolicy || actual.approvalsReviewer !== expected.approvalsReviewer
         || actual.sandbox !== expected.sandbox || (expected.sandbox === 'workspace-write' && actual.network !== networkAccess(session.permissionMode))) {
-        await this.setPermissionMode(session, session.permissionMode, check);
+        await this.setPermissionMode(session, session.permissionMode, joined);
       }
     }
-    await this.#configure(session, instructions, check);
-    if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, this.deps.appServer.generation);
+    await this.#configure(session, instructions, joined);
+    if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, generation);
   }
 
   async setPermissionMode(session: Session, mode: string, check?: () => string | null): Promise<void> {
@@ -354,16 +362,23 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     return credentials.port.issue(sessionId, expected, launch, `vsc_${value}`);
   }
 
+  /** `check` for a request prepared for connection `generation`: refused unsent once that connection is replaced, as by a later check that found it lost. */
+  #on(generation: number, check?: () => string | null): () => string | null {
+    return () => (this.deps.appServer.generation === generation ? null : 'The connection to Codex was replaced before the request was sent; try again.') ?? check?.() ?? null;
+  }
+
   /** Only the first join on a connection sends the credential. A new launch waits for the resumed transition to confirm it. */
-  #resume(session: Session, check?: () => string | null, launchId = session.launchId ?? undefined): Promise<Json> {
+  #resume(session: Session, check?: () => string | null, launchId = session.launchId ?? undefined): Promise<{ result: Json; generation: number }> {
     const id = session.nativeSessionId!;
     const work = (this.#joins.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+      // As for `follow`: the credential is judged on the connection the resume goes on.
+      await this.deps.appServer.ready();
       const generation = this.deps.appServer.generation;
       const credential = this.#subscribed.get(id) === generation || session.launchId == null || launchId === undefined ? null : this.#issue(session.id, session.launchId, launchId);
-      const result = await this.deps.appServer.request('thread/resume', { threadId: id, excludeTurns: true, ...this.#resumeOptions(session, credential) }, check);
-      this.#subscribed.set(id, this.deps.appServer.generation);
+      const result = await this.deps.appServer.request('thread/resume', { threadId: id, excludeTurns: true, ...this.#resumeOptions(session, credential) }, this.#on(generation, check));
+      this.#subscribed.set(id, generation);
       if (credential != null && launchId === session.launchId) this.deps.credentials?.port.settle(session.id, credential);
-      return result;
+      return { result, generation };
     }).finally(() => { if (this.#joins.get(id) === work) this.#joins.delete(id); });
     this.#joins.set(id, work);
     return work;
@@ -509,7 +524,27 @@ export class AppServerRunner implements Pick<SessionRunner, 'start' | 'observe' 
     }
 
     try {
-      await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments], ...overrides }, check);
+      let generation: number;
+      try {
+        // A thread joined on a connection since lost, as after a daemon restart, or whose rejoin did not finish, is rejoined first: a new
+        // connection's turn/start loads it without Volant Code's resume (codex.md M203). A thread that `resumeThread` left unjoined is not.
+        await this.deps.appServer.ready();
+        generation = this.deps.appServer.generation;
+        const subscribed = this.#subscribed.get(threadId);
+        const joined = this.#joined.get(threadId);
+        if (session != null && !session.released && session.state !== 'ended'
+          && ((subscribed !== undefined && subscribed !== generation) || (joined !== undefined && joined !== generation) || this.#rejoins.has(threadId))) {
+          this.#rejoins.add(threadId);
+          await this.configure(session, check);
+          this.#rejoins.delete(threadId);
+          generation = this.#joined.get(threadId)!;
+        }
+      } catch (error) {
+        throw unsent(error);
+      }
+      // A system error comes only from reaching Codex again, before the write.
+      await this.deps.appServer.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments], ...overrides }, this.#on(generation, check))
+        .catch((error: unknown) => { throw error instanceof AppServerError ? error : unsent(error); });
     } catch (error) {
       if (base !== null && error instanceof AppServerError && (error.refused || error.notSent)) {
         if (before === undefined) this.#started.delete(threadId);
@@ -683,6 +718,15 @@ export function turnLimit(error: Json, resetsAt: number | null): LimitReading | 
   if (info !== 'usageLimitExceeded' && info !== 'rateLimitExceeded') return null;
   const message = typeof error['message'] === 'string' ? error['message'].slice(0, 500) : null;
   return { kind: info === 'usageLimitExceeded' ? 'usage' : 'throttle', window: null, resetsAt, exact: resetsAt !== null, cli: false, message };
+}
+
+/** A failure before turn/start was written: the message was not sent. A system error's text, which can name a local path, is left out. */
+function unsent(error: unknown): AppServerError {
+  if (error instanceof AppServerError && (error.refused || error.notSent)) return error;
+  const system = error as NodeJS.ErrnoException | null;
+  const detail = typeof system?.syscall === 'string' ? `${system.code ?? system.syscall}` : error instanceof Error ? error.message : String(error);
+
+  return new AppServerError(`Codex could not be reached or could not rejoin the thread, so the message was not sent (${detail}); send it again.`, false, true);
 }
 
 export function items(turn: Json): Json[] { return Array.isArray(turn['items']) ? turn['items'].map(object) : []; }

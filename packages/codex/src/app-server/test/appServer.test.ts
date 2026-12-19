@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppServer, AppServerError, daemonEnvironment, lines, object, writeSocket } from '../appServer.js';
+import { EventEmitter } from 'node:events';
+import { AppServer, AppServerError, daemonEnvironment, lines, object, pingSocket, PONG_TIMEOUT_MS, writeSocket } from '../appServer.js';
 import type WebSocket from 'ws';
 import type { Json } from '../appServer.js';
 import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
@@ -19,9 +20,10 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({}), l
   let disconnect = (_error: string): void => {};
   const sent: Json[] = [];
   const close = vi.fn();
+  const ping = vi.fn(async (): Promise<boolean> => true);
   const connect = vi.fn(async (receive: (message: Json) => void, closed: (error: string) => void, _launch: unknown) => {
     emit = receive; disconnect = closed;
-    return { close, send(message: Json) {
+    return { close, ping: () => ping(), send(message: Json) {
       sent.push(message);
       if (message['id'] === undefined || message['method'] === undefined) return;
       const method = String(message['method']);
@@ -33,7 +35,7 @@ function peer(handler: (method: string, params: Json) => unknown = () => ({}), l
   });
   const appServer = new AppServer({ launch, codexHome: '/test', env: {}, log, connect, timeoutMs: 40 });
   cleanup.push(() => appServer.close());
-  return { appServer, connect, close, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
+  return { appServer, connect, close, ping, sent, emit: (message: Json) => emit(message), disconnect: () => disconnect('connection lost') };
 }
 
 describe('Codex app-server connection', () => {
@@ -140,6 +142,145 @@ describe('Codex app-server connection', () => {
     expect(p.sent.filter(m => m['method'] === 'turn/start')).toHaveLength(1);
   });
 
+  describe('a connection quiet for over a second (M203)', () => {
+    let now = 10_000;
+    const lostPing = (p: ReturnType<typeof peer>) => async (): Promise<boolean> => { p.disconnect(); throw new AppServerError('The connection to Codex closed.', false, true); };
+    afterEach(() => vi.restoreAllMocks());
+    function quiet(handler?: (method: string, params: Json) => unknown) {
+      now = 10_000;
+      vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const logs: string[] = [];
+      const p = peer(handler, undefined, (line) => logs.push(line));
+      const lost = vi.fn();
+      p.appServer.listenLost(lost);
+      return { ...p, logs, lost };
+    }
+
+    it('is checked before a request, and one recently heard from is not', async () => {
+      const p = quiet();
+      await p.appServer.request('one');
+      now += 1_000;
+      await p.appServer.request('two');
+      expect(p.ping).not.toHaveBeenCalled();
+      now += 1_001;
+      await p.appServer.ready();
+      // The pong counts as hearing from it; so does a check that went unanswered, so a busy daemon delays one request only.
+      await p.appServer.ready();
+      expect(p.ping).toHaveBeenCalledTimes(1);
+      now += 1_001;
+      p.ping.mockResolvedValueOnce(false);
+      await p.appServer.ready();
+      await p.appServer.ready();
+      expect(p.ping).toHaveBeenCalledTimes(2);
+      expect(p.connect).toHaveBeenCalledTimes(1);
+    });
+
+    it('is replaced when the check finds it closed, and the request goes once, on the new connection', async () => {
+      const p = quiet(() => ({ ok: true }));
+      await p.appServer.request('one');
+      const first = p.appServer.connection;
+      now += 5_000;
+      p.ping.mockImplementationOnce(lostPing(p));
+      expect(await p.appServer.request('thread/start')).toEqual({ ok: true });
+      expect(p.connect).toHaveBeenCalledTimes(2);
+      expect(p.lost).toHaveBeenCalledTimes(1);
+      expect(p.appServer.connection).not.toBe(first);
+      expect(p.sent.map(m => m['method']).filter(m => m !== undefined)).toEqual(['initialize', 'initialized', 'one', 'initialize', 'initialized', 'thread/start']);
+      expect(p.logs).toEqual(['Codex connection was lost while idle, as after a daemon restart or update; reconnecting.']);
+    });
+
+    it('is retired by a check that hears of the close first, once for concurrent requests', async () => {
+      const p = quiet(() => ({ ok: true }));
+      await p.appServer.request('one');
+      now += 5_000;
+      p.ping.mockImplementationOnce(async () => { throw new AppServerError('The connection to Codex closed.', false, true); });
+      await Promise.all([p.appServer.request('two'), p.appServer.request('three')]);
+      expect(p.ping).toHaveBeenCalledTimes(1);
+      expect(p.connect).toHaveBeenCalledTimes(2);
+      expect(p.lost).toHaveBeenCalledTimes(1);
+      expect(p.sent.filter(m => m['method'] === 'two' || m['method'] === 'three')).toHaveLength(2);
+      // The retired connection's own close, arriving late, retires nothing.
+      p.connect.mock.calls[0]![1]('The connection to Codex closed.');
+      expect(p.lost).toHaveBeenCalledTimes(1);
+      await p.appServer.request('four');
+      expect(p.connect).toHaveBeenCalledTimes(2);
+    });
+
+    it('is kept when the daemon does not answer the check in time', async () => {
+      const p = quiet(() => ({ ok: true }));
+      await p.appServer.request('one');
+      now += 5_000;
+      p.ping.mockResolvedValueOnce(false);
+      await p.appServer.request('two');
+      expect(p.connect).toHaveBeenCalledTimes(1);
+      expect(p.lost).not.toHaveBeenCalled();
+    });
+
+    it('refuses the request when the client closes during the check', async () => {
+      const p = quiet();
+      await p.appServer.request('one');
+      now += 5_000;
+      p.ping.mockImplementationOnce(async () => { p.appServer.close(); return true; });
+      await expect(p.appServer.request('two')).rejects.toThrow('has closed');
+      expect(p.sent.some(m => m['method'] === 'two')).toBe(false);
+      expect(p.logs).toEqual([]);
+    });
+
+    it('never sends again a request written after a good check whose connection is then lost', async () => {
+      const p = quiet((method) => method === 'thread/start' ? undefined : { ok: true });
+      await p.appServer.request('one');
+      now += 5_000;
+      const start = p.appServer.request('thread/start');
+      const rejected = expect(start).rejects.toMatchObject({ refused: false, notSent: false, message: 'connection lost' });
+      await vi.waitFor(() => expect(p.sent.at(-1)?.['method']).toBe('thread/start'), { interval: 1 });
+      expect(p.ping).toHaveBeenCalledTimes(1);
+      p.disconnect();
+      await rejected;
+      await p.appServer.request('two');
+      expect(p.sent.filter(m => m['method'] === 'thread/start')).toHaveLength(1);
+    });
+  });
+
+  describe('pingSocket', () => {
+    afterEach(() => vi.useRealTimers());
+    function socket(readyState = 1) {
+      const emitter = new EventEmitter();
+      return Object.assign(emitter, { readyState, ping: vi.fn() }) as unknown as EventEmitter & Pick<WebSocket, 'readyState' | 'ping' | 'once' | 'off'> & { ping: ReturnType<typeof vi.fn> };
+    }
+    const listeners = (s: EventEmitter): number => ['pong', 'close', 'error'].reduce((n, e) => n + s.listenerCount(e), 0);
+
+    it('answers true on the pong, false after the timeout, and rejects on a close or a socket that is not open, leaving no listener', async () => {
+      vi.useFakeTimers();
+      const s = socket();
+      const answered = pingSocket(s);
+      expect(s.ping).toHaveBeenCalledTimes(1);
+      s.emit('pong');
+      await expect(answered).resolves.toBe(true);
+      expect(listeners(s)).toBe(0);
+
+      const silent = pingSocket(s);
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS - 1);
+      s.emit('unrelated');
+      vi.advanceTimersByTime(1);
+      await expect(silent).resolves.toBe(false);
+      expect(listeners(s)).toBe(0);
+      // A late pong or close affects nothing.
+      s.emit('pong'); s.emit('close');
+
+      const closing = pingSocket(s);
+      s.emit('close');
+      await expect(closing).rejects.toMatchObject({ message: 'The connection to Codex closed.', notSent: true });
+      expect(listeners(s)).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+
+      await expect(pingSocket(socket(3))).rejects.toMatchObject({ notSent: true });
+      const failing = socket();
+      failing.ping.mockImplementation(() => { throw new Error('write after end'); });
+      await expect(pingSocket(failing)).rejects.toMatchObject({ notSent: true });
+      expect(listeners(failing)).toBe(0);
+    });
+  });
+
   it('ignores responses from a retired connection and unknown IDs', async () => {
     const p = peer(); await p.appServer.request('one');
     p.emit({ id: 999, result: {} }); p.emit({ id: 'foreign', result: {} });
@@ -150,14 +291,14 @@ describe('Codex app-server connection', () => {
 });
 
 describe('Codex app-server runner', () => {
-  function setup(handler?: (method: string, params: Json) => unknown) {
+  function setup(handler?: (method: string, params: Json) => unknown, currentInstructions?: () => string) {
     const dir = mkdtempSync(join(tmpdir(), 'vc-appserver-')); cleanup.push(() => rmSync(dir, { force: true, recursive: true }));
     const session = { id: 's1', harness: 'codex', nativeSessionId: null, state: 'starting', harnessRecord: threadRecord(null), released: false, cwd: dir, workItemId: 1 } as Session;
     const state = vi.fn();
     const limitFound = vi.fn();
     const log = vi.fn();
     const p = peer(handler ?? ((method) => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'idle' } } }));
-    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', artifactsDir: (cwd, workItemId) => join(cwd, '.wip', 'artifacts', `w${workItemId}`), saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1, log });
+    const runner = new AppServerRunner({ appServer: p.appServer, session: () => session, sessions: () => [session], created: (_id, native) => { session.nativeSessionId = native; }, instructions: () => 'contract and rules', ...(currentInstructions === undefined ? {} : { currentInstructions }), artifactsDir: (cwd, workItemId) => join(cwd, '.wip', 'artifacts', `w${workItemId}`), saveRecord: (_id, record) => { session.harnessRecord = record; }, state, limitFound, now: () => 1, log });
     const action = { sessionId: 's1', cwd: dir, workItemId: 1, permissionMode: 'acceptEdits', model: null, prompt: 'hello', name: 'task', contract: 'contract' } as StartAction;
     return { ...p, runner, session, state, limitFound, action, log };
   }
@@ -169,6 +310,117 @@ describe('Codex app-server runner', () => {
     expect(p.sent.find(m => m['method'] === 'thread/start')?.['params']).toMatchObject({ cwd: p.action.cwd, approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: 'workspace-write', model: 'test-model', developerInstructions: 'contract and rules' });
     expect(p.sent.find(m => m['method'] === 'turn/start')?.['params']).toEqual({ threadId: 'thread-1', clientUserMessageId: 'vc-start-s1', input: [{ type: 'text', text: '$skill 12' }] });
    
+  });
+
+  it('rejoins a thread subscribed on a lost connection before sending to it, and sends nothing when the rejoin fails', async () => {
+    const p = setup();
+    await p.runner.start({ ...p.action, prompt: '' });
+    p.disconnect();
+    await p.runner.send('thread-1', 'm1', 'hi');
+    const methods = (): unknown[] => p.sent.map(m => m['method']).filter(m => m !== undefined && m !== 'initialize' && m !== 'initialized');
+    expect(methods()).toEqual(['thread/start', 'thread/name/set', 'thread/resume', 'turn/start']);
+
+    // Joined on this connection: sent at once.
+    await p.runner.send('thread-1', 'm2', 'hi');
+    expect(methods().slice(4)).toEqual(['turn/start']);
+
+    const q = setup((method) => { if (method === 'thread/resume') throw new Error('no such thread'); return method === 'thread/start' ? { thread: { id: 'thread-1' } } : {}; });
+    await q.runner.start({ ...q.action, prompt: '' });
+    q.disconnect();
+    await expect(q.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ refused: true });
+    expect(q.sent.some(m => m['method'] === 'turn/start')).toBe(false);
+  });
+
+  it('rejoins a thread whose rejoin did not finish before the next message', async () => {
+    let refuse = true;
+    const p = setup((method) => {
+      if (method === 'thread/inject_items' && refuse) { refuse = false; throw new Error('busy'); }
+      return method === 'thread/start' ? { thread: { id: 'thread-1' } } : { thread: { id: 'thread-1', status: { type: 'idle' } } };
+    }, () => 'changed rules');
+    await p.runner.start({ ...p.action, prompt: '' });
+    p.disconnect();
+    await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ refused: true });
+    await p.runner.send('thread-1', 'm2', 'hi');
+    const methods = p.sent.map(m => m['method']).filter(m => m === 'thread/resume' || m === 'thread/inject_items' || m === 'turn/start');
+    expect(methods).toEqual(['thread/resume', 'thread/inject_items', 'thread/resume', 'thread/inject_items', 'turn/start']);
+  });
+
+  it('refuses a message unsent, without a local path, when Codex cannot be reached again before it is sent', async () => {
+    const p = setup();
+    await p.runner.start({ ...p.action, prompt: '' });
+    p.disconnect();
+    p.connect.mockRejectedValueOnce(Object.assign(new Error('spawn /private/bin/codex ENOENT'), { code: 'ENOENT', syscall: 'spawn /private/bin/codex' }));
+    const error = await p.runner.send('thread-1', 'm1', 'hi').catch((e: unknown) => e);
+    expect(error).toMatchObject({ notSent: true, message: 'Codex could not be reached or could not rejoin the thread, so the message was not sent (ENOENT); send it again.' });
+    expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
+  });
+
+  it('refuses a message unsent when a later check replaces the connection it was prepared for (M203)', async () => {
+    // Over a second passes between any two readings, so each request is checked first.
+    let now = 10_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 1_500));
+    cleanup.push(() => vi.restoreAllMocks());
+    const p = setup();
+    await p.runner.start({ ...p.action, prompt: '' });
+    // The send's own check passes; the request's check then finds the connection lost.
+    p.ping.mockResolvedValueOnce(true);
+    p.ping.mockImplementationOnce(async () => { p.disconnect(); throw new AppServerError('The connection to Codex closed.', false, true); });
+    await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ notSent: true, message: 'The connection to Codex was replaced before the request was sent; try again.' });
+    expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
+    // The next message rejoins the thread on the new connection.
+    await p.runner.send('thread-1', 'm2', 'hi');
+    expect(p.sent.map(m => m['method']).filter(m => m === 'thread/resume' || m === 'turn/start')).toEqual(['thread/resume', 'turn/start']);
+  });
+
+  describe('with each request checked first (M203)', () => {
+    // Over a second passes between any two readings of the clock.
+    function checked(handler?: (method: string, params: Json) => unknown, currentInstructions?: () => string) {
+      let now = 10_000;
+      vi.spyOn(performance, 'now').mockImplementation(() => (now += 1_500));
+      cleanup.push(() => vi.restoreAllMocks());
+      return setup(handler, currentInstructions);
+    }
+    const lose = (p: ReturnType<typeof setup>) => async (): Promise<boolean> => { p.disconnect(); throw new AppServerError('The connection to Codex closed.', false, true); };
+    const methods = (p: ReturnType<typeof setup>): unknown[] => p.sent.map(m => m['method']).filter(m => m === 'thread/resume' || m === 'thread/inject_items' || m === 'turn/start');
+
+    it('sends nothing more of a rejoin whose connection is replaced after the resume, and rejoins at the next message', async () => {
+      const p = checked(undefined, () => 'changed rules');
+      await p.runner.start({ ...p.action, prompt: '' });
+      p.disconnect();
+      p.ping.mockImplementation(async () => p.sent.at(-1)?.['method'] === 'thread/resume' && methods(p).length === 1 ? lose(p)() : true);
+      await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ notSent: true });
+      expect(methods(p)).toEqual(['thread/resume']);
+      await p.runner.send('thread-1', 'm2', 'hi');
+      expect(methods(p)).toEqual(['thread/resume', 'thread/resume', 'thread/inject_items', 'turn/start']);
+    });
+
+    it('rejoins at the next message a thread left unjoined by resumeThread whose rejoin failed', async () => {
+      let refuse = false;
+      let rules = 'changed rules';
+      const p = checked((method) => {
+        if (method === 'thread/inject_items' && refuse) { refuse = false; throw new Error('busy'); }
+        return method === 'thread/start' ? { thread: { id: 'thread-1' } } : { thread: { id: 'thread-1', status: { type: 'idle' } } };
+      }, () => rules);
+      await p.runner.start({ ...p.action, prompt: '' });
+      await p.runner.resumeThread(p.session);
+      p.disconnect();
+      rules = 'rules changed again';
+      refuse = true;
+      await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ refused: true });
+      await p.runner.send('thread-1', 'm2', 'hi');
+      // resumeThread's own resume and injection come first.
+      expect(methods(p).slice(2)).toEqual(['thread/resume', 'thread/inject_items', 'thread/resume', 'thread/inject_items', 'turn/start']);
+    });
+
+    it('refuses a message unsent when the check of its own request finds the connection lost and Codex cannot be reached', async () => {
+      const p = checked();
+      await p.runner.start({ ...p.action, prompt: '' });
+      p.ping.mockResolvedValueOnce(true);
+      p.ping.mockImplementationOnce(lose(p));
+      p.connect.mockRejectedValueOnce(Object.assign(new Error('spawn /private/bin/codex ENOENT'), { code: 'ENOENT', syscall: 'spawn /private/bin/codex' }));
+      await expect(p.runner.send('thread-1', 'm1', 'hi')).rejects.toMatchObject({ notSent: true, message: expect.stringContaining('(ENOENT)') });
+      expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
+    });
   });
 
   it('changes only the chosen thread permissions and restores them on explicit resume', async () => {
