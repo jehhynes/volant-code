@@ -338,6 +338,12 @@ describe('the page in use', () => {
       expect(chip()!.textContent).toBe('3 questions waiting');
       await emitQuestions(source, { sessionId: 's', open: 2, oldest: 'reply:r1', drafts: {} });
       expect(chip()!.textContent).toBe('2 questions waiting');
+      // New session covers the conversation, so the chip hides; it shows again back on the work item.
+      await click('[data-action="list-new-session"]');
+      expect(chip()!.hidden).toBe(true);
+      await click('#list .row[data-work-item="1"]');
+      await flush();
+      expect(chip()!.hidden).toBe(false);
       // Another session's questions change nothing.
       await emitQuestions(source, { sessionId: 'other', open: 9, oldest: 'reply:x', drafts: {} });
       expect(chip()!.textContent).toBe('2 questions waiting');

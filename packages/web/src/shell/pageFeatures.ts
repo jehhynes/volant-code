@@ -965,8 +965,6 @@ export function pageFeatures(root: HTMLElement, shell: FeatureHosts, deps: PageD
     }),
   );
 
-  panel.addEventListener('scroll', cards.showWaiting);
-  window.addEventListener('resize', cards.showWaiting, { signal });
   window.addEventListener('pagehide', () => workTabs.remember(), { signal });
   // Ctrl+W in the installed app closes the selected tab (closeTabShortcut.ts).
   closeTabShortcut({

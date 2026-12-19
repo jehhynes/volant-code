@@ -2,6 +2,7 @@
 // only this module writes, and reaching the card a link or a row's waiting questions go to, reading earlier pages of the conversation while the
 // page does not hold its reply, and to the message that answered one.
 import type { ConnectionSlice } from '../connection/connectionSlice.js';
+import { useLayoutEffect } from 'preact/hooks';
 import { useAfterDraw } from '../shell/frame.js';
 import type { Store } from '../shell/store.js';
 import { showToast } from '../shell/toast.js';
@@ -222,13 +223,23 @@ export function cardLinks(store: Store, panel: HTMLElement, session: Pick<Sessio
     },
     /** Runs `listener` after each change of the chip. */
     subscribe: (listener: () => void): (() => void) => chip.subscribe(() => listener()),
-    showWaiting,
     /**
-     * In the page's tree, while it shows a work item: shows or hides the chip once each draw is done, as the newest card's place may have
-     * changed (`useAfterDraw`).
+     * In the page's tree, while it shows a work item: shows or hides the chip once each draw is done and on each scroll of the conversation's
+     * pane or resize of the window, as the newest card's place may have changed (`useAfterDraw`). The chip is kept only while this is in the tree,
+     * and hides once a view that shows no work item, as New session, replaces the work item's.
      */
     Waiting: (): null => {
       useAfterDraw(showWaiting);
+      useLayoutEffect(() => {
+        panel.addEventListener('scroll', showWaiting);
+        window.addEventListener('resize', showWaiting);
+
+        return () => {
+          panel.removeEventListener('scroll', showWaiting);
+          window.removeEventListener('resize', showWaiting);
+          if (!chip.get().hidden) chip.set({ ...chip.get(), hidden: true });
+        };
+      }, []);
       return null;
     },
     showWanted,
