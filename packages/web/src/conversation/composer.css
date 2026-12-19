@@ -174,18 +174,9 @@
 /* The paper clip and the context meter stay left; the model chip and any chips after it sit by the mic and Send. */
 .composer-controls > :is(.mp-anchor, .mp-chip-field) { margin-inline-start: auto; }
 /* Where a reply goes (placeChip.tsx), after the context meter: the environment's icon, its name and the project's name, drawn as the model chip
-   is, with no border, fill or chevron, the text muted until hovered or open. Each name is at most 10em (130 px), with an ellipsis.
-   The names give way by the conversation's width (.main), the project's first, where the footer would no longer hold its controls in one row
-   with the model chip whole. The footer is .main less 42 px (20 px padding each side, the composer's 1 px borders) and holds its 4 px padding
-   each side; its row is the attach button, the context meter, this chip, the model chip, the mic and Send, with 2 px gaps in the controls and
-   6 px before the mic and Send. The model chip is taken at 192 px, its widest usual text (Opus 5.5 · High · Fast with the Bypass shield,
-   191 px). This chip is 34 px with the icon alone, 168 px with one name and 302 px with two (the dot sits inside the project's 130 px).
-   - 26 px controls: 26 + 2 + 26 + 2 + chip + 2 + 192 + 6 + (26 + 6 + 26) + 8 = chip + 322, so one name needs a 490 px footer (532 px of
-     conversation, kept at 540 px) and two 624 px (666 px, kept at 670 px).
-   - 44 px targets (hover: none or a coarse pointer, as tokens.css sets them): 44 + 2 + 44 + 2 + chip + 2 + 192 + 6 + (44 + 6 + 44) + 8 =
-     chip + 394, so one name needs 562 px (604 px, kept at 610 px) and two 696 px (738 px, kept at 740 px).
-   A wider model chip still keeps its text where the row is short: this chip, or the menu anchor that holds it on a desktop, gives way first,
-   its names cut with an ellipsis down to the icon alone. */
+   is, with no border, fill or chevron, the text muted until hovered or open. Each name is at most 10em (130 px). Where the footer's row is
+   short, this chip, or the menu anchor that holds it on a desktop, gives way before the model chip: its names shrink together with an ellipsis,
+   down to the icon alone. */
 .composer-controls > :is(.place-anchor, .place-chip) { flex: 0 1000 auto; min-width: calc(16px + var(--vc-space) * 4 + 2px); }
 .bar-dropdown.place-chip { gap: var(--vc-gap-icon); padding: 0 calc(var(--vc-space) * 2); border-color: transparent; background: transparent; color: var(--vc-muted);
   &[aria-expanded="true"] { background: var(--vc-toolbar-hover); color: var(--vc-foreground); }
@@ -193,12 +184,6 @@
   & > .machine-icon { flex: none; }
   & > .place-label { flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: calc(var(--vc-font-size) * 18 / 13); }
   & > .place-environment + .place-project::before { content: "·"; margin-right: var(--vc-gap-icon); }
-}
-@container conversation (width < 670px) { .place-chip > .place-environment + .place-project { display: none; } }
-@container conversation (width < 540px) { .place-chip > .place-label { display: none; } }
-@media (hover: none), (pointer: coarse) {
-  @container conversation (width < 740px) { .place-chip > .place-environment + .place-project { display: none; } }
-  @container conversation (width < 610px) { .place-chip > .place-label { display: none; } }
 }
 /* A phone on its side whose conversation is under 700 px wide: the composer is one row whose controls keep their width, so the box takes what is left, 189 px at
    667 px and 42 px at 520 px; the chip would take 36 px of it, so it is not drawn. */
